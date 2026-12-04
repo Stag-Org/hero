@@ -1,0 +1,26 @@
+{
+  "name": "@double-agent/analyze-browser-fingerprints",
+  "version": "2.0.0-alpha.34",
+  "description": "Analyzes whether the browser's fingerprints leak across sessions",
+  "homepage": "https://ulixee.org",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Stag-Org/hero.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Stag-Org/hero/issues"
+  },
+  "license": "MIT",
+  "author": "Data Liberation Foundation",
+  "engines": {
+    "node": ">=20"
+  },
+  "main": "index.js",
+  "types": "index.d.ts",
+  "dependencies": {
+    "@double-agent/analyze": "2.0.0-alpha.34",
+    "@double-agent/collect-browser-fingerprints": "2.0.0-alpha.34",
+    "source-map-support": "^0.5.16"
+  },
+  "private": true
+}
