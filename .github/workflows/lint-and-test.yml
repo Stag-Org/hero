@@ -81,13 +81,6 @@ jobs:
         working-directory: ./build
         run: sudo $(npx install-browser-deps)
 
-      # Google Chrome registers itself with GoogleUpdater about 19 s after it starts. Hero's downloaded Chrome is a
-      # Google-signed build, so the runner's updater then replaces it in place with the current release (158 on the
-      # macos-26 image), which rejects Hero's 'en-US,en' locale. Chrome skips that registration for a root-owned app.
-      - name: macOS - Keep GoogleUpdater from replacing Hero's Chrome
-        if: ${{ matrix.os == 'macos-latest' }}
-        run: sudo chown -R root:wheel ~/Library/Caches/ulixee/chrome
-
       - name: Run Lint
         if: ${{ matrix.os == 'ubuntu-22.04' && matrix.node-version == 26 }}
         run: NODE_OPTIONS=--max-old-space-size=4096 yarn lint
@@ -100,6 +93,19 @@ jobs:
           ULX_DATA_DIR: .data
           ULX_DEFAULT_BROWSER_ID: ${{ matrix.browser }}
           NODE_OPTIONS: --max-old-space-size=4096
+
+      # Hero gives the Chrome it downloads its own bundle ID (agent/main/lib/MacChromeBundle.ts), so GoogleUpdater
+      # registers it as an app of its own and never replaces it with Google Chrome. Shows what the updaters registered.
+      - name: macOS - Show GoogleUpdater registrations
+        if: ${{ always() && matrix.os == 'macos-latest' }}
+        run: |
+          plutil -extract CFBundleIdentifier raw ~/Library/Caches/ulixee/chrome/*/Google\ Chrome.app/Contents/Info.plist || true
+          for prefs in "$HOME/Library/Application Support/Google/GoogleUpdater/prefs.json" "/Library/Application Support/Google/GoogleUpdater/prefs.json"; do
+            if sudo test -f "$prefs"; then
+              echo "$prefs"
+              sudo jq '.updateclientdata.apps | map_values({ecp, pv})' "$prefs" || true
+            fi
+          done
 
       - name: 'Tar files'
         if: ${{ failure() }}

@@ -20,6 +20,7 @@ import ChromeEngine from './ChromeEngine';
 import { Connection } from './Connection';
 import DevtoolsPreferences from './DevtoolsPreferences';
 import DevtoolsSession from './DevtoolsSession';
+import { prepareMacChromeBundle } from './MacChromeBundle';
 import Page, { IPageCreateOptions } from './Page';
 import GetVersionResponse = Protocol.Browser.GetVersionResponse;
 import TargetInfo = Protocol.Target.TargetInfo;
@@ -135,6 +136,7 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
     try {
       this.isLaunchStarted = true;
       await this.engine.verifyLaunchable?.();
+      await prepareMacChromeBundle(this.engine);
     } catch (launchError) {
       this.launchPromise.reject(launchError);
       setImmediate(() => this.emit('close'));
