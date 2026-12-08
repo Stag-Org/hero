@@ -47,7 +47,8 @@ export class ChromeVersionMismatchError extends Error {
  * Chrome installed on the Mac. Does nothing on other platforms or for a Chrome that Hero didn't download.
  */
 export async function prepareMacChromeBundle(engine: IBrowserEngine): Promise<void> {
-  if (process.platform !== 'darwin' || engine.name !== 'chrome' || !engine.executablePath) return;
+  if (process.platform !== 'darwin' || engine.name !== 'chrome') return;
+  if (!engine.executablePath || !engine.fullVersion) return;
 
   const appPath = getAppBundlePath(engine.executablePath);
   if (!appPath) return;

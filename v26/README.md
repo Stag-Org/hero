@@ -16,6 +16,7 @@ that, plus a postinstall patch for people who use upstream's npm-published `@uli
 | `yarn.lock` | Chrome 143, `better-sqlite3` 12.11.1, `yargs` 17.7.2 → 17.7.3 | yargs 17.7.2 can't be loaded via `require('yargs/yargs')` on Node 26 (its extensionless CommonJS file sits in a `"type": "module"` package, which Node 26 now runs as ESM). 17.7.3 fixes that. Nothing else in the lockfile moved. |
 | `double-agent-stacks/data/external/userAgentConfig.json` | `chrome-139-0, chrome-138-0` → `chrome-143-0, chrome-142-0` | What `syncLatestAgentIds.ts` writes for the new default browser. |
 | `.github/workflows/lint-and-test.yml` | Test matrix runs Node 26 only (was 20 and 22), including the older-Chrome jobs; `PUPPETEER_SKIP_DOWNLOAD`; lint runs on the Ubuntu job again | Lint was tied to Node 18, which upstream had already dropped from the matrix, so it had stopped running. It passes on Node 26 (662 files, 0 errors). Puppeteer: see "Known Node 26 issues" below. |
+| `agent/main/lib/MacChromeBundle.ts`, `agent/main/lib/Browser.ts` | On macOS, before launch, Hero's downloaded Chrome gets the bundle ID `org.ulixee.chrome` and is re-signed ad hoc | Otherwise GoogleUpdater takes it for the Mac's Google Chrome and replaces it with the current release. See "The Hero fix" below. |
 | `.github/workflows/{js-branch,double-agent-probes,double-agent-rsync,emulator-data,profile-doms,new-profiles}.yml` | `node-version` `18`/`20` → `26`; `PUPPETEER_SKIP_DOWNLOAD` | None of these jobs runs DoubleAgent's puppeteer runner. |
 | `.nvmrc` | `20` → `26` | |
 | `tsconfig.json`, `tsconfig.dist.json` | exclude `v26` | Keeps this folder out of `build/`. |
@@ -195,9 +196,10 @@ The cause is Google's updater, not Hero or the runner:
 1. A Google-branded Chrome registers itself with GoogleUpdater about 19 seconds after it starts
    (`chrome/browser/updater/scheduler.cc`). It registers under its bundle ID, `com.google.Chrome`, with its own app
    folder as the path to update. No command-line switch turns this off.
-2. The Chrome that `@ulixee/chrome-143-0` downloads to `~/Library/Caches/ulixee/chrome/143.0.7499.193/` is Google's
-   signed build with that same bundle ID. Its `KSUpdateURL=https://localhost/...` used to keep the old Keystone
-   updater away, but the current GoogleUpdater ignores it.
+2. The Chrome that `@ulixee/chrome-143-0` downloads to `~/Library/Caches/ulixee/chrome/143.0.7499.193/` is Ulixee's
+   repackaging of Google's build. Ulixee re-signed it with its own developer ID (team DY8K483XWV) but kept Google's
+   bundle ID. Its `KSUpdateURL=https://localhost/...` used to keep the old Keystone updater away, but the current
+   GoogleUpdater ignores it.
 3. So Hero's Chrome takes over the system Chrome's update registration, and GoogleUpdater updates it **in place**.
    On the macos-26 runner, a few minutes into the run, the folder named `143.0.7499.193` started Chrome
    158.0.8127.108.
@@ -210,13 +212,14 @@ Run on its own, a fresh Chrome 143 on the runner accepted every locale. The fail
 that kept a browser open for minutes (`agent/main/test/navigation.test.js`). With the probe branch's logging, the
 failing pages reported `Chrome/158.0.8127.108` while Hero had launched the 143 binary.
 
-**CI fix:** the macOS job now makes Hero's Chrome folder root-owned before the tests
+**First CI fix** (commit 6d16c3e3, since replaced by the Hero fix below): the macOS job made Hero's Chrome folder
+root-owned before the tests
 (`sudo chown -R root:wheel ~/Library/Caches/ulixee/chrome`). Chrome doesn't register a root-owned app (it would ask
 an admin to set up a system-wide updater instead), and the user-level updater can't write to it. In a test run of
 `navigation.test.js` followed by `proxyLeak.test.js`, all 81 tests passed and the folder still held 143.0.7499.193.
 The macOS job keeps its 90-minute limit; the other jobs keep 30.
 
-The full matrix with the fix (run [47415248344](https://github.com/Stag-Org/hero/actions/runs/47415248344)) had no
+The full matrix with that CI fix (run [47415248344](https://github.com/Stag-Org/hero/actions/runs/47415248344)) had no
 locale errors anywhere:
 
 | Job | First attempt | Re-run of failed jobs |
@@ -245,8 +248,62 @@ at Hero's 143 folder after a Hero run. That means:
   way (and no longer matches the 143 emulation data);
 - the real Chrome in `/Applications` may stop updating until it is opened again, which re-registers it.
 
-Fixing that for users means the downloaded Chrome must not register as `com.google.Chrome` (for example, a
-different bundle ID, which needs re-signing), or Hero must detect the swap. Neither is done here.
+### The Hero fix: Hero's Chrome gets its own bundle ID
+
+Since commit a0184968, `Browser.launch()` calls `prepareMacChromeBundle()` (`agent/main/lib/MacChromeBundle.ts`)
+before it starts Chrome. If the Chrome is in Hero's download folder (`~/Library/Caches/ulixee/chrome`, or
+`BROWSERS_DIR`) and its bundle ID is `com.google.Chrome`, Hero:
+
+1. changes `CFBundleIdentifier` in its `Info.plist` to `org.ulixee.chrome`;
+2. re-signs the outer app ad hoc (`codesign --force --sign -`). macOS kills an app whose `Info.plist` no longer
+   matches its signature, and only Ulixee could redo Ulixee's signature. The framework and helper apps inside keep
+   Ulixee's signature. Ulixee signs without the hardened runtime, so the ad hoc app can still load them.
+
+Chrome then registers with GoogleUpdater as `org.ulixee.chrome`. Google's update server answers that ID with
+`error-unknownApplication`, so nothing replaces Hero's copy, and the real Chrome's registration is left alone. The
+changes don't alter how Chrome behaves:
+
+- Chrome takes its release channel from `KSProductID` and `KSChannelID`, not the bundle ID, so it still runs as
+  stable.
+- A branded Chrome reads macOS-managed policies from `com.google.Chrome` whatever its bundle ID, so policies still
+  apply.
+
+How the fix handles edge cases:
+
+- **Parallel launches.** A lock folder next to the app (`Google Chrome.app.bundle-id-lock`) keeps them (for example
+  jest workers) from starting the app between steps 1 and 2.
+- **A swapped bundle.** If the app's major version isn't the one Hero expects, which is what an updater swap looks
+  like, launch fails with `ChromeVersionMismatchError`. Its message says how to reinstall. Before, Hero launched the
+  wrong Chrome without any warning.
+- **Other Chromes.** Hero never changes a Chrome outside its download folder, such as one set with
+  `CHROME_143_BIN`.
+- **An app Hero can't change**, for example a root-owned one. Hero logs `MacChromeBundle.CouldNotChangeBundleId` and
+  launches it anyway.
+
+What the fix doesn't change:
+
+- On a Mac without GoogleUpdater, Hero's Chrome still installs one from inside its own bundle in order to register,
+  as it did before.
+- A Mac where a Hero run already took over the real Chrome's registration stays that way until the real Chrome runs
+  for about 20 seconds.
+
+Results on the Mac used for this branch:
+
+- The six test files used for the investigation all passed (149 tests, run in parallel) with no locale errors.
+- Hero's cached Chrome 143 now has ID `org.ulixee.chrome` and a valid signature.
+- GoogleUpdater lists it under that ID, and `com.google.chrome` still points at `/Applications/Google Chrome.app`.
+
+The macOS CI job no longer has the root-ownership step. Instead it prints the updater registrations after the tests.
+In the first run without that step (run [47950347248](https://github.com/Stag-Org/hero/actions/runs/47950347248)):
+
+- **macOS:** 645 tests passed and 5 failed in 21 minutes, with no locale errors. The report showed Hero's Chrome as
+  `org.ulixee.chrome`, registered with the runner's GoogleUpdater at 143.0.7499.193, its own path.
+- **The 5 macOS failures:** four were the flaky ones listed above (`navigation.test.js` "can wait for another page",
+  `DomStateGenerator.test.js` and two in `Worker.test.js`). The fifth was `core/test/events.test.js` "receives close
+  event when closed", with the same `read ECONNRESET` seen on Ubuntu.
+- **Ubuntu, Chrome 135:** Jest ran out of JavaScript heap (the 4 GB `--max-old-space-size`) 11 minutes into the
+  tests. The bundle fix does nothing on Linux, and this job passed in the run before.
+- **Ubuntu (Chrome 143, 130 and 120) and Windows:** passed.
 
 Locally on macOS, `default-browser-emulator/test/polyfills.test.js` fails 5/5 (Chrome stops responding while the
 DOM extractor walks `window`), with Chrome 139 too and on Node 24. It passes on GitHub's Linux and Windows runners.
