@@ -19,7 +19,7 @@ jobs:
       PUPPETEER_SKIP_DOWNLOAD: 'true'
       # address of your DoubleAgent collect-controller, e.g. http://da.example.com:3000
       DA_COLLECT_CONTROLLER_HOST: ${{ vars.DA_COLLECT_CONTROLLER_HOST }}
-    timeout-minutes: 60
+    timeout-minutes: 180
     steps:
       - name: Install pcap
         run: sudo apt-get update && sudo apt-get install -y libpcap-dev
@@ -58,6 +58,7 @@ jobs:
         env:
           BROWSERSTACK_USER: ${{ secrets.BROWSERSTACK_USER }}
           BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
+          BROWSERSTACK_PARALLEL: ${{ vars.BROWSERSTACK_PARALLEL }}
 
       - name: 'Collect Local Doms'
         run: yarn workspace @ulixee/unblocked-browser-profiler profile:dom-local

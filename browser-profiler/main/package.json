@@ -12,6 +12,7 @@
     "cleanProfiles": "node -e 'require(\".../../build/browser-profiler/main/scripts/runBrowserstack.js\").cleanProfiles()'",
     "profile:browserstack": "node --inspect -e 'require(\"../../build/browser-profiler/main/scripts/runBrowserstack.js\").default().catch(console.error)'",
     "profile:dom-browserstack": "node --inspect -e 'require(\"../../build/browser-profiler/main/scripts/runBrowserstackDoms.js\").default()'",
+    "profile:self-hosted": "node -e 'require(\"../../build/browser-profiler/main/scripts/runSelfHosted.js\").default().catch(e => { console.error(e); process.exit(1); })'",
     "profile:dom-local": "node --inspect -e 'require(\"../../build/browser-profiler/main/scripts/runLocalDoms.js\").default()'"
   },
   "dependencies": {

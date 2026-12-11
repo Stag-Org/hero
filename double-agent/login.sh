@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 
-SERVER_PEM="$HOME/.ssh/id_rsa_ulixee_digital_ocean"
+SERVER_PEM="${DA_SSH_KEY:-$HOME/.ssh/id_da_server}"
+: "${REMOTE:?Set REMOTE to the DoubleAgent server address (the DA_SERVER repository variable)}"
 
-ssh -i $SERVER_PEM root@$REMOTE
+ssh -i "$SERVER_PEM" "root@$REMOTE"
