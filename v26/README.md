@@ -62,7 +62,8 @@ Upstream ran them with Ulixee's own credentials and server, which a fork can't u
 | `DA_SERVER` | `203.0.113.10` | Rsync: where to copy and restart DoubleAgent |
 | `DA_COLLECT_CONTROLLER_HOST` | `http://da.example.com:3000` | Profiles, Profile:DOM: the BrowserStack browsers get their test assignments from it |
 
-**The DoubleAgent server** (the code is `double-agent/` in this repo; `yarn prod` runs `collect-controller`):
+**The DoubleAgent server** (the code is `double-agent/` in this repo; `yarn prod` runs `collect-controller`).
+[`double-agent/server/README.md`](../double-agent/server/README.md) has the scripts that set it up, deploy it and check it:
 
 - A Linux machine with root (the TCP plugin captures packets) and ports 80, 443, 3000 and 3001–20000 open.
 - Node 24 via nvm, plus Yarn 1, pm2 and `libpcap-dev`. Not Node 26: the `pcap` module doesn't compile on it.

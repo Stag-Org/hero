@@ -1,0 +1,159 @@
+#!/usr/bin/env bash
+#
+# Prepares a fresh Ubuntu 24.04 machine to run the DoubleAgent collect server.
+# Run it once as root on the server; it is safe to run again (every step checks before it acts).
+#
+#   scp double-agent/server/provision.sh root@<server>:~ && ssh root@<server>
+#   MAIN_DOMAIN=da.example.com CROSS_DOMAIN=da-external.example.net CERT_EMAIL=ops@example.com ./provision.sh
+#
+# It asks for the GitHub Packages token (read:packages) on the terminal, so the token never lands in
+# your shell history. Set NPM_TOKEN instead to run it unattended.
+#
+# What it does:
+#   1. apt packages: build tools (pcap compiles from source), libpcap-dev, rsync, certbot, ufw
+#   2. nvm + Node 24 (not 26: the pcap module doesn't compile on it), Yarn 1 and pm2, started by systemd
+#   3. ufw: opens 22, 80 (Let's Encrypt), 443, 3000 (collect-controller) and 3001-20000 (plugin servers)
+#   4. ~/double-agent/.env with the four host names and the network device pcap listens on
+#   5. ~/.npmrc so `yarn` can install @stag-org packages from GitHub Packages
+#   6. Let's Encrypt certificates for <MAIN_DOMAIN> (also covering the sub and cross-site names) and for
+#      <TLS_DOMAIN>, plus a renewal hook that restarts the pm2 process `da` so it loads the new certificates.
+#      Skipped, with a warning, until all four names resolve to this machine. Run the script again then.
+#
+# After this, deploy the code with the Rsync workflow (.github/workflows/double-agent-rsync.yml) or deploy.sh.
+
+set -euo pipefail
+
+NODE_MAJOR=24
+NVM_VERSION=v0.40.3
+DA_DIR="$HOME/double-agent"
+
+: "${MAIN_DOMAIN:?Set MAIN_DOMAIN, e.g. da.example.com}"
+: "${CROSS_DOMAIN:?Set CROSS_DOMAIN, a name on a different registrable domain, e.g. da-external.example.net}"
+SUB_DOMAIN="${SUB_DOMAIN:-sub.$MAIN_DOMAIN}"
+TLS_DOMAIN="${TLS_DOMAIN:-tls.$MAIN_DOMAIN}"
+
+log() { printf '\n\033[1m==> %s\033[0m\n' "$*"; }
+warn() { printf '\n\033[33mWARNING: %s\033[0m\n' "$*" >&2; }
+
+if [[ $EUID -ne 0 ]]; then
+  echo "Run this as root: the TCP plugin captures packets, and the deploy workflow logs in as root." >&2
+  exit 1
+fi
+
+#### 1. System packages ##############################################################################
+log "Installing system packages"
+export DEBIAN_FRONTEND=noninteractive
+apt-get update -y
+apt-get install -y build-essential python3 git curl rsync libpcap-dev certbot ufw dnsutils openssl
+
+#### 2. Node 24, Yarn 1, pm2 ###########################################################################
+log "Installing nvm, Node $NODE_MAJOR, Yarn 1 and pm2"
+export NVM_DIR="$HOME/.nvm"
+if [[ ! -s "$NVM_DIR/nvm.sh" ]]; then
+  curl -fsSL "https://raw.githubusercontent.com/nvm-sh/nvm/$NVM_VERSION/install.sh" | bash
+fi
+# nvm.sh reads unset variables and returns non-zero from some internal checks
+set +eu
+# shellcheck disable=SC1091
+source "$NVM_DIR/nvm.sh"
+nvm install "$NODE_MAJOR"
+nvm alias default "$NODE_MAJOR"
+nvm use default
+set -eu
+npm install -g yarn@1 pm2
+NODE_BIN_DIR="$(dirname "$(command -v node)")"
+
+# Restart `da` after a reboot. The deploy workflow runs `pm2 save` after it starts the process.
+pm2 startup systemd -u root --hp "$HOME" >/dev/null
+
+#### 3. Firewall #######################################################################################
+log "Opening firewall ports"
+ufw allow OpenSSH
+ufw allow 80/tcp
+ufw allow 443/tcp
+ufw allow 3000:20000/tcp
+ufw --force enable
+ufw status
+
+#### 4. ~/double-agent/.env ############################################################################
+log "Writing $DA_DIR/.env"
+mkdir -p "$DA_DIR"
+NET_DEVICE="${TCP_NETWORK_DEVICE:-$(ip route show default | awk '{print $5; exit}')}"
+cat >"$DA_DIR/.env" <<EOF
+# Written by double-agent/server/provision.sh. Rsync deploys don't overwrite this file.
+# The build copies it next to the code, where it overrides .env.defaults.
+MAIN_DOMAIN=$MAIN_DOMAIN
+SUB_DOMAIN=$SUB_DOMAIN
+TLS_DOMAIN=$TLS_DOMAIN
+CROSS_DOMAIN=$CROSS_DOMAIN
+
+# The interface the TCP plugin captures packets on (the default is lo0, the macOS loopback)
+TCP_NETWORK_DEVICE=$NET_DEVICE
+EOF
+cat "$DA_DIR/.env"
+
+#### 5. ~/.npmrc #######################################################################################
+log "Writing ~/.npmrc for GitHub Packages"
+if grep -q '^//npm.pkg.github.com/:_authToken=' "$HOME/.npmrc" 2>/dev/null && [[ -z "${NPM_TOKEN:-}" ]]; then
+  echo "$HOME/.npmrc already has a GitHub Packages token; leaving it. Set NPM_TOKEN to replace it."
+else
+  if [[ -z "${NPM_TOKEN:-}" ]]; then
+    read -r -s -p "GitHub token with read:packages for Stag-Org (input hidden): " NPM_TOKEN
+    echo
+  fi
+  touch "$HOME/.npmrc"
+  chmod 600 "$HOME/.npmrc"
+  sed -i '/^@stag-org:registry=/d; /^\/\/npm.pkg.github.com\/:_authToken=/d' "$HOME/.npmrc"
+  {
+    echo '@stag-org:registry=https://npm.pkg.github.com'
+    echo "//npm.pkg.github.com/:_authToken=$NPM_TOKEN"
+  } >>"$HOME/.npmrc"
+fi
+if npm view @stag-org/commons version >/dev/null 2>&1; then
+  echo "GitHub Packages OK: @stag-org/commons $(npm view @stag-org/commons version)"
+else
+  warn "The token in ~/.npmrc can't read @stag-org/commons. Deploys will fail until it can."
+fi
+
+#### 6. Certificates ###################################################################################
+log "Issuing Let's Encrypt certificates"
+THIS_IP="$(curl -fsS4 https://api.ipify.org || true)"
+dns_ready=1
+for name in "$MAIN_DOMAIN" "$SUB_DOMAIN" "$TLS_DOMAIN" "$CROSS_DOMAIN"; do
+  resolved="$(dig +short A "$name" | tail -n1)"
+  if [[ -z "$resolved" || ( -n "$THIS_IP" && "$resolved" != "$THIS_IP" ) ]]; then
+    warn "$name resolves to '${resolved:-nothing}', not this machine (${THIS_IP:-unknown IP})."
+    dns_ready=0
+  fi
+done
+
+if [[ $dns_ready -eq 0 ]]; then
+  warn "Skipping certificates. Point the four names at ${THIS_IP:-this machine}, then run this script again."
+else
+  : "${CERT_EMAIL:?Set CERT_EMAIL for Lets Encrypt expiry notices}"
+  # DoubleAgent doesn't listen on port 80, so certbot's standalone server can use it, now and at renewal.
+  # The HTTP servers use the main certificate for the main, sub and cross-site names (collect/servers/Certs.ts).
+  certbot certonly --standalone --non-interactive --agree-tos -m "$CERT_EMAIL" --keep-until-expiring \
+    --cert-name "$MAIN_DOMAIN" -d "$MAIN_DOMAIN" -d "$SUB_DOMAIN" -d "$CROSS_DOMAIN"
+  certbot certonly --standalone --non-interactive --agree-tos -m "$CERT_EMAIL" --keep-until-expiring \
+    --cert-name "$TLS_DOMAIN" -d "$TLS_DOMAIN"
+
+  # DoubleAgent reads the certificates once, at start, so restart it after a renewal.
+  mkdir -p /etc/letsencrypt/renewal-hooks/deploy
+  cat >/etc/letsencrypt/renewal-hooks/deploy/restart-double-agent.sh <<EOF
+#!/usr/bin/env bash
+PATH="$NODE_BIN_DIR:\$PATH" pm2 restart da --update-env || true
+EOF
+  chmod +x /etc/letsencrypt/renewal-hooks/deploy/restart-double-agent.sh
+  systemctl list-timers certbot.timer --no-pager || true
+  ls -l "/etc/letsencrypt/live/$MAIN_DOMAIN" "/etc/letsencrypt/live/$TLS_DOMAIN"
+fi
+
+log "Done"
+cat <<EOF
+Next:
+  - Add this machine's address as the repository variable DA_SERVER, and its host key as the secret KNOWN_HOSTS:
+      ssh-keyscan -t ed25519 ${THIS_IP:-<this machine>}
+  - Put the deploy key's public half in /root/.ssh/authorized_keys.
+  - Run the Rsync workflow, then .github/workflows/double-agent-check.yml (or server/check.sh) to test.
+EOF

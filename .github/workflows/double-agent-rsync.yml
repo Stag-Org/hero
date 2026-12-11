@@ -1,20 +1,49 @@
 name: Rsync
 
+# Deploys double-agent/ to the DoubleAgent collect server and restarts it under pm2 as `da`.
+# Server setup: double-agent/server/README.md. Needs:
+#   secrets   SSH_KEY, KNOWN_HOSTS (and optionally PACKAGES_TOKEN, see below)
+#   variables DA_SERVER, plus DA_MAIN_DOMAIN and DA_CROSS_DOMAIN for the smoke test
+
 on:
   release:
     types: [published]
   workflow_dispatch:
 
+permissions:
+  contents: read
+  # GITHUB_TOKEN can read the @stag-org packages linked to this repository
+  packages: read
+
+concurrency:
+  group: double-agent-deploy
+  cancel-in-progress: false
+
 jobs:
   deploy:
-    name: Deploy latest to Digital Ocean
+    name: Deploy DoubleAgent
     timeout-minutes: 30
 
     runs-on: ubuntu-latest
     env:
-      # puppeteer 23 (used only by DoubleAgent's puppeteer runner) cannot unpack its Chrome download on Node 26; this job doesn't use it
+      # puppeteer 23 (used only by DoubleAgent's puppeteer runner) isn't needed to build or deploy
       PUPPETEER_SKIP_DOWNLOAD: 'true'
+      REMOTE: ${{ vars.DA_SERVER }}
     steps:
+      - name: Check configuration
+        env:
+          HAS_SSH_KEY: ${{ secrets.SSH_KEY != '' }}
+          HAS_KNOWN_HOSTS: ${{ secrets.KNOWN_HOSTS != '' }}
+        run: |
+          missing=()
+          [ -n "$REMOTE" ] || missing+=("variable DA_SERVER")
+          [ "$HAS_SSH_KEY" = true ] || missing+=("secret SSH_KEY")
+          [ "$HAS_KNOWN_HOSTS" = true ] || missing+=("secret KNOWN_HOSTS")
+          if [ ${#missing[@]} -gt 0 ]; then
+            echo "::error::Missing ${missing[*]}. See double-agent/server/README.md."
+            exit 1
+          fi
+
       - name: Install pcap
         run: sudo apt-get install -y libpcap-dev
 
@@ -22,14 +51,26 @@ jobs:
         with:
           submodules: 'true'
 
+      # The server runs Node 24 (the pcap module doesn't compile on 26), so build with the same version
       - uses: actions/setup-node@v4
         with:
-          node-version: 26
-          cache: 'yarn'
+          node-version: 24
 
+      # Built on its own, double-agent installs @stag-org/commons and friends from GitHub Packages
+      - name: GitHub Packages token
+        run: echo "//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}" >> ~/.npmrc
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.PACKAGES_TOKEN || secrets.GITHUB_TOKEN }}
+
+      # Catches compile errors before anything reaches the server, which builds again from source
       - name: Yarn build
-        run: pwd && yarn && yarn build
+        run: yarn && yarn build
         working-directory: ./double-agent
+
+      # pcap is an optional dependency, so yarn carries on without it if it doesn't compile
+      - name: Check pcap loads
+        run: node -e "require('pcap')"
+        working-directory: ./double-agent/build
 
       - name: Install SSH key
         uses: shimataro/ssh-key-action@v2
@@ -40,21 +81,36 @@ jobs:
 
       - name: rsync over ssh
         working-directory: ./double-agent
-        run: rsync -avzhm -e "ssh -i ~/.ssh/id_da_server" --exclude-from '.rsyncignore' . root@$REMOTE:~/double-agent
-        env:
-          REMOTE: ${{ vars.DA_SERVER }}
+        run: rsync -avzhm -e "ssh -i ~/.ssh/id_da_server" --exclude-from '.rsyncignore' . "root@$REMOTE:~/double-agent"
 
-      - name: reboot server
+      - name: Rebuild and restart on the server
         run: |
-          ssh -i "~/.ssh/id_da_server" "root@$REMOTE" /bin/bash << EOF
-            cd double-agent
-            source "\$HOME/.nvm/nvm.sh"
-            pm2 stop da &> /dev/null
-            pm2 delete da &> /dev/null
+          ssh -i ~/.ssh/id_da_server "root@$REMOTE" /bin/bash << 'EOF'
+            set -e
+            cd ~/double-agent
+            source "$HOME/.nvm/nvm.sh"
+            nvm use default > /dev/null
+            echo "Node $(node -v) on $(hostname)"
+            test -f .env || { echo "::error::~/double-agent/.env is missing. Run server/provision.sh first."; exit 1; }
+            pm2 stop da &> /dev/null || true
+            pm2 delete da &> /dev/null || true
             rm -rf /tmp/double-agent-download-data/
             yarn
             yarn build
+            (cd build && node -e "require('pcap')") || { echo "::error::pcap didn't compile on the server, so the TCP plugin can't capture. Is libpcap-dev installed and Node 24 the nvm default?"; exit 1; }
             pm2 start "yarn prod" --name=da --time
+            pm2 save
+            for i in $(seq 1 30); do
+              if curl -fs -o /dev/null http://localhost:3000/favicon.ico; then echo "da is up"; exit 0; fi
+              sleep 2
+            done
+            echo "::error::da didn't answer on port 3000 within 60 seconds"
+            pm2 logs da --nostream --lines 100
+            exit 1
           EOF
-        env:
-          REMOTE: ${{ vars.DA_SERVER }}
+
+  check:
+    name: Smoke test
+    needs: deploy
+    if: ${{ vars.DA_MAIN_DOMAIN != '' }}
+    uses: ./.github/workflows/double-agent-check.yml

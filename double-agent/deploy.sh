@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 
-CURRENT_DIR=$( cd "$(dirname "${BASH_SOURCE[0]}")" ; pwd -P )
-SERVER_PEM="$HOME/.ssh/id_rsa_ulixee_digital_ocean"
+CURRENT_DIR=$( cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P )
+cd "$CURRENT_DIR" || exit 1
+SERVER_PEM="${DA_SSH_KEY:-$HOME/.ssh/id_da_server}"
+: "${REMOTE:?Set REMOTE to the DoubleAgent server address (the DA_SERVER repository variable)}"
 
 #cleanupOnExit() {
 #  printf "\n\nClosing node processes..."
@@ -11,7 +13,7 @@ SERVER_PEM="$HOME/.ssh/id_rsa_ulixee_digital_ocean"
 #
 #trap cleanupOnExit EXIT
 
-rsync -avzhm -e "ssh -i $SERVER_PEM" --exclude-from '.rsyncignore' . root@$REMOTE:~/double-agent
+rsync -avzhm -e "ssh -i $SERVER_PEM" --exclude-from '.rsyncignore' . "root@$REMOTE:~/double-agent"
 
 echo "-- REMOTE SCRIPT ---------------------------------------------------------------"
 ssh -i "$SERVER_PEM" "root@$REMOTE" /bin/bash << EOF
@@ -23,5 +25,6 @@ ssh -i "$SERVER_PEM" "root@$REMOTE" /bin/bash << EOF
   yarn
   yarn build
   pm2 start "yarn prod" --time --name=da
+  pm2 save
   pm2 logs da --format --lines=100
 EOF
