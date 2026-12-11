@@ -1,6 +1,6 @@
 import Log from '@stag-org/commons/lib/Logger';
 import IBrowserEngine from '@stag-org/unblocked-specification/agent/browser/IBrowserEngine';
-import ChromeApp from '@ulixee/chrome-app';
+import ChromeApp from '@stag-org/chrome-app';
 import { execFile } from 'child_process';
 import { promises as Fs } from 'fs';
 import * as Path from 'path';
@@ -36,7 +36,8 @@ export class ChromeVersionMismatchError extends Error {
       `Hero expected Chrome ${expectedVersion} at "${appPath}", but that app is Chrome ${actualVersion}. ` +
         `Something replaced it, most likely Google's updater (GoogleUpdater) while the copy was still registered as ` +
         `Google Chrome. Delete "${Path.dirname(appPath)}", then reinstall it from your project folder with ` +
-        `node -e "require('@ulixee/chrome-${major}-${minor}/install')"`,
+        `node -e "require('@stag-org/chrome-${major}-${minor}/install')" ` +
+        `(or @ulixee/chrome-${major}-${minor} for Chrome 144 and older)`,
     );
     this.name = 'ChromeVersionMismatchError';
   }

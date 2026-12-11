@@ -22,7 +22,6 @@ import ITcpSettings from '@stag-org/unblocked-specification/agent/net/ITcpSettin
 import IDnsSettings from '@stag-org/unblocked-specification/agent/net/IDnsSettings';
 import IPoint from '@stag-org/unblocked-specification/agent/browser/IPoint';
 import IDevtoolsSession from '@stag-org/unblocked-specification/agent/browser/IDevtoolsSession';
-import ChromeApp from '@ulixee/chrome-app';
 import { IHooksProvider } from '@stag-org/unblocked-specification/agent/hooks/IHooks';
 import { IFrame } from '@stag-org/unblocked-specification/agent/browser/IFrame';
 import IResourceType from '@stag-org/unblocked-specification/agent/net/IResourceType';
@@ -81,7 +80,7 @@ export default class Plugins implements IUnblockedPlugins {
     pluginClasses ??= [];
     pluginConfigs ??= {};
 
-    if (this.profile.browserEngine instanceof ChromeApp) {
+    if (ChromeEngine.isChromeApp(this.profile.browserEngine)) {
       this.profile.browserEngine = new ChromeEngine(this.profile.browserEngine);
     }
 

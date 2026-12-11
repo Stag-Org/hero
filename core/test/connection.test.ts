@@ -1,8 +1,8 @@
 import { Hero, Helpers } from '@ulixee/hero-testing';
 import Log from '@stag-org/commons/lib/Logger';
 import DefaultBrowserEmulator from '@stag-org/default-browser-emulator';
-import { DependenciesMissingError } from '@ulixee/chrome-app/lib/DependenciesMissingError';
-import ChromeApp from '@ulixee/chrome-app/index';
+import { DependenciesMissingError } from '@stag-org/chrome-app/lib/DependenciesMissingError';
+import ChromeApp from '@stag-org/chrome-app/index';
 import BrowserEngine from '@stag-org/default-browser-emulator/lib/BrowserEngine';
 import Core from '..';
 

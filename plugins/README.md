@@ -146,6 +146,6 @@ This project has a [code of conduct](../CODE_OF_CONDUCT.md). By interacting with
 [double-agent]: ../double-agent
 [spec]: ../specification
 [jspath]: ../jspath
-[vault]: https://github.com/ulixee/chrome-versions
+[vault]: https://github.com/Stag-Org/chrome-versions
 [fake]: https://github.com/kkoooqq/fakebrowser
 [stealth]: https://github.com/berstend/puppeteer-extra

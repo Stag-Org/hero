@@ -1,7 +1,8 @@
-import ChromeApp from '@ulixee/chrome-app';
+import ChromeApp from '@stag-org/chrome-app';
 import IBrowserEngineOption from '@stag-org/unblocked-specification/agent/browser/IBrowserEngineOption';
 import { IVersion } from '@stag-org/unblocked-specification/plugin/IUserAgentOption';
 import DataLoader from './DataLoader';
+import { requireChromePackage, toBrowserId } from './chromePackages';
 
 type IBrowserEngineOptionAndVersion = IBrowserEngineOption & { version: IVersion };
 
@@ -15,7 +16,7 @@ export default class BrowserEngineOptions {
     this.checkForInstalled();
     this.default = this.installedOptions[0];
     if (defaultBrowserId) {
-      const id = defaultBrowserId.replace('@ulixee/', '');
+      const id = toBrowserId(defaultBrowserId);
       this.default = this.installedOptions.find(x => x.id === id);
       if (!this.default) {
         if (this.browserIdsNeedingDataFiles.has(id) || this.getInstalled(id)) {
@@ -32,7 +33,7 @@ export default class BrowserEngineOptions {
         throw new Error(`The Default Browser Engine specified in your environment is not installed\n\n
 -------- reinstall the browser in your working directory -------
         
-                npm install @ulixee/${defaultBrowserId}
+                npm install @stag-org/${id}
         
 ----------------------------------------------------------------
       `);
@@ -42,9 +43,8 @@ export default class BrowserEngineOptions {
 
   private getInstalled(browserId: string): ChromeApp {
     try {
-      // eslint-disable-next-line import/no-dynamic-require
-      const ChromeVersion = require(`@ulixee/${browserId}`);
-      return new ChromeVersion();
+      const ChromeVersion = requireChromePackage(browserId);
+      return ChromeVersion ? new ChromeVersion() : null;
     } catch (e) {
       return null;
     }

@@ -5,10 +5,13 @@ import { navigateDevtoolsToUrl } from './ChromeUtils';
 
 const dockerWorkingDirectory = Path.resolve(__dirname, `../../chrome-docker`);
 
-export function buildChromeDocker(version: string, chromeUrl: string): string {
+export function buildChromeDocker(
+  version: string,
+  chromeUrl: string,
+  chromeFolder = chromeUrl.match(/chrome_(.+)_linux.tar.gz$/)[1],
+): string {
   const dockerName = `chromes-${version}`;
-  console.log(chromeUrl);
-  const chromeFolder = chromeUrl.match(/chrome_(.+)_linux.tar.gz$/)[1];
+  console.log(chromeUrl.split('?')[0]);
   const dockerArgs = [
     `--build-arg chrome_url="${chromeUrl}"`,
     `--build-arg chrome_folder="${chromeFolder}"`,
@@ -19,7 +22,7 @@ export function buildChromeDocker(version: string, chromeUrl: string): string {
     dockerArgs.push('--platform=linux/amd64');
   }
   const command = `docker build ${dockerArgs.join(' ')} .`;
-  console.log(command);
+  console.log(command.replace(/chrome_url="[^"]*"/, `chrome_url="${chromeUrl.split('?')[0]}"`));
   execSync(command, { stdio: 'inherit', cwd: dockerWorkingDirectory });
   return dockerName;
 }

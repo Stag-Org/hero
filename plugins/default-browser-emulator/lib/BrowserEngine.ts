@@ -1,7 +1,8 @@
 import { existsSync } from 'fs';
 import IBrowserEngine from '@stag-org/unblocked-specification/agent/browser/IBrowserEngine';
 import IBrowserEngineOption from '@stag-org/unblocked-specification/agent/browser/IBrowserEngineOption';
-import ChromeApp from '@ulixee/chrome-app';
+import ChromeApp from '@stag-org/chrome-app';
+import { requireChromePackage } from './chromePackages';
 import BrowserEngineOptions from './BrowserEngineOptions';
 
 export default class BrowserEngine implements IBrowserEngine {
@@ -48,7 +49,7 @@ export default class BrowserEngine implements IBrowserEngine {
 -------------- NPM INSTALL ----------------------
 -------------------------------------------------
 
- npm install @ulixee/${this.engineOption.id}
+ npm install @stag-org/${this.engineOption.id}
 
 -------------------------------------------------
 `;
@@ -66,13 +67,8 @@ ${remedyMessage}`);
       throw new Error(`Invalid browser engine requested ${option.name}`);
     }
     try {
-      // eslint-disable-next-line global-require,import/no-dynamic-require
-      let ChromeAtMajorVersion = require(`@ulixee/${option.id}`);
-      if (ChromeAtMajorVersion.default) {
-        ChromeAtMajorVersion = ChromeAtMajorVersion.default;
-      }
-
-      return new ChromeAtMajorVersion();
+      const ChromeAtMajorVersion = requireChromePackage(option.id);
+      if (ChromeAtMajorVersion) return new ChromeAtMajorVersion();
     } catch (err) {
       /* no op */
     }
