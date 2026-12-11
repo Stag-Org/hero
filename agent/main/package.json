@@ -5,7 +5,7 @@
   "main": "index.js",
   "dependencies": {
     "@ulixee/chrome-143-0": "^7499.193.11",
-    "@ulixee/chrome-app": "^1.0.3",
+    "@stag-org/chrome-app": "^1.1.0",
     "@stag-org/commons": "2.0.0-alpha.34",
     "@stag-org/js-path": "2.0.0-alpha.34",
     "@stag-org/unblocked-agent-mitm": "2.0.0-alpha.34",

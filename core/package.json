@@ -51,7 +51,7 @@
   },
   "devDependencies": {
     "@types/better-sqlite3": "^7.6.11",
-    "@ulixee/chrome-app": "1.0.3",
+    "@stag-org/chrome-app": "^1.1.0",
     "@stag-org/hero": "2.0.0-alpha.34",
     "@ulixee/hero-testing": "2.0.0-alpha.34"
   },

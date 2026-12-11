@@ -2,12 +2,34 @@ import { ChildProcess, spawn } from 'child_process';
 import * as ChromeLauncher from 'chrome-launcher';
 import { LaunchedChrome } from 'chrome-launcher';
 import * as CDP from 'chrome-remote-interface';
-import ChromeApp from '@ulixee/chrome-app';
+import ChromeApp from '@stag-org/chrome-app';
+import { getDownloadRequest } from '@stag-org/chrome-app/lib/installChrome';
+import Axios from 'axios';
 
 let chromeProcess: ChildProcess;
 
-export function getChromeDownloadUrlForLinux(fullVersion: string): string {
-  return `https://github.com/ulixee/chrome-versions/releases/download/${fullVersion}/chrome_${fullVersion}_linux.tar.gz`;
+/**
+ * Returns a url that Docker can download the Linux Chrome tarball from without credentials.
+ * Stag-Org/chrome-versions is private, so with a token this resolves the GitHub API asset url
+ * to the short-lived signed storage url it redirects to (valid for a few minutes).
+ */
+export async function getChromeDownloadUrlForLinux(fullVersion: string): Promise<string> {
+  const { url, headers } = await getDownloadRequest(
+    fullVersion,
+    `chrome_${fullVersion}_linux.tar.gz`,
+  );
+  if (!headers) return url;
+
+  const response = await Axios.get(url, {
+    headers,
+    maxRedirects: 0,
+    validateStatus: status => status >= 200 && status < 400,
+    responseType: 'stream',
+  });
+  response.data.destroy?.();
+  const location = response.headers.location;
+  if (!location) throw new Error(`Expected a redirect for Chrome ${fullVersion} from ${url}`);
+  return location;
 }
 
 let counter = 0;
