@@ -1,0 +1,26 @@
+{
+  "name": "@double-agent/collect-tls-clienthello",
+  "version": "2.0.0-alpha.34",
+  "description": "Collects the TLS clienthello handshake when initiating a secure connection",
+  "homepage": "https://ulixee.org",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Stag-Org/hero.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Stag-Org/hero/issues"
+  },
+  "license": "MIT",
+  "author": "Data Liberation Foundation",
+  "engines": {
+    "node": ">=20"
+  },
+  "main": "index.js",
+  "types": "index.d.ts",
+  "dependencies": {
+    "@double-agent/collect": "2.0.0-alpha.34",
+    "@double-agent/config": "2.0.0-alpha.34",
+    "@double-agent/tls-server": "2.0.0-alpha.34"
+  },
+  "private": true
+}

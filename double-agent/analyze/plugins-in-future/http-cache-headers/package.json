@@ -1,0 +1,24 @@
+{
+  "name": "@double-agent/http-cache",
+  "version": "1.0.0",
+  "description": "Http caching headers sent in different conditions vs default user agent behavior",
+  "homepage": "https://ulixee.org",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Stag-Org/hero.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Stag-Org/hero/issues"
+  },
+  "license": "MIT",
+  "author": "Data Liberation Foundation",
+  "engines": {
+    "node": ">=20"
+  },
+  "main": "index.js",
+  "private": true,
+  "checkCategories": [
+    "Cache Headers"
+  ],
+  "scripts": {}
+}
