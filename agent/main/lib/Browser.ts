@@ -173,6 +173,11 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
 
       return this;
     } catch (err) {
+      // If Chrome quit on its own, say how before we kill it (a kill would report SIGKILL instead)
+      const chromeExit = await Promise.race([
+        this.process.exited.promise,
+        new Promise<null>(resolve => setTimeout(() => resolve(null), 1e3).unref()),
+      ]);
       await this.process.close();
 
       // give it a second to read errors
@@ -185,6 +190,12 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
         message += ` ${err.message}`;
       }
 
+      if (chromeExit) {
+        message += `\n\nChrome exited by itself (exit code: ${chromeExit.code}, signal: ${chromeExit.signal}).`;
+      }
+      if (this.process.launchStdout.length) {
+        message += `\n\nChrome Stdout:\n\t${this.process.launchStdout.join('\n\t')}`;
+      }
       if (this.process.launchStderr.length) {
         message += `\n\n\nSometimes a reason can be found in the Chrome Stderr logs:\n\t${this.process.launchStderr.join(
           '\n\t',
