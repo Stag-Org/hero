@@ -379,6 +379,44 @@ describe('basic MitM tests', () => {
     await httpServer.close();
     await mitmServer.close();
   });
+
+  it.each([
+    ['CONNECT', 'CONNECT example.org:443 HTTP/1.1\r\nHost: example.org:443\r\n\r\n'],
+    [
+      'websocket upgrade',
+      'GET http://example.org/ws HTTP/1.1\r\nHost: example.org\r\nConnection: Upgrade\r\n' +
+        'Upgrade: websocket\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n',
+    ],
+  ])(
+    'should survive a client resetting an unauthenticated %s socket',
+    async (_kind, rawRequest) => {
+      const mitmServer = await MitmServer.start(certificateGenerator);
+      Helpers.needsClosing.push(mitmServer);
+
+      // Node hands CONNECT and upgrade sockets to the proxy without its own error handler. Chrome
+      // gets a 407 here first, and resets the socket if the page or browser closes meanwhile.
+      const serverSocketClosed = createPromise<void>();
+      const onSocket = (_req: http.IncomingMessage, socket: Socket): void => {
+        socket.once('close', () => serverSocketClosed.resolve());
+      };
+      (mitmServer as any).httpServer.prependListener('connect', onSocket);
+      (mitmServer as any).httpServer.prependListener('upgrade', onSocket);
+
+      const client = new Socket();
+      const gotResponse = createPromise<string>();
+      client.once('data', data => gotResponse.resolve(data.toString()));
+      client.on('error', () => null);
+      client.connect(mitmServer.port, 'localhost', () => client.write(rawRequest));
+
+      expect(await gotResponse.promise).toMatch(/^HTTP\/1.1 407/);
+      // a reset (RST) makes the proxy's next read fail with ECONNRESET
+      client.resetAndDestroy();
+      await serverSocketClosed.promise;
+      // let any 'error' event from the reset surface inside this test
+      await new Promise(setImmediate);
+      await mitmServer.close();
+    },
+  );
 });
 
 function createSession(

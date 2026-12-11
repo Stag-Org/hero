@@ -247,8 +247,9 @@ export default class MitmProxy {
     socket: Socket,
     head: Buffer,
   ): Promise<void> {
-    // Node removes the server's own socket error handler before emitting 'upgrade', so a reset from the
-    // browser (e.g. a page closing) would otherwise be an uncaught ECONNRESET on the early-return paths below
+    // Node removes the http server's own socket error handler when it hands an upgrade socket to
+    // this listener. Without one here, a client that resets the connection while we answer one of
+    // the early returns below (407, 504, closing) crashes the process with "read ECONNRESET".
     socket.on('error', error =>
       this.onConnectError(clientToProxyRequest.url, 'ClientToProxy.UpgradeSocketError', error),
     );
@@ -293,8 +294,10 @@ export default class MitmProxy {
     socket: net.Socket,
     head: Buffer,
   ): Promise<void> {
-    // Node removes the server's own socket error handler before emitting 'connect', so add ours before
-    // any early return: otherwise a reset from the browser is an uncaught ECONNRESET
+    // Node removes the http server's own socket error handler when it hands a CONNECT socket to this
+    // listener, so attach ours before any early return. Chrome first sends CONNECT without
+    // credentials and gets a 407 below; if it resets that socket (page or browser closing), an
+    // unhandled 'error' would crash the process with "read ECONNRESET".
     socket.on('error', error => {
       this.onConnectError(request.url, 'ClientToProxy.ConnectError', error);
       this.serverConnects.delete(socket);
@@ -389,8 +392,8 @@ export default class MitmProxy {
       const requestSession = this.sessionById[sessionId];
       if (
         requestSession.bypassAllWithEmptyResponse ||
-        (await requestSession.willInterceptRequest(new URL(`https://${hostname}:${port}`))) ||
-        (await requestSession.willInterceptRequest(new URL(`https://${hostname}`)))
+        await requestSession.willInterceptRequest(new URL(`https://${hostname}:${port}`)) ||
+        await requestSession.willInterceptRequest(new URL(`https://${hostname}`))
       ) {
         return false;
       }
