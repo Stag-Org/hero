@@ -12,6 +12,9 @@ sets the server up, deploys it and checks it. Tracking issue: [#3](https://githu
 | [`../../.github/workflows/double-agent-rsync.yml`](../../.github/workflows/double-agent-rsync.yml) | Deploys: copies `double-agent/` to the server, rebuilds it and restarts it under pm2 as `da`, then runs the check. |
 | [`../../.github/workflows/double-agent-check.yml`](../../.github/workflows/double-agent-check.yml) | Runs `check.sh` by hand, or after each deploy. |
 
+Profiles can be collected with BrowserStack (the Profiles and Profile:DOM workflows) or, more cheaply, on
+machines you control: see [`browser-profiler/self-hosted/README.md`](../../browser-profiler/self-hosted/README.md).
+
 ## What the server needs
 
 - **A Linux VM with root.** The TCP plugin captures packets with `pcap`. 2 vCPU and 4 GB is enough to start.

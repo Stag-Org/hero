@@ -1,3 +1,4 @@
+import { WebDriver } from 'selenium-webdriver';
 import ShutdownHandler from '@stag-org/commons/lib/ShutdownHandler';
 import SeleniumRunner from '@ulixee/double-agent-stacks/lib/SeleniumRunner';
 import AssignmentsClient from '@double-agent/runner/lib/AssignmentsClient';
@@ -15,11 +16,28 @@ export default class SeleniumRunners {
   public async singleAssignment(
     agent: IBrowserstackAgent,
     userAgentId: string,
-    options: {
-      userId?: string;
-      rerunPluginIds?: string[];
-      downloadDir?: string;
-    } = {},
+    options: ISingleAssignmentOptions = {},
+  ): Promise<boolean> {
+    console.log('Running agent [%s]', userAgentId, agent);
+    return await this.runAssignment(
+      () => BrowserStack.buildWebDriver(agent),
+      agent.browser,
+      agent.browser_version,
+      userAgentId,
+      options,
+    );
+  }
+
+  /**
+   * Runs one DoubleAgent assignment in a browser that buildDriver opens (on BrowserStack, or on
+   * this machine for runLocalSelenium), then downloads the profiles DoubleAgent recorded.
+   */
+  public async runAssignment(
+    buildDriver: () => Promise<WebDriver>,
+    browserName: string,
+    browserVersion: string,
+    userAgentId: string,
+    options: ISingleAssignmentOptions = {},
   ): Promise<boolean> {
     options.downloadDir ??= BrowserProfiler.userAgentDir(userAgentId);
     const { userId, rerunPluginIds, downloadDir } = options;
@@ -27,11 +45,10 @@ export default class SeleniumRunners {
     let runner: SeleniumRunner;
     try {
       const assignment = await client.createSingleUserAgentIdAssignment(userAgentId);
-      console.log('Running agent [%s]', userAgentId, agent);
-      const driver = await BrowserStack.buildWebDriver(agent);
+      const driver = await buildDriver();
       if (!driver) return false;
 
-      const runnerOptions = SeleniumRunner.getRunnerOptions(agent.browser, agent.browser_version);
+      const runnerOptions = SeleniumRunner.getRunnerOptions(browserName, browserVersion);
 
       runner = new SeleniumRunner(driver, runnerOptions);
       this.runners.add(runner);
@@ -49,4 +66,10 @@ export default class SeleniumRunners {
       await runner?.stop().catch(() => null);
     }
   }
+}
+
+export interface ISingleAssignmentOptions {
+  userId?: string;
+  rerunPluginIds?: string[];
+  downloadDir?: string;
 }
