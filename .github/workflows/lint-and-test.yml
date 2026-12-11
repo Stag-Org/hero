@@ -49,7 +49,8 @@ jobs:
 
       - name: Install pcap
         if: ${{ matrix.os == 'ubuntu-22.04' }}
-        run: sudo apt-get install -y libpcap-dev
+        # the runner image's apt index goes stale (404 on superseded packages), so refresh it first
+        run: sudo apt-get update && sudo apt-get install -y libpcap-dev
 
       - name: Chocolatey Install Action
         if: ${{ matrix.os == 'windows-latest' }}
