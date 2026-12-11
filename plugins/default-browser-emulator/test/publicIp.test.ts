@@ -131,14 +131,19 @@ const peerConnection = new RTCPeerConnection({
   }],
 });
 const candidates = [];
+// resolve when ICE gathering completes (null candidate), not after a fixed delay: on slow CI runners
+// (Windows) no candidate had arrived after 500 ms. Cap the wait at 5 s.
+let onGatheringDone;
+const gatheringDone = new Promise(resolve => {
+  onGatheringDone = resolve;
+  setTimeout(resolve, 5000);
+});
 peerConnection.onicecandidate = function (evt) {
   if (evt.candidate) {
     console.log(evt.candidate);
     candidates.push(evt.candidate.candidate);
-  }
-
-  if (peerConnection.iceGatheringState === 'complete') {
-    peerConnection.close();
+  } else {
+    onGatheringDone();
   }
 };
 
@@ -146,6 +151,9 @@ if ('createDataChannel' in peerConnection) peerConnection.createDataChannel('tes
 return peerConnection
   .createOffer()
   .then(offer => peerConnection.setLocalDescription(offer))
-  .then(() => new Promise(resolve => setTimeout(resolve, 500)))
-  .then(() => candidates);
+  .then(() => gatheringDone)
+  .then(() => {
+    peerConnection.close();
+    return candidates;
+  });
 })()`;

@@ -106,6 +106,30 @@ To use them in another project, add `@stag-org:registry=https://npm.pkg.github.c
 `@ulixee/chrome-143-0` have install scripts not yet in an `allowScripts` list; it still runs them, but approving
 them (`npm install-scripts approve <pkg>`) keeps that working if npm starts enforcing it.
 
+## Stag-Org's Chrome packages (`Stag-Org/chrome-versions`)
+
+Ulixee stopped packaging Chrome at 148 (npm packages stop at 144), so Stag-Org builds its own from
+[Stag-Org/chrome-versions](https://github.com/Stag-Org/chrome-versions), a private fork of `ulixee/chrome-versions`
+(issue #4):
+
+- A daily workflow records the stable Chrome for Windows, macOS and Linux in `versions.json`, then builds
+  `chrome_<version>_<os>.tar.gz` release assets for Chrome 159 and later and publishes
+  `@stag-org/chrome-<major>-0` and `@stag-org/chrome-app` to GitHub Packages once every OS has a build.
+- The repository is private, so the downloader fetches release assets through the GitHub API with a token: the
+  first of `CHROME_VERSIONS_TOKEN`, `GITHUB_TOKEN`, `GH_TOKEN`, `NODE_AUTH_TOKEN`, or the
+  `//npm.pkg.github.com/:_authToken` line of an `.npmrc`. A classic PAT with `repo` and `read:packages` works for
+  both the package and the download.
+- Hero looks up `@stag-org/chrome-N-0` first and falls back to `@ulixee/chrome-N-0`, so the older versions the test
+  matrix uses (120, 130, 135) and the current default `@ulixee/chrome-143-0` still work. The default moves to
+  159 in #7, once there is emulation data for it (#5).
+- Hero itself depends on `@stag-org/chrome-app`, so installing this repository needs the GitHub Packages token in
+  `~/.npmrc` too (CI writes one in each workflow).
+
+```bash
+npm install @stag-org/chrome-159-0    # with @stag-org:registry and a token in .npmrc
+ULX_DEFAULT_BROWSER_ID=chrome-159-0 node v26/which-engine.cjs   # finds it; reports missing data until #5
+```
+
 ## Building on Node 26
 
 Node 26 doesn't ship Corepack, so use the repo's own Yarn release (or install Yarn 1 globally):
@@ -233,9 +257,11 @@ The failures left look flaky; none came back on re-run:
 
 - macOS: `Worker.test.js` (two tests, "Target closed") and `DomStateGenerator.test.js` ("extracts common asserts
   only from the given time range", which depends on timing) failed on the first attempt only.
-- macOS: `navigation.test.js` "can wait for another page" (without MITM) sometimes hangs until its 60-second
-  timeout, and the file retries it 3 times, so it then takes about 5 minutes instead of 40 s. It failed the same
-  way before the fix, and passed in 2 of the 3 runs with it.
+- macOS: `navigation.test.js` "can wait for another page" (with and without MITM) hung until its 60-second
+  timeout in every macOS run from 790aeb1 on. Cause: the test started listening for the popup
+  (`page.popupInitializeFn`) only after the click's `interact()` resolved, but `Page.initialize()` checks for that
+  listener once, so on the slower macOS runner the popup finished initializing first and was never reported. The
+  test now listens before clicking (PR #8); the "should handle popups" test in the same file had the same race.
 - Ubuntu, Chrome 143: three runs in a row each had one test fail with `read ECONNRESET`, a different test each time
   (`interact.test.js` in the human emulator, then two different tests in `agent/main/test/Pool.test.js`). Worth
   watching.
