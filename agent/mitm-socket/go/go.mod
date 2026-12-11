@@ -1,19 +1,19 @@
 module connect
 
-go 1.24
+go 1.27
 
-toolchain go1.24.2
+toolchain go1.27.5
 
 require (
 	github.com/Microsoft/go-winio v0.6.2
-	github.com/refraction-networking/utls v1.8.0
-	golang.org/x/net v0.38.0
+	github.com/refraction-networking/utls v1.8.3-0.20261118233537-360383f893fb
+	golang.org/x/net v0.65.0
 )
 
 require (
-	github.com/andybalholm/brotli v1.1.1 // indirect
-	github.com/klauspost/compress v1.18.0 // indirect
-	golang.org/x/crypto v0.37.0 // indirect
-	golang.org/x/sys v0.32.0 // indirect
-	golang.org/x/text v0.24.0 // indirect
+	github.com/klauspost/compress v1.20.5 // indirect
+	github.com/molecule-man/go-brrr v1.2.0 // indirect
+	golang.org/x/crypto v0.61.0 // indirect
+	golang.org/x/sys v0.51.0 // indirect
+	golang.org/x/text v0.45.0 // indirect
 )
