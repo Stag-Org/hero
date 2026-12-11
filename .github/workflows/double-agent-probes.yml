@@ -17,7 +17,7 @@ jobs:
       PUPPETEER_SKIP_DOWNLOAD: 'true'
     steps:
       - name: Install pcap
-        run: sudo apt-get install -y libpcap-dev
+        run: sudo apt-get update && sudo apt-get install -y libpcap-dev
 
       - name: Clone Profile Data
         run: git clone https://github.com/Stag-Org/browser-profile-data.git
