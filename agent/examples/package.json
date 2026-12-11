@@ -1,9 +1,9 @@
 {
   "name": "@ulixee/unblocked-agent-examples",
   "private": true,
-  "version": "2.0.0-alpha.34",
+  "version": "2.0.0-alpha.35",
   "dependencies": {
-    "@stag-org/js-path": "2.0.0-alpha.34",
-    "@stag-org/unblocked-agent": "2.0.0-alpha.34"
+    "@stag-org/js-path": "2.0.0-alpha.35",
+    "@stag-org/unblocked-agent": "2.0.0-alpha.35"
   }
 }
