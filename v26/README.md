@@ -1,7 +1,7 @@
 # Hero on Node 26 + Chrome 143
 
-The `node26-chrome143` branch of [Stag-Org/hero](https://github.com/Stag-Org/hero) (a fork of
-[ulixee/hero](https://github.com/ulixee/hero)) makes the Hero monorepo build and run on Node.js 26 (Active LTS
+This work was done on the `node26-chrome143` branch of [Stag-Org/hero](https://github.com/Stag-Org/hero) (a fork
+of [ulixee/hero](https://github.com/ulixee/hero)) and merged into `main` in December 2026 (issue #2). It makes the Hero monorepo build and run on Node.js 26 (Active LTS
 since 2026-10-28), moves Hero's default browser from Chrome 139 to Chrome 143, and renames the published
 packages from `@ulixee/*` to `@stag-org/*` for GitHub Packages. This folder holds the scripts used to check
 that, plus a postinstall patch for people who use upstream's npm-published `@ulixee` `2.0.0-alpha.34` packages.
@@ -77,8 +77,10 @@ Upstream ran them with Ulixee's own credentials and server, which a fork can't u
   **publish the packages first**. The Rsync workflow's own build step has the same need.
 
 Scheduled workflows only run from the default branch (and GitHub may want them enabled in the Actions tab of a
-fork), so these start running on their own only once this branch is merged into `main`. Until the secrets and
-variables exist they will fail.
+fork). Since this work was merged into `main`, the four scheduled data workflows (DA Probes, Profiles, Profile:DOM,
+Emulator Data) skip their scheduled runs unless the repository variable `DATA_PIPELINE_ENABLED` is `true`, because
+without the secrets and variables above they fail. Manual runs (Run workflow in the Actions tab) always run. Set
+the variable once the `PAT` secret, BrowserStack credentials and DoubleAgent server exist (issue #3).
 
 ## Publishing to GitHub Packages
 

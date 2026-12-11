@@ -7,6 +7,9 @@ on:
 
 jobs:
   profiler:
+    # Scheduled runs are off until the data pipeline is set up (issue #3): set repository variable DATA_PIPELINE_ENABLED=true to turn them on.
+    # Manual runs (workflow_dispatch) always run.
+    if: ${{ github.event_name == 'workflow_dispatch' || vars.DATA_PIPELINE_ENABLED == 'true' }}
     name: 'Update Emulator Profile Data'
     runs-on: ubuntu-latest
     env:
