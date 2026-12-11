@@ -233,9 +233,11 @@ The failures left look flaky; none came back on re-run:
 
 - macOS: `Worker.test.js` (two tests, "Target closed") and `DomStateGenerator.test.js` ("extracts common asserts
   only from the given time range", which depends on timing) failed on the first attempt only.
-- macOS: `navigation.test.js` "can wait for another page" (without MITM) sometimes hangs until its 60-second
-  timeout, and the file retries it 3 times, so it then takes about 5 minutes instead of 40 s. It failed the same
-  way before the fix, and passed in 2 of the 3 runs with it.
+- macOS: `navigation.test.js` "can wait for another page" (with and without MITM) hung until its 60-second
+  timeout in every macOS run from 790aeb1 on. Cause: the test started listening for the popup
+  (`page.popupInitializeFn`) only after the click's `interact()` resolved, but `Page.initialize()` checks for that
+  listener once, so on the slower macOS runner the popup finished initializing first and was never reported. The
+  test now listens before clicking (PR #8); the "should handle popups" test in the same file had the same race.
 - Ubuntu, Chrome 143: three runs in a row each had one test fail with `read ECONNRESET`, a different test each time
   (`interact.test.js` in the human emulator, then two different tests in `agent/main/test/Pool.test.js`). Worth
   watching.
