@@ -1,0 +1,193 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.ChromeVersionMismatchError = exports.heroChromeBundleId = void 0;
+exports.prepareMacChromeBundle = prepareMacChromeBundle;
+exports.ensureChromeBundleId = ensureChromeBundleId;
+exports.getAppBundlePath = getAppBundlePath;
+const Logger_1 = require("@stag-org/commons/lib/Logger");
+const chrome_app_1 = require("@ulixee/chrome-app");
+const child_process_1 = require("child_process");
+const fs_1 = require("fs");
+const Path = require("path");
+const util_1 = require("util");
+const { log } = (0, Logger_1.default)(module);
+const execFileAsync = (0, util_1.promisify)(child_process_1.execFile);
+// About 19 seconds after it starts, a Google Chrome build registers itself with GoogleUpdater, the updater that the
+// Google Chrome on most Macs installs, under its bundle ID and its own path (chrome/browser/updater in Chromium). Hero
+// downloads Ulixee's build of Chrome, which keeps Google's bundle ID, so it takes over the registration of the Google
+// Chrome installed on the Mac. GoogleUpdater then updates Hero's copy in place to the current release, and stops
+// updating the real Chrome until that runs again.
+//
+// With its own bundle ID, Hero's Chrome registers as an app that Google's update server doesn't know, so nothing
+// updates it. Changing Info.plist invalidates the bundle's signature, which macOS enforces at launch, so the outer
+// bundle is then re-signed ad hoc. Its framework and helper apps keep Ulixee's signature.
+exports.heroChromeBundleId = 'org.ulixee.chrome';
+const googleChromeBundleId = 'com.google.Chrome';
+const lockWaitMs = 60e3;
+const staleLockMs = 30e3;
+class ChromeVersionMismatchError extends Error {
+    constructor(appPath, expectedVersion, actualVersion) {
+        const [major, minor] = expectedVersion.split('.');
+        super(`Hero expected Chrome ${expectedVersion} at "${appPath}", but that app is Chrome ${actualVersion}. ` +
+            `Something replaced it, most likely Google's updater (GoogleUpdater) while the copy was still registered as ` +
+            `Google Chrome. Delete "${Path.dirname(appPath)}", then reinstall it from your project folder with ` +
+            `node -e "require('@ulixee/chrome-${major}-${minor}/install')"`);
+        this.name = 'ChromeVersionMismatchError';
+    }
+}
+exports.ChromeVersionMismatchError = ChromeVersionMismatchError;
+/**
+ * Gives a Chrome that Hero downloaded on macOS its own bundle ID, so that GoogleUpdater doesn't treat it as the Google
+ * Chrome installed on the Mac. Does nothing on other platforms or for a Chrome that Hero didn't download.
+ */
+async function prepareMacChromeBundle(engine) {
+    if (process.platform !== 'darwin' || engine.name !== 'chrome')
+        return;
+    if (!engine.executablePath || !engine.fullVersion)
+        return;
+    const appPath = getAppBundlePath(engine.executablePath);
+    if (!appPath)
+        return;
+    // only change bundles in Hero's download folder, never a Chrome the user pointed Hero at
+    const browsersDir = new chrome_app_1.default(engine.fullVersion).browsersDir;
+    const relativePath = Path.relative(browsersDir, appPath);
+    if (!relativePath || relativePath.startsWith('..') || Path.isAbsolute(relativePath))
+        return;
+    try {
+        await ensureChromeBundleId(appPath, engine.fullVersion);
+    }
+    catch (error) {
+        if (error instanceof ChromeVersionMismatchError)
+            throw error;
+        // A bundle Hero can't change, such as one owned by root, still launches. Chrome doesn't register a root-owned
+        // bundle with GoogleUpdater, but any other one stays exposed.
+        log.warn('MacChromeBundle.CouldNotChangeBundleId', {
+            appPath,
+            error,
+            sessionId: null,
+        });
+    }
+}
+/**
+ * Changes the bundle ID of the Chrome app at appPath from Google's to Hero's and re-signs it ad hoc, if that hasn't
+ * been done yet. Safe to call from several processes at once.
+ */
+async function ensureChromeBundleId(appPath, expectedVersion) {
+    const lockPath = `${appPath}.bundle-id-lock`;
+    // Fast path: done already, and no other process is in the middle of changing it. A process changes Info.plist
+    // before it re-signs, so a bundle with Hero's ID is only safe to launch once the lock is gone.
+    const info = await readInfoPlist(appPath).catch(() => null);
+    if (info)
+        assertVersion(appPath, info, expectedVersion);
+    if (info && info.CFBundleIdentifier !== googleChromeBundleId && !(await exists(lockPath)))
+        return;
+    await withLock(lockPath, async () => {
+        const current = await readInfoPlist(appPath);
+        assertVersion(appPath, current, expectedVersion);
+        if (current.CFBundleIdentifier === googleChromeBundleId) {
+            await execFileAsync('/usr/bin/plutil', [
+                '-replace',
+                'CFBundleIdentifier',
+                '-string',
+                exports.heroChromeBundleId,
+                getInfoPlistPath(appPath),
+            ]);
+        }
+        else if (current.CFBundleIdentifier !== exports.heroChromeBundleId) {
+            // not a bundle ID GoogleUpdater would confuse with Google Chrome
+            return;
+        }
+        else if (await isSignatureValid(appPath)) {
+            return;
+        }
+        // re-sign only the outer bundle: Info.plist is bound to its signature
+        await execFileAsync('/usr/bin/codesign', ['--force', '--sign', '-', appPath]);
+        log.info('MacChromeBundle.ChangedBundleId', {
+            appPath,
+            bundleId: exports.heroChromeBundleId,
+            sessionId: null,
+        });
+    });
+}
+function getAppBundlePath(executablePath) {
+    const contentsDir = Path.dirname(Path.dirname(executablePath));
+    if (Path.basename(Path.dirname(executablePath)) !== 'MacOS')
+        return null;
+    if (Path.basename(contentsDir) !== 'Contents')
+        return null;
+    const appPath = Path.dirname(contentsDir);
+    if (!appPath.endsWith('.app'))
+        return null;
+    return appPath;
+}
+function getInfoPlistPath(appPath) {
+    return Path.join(appPath, 'Contents', 'Info.plist');
+}
+async function readInfoPlist(appPath) {
+    const { stdout } = await execFileAsync('/usr/bin/plutil', [
+        '-convert',
+        'json',
+        '-o',
+        '-',
+        getInfoPlistPath(appPath),
+    ]);
+    return JSON.parse(stdout);
+}
+// Compares major versions only: an updater swap jumps to the current release, and a stricter check could reject a
+// download whose build number differs from its package's.
+function assertVersion(appPath, info, expectedVersion) {
+    const version = info.CFBundleShortVersionString;
+    if (!version || !expectedVersion)
+        return;
+    if (version.split('.')[0] !== expectedVersion.split('.')[0]) {
+        throw new ChromeVersionMismatchError(appPath, expectedVersion, version);
+    }
+}
+async function isSignatureValid(appPath) {
+    try {
+        await execFileAsync('/usr/bin/codesign', ['--verify', appPath]);
+        return true;
+    }
+    catch {
+        return false;
+    }
+}
+async function exists(path) {
+    try {
+        await fs_1.promises.stat(path);
+        return true;
+    }
+    catch {
+        return false;
+    }
+}
+async function withLock(lockPath, fn) {
+    const waitUntil = Date.now() + lockWaitMs;
+    for (;;) {
+        try {
+            await fs_1.promises.mkdir(lockPath);
+            break;
+        }
+        catch (error) {
+            if (error.code !== 'EEXIST')
+                throw error;
+        }
+        const stats = await fs_1.promises.stat(lockPath).catch(() => null);
+        if (stats && Date.now() - stats.mtimeMs > staleLockMs) {
+            // left behind by a process that died while it held the lock
+            await fs_1.promises.rm(lockPath, { recursive: true, force: true });
+            continue;
+        }
+        if (Date.now() > waitUntil) {
+            throw new Error(`Timed out waiting for another process to release "${lockPath}"`);
+        }
+        await new Promise(resolve => setTimeout(resolve, 100));
+    }
+    try {
+        await fn();
+    }
+    finally {
+        await fs_1.promises.rm(lockPath, { recursive: true, force: true });
+    }
+}
+//# sourceMappingURL=MacChromeBundle.js.map

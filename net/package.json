@@ -1,0 +1,27 @@
+{
+  "name": "@stag-org/net",
+  "version": "2.0.0-alpha.34",
+  "description": "Common networking for the Ulixee projects",
+  "homepage": "https://ulixee.org",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Stag-Org/hero.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Stag-Org/hero/issues"
+  },
+  "license": "MIT",
+  "author": "Data Liberation Foundation",
+  "engines": {
+    "node": ">=20"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  },
+  "main": "index.js",
+  "types": "index.d.ts",
+  "dependencies": {
+    "@stag-org/commons": "2.0.0-alpha.34",
+    "ws": "^8.18.0"
+  }
+}
