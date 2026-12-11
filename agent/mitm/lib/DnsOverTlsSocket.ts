@@ -88,11 +88,14 @@ export default class DnsOverTlsSocket {
       try {
         this.isConnected = this.connect();
         await this.isConnected;
-        // re-run pending queries
-        for (const [id, entry] of this.pending) {
-          this.pending.delete(id);
-          const newHost = this.getDnsResponse(entry.host);
-          entry.resolvable.resolve(newHost);
+        if (this.isClosing) return;
+        // re-run pending queries. Take them out of the map first: getDnsResponse adds a new entry
+        // per query, and a Map iterator visits entries added during iteration, so re-querying
+        // while iterating this.pending never ends (it blocks the event loop until the heap is full).
+        const unanswered = [...this.pending.values()];
+        this.pending.clear();
+        for (const entry of unanswered) {
+          entry.resolvable.resolve(this.getDnsResponse(entry.host));
         }
       } catch (error) {
         this.logger.info('Error re-connecting to dns', {
@@ -109,7 +112,12 @@ export default class DnsOverTlsSocket {
       type: 'A',
     });
     const resolvable = createPromise<IDnsResponse>(5e3);
-    this.pending.set(id, { host, resolvable });
+    const entry = { host, resolvable };
+    this.pending.set(id, entry);
+    // forget queries that time out, so a later reconnect doesn't re-send them
+    resolvable.promise.catch(() => {
+      if (this.pending.get(id) === entry) this.pending.delete(id);
+    });
     return resolvable.promise;
   }
 

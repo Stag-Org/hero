@@ -144,79 +144,95 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
       await this.launchPromise.promise;
     }
 
-    try {
-      this.process = new BrowserProcess(this.engine);
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        this.process = new BrowserProcess(this.engine);
 
-      this.connection = new Connection(this.process.transport);
-      this.devtoolsSession = this.connection.rootSession;
+        this.connection = new Connection(this.process.transport);
+        this.devtoolsSession = this.connection.rootSession;
 
-      this.bindDevtoolsEvents();
+        this.bindDevtoolsEvents();
 
-      // Pipe transport needs data send to detect if it is connected/functional
-      this.process.transport.send('');
-      await this.process.isProcessFunctionalPromise;
-      // Needs to be after isProcessFunctionalPromise to make sure our transport is ready
-      await this.testConnection();
+        // Pipe transport needs data send to detect if it is connected/functional
+        this.process.transport.send('');
+        await this.process.isProcessFunctionalPromise;
+        // Needs to be after isProcessFunctionalPromise to make sure our transport is ready
+        await this.testConnection();
 
-      this.process.once('close', () => this.emit('close'));
+        this.process.once('close', () => this.emit('close'));
 
-      this.launchPromise.resolve();
-      log.stats('Browser.Launched', {
-        ...this.version,
-        executablePath: this.engine.executablePath,
-        desiredFullVersion: this.engine.fullVersion,
-        sessionId: null,
-        parentLogId,
-      });
+        this.launchPromise.resolve();
+        log.stats('Browser.Launched', {
+          ...this.version,
+          executablePath: this.engine.executablePath,
+          desiredFullVersion: this.engine.fullVersion,
+          sessionId: null,
+          parentLogId,
+        });
 
-      if (this.engine.isHeaded) this.preferencesInterceptor = new DevtoolsPreferences(this.engine);
+        if (this.engine.isHeaded) this.preferencesInterceptor = new DevtoolsPreferences(this.engine);
 
-      return this;
-    } catch (err) {
-      // If Chrome quit on its own, say how before we kill it (a kill would report SIGKILL instead)
-      const chromeExit = await Promise.race([
-        this.process.exited.promise,
-        new Promise<null>(resolve => setTimeout(() => resolve(null), 1e3).unref()),
-      ]);
-      await this.process.close();
+        return this;
+      } catch (err) {
+        // If Chrome quit on its own, say how before we kill it (a kill would report SIGKILL instead)
+        const chromeExit = await Promise.race([
+          this.process.exited.promise,
+          new Promise<null>(resolve => setTimeout(() => resolve(null), 1e3).unref()),
+        ]);
+        await this.process.close();
 
-      // give it a second to read errors
-      const processError = await this.process.isProcessFunctionalPromise.catch(error => error);
+        // Chrome 143 on Linux occasionally segfaults in its first ~100 ms, before DevTools answers (about
+        // 1 launch in several hundred). Nothing we send causes it, and a second process starts normally.
+        if (attempt === 1 && chromeExit?.signal && !this.isShuttingDown) {
+          log.warn('Browser.LaunchCrashed.Retrying', {
+            signal: chromeExit.signal,
+            chromeStderr: this.process.launchStderr.join('\n'),
+            parentLogId,
+            sessionId: null,
+          });
+          continue;
+        }
 
-      let message = 'Failed to launch Chrome!';
-      // eslint-disable-next-line no-ex-assign
-      if (err.code === 'EPIPE' && processError) err = processError;
-      if (err.code !== 'EPIPE') {
-        message += ` ${err.message}`;
+        // give it a second to read errors
+        const processError = await this.process.isProcessFunctionalPromise.catch(error => error);
+
+        let message = 'Failed to launch Chrome!';
+        // eslint-disable-next-line no-ex-assign
+        if (err.code === 'EPIPE' && processError) err = processError;
+        if (err.code !== 'EPIPE') {
+          message += ` ${err.message}`;
+        }
+
+        if (chromeExit) {
+          message += `\n\nChrome exited by itself (exit code: ${chromeExit.code}, signal: ${chromeExit.signal}).`;
+        }
+        if (this.process.launchStdout.length) {
+          message += `\n\nChrome Stdout:\n\t${this.process.launchStdout.join('\n\t')}`;
+        }
+        if (this.process.launchStderr.length) {
+          message += `\n\n\nSometimes a reason can be found in the Chrome Stderr logs:\n\t${this.process.launchStderr.join(
+            '\n\t',
+          )}`;
+        }
+        const launchError = new BrowserLaunchError(
+          message,
+          err.stack.split(/\r?\n/).slice(1).join('\n'),
+        );
+
+        this.launchPromise.reject(launchError);
+        log.stats('Browser.LaunchError', {
+          launchError,
+          parentLogId,
+          chromeStderr: this.process.launchStderr.join('\n'),
+          sessionId: null,
+        });
+        setImmediate(() => this.emit('close'));
       }
-
-      if (chromeExit) {
-        message += `\n\nChrome exited by itself (exit code: ${chromeExit.code}, signal: ${chromeExit.signal}).`;
-      }
-      if (this.process.launchStdout.length) {
-        message += `\n\nChrome Stdout:\n\t${this.process.launchStdout.join('\n\t')}`;
-      }
-      if (this.process.launchStderr.length) {
-        message += `\n\n\nSometimes a reason can be found in the Chrome Stderr logs:\n\t${this.process.launchStderr.join(
-          '\n\t',
-        )}`;
-      }
-      const launchError = new BrowserLaunchError(
-        message,
-        err.stack.split(/\r?\n/).slice(1).join('\n'),
-      );
-
-      this.launchPromise.reject(launchError);
-      log.stats('Browser.LaunchError', {
-        launchError,
-        parentLogId,
-        chromeStderr: this.process.launchStderr.join('\n'),
-        sessionId: null,
-      });
-      setImmediate(() => this.emit('close'));
-    } finally {
-      await this.launchPromise.promise;
+      break;
     }
+    // rejects with the launch error
+    await this.launchPromise.promise;
+    return this;
   }
 
   public async newContext(options: IBrowserContextCreateOptions = {}): Promise<BrowserContext> {
