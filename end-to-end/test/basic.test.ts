@@ -231,8 +231,15 @@ describe('basic Full Client tests', () => {
     Helpers.needsClosing.push(heroCore);
     heroCore.addConnection(bridge.transportToClient);
 
+    // Measure parallelism directly: count requests in flight at once. Inferring it from the finish order of
+    // random delays failed whenever the random delays happened to finish in start order.
+    let inFlight = 0;
+    let maxInFlight = 0;
     koaServer.get('/random-delay', async ctx => {
-      await new Promise(resolve => setTimeout(resolve, Math.random() * 1000));
+      inFlight += 1;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      await new Promise(resolve => setTimeout(resolve, 1000));
+      inFlight -= 1;
       ctx.body = { test: true };
     });
 
@@ -249,6 +256,6 @@ describe('basic Full Client tests', () => {
       }),
     );
     expect(resultOrder).toHaveLength(10);
-    expect(resultOrder).not.toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    expect(maxInFlight).toBeGreaterThan(1);
   });
 });

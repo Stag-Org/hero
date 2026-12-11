@@ -20,6 +20,9 @@ export default class BrowserProcess extends TypedEventEmitter<{ close: void }> {
 
   public isProcessFunctionalPromise = new Resolvable<boolean>();
   public launchStderr: string[] = [];
+  public launchStdout: string[] = [];
+  /** Resolves when Chrome itself exits (not when we fake an exit while killing it). */
+  public readonly exited = new Resolvable<{ code: number | null; signal: NodeJS.Signals | null }>();
   private processKilled = false;
   private readonly launchedProcess: ChildProcess;
   private remoteDebuggingUrl?: Resolvable<string>;
@@ -127,7 +130,10 @@ export default class BrowserProcess extends TypedEventEmitter<{ close: void }> {
     const name = this.browserEngine.name;
 
     readline.createInterface({ input: stdout }).on('line', line => {
-      if (line) log.stats(`${name}.stdout`, { message: line, sessionId: null });
+      if (!line) return;
+      this.launchStdout.push(line);
+      if (this.launchStdout.length > 100) this.launchStdout = this.launchStdout.slice(-100);
+      log.stats(`${name}.stdout`, { message: line, sessionId: null });
     });
     readline.createInterface({ input: stderr }).on('line', line => {
       if (!line) return;
@@ -148,6 +154,11 @@ export default class BrowserProcess extends TypedEventEmitter<{ close: void }> {
     });
 
     this.launchedProcess.once('exit', this.onChildProcessExit);
+    this.launchedProcess.on('exit', (code: number | null, signal: NodeJS.Signals | null) => {
+      // killChildProcess emits a bare 'exit' (no arguments) itself; only record the real one
+      if (code === undefined && signal === undefined) return;
+      this.exited.resolve({ code, signal });
+    });
   }
 
   private gracefulCloseBrowser(): void {
