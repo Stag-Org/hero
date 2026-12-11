@@ -13,8 +13,8 @@ export default {
   defaultChromeId:
     env.ULX_DEFAULT_BROWSER_ID ||
     Object.keys(pkgJson.dependencies)
-      .find(x => x.match(/^@ulixee\/chrome-\d+-0$/))
-      ?.split('@ulixee/')
+      .find(x => x.match(/^@(stag-org|ulixee)\/chrome-\d+-0$/))
+      ?.split('/')
       ?.pop(),
   useRosettaChromeOnMac: parseEnvBool(env.ULX_USE_CHROME_ROSETTA),
 };
