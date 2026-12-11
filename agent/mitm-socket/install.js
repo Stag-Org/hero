@@ -15,7 +15,11 @@ if (!fs.existsSync(outDir)) {
   fs.mkdirSync(outDir, { recursive: true });
 }
 const { version } = packageJson;
-const releasesAssetsUrl = `https://github.com/ulixee/hero/releases/download/v${version}`;
+// Stag-Org builds its own binaries (new-version.yml publishes them when a v<version> tag is pushed). Ulixee's
+// releases don't have the Chrome 155+ ClientHello. ULX_MITM_SOCKET_RELEASES_URL points at another release.
+const releasesAssetsUrl =
+  process.env.ULX_MITM_SOCKET_RELEASES_URL ||
+  `https://github.com/Stag-Org/hero/releases/download/v${version}`;
 
 const forceBuild = Boolean(JSON.parse(process.env.ULX_MITM_REBUILD_SOCKET || 'false'));
 
@@ -181,7 +185,18 @@ function getFileChecksum(file) {
 
 async function getSourceChecksum(filename) {
   if (forceBuild) return null;
-  const buffer = await download(`${releasesAssetsUrl}/connect.checksum`);
+  let buffer;
+  try {
+    buffer = await download(`${releasesAssetsUrl}/connect.checksum`);
+  } catch (err) {
+    // No release for this version yet (or no network): build with Go if it's installed.
+    console.log(
+      'Could not download %s/connect.checksum (%s). Will try to build with Go instead.',
+      releasesAssetsUrl,
+      err.message,
+    );
+    return null;
+  }
 
   const checksum = buffer.toString('utf8');
 

@@ -12,6 +12,26 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  mitm-socket-go:
+    name: MITM socket (Go tests, govulncheck)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: agent/mitm-socket/go
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: agent/mitm-socket/go/go.mod
+          cache-dependency-path: agent/mitm-socket/go/go.sum
+
+      # Compares the ClientHello Hero sends with captured Chrome hellos (emulate_tls_test.go)
+      - run: go test -v ./...
+
+      - run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+
   test:
     name: Test ${{matrix.browser || 'chrome-latest' }} (node ${{ matrix.node-version }}; ${{ matrix.os }})
     # macOS runners get through the suite far more slowly (some end-to-end tests hang until their 2-minute
@@ -59,7 +79,7 @@ jobs:
 
       - uses: actions/setup-go@v5
         with:
-          go-version: '1.24'
+          go-version: '1.27'
 
       - name: Add msbuild to PATH
         uses: microsoft/setup-msbuild@v2
