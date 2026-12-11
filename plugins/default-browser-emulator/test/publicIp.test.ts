@@ -131,6 +131,10 @@ const peerConnection = new RTCPeerConnection({
   }],
 });
 const candidates = [];
+// Gathering can take well over 500 ms on a slow machine (Windows CI), so wait until it completes,
+// for at most 10 s, instead of a fixed delay that sometimes returned before the first candidate.
+let onComplete;
+const gatheringComplete = new Promise(resolve => (onComplete = resolve));
 peerConnection.onicecandidate = function (evt) {
   if (evt.candidate) {
     console.log(evt.candidate);
@@ -139,6 +143,7 @@ peerConnection.onicecandidate = function (evt) {
 
   if (peerConnection.iceGatheringState === 'complete') {
     peerConnection.close();
+    onComplete();
   }
 };
 
@@ -146,6 +151,6 @@ if ('createDataChannel' in peerConnection) peerConnection.createDataChannel('tes
 return peerConnection
   .createOffer()
   .then(offer => peerConnection.setLocalDescription(offer))
-  .then(() => new Promise(resolve => setTimeout(resolve, 500)))
+  .then(() => Promise.race([gatheringComplete, new Promise(resolve => setTimeout(resolve, 10e3))]))
   .then(() => candidates);
 })()`;
