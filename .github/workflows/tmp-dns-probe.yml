@@ -35,10 +35,10 @@ jobs:
           for i in $(seq 1 15); do
             rm -rf .data-$i; export ULX_DATA_DIR=.data-$i
             start=$(date +%s)
-            /usr/bin/time -f "maxrss_kb=%M" timeout 240 yarn -s jest agent/mitm/test/dns.test.js --runInBand --testTimeout=60000 --forceExit --logHeapUsage > dns-$i.txt 2>&1
-            code=$?
+            code=0
+            /usr/bin/time -f "maxrss_kb=%M" timeout 240 yarn -s jest agent/mitm/test/dns.test.js --runInBand --testTimeout=60000 --forceExit --logHeapUsage > dns-$i.txt 2>&1 || code=$?
             echo "== run $i exit=$code secs=$(( $(date +%s) - start )) $(grep -o 'maxrss_kb=[0-9]*' dns-$i.txt) $(grep -oE '[0-9]+ MB heap size' dns-$i.txt | head -1)"
-            grep -E "✕|Tests:" dns-$i.txt | head -5
+            grep -E "✕|Tests:" dns-$i.txt | head -5 || true
             if [ $code -ne 0 ]; then
               echo "-- log actions in run $i:"
               cat .data-$i/*.jsonl 2>/dev/null | jq -r '.action' | sort | uniq -c | sort -rn | head -15
