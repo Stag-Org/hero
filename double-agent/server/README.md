@@ -57,6 +57,7 @@ sets the server up, deploys it and checks it. Tracking issue: [#3](https://githu
    | Secret | `SSH_KEY` | contents of `da_deploy` (the private key) |
    | Secret | `KNOWN_HOSTS` | contents of `da_known_hosts` |
    | Secret | `PACKAGES_TOKEN` | optional: a `read:packages` token, if the workflow's own `GITHUB_TOKEN` can't read the `@stag-org` packages |
+   | Variable | `BROWSERSTACK_PARALLEL` | the BrowserStack plan's parallel sessions (default 5; `1` on the smallest plan) |
    | Variable | `DA_SERVER` | the VM's IP address |
    | Variable | `DA_MAIN_DOMAIN` | `MAIN_DOMAIN` |
    | Variable | `DA_CROSS_DOMAIN` | `CROSS_DOMAIN` |
