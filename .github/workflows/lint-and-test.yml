@@ -69,7 +69,7 @@ jobs:
 
       - name: Install pcap
         if: ${{ matrix.os == 'ubuntu-22.04' }}
-        run: sudo apt-get install -y libpcap-dev
+        run: sudo apt-get update && sudo apt-get install -y libpcap-dev
 
       - name: Chocolatey Install Action
         if: ${{ matrix.os == 'windows-latest' }}
@@ -79,7 +79,7 @@ jobs:
 
       - uses: actions/setup-go@v5
         with:
-          go-version: '1.27'
+          go-version-file: agent/mitm-socket/go/go.mod
 
       - name: Add msbuild to PATH
         uses: microsoft/setup-msbuild@v2

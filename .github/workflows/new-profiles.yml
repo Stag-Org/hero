@@ -44,7 +44,7 @@ jobs:
 
       - uses: actions/setup-go@v5
         with:
-          go-version: '1.27'
+          go-version-file: hero/agent/mitm-socket/go/go.mod
 
       - name: Install hero
         run: yarn build:simple
