@@ -1,6 +1,20 @@
 import { BrowserUtils, TestLogger } from '@ulixee/unblocked-agent-testing';
 import { TestServer } from './server';
 import { Browser, BrowserContext, Page } from '../index';
+import { IWorker } from '@stag-org/unblocked-specification/agent/browser/IWorker';
+
+/**
+ * The 'worker' event fires as soon as Chrome attaches to a worker, before the worker has run its
+ * script. Until then the script's globals don't exist, and calling fetch() from the worker crashes
+ * Chrome's renderer (the page and worker die with "Target closed"). Wait for worker.js to run.
+ */
+async function waitForWorkerScript(worker: IWorker): Promise<void> {
+  for (let i = 0; i < 200; i += 1) {
+    if (await worker.evaluate<boolean>(`typeof self.workerFunction === 'function'`)) return;
+    await new Promise(resolve => setTimeout(resolve, 25));
+  }
+  throw new Error(`${worker.url} did not run its script within 5 seconds`);
+}
 
 describe('Worker test', () => {
   let server: TestServer;
@@ -41,12 +55,7 @@ describe('Worker test', () => {
     const worker = page.workers[0];
     expect(worker.url).toContain('worker.js');
 
-    // don't have a way to determine if the worker is loaded yet
-    for (let i = 0; i < 10; i += 1) {
-      const isReady = await worker.evaluate<boolean>('!!self.workerFunction');
-      if (isReady) break;
-      await new Promise(setImmediate);
-    }
+    await waitForWorkerScript(worker);
     expect(await worker.evaluate(`self.workerFunction()`)).toBe('worker function result');
     await page.goto(server.emptyPage);
     expect(page.workers.length).toBe(0);
@@ -136,6 +145,8 @@ describe('Worker test', () => {
       page.waitOn('worker'),
       page.goto(`${server.baseUrl}/worker/worker.html`),
     ]);
+    // fetch() in a worker whose script hasn't started yet crashes Chrome's renderer
+    await waitForWorkerScript(workerEvent.worker);
     const url = `${server.baseUrl}/one-style.css`;
     const requestPromise = page.waitOn(
       'resource-will-be-requested',
