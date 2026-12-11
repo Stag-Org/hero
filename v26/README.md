@@ -86,9 +86,10 @@ variables exist they will fail.
 All 17 packages were published as `2.0.0-alpha.34` on 2026-12-03, under the `latest` tag as upstream did (npm 11
 refuses a prerelease version without an explicit `--tag`). GitHub made them **internal**, like every other
 `@stag-org` package: members of the organization can install them; nobody else can see them. They are linked to
-this repo. The version matches upstream's so that `@stag-org/unblocked-agent-mitm-socket` can keep downloading its
-prebuilt Go binary from ulixee/hero's `v2.0.0-alpha.34` release (the Go code is unchanged); GitHub Packages won't
-accept the same version twice, so the next publish needs a version bump, and new binaries if the Go code changes.
+this repo. The version matched upstream's so that `@stag-org/unblocked-agent-mitm-socket` could download its prebuilt Go
+binary from ulixee/hero's `v2.0.0-alpha.34` release. The Go code has since changed (Chrome 155 ClientHello), so the
+next publish needs a version bump and Stag-Org's own binaries: see "Releasing the MITM socket binary" below. GitHub
+Packages won't accept the same version twice.
 
 How it was done:
 
@@ -106,6 +107,23 @@ To use them in another project, add `@stag-org:registry=https://npm.pkg.github.c
 `npm-postinstall/`'s patch. npm 11.20 warns that `better-sqlite3`, `@stag-org/unblocked-agent-mitm-socket` and
 `@ulixee/chrome-143-0` have install scripts not yet in an `allowScripts` list; it still runs them, but approving
 them (`npm install-scripts approve <pkg>`) keeps that working if npm starts enforcing it.
+
+## Releasing the MITM socket binary
+
+`@stag-org/unblocked-agent-mitm-socket`'s install script downloads the Go `connect` binary and `connect.checksum`
+from `https://github.com/Stag-Org/hero/releases/download/v<package version>` (override with
+`ULX_MITM_SOCKET_RELEASES_URL`). If that release doesn't exist it builds the binary with Go 1.27+ when Go is
+installed, and fails otherwise. Ulixee's `v2.0.0-alpha.34` binaries send Chrome 133's ClientHello for every Chrome
+from 133 up, so they are wrong for Chrome 144+ and the fork no longer uses them.
+
+To release (needs the Go change merged first):
+
+1. Bump every package to the next version, for example `2.0.0-alpha.35`, so the tag and the package versions agree
+   (`lerna.json`, every `package.json` version and the `@stag-org/*` dependency versions; `@lerna-lite/version` is a
+   dev dependency).
+2. Push the tag `v2.0.0-alpha.35` from that commit. `new-version.yml` runs GoReleaser, which creates the GitHub release
+   with `connect_<version>_{linux,mac,win}_{x86_64,arm64}.gz` and `connect.checksum`.
+3. Publish the packages (see above). The repository is public, so installs download the binary without a token.
 
 ## Stag-Org's Chrome packages (`Stag-Org/chrome-versions`)
 
@@ -142,7 +160,7 @@ node .yarn/releases/yarn-1.22.22.cjs tsc
 cd build && PUPPETEER_SKIP_DOWNLOAD=1 node ../.yarn/releases/yarn-1.22.22.cjs install
 ```
 
-`yarn build` does the same but also rebuilds the MITM socket from source, which needs Go 1.24.
+`yarn build` does the same but also rebuilds the MITM socket from source, which needs Go 1.27 (uTLS `master` requires it).
 
 ## The scripts
 
