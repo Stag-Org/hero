@@ -1,36 +1,67 @@
 name: Test Matrix
 
+# macOS runners are expensive, so macOS runs only on demand:
+# - add the "run-macos" label to a PR (runs macOS once, for that labeling; re-add it to run again), or
+# - run this workflow manually (Actions > Test Matrix > Run workflow) with "Also run macOS" checked.
+# Pushes and PR updates run Linux and Windows only.
 on:
   push:
     branches:
       - '*'
       - '!gh-pages'
   pull_request:
+    types: [opened, synchronize, reopened, labeled]
+  workflow_dispatch:
+    inputs:
+      macos:
+        description: 'Also run macOS (expensive)'
+        type: boolean
+        default: false
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # a labeling run gets its own group so it doesn't cancel the regular run for the same commit
+  group: ${{ github.workflow }}-${{ github.ref }}${{ github.event.action == 'labeled' && format('-label-{0}', github.event.label.name) || '' }}
   cancel-in-progress: true
 
 jobs:
+  matrix:
+    # only the "run-macos" label triggers a run; other labels do nothing
+    if: ${{ github.event.action != 'labeled' || github.event.label.name == 'run-macos' }}
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - id: matrix
+        env:
+          LABELED_MACOS: ${{ github.event.action == 'labeled' }}
+          DISPATCH_MACOS: ${{ github.event_name == 'workflow_dispatch' && inputs.macos }}
+        run: |
+          # '26.x' (not 26) keeps the extra Chrome versions as their own jobs: an include whose values all
+          # match an existing job would be merged into it
+          linux_windows='{"os":["windows-latest","ubuntu-22.04"],"node-version":[26],"include":[
+            {"node-version":"26.x","os":"ubuntu-22.04","browser":"chrome-135-0"},
+            {"node-version":"26.x","os":"ubuntu-22.04","browser":"chrome-130-0"},
+            {"node-version":"26.x","os":"ubuntu-22.04","browser":"chrome-120-0"}]}'
+          if [ "$LABELED_MACOS" = "true" ]; then
+            matrix='{"os":["macos-latest"],"node-version":[26]}'
+          elif [ "$DISPATCH_MACOS" = "true" ]; then
+            matrix=$(echo "$linux_windows" | jq -c '.os += ["macos-latest"]')
+          else
+            matrix=$(echo "$linux_windows" | jq -c .)
+          fi
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+          echo "$matrix"
+
   test:
+    needs: matrix
     name: Test ${{matrix.browser || 'chrome-latest' }} (node ${{ matrix.node-version }}; ${{ matrix.os }})
-    timeout-minutes: 30
+    # macOS runners get through the suite far more slowly (some end-to-end tests hang until their 2-minute
+    # timeouts) and never finished in 30 minutes
+    timeout-minutes: ${{ matrix.os == 'macos-latest' && 90 || 30 }}
 
     strategy:
       fail-fast: false
-      matrix:
-        os: [macos-latest, windows-latest, ubuntu-22.04]
-        node-version: [20, 22]
-        include:
-          - node-version: 20.x
-            os: ubuntu-22.04
-            browser: chrome-135-0
-          - node-version: 20.x
-            os: ubuntu-22.04
-            browser: chrome-130-0
-          - node-version: 20.x
-            os: ubuntu-22.04
-            browser: chrome-120-0
+      matrix: ${{ fromJSON(needs.matrix.outputs.matrix) }}
 
     runs-on: ${{ matrix.os }}
 
@@ -46,7 +77,8 @@ jobs:
 
       - name: Install pcap
         if: ${{ matrix.os == 'ubuntu-22.04' }}
-        run: sudo apt-get install -y libpcap-dev
+        # the runner image's apt index goes stale (404 on superseded packages), so refresh it first
+        run: sudo apt-get update && sudo apt-get install -y libpcap-dev
 
       - name: Chocolatey Install Action
         if: ${{ matrix.os == 'windows-latest' }}
@@ -64,6 +96,9 @@ jobs:
 
       - name: Build modules
         run: yarn build
+        env:
+          # puppeteer 23 (used only by DoubleAgent) cannot unpack its Chrome download on Node 26; no Jest test needs it
+          PUPPETEER_SKIP_DOWNLOAD: 'true'
 
       - name: Linux - Add Chrome Env
         if: ${{ matrix.browser }}
@@ -76,7 +111,7 @@ jobs:
         run: sudo $(npx install-browser-deps)
 
       - name: Run Lint
-        if: ${{ matrix.os == 'ubuntu-22.04' && matrix.node-version == 18 }}
+        if: ${{ matrix.os == 'ubuntu-22.04' && matrix.node-version == 26 }}
         run: NODE_OPTIONS=--max-old-space-size=4096 yarn lint
 
       - name: Run tests
@@ -87,6 +122,19 @@ jobs:
           ULX_DATA_DIR: .data
           ULX_DEFAULT_BROWSER_ID: ${{ matrix.browser }}
           NODE_OPTIONS: --max-old-space-size=4096
+
+      # Hero gives the Chrome it downloads its own bundle ID (agent/main/lib/MacChromeBundle.ts), so GoogleUpdater
+      # registers it as an app of its own and never replaces it with Google Chrome. Shows what the updaters registered.
+      - name: macOS - Show GoogleUpdater registrations
+        if: ${{ always() && matrix.os == 'macos-latest' }}
+        run: |
+          plutil -extract CFBundleIdentifier raw ~/Library/Caches/ulixee/chrome/*/Google\ Chrome.app/Contents/Info.plist || true
+          for prefs in "$HOME/Library/Application Support/Google/GoogleUpdater/prefs.json" "/Library/Application Support/Google/GoogleUpdater/prefs.json"; do
+            if sudo test -f "$prefs"; then
+              echo "$prefs"
+              sudo jq '.updateclientdata.apps | map_values({ecp, pv})' "$prefs" || true
+            fi
+          done
 
       - name: 'Tar files'
         if: ${{ failure() }}

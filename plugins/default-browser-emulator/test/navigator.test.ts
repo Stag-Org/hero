@@ -1,13 +1,12 @@
-import * as Fs from 'fs';
 import * as Helpers from '@ulixee/unblocked-agent-testing/helpers';
-import { Browser } from '@ulixee/unblocked-agent';
-import { LoadStatus } from '@ulixee/unblocked-specification/agent/browser/Location';
+import { Browser } from '@stag-org/unblocked-agent';
+import { LoadStatus } from '@stag-org/unblocked-specification/agent/browser/Location';
 import { TestLogger } from '@ulixee/unblocked-agent-testing';
 import { defaultHooks } from '@ulixee/unblocked-agent-testing/browserUtils';
 import BrowserEmulator from '../index';
 import { getOverrideScript } from '../lib/DomOverridesBuilder';
 import parseNavigatorPlugins from '../lib/utils/parseNavigatorPlugins';
-import { emulatorDataDir } from '../paths';
+import DataLoader from '../lib/DataLoader';
 import { InjectedScript } from '../interfaces/IBrowserEmulatorConfig';
 
 const logger = TestLogger.forTest(module);
@@ -17,11 +16,10 @@ let browser: Browser;
 beforeEach(Helpers.beforeEach);
 beforeAll(async () => {
   const selectBrowserMeta = BrowserEmulator.selectBrowserMeta('~ mac');
-  const { browserVersion, operatingSystemVersion } = selectBrowserMeta.userAgentOption;
-  const asOsDataDir = `${emulatorDataDir}/as-chrome-${browserVersion.major}-0/as-mac-os-${operatingSystemVersion.major}`;
-
-  const navigatorJsonPath = `${asOsDataDir}/window-navigator.json`;
-  ({ navigator: navigatorConfig } = JSON.parse(Fs.readFileSync(navigatorJsonPath, 'utf8')) as any);
+  // The selected user agent can be a macOS version with no data of its own (e.g. Chrome 120 on macOS 10).
+  // BrowserData falls back to the closest version the emulator has, as the emulator itself does.
+  const browserData = new DataLoader().as(selectBrowserMeta.userAgentOption);
+  navigatorConfig = browserData.windowNavigator.navigator;
   browser = new Browser(selectBrowserMeta.browserEngine, defaultHooks);
   Helpers.onClose(() => browser.close(), true);
   await browser.launch();

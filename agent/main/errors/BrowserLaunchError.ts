@@ -41,6 +41,8 @@ export default class BrowserLaunchError extends Error {
       ].join('\n');
       this.isSandboxError = true;
     }
-    this.stack = `${this.name}:\n${stack}`;
+    // Jest and the logger print the stack, so it has to carry the message (Chrome's exit status and
+    // stderr) too; it used to start with just "BrowserLaunchError:", which hid the reason.
+    this.stack = `${this.name}: ${message}\n${stack}`;
   }
 }

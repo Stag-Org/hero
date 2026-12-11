@@ -1,12 +1,12 @@
-import { CanceledPromiseError } from '@ulixee/commons/interfaces/IPendingWaitEvent';
-import { TypedEventEmitter } from '@ulixee/commons/lib/eventUtils';
-import Log from '@ulixee/commons/lib/Logger';
-import Resolvable from '@ulixee/commons/lib/Resolvable';
-import IBrowser, { IBrowserEvents } from '@ulixee/unblocked-specification/agent/browser/IBrowser';
-import IBrowserEngine from '@ulixee/unblocked-specification/agent/browser/IBrowserEngine';
-import IBrowserUserConfig from '@ulixee/unblocked-specification/agent/browser/IBrowserUserConfig';
-import { IBrowserContextHooks } from '@ulixee/unblocked-specification/agent/hooks/IBrowserHooks';
-import { IBrowserHooks, IHooksProvider } from '@ulixee/unblocked-specification/agent/hooks/IHooks';
+import { CanceledPromiseError } from '@stag-org/commons/interfaces/IPendingWaitEvent';
+import { TypedEventEmitter } from '@stag-org/commons/lib/eventUtils';
+import Log from '@stag-org/commons/lib/Logger';
+import Resolvable from '@stag-org/commons/lib/Resolvable';
+import IBrowser, { IBrowserEvents } from '@stag-org/unblocked-specification/agent/browser/IBrowser';
+import IBrowserEngine from '@stag-org/unblocked-specification/agent/browser/IBrowserEngine';
+import IBrowserUserConfig from '@stag-org/unblocked-specification/agent/browser/IBrowserUserConfig';
+import { IBrowserContextHooks } from '@stag-org/unblocked-specification/agent/hooks/IBrowserHooks';
+import { IBrowserHooks, IHooksProvider } from '@stag-org/unblocked-specification/agent/hooks/IHooks';
 import Protocol from 'devtools-protocol';
 import { nanoid } from 'nanoid';
 import * as os from 'os';
@@ -20,6 +20,7 @@ import ChromeEngine from './ChromeEngine';
 import { Connection } from './Connection';
 import DevtoolsPreferences from './DevtoolsPreferences';
 import DevtoolsSession from './DevtoolsSession';
+import { prepareMacChromeBundle } from './MacChromeBundle';
 import Page, { IPageCreateOptions } from './Page';
 import GetVersionResponse = Protocol.Browser.GetVersionResponse;
 import TargetInfo = Protocol.Target.TargetInfo;
@@ -135,6 +136,7 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
     try {
       this.isLaunchStarted = true;
       await this.engine.verifyLaunchable?.();
+      await prepareMacChromeBundle(this.engine);
     } catch (launchError) {
       this.launchPromise.reject(launchError);
       setImmediate(() => this.emit('close'));
@@ -171,6 +173,11 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
 
       return this;
     } catch (err) {
+      // If Chrome quit on its own, say how before we kill it (a kill would report SIGKILL instead)
+      const chromeExit = await Promise.race([
+        this.process.exited.promise,
+        new Promise<null>(resolve => setTimeout(() => resolve(null), 1e3).unref()),
+      ]);
       await this.process.close();
 
       // give it a second to read errors
@@ -183,6 +190,12 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
         message += ` ${err.message}`;
       }
 
+      if (chromeExit) {
+        message += `\n\nChrome exited by itself (exit code: ${chromeExit.code}, signal: ${chromeExit.signal}).`;
+      }
+      if (this.process.launchStdout.length) {
+        message += `\n\nChrome Stdout:\n\t${this.process.launchStdout.join('\n\t')}`;
+      }
       if (this.process.launchStderr.length) {
         message += `\n\n\nSometimes a reason can be found in the Chrome Stderr logs:\n\t${this.process.launchStderr.join(
           '\n\t',

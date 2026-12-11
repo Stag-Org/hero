@@ -1,7 +1,7 @@
 import { createSession, ITestKoaServer } from '@ulixee/hero-testing/helpers';
 import { Helpers } from '@ulixee/hero-testing';
-import { LoadStatus } from '@ulixee/unblocked-specification/agent/browser/Location';
-import Core from '@ulixee/hero-core';
+import { LoadStatus } from '@stag-org/unblocked-specification/agent/browser/Location';
+import Core from '@stag-org/hero-core';
 import DomStateGenerator from '../lib/DomStateGenerator';
 import DomStateAssertions from '../lib/DomStateAssertions';
 
@@ -57,8 +57,11 @@ describe('domStateGenerator', () => {
     expect(state.sessionsById.size).toBe(3);
     expect(Object.keys(state.assertsByFrameId)).toHaveLength(1);
     const asserts = Object.values(state.assertsByFrameId[1]);
+    // Chrome requests /favicon.ico after load, so a 'resource' assert (args[0] is an object) can
+    // legitimately land in the range. Only the xpath asserts say whether pre-range DOM leaked in.
+    const xpathAsserts = asserts.filter(x => x.type === 'xpath');
     expect(
-      asserts.filter(x => {
+      xpathAsserts.filter(x => {
         return (
           x.args[0].includes('TITLE') || x.args[0].includes('DIV') || x.args[0].endsWith('/UL)')
         );

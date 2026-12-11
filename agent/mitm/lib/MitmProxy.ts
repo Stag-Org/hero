@@ -4,13 +4,13 @@ import * as http from 'http';
 import { IncomingMessage } from 'http';
 import * as https from 'https';
 import * as http2 from 'http2';
-import Log from '@ulixee/commons/lib/Logger';
-import { createPromise } from '@ulixee/commons/lib/utils';
-import EventSubscriber from '@ulixee/commons/lib/EventSubscriber';
+import Log from '@stag-org/commons/lib/Logger';
+import { createPromise } from '@stag-org/commons/lib/utils';
+import EventSubscriber from '@stag-org/commons/lib/EventSubscriber';
 import CertificateGenerator, {
   ICertificateStore,
-} from '@ulixee/unblocked-agent-mitm-socket/lib/CertificateGenerator';
-import { CanceledPromiseError } from '@ulixee/commons/interfaces/IPendingWaitEvent';
+} from '@stag-org/unblocked-agent-mitm-socket/lib/CertificateGenerator';
+import { CanceledPromiseError } from '@stag-org/commons/interfaces/IPendingWaitEvent';
 import IMitmProxyOptions from '../interfaces/IMitmProxyOptions';
 import HttpRequestHandler from '../handlers/HttpRequestHandler';
 import RequestSession from '../handlers/RequestSession';
@@ -247,6 +247,12 @@ export default class MitmProxy {
     socket: Socket,
     head: Buffer,
   ): Promise<void> {
+    // Node removes the http server's own socket error handler when it hands an upgrade socket to
+    // this listener. Without one here, a client that resets the connection while we answer one of
+    // the early returns below (407, 504, closing) crashes the process with "read ECONNRESET".
+    socket.on('error', error =>
+      this.onConnectError(clientToProxyRequest.url, 'ClientToProxy.UpgradeSocketError', error),
+    );
     // socket resumes in HttpUpgradeHandler.upgradeResponseHandler
     socket.pause();
     const sessionId = this.readSessionId(
@@ -288,6 +294,14 @@ export default class MitmProxy {
     socket: net.Socket,
     head: Buffer,
   ): Promise<void> {
+    // Node removes the http server's own socket error handler when it hands a CONNECT socket to this
+    // listener, so attach ours before any early return. Chrome first sends CONNECT without
+    // credentials and gets a 407 below; if it resets that socket (page or browser closing), an
+    // unhandled 'error' would crash the process with "read ECONNRESET".
+    socket.on('error', error => {
+      this.onConnectError(request.url, 'ClientToProxy.ConnectError', error);
+      this.serverConnects.delete(socket);
+    });
     if (this.isClosing) return this.tryCloseConnectSocket(socket);
 
     const sessionId = this.readSessionId(request.headers, request.socket.remotePort);
@@ -295,10 +309,6 @@ export default class MitmProxy {
       return RequestSession.sendNeedsAuth(socket);
     }
     this.serverConnects.add(socket);
-    socket.on('error', error => {
-      this.onConnectError(request.url, 'ClientToProxy.ConnectError', error);
-      this.serverConnects.delete(socket);
-    });
 
     socket.write('HTTP/1.1 200 Connection established\r\n\r\n');
     // we need first byte of data to detect if request is SSL encrypted

@@ -1,14 +1,14 @@
 import { Helpers, TestLogger } from '@ulixee/unblocked-agent-testing';
-import RequestSession from '@ulixee/unblocked-agent-mitm/handlers/RequestSession';
+import RequestSession from '@stag-org/unblocked-agent-mitm/handlers/RequestSession';
 import { AddressInfo } from 'node:net';
 import { createProxy } from 'proxy';
 import * as Proxy from 'proxy';
-import MitmServer from '@ulixee/unblocked-agent-mitm/lib/MitmProxy';
+import MitmServer from '@stag-org/unblocked-agent-mitm/lib/MitmProxy';
 import { ITestKoaServer } from '@ulixee/unblocked-agent-testing/helpers';
-import Pool from '@ulixee/unblocked-agent/lib/Pool';
+import Pool from '@stag-org/unblocked-agent/lib/Pool';
 import * as http from 'http';
-import { createPromise } from '@ulixee/commons/lib/utils';
-import IHttpSocketAgent from '@ulixee/unblocked-specification/agent/net/IHttpSocketAgent';
+import { createPromise } from '@stag-org/commons/lib/utils';
+import IHttpSocketAgent from '@stag-org/unblocked-specification/agent/net/IHttpSocketAgent';
 import lookupPublicIp, { IpLookupServices } from '../lib/helpers/lookupPublicIp';
 import BrowserEmulator from '../index';
 
@@ -131,14 +131,19 @@ const peerConnection = new RTCPeerConnection({
   }],
 });
 const candidates = [];
+// resolve when ICE gathering completes (null candidate), not after a fixed delay: on slow CI runners
+// (Windows) no candidate had arrived after 500 ms. Cap the wait at 5 s.
+let onGatheringDone;
+const gatheringDone = new Promise(resolve => {
+  onGatheringDone = resolve;
+  setTimeout(resolve, 5000);
+});
 peerConnection.onicecandidate = function (evt) {
   if (evt.candidate) {
     console.log(evt.candidate);
     candidates.push(evt.candidate.candidate);
-  }
-
-  if (peerConnection.iceGatheringState === 'complete') {
-    peerConnection.close();
+  } else {
+    onGatheringDone();
   }
 };
 
@@ -146,6 +151,9 @@ if ('createDataChannel' in peerConnection) peerConnection.createDataChannel('tes
 return peerConnection
   .createOffer()
   .then(offer => peerConnection.setLocalDescription(offer))
-  .then(() => new Promise(resolve => setTimeout(resolve, 500)))
-  .then(() => candidates);
+  .then(() => gatheringDone)
+  .then(() => {
+    peerConnection.close();
+    return candidates;
+  });
 })()`;

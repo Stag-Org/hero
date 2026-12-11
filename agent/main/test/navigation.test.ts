@@ -4,10 +4,10 @@ import {
   LoadStatus,
   LocationStatus,
   LocationTrigger,
-} from '@ulixee/unblocked-specification/agent/browser/Location';
-import { InteractionCommand } from '@ulixee/unblocked-specification/agent/interact/IInteractions';
+} from '@stag-org/unblocked-specification/agent/browser/Location';
+import { InteractionCommand } from '@stag-org/unblocked-specification/agent/interact/IInteractions';
 import { getLogo, ITestKoaServer } from '@ulixee/unblocked-agent-testing/helpers';
-import { ContentPaint } from '@ulixee/unblocked-specification/agent/browser/INavigation';
+import { ContentPaint } from '@stag-org/unblocked-specification/agent/browser/INavigation';
 import FrameNavigationsObserver from '../lib/FrameNavigationsObserver';
 import { Agent, Page, Pool } from '../index';
 
@@ -522,6 +522,9 @@ history.pushState({}, '', '/inpagenav/1');
     const { page } = await createAgent(enableMitm);
     await page.goto(`${koaServer.baseUrl}/newPageTest`);
     await page.waitForLoad('PaintingStable');
+    // listen before clicking: Page.initialize() checks popupInitializeFn only once, so a popup that
+    // initializes before interact() resolves would never be reported
+    const popupPromise = waitForPopup(page);
     await page.interact([
       {
         command: InteractionCommand.click,
@@ -529,7 +532,7 @@ history.pushState({}, '', '/inpagenav/1');
       },
     ]);
 
-    const newPage = await waitForPopup(page);
+    const newPage = await popupPromise;
     expect(page.browserContext.pagesById.size).toBe(2);
     await newPage.waitForLoad('PaintingStable');
     const header = await newPage.execJsPath([
@@ -610,6 +613,8 @@ perfObserver.observe({ type: 'largest-contentful-paint', buffered: true });
 
     await page.goto(`${koaServer.baseUrl}/popup-start`);
     await page.waitForLoad(LocationStatus.PaintingStable);
+    // listen before clicking (see "can wait for another page")
+    const popupPromise = waitForPopup(page);
     await page.interact([
       {
         command: InteractionCommand.click,
@@ -618,7 +623,7 @@ perfObserver.observe({ type: 'largest-contentful-paint', buffered: true });
     ]);
 
     // clear data before this run
-    const popupPage = await waitForPopup(page);
+    const popupPage = await popupPromise;
     await popupPage.waitForLoad(LocationStatus.PaintingStable);
     const commandId = popupPage.browserContext.commandMarker.lastId;
     // if we're on serious delay, need to wait for change
