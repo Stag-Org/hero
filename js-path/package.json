@@ -1,6 +1,6 @@
 {
   "name": "@stag-org/js-path",
-  "version": "2.0.0-alpha.34",
+  "version": "2.0.0-alpha.35",
   "description": "The Serialization format to reference Paths to elements/nodes and properties in the DOM",
   "publishConfig": {
     "registry": "https://npm.pkg.github.com"
