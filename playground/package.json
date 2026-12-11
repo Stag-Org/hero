@@ -1,0 +1,37 @@
+{
+  "name": "@stag-org/hero-playground",
+  "version": "2.0.0-alpha.35",
+  "description": "A Hero playground that creates a Client/Core connection out of the box",
+  "homepage": "https://ulixee.org",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Stag-Org/hero.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Stag-Org/hero/issues"
+  },
+  "license": "MIT",
+  "author": "Data Liberation Foundation",
+  "engines": {
+    "node": ">=20"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  },
+  "main": "index.js",
+  "types": "index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "import": "./index.mjs",
+      "require": "./index.cjs"
+    },
+    "./package.json": "./package.json"
+  },
+  "dependencies": {
+    "@stag-org/commons": "2.0.0-alpha.35",
+    "@stag-org/hero": "2.0.0-alpha.35",
+    "@stag-org/hero-core": "2.0.0-alpha.35",
+    "@stag-org/net": "2.0.0-alpha.35"
+  }
+}
