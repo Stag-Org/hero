@@ -1,4 +1,3 @@
-import * as Fs from 'fs';
 import * as Helpers from '@ulixee/unblocked-agent-testing/helpers';
 import { Browser } from '@stag-org/unblocked-agent';
 import { LoadStatus } from '@stag-org/unblocked-specification/agent/browser/Location';
@@ -17,11 +16,10 @@ let browser: Browser;
 beforeEach(Helpers.beforeEach);
 beforeAll(async () => {
   const selectBrowserMeta = BrowserEmulator.selectBrowserMeta('~ mac');
-  // Resolve the data folder the way the emulator does: macOS 10 data lives in as-mac-os-10-15, not as-mac-os-10.
-  const asOsDataDir = (new DataLoader().as(selectBrowserMeta.userAgentOption) as any).osDataDir;
-
-  const navigatorJsonPath = `${asOsDataDir}/window-navigator.json`;
-  ({ navigator: navigatorConfig } = JSON.parse(Fs.readFileSync(navigatorJsonPath, 'utf8')) as any);
+  // The selected user agent can be a macOS version with no data of its own (e.g. Chrome 120 on macOS 10).
+  // BrowserData falls back to the closest version the emulator has, as the emulator itself does.
+  const browserData = new DataLoader().as(selectBrowserMeta.userAgentOption);
+  navigatorConfig = browserData.windowNavigator.navigator;
   browser = new Browser(selectBrowserMeta.browserEngine, defaultHooks);
   Helpers.onClose(() => browser.close(), true);
   await browser.launch();
