@@ -62,8 +62,7 @@ jobs:
           # match an existing job would be merged into it
           linux_windows='{"os":["windows-latest","ubuntu-22.04"],"node-version":[26],"include":[
             {"node-version":"26.x","os":"ubuntu-22.04","browser":"chrome-135-0"},
-            {"node-version":"26.x","os":"ubuntu-22.04","browser":"chrome-130-0"},
-            {"node-version":"26.x","os":"ubuntu-22.04","browser":"chrome-120-0"}]}'
+            {"node-version":"26.x","os":"ubuntu-22.04","browser":"chrome-130-0"}]}'
           if [ "$LABELED_MACOS" = "true" ]; then
             matrix='{"os":["macos-latest"],"node-version":[26]}'
           elif [ "$DISPATCH_MACOS" = "true" ]; then
