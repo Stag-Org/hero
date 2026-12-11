@@ -7,7 +7,7 @@ import { defaultHooks } from '@ulixee/unblocked-agent-testing/browserUtils';
 import BrowserEmulator from '../index';
 import { getOverrideScript } from '../lib/DomOverridesBuilder';
 import parseNavigatorPlugins from '../lib/utils/parseNavigatorPlugins';
-import { emulatorDataDir } from '../paths';
+import DataLoader from '../lib/DataLoader';
 import { InjectedScript } from '../interfaces/IBrowserEmulatorConfig';
 
 const logger = TestLogger.forTest(module);
@@ -17,8 +17,8 @@ let browser: Browser;
 beforeEach(Helpers.beforeEach);
 beforeAll(async () => {
   const selectBrowserMeta = BrowserEmulator.selectBrowserMeta('~ mac');
-  const { browserVersion, operatingSystemVersion } = selectBrowserMeta.userAgentOption;
-  const asOsDataDir = `${emulatorDataDir}/as-chrome-${browserVersion.major}-0/as-mac-os-${operatingSystemVersion.major}`;
+  // Resolve the data folder the way the emulator does: macOS 10 data lives in as-mac-os-10-15, not as-mac-os-10.
+  const asOsDataDir = (new DataLoader().as(selectBrowserMeta.userAgentOption) as any).osDataDir;
 
   const navigatorJsonPath = `${asOsDataDir}/window-navigator.json`;
   ({ navigator: navigatorConfig } = JSON.parse(Fs.readFileSync(navigatorJsonPath, 'utf8')) as any);
