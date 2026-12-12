@@ -11,7 +11,7 @@ jobs:
     # Manual runs (workflow_dispatch) always run.
     if: ${{ github.event_name == 'workflow_dispatch' || vars.DATA_PIPELINE_ENABLED == 'true' }}
     name: 'Update Probes Data'
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     env:
       # puppeteer 23 (used only by DoubleAgent's puppeteer runner) cannot unpack its Chrome download on Node 26; this job doesn't use it
       PUPPETEER_SKIP_DOWNLOAD: 'true'
