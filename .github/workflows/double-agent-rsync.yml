@@ -24,7 +24,7 @@ jobs:
     name: Deploy DoubleAgent
     timeout-minutes: 30
 
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     env:
       # puppeteer 23 (used only by DoubleAgent's puppeteer runner) isn't needed to build or deploy
       PUPPETEER_SKIP_DOWNLOAD: 'true'

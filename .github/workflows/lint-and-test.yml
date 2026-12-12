@@ -28,7 +28,7 @@ jobs:
     name: MITM socket (Go tests, govulncheck)
     # the run-macos label re-triggers the workflow; this job doesn't need to run again for it
     if: ${{ github.event.action != 'labeled' }}
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     timeout-minutes: 10
     defaults:
       run:
@@ -49,7 +49,7 @@ jobs:
   matrix:
     # only the "run-macos" label triggers a run; other labels do nothing
     if: ${{ github.event.action != 'labeled' || github.event.label.name == 'run-macos' }}
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     outputs:
       matrix: ${{ steps.matrix.outputs.matrix }}
     steps:
