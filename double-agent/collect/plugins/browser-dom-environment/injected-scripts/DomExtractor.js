@@ -52,6 +52,8 @@ function DomExtractor(selfName, pageMeta = {}) {
     'webkitRequestFullScreen',
     'webkitRequestFullscreen',
     'getDisplayMedia',
+    // EventTarget.when() (Observable API, Chrome 158+) returns an Observable; walking it stalls the extractor
+    'when',
   ].map(x => x.replace(/self\./g, `${selfName}.`));
   const doNotAccess = [
     'document.body',

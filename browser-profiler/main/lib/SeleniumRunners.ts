@@ -53,7 +53,23 @@ export default class SeleniumRunners {
       runner = new SeleniumRunner(driver, runnerOptions);
       this.runners.add(runner);
 
-      await runner.run(assignment, { onlyRunPluginIds: rerunPluginIds });
+      // A page that hangs (e.g. the DOM extractor on a new Chrome API) would otherwise hold the
+      // BrowserStack session, and with it the plan's parallel slot, until someone notices.
+      const timeoutMinutes = Number(process.env.PROFILE_SESSION_TIMEOUT_MINUTES) || 30;
+      let timer: NodeJS.Timeout;
+      try {
+        await Promise.race([
+          runner.run(assignment, { onlyRunPluginIds: rerunPluginIds }),
+          new Promise((_resolve, reject) => {
+            timer = setTimeout(
+              () => reject(new Error(`${userAgentId} took over ${timeoutMinutes} minutes`)),
+              timeoutMinutes * 60e3,
+            );
+          }),
+        ]);
+      } finally {
+        clearTimeout(timer);
+      }
 
       console.log(`DOWNLOADING ${userAgentId} to ${downloadDir}`);
       await client.downloadAssignmentProfiles(assignment.id, downloadDir);
