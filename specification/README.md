@@ -38,8 +38,8 @@ Configurations include:
   - latitude `number`. Latitude between -90 and 90.
   - longitude `number`. Longitude between -180 and 180.
   - accuracy `number`. Non-negative accuracy value. Defaults to random number 40-50.
-- timezoneId `string`. Overrides the host timezone. A list of valid ids are available at [unicode.org](https://unicode-org.github.io/cldr-staging/charts/37/supplemental/zone_tzid.html)
-- locale `string`. Overrides the host languages settings (eg, en-US). Locale will affect navigator.language value, Accept-Language request header value as well as number and date formatting rules.
+- timezoneId `string`. Overrides the host timezone. A list of valid ids are available at [unicode.org](https://unicode-org.github.io/cldr-staging/charts/37/supplemental/zone_tzid.html). If not set, the default browser emulator uses the timezone of the session's public IP address when `ULX_GEOIP_DB` points at a local MaxMind-format city database, and the host timezone otherwise.
+- locale `string`. Overrides the host languages settings (eg, en-US). Locale will affect navigator.language value, Accept-Language request header value as well as number and date formatting rules. A comma separated list (eg, en-US,en) sets navigator.languages and the Accept-Language header. Its first entry is the locale used for formatting.
 - viewport [`IViewport`](./agent/browser/IViewport.ts). Sets the emulated screen size, window position in the screen, inner/outer width and height.
   - width `number`. The page width in pixels (minimum 0, maximum 10000000).
   - height `number`. The page height in pixels (minimum 0, maximum 10000000).

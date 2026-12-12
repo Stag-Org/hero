@@ -144,6 +144,33 @@ Configures a proxy url to route traffic through for a given Hero. This function 
 
 An upstream proxy url should be a fully formatted url to the proxy. If your proxy is socks5, start it with `socks5://`, http `http://` or `https://` as needed. An upstream proxy url can optionally include the user authentication parameters in the url. It will be parsed out and used as the authentication.
 
+### Timezone From IP Address <div class="specs"><i>Core</i></div> {#timezone-from-ip}
+
+Websites can compare the browser's timezone with the location of the IP address a request comes from. By default a session uses the timezone of the machine running Core, which is usually `UTC` on a server, whatever IP address websites see.
+
+Point Core at a local IP database and a session that was not given a `timezoneId` uses the timezone of its public IP address instead. That address is the exit IP of the session's upstream proxy, or the public IP of the host when there is no proxy.
+
+`Environmental variable`: `ULX_GEOIP_DB=/your-absolute-path/GeoLite2-City.mmdb`
+
+- The file is a city database in MaxMind's `.mmdb` format whose records carry a timezone, such as [GeoLite2 City](https://dev.maxmind.com/geoip/geolite2-free-geolocation-data). No database ships with Hero. GeoLite2 is free, but you download it with your own MaxMind account and license key under MaxMind's license.
+- The lookup happens on the machine running Core. The only network request is the existing public IP lookup (see `upstreamProxyIpMask` in the [Hero constructor](../basic-client/hero.md#constructor)), and that is skipped when you provide `upstreamProxyIpMask.proxyIp` (or `publicIp` for a session without a proxy).
+- The file is read on first use and read again when it changes on disk, so you can refresh it without restarting Core.
+- A `timezoneId` you set, or one restored from a user profile, is never replaced.
+- A session never fails because of this lookup. If the database is missing, the IP address is not in it, or the lookup takes more than 5 seconds, the session uses the host's timezone and logs a warning.
+- With a rotating proxy, the lookup can leave through a different exit IP than later requests. Use a sticky proxy session if the two must match.
+
+To use another source, assign your own resolver before creating sessions. Set it to `null` to always use the host's timezone.
+
+```js
+const DefaultBrowserEmulator = require('@stag-org/default-browser-emulator').default;
+
+DefaultBrowserEmulator.geoIpResolver = {
+  async lookup(ip) {
+    return { timezoneId: await myLookup(ip) }; // an IANA name such as America/Chicago
+  },
+};
+```
+
 ## Core Configuration
 
 Configuration for Core should be performed before initialization.
