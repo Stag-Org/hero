@@ -1,0 +1,26 @@
+{
+  "name": "@double-agent/config",
+  "version": "2.0.0-alpha.35",
+  "homepage": "https://ulixee.org",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Stag-Org/hero.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Stag-Org/hero/issues"
+  },
+  "license": "MIT",
+  "author": "Data Liberation Foundation",
+  "engines": {
+    "node": ">=20"
+  },
+  "main": "index.js",
+  "types": "index.d.ts",
+  "dependencies": {
+    "@double-agent/analyze": "2.0.0-alpha.35",
+    "@double-agent/collect": "2.0.0-alpha.35",
+    "@stag-org/commons": "2.0.0-alpha.35",
+    "@stag-org/real-user-agents": "2.0.0-alpha.35"
+  },
+  "private": true
+}
