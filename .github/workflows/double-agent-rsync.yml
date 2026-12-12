@@ -7,7 +7,7 @@ on:
 
 jobs:
   deploy:
-    name: Deploy latest to Digital Ocean
+    name: Deploy DoubleAgent to AWS EC2
     timeout-minutes: 30
 
     runs-on: ubuntu-latest
