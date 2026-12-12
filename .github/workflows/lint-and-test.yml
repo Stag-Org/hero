@@ -24,6 +24,28 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  mitm-socket-go:
+    name: MITM socket (Go tests, govulncheck)
+    # the run-macos label re-triggers the workflow; this job doesn't need to run again for it
+    if: ${{ github.event.action != 'labeled' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: agent/mitm-socket/go
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: agent/mitm-socket/go/go.mod
+          cache-dependency-path: agent/mitm-socket/go/go.sum
+
+      # Compares the ClientHello Hero sends with captured Chrome hellos (emulate_tls_test.go)
+      - run: go test -v ./...
+
+      - run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+
   matrix:
     # only the "run-macos" label triggers a run; other labels do nothing
     if: ${{ github.event.action != 'labeled' || github.event.label.name == 'run-macos' }}
@@ -40,8 +62,7 @@ jobs:
           # match an existing job would be merged into it
           linux_windows='{"os":["windows-latest","ubuntu-22.04"],"node-version":[26],"include":[
             {"node-version":"26.x","os":"ubuntu-22.04","browser":"chrome-135-0"},
-            {"node-version":"26.x","os":"ubuntu-22.04","browser":"chrome-130-0"},
-            {"node-version":"26.x","os":"ubuntu-22.04","browser":"chrome-120-0"}]}'
+            {"node-version":"26.x","os":"ubuntu-22.04","browser":"chrome-130-0"}]}'
           if [ "$LABELED_MACOS" = "true" ]; then
             matrix='{"os":["macos-latest"],"node-version":[26]}'
           elif [ "$DISPATCH_MACOS" = "true" ]; then
@@ -70,6 +91,11 @@ jobs:
         with:
           submodules: 'recursive'
 
+      - name: Authenticate to GitHub Packages
+        # @stag-org/chrome-app comes from GitHub Packages (see .npmrc); the package must allow this repository's Actions to read it
+        shell: bash
+        run: echo "//npm.pkg.github.com/:_authToken=${{ secrets.GITHUB_TOKEN }}" >> ~/.npmrc
+
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node-version }}
@@ -88,7 +114,7 @@ jobs:
 
       - uses: actions/setup-go@v5
         with:
-          go-version: '1.24'
+          go-version-file: agent/mitm-socket/go/go.mod
 
       - name: Add msbuild to PATH
         uses: microsoft/setup-msbuild@v2

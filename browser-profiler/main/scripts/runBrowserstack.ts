@@ -15,7 +15,8 @@ export default async function runBrowserstack(): Promise<void> {
   const runners = new SeleniumRunners();
 
   let totalCount = 0;
-  const queue = new Queue({ concurrency: 5 });
+  // how many BrowserStack sessions run at once: your plan's parallel limit (the 1-parallel plan needs 1)
+  const queue = new Queue({ concurrency: Number(process.env.BROWSERSTACK_PARALLEL) || 5 });
   ShutdownHandler.register(() => {
     queue.clear();
     queue.pause();

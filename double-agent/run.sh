@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
-CURRENT_DIR=$( cd "$(dirname "${BASH_SOURCE[0]}")" ; pwd -P )
-SERVER_PEM="$HOME/.ssh/id_rsa_ulixee_digital_ocean"
+SERVER_PEM="${DA_SSH_KEY:-$HOME/.ssh/id_da_server}"
+: "${REMOTE:?Set REMOTE to the DoubleAgent server address (the DA_SERVER repository variable)}"
 
 cleanupOnExit() {
   printf "\n\nClosing node processes..."

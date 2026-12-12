@@ -5,6 +5,11 @@ on:
   schedule:
     - cron: '0 10 * * *'
 
+env:
+  # Stag-Org/chrome-versions is private: reading its versions.json and Chrome downloads need a
+  # token that can read it.
+  CHROME_VERSIONS_TOKEN: ${{ secrets.PAT }}
+
 jobs:
   profiler:
     # Scheduled runs are off until the data pipeline is set up (issue #3): set repository variable DATA_PIPELINE_ENABLED=true to turn them on.
@@ -33,6 +38,11 @@ jobs:
           token: ${{ secrets.PAT }}
           repository: Stag-Org/browser-profile-data
           path: browser-profile-data
+
+      - name: Authenticate to GitHub Packages
+        # @stag-org/chrome-app comes from GitHub Packages (see .npmrc); the package must allow this repository's Actions to read it
+        shell: bash
+        run: echo "//npm.pkg.github.com/:_authToken=${{ secrets.GITHUB_TOKEN }}" >> ~/.npmrc
 
       - uses: actions/setup-node@v4
         with:

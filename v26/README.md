@@ -62,7 +62,8 @@ Upstream ran them with Ulixee's own credentials and server, which a fork can't u
 | `DA_SERVER` | `203.0.113.10` | Rsync: where to copy and restart DoubleAgent |
 | `DA_COLLECT_CONTROLLER_HOST` | `http://da.example.com:3000` | Profiles, Profile:DOM: the BrowserStack browsers get their test assignments from it |
 
-**The DoubleAgent server** (the code is `double-agent/` in this repo; `yarn prod` runs `collect-controller`):
+**The DoubleAgent server** (the code is `double-agent/` in this repo; `yarn prod` runs `collect-controller`).
+[`double-agent/server/README.md`](../double-agent/server/README.md) has the scripts that set it up, deploy it and check it:
 
 - A Linux machine with root (the TCP plugin captures packets) and ports 80, 443, 3000 and 3001–20000 open.
 - Node 24 via nvm, plus Yarn 1, pm2 and `libpcap-dev`. Not Node 26: the `pcap` module doesn't compile on it.
@@ -87,9 +88,10 @@ the variable once the `PAT` secret, BrowserStack credentials and DoubleAgent ser
 All 17 packages were published as `2.0.0-alpha.34` on 2026-12-03, under the `latest` tag as upstream did (npm 11
 refuses a prerelease version without an explicit `--tag`). GitHub made them **internal**, like every other
 `@stag-org` package: members of the organization can install them; nobody else can see them. They are linked to
-this repo. The version matches upstream's so that `@stag-org/unblocked-agent-mitm-socket` can keep downloading its
-prebuilt Go binary from ulixee/hero's `v2.0.0-alpha.34` release (the Go code is unchanged); GitHub Packages won't
-accept the same version twice, so the next publish needs a version bump, and new binaries if the Go code changes.
+this repo. The version matched upstream's so that `@stag-org/unblocked-agent-mitm-socket` could download its prebuilt Go
+binary from ulixee/hero's `v2.0.0-alpha.34` release. The Go code has since changed (Chrome 155 ClientHello), so the
+next publish needs a version bump and Stag-Org's own binaries: see "Releasing the MITM socket binary" below. GitHub
+Packages won't accept the same version twice.
 
 How it was done:
 
@@ -108,6 +110,47 @@ To use them in another project, add `@stag-org:registry=https://npm.pkg.github.c
 `@ulixee/chrome-143-0` have install scripts not yet in an `allowScripts` list; it still runs them, but approving
 them (`npm install-scripts approve <pkg>`) keeps that working if npm starts enforcing it.
 
+## Releasing the MITM socket binary
+
+`@stag-org/unblocked-agent-mitm-socket`'s install script downloads the Go `connect` binary and `connect.checksum`
+from `https://github.com/Stag-Org/hero/releases/download/v<package version>` (override with
+`ULX_MITM_SOCKET_RELEASES_URL`). If that release doesn't exist it builds the binary with Go 1.27+ when Go is
+installed, and fails otherwise. Ulixee's `v2.0.0-alpha.34` binaries send Chrome 133's ClientHello for every Chrome
+from 133 up, so they are wrong for Chrome 144+ and the fork no longer uses them.
+
+To release (needs the Go change merged first):
+
+1. Bump every package to the next version, for example `2.0.0-alpha.35`, so the tag and the package versions agree
+   (`lerna.json`, every `package.json` version and the `@stag-org/*` dependency versions; `@lerna-lite/version` is a
+   dev dependency).
+2. Push the tag `v2.0.0-alpha.35` from that commit. `new-version.yml` runs GoReleaser, which creates the GitHub release
+   with `connect_<version>_{linux,mac,win}_{x86_64,arm64}.gz` and `connect.checksum`.
+3. Publish the packages (see above). The repository is public, so installs download the binary without a token.
+
+## Stag-Org's Chrome packages (`Stag-Org/chrome-versions`)
+
+Ulixee stopped packaging Chrome at 148 (npm packages stop at 144), so Stag-Org builds its own from
+[Stag-Org/chrome-versions](https://github.com/Stag-Org/chrome-versions), a private fork of `ulixee/chrome-versions`
+(issue #4):
+
+- A daily workflow records the stable Chrome for Windows, macOS and Linux in `versions.json`, then builds
+  `chrome_<version>_<os>.tar.gz` release assets for Chrome 159 and later and publishes
+  `@stag-org/chrome-<major>-0` and `@stag-org/chrome-app` to GitHub Packages once every OS has a build.
+- The repository is private, so the downloader fetches release assets through the GitHub API with a token: the
+  first of `CHROME_VERSIONS_TOKEN`, `GITHUB_TOKEN`, `GH_TOKEN`, `NODE_AUTH_TOKEN`, or the
+  `//npm.pkg.github.com/:_authToken` line of an `.npmrc`. A classic PAT with `repo` and `read:packages` works for
+  both the package and the download.
+- Hero looks up `@stag-org/chrome-N-0` first and falls back to `@ulixee/chrome-N-0`, so the older versions the test
+  matrix uses (120, 130, 135) and the current default `@ulixee/chrome-143-0` still work. The default moves to
+  159 in #7, once there is emulation data for it (#5).
+- Hero itself depends on `@stag-org/chrome-app`, so installing this repository needs the GitHub Packages token in
+  `~/.npmrc` too (CI writes one in each workflow).
+
+```bash
+npm install @stag-org/chrome-159-0    # with @stag-org:registry and a token in .npmrc
+ULX_DEFAULT_BROWSER_ID=chrome-159-0 node v26/which-engine.cjs   # finds it; reports missing data until #5
+```
+
 ## Building on Node 26
 
 Node 26 doesn't ship Corepack, so use the repo's own Yarn release (or install Yarn 1 globally):
@@ -119,7 +162,7 @@ node .yarn/releases/yarn-1.22.22.cjs tsc
 cd build && PUPPETEER_SKIP_DOWNLOAD=1 node ../.yarn/releases/yarn-1.22.22.cjs install
 ```
 
-`yarn build` does the same but also rebuilds the MITM socket from source, which needs Go 1.24.
+`yarn build` does the same but also rebuilds the MITM socket from source, which needs Go 1.27 (uTLS `master` requires it).
 
 ## The scripts
 

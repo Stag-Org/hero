@@ -1,11 +1,11 @@
 {
   "name": "@stag-org/hero-plugin-utils",
-  "version": "2.0.0-alpha.34",
+  "version": "2.0.0-alpha.35",
   "description": "Base classes to build hero plugins",
   "dependencies": {
-    "@stag-org/commons": "2.0.0-alpha.34",
-    "@stag-org/hero-interfaces": "2.0.0-alpha.34",
-    "@stag-org/unblocked-specification": "2.0.0-alpha.34"
+    "@stag-org/commons": "2.0.0-alpha.35",
+    "@stag-org/hero-interfaces": "2.0.0-alpha.35",
+    "@stag-org/unblocked-specification": "2.0.0-alpha.35"
   },
   "publishConfig": {
     "registry": "https://npm.pkg.github.com"

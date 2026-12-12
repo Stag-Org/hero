@@ -100,8 +100,8 @@ async function runDockerChromes(
 
   console.log('Running Chrome %s on Docker', majorVersion);
   const dockerHost = getDockerHost();
-  const dockerChromeUrl = getChromeDownloadUrlForLinux(fullVersion);
-  const dockerName = buildChromeDocker(majorVersion, dockerChromeUrl);
+  const dockerChromeUrl = await getChromeDownloadUrlForLinux(fullVersion);
+  const dockerName = buildChromeDocker(majorVersion, dockerChromeUrl, fullVersion);
   const userAgentId = createUserAgentIdFromIds('linux', browserId);
 
   for (const { automationType, folderName, headType } of todoList) {

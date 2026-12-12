@@ -1413,6 +1413,15 @@
   dependencies:
     "@sinonjs/commons" "^3.0.0"
 
+"@stag-org/chrome-app@^1.1.0":
+  version "1.1.0"
+  resolved "https://npm.pkg.github.com/download/@stag-org/chrome-app/1.1.0/f4df118f369ba02d03e51bc3b6cd81906328438d"
+  integrity sha512-NhTZWLd6EP/t7M5czTiSpOl0EHkfRBDE7/nmXlKyC1b774oPNEV14V6VRxVCs/Tgj5vn6aNguNqQzuPc9bLgdw==
+  dependencies:
+    https-proxy-agent "^7.0.5"
+    progress "^2.0.3"
+    tar "^7.4.3"
+
 "@tootallnate/quickjs-emscripten@^0.23.0":
   version "0.23.0"
   resolved "https://registry.npmjs.org/@tootallnate/quickjs-emscripten/-/quickjs-emscripten-0.23.0.tgz"
@@ -1940,16 +1949,7 @@
   dependencies:
     "@ulixee/chrome-app" "^1.0.3"
 
-"@ulixee/chrome-app@1.0.3":
-  version "1.0.3"
-  resolved "https://registry.npmjs.org/@ulixee/chrome-app/-/chrome-app-1.0.3.tgz"
-  integrity sha512-VhotXRa364M2aym8urvEJ0e1o55dV4gWttAVb0M20xWjpUCIpyBfvO6mz69J40+K/SAVa6ne9mXkiFBFz6g/8g==
-  dependencies:
-    https-proxy-agent "^5.0.0"
-    progress "^2.0.3"
-    tar "^6.1.11"
-
-"@ulixee/chrome-app@^1.0.3", "@ulixee/chrome-app@^1.0.4":
+"@ulixee/chrome-app@^1.0.3":
   version "1.0.4"
   resolved "https://registry.npmjs.org/@ulixee/chrome-app/-/chrome-app-1.0.4.tgz"
   integrity sha512-OqRxzQCd5AWKtPp/AT6fY8PLRgOD3fIq8p+VR0ZDlIhWktDjr+6aefoj1KwSMUmPoRty3Y+8/ck31d/UZOiZ6w==
@@ -4622,7 +4622,7 @@ http-proxy-agent@^7.0.0, http-proxy-agent@^7.0.1, http-proxy-agent@^7.0.2:
     agent-base "^7.1.0"
     debug "^4.3.4"
 
-https-proxy-agent@^5.0.0, https-proxy-agent@^5.0.1:
+https-proxy-agent@^5.0.1:
   version "5.0.1"
   resolved "https://registry.npmjs.org/https-proxy-agent/-/https-proxy-agent-5.0.1.tgz"
   integrity sha512-dFcAjpTQFgoLMzC2VwU+C/CbS7uRL0lWmxDITmqm7C+7F0Odmj6s9l6alZc6AELXhrnggM2CeWSXHGOdX2YtwA==
@@ -6224,9 +6224,9 @@ mute-stream@^1.0.0:
   integrity sha512-avsJQhyd+680gKXyG/sQc0nXaC6rBkPOfyHYcFb9+hdkqQkR9bdnkJ0AMZhke0oesPqIO+mFFJ+IdBc7mst4IA==
 
 nan@^2.14.0:
-  version "2.22.0"
-  resolved "https://registry.npmjs.org/nan/-/nan-2.22.0.tgz"
-  integrity sha512-nbajikzWTMwsW+eSsNm3QwlOs7het9gGJU5dDZzRTQGk03vyBOauxgI4VakDzE0PtsGTmXPsXTbbjVhRwR5mpw==
+  version "2.30.0"
+  resolved "https://registry.npmjs.org/nan/-/nan-2.30.0.tgz"
+  integrity sha512-P5mokDkSvCGBz6mZDD/2l+w9QoICRXdCyZ9ONGmTePr40oihJg3Kpn0YU3twKd6PJnwSlLBWNQeOT6yWEV2c4A==
 
 nanoid@^3.3.11:
   version "3.3.11"

@@ -1,14 +1,29 @@
 import Axios from 'axios';
 
+/**
+ * versions.json of Stag-Org/chrome-versions (CHROME_VERSIONS_REPO to override). The repository is
+ * private, so it is read through the GitHub API when CHROME_VERSIONS_TOKEN, GITHUB_TOKEN or GH_TOKEN
+ * is set.
+ */
+function getChromeVersionsJsonRequest(): { url: string; headers?: Record<string, string> } {
+  const repo = process.env.CHROME_VERSIONS_REPO || 'Stag-Org/chrome-versions';
+  const token =
+    process.env.CHROME_VERSIONS_TOKEN || process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
+  if (!token) return { url: `https://raw.githubusercontent.com/${repo}/main/versions.json` };
+  return {
+    url: `https://api.github.com/repos/${repo}/contents/versions.json?ref=main`,
+    headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github.raw+json' },
+  };
+}
+
 export default async function getStableChromeVersions(
   take: number,
 ): Promise<IStableChromeVersion[]> {
-  const response = await Axios.get<IChromeVersions>(
-    'https://raw.githubusercontent.com/ulixee/chrome-versions/main/versions.json',
-    {
-      responseType: 'json',
-    },
-  );
+  const { url, headers } = getChromeVersionsJsonRequest();
+  const response = await Axios.get<IChromeVersions>(url, {
+    headers,
+    responseType: 'json',
+  });
 
   const versionsByMajorPresorted: {
     [major: number]: IStableChromeVersion;

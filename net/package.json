@@ -1,11 +1,11 @@
 {
   "name": "@stag-org/net",
-  "version": "2.0.0-alpha.34",
+  "version": "2.0.0-alpha.35",
   "private": true,
   "description": "Common networking for the Ulixee projects",
   "license": "MIT",
   "dependencies": {
-    "@stag-org/commons": "2.0.0-alpha.34",
+    "@stag-org/commons": "2.0.0-alpha.35",
     "ws": "^8.18.0"
   },
   "devDependencies": {

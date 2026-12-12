@@ -5,6 +5,11 @@ on:
   schedule:
     - cron: '0 8 * * *'
 
+env:
+  # Stag-Org/chrome-versions is private: reading its versions.json and Chrome downloads need a
+  # token that can read it.
+  CHROME_VERSIONS_TOKEN: ${{ secrets.PAT }}
+
 jobs:
   doms:
     # Scheduled runs are off until the data pipeline is set up (issue #3): set repository variable DATA_PIPELINE_ENABLED=true to turn them on.
@@ -17,7 +22,7 @@ jobs:
       PUPPETEER_SKIP_DOWNLOAD: 'true'
       # address of your DoubleAgent collect-controller, e.g. http://da.example.com:3000
       DA_COLLECT_CONTROLLER_HOST: ${{ vars.DA_COLLECT_CONTROLLER_HOST }}
-    timeout-minutes: 60
+    timeout-minutes: 180
     steps:
       - name: Install pcap
         run: sudo apt-get update && sudo apt-get install -y libpcap-dev
@@ -35,6 +40,11 @@ jobs:
           submodules: 'true'
           path: hero
 
+      - name: Authenticate to GitHub Packages
+        # @stag-org/chrome-app comes from GitHub Packages (see .npmrc); the package must allow this repository's Actions to read it
+        shell: bash
+        run: echo "//npm.pkg.github.com/:_authToken=${{ secrets.GITHUB_TOKEN }}" >> ~/.npmrc
+
       - uses: actions/setup-node@v4
         with:
           node-version: 26
@@ -51,6 +61,7 @@ jobs:
         env:
           BROWSERSTACK_USER: ${{ secrets.BROWSERSTACK_USER }}
           BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
+          BROWSERSTACK_PARALLEL: ${{ vars.BROWSERSTACK_PARALLEL }}
 
       - name: 'Collect Local Doms'
         run: yarn workspace @ulixee/unblocked-browser-profiler profile:dom-local

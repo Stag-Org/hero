@@ -8,23 +8,24 @@ import RealUserAgents from '@stag-org/real-user-agents';
 import ShutdownHandler from '@stag-org/commons/lib/ShutdownHandler';
 import BrowserProfiler from '../index';
 import IBrowserstackAgent from '../interfaces/IBrowserstackAgent';
-import SeleniumRunners from '../lib/SeleniumRunners';
+import SeleniumRunners, { ISingleAssignmentOptions } from '../lib/SeleniumRunners';
 import BrowserStack from '../lib/BrowserStack';
 
-const baseDomsDir = Path.resolve(BrowserProfiler.profiledDoms, 'browserstack');
+export const baseDomsDir = Path.resolve(BrowserProfiler.profiledDoms, 'browserstack');
 const tmpDir = Path.resolve(BrowserProfiler.profiledDoms, '.tmp');
 // clean up tmp dir
 if (existsSync(tmpDir)) rmSync(tmpDir, { recursive: true });
 
 const runners = new SeleniumRunners();
 
-const features = 'headed-selenium';
+export const features = 'headed-selenium';
 const browserDomPlugin = getAllPlugins().find(x => x.id === 'browser-dom-environment');
 
 export default async function runBrowserstack(): Promise<void> {
   let totalCount = 0;
 
-  const queue = new Queue({ concurrency: 5 });
+  // how many BrowserStack sessions run at once: your plan's parallel limit (the 1-parallel plan needs 1)
+  const queue = new Queue({ concurrency: Number(process.env.BROWSERSTACK_PARALLEL) || 5 });
   ShutdownHandler.register(() => {
     queue.clear();
   });
@@ -86,13 +87,30 @@ async function createSecondDomProfile(
   userAgentId: string,
   domDir: string,
 ): Promise<void> {
+  await saveSecondDomProfile(
+    options => runners.singleAssignment(agent, userAgentId, options),
+    userAgentId,
+    domDir,
+  );
+}
+
+/**
+ * Collects a second browser-dom-environment dump with `run` and files it in domDir next to the one
+ * from the profile run, as <file>--1.json.gz (a symlink to the profile's) and <file>--2.json.gz.
+ */
+export async function saveSecondDomProfile(
+  run: (options: ISingleAssignmentOptions) => Promise<boolean>,
+  userAgentId: string,
+  domDir: string,
+): Promise<boolean> {
   const tmpFilesDir = Path.join(tmpDir, userAgentId);
-  const didSucceed = await runners.singleAssignment(agent, userAgentId, {
+  const didSucceed = await run({
     rerunPluginIds: [browserDomPlugin.id],
     downloadDir: tmpFilesDir,
     userId: `${userAgentId}-doms`,
   });
-  if (!didSucceed) return;
+  if (!didSucceed) return false;
+  await Fs.mkdir(domDir, { recursive: true });
 
   // 1. Symlink-in starting profiles
   const profilesDir = BrowserProfiler.userAgentDir(userAgentId);
@@ -119,4 +137,5 @@ async function createSecondDomProfile(
     await Fs.rename(`${tmpFilesDir}/${tmpFileName}`, `${domDir}/${destFileName}`);
   }
   await Fs.rm(tmpFilesDir, { recursive: true }).catch(() => null);
+  return true;
 }

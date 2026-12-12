@@ -1,13 +1,13 @@
 {
   "name": "@stag-org/unblocked-specification",
-  "version": "2.0.0-alpha.34",
+  "version": "2.0.0-alpha.35",
   "description": "Interfaces to interact with Unblocked Agent Plugins",
   "dependencies": {
-    "@stag-org/js-path": "2.0.0-alpha.34",
+    "@stag-org/js-path": "2.0.0-alpha.35",
     "devtools-protocol": "^0.0.1137505"
   },
   "devDependencies": {
-    "@stag-org/commons": "2.0.0-alpha.34"
+    "@stag-org/commons": "2.0.0-alpha.35"
   },
   "publishConfig": {
     "registry": "https://npm.pkg.github.com"
