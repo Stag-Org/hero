@@ -1,0 +1,40 @@
+{
+  "name": "@ulixee/hero-testing",
+  "version": "2.0.0-alpha.35",
+  "description": "Helpers and stubs for testing",
+  "homepage": "https://ulixee.org",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Stag-Org/hero.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Stag-Org/hero/issues"
+  },
+  "license": "MIT",
+  "author": "Data Liberation Foundation",
+  "engines": {
+    "node": ">=20"
+  },
+  "main": "index.js",
+  "types": "index.d.ts",
+  "dependencies": {
+    "@koa/multer": "^3.0.2",
+    "@koa/router": "^13.0.0",
+    "@stag-org/commons": "2.0.0-alpha.35",
+    "@stag-org/hero": "2.0.0-alpha.35",
+    "@stag-org/hero-core": "2.0.0-alpha.35",
+    "@stag-org/hero-interfaces": "2.0.0-alpha.35",
+    "@stag-org/js-path": "2.0.0-alpha.35",
+    "@stag-org/net": "2.0.0-alpha.35",
+    "@stag-org/unblocked-agent-mitm-socket": "2.0.0-alpha.35",
+    "@stag-org/unblocked-specification": "2.0.0-alpha.35",
+    "koa": "^2.15.3",
+    "multer": "^1.4.5-lts.1"
+  },
+  "devDependencies": {
+    "@types/koa": "^2.15.0",
+    "@types/koa__multer": "^2.0.7",
+    "@types/koa__router": "^12.0.4"
+  },
+  "private": true
+}

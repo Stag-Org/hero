@@ -1,0 +1,50 @@
+{
+  "name": "@stag-org/hero",
+  "version": "2.0.0-alpha.35",
+  "description": "The client interface for Hero",
+  "homepage": "https://ulixee.org",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Stag-Org/hero.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Stag-Org/hero/issues"
+  },
+  "license": "MIT",
+  "author": "Data Liberation Foundation",
+  "engines": {
+    "node": ">=20"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  },
+  "main": "index.js",
+  "types": "index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "import": "./index.mjs",
+      "require": "./index.cjs"
+    },
+    "./lib/*": {
+      "types": "./lib/*.d.ts",
+      "default": "./lib/*.js",
+      "require": "./lib/*.js"
+    },
+    "./connections/*": {
+      "types": "./connections/*.d.ts",
+      "default": "./connections/*.js",
+      "require": "./connections/*.js"
+    }
+  },
+  "dependencies": {
+    "@ulixee/awaited-dom": "1.4.2",
+    "@stag-org/commons": "2.0.0-alpha.35",
+    "@stag-org/hero-interfaces": "2.0.0-alpha.35",
+    "@stag-org/hero-plugin-utils": "2.0.0-alpha.35",
+    "@stag-org/js-path": "2.0.0-alpha.35",
+    "@stag-org/net": "2.0.0-alpha.35",
+    "@stag-org/unblocked-specification": "2.0.0-alpha.35",
+    "linkedom": "^0.14.11"
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "name": "@double-agent/collect-browser-fingerprints",
+  "version": "2.0.0-alpha.35",
+  "description": "Collects various browser attributes that can be used to fingerprint a given session",
+  "homepage": "https://ulixee.org",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Stag-Org/hero.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Stag-Org/hero/issues"
+  },
+  "license": "MIT",
+  "author": "Data Liberation Foundation",
+  "engines": {
+    "node": ">=20"
+  },
+  "main": "index.js",
+  "types": "index.d.ts",
+  "dependencies": {
+    "@double-agent/collect": "2.0.0-alpha.35",
+    "cookie": "^0.4.0",
+    "fingerprintjs2": "^2.1.0"
+  },
+  "private": true,
+  "checkCategories": [
+    "Browser Fingerprint"
+  ],
+  "scripts": {
+    "start": "node index.js",
+    "prod": "GENERATE_PROFILES=1 PORT=3001 DOMAIN=a1.ulixee.org node index.js"
+  }
+}
