@@ -2,6 +2,10 @@ name: 'Profile:DOM'
 
 on:
   workflow_dispatch:
+    inputs:
+      browserId:
+        description: 'Only dump browsers whose id contains this, e.g. chrome-159 (empty = all)'
+        required: false
   schedule:
     - cron: '0 8 * * *'
 
@@ -22,6 +26,7 @@ jobs:
       PUPPETEER_SKIP_DOWNLOAD: 'true'
       # address of your DoubleAgent collect-controller, e.g. http://da.example.com:3000
       DA_COLLECT_CONTROLLER_HOST: ${{ vars.DA_COLLECT_CONTROLLER_HOST }}
+      BROWSER_ID: ${{ inputs.browserId }}
     timeout-minutes: 180
     steps:
       - name: Install pcap
