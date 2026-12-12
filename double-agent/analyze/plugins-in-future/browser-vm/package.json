@@ -1,0 +1,24 @@
+{
+  "name": "@double-agent/browser-vm",
+  "version": "1.0.0",
+  "description": "Detect when a browser is running in a VM",
+  "homepage": "https://ulixee.org",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Stag-Org/hero.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Stag-Org/hero/issues"
+  },
+  "license": "MIT",
+  "author": "Data Liberation Foundation",
+  "engines": {
+    "node": ">=20"
+  },
+  "main": "index.js",
+  "private": true,
+  "checkCategories": [
+    "Virtual Machine Used"
+  ],
+  "scripts": {}
+}
