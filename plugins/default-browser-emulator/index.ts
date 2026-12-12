@@ -45,6 +45,7 @@ import lookupPublicIp from './lib/helpers/lookupPublicIp';
 import IUserAgentData from './interfaces/IUserAgentData';
 import UserAgentOptions from './lib/UserAgentOptions';
 import BrowserEngineOptions from './lib/BrowserEngineOptions';
+import { getDefaultGeoIpResolver, IGeoIpResolver, isValidTimezoneId } from './lib/GeoIp';
 
 import { name } from './package.json';
 import IBrowserEmulatorConfig, { InjectedScript } from './interfaces/IBrowserEmulatorConfig';
@@ -57,6 +58,8 @@ const browserEngineOptions = new BrowserEngineOptions(dataLoader, defaultBrowser
 const userAgentOptions = new UserAgentOptions(dataLoader, browserEngineOptions);
 
 export const defaultBrowserEngine = browserEngineOptions.default;
+export { MmdbGeoIpResolver } from './lib/GeoIp';
+export type { IGeoIpResolver, IGeoIpLocation } from './lib/GeoIp';
 
 const { log } = Log(module);
 
@@ -65,6 +68,9 @@ export interface IEmulatorOptions {
 }
 
 let hasWarnedAboutProxyIp = false;
+// when the host's own public IP could not be looked up, don't hold up every new session retrying
+let hostPublicIpLookupFailedAt = 0;
+const hostPublicIpRetryDelayMs = 5 * 60e3;
 
 const allEnabled = Object.values(InjectedScript).reduce((acc, value) => {
   return { ...acc, [value]: true };
@@ -81,6 +87,19 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
   public static id = name;
   // Should the system attempt to manipulate tcp settings to match the emulated OS. NOTE that this can affect tcp performance.
   public static enableTcpEmulation = false;
+  /**
+   * Finds the location of the IP address that websites see for a session: the upstream proxy's exit
+   * IP, or the host's public IP when there is no proxy. A session that was not given a `timezoneId`
+   * gets the timezone of that location instead of the host's timezone.
+   *
+   * Left undefined, it becomes a local MaxMind-format city database (eg, GeoLite2 City) at the path
+   * in the ULX_GEOIP_DB environment variable when the first session needs it, or null when that
+   * variable is not set. Assign your own resolver to use another source, or null to always use the
+   * host's timezone.
+   */
+  public static geoIpResolver: IGeoIpResolver | null | undefined;
+  // How long a session waits for its public IP and location before it uses the host's timezone.
+  public static geoIpLookupTimeoutMs = 5e3;
   public readonly logger: IBoundLog;
   public readonly emulationProfile: IEmulationProfile<T>;
   public readonly config: IBrowserEmulatorConfig;
@@ -111,6 +130,9 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
   private readonly userAgentData: IUserAgentData;
 
   #domOverridesBuilder: DomOverridesBuilder;
+  // The timezone this emulator filled in (the host's, or the public IP's), as opposed to one that
+  // came from the caller or a restored user profile.
+  #defaultedTimezoneId: string;
 
   constructor(emulationProfile: IEmulationProfile<T>, config?: IBrowserEmulatorConfig) {
     this.config = config ?? defaultConfig;
@@ -132,7 +154,12 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
       this.data.windowFraming,
     );
     this.deviceProfile.viewport = emulationProfile.viewport;
-    emulationProfile.timezoneId ??= Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (!emulationProfile.timezoneId) {
+      // Start with the host's timezone. If a geoIpResolver is configured, onHttpAgentInitialized
+      // replaces it with the timezone of the session's public IP before the first page opens.
+      emulationProfile.timezoneId = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      this.#defaultedTimezoneId = emulationProfile.timezoneId;
+    }
 
     if (emulationProfile.upstreamProxyUrl && !emulationProfile.upstreamProxyIpMask) {
       if (!hasWarnedAboutProxyIp) {
@@ -191,6 +218,8 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
         proxyIp: upstreamProxyIpMask.proxyIp,
       });
     }
+
+    await this.setTimezoneFromPublicIp(agent);
   }
 
   public onHttp2SessionConnect(
@@ -262,6 +291,55 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
     ]);
   }
 
+  /**
+   * Websites compare the browser's timezone with the location of the IP address they see. When
+   * the caller didn't choose a timezone, use the one for that IP address. This must never fail a
+   * session: any problem leaves the host's timezone in place.
+   */
+  protected async setTimezoneFromPublicIp(agent: IHttpSocketAgent): Promise<void> {
+    const profile = this.emulationProfile;
+    if (DefaultBrowserEmulator.geoIpResolver === undefined) {
+      DefaultBrowserEmulator.geoIpResolver = getDefaultGeoIpResolver();
+    }
+    const resolver = DefaultBrowserEmulator.geoIpResolver;
+    if (!resolver || !this.isTimezoneDefaulted()) return;
+
+    let publicIp: string;
+    try {
+      const timezoneId = await withTimeout(
+        (async () => {
+          publicIp = await this.lookupSessionPublicIp(agent);
+          const location = await resolver.lookup(publicIp);
+          return location?.timezoneId;
+        })(),
+        DefaultBrowserEmulator.geoIpLookupTimeoutMs,
+      );
+      if (!isValidTimezoneId(timezoneId)) {
+        throw new Error(
+          timezoneId
+            ? `The location of this IP has an unknown timezone (${timezoneId})`
+            : 'No timezone is known for this IP',
+        );
+      }
+      // the caller may have configured a timezone while the lookup was in progress
+      if (!this.isTimezoneDefaulted()) return;
+
+      profile.timezoneId = timezoneId;
+      this.#defaultedTimezoneId = timezoneId;
+      this.logger.info('Timezone set from public IP', { publicIp, timezoneId });
+    } catch (error) {
+      // If the host's own IP can't be looked up (or the lookup hangs), don't make each of the next
+      // sessions wait for it as well.
+      if (!publicIp && !profile.upstreamProxyUrl && !isHostPublicIpLookupPaused()) {
+        hostPublicIpLookupFailedAt = Date.now();
+      }
+      this.logger.warn(
+        'Could not find a timezone for the public IP of this session. Using the host timezone.',
+        { publicIp, timezoneId: profile.timezoneId, error },
+      );
+    }
+  }
+
   protected getUserAgentData(): IUserAgentData {
     if (!this.data.windowNavigator.navigator.userAgentData) return null;
     const { browserVersion, uaClientHintsPlatformVersion } = this.emulationProfile.userAgentOption;
@@ -288,6 +366,33 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
       mobile: false,
       wow64: false,
     };
+  }
+
+  private isTimezoneDefaulted(): boolean {
+    return (
+      !!this.#defaultedTimezoneId && this.emulationProfile.timezoneId === this.#defaultedTimezoneId
+    );
+  }
+
+  private async lookupSessionPublicIp(agent: IHttpSocketAgent): Promise<string> {
+    const { upstreamProxyUrl, upstreamProxyIpMask } = this.emulationProfile;
+    const ipLookupService = upstreamProxyIpMask?.ipLookupService;
+
+    if (upstreamProxyUrl) {
+      const proxyIp =
+        upstreamProxyIpMask?.proxyIp ??
+        (await lookupPublicIp(ipLookupService, agent, upstreamProxyUrl));
+      return proxyIp?.trim();
+    }
+
+    if (upstreamProxyIpMask?.publicIp) return upstreamProxyIpMask.publicIp.trim();
+
+    if (isHostPublicIpLookupPaused()) {
+      throw new Error('The public IP of this host could not be looked up. Not retrying yet.');
+    }
+    // cached by lookupPublicIp after the first success
+    const hostIp = await lookupPublicIp(ipLookupService);
+    return hostIp?.trim();
   }
 
   public static shouldActivate(emulationProfile: IEmulationProfile<IEmulatorOptions>): boolean {
@@ -365,4 +470,18 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
   public static default(): IBrowserEngine {
     return new BrowserEngine(defaultBrowserEngine);
   }
+}
+
+function isHostPublicIpLookupPaused(): boolean {
+  return Date.now() - hostPublicIpLookupFailedAt < hostPublicIpRetryDelayMs;
+}
+
+function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
+  let timer: NodeJS.Timeout;
+  const timeout = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => reject(new Error(`Timed out after ${timeoutMs}ms`)), timeoutMs);
+  });
+  // if the timeout wins, a later failure of the abandoned promise must not go unhandled
+  promise.catch(() => null);
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }

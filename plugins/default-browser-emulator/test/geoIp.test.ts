@@ -1,0 +1,155 @@
+import * as Fs from 'fs';
+import * as Os from 'os';
+import * as Path from 'path';
+import { MmdbGeoIpResolver, getDefaultGeoIpResolver, isValidTimezoneId } from '../lib/GeoIp';
+import buildMmdb from './helpers/buildMmdb';
+
+let tmpDir: string;
+let databasePath: string;
+const originalRefreshInterval = MmdbGeoIpResolver.refreshCheckIntervalMs;
+
+const tokyo = {
+  country: { iso_code: 'JP' },
+  location: { latitude: 35.6895, longitude: 139.6917, time_zone: 'Asia/Tokyo' },
+};
+const oregon = {
+  country: { iso_code: 'US' },
+  location: { latitude: 45.8399, longitude: -119.7006, time_zone: 'America/Los_Angeles' },
+};
+const buenosAires = {
+  registered_country: { iso_code: 'AR' },
+  location: { latitude: -34.6037, longitude: -58.3816, time_zone: 'America/Argentina/Buenos_Aires' },
+};
+
+beforeAll(() => {
+  tmpDir = Fs.mkdtempSync(Path.join(Os.tmpdir(), 'geoip-test-'));
+  databasePath = Path.join(tmpDir, 'city.mmdb');
+  Fs.writeFileSync(
+    databasePath,
+    buildMmdb([
+      { cidr: '203.0.113.0/24', record: tokyo },
+      { cidr: '198.51.100.0/25', record: oregon },
+      { cidr: '2001:db8:1234::/48', record: buenosAires },
+      { cidr: '192.0.2.0/24', record: { country: { iso_code: 'US' } } },
+    ]),
+  );
+});
+
+afterEach(() => {
+  MmdbGeoIpResolver.refreshCheckIntervalMs = originalRefreshInterval;
+  delete process.env.ULX_GEOIP_DB;
+});
+
+afterAll(() => {
+  Fs.rmSync(tmpDir, { recursive: true, force: true });
+});
+
+describe('MmdbGeoIpResolver', () => {
+  it('finds the timezone, country and coordinates of an IPv4 address', async () => {
+    const resolver = new MmdbGeoIpResolver(databasePath);
+    await expect(resolver.lookup('203.0.113.7')).resolves.toEqual({
+      timezoneId: 'Asia/Tokyo',
+      countryCode: 'JP',
+      latitude: 35.6895,
+      longitude: 139.6917,
+    });
+    await expect(resolver.lookup('198.51.100.9')).resolves.toMatchObject({
+      timezoneId: 'America/Los_Angeles',
+      countryCode: 'US',
+    });
+  });
+
+  it('finds an IPv6 address', async () => {
+    const resolver = new MmdbGeoIpResolver(databasePath);
+    await expect(resolver.lookup('2001:db8:1234:5::1')).resolves.toMatchObject({
+      timezoneId: 'America/Argentina/Buenos_Aires',
+      countryCode: 'AR',
+    });
+  });
+
+  it('accepts surrounding whitespace and IPv4 addresses written as IPv6', async () => {
+    const resolver = new MmdbGeoIpResolver(databasePath);
+    await expect(resolver.lookup('203.0.113.7\n')).resolves.toMatchObject({
+      timezoneId: 'Asia/Tokyo',
+    });
+    await expect(resolver.lookup('::ffff:203.0.113.7')).resolves.toMatchObject({
+      timezoneId: 'Asia/Tokyo',
+    });
+  });
+
+  it('returns null for an address that is not in the database or is not an IP', async () => {
+    const resolver = new MmdbGeoIpResolver(databasePath);
+    await expect(resolver.lookup('198.51.100.200')).resolves.toBeNull();
+    await expect(resolver.lookup('8.8.8.8')).resolves.toBeNull();
+    await expect(resolver.lookup('not an ip')).resolves.toBeNull();
+    await expect(resolver.lookup(undefined)).resolves.toBeNull();
+  });
+
+  it('returns a location without a timezone when the record has none', async () => {
+    const resolver = new MmdbGeoIpResolver(databasePath);
+    await expect(resolver.lookup('192.0.2.1')).resolves.toEqual({
+      timezoneId: undefined,
+      countryCode: 'US',
+      latitude: undefined,
+      longitude: undefined,
+    });
+  });
+
+  it('does not look up IPv6 addresses in an IPv4-only database', async () => {
+    const v4Path = Path.join(tmpDir, 'v4.mmdb');
+    Fs.writeFileSync(v4Path, buildMmdb([{ cidr: '203.0.113.0/24', record: tokyo }], { ipVersion: 4 }));
+    const resolver = new MmdbGeoIpResolver(v4Path);
+    await expect(resolver.lookup('203.0.113.7')).resolves.toMatchObject({
+      timezoneId: 'Asia/Tokyo',
+    });
+    await expect(resolver.lookup('2001:db8:1234:5::1')).resolves.toBeNull();
+  });
+
+  it('rejects when the database file is missing', async () => {
+    const resolver = new MmdbGeoIpResolver(Path.join(tmpDir, 'missing.mmdb'));
+    await expect(resolver.lookup('203.0.113.7')).rejects.toThrow(/ENOENT/);
+  });
+
+  it('reads the database again after it changes on disk', async () => {
+    MmdbGeoIpResolver.refreshCheckIntervalMs = 0;
+    const refreshedPath = Path.join(tmpDir, 'refreshed.mmdb');
+    Fs.writeFileSync(refreshedPath, buildMmdb([{ cidr: '203.0.113.0/24', record: tokyo }]));
+    const resolver = new MmdbGeoIpResolver(refreshedPath);
+    await expect(resolver.lookup('203.0.113.7')).resolves.toMatchObject({
+      timezoneId: 'Asia/Tokyo',
+    });
+
+    Fs.writeFileSync(refreshedPath, buildMmdb([{ cidr: '203.0.113.0/24', record: oregon }]));
+    const later = new Date(Date.now() + 60e3);
+    Fs.utimesSync(refreshedPath, later, later);
+    await expect(resolver.lookup('203.0.113.7')).resolves.toMatchObject({
+      timezoneId: 'America/Los_Angeles',
+    });
+
+    // a failed refresh keeps the copy that is already loaded
+    Fs.rmSync(refreshedPath);
+    await expect(resolver.lookup('203.0.113.7')).resolves.toMatchObject({
+      timezoneId: 'America/Los_Angeles',
+    });
+  });
+});
+
+describe('getDefaultGeoIpResolver', () => {
+  it('is off unless ULX_GEOIP_DB is set', () => {
+    expect(getDefaultGeoIpResolver()).toBeNull();
+    process.env.ULX_GEOIP_DB = databasePath;
+    const resolver = getDefaultGeoIpResolver();
+    expect(resolver).toBeInstanceOf(MmdbGeoIpResolver);
+    expect((resolver as MmdbGeoIpResolver).databasePath).toBe(databasePath);
+  });
+});
+
+describe('isValidTimezoneId', () => {
+  it('accepts IANA timezone names only', () => {
+    expect(isValidTimezoneId('America/Los_Angeles')).toBe(true);
+    expect(isValidTimezoneId('UTC')).toBe(true);
+    expect(isValidTimezoneId('Mars/Olympus_Mons')).toBe(false);
+    expect(isValidTimezoneId('')).toBe(false);
+    expect(isValidTimezoneId(undefined)).toBe(false);
+  });
+});

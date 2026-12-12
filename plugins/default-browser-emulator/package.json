@@ -13,6 +13,7 @@
     "@stag-org/unblocked-agent-mitm-socket": "2.0.0-alpha.35",
     "@stag-org/unblocked-specification": "2.0.0-alpha.35",
     "compare-versions": "^6.1.0",
+    "mmdb-lib": "^3.0.5",
     "nanoid": "^3.3.11",
     "tar": "^7.4.3",
     "tough-cookie": "^5.0.0",

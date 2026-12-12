@@ -28,16 +28,17 @@ export default async function lookupPublicIp(
     ipLookupServiceUrl.replace('http://', 'https://');
   }
   const parseLookupServiceUrl = parse(ipLookupServiceUrl);
-  const port = parseLookupServiceUrl.port ?? parseLookupServiceUrl.protocol === 'https:' ? 443 : 80;
+  const port = parseLookupServiceUrl.port ?? (ipLookupServiceUrl.startsWith('https') ? 443 : 80);
 
   const requestOptions: http.RequestOptions = {
     method: 'GET',
   };
   let socketWrapper: IHttpSocketWrapper;
   const socketOptions = {
-    host: parseLookupServiceUrl.host,
+    // hostname, not host: host includes the port of a lookup service url that has one
+    host: parseLookupServiceUrl.hostname,
     port: String(port),
-    servername: parseLookupServiceUrl.host,
+    servername: parseLookupServiceUrl.hostname,
     keepAlive: false,
     isSsl: ipLookupServiceUrl.startsWith('https'),
     proxyUrl,
