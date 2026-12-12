@@ -3,7 +3,14 @@ import * as os from 'os';
 import Config from '@double-agent/config';
 
 let device = Config.collect.tcpNetworkDevice;
-if (os.platform() === 'linux') device = 'eth0';
+// .env.defaults sets the macOS loopback (lo0). On Linux, use the configured device, else the first
+// external IPv4 interface (cloud servers often name it ens5, not eth0), else eth0.
+if (os.platform() === 'linux' && (!device || device === 'lo0')) {
+  const external = Object.entries(os.networkInterfaces()).find(([, addresses]) =>
+    addresses?.some(x => x.family === 'IPv4' && !x.internal),
+  );
+  device = external?.[0] ?? 'eth0';
+}
 
 const isDebug = !!Config.collect.tcpDebug;
 
