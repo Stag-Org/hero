@@ -47,6 +47,7 @@ export default async function runBrowserstack(): Promise<void> {
     if (browser.name === 'Safari' && Number(browser.version.major) < 13) continue;
     // no support for Promises, lambdas... detections need refactor for support
     if (browser.name === 'IE') continue;
+    if (process.env.BROWSER_ID && !browser.id.includes(process.env.BROWSER_ID)) continue;
 
     // 1. Does this need to run? Clean up as needed.
     const domDir = Path.join(baseDomsDir, `${userAgentId}--${features}`);
