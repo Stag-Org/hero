@@ -1,6 +1,6 @@
 name: Rsync
 
-# Deploys double-agent/ to the DoubleAgent collect server and restarts it under pm2 as `da`.
+# Deploys double-agent/ to the DoubleAgent collect server (AWS EC2, us-west-2) and restarts it under pm2 as `da`.
 # Server setup: double-agent/server/README.md. Needs:
 #   secrets   SSH_KEY, KNOWN_HOSTS (and optionally PACKAGES_TOKEN, see below)
 #   variables DA_SERVER, plus DA_MAIN_DOMAIN and DA_CROSS_DOMAIN for the smoke test
@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   deploy:
-    name: Deploy DoubleAgent
+    name: Deploy DoubleAgent to AWS EC2
     timeout-minutes: 30
 
     runs-on: ubuntu-latest
