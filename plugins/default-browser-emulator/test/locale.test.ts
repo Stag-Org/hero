@@ -2,6 +2,7 @@ import Pool from '@stag-org/unblocked-agent/lib/Pool';
 import { Helpers, TestLogger } from '@ulixee/unblocked-agent-testing';
 import { ITestKoaServer } from '@ulixee/unblocked-agent-testing/helpers';
 import BrowserEmulator from '../index';
+import { getPrimaryLocale } from '../lib/helpers/setLocale';
 
 let koaServer: ITestKoaServer;
 let pool: Pool;
@@ -71,6 +72,26 @@ describe('basic Locale and Timezone tests', () => {
     expect(result2).toStrictEqual(['fr-CH', 'fr-CA']);
   });
 
+  it('should give Intl the same locale as navigator.language', async () => {
+    for (const locale of [undefined, 'en-US,en', 'fr-CH,fr-CA', 'de-DE,de;q=0.9,en;q=0.8']) {
+      const agent = pool.createAgent({ logger, options: { locale } });
+      Helpers.needsClosing.push(agent);
+
+      const page = await agent.newPage();
+      await page.goto(`${koaServer.baseUrl}`);
+      const result = await page.evaluate<{ [key: string]: string }>(`({
+        language: navigator.language,
+        dateTime: Intl.DateTimeFormat().resolvedOptions().locale,
+        number: Intl.NumberFormat().resolvedOptions().locale,
+      })`);
+      // the default is the first language of the emulator data's list ("en-US,en")
+      expect(result.language).toBe(locale?.split(',')[0] ?? 'en-US');
+      expect(result.dateTime).toBe(result.language);
+      expect(result.number).toBe(result.language);
+      await agent.close();
+    }
+  });
+
   it('should format number', async () => {
     {
       const agent = pool.createAgent({
@@ -134,6 +155,21 @@ describe('basic Locale and Timezone tests', () => {
       const result = await page.evaluate(`new Date(1479579154987).toString()`);
       expect(result).toBe(formatted);
     }
+  });
+});
+
+describe('getPrimaryLocale', () => {
+  it('returns the first language of a list without its weight', () => {
+    expect(getPrimaryLocale('en-US,en')).toBe('en-US');
+    expect(getPrimaryLocale('en-US,en;q=0.9')).toBe('en-US');
+    expect(getPrimaryLocale('fr-CH')).toBe('fr-CH');
+    expect(getPrimaryLocale(' de-DE ;q=1.0, en')).toBe('de-DE');
+  });
+
+  it('returns nothing when there is no usable language', () => {
+    expect(getPrimaryLocale('')).toBeUndefined();
+    expect(getPrimaryLocale(undefined)).toBeUndefined();
+    expect(getPrimaryLocale('*')).toBeUndefined();
   });
 });
 
