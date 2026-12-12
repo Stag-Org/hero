@@ -1,0 +1,26 @@
+{
+  "name": "@double-agent/user-interaction",
+  "version": "1.0.0",
+  "description": "Recording of order of exact steps performed (pages loaded, mouse movements/clicks, element interaction, typing)",
+  "homepage": "https://ulixee.org",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Stag-Org/hero.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Stag-Org/hero/issues"
+  },
+  "license": "MIT",
+  "author": "Data Liberation Foundation",
+  "engines": {
+    "node": ">=20"
+  },
+  "main": "index.js",
+  "private": true,
+  "checkCategories": [
+    "Time Between User Actions",
+    "Time to Interact with Page",
+    "Repeated Interaction Steps"
+  ],
+  "scripts": {}
+}
