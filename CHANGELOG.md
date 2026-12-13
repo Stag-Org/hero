@@ -12,6 +12,10 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 * **core:** a session answers only the connection that created it. Sending commands to, resuming (`resumeSessionId`) or replaying (`replaySessionId`) a session from another connection needs its token: read `await hero.sessionToken` and pass it as `resumeSessionToken` or `replaySessionToken`. Operators whose clients all trust each other can set `HeroCore.allowSessionAccessFromAnyConnection = true`.
 * **core:** a `sessionDbDirectory` is resolved inside Core's data directory, and one outside it is refused unless `HeroCore.allowSessionDbDirectoryOutsideDataDir = true`. Client-provided session ids must be 6 to 64 characters of letters, digits, `-` and `_`.
 
+### Bug Fixes
+
+* **mitm:** like Chrome, Hero sends requests for another host over an open HTTP/2 connection to the same IP address only if that connection's certificate is valid for the host. The connect binary now reports the names on each website's certificate. With an older connect binary, connections are not shared between hosts while certificates are verified.
+
 ### Features
 
 * **core:** `CoreServer` serves a Core over WebSockets, requires a shared `authToken` from every client, refuses web page origins that are not allowed and limits message size. The client sends the token with `connectionToCore: { host, authToken }`. See [Running Core for More Than One Client](docs/advanced-concepts/multiple-clients.md).

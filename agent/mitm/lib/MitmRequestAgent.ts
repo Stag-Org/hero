@@ -214,6 +214,19 @@ export default class MitmRequestAgent {
     return mitmSocket;
   }
 
+  /**
+   * Whether a connection opened for one host can carry requests for `hostname`. Its certificate must be valid
+   * for that host. If the certificate names are unknown, the connection is only shared when certificates aren't
+   * being verified.
+   */
+  private canShareConnection(mitmSocket: MitmSocket, hostname: string): boolean {
+    if (!mitmSocket) return false;
+    if (mitmSocket.serverName && mitmSocket.serverName === hostname) return true;
+    const isValid = mitmSocket.isCertificateValidFor(hostname);
+    if (isValid === undefined) return !this.rejectUnauthorized;
+    return isValid;
+  }
+
   private getSocketPoolByOrigin(origin: string): SocketPool {
     let lookup = origin.split('://').pop();
     if (!lookup.includes(':') && origin.includes('://')) {
@@ -328,21 +341,25 @@ export default class MitmRequestAgent {
 
   private async createHttp2Session(ctx: IMitmRequestContext): Promise<ClientHttp2Session> {
     const origin = ctx.url.origin;
-    let originSocketPool: SocketPool;
-    let resolvedHost: string;
-    if (ctx.dnsResolvedIp) {
-      const port = ctx.url.port || (ctx.isSSL ? 443 : 80);
-      resolvedHost = `${ctx.dnsResolvedIp}:${port}`;
-      originSocketPool = this.socketPoolByResolvedHost.get(resolvedHost);
-    }
-    originSocketPool ??= this.getSocketPoolByOrigin(origin);
-
-    if (resolvedHost && !this.socketPoolByResolvedHost.has(resolvedHost)) {
-      this.socketPoolByResolvedHost.set(resolvedHost, originSocketPool);
-    }
-
+    const originSocketPool = this.getSocketPoolByOrigin(origin);
     const existing = originSocketPool.getHttp2Session();
     if (existing) return existing.client;
+
+    if (ctx.dnsResolvedIp) {
+      // Like Chrome, send requests for another host on an open HTTP/2 connection to the same IP address,
+      // but only if that connection's certificate is valid for this host.
+      const port = ctx.url.port || (ctx.isSSL ? 443 : 80);
+      const resolvedHost = `${ctx.dnsResolvedIp}:${port}`;
+      const sharedPool = this.socketPoolByResolvedHost.get(resolvedHost);
+      if (!sharedPool) {
+        this.socketPoolByResolvedHost.set(resolvedHost, originSocketPool);
+      } else if (sharedPool !== originSocketPool) {
+        const shared = sharedPool.getHttp2Session();
+        if (shared && this.canShareConnection(shared.mitmSocket, ctx.url.hostname)) {
+          return shared.client;
+        }
+      }
+    }
 
     const clientToProxyH2Session = (ctx.clientToProxyRequest as Http2ServerRequest).stream?.session;
 
@@ -393,8 +410,16 @@ export default class MitmRequestAgent {
         });
       }
     });
+    const mitmSocket = ctx.proxyToServerMitmSocket;
     this.events.on(proxyToServerH2Client, 'origin', origins => {
       for (const svcOrigin of origins) {
+        let svcHostname: string;
+        try {
+          svcHostname = new URL(svcOrigin).hostname;
+        } catch {
+          continue;
+        }
+        if (!this.canShareConnection(mitmSocket, svcHostname)) continue;
         this.getSocketPoolByOrigin(svcOrigin).registerHttp2Session(
           proxyToServerH2Client,
           ctx.proxyToServerMitmSocket,

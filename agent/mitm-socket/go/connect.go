@@ -161,13 +161,19 @@ func handleSocket(connectArgs ConnectArgs, sessionArgs SessionArgs, signals *Sig
 		}
 	}
 
-	SendToIpc(id, "connected", map[string]interface{}{
+	connected := map[string]interface{}{
 		"alpn":                   protocol,
 		"rawApplicationSettings": applicationSettings,
 		"alps":                   alpsFrames,
 		"remoteAddress":          dialConn.RemoteAddr().String(),
 		"localAddress":           dialConn.LocalAddr().String(),
-	})
+	}
+	if uTlsConn != nil {
+		// The hosts the website's certificate is valid for. Hero only reuses this connection for
+		// another host if the certificate covers it.
+		connected["certificateNames"] = CertificateNames(uTlsConn.ConnectionState().PeerCertificates)
+	}
+	SendToIpc(id, "connected", connected)
 
 	if uTlsConn != nil {
 		domainSocketPiper.Pipe(uTlsConn)
