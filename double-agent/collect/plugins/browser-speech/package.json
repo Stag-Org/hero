@@ -1,0 +1,28 @@
+{
+  "name": "@double-agent/collect-browser-speech",
+  "version": "2.0.0-alpha.35",
+  "description": "Collects browser speech synthesis voices",
+  "homepage": "https://ulixee.org",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Stag-Org/hero.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Stag-Org/hero/issues"
+  },
+  "license": "MIT",
+  "author": "Data Liberation Foundation",
+  "engines": {
+    "node": ">=20"
+  },
+  "main": "index.js",
+  "types": "index.d.ts",
+  "dependencies": {
+    "@double-agent/collect": "2.0.0-alpha.35",
+    "@double-agent/config": "2.0.0-alpha.35"
+  },
+  "devDependencies": {
+    "@types/diff": "^4.0.2"
+  },
+  "private": true
+}
