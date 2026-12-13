@@ -84,7 +84,8 @@ function latestStableChrome(): string {
 }
 
 function toChecks(detector: IDetector, posted: any): ICheckResult[] {
-  if (posted.error) throw new Error(`${detector.id}: the page could not collect results: ${posted.error}`);
+  if (posted.error)
+    throw new Error(`${detector.id}: the page could not collect results: ${posted.error}`);
   return detector.toChecks(posted.results);
 }
 

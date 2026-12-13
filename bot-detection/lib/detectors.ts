@@ -73,7 +73,8 @@ const rebrowser: IDetector = {
     },
     {
       file: 'index.js',
-      reason: 'useragent: read the latest stable Chrome from a local stub instead of chromiumdash.appspot.com',
+      reason:
+        'useragent: read the latest stable Chrome from a local stub instead of chromiumdash.appspot.com',
       find: "'https://chromiumdash.appspot.com/fetch_releases?channel=Stable&platform=Windows&num=1&offset=0'",
       replace: "'/__stub/chromiumdash/fetch_releases'",
     },
@@ -121,7 +122,8 @@ const creepjs: IDetector = {
   patches: [
     {
       file: 'creep.js',
-      reason: 'WebRTC: no STUN servers (CreepJS asks two Google STUN servers for the public IP address)',
+      reason:
+        'WebRTC: no STUN servers (CreepJS asks two Google STUN servers for the public IP address)',
       find: /iceServers: \[\s*\{\s*urls: \[[^\]]*\],\s*\},\s*\],/,
       replace: 'iceServers: [],',
     },

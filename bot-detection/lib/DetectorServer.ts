@@ -165,10 +165,9 @@ export default class DetectorServer {
     if (patches.length) body = applyPatches(relativePath, body.toString('utf8'), patches);
 
     if (relativePath === this.detector.entryFile) {
-      body = body.toString().replace(
-        '</body>',
-        `<script src="/__harness/report.js"></script>\n</body>`,
-      );
+      body = body
+        .toString()
+        .replace('</body>', `<script src="/__harness/report.js"></script>\n</body>`);
     }
 
     const type = contentTypes[Path.extname(filePath)] ?? 'application/octet-stream';
@@ -217,7 +216,13 @@ export default class DetectorServer {
 export function applyPatches(file: string, source: string, patches: IPatch[]): string {
   let patched = source;
   for (const patch of patches) {
-    const matches = typeof patch.find === 'string' ? patched.split(patch.find).length - 1 : (patched.match(new RegExp(patch.find.source, `${patch.find.flags.replace('g', '')}g`)) ?? []).length;
+    const matches =
+      typeof patch.find === 'string'
+        ? patched.split(patch.find).length - 1
+        : (
+            patched.match(new RegExp(patch.find.source, `${patch.find.flags.replace('g', '')}g`)) ??
+            []
+          ).length;
     if (matches !== 1) {
       throw new Error(
         `Patch "${patch.reason}" for ${file} matched ${matches} times (expected 1). Has the vendored file changed?`,

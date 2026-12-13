@@ -60,7 +60,8 @@ export function compare(
   const entries = baseline.filter(
     x => x.check.startsWith(`${detector.id}/`) && (!x.profiles || x.profiles.includes(profile.id)),
   );
-  const entryFor = (id: string): IBaselineEntry => entries.find(x => x.check === `${detector.id}/${id}`);
+  const entryFor = (id: string): IBaselineEntry =>
+    entries.find(x => x.check === `${detector.id}/${id}`);
 
   const newFailures = counted.filter(id => !entryFor(id)).sort();
   const knownFailures = counted

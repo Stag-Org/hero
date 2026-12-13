@@ -1,0 +1,95 @@
+name: Bot Detection
+
+# Runs Hero, and the same Chrome launched plainly, through open bot detectors (bot-detection/README.md).
+# - Everything runs inside a network namespace that has only a loopback interface: the detector pages are served
+#   by the test on 127.0.0.1 and localhost, and nothing can reach the internet. The job checks that first.
+# - The job summary shows counts and the ids of new failures. Full reports stay on the runner (no upload).
+# - Never a required check.
+on:
+  pull_request:
+    paths:
+      - 'agent/**'
+      - 'browser-emulator-builder/data'
+      - 'bot-detection/**'
+      - 'client/**'
+      - 'core/**'
+      - 'plugins/**'
+      - 'package.json'
+      - 'yarn.lock'
+      - '.github/workflows/bot-detection.yml'
+  schedule:
+    # nightly, 03:23 Pacific
+    - cron: '23 11 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  packages: read
+
+env:
+  # @stag-org/chrome-N-0 installs download Chrome from the private Stag-Org/chrome-versions releases
+  CHROME_VERSIONS_TOKEN: ${{ secrets.PAT }}
+
+jobs:
+  detectors:
+    name: Detectors (Linux, offline)
+    # 22.04: Hero's downloaded Chrome needs unprivileged user namespaces for its sandbox (see the Test Matrix)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: 'recursive'
+
+      - name: Authenticate to GitHub Packages
+        run: echo "//npm.pkg.github.com/:_authToken=${{ secrets.GITHUB_TOKEN }}" >> ~/.npmrc
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: yarn
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: agent/mitm-socket/go/go.mod
+
+      - name: Build modules
+        run: yarn build
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: 'true'
+
+      - name: Install Chrome dependencies and Xvfb
+        working-directory: ./build
+        run: |
+          sudo $(npx install-browser-deps)
+          command -v xvfb-run || (sudo apt-get update && sudo apt-get install -y xvfb)
+
+      - name: Create a network namespace with only loopback
+        run: |
+          sudo ip netns add offline
+          sudo ip netns exec offline ip link set lo up
+          sudo ip netns exec offline ip -brief link
+          if sudo ip netns exec offline curl -sS --max-time 5 -o /dev/null https://github.com; then
+            echo "::error::The namespace reaches the internet"
+            exit 1
+          fi
+          echo "No route out, as intended."
+
+      - name: Run detectors
+        working-directory: ./build
+        run: |
+          sudo ip netns exec offline sudo -u "$(id -un)" env "PATH=$PATH" "HOME=$HOME" \
+            HERO_BOT_DETECTION=1 NODE_ENV=test ULX_DATA_DIR=.data NODE_OPTIONS=--max-old-space-size=4096 \
+            xvfb-run -a -s "-screen 0 1920x1080x24" \
+            yarn jest bot-detection/test/detectors.test.js --runInBand --forceExit --testTimeout=120000
+
+      - name: Summary
+        if: ${{ always() }}
+        run: |
+          if [ -f bot-detection/reports/summary.txt ]; then
+            { echo '```'; cat bot-detection/reports/summary.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
