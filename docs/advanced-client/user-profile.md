@@ -44,7 +44,7 @@ An object containing hardware device properties emulated in this userProfile lik
 #### **Type**: `object`
   - deviceMemory `number`. The amount of memory specified for this machine
   - deviceStorageTib `number`. The amount of storage space in Tebabites for this machine.
-  - deviceId `string`. The real device the GPU values come from (an id in [devices.json](https://github.com/Stag-Org/hero/blob/main/plugins/default-browser-emulator/devices/devices.json)). Set it without `webGlParameters` to choose a device.
+  - deviceId `string`. The real device the GPU values come from (an id in [devices.json](../../plugins/default-browser-emulator/devices/devices.json)). Set it without `webGlParameters` to choose a device.
   - webGlParameters `object`. Key value of WebGlParameters to override (ie, { 37445: 'WebGl Vendor' }). Arrays stand for the typed arrays Chrome returns (eg, MAX_VIEWPORT_DIMS). When set, no device is chosen.
   - webGl2Parameters `object`. WebGL 2 values that differ from `webGlParameters`.
   - webGlExtensions `string[]`. The WebGL 1 extensions to report (only those the host's Chrome also has). `webGl2Extensions` does the same for WebGL 2.
