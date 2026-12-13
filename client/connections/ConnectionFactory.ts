@@ -22,7 +22,7 @@ export default class ConnectionFactory {
     let connection: ConnectionToHeroCore;
     if (options.host) {
       const host = Promise.resolve(options.host).then(ConnectionToHeroCore.resolveHost);
-      const transport = new WsTransportToCore(host);
+      const transport = new WsTransportToCore(host, { authToken: options.authToken });
       connection = new ConnectionToHeroCore(transport, null, callsiteLocator);
     } else {
       const host = UlixeeHostsConfig.global.getVersionHost(version);
@@ -35,7 +35,9 @@ export default class ConnectionFactory {
       }
 
       if (host) {
-        const transport = new WsTransportToCore(ConnectionToHeroCore.resolveHost(host));
+        const transport = new WsTransportToCore(ConnectionToHeroCore.resolveHost(host), {
+          authToken: options.authToken,
+        });
         connection = new ConnectionToHeroCore(transport, { ...options, version }, callsiteLocator);
       } else if (UlixeeHostsConfig.global.hasHosts()) {
         // If Clouds are launched, but none compatible, propose installing @ulixee/cloud locally

@@ -116,8 +116,10 @@ export default class ConnectionToHeroClient
     try {
       await this.transport.send(response);
     } catch (err) {
-      if (err instanceof CanceledPromiseError || String(err).includes('Websocket was not open'))
+      // the client disconnected before the response could be sent
+      if (err instanceof CanceledPromiseError || /websocket (was|is) not open/i.test(String(err))) {
         return;
+      }
       throw err;
     }
   }

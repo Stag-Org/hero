@@ -27,10 +27,11 @@ import Env from './env';
 import ISessionRegistry from './interfaces/ISessionRegistry';
 import Session from './lib/Session';
 import Tab from './lib/Tab';
+import CoreServer, { ICoreServerOptions } from './lib/CoreServer';
 
 const { log } = Log(module);
 
-export { Tab, Session, LocationTrigger };
+export { Tab, Session, LocationTrigger, CoreServer, ICoreServerOptions };
 
 export type THeroCoreEvents = Pick<
   Pool['EventTypes'],
