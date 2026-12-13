@@ -49,6 +49,12 @@ export default class HeroCore extends TypedEventEmitter<THeroCoreEvents & { clos
    * Turn it on only when every client that connects to Core is trusted with the file system of the machine running Core.
    */
   public static allowSessionDbDirectoryOutsideDataDir = false;
+  /**
+   * A connection can only drive the sessions it created, and resume or read another session only with that
+   * session's sessionToken, unless this is true. Turn it on only when every client that connects to Core is trusted
+   * with every session.
+   */
+  public static allowSessionAccessFromAnyConnection = false;
   public static defaultCorePluginsById: { [id: string]: ICorePluginClass } = {};
   public static events = new TypedEventEmitter<THeroCoreEvents>();
   public static defaultUnblockedPlugins: IUnblockedPluginClass[] = [

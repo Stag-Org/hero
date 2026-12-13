@@ -12,6 +12,7 @@ HeroReplay accepts either a subset of Hero configuration settings, including a `
 
 - _OPTION 1_ config `object` Accepts any of the following:
   - replaySessionId `string`. The sessionId of a previous session to replay.
+  - replaySessionToken `string`. The [sessionToken](./hero.md#sessionToken) of that session. Not needed when the replay uses the same connection that created the session.
   - connectionToCore `object`. OPTIONAL object containing `IConnectionToCoreOptions` used to connect, or an already created `ConnectionToCore` instance. Defaults to automatically booting up and connecting to a local `Core`.
 - OR _OPTION 2_ config `object`.
   - hero `Hero`. An existing Hero object.

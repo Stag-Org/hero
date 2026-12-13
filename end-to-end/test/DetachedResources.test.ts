@@ -65,7 +65,13 @@ describe('basic resource tests', () => {
 
     // Test that we can load a previous session too
     {
-      const [hero2, coreSession2] = await openBrowser();
+      // another connection needs the session token to read the previous session
+      const hero2 = new Hero({
+        replaySessionId: await hero1.sessionId,
+        replaySessionToken: await hero1.sessionToken,
+      });
+      Helpers.needsClosing.push(hero2);
+      const coreSession2 = await hero2[InternalPropertiesSymbol].coreSessionPromise;
 
       await hero2.goto(`${koaServer.baseUrl}`);
       await hero2.waitForPaintingStable();

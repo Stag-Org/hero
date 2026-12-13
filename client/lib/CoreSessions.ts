@@ -33,7 +33,9 @@ export default class CoreSessions {
     void this.queue
       .run<void>(
         async () => {
-          const sessionMeta = await this.connection.commandQueue.run<ISessionMeta>(
+          const sessionMeta = await this.connection.commandQueue.run<
+            ISessionMeta & { sessionToken: string }
+          >(
             'Core.createSession',
             options,
           );

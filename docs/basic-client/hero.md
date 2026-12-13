@@ -90,6 +90,8 @@ const Hero = require('@stag-org/hero-playground');
     - proxyIp `string`. The optional IP address of your proxy, if known ahead of time.
     - publicIp `string`. The optional IP address of your host machine, if known ahead of time.
   - allowInsecureCertificates `boolean`. Accept website certificates that fail verification (untrusted, expired or for another host) in this session. Defaults to `false`, unless the environment variable `ULX_MITM_ALLOW_INSECURE=true` is set. See [Website Certificates](../overview/configuration.md#website-certificates).
+  - resumeSessionId `string`. The sessionId of a session to continue (see `sessionKeepAlive`).
+  - resumeSessionToken `string`. The [sessionToken](#sessionToken) of the session to continue. Not needed when it was created on the same connection.
   - sessionPersistence `boolean`. Do not save the [Session](../advanced-concepts/sessions.md) database if set to `false`. Defaults to `true` so you can troubleshoot errors, and load/extract data from previous sessions.
   - pluginConfigs `Record<PluginId=string, boolean | object>`: object use to configure hero core and unblocked plugins. Object is indexed with the id of a specific plugin. Storing `true` will always enable the plugin (if loaded) and skip shouldEnable function. Same for `false` but that will disable it instead. It also possible to storing a custom `object` in there that the plugin can then use to configure itself.
 
@@ -213,6 +215,12 @@ Retrieves metadata about the hero configuration:
 ### hero.sessionId {#sessionId}
 
 An identifier used for storing logs, snapshots, and other assets associated with the current session.
+
+#### **Type**: `Promise<string>`
+
+### hero.sessionToken {#sessionToken}
+
+A secret for the current session. Core returns it only to the connection that created the session. A script on another connection needs it to continue this session (`resumeSessionToken`) or to read its data with [HeroReplay](./hero-replay.md) (`replaySessionToken`). Keep it as private as the session's data.
 
 #### **Type**: `Promise<string>`
 

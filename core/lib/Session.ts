@@ -44,6 +44,7 @@ import { IOutputChangeRecord } from '../models/OutputTable';
 import env from '../env';
 import DetachedAssets from './DetachedAssets';
 import { assertValidSessionId } from './SessionIds';
+import { createSessionToken, hashSessionToken, isSessionTokenMatch } from './SessionTokens';
 
 const { version } = require('../package.json');
 
@@ -130,6 +131,15 @@ export default class Session
   }>();
 
   public agent: Agent;
+
+  /**
+   * Returned only to the connection that creates this session. Another connection must present it to resume this
+   * session or read its data.
+   */
+  public readonly sessionToken = createSessionToken();
+  public readonly sessionTokenHash = hashSessionToken(this.sessionToken);
+  // other sessions whose data this session may read (eg, the session it resumes or replays)
+  public readonly readableSessionIds = new Set<string>();
 
   protected readonly logger: IBoundLog;
   protected hasLoadedUserProfile = false;
@@ -881,6 +891,7 @@ export default class Session
       scriptInvocationMeta,
       this.emulationProfile.deviceProfile,
       optionsToStore,
+      this.sessionTokenHash,
     );
   }
 
@@ -939,6 +950,10 @@ ${data}`,
     let tab: Tab;
     let isSessionResume = false;
 
+    // tokens are checked by the connection before a session is created. Never store or log them.
+    delete options.resumeSessionToken;
+    delete options.replaySessionToken;
+
     // try to resume session. Modify options to match if not active.
     const { resumeSessionId, resumeSessionStartLocation } = options;
     if (resumeSessionId) {
@@ -985,6 +1000,31 @@ ${data}`,
     }
 
     return { session, tab, isSessionResume };
+  }
+
+  /**
+   * Checks that a token is the sessionToken of a session, live or stored.
+   */
+  public static async isSessionToken(
+    sessionId: string,
+    sessionToken: string,
+    core: Core,
+    sessionDbDirectory?: string,
+  ): Promise<boolean> {
+    const live = Session.get(sessionId);
+    if (live) return isSessionTokenMatch(sessionToken, live.sessionTokenHash);
+    if (!sessionToken) return false;
+
+    let customPath: string;
+    if (sessionDbDirectory) {
+      customPath = Path.join(core.resolveSessionDbDirectory(sessionDbDirectory), `${sessionId}.db`);
+    }
+    try {
+      const db = await core.sessionRegistry.get(sessionId, customPath);
+      return isSessionTokenMatch(sessionToken, db?.session.get()?.sessionTokenHash);
+    } catch {
+      return false;
+    }
   }
 
   public static get(sessionId: string): Session {

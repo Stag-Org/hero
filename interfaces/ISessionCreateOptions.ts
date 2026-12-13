@@ -11,8 +11,12 @@ export default interface ISessionCreateOptions extends ISessionOptions, IEmulati
   sessionPersistence?: boolean;
   sessionDbDirectory?: string;
   resumeSessionId?: string;
+  // the sessionToken of the session to resume. Not needed by the connection that created that session.
+  resumeSessionToken?: string;
   resumeSessionStartLocation?: 'currentLocation' | 'sessionStart';
   replaySessionId?: string;
+  // the sessionToken of the session to replay. Not needed by the connection that created that session.
+  replaySessionToken?: string;
   mode?: 'development' | 'multiverse' | 'production' | 'timetravel' | 'browserless';
   userAgent?: string;
   scriptInvocationMeta?: IScriptInvocationMeta;

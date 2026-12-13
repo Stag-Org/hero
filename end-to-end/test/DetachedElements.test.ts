@@ -34,6 +34,7 @@ describe('basic Element tests', () => {
 
     const heroReplayWithSessionId = new HeroReplay({
       replaySessionId: await hero.sessionId,
+      replaySessionToken: await hero.sessionToken,
       connectionToCore: Hero.getDirectConnectionToCore(),
     });
     const elementsB = await heroReplayWithSessionId.detachedElements.getAll('b');
@@ -61,12 +62,14 @@ describe('basic Element tests', () => {
     });
     const [hero] = await openBrowser(`/element-list`);
     const sessionId = await hero.sessionId;
+    const sessionToken = await hero.sessionToken;
     await hero.document.querySelectorAll('.valid').$addToDetachedElements('valid');
     await expect(hero.detachedElements.names).resolves.toMatchObject(['valid']);
     await hero.close();
 
     const heroReplay = new HeroReplay({
       replaySessionId: sessionId,
+      replaySessionToken: sessionToken,
       connectionToCore: Hero.getDirectConnectionToCore(),
     });
     const valid = await heroReplay.detachedElements.getAll('valid');
