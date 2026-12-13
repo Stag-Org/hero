@@ -31,10 +31,12 @@ const baseline: IBaselineEntry[] = JSON.parse(
   Fs.readFileSync(Path.join(__dirname, '..', 'baseline.json'), 'utf8'),
 ).knownFailures;
 
-// one profile per operating system the default Chrome has emulator data for
+// One profile per operating system the default Chrome has emulator data for. The selector names the default
+// Chrome's version: with several Chrome packages installed (the Chrome gate), Hero would pick any of them.
+const chrome = `chrome = ${defaultBrowserEngine.majorVersion}`;
 const profiles = [
-  { id: 'windows-11', userAgent: '~ windows = 11', os: 'win32' },
-  { id: 'mac-os-15', userAgent: '~ mac = 15', os: 'darwin' },
+  { id: 'windows-11', userAgent: `~ windows = 11 & ${chrome}`, os: 'win32' },
+  { id: 'mac-os-15', userAgent: `~ mac = 15 & ${chrome}`, os: 'darwin' },
 ];
 
 interface IRunRecord {

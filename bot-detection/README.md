@@ -87,6 +87,33 @@ Then run `bot-detection/test/doubleAgent.test.js` the same way as the detectors.
 DoubleAgent's servers listen on port 3000 and up (`COLLECT_PORT`). The TCP plugin is left out: it needs root to
 capture packets, and its check can't fail.
 
+## Before a new Chrome becomes the default (Chrome gate)
+
+Run the Bot Detection workflow by hand with `browser_id` set to the new Chrome (for example `chrome-160-0`), or call
+it from another workflow (`workflow_call` with the same input). The job installs `@stag-org/<browser_id>`, runs both
+suites on the current default and then on the new Chrome, each with its own control, and compares them with
+`lib/chromeGate.ts`. It fails when Hero does worse than the control on a check where it didn't with the current
+default, or when a run of the new Chrome is missing or had page errors. Checks the new Chrome fixes are counted.
+
+The new Chrome needs its emulator data in this commit (`browser-emulator-builder/data/as-<browser_id>`) and its real
+Chrome profiles in Stag-Org/browser-profile-data; the job stops early, saying which, when either is missing.
+
+## On matching hardware
+
+On a Mac or a Windows machine, the profile for that OS runs on the OS it claims, so the OS-bound checks count for it.
+From the repository root, after `yarn build`:
+
+```bash
+bot-detection/scripts/run-on-this-machine.sh                        # macOS
+powershell -File bot-detection\scripts\run-on-this-machine.ps1      # Windows
+```
+
+The script finds or fetches the real Chrome profiles, creates DoubleAgent's certificate, checks the four host names
+(it prints the hosts-file line to add, and doesn't edit the file itself), then runs both suites. Reports go to
+`bot-detection/reports/<date>-<os>/`. There is no network namespace on these machines: the pages are still served
+locally, and no bot-protected site is contacted. The baseline is kept for the Linux job, so an entry that passes here
+shows as "now passing" without being fixed on Linux: read these runs as reports, not as a gate.
+
 ## Reading a failure
 
 - **new**: Hero does worse than the control on a check the baseline doesn't list. Fix it, or add it to
