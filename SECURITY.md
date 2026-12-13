@@ -4,7 +4,7 @@
 
 Please do not report security problems in public issues, pull requests or discussions.
 
-Report them privately through this repository's **Security** tab ("Report a vulnerability"). If that is not available to you, ask the maintainers for a private contact in a new issue without describing the problem.
+Report them privately with GitHub's private vulnerability reporting: open this repository's **Security** tab and choose **Report a vulnerability** ([direct link](https://github.com/Stag-Org/hero/security/advisories/new)). Only the maintainers can see the report.
 
 Include what you found, the version or commit you tested, and the steps to reproduce it. We will reply, agree on a fix and a disclosure date with you, and credit you unless you ask us not to.
 
