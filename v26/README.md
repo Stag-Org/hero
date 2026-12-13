@@ -176,12 +176,16 @@ somewhere other than Ulixee's default cache.
 | `load-test.mjs` | Loads all 16 published Hero packages as CommonJS, `@ulixee/hero` and `@ulixee/hero-core` as ESM, and opens an in-memory SQLite database. Run with `--trace-deprecation`. |
 | `e2e.cjs` | 10 checks: starts Hero; loads a local page through the MITM proxy (status, DOM text, `querySelectorAll`, `fetch()`, WebSocket echo, `getJsValue`); loads https://example.com and https://www.wikipedia.org; reads the session database. Prints the Chrome version, the emulated browser/OS and any Node warnings. Uses a temp `ULX_DATA_DIR` unless one is set. |
 | `log-errors.cjs` | Lists Hero's own warnings/errors and page console errors from a folder of session databases (`<ULX_DATA_DIR>/hero-sessions`). Chrome's stderr lines are counted, not listed. |
+| `coherence.cjs` | Prints what a site can read about the emulated device from the page, an iframe, a worker and the request headers, side by side (the same collector as `plugins/default-browser-emulator/test/coherence.test.ts`, issue #19). With no url it serves a local page that asks for every client hint. Takes `--os <id\|all>`, `--selector`, `--raw` (unmodified Chrome, to compare), `--proxy <url>`, `--headers <echo url>`, `--all`, `--json` and `--root <dir>` instead of a positional folder. On sites with a strict Content-Security-Policy the iframe and worker can't be read and are listed under Errors. |
 
 ```bash
 node v26/which-engine.cjs
 node --trace-deprecation v26/load-test.mjs
 ULX_DATA_DIR=/tmp/hero-e2e node v26/e2e.cjs
 node v26/log-errors.cjs /tmp/hero-e2e/hero-sessions
+node v26/coherence.cjs --os all                       # every operating system of the default Chrome
+node v26/coherence.cjs --raw                          # the same page in unmodified Chrome
+node v26/coherence.cjs https://example.com --os windows-11 --proxy http://user:pass@proxy:8080
 ```
 
 ### Using the npm-published packages instead (`npm-postinstall/`)
