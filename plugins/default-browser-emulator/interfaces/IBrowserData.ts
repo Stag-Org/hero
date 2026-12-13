@@ -13,6 +13,30 @@ export default interface IBrowserData
   windowBaseFraming: IDataWindowFraming;
   headers: IDataHeaders;
   speech: IDataSpeechVoices;
+  // undefined for an operating system folder without user-agent-hints.json
+  userAgentHints: IDataUserAgentHints;
+}
+
+/**
+ * What real Chrome reported on one operating system (user-agent-hints.json, collected by DoubleAgent's
+ * http-ua-hints plugin): the result of navigator.userAgentData.getHighEntropyValues, and the Sec-CH-UA-*
+ * headers of a document request.
+ */
+export interface IDataUserAgentHints {
+  jsHighEntropyHints: {
+    architecture?: string;
+    bitness?: string;
+    brands?: { brand: string; version: string }[];
+    formFactors?: string[];
+    fullVersionList?: { brand: string; version: string }[];
+    mobile?: boolean;
+    model?: string;
+    platform?: string;
+    platformVersion?: string;
+    uaFullVersion?: string;
+    wow64?: boolean;
+  };
+  documentHeaders?: Record<string, string>;
 }
 
 export interface IDataBrowserConfig {

@@ -4,8 +4,10 @@ export default interface IUserAgentData {
   platformVersion: string;
   uaFullVersion: string;
   fullVersionList: { brand: string; version: string }[];
-  architecture?: string;
-  model?: string;
-  mobile?: boolean;
-  wow64?: boolean;
+  architecture: string;
+  bitness: string;
+  model: string;
+  mobile: boolean;
+  wow64: boolean;
+  formFactors: string[];
 }

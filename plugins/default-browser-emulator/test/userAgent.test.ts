@@ -105,7 +105,7 @@ describe('user agent and platform', () => {
   .then(extras => {
     return fetch('${koaServer.baseUrl}/frame-xhr', {
       method: 'POST',
-      body: JSON.stringify({...data, ...extras})
+      body: JSON.stringify({ ...data, extras })
     });
   })
 
@@ -146,8 +146,11 @@ describe('user agent and platform', () => {
     const extras = await page.evaluate(
       `navigator.userAgentData.getHighEntropyValues(['platformVersion', 'architecture', 'bitness', 'model', 'uaFullVersion'])`,
     );
+    // (getHighEntropyValues also returns platform, which is not navigator.platform)
     for (const [prop, value] of Object.entries(extras)) {
-      expect(`${prop}=${frameParams[prop]}`).toStrictEqual(`${prop}=${value}`);
+      expect(`${prop}=${JSON.stringify((frameParams as any).extras[prop])}`).toStrictEqual(
+        `${prop}=${JSON.stringify(value)}`,
+      );
     }
   });
 
