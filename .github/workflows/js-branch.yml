@@ -18,6 +18,8 @@ jobs:
     env:
       # puppeteer 23 (used only by DoubleAgent's puppeteer runner) cannot unpack its Chrome download on Node 26; this job doesn't use it
       PUPPETEER_SKIP_DOWNLOAD: 'true'
+      # this job only builds Javascript; it doesn't need Chrome (downloads come from the private chrome-versions repo)
+      HERO_SKIP_CHROME_DOWNLOAD: '1'
     steps:
       - uses: actions/checkout@v4
         with:

@@ -23,6 +23,11 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}${{ github.event.action == 'labeled' && format('-label-{0}', github.event.label.name) || '' }}
   cancel-in-progress: true
 
+env:
+  # @stag-org/chrome-N-0 installs download Chrome from the private Stag-Org/chrome-versions releases;
+  # this repository's GITHUB_TOKEN can't read them, so give chrome-app the PAT.
+  CHROME_VERSIONS_TOKEN: ${{ secrets.PAT }}
+
 jobs:
   mitm-socket-go:
     name: MITM socket (Go tests, govulncheck)
