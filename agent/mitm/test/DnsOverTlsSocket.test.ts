@@ -1,16 +1,18 @@
 import { Helpers, TestLogger } from '@ulixee/unblocked-agent-testing';
 import * as dnsPacket from 'dns-packet';
-import { AddressInfo } from 'net';
+import * as net from 'net';
 import * as tls from 'tls';
 import RequestSession from '../handlers/RequestSession';
 import DnsOverTlsSocket from '../lib/DnsOverTlsSocket';
 
 // A local DNS-over-TLS resolver, so these tests don't depend on public resolvers.
 // It answers every query, except names starting with "never." and the first query for names
-// starting with "unanswered-once.".
+// starting with "unanswered-once.". For the first query of a name starting with "reset-once." it
+// resets the TCP connection, and for every query of a name starting with "end-always." it ends it.
 let server: tls.Server;
 let port: number;
 const connections: tls.TLSSocket[] = [];
+const tcpConnections: net.Socket[] = [];
 const queriesByName = new Map<string, number>();
 let onQuery: (name: string) => void = () => null;
 
@@ -31,6 +33,14 @@ beforeAll(async () => {
         const name = query.questions[0].name;
         queriesByName.set(name, (queriesByName.get(name) ?? 0) + 1);
         onQuery(name);
+        if (name.startsWith('reset-once.') && queriesByName.get(name) === 1) {
+          tcpConnections.find(x => x.remotePort === socket.remotePort).resetAndDestroy();
+          return;
+        }
+        if (name.startsWith('end-always.')) {
+          socket.end();
+          return;
+        }
         if (name.startsWith('never.')) continue;
         if (name.startsWith('unanswered-once.') && queriesByName.get(name) === 1) continue;
         socket.write(
@@ -45,8 +55,9 @@ beforeAll(async () => {
       }
     });
   });
+  server.on('connection', tcpConnection => tcpConnections.push(tcpConnection));
   await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
-  port = (server.address() as AddressInfo).port;
+  port = (server.address() as net.AddressInfo).port;
   Helpers.onClose(() => {
     for (const connection of connections) connection.destroy();
     return new Promise(resolve => server.close(resolve));
@@ -96,6 +107,40 @@ test('should re-send unanswered queries once when the resolver closes the connec
   const response = await lookup;
   expect(response.answers).toHaveLength(1);
   expect(queriesByName.get('unanswered-once.test')).toBe(2);
+  expect(pendingQueries(socket)).toBe(0);
+});
+
+test('should look up records on a connection it re-opened', async () => {
+  const socket = createDnsSocket();
+  expect((await socket.lookupARecords('before-reconnect.test')).answers).toHaveLength(1);
+  // @ts-ignore - the resolver ended the connection (eof)
+  socket.mitmSocket.emit('eof');
+  const responses = await Promise.all([
+    socket.lookupARecords('after-reconnect.test'),
+    socket.lookupARecords('also-after-reconnect.test'),
+  ]);
+  expect(responses.map(x => x.answers.length)).toEqual([1, 1]);
+  expect(pendingQueries(socket)).toBe(0);
+});
+
+test('should re-send unanswered queries once when the resolver resets the connection', async () => {
+  const socket = createDnsSocket();
+  await socket.lookupARecords('before-reset.test');
+
+  // the connection breaks without an orderly end, so it closes without an eof
+  const response = await socket.lookupARecords('reset-once.test');
+  expect(response.answers).toHaveLength(1);
+  expect(queriesByName.get('reset-once.test')).toBe(2);
+  expect(pendingQueries(socket)).toBe(0);
+  expect(socket.isActive).toBe(true);
+});
+
+test('should give up on a query when the resolver closes the connection again', async () => {
+  const socket = createDnsSocket();
+  await socket.lookupARecords('before-end.test');
+
+  await expect(socket.lookupARecords('end-always.test')).rejects.toThrow('closed twice');
+  expect(queriesByName.get('end-always.test')).toBe(2);
   expect(pendingQueries(socket)).toBe(0);
 });
 

@@ -114,18 +114,6 @@ describe('DnsOverTlsSocket', () => {
       socket.close();
     }
   });
-
-  test('should be able to lookup a record after a miss', async () => {
-    const item1 = await testDnsSocket.lookupARecords('double-agent.collect');
-    expect(item1).toBeTruthy();
-    // @ts-ignore - trigger internal eof
-    testDnsSocket.mitmSocket.emit('eof');
-    const response = await Promise.all([
-      testDnsSocket.lookupARecords('sub.double-agent.collect'),
-      testDnsSocket.lookupARecords(' double-agent-external.collect'),
-    ]);
-    expect(response).toHaveLength(2);
-  });
 });
 
 describe('basic', () => {
