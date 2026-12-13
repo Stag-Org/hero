@@ -4,7 +4,7 @@
   "description": "Fully programmable Devtools Protocol based browser",
   "main": "index.js",
   "dependencies": {
-    "@ulixee/chrome-143-0": "^7499.193.11",
+    "@stag-org/chrome-158-0": "^8127.108.0",
     "@stag-org/chrome-app": "^1.1.0",
     "@stag-org/commons": "2.0.0-alpha.35",
     "@stag-org/js-path": "2.0.0-alpha.35",

@@ -1413,6 +1413,13 @@
   dependencies:
     "@sinonjs/commons" "^3.0.0"
 
+"@stag-org/chrome-158-0@^8127.108.0":
+  version "8127.109.0"
+  resolved "https://npm.pkg.github.com/download/@stag-org/chrome-158-0/8127.109.0/1e74f385d87d7693bb8a024b48dd06664bb12492#1e74f385d87d7693bb8a024b48dd06664bb12492"
+  integrity sha512-q5abTK52fq3LXeAsBGFU0EcHeV8Rr0wKcImQG1KcwzY6qVJ+KAcU5rxg8OZZVTHr/7siNR9QQJqdxUlTJlhiSQ==
+  dependencies:
+    "@stag-org/chrome-app" "^1.1.0"
+
 "@stag-org/chrome-app@^1.1.0":
   version "1.1.0"
   resolved "https://npm.pkg.github.com/download/@stag-org/chrome-app/1.1.0/f4df118f369ba02d03e51bc3b6cd81906328438d"
@@ -1941,22 +1948,6 @@
   integrity sha512-o32b+rBzB+6qPVzLK7wB0+TcPJ0BqM81zGmZ+dCCxDMGHo030ip0bW7TBf212YvCIEFDWJNIhrLTZ8SYZd1Dkw==
   dependencies:
     "@ulixee/js-path" "^2.0.0-alpha.18"
-
-"@ulixee/chrome-143-0@^7499.193.11":
-  version "7499.193.11"
-  resolved "https://registry.yarnpkg.com/@ulixee/chrome-143-0/-/chrome-143-0-7499.193.11.tgz#a73c194fa23f159751ab9d37faae93f8453e5bab"
-  integrity sha512-iRtLNtdDSEZ3tMBbgr00e/aUn7jjpHZI+b6o5y7rA4B9DIgMjtYsRg6nPiKq7U7K/ii6KIJ6SXUmt5rmanrZ7Q==
-  dependencies:
-    "@ulixee/chrome-app" "^1.0.3"
-
-"@ulixee/chrome-app@^1.0.3":
-  version "1.0.4"
-  resolved "https://registry.npmjs.org/@ulixee/chrome-app/-/chrome-app-1.0.4.tgz"
-  integrity sha512-OqRxzQCd5AWKtPp/AT6fY8PLRgOD3fIq8p+VR0ZDlIhWktDjr+6aefoj1KwSMUmPoRty3Y+8/ck31d/UZOiZ6w==
-  dependencies:
-    https-proxy-agent "^7.0.5"
-    progress "^2.0.3"
-    tar "^7.4.3"
 
 "@ulixee/js-path@^2.0.0-alpha.18":
   version "2.0.0-alpha.34"
