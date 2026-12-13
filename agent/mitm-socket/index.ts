@@ -67,6 +67,7 @@ export default class MitmSocket
   private socketReadyPromise = new Resolvable<void>();
   private events = new EventSubscriber();
   private readonly callStack: string;
+  private closeAfterConnectErrorTimeout: NodeJS.Timeout;
 
   constructor(
     readonly sessionId: string,
@@ -95,6 +96,7 @@ export default class MitmSocket
 
     this.createTime = new Date();
     this.close = this.close.bind(this);
+    this.onSocketEnded = this.onSocketEnded.bind(this);
   }
 
   public isReusable(): boolean {
@@ -115,6 +117,7 @@ export default class MitmSocket
 
     const parentLogId = this.logger.info(`MitmSocket.Closing`);
     this.isClosing = true;
+    clearTimeout(this.closeAfterConnectErrorTimeout);
     this.closeTime = new Date();
     if (!this.connectPromise?.isResolved) {
       this.connectPromise?.reject(
@@ -135,6 +138,20 @@ export default class MitmSocket
     });
   }
 
+  /**
+   * The connect process reports why a connect failed (eg, a certificate that failed verification) on its own
+   * channel. That report can arrive after it has closed this socket, so wait for it briefly before closing.
+   */
+  public onSocketEnded(): void {
+    if (this.isClosing) return;
+    const isConnectPending = this.connectPromise && !this.connectPromise.isResolved;
+    if (isConnectPending && !this.connectError) {
+      this.closeAfterConnectErrorTimeout ??= setTimeout(this.close, 1e3).unref();
+      return;
+    }
+    this.close();
+  }
+
   public onConnected(socket: net.Socket): void {
     this.ipcConnectionTime = new Date();
     this.socket = socket;
@@ -151,8 +168,8 @@ export default class MitmSocket
       }
       this.isConnected = false;
     });
-    this.events.on(socket, 'end', this.close);
-    this.events.once(socket, 'close', this.close);
+    this.events.on(socket, 'end', this.onSocketEnded);
+    this.events.once(socket, 'close', this.onSocketEnded);
     this.socketReadyPromise.resolve();
   }
 

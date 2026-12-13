@@ -123,6 +123,11 @@ fetch('${server.baseUrl}/fetch', { mode: 'no-cors' }).then(
     });
     const agent = pool.createAgent({ logger: TestLogger.forTest(module) });
     Helpers.needsClosing.push(agent);
+    // recorded to explain a failure
+    const proxyErrors: string[] = [];
+    agent.mitmRequestSession.on('http-error', ({ request, error }) =>
+      proxyErrors.push(`${request.request?.url}: ${error?.name} ${error?.message}`),
+    );
     const page = await agent.newPage();
     await page.goto(`${koa.baseUrl}/invalid-cert-subresources`);
     for (let i = 0; i < 100; i += 1) {
@@ -135,7 +140,9 @@ fetch('${server.baseUrl}/fetch', { mode: 'no-cors' }).then(
     const results = await page.evaluate<any>(
       '({ ...window.results, scriptRan: window.scriptRan === true })',
     );
-    expect(results).toEqual({ script: 'error', fetch: 'TypeError', scriptRan: false });
+    expect({ results, proxyErrors }).toMatchObject({
+      results: { script: 'error', fetch: 'TypeError', scriptRan: false },
+    });
   });
 
   it('accepts an invalid certificate when a session opts out', async () => {
