@@ -1,7 +1,116 @@
 {
+  "mac-os-27--chrome-158-0": {
+    "id": "mac-os-27--chrome-158-0",
+    "allPatchVersions": [
+      136,
+      135,
+      127,
+      126,
+      125,
+      124,
+      123,
+      110,
+      109,
+      108
+    ],
+    "stablePatchVersions": [
+      109,
+      108
+    ],
+    "browserBaseVersion": [
+      158,
+      0,
+      8127,
+      null
+    ],
+    "uaClientHintsPlatformVersions": [],
+    "operatingSystemVersion": {
+      "major": "27"
+    },
+    "operatingSystemId": "mac-os-27",
+    "pattern": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+    "browserId": "chrome-158-0",
+    "marketshare": 0
+  },
+  "mac-os-26--chrome-159-0": {
+    "id": "mac-os-26--chrome-159-0",
+    "allPatchVersions": [
+      105,
+      104,
+      103,
+      102,
+      101,
+      100,
+      82,
+      81,
+      80,
+      79
+    ],
+    "stablePatchVersions": [
+      59
+    ],
+    "browserBaseVersion": [
+      159,
+      0,
+      8154,
+      null
+    ],
+    "uaClientHintsPlatformVersions": [],
+    "operatingSystemVersion": {
+      "major": "26"
+    },
+    "operatingSystemId": "mac-os-26",
+    "pattern": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+    "browserId": "chrome-159-0",
+    "marketshare": null
+  },
+  "mac-os-26--chrome-158-0": {
+    "id": "mac-os-26--chrome-158-0",
+    "allPatchVersions": [
+      136,
+      135,
+      127,
+      126,
+      125,
+      124,
+      123,
+      110,
+      109,
+      108
+    ],
+    "stablePatchVersions": [
+      109,
+      108
+    ],
+    "browserBaseVersion": [
+      158,
+      0,
+      8127,
+      null
+    ],
+    "uaClientHintsPlatformVersions": [],
+    "operatingSystemVersion": {
+      "major": "26"
+    },
+    "operatingSystemId": "mac-os-26",
+    "pattern": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+    "browserId": "chrome-158-0",
+    "marketshare": 0
+  },
   "mac-os-26--chrome-148-0": {
     "id": "mac-os-26--chrome-148-0",
-    "allPatchVersions": [],
+    "allPatchVersions": [
+      288,
+      287,
+      286,
+      285,
+      284,
+      283,
+      282,
+      281,
+      280,
+      279
+    ],
     "stablePatchVersions": [
       168,
       167,
@@ -25,7 +134,18 @@
   },
   "mac-os-26--chrome-147-0": {
     "id": "mac-os-26--chrome-147-0",
-    "allPatchVersions": [],
+    "allPatchVersions": [
+      149,
+      148,
+      147,
+      146,
+      145,
+      144,
+      143,
+      142,
+      141,
+      140
+    ],
     "stablePatchVersions": [
       139,
       138,
@@ -54,7 +174,18 @@
   },
   "mac-os-26--chrome-146-0": {
     "id": "mac-os-26--chrome-146-0",
-    "allPatchVersions": [],
+    "allPatchVersions": [
+      252,
+      251,
+      250,
+      249,
+      248,
+      247,
+      246,
+      245,
+      244,
+      243
+    ],
     "stablePatchVersions": [
       180,
       178,
@@ -83,7 +214,18 @@
   },
   "mac-os-26--chrome-145-0": {
     "id": "mac-os-26--chrome-145-0",
-    "allPatchVersions": [],
+    "allPatchVersions": [
+      218,
+      217,
+      216,
+      187,
+      186,
+      175,
+      174,
+      173,
+      172,
+      166
+    ],
     "stablePatchVersions": [
       162,
       160,
@@ -110,7 +252,18 @@
   },
   "mac-os-26--chrome-144-0": {
     "id": "mac-os-26--chrome-144-0",
-    "allPatchVersions": [],
+    "allPatchVersions": [
+      264,
+      263,
+      262,
+      261,
+      260,
+      259,
+      258,
+      257,
+      256,
+      255
+    ],
     "stablePatchVersions": [
       133,
       132,
@@ -135,7 +288,18 @@
   },
   "mac-os-26--chrome-143-0": {
     "id": "mac-os-26--chrome-143-0",
-    "allPatchVersions": [],
+    "allPatchVersions": [
+      205,
+      204,
+      203,
+      202,
+      201,
+      200,
+      199,
+      198,
+      197,
+      196
+    ],
     "stablePatchVersions": [
       193,
       170,
@@ -160,7 +324,18 @@
   },
   "mac-os-26--chrome-142-0": {
     "id": "mac-os-26--chrome-142-0",
-    "allPatchVersions": [],
+    "allPatchVersions": [
+      273,
+      272,
+      271,
+      270,
+      269,
+      268,
+      267,
+      266,
+      265,
+      264
+    ],
     "stablePatchVersions": [
       176,
       162,
@@ -184,7 +359,18 @@
   },
   "mac-os-26--chrome-141-0": {
     "id": "mac-os-26--chrome-141-0",
-    "allPatchVersions": [],
+    "allPatchVersions": [
+      135,
+      134,
+      133,
+      132,
+      131,
+      130,
+      129,
+      128,
+      127,
+      126
+    ],
     "stablePatchVersions": [
       123,
       108,
@@ -210,16 +396,16 @@
   "mac-os-26--chrome-140-0": {
     "id": "mac-os-26--chrome-140-0",
     "allPatchVersions": [
-      1,
-      0,
-      2,
-      1,
-      0,
-      1,
-      0,
-      1,
-      0,
-      2
+      264,
+      263,
+      262,
+      261,
+      260,
+      259,
+      258,
+      257,
+      256,
+      255
     ],
     "stablePatchVersions": [
       214,
@@ -247,15 +433,15 @@
     "id": "mac-os-26--chrome-139-0",
     "allPatchVersions": [
       400,
-      35,
-      34,
-      33,
-      32,
-      31,
-      30,
-      29,
-      28,
-      27
+      172,
+      171,
+      170,
+      169,
+      168,
+      167,
+      166,
+      165,
+      164
     ],
     "stablePatchVersions": [
       155,
@@ -281,16 +467,16 @@
   "mac-os-26--chrome-138-0": {
     "id": "mac-os-26--chrome-138-0",
     "allPatchVersions": [
-      152,
-      151,
-      150,
-      149,
-      148,
-      147,
-      146,
-      145,
-      144,
-      143
+      310,
+      309,
+      308,
+      307,
+      306,
+      305,
+      304,
+      303,
+      302,
+      301
     ],
     "stablePatchVersions": [
       184,
@@ -318,6 +504,7 @@
   "mac-os-26--chrome-137-0": {
     "id": "mac-os-26--chrome-137-0",
     "allPatchVersions": [
+      138,
       137,
       136,
       135,
@@ -326,8 +513,7 @@
       132,
       131,
       130,
-      129,
-      128
+      129
     ],
     "stablePatchVersions": [
       120,
@@ -354,6 +540,7 @@
   "mac-os-26--chrome-136-0": {
     "id": "mac-os-26--chrome-136-0",
     "allPatchVersions": [
+      186,
       185,
       184,
       183,
@@ -362,8 +549,7 @@
       180,
       179,
       178,
-      177,
-      176
+      177
     ],
     "stablePatchVersions": [
       114,
@@ -493,16 +679,16 @@
   "mac-os-26--chrome-132-0": {
     "id": "mac-os-26--chrome-132-0",
     "allPatchVersions": [
-      227,
-      226,
-      225,
-      224,
-      223,
-      222,
-      221,
-      220,
-      219,
-      218
+      245,
+      244,
+      243,
+      242,
+      241,
+      240,
+      239,
+      238,
+      228,
+      227
     ],
     "stablePatchVersions": [
       160,
@@ -3465,9 +3651,57 @@
     "browserId": "safari-26-0",
     "marketshare": null
   },
+  "mac-os-15--chrome-158-0": {
+    "id": "mac-os-15--chrome-158-0",
+    "allPatchVersions": [
+      136,
+      135,
+      127,
+      126,
+      125,
+      124,
+      123,
+      110,
+      109,
+      108
+    ],
+    "stablePatchVersions": [
+      109,
+      108
+    ],
+    "browserBaseVersion": [
+      158,
+      0,
+      8127,
+      null
+    ],
+    "uaClientHintsPlatformVersions": [
+      "15.1.1",
+      "15.1.0",
+      "15.0.1"
+    ],
+    "operatingSystemVersion": {
+      "major": "15"
+    },
+    "operatingSystemId": "mac-os-15",
+    "pattern": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+    "browserId": "chrome-158-0",
+    "marketshare": 0
+  },
   "mac-os-15--chrome-148-0": {
     "id": "mac-os-15--chrome-148-0",
-    "allPatchVersions": [],
+    "allPatchVersions": [
+      288,
+      287,
+      286,
+      285,
+      284,
+      283,
+      282,
+      281,
+      280,
+      279
+    ],
     "stablePatchVersions": [
       168,
       167,
@@ -3495,7 +3729,18 @@
   },
   "mac-os-15--chrome-147-0": {
     "id": "mac-os-15--chrome-147-0",
-    "allPatchVersions": [],
+    "allPatchVersions": [
+      149,
+      148,
+      147,
+      146,
+      145,
+      144,
+      143,
+      142,
+      141,
+      140
+    ],
     "stablePatchVersions": [
       139,
       138,
@@ -3528,7 +3773,18 @@
   },
   "mac-os-15--chrome-146-0": {
     "id": "mac-os-15--chrome-146-0",
-    "allPatchVersions": [],
+    "allPatchVersions": [
+      252,
+      251,
+      250,
+      249,
+      248,
+      247,
+      246,
+      245,
+      244,
+      243
+    ],
     "stablePatchVersions": [
       180,
       178,
@@ -3561,7 +3817,18 @@
   },
   "mac-os-15--chrome-145-0": {
     "id": "mac-os-15--chrome-145-0",
-    "allPatchVersions": [],
+    "allPatchVersions": [
+      218,
+      217,
+      216,
+      187,
+      186,
+      175,
+      174,
+      173,
+      172,
+      166
+    ],
     "stablePatchVersions": [
       162,
       160,
@@ -3592,7 +3859,18 @@
   },
   "mac-os-15--chrome-144-0": {
     "id": "mac-os-15--chrome-144-0",
-    "allPatchVersions": [],
+    "allPatchVersions": [
+      264,
+      263,
+      262,
+      261,
+      260,
+      259,
+      258,
+      257,
+      256,
+      255
+    ],
     "stablePatchVersions": [
       133,
       132,
@@ -3621,7 +3899,18 @@
   },
   "mac-os-15--chrome-143-0": {
     "id": "mac-os-15--chrome-143-0",
-    "allPatchVersions": [],
+    "allPatchVersions": [
+      205,
+      204,
+      203,
+      202,
+      201,
+      200,
+      199,
+      198,
+      197,
+      196
+    ],
     "stablePatchVersions": [
       193,
       170,
@@ -3650,7 +3939,18 @@
   },
   "mac-os-15--chrome-142-0": {
     "id": "mac-os-15--chrome-142-0",
-    "allPatchVersions": [],
+    "allPatchVersions": [
+      273,
+      272,
+      271,
+      270,
+      269,
+      268,
+      267,
+      266,
+      265,
+      264
+    ],
     "stablePatchVersions": [
       176,
       162,
@@ -3678,7 +3978,18 @@
   },
   "mac-os-15--chrome-141-0": {
     "id": "mac-os-15--chrome-141-0",
-    "allPatchVersions": [],
+    "allPatchVersions": [
+      135,
+      134,
+      133,
+      132,
+      131,
+      130,
+      129,
+      128,
+      127,
+      126
+    ],
     "stablePatchVersions": [
       123,
       108,
@@ -3708,16 +4019,16 @@
   "mac-os-15--chrome-140-0": {
     "id": "mac-os-15--chrome-140-0",
     "allPatchVersions": [
-      1,
-      0,
-      2,
-      1,
-      0,
-      1,
-      0,
-      1,
-      0,
-      2
+      264,
+      263,
+      262,
+      261,
+      260,
+      259,
+      258,
+      257,
+      256,
+      255
     ],
     "stablePatchVersions": [
       214,
@@ -3749,15 +4060,15 @@
     "id": "mac-os-15--chrome-139-0",
     "allPatchVersions": [
       400,
-      35,
-      34,
-      33,
-      32,
-      31,
-      30,
-      29,
-      28,
-      27
+      172,
+      171,
+      170,
+      169,
+      168,
+      167,
+      166,
+      165,
+      164
     ],
     "stablePatchVersions": [
       155,
@@ -3787,16 +4098,16 @@
   "mac-os-15--chrome-138-0": {
     "id": "mac-os-15--chrome-138-0",
     "allPatchVersions": [
-      152,
-      151,
-      150,
-      149,
-      148,
-      147,
-      146,
-      145,
-      144,
-      143
+      310,
+      309,
+      308,
+      307,
+      306,
+      305,
+      304,
+      303,
+      302,
+      301
     ],
     "stablePatchVersions": [
       184,
@@ -3828,6 +4139,7 @@
   "mac-os-15--chrome-137-0": {
     "id": "mac-os-15--chrome-137-0",
     "allPatchVersions": [
+      138,
       137,
       136,
       135,
@@ -3836,8 +4148,7 @@
       132,
       131,
       130,
-      129,
-      128
+      129
     ],
     "stablePatchVersions": [
       120,
@@ -3868,6 +4179,7 @@
   "mac-os-15--chrome-136-0": {
     "id": "mac-os-15--chrome-136-0",
     "allPatchVersions": [
+      186,
       185,
       184,
       183,
@@ -3876,8 +4188,7 @@
       180,
       179,
       178,
-      177,
-      176
+      177
     ],
     "stablePatchVersions": [
       114,
@@ -4023,16 +4334,16 @@
   "mac-os-15--chrome-132-0": {
     "id": "mac-os-15--chrome-132-0",
     "allPatchVersions": [
-      227,
-      226,
-      225,
-      224,
-      223,
-      222,
-      221,
-      220,
-      219,
-      218
+      245,
+      244,
+      243,
+      242,
+      241,
+      240,
+      239,
+      238,
+      228,
+      227
     ],
     "stablePatchVersions": [
       160,
@@ -4729,6 +5040,7 @@
   "mac-os-15--chrome-109-0": {
     "id": "mac-os-15--chrome-109-0",
     "allPatchVersions": [
+      176,
       174,
       173,
       172,
@@ -4737,8 +5049,7 @@
       169,
       168,
       167,
-      166,
-      165
+      166
     ],
     "stablePatchVersions": [
       119,
@@ -9105,9 +9416,68 @@
     "browserId": "safari-18-0",
     "marketshare": null
   },
+  "mac-os-14--chrome-158-0": {
+    "id": "mac-os-14--chrome-158-0",
+    "allPatchVersions": [
+      136,
+      135,
+      127,
+      126,
+      125,
+      124,
+      123,
+      110,
+      109,
+      108
+    ],
+    "stablePatchVersions": [
+      109,
+      108
+    ],
+    "browserBaseVersion": [
+      158,
+      0,
+      8127,
+      null
+    ],
+    "uaClientHintsPlatformVersions": [
+      "14.7.1",
+      "14.7.0",
+      "14.6.1",
+      "14.6.0",
+      "14.5.0",
+      "14.4.1",
+      "14.4.0",
+      "14.3.1",
+      "14.3.0",
+      "14.2.1",
+      "14.2.0",
+      "14.1.2",
+      "14.1.1",
+      "14.1.0"
+    ],
+    "operatingSystemVersion": {
+      "major": "14"
+    },
+    "operatingSystemId": "mac-os-14",
+    "pattern": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+    "browserId": "chrome-158-0",
+    "marketshare": 0
+  },
   "mac-os-14--chrome-148-0": {
     "id": "mac-os-14--chrome-148-0",
-    "allPatchVersions": [],
+    "allPatchVersions": [
+      288,
+      287,
+      286,
+      285,
+      284,
+      283,
+      282,
+      281,
+      280,
+      279
+    ],
     "stablePatchVersions": [
       168,
       167,
@@ -9146,7 +9516,18 @@
   },
   "mac-os-14--chrome-147-0": {
     "id": "mac-os-14--chrome-147-0",
-    "allPatchVersions": [],
+    "allPatchVersions": [
+      149,
+      148,
+      147,
+      146,
+      145,
+      144,
+      143,
+      142,
+      141,
+      140
+    ],
     "stablePatchVersions": [
       139,
       138,
@@ -9190,7 +9571,18 @@
   },
   "mac-os-14--chrome-146-0": {
     "id": "mac-os-14--chrome-146-0",
-    "allPatchVersions": [],
+    "allPatchVersions": [
+      252,
+      251,
+      250,
+      249,
+      248,
+      247,
+      246,
+      245,
+      244,
+      243
+    ],
     "stablePatchVersions": [
       180,
       178,
@@ -9234,7 +9626,18 @@
   },
   "mac-os-14--chrome-145-0": {
     "id": "mac-os-14--chrome-145-0",
-    "allPatchVersions": [],
+    "allPatchVersions": [
+      218,
+      217,
+      216,
+      187,
+      186,
+      175,
+      174,
+      173,
+      172,
+      166
+    ],
     "stablePatchVersions": [
       162,
       160,
@@ -9276,7 +9679,18 @@
   },
   "mac-os-14--chrome-144-0": {
     "id": "mac-os-14--chrome-144-0",
-    "allPatchVersions": [],
+    "allPatchVersions": [
+      264,
+      263,
+      262,
+      261,
+      260,
+      259,
+      258,
+      257,
+      256,
+      255
+    ],
     "stablePatchVersions": [
       133,
       132,
@@ -9316,7 +9730,18 @@
   },
   "mac-os-14--chrome-143-0": {
     "id": "mac-os-14--chrome-143-0",
-    "allPatchVersions": [],
+    "allPatchVersions": [
+      205,
+      204,
+      203,
+      202,
+      201,
+      200,
+      199,
+      198,
+      197,
+      196
+    ],
     "stablePatchVersions": [
       193,
       170,
@@ -9356,7 +9781,18 @@
   },
   "mac-os-14--chrome-142-0": {
     "id": "mac-os-14--chrome-142-0",
-    "allPatchVersions": [],
+    "allPatchVersions": [
+      273,
+      272,
+      271,
+      270,
+      269,
+      268,
+      267,
+      266,
+      265,
+      264
+    ],
     "stablePatchVersions": [
       176,
       162,
@@ -9395,7 +9831,18 @@
   },
   "mac-os-14--chrome-141-0": {
     "id": "mac-os-14--chrome-141-0",
-    "allPatchVersions": [],
+    "allPatchVersions": [
+      135,
+      134,
+      133,
+      132,
+      131,
+      130,
+      129,
+      128,
+      127,
+      126
+    ],
     "stablePatchVersions": [
       123,
       108,
@@ -9436,16 +9883,16 @@
   "mac-os-14--chrome-140-0": {
     "id": "mac-os-14--chrome-140-0",
     "allPatchVersions": [
-      1,
-      0,
-      2,
-      1,
-      0,
-      1,
-      0,
-      1,
-      0,
-      2
+      264,
+      263,
+      262,
+      261,
+      260,
+      259,
+      258,
+      257,
+      256,
+      255
     ],
     "stablePatchVersions": [
       214,
@@ -9488,15 +9935,15 @@
     "id": "mac-os-14--chrome-139-0",
     "allPatchVersions": [
       400,
-      35,
-      34,
-      33,
-      32,
-      31,
-      30,
-      29,
-      28,
-      27
+      172,
+      171,
+      170,
+      169,
+      168,
+      167,
+      166,
+      165,
+      164
     ],
     "stablePatchVersions": [
       155,
@@ -9537,16 +9984,16 @@
   "mac-os-14--chrome-138-0": {
     "id": "mac-os-14--chrome-138-0",
     "allPatchVersions": [
-      152,
-      151,
-      150,
-      149,
-      148,
-      147,
-      146,
-      145,
-      144,
-      143
+      310,
+      309,
+      308,
+      307,
+      306,
+      305,
+      304,
+      303,
+      302,
+      301
     ],
     "stablePatchVersions": [
       184,
@@ -9589,6 +10036,7 @@
   "mac-os-14--chrome-137-0": {
     "id": "mac-os-14--chrome-137-0",
     "allPatchVersions": [
+      138,
       137,
       136,
       135,
@@ -9597,8 +10045,7 @@
       132,
       131,
       130,
-      129,
-      128
+      129
     ],
     "stablePatchVersions": [
       120,
@@ -9640,6 +10087,7 @@
   "mac-os-14--chrome-136-0": {
     "id": "mac-os-14--chrome-136-0",
     "allPatchVersions": [
+      186,
       185,
       184,
       183,
@@ -9648,8 +10096,7 @@
       180,
       179,
       178,
-      177,
-      176
+      177
     ],
     "stablePatchVersions": [
       114,
@@ -9839,16 +10286,16 @@
   "mac-os-14--chrome-132-0": {
     "id": "mac-os-14--chrome-132-0",
     "allPatchVersions": [
-      227,
-      226,
-      225,
-      224,
-      223,
-      222,
-      221,
-      220,
-      219,
-      218
+      245,
+      244,
+      243,
+      242,
+      241,
+      240,
+      239,
+      238,
+      228,
+      227
     ],
     "stablePatchVersions": [
       160,
@@ -10996,6 +11443,7 @@
   "mac-os-14--chrome-109-0": {
     "id": "mac-os-14--chrome-109-0",
     "allPatchVersions": [
+      176,
       174,
       173,
       172,
@@ -11004,8 +11452,7 @@
       169,
       168,
       167,
-      166,
-      165
+      166
     ],
     "stablePatchVersions": [
       119,
@@ -15668,9 +16115,77 @@
     "browserId": "safari-17-0",
     "marketshare": null
   },
+  "mac-os-13--chrome-158-0": {
+    "id": "mac-os-13--chrome-158-0",
+    "allPatchVersions": [
+      136,
+      135,
+      127,
+      126,
+      125,
+      124,
+      123,
+      110,
+      109,
+      108
+    ],
+    "stablePatchVersions": [
+      109,
+      108
+    ],
+    "browserBaseVersion": [
+      158,
+      0,
+      8127,
+      null
+    ],
+    "uaClientHintsPlatformVersions": [
+      "13.7.1",
+      "13.7.0",
+      "13.6.9",
+      "13.6.8",
+      "13.6.7",
+      "13.6.6",
+      "13.6.5",
+      "13.6.4",
+      "13.6.3",
+      "13.6.2",
+      "13.6.1",
+      "13.6.0",
+      "13.5.2",
+      "13.5.1",
+      "13.5.0",
+      "13.4.1",
+      "13.4.0",
+      "13.3.1",
+      "13.3.0",
+      "13.2.1",
+      "13.2.0",
+      "13.1.0",
+      "13.0.1"
+    ],
+    "operatingSystemVersion": {
+      "major": "13"
+    },
+    "operatingSystemId": "mac-os-13",
+    "pattern": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+    "browserId": "chrome-158-0",
+    "marketshare": 0
+  },
   "mac-os-13--chrome-148-0": {
     "id": "mac-os-13--chrome-148-0",
-    "allPatchVersions": [],
+    "allPatchVersions": [
+      288,
+      287,
+      286,
+      285,
+      284,
+      283,
+      282,
+      281,
+      280,
+      279
+    ],
     "stablePatchVersions": [
       168,
       167,
@@ -15718,7 +16233,18 @@
   },
   "mac-os-13--chrome-147-0": {
     "id": "mac-os-13--chrome-147-0",
-    "allPatchVersions": [],
+    "allPatchVersions": [
+      149,
+      148,
+      147,
+      146,
+      145,
+      144,
+      143,
+      142,
+      141,
+      140
+    ],
     "stablePatchVersions": [
       139,
       138,
@@ -15771,7 +16297,18 @@
   },
   "mac-os-13--chrome-146-0": {
     "id": "mac-os-13--chrome-146-0",
-    "allPatchVersions": [],
+    "allPatchVersions": [
+      252,
+      251,
+      250,
+      249,
+      248,
+      247,
+      246,
+      245,
+      244,
+      243
+    ],
     "stablePatchVersions": [
       180,
       178,
@@ -15824,7 +16361,18 @@
   },
   "mac-os-13--chrome-145-0": {
     "id": "mac-os-13--chrome-145-0",
-    "allPatchVersions": [],
+    "allPatchVersions": [
+      218,
+      217,
+      216,
+      187,
+      186,
+      175,
+      174,
+      173,
+      172,
+      166
+    ],
     "stablePatchVersions": [
       162,
       160,
@@ -15875,7 +16423,18 @@
   },
   "mac-os-13--chrome-144-0": {
     "id": "mac-os-13--chrome-144-0",
-    "allPatchVersions": [],
+    "allPatchVersions": [
+      264,
+      263,
+      262,
+      261,
+      260,
+      259,
+      258,
+      257,
+      256,
+      255
+    ],
     "stablePatchVersions": [
       133,
       132,
@@ -15924,7 +16483,18 @@
   },
   "mac-os-13--chrome-143-0": {
     "id": "mac-os-13--chrome-143-0",
-    "allPatchVersions": [],
+    "allPatchVersions": [
+      205,
+      204,
+      203,
+      202,
+      201,
+      200,
+      199,
+      198,
+      197,
+      196
+    ],
     "stablePatchVersions": [
       193,
       170,
@@ -15973,7 +16543,18 @@
   },
   "mac-os-13--chrome-142-0": {
     "id": "mac-os-13--chrome-142-0",
-    "allPatchVersions": [],
+    "allPatchVersions": [
+      273,
+      272,
+      271,
+      270,
+      269,
+      268,
+      267,
+      266,
+      265,
+      264
+    ],
     "stablePatchVersions": [
       176,
       162,
@@ -16021,7 +16602,18 @@
   },
   "mac-os-13--chrome-141-0": {
     "id": "mac-os-13--chrome-141-0",
-    "allPatchVersions": [],
+    "allPatchVersions": [
+      135,
+      134,
+      133,
+      132,
+      131,
+      130,
+      129,
+      128,
+      127,
+      126
+    ],
     "stablePatchVersions": [
       123,
       108,
@@ -16071,16 +16663,16 @@
   "mac-os-13--chrome-140-0": {
     "id": "mac-os-13--chrome-140-0",
     "allPatchVersions": [
-      1,
-      0,
-      2,
-      1,
-      0,
-      1,
-      0,
-      1,
-      0,
-      2
+      264,
+      263,
+      262,
+      261,
+      260,
+      259,
+      258,
+      257,
+      256,
+      255
     ],
     "stablePatchVersions": [
       214,
@@ -16132,15 +16724,15 @@
     "id": "mac-os-13--chrome-139-0",
     "allPatchVersions": [
       400,
-      35,
-      34,
-      33,
-      32,
-      31,
-      30,
-      29,
-      28,
-      27
+      172,
+      171,
+      170,
+      169,
+      168,
+      167,
+      166,
+      165,
+      164
     ],
     "stablePatchVersions": [
       155,
@@ -16190,16 +16782,16 @@
   "mac-os-13--chrome-138-0": {
     "id": "mac-os-13--chrome-138-0",
     "allPatchVersions": [
-      152,
-      151,
-      150,
-      149,
-      148,
-      147,
-      146,
-      145,
-      144,
-      143
+      310,
+      309,
+      308,
+      307,
+      306,
+      305,
+      304,
+      303,
+      302,
+      301
     ],
     "stablePatchVersions": [
       184,
@@ -16251,6 +16843,7 @@
   "mac-os-13--chrome-137-0": {
     "id": "mac-os-13--chrome-137-0",
     "allPatchVersions": [
+      138,
       137,
       136,
       135,
@@ -16259,8 +16852,7 @@
       132,
       131,
       130,
-      129,
-      128
+      129
     ],
     "stablePatchVersions": [
       120,
@@ -16311,6 +16903,7 @@
   "mac-os-13--chrome-136-0": {
     "id": "mac-os-13--chrome-136-0",
     "allPatchVersions": [
+      186,
       185,
       184,
       183,
@@ -16319,8 +16912,7 @@
       180,
       179,
       178,
-      177,
-      176
+      177
     ],
     "stablePatchVersions": [
       114,
@@ -16546,16 +17138,16 @@
   "mac-os-13--chrome-132-0": {
     "id": "mac-os-13--chrome-132-0",
     "allPatchVersions": [
-      227,
-      226,
-      225,
-      224,
-      223,
-      222,
-      221,
-      220,
-      219,
-      218
+      245,
+      244,
+      243,
+      242,
+      241,
+      240,
+      239,
+      238,
+      228,
+      227
     ],
     "stablePatchVersions": [
       160,
@@ -17910,6 +18502,7 @@
   "mac-os-13--chrome-109-0": {
     "id": "mac-os-13--chrome-109-0",
     "allPatchVersions": [
+      176,
       174,
       173,
       172,
@@ -17918,8 +18511,7 @@
       169,
       168,
       167,
-      166,
-      165
+      166
     ],
     "stablePatchVersions": [
       119,
@@ -22879,7 +23471,18 @@
   },
   "mac-os-12--chrome-148-0": {
     "id": "mac-os-12--chrome-148-0",
-    "allPatchVersions": [],
+    "allPatchVersions": [
+      288,
+      287,
+      286,
+      285,
+      284,
+      283,
+      282,
+      281,
+      280,
+      279
+    ],
     "stablePatchVersions": [
       168,
       167,
@@ -22928,7 +23531,18 @@
   },
   "mac-os-12--chrome-147-0": {
     "id": "mac-os-12--chrome-147-0",
-    "allPatchVersions": [],
+    "allPatchVersions": [
+      149,
+      148,
+      147,
+      146,
+      145,
+      144,
+      143,
+      142,
+      141,
+      140
+    ],
     "stablePatchVersions": [
       139,
       138,
@@ -22982,7 +23596,18 @@
   },
   "mac-os-12--chrome-146-0": {
     "id": "mac-os-12--chrome-146-0",
-    "allPatchVersions": [],
+    "allPatchVersions": [
+      252,
+      251,
+      250,
+      249,
+      248,
+      247,
+      246,
+      245,
+      244,
+      243
+    ],
     "stablePatchVersions": [
       180,
       178,
@@ -23036,7 +23661,18 @@
   },
   "mac-os-12--chrome-145-0": {
     "id": "mac-os-12--chrome-145-0",
-    "allPatchVersions": [],
+    "allPatchVersions": [
+      218,
+      217,
+      216,
+      187,
+      186,
+      175,
+      174,
+      173,
+      172,
+      166
+    ],
     "stablePatchVersions": [
       162,
       160,
@@ -23088,7 +23724,18 @@
   },
   "mac-os-12--chrome-144-0": {
     "id": "mac-os-12--chrome-144-0",
-    "allPatchVersions": [],
+    "allPatchVersions": [
+      264,
+      263,
+      262,
+      261,
+      260,
+      259,
+      258,
+      257,
+      256,
+      255
+    ],
     "stablePatchVersions": [
       133,
       132,
@@ -23138,7 +23785,18 @@
   },
   "mac-os-12--chrome-143-0": {
     "id": "mac-os-12--chrome-143-0",
-    "allPatchVersions": [],
+    "allPatchVersions": [
+      205,
+      204,
+      203,
+      202,
+      201,
+      200,
+      199,
+      198,
+      197,
+      196
+    ],
     "stablePatchVersions": [
       193,
       170,
@@ -23188,7 +23846,18 @@
   },
   "mac-os-12--chrome-142-0": {
     "id": "mac-os-12--chrome-142-0",
-    "allPatchVersions": [],
+    "allPatchVersions": [
+      273,
+      272,
+      271,
+      270,
+      269,
+      268,
+      267,
+      266,
+      265,
+      264
+    ],
     "stablePatchVersions": [
       176,
       162,
@@ -23237,7 +23906,18 @@
   },
   "mac-os-12--chrome-141-0": {
     "id": "mac-os-12--chrome-141-0",
-    "allPatchVersions": [],
+    "allPatchVersions": [
+      135,
+      134,
+      133,
+      132,
+      131,
+      130,
+      129,
+      128,
+      127,
+      126
+    ],
     "stablePatchVersions": [
       123,
       108,
@@ -23288,16 +23968,16 @@
   "mac-os-12--chrome-140-0": {
     "id": "mac-os-12--chrome-140-0",
     "allPatchVersions": [
-      1,
-      0,
-      2,
-      1,
-      0,
-      1,
-      0,
-      1,
-      0,
-      2
+      264,
+      263,
+      262,
+      261,
+      260,
+      259,
+      258,
+      257,
+      256,
+      255
     ],
     "stablePatchVersions": [
       214,
@@ -23350,15 +24030,15 @@
     "id": "mac-os-12--chrome-139-0",
     "allPatchVersions": [
       400,
-      35,
-      34,
-      33,
-      32,
-      31,
-      30,
-      29,
-      28,
-      27
+      172,
+      171,
+      170,
+      169,
+      168,
+      167,
+      166,
+      165,
+      164
     ],
     "stablePatchVersions": [
       155,
@@ -23409,16 +24089,16 @@
   "mac-os-12--chrome-138-0": {
     "id": "mac-os-12--chrome-138-0",
     "allPatchVersions": [
-      152,
-      151,
-      150,
-      149,
-      148,
-      147,
-      146,
-      145,
-      144,
-      143
+      310,
+      309,
+      308,
+      307,
+      306,
+      305,
+      304,
+      303,
+      302,
+      301
     ],
     "stablePatchVersions": [
       184,
@@ -23471,6 +24151,7 @@
   "mac-os-12--chrome-137-0": {
     "id": "mac-os-12--chrome-137-0",
     "allPatchVersions": [
+      138,
       137,
       136,
       135,
@@ -23479,8 +24160,7 @@
       132,
       131,
       130,
-      129,
-      128
+      129
     ],
     "stablePatchVersions": [
       120,
@@ -23532,6 +24212,7 @@
   "mac-os-12--chrome-136-0": {
     "id": "mac-os-12--chrome-136-0",
     "allPatchVersions": [
+      186,
       185,
       184,
       183,
@@ -23540,8 +24221,7 @@
       180,
       179,
       178,
-      177,
-      176
+      177
     ],
     "stablePatchVersions": [
       114,
@@ -23771,16 +24451,16 @@
   "mac-os-12--chrome-132-0": {
     "id": "mac-os-12--chrome-132-0",
     "allPatchVersions": [
-      227,
-      226,
-      225,
-      224,
-      223,
-      222,
-      221,
-      220,
-      219,
-      218
+      245,
+      244,
+      243,
+      242,
+      241,
+      240,
+      239,
+      238,
+      228,
+      227
     ],
     "stablePatchVersions": [
       160,
@@ -25158,6 +25838,7 @@
   "mac-os-12--chrome-109-0": {
     "id": "mac-os-12--chrome-109-0",
     "allPatchVersions": [
+      176,
       174,
       173,
       172,
@@ -25166,8 +25847,7 @@
       169,
       168,
       167,
-      166,
-      165
+      166
     ],
     "stablePatchVersions": [
       119,
@@ -31941,16 +32621,16 @@
   "mac-os-11--chrome-138-0": {
     "id": "mac-os-11--chrome-138-0",
     "allPatchVersions": [
-      152,
-      151,
-      150,
-      149,
-      148,
-      147,
-      146,
-      145,
-      144,
-      143
+      310,
+      309,
+      308,
+      307,
+      306,
+      305,
+      304,
+      303,
+      302,
+      301
     ],
     "stablePatchVersions": [
       184,
@@ -32011,6 +32691,7 @@
   "mac-os-11--chrome-137-0": {
     "id": "mac-os-11--chrome-137-0",
     "allPatchVersions": [
+      138,
       137,
       136,
       135,
@@ -32019,8 +32700,7 @@
       132,
       131,
       130,
-      129,
-      128
+      129
     ],
     "stablePatchVersions": [
       120,
@@ -32080,6 +32760,7 @@
   "mac-os-11--chrome-136-0": {
     "id": "mac-os-11--chrome-136-0",
     "allPatchVersions": [
+      186,
       185,
       184,
       183,
@@ -32088,8 +32769,7 @@
       180,
       179,
       178,
-      177,
-      176
+      177
     ],
     "stablePatchVersions": [
       114,
@@ -32351,16 +33031,16 @@
   "mac-os-11--chrome-132-0": {
     "id": "mac-os-11--chrome-132-0",
     "allPatchVersions": [
-      227,
-      226,
-      225,
-      224,
-      223,
-      222,
-      221,
-      220,
-      219,
-      218
+      245,
+      244,
+      243,
+      242,
+      241,
+      240,
+      239,
+      238,
+      228,
+      227
     ],
     "stablePatchVersions": [
       160,
@@ -33922,6 +34602,7 @@
   "mac-os-11--chrome-109-0": {
     "id": "mac-os-11--chrome-109-0",
     "allPatchVersions": [
+      176,
       174,
       173,
       172,
@@ -33930,8 +34611,7 @@
       169,
       168,
       167,
-      166,
-      165
+      166
     ],
     "stablePatchVersions": [
       119,
@@ -40875,7 +41555,7 @@
     "operatingSystemId": "mac-os-10-15",
     "pattern": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
     "browserId": "chrome-124-0",
-    "marketshare": 0
+    "marketshare": 0.01
   },
   "mac-os-10-15--chrome-123-0": {
     "id": "mac-os-10-15--chrome-123-0",
@@ -40964,7 +41644,7 @@
     "operatingSystemId": "mac-os-10-15",
     "pattern": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
     "browserId": "chrome-122-0",
-    "marketshare": 0.01
+    "marketshare": 0
   },
   "mac-os-10-15--chrome-121-0": {
     "id": "mac-os-10-15--chrome-121-0",
@@ -41054,7 +41734,7 @@
     "operatingSystemId": "mac-os-10-15",
     "pattern": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
     "browserId": "chrome-120-0",
-    "marketshare": 0
+    "marketshare": 0.01
   },
   "mac-os-10-15--chrome-119-0": {
     "id": "mac-os-10-15--chrome-119-0",
@@ -41232,7 +41912,7 @@
     "operatingSystemId": "mac-os-10-15",
     "pattern": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/116.0.0.0 Safari/537.36",
     "browserId": "chrome-116-0",
-    "marketshare": 0.01
+    "marketshare": 0.03
   },
   "mac-os-10-15--chrome-115-0": {
     "id": "mac-os-10-15--chrome-115-0",
@@ -41406,7 +42086,7 @@
     "operatingSystemId": "mac-os-10-15",
     "pattern": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/112.0.0.0 Safari/537.36",
     "browserId": "chrome-112-0",
-    "marketshare": 0.01
+    "marketshare": 0
   },
   "mac-os-10-15--chrome-111-0": {
     "id": "mac-os-10-15--chrome-111-0",
@@ -41498,6 +42178,7 @@
   "mac-os-10-15--chrome-109-0": {
     "id": "mac-os-10-15--chrome-109-0",
     "allPatchVersions": [
+      176,
       174,
       173,
       172,
@@ -41506,8 +42187,7 @@
       169,
       168,
       167,
-      166,
-      165
+      166
     ],
     "stablePatchVersions": [
       119,
@@ -41535,7 +42215,7 @@
     "operatingSystemId": "mac-os-10-15",
     "pattern": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_6) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/109.0.0.0 Safari/537.36",
     "browserId": "chrome-109-0",
-    "marketshare": 0.04
+    "marketshare": 0.07
   },
   "mac-os-10-15--chrome-108-0": {
     "id": "mac-os-10-15--chrome-108-0",
@@ -41795,7 +42475,7 @@
     "operatingSystemId": "mac-os-10-15",
     "pattern": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_6) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/103.0.5060.$patch$ Safari/537.36",
     "browserId": "chrome-103-0",
-    "marketshare": 0.01
+    "marketshare": 0.03
   },
   "mac-os-10-15--chrome-102-0": {
     "id": "mac-os-10-15--chrome-102-0",
@@ -42874,7 +43554,7 @@
     "operatingSystemId": "mac-os-10-15",
     "pattern": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_6) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/74.0.3729.$patch$ Safari/537.36",
     "browserId": "chrome-74-0",
-    "marketshare": 0
+    "marketshare": 0.01
   },
   "mac-os-10-15--chrome-73-0": {
     "id": "mac-os-10-15--chrome-73-0",
@@ -44976,7 +45656,7 @@
     "operatingSystemId": "mac-os-10-15",
     "pattern": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:150.0) Gecko/20100101 Firefox/150.0",
     "browserId": "firefox-150-0",
-    "marketshare": 0.06
+    "marketshare": 0
   },
   "mac-os-10-15--firefox-149-0": {
     "id": "mac-os-10-15--firefox-149-0",
@@ -44996,7 +45676,7 @@
     "operatingSystemId": "mac-os-10-15",
     "pattern": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:149.0) Gecko/20100101 Firefox/149.0",
     "browserId": "firefox-149-0",
-    "marketshare": 0.24
+    "marketshare": 0
   },
   "mac-os-10-15--firefox-148-0": {
     "id": "mac-os-10-15--firefox-148-0",
@@ -45016,7 +45696,7 @@
     "operatingSystemId": "mac-os-10-15",
     "pattern": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:148.0) Gecko/20100101 Firefox/148.0",
     "browserId": "firefox-148-0",
-    "marketshare": 0.01
+    "marketshare": 0
   },
   "mac-os-10-15--firefox-147-0": {
     "id": "mac-os-10-15--firefox-147-0",
@@ -45036,7 +45716,7 @@
     "operatingSystemId": "mac-os-10-15",
     "pattern": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:147.0) Gecko/20100101 Firefox/147.0",
     "browserId": "firefox-147-0",
-    "marketshare": 0.01
+    "marketshare": 0
   },
   "mac-os-10-15--firefox-146-0": {
     "id": "mac-os-10-15--firefox-146-0",
@@ -45176,7 +45856,7 @@
     "operatingSystemId": "mac-os-10-15",
     "pattern": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:140.0) Gecko/20100101 Firefox/140.0",
     "browserId": "firefox-140-0",
-    "marketshare": 0.01
+    "marketshare": 0
   },
   "mac-os-10-15--firefox-139-0": {
     "id": "mac-os-10-15--firefox-139-0",
@@ -45676,7 +46356,7 @@
     "operatingSystemId": "mac-os-10-15",
     "pattern": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:109.0) Gecko/20100101 Firefox/115.0",
     "browserId": "firefox-115-0",
-    "marketshare": 0.02
+    "marketshare": 0.03
   },
   "mac-os-10-15--firefox-114-0": {
     "id": "mac-os-10-15--firefox-114-0",
@@ -47756,7 +48436,7 @@
     "operatingSystemId": "mac-os-10-15",
     "pattern": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:11.0) Gecko/20100101 Firefox/11.0",
     "browserId": "firefox-11-0",
-    "marketshare": 0.16
+    "marketshare": 0.09
   },
   "mac-os-10-15--safari-13-1": {
     "id": "mac-os-10-15--safari-13-1",
@@ -47776,7 +48456,7 @@
     "operatingSystemId": "mac-os-10-15",
     "pattern": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/13.1.2 Safari/605.1.15",
     "browserId": "safari-13-1",
-    "marketshare": 0
+    "marketshare": 0.1
   },
   "mac-os-10-14--chrome-116-0": {
     "id": "mac-os-10-14--chrome-116-0",
@@ -48080,6 +48760,7 @@
   "mac-os-10-14--chrome-109-0": {
     "id": "mac-os-10-14--chrome-109-0",
     "allPatchVersions": [
+      176,
       174,
       173,
       172,
@@ -48088,8 +48769,7 @@
       169,
       168,
       167,
-      166,
-      165
+      166
     ],
     "stablePatchVersions": [
       119,
@@ -54151,6 +54831,7 @@
   "mac-os-10-13--chrome-109-0": {
     "id": "mac-os-10-13--chrome-109-0",
     "allPatchVersions": [
+      176,
       174,
       173,
       172,
@@ -54159,8 +54840,7 @@
       169,
       168,
       167,
-      166,
-      165
+      166
     ],
     "stablePatchVersions": [
       119,
@@ -65177,7 +65857,7 @@
     "operatingSystemId": "mac-os-10-12",
     "pattern": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_12_6) AppleWebKit/603.3.8 (KHTML, like Gecko) Version/10.1.2 Safari/603.3.8",
     "browserId": "safari-10-1",
-    "marketshare": 0
+    "marketshare": null
   },
   "mac-os-10-11--chrome-103-0": {
     "id": "mac-os-10-11--chrome-103-0",
@@ -82632,9 +83312,53 @@
     "browserId": "opera-12-15",
     "marketshare": 0
   },
+  "windows-11--chrome-158-0": {
+    "id": "windows-11--chrome-158-0",
+    "allPatchVersions": [
+      136,
+      135,
+      127,
+      126,
+      125,
+      124,
+      123,
+      110,
+      109,
+      108
+    ],
+    "stablePatchVersions": [],
+    "browserBaseVersion": [
+      158,
+      0,
+      8127,
+      null
+    ],
+    "uaClientHintsPlatformVersions": [
+      "13.0.0",
+      "14.0.0"
+    ],
+    "operatingSystemVersion": {
+      "major": "11"
+    },
+    "operatingSystemId": "windows-11",
+    "pattern": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+    "browserId": "chrome-158-0",
+    "marketshare": 16.19
+  },
   "windows-11--chrome-148-0": {
     "id": "windows-11--chrome-148-0",
-    "allPatchVersions": [],
+    "allPatchVersions": [
+      288,
+      287,
+      286,
+      285,
+      284,
+      283,
+      282,
+      281,
+      280,
+      279
+    ],
     "stablePatchVersions": [
       168,
       97
@@ -82655,11 +83379,22 @@
     "operatingSystemId": "windows-11",
     "pattern": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36",
     "browserId": "chrome-148-0",
-    "marketshare": 0
+    "marketshare": 0.34
   },
   "windows-11--chrome-147-0": {
     "id": "windows-11--chrome-147-0",
-    "allPatchVersions": [],
+    "allPatchVersions": [
+      149,
+      148,
+      147,
+      146,
+      145,
+      144,
+      143,
+      142,
+      141,
+      140
+    ],
     "stablePatchVersions": [
       138,
       117,
@@ -82682,11 +83417,22 @@
     "operatingSystemId": "windows-11",
     "pattern": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/147.0.0.0 Safari/537.36",
     "browserId": "chrome-147-0",
-    "marketshare": 6.76
+    "marketshare": 0.17
   },
   "windows-11--chrome-146-0": {
     "id": "windows-11--chrome-146-0",
-    "allPatchVersions": [],
+    "allPatchVersions": [
+      252,
+      251,
+      250,
+      249,
+      248,
+      247,
+      246,
+      245,
+      244,
+      243
+    ],
     "stablePatchVersions": [
       178,
       165,
@@ -82711,11 +83457,22 @@
     "operatingSystemId": "windows-11",
     "pattern": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36",
     "browserId": "chrome-146-0",
-    "marketshare": 6.99
+    "marketshare": 0.86
   },
   "windows-11--chrome-145-0": {
     "id": "windows-11--chrome-145-0",
-    "allPatchVersions": [],
+    "allPatchVersions": [
+      218,
+      217,
+      216,
+      187,
+      186,
+      175,
+      174,
+      173,
+      172,
+      166
+    ],
     "stablePatchVersions": [
       160,
       117,
@@ -82740,11 +83497,22 @@
     "operatingSystemId": "windows-11",
     "pattern": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Safari/537.36",
     "browserId": "chrome-145-0",
-    "marketshare": 2.3
+    "marketshare": 0.25
   },
   "windows-11--chrome-144-0": {
     "id": "windows-11--chrome-144-0",
-    "allPatchVersions": [],
+    "allPatchVersions": [
+      264,
+      263,
+      262,
+      261,
+      260,
+      259,
+      258,
+      257,
+      256,
+      255
+    ],
     "stablePatchVersions": [
       133,
       97,
@@ -82766,11 +83534,22 @@
     "operatingSystemId": "windows-11",
     "pattern": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/144.0.0.0 Safari/537.36",
     "browserId": "chrome-144-0",
-    "marketshare": 0.92
+    "marketshare": 0.25
   },
   "windows-11--chrome-143-0": {
     "id": "windows-11--chrome-143-0",
-    "allPatchVersions": [],
+    "allPatchVersions": [
+      205,
+      204,
+      203,
+      202,
+      201,
+      200,
+      199,
+      198,
+      197,
+      196
+    ],
     "stablePatchVersions": [
       193,
       170,
@@ -82794,11 +83573,22 @@
     "operatingSystemId": "windows-11",
     "pattern": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36",
     "browserId": "chrome-143-0",
-    "marketshare": 0.23
+    "marketshare": 0.17
   },
   "windows-11--chrome-142-0": {
     "id": "windows-11--chrome-142-0",
-    "allPatchVersions": [],
+    "allPatchVersions": [
+      273,
+      272,
+      271,
+      270,
+      269,
+      268,
+      267,
+      266,
+      265,
+      264
+    ],
     "stablePatchVersions": [
       176,
       163,
@@ -82821,11 +83611,22 @@
     "operatingSystemId": "windows-11",
     "pattern": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36",
     "browserId": "chrome-142-0",
-    "marketshare": 0.15
+    "marketshare": 0.77
   },
   "windows-11--chrome-141-0": {
     "id": "windows-11--chrome-141-0",
-    "allPatchVersions": [],
+    "allPatchVersions": [
+      135,
+      134,
+      133,
+      132,
+      131,
+      130,
+      129,
+      128,
+      127,
+      126
+    ],
     "stablePatchVersions": [
       123,
       108,
@@ -82849,21 +83650,21 @@
     "operatingSystemId": "windows-11",
     "pattern": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36",
     "browserId": "chrome-141-0",
-    "marketshare": 0.07
+    "marketshare": 0.08
   },
   "windows-11--chrome-140-0": {
     "id": "windows-11--chrome-140-0",
     "allPatchVersions": [
-      1,
-      0,
-      2,
-      1,
-      0,
-      1,
-      0,
-      1,
-      0,
-      2
+      264,
+      263,
+      262,
+      261,
+      260,
+      259,
+      258,
+      257,
+      256,
+      255
     ],
     "stablePatchVersions": [
       208,
@@ -82887,21 +83688,21 @@
     "operatingSystemId": "windows-11",
     "pattern": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36",
     "browserId": "chrome-140-0",
-    "marketshare": 0.07
+    "marketshare": 0.08
   },
   "windows-11--chrome-139-0": {
     "id": "windows-11--chrome-139-0",
     "allPatchVersions": [
       400,
-      35,
-      34,
-      33,
-      32,
-      31,
-      30,
-      29,
-      28,
-      27
+      172,
+      171,
+      170,
+      169,
+      168,
+      167,
+      166,
+      165,
+      164
     ],
     "stablePatchVersions": [
       155,
@@ -82925,21 +83726,21 @@
     "operatingSystemId": "windows-11",
     "pattern": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/139.0.0.0 Safari/537.36",
     "browserId": "chrome-139-0",
-    "marketshare": 0.46
+    "marketshare": 0.08
   },
   "windows-11--chrome-138-0": {
     "id": "windows-11--chrome-138-0",
     "allPatchVersions": [
-      152,
-      151,
-      150,
-      149,
-      148,
-      147,
-      146,
-      145,
-      144,
-      143
+      310,
+      309,
+      308,
+      307,
+      306,
+      305,
+      304,
+      303,
+      302,
+      301
     ],
     "stablePatchVersions": [
       184,
@@ -82965,11 +83766,12 @@
     "operatingSystemId": "windows-11",
     "pattern": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Safari/537.36",
     "browserId": "chrome-138-0",
-    "marketshare": 0.38
+    "marketshare": 0.17
   },
   "windows-11--chrome-137-0": {
     "id": "windows-11--chrome-137-0",
     "allPatchVersions": [
+      138,
       137,
       136,
       135,
@@ -82978,8 +83780,7 @@
       132,
       131,
       130,
-      129,
-      128
+      129
     ],
     "stablePatchVersions": [
       120,
@@ -83004,11 +83805,12 @@
     "operatingSystemId": "windows-11",
     "pattern": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/137.0.0.0 Safari/537.36",
     "browserId": "chrome-137-0",
-    "marketshare": 0.07
+    "marketshare": 0.08
   },
   "windows-11--chrome-136-0": {
     "id": "windows-11--chrome-136-0",
     "allPatchVersions": [
+      186,
       185,
       184,
       183,
@@ -83017,8 +83819,7 @@
       180,
       179,
       178,
-      177,
-      176
+      177
     ],
     "stablePatchVersions": [
       114,
@@ -83041,7 +83842,7 @@
     "operatingSystemId": "windows-11",
     "pattern": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Safari/537.36",
     "browserId": "chrome-136-0",
-    "marketshare": 0.07
+    "marketshare": 1.72
   },
   "windows-11--chrome-135-0": {
     "id": "windows-11--chrome-135-0",
@@ -83079,7 +83880,7 @@
     "operatingSystemId": "windows-11",
     "pattern": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/135.0.0.0 Safari/537.36",
     "browserId": "chrome-135-0",
-    "marketshare": 0
+    "marketshare": 0.08
   },
   "windows-11--chrome-134-0": {
     "id": "windows-11--chrome-134-0",
@@ -83118,7 +83919,7 @@
     "operatingSystemId": "windows-11",
     "pattern": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36",
     "browserId": "chrome-134-0",
-    "marketshare": 0
+    "marketshare": 0.08
   },
   "windows-11--chrome-133-0": {
     "id": "windows-11--chrome-133-0",
@@ -83157,21 +83958,21 @@
     "operatingSystemId": "windows-11",
     "pattern": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36",
     "browserId": "chrome-133-0",
-    "marketshare": 0
+    "marketshare": 0.08
   },
   "windows-11--chrome-132-0": {
     "id": "windows-11--chrome-132-0",
     "allPatchVersions": [
-      227,
-      226,
-      225,
-      224,
-      223,
-      222,
-      221,
-      220,
-      219,
-      218
+      245,
+      244,
+      243,
+      242,
+      241,
+      240,
+      239,
+      238,
+      228,
+      227
     ],
     "stablePatchVersions": [
       160,
@@ -83234,7 +84035,7 @@
     "operatingSystemId": "windows-11",
     "pattern": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
     "browserId": "chrome-131-0",
-    "marketshare": 0.07
+    "marketshare": 0.25
   },
   "windows-11--chrome-130-0": {
     "id": "windows-11--chrome-130-0",
@@ -83272,7 +84073,7 @@
     "operatingSystemId": "windows-11",
     "pattern": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36",
     "browserId": "chrome-130-0",
-    "marketshare": 0.07
+    "marketshare": 0.08
   },
   "windows-11--chrome-129-0": {
     "id": "windows-11--chrome-129-0",
@@ -83504,7 +84305,7 @@
     "operatingSystemId": "windows-11",
     "pattern": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
     "browserId": "chrome-124-0",
-    "marketshare": 0
+    "marketshare": 0.06
   },
   "windows-11--chrome-123-0": {
     "id": "windows-11--chrome-123-0",
@@ -83581,7 +84382,7 @@
     "operatingSystemId": "windows-11",
     "pattern": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
     "browserId": "chrome-122-0",
-    "marketshare": 0.06
+    "marketshare": 0
   },
   "windows-11--chrome-121-0": {
     "id": "windows-11--chrome-121-0",
@@ -83660,7 +84461,7 @@
     "operatingSystemId": "windows-11",
     "pattern": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
     "browserId": "chrome-120-0",
-    "marketshare": 0
+    "marketshare": 0.06
   },
   "windows-11--chrome-119-0": {
     "id": "windows-11--chrome-119-0",
@@ -83813,7 +84614,7 @@
     "operatingSystemId": "windows-11",
     "pattern": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/116.0.0.0 Safari/537.36",
     "browserId": "chrome-116-0",
-    "marketshare": 0.06
+    "marketshare": 0.13
   },
   "windows-11--chrome-115-0": {
     "id": "windows-11--chrome-115-0",
@@ -83964,7 +84765,7 @@
     "operatingSystemId": "windows-11",
     "pattern": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/112.0.0.0 Safari/537.36",
     "browserId": "chrome-112-0",
-    "marketshare": 0.06
+    "marketshare": 0
   },
   "windows-11--chrome-111-0": {
     "id": "windows-11--chrome-111-0",
@@ -84044,6 +84845,7 @@
   "windows-11--chrome-109-0": {
     "id": "windows-11--chrome-109-0",
     "allPatchVersions": [
+      176,
       174,
       173,
       172,
@@ -84052,8 +84854,7 @@
       169,
       168,
       167,
-      166,
-      165
+      166
     ],
     "stablePatchVersions": [
       120,
@@ -84075,7 +84876,7 @@
     "operatingSystemId": "windows-11",
     "pattern": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/109.0.0.0 Safari/537.36",
     "browserId": "chrome-109-0",
-    "marketshare": 0.19
+    "marketshare": 0.27
   },
   "windows-11--chrome-108-0": {
     "id": "windows-11--chrome-108-0",
@@ -84300,7 +85101,7 @@
     "operatingSystemId": "windows-11",
     "pattern": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/103.0.5060.$patch$ Safari/537.36",
     "browserId": "chrome-103-0",
-    "marketshare": 0.06
+    "marketshare": 0.13
   },
   "windows-11--chrome-102-0": {
     "id": "windows-11--chrome-102-0",
@@ -85299,7 +86100,7 @@
     "operatingSystemId": "windows-11",
     "pattern": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/74.0.3729.$patch$ Safari/537.36",
     "browserId": "chrome-74-0",
-    "marketshare": 0
+    "marketshare": 0.06
   },
   "windows-11--chrome-73-0": {
     "id": "windows-11--chrome-73-0",
@@ -86521,7 +87322,7 @@
     "operatingSystemId": "windows-11",
     "pattern": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/147.0.0.0 Safari/537.36 Edg/147.0.0.0",
     "browserId": "edge-147-0",
-    "marketshare": 2.76
+    "marketshare": 0
   },
   "windows-11--edge-146-0": {
     "id": "windows-11--edge-146-0",
@@ -86540,7 +87341,7 @@
     "operatingSystemId": "windows-11",
     "pattern": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36 Edg/146.0.0.0",
     "browserId": "edge-146-0",
-    "marketshare": 2.53
+    "marketshare": 0
   },
   "windows-11--edge-145-0": {
     "id": "windows-11--edge-145-0",
@@ -86559,7 +87360,7 @@
     "operatingSystemId": "windows-11",
     "pattern": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Safari/537.36 Edg/145.0.0.0",
     "browserId": "edge-145-0",
-    "marketshare": 0.15
+    "marketshare": 0
   },
   "windows-11--edge-144-0": {
     "id": "windows-11--edge-144-0",
@@ -86597,7 +87398,7 @@
     "operatingSystemId": "windows-11",
     "pattern": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36 Edg/143.0.0.0",
     "browserId": "edge-143-0",
-    "marketshare": 0.07
+    "marketshare": 0
   },
   "windows-11--edge-142-0": {
     "id": "windows-11--edge-142-0",
@@ -87794,7 +88595,7 @@
     "operatingSystemId": "windows-11",
     "pattern": "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:150.0) Gecko/20100101 Firefox/150.0",
     "browserId": "firefox-150-0",
-    "marketshare": 0.26
+    "marketshare": 0
   },
   "windows-11--firefox-149-0": {
     "id": "windows-11--firefox-149-0",
@@ -87813,7 +88614,7 @@
     "operatingSystemId": "windows-11",
     "pattern": "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:149.0) Gecko/20100101 Firefox/149.0",
     "browserId": "firefox-149-0",
-    "marketshare": 1.04
+    "marketshare": 0
   },
   "windows-11--firefox-148-0": {
     "id": "windows-11--firefox-148-0",
@@ -87832,7 +88633,7 @@
     "operatingSystemId": "windows-11",
     "pattern": "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:148.0) Gecko/20100101 Firefox/148.0",
     "browserId": "firefox-148-0",
-    "marketshare": 0.06
+    "marketshare": 0
   },
   "windows-11--firefox-147-0": {
     "id": "windows-11--firefox-147-0",
@@ -87851,7 +88652,7 @@
     "operatingSystemId": "windows-11",
     "pattern": "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:147.0) Gecko/20100101 Firefox/147.0",
     "browserId": "firefox-147-0",
-    "marketshare": 0.06
+    "marketshare": 0
   },
   "windows-11--firefox-146-0": {
     "id": "windows-11--firefox-146-0",
@@ -87984,7 +88785,7 @@
     "operatingSystemId": "windows-11",
     "pattern": "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0",
     "browserId": "firefox-140-0",
-    "marketshare": 0.06
+    "marketshare": 0
   },
   "windows-11--firefox-139-0": {
     "id": "windows-11--firefox-139-0",
@@ -88459,7 +89260,7 @@
     "operatingSystemId": "windows-11",
     "pattern": "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:109.0) Gecko/20100101 Firefox/115.0",
     "browserId": "firefox-115-0",
-    "marketshare": 0.12
+    "marketshare": 0.13
   },
   "windows-11--firefox-114-0": {
     "id": "windows-11--firefox-114-0",
@@ -90038,9 +90839,65 @@
     "browserId": "firefox-32-0",
     "marketshare": 0
   },
+  "windows-10--chrome-158-0": {
+    "id": "windows-10--chrome-158-0",
+    "allPatchVersions": [
+      136,
+      135,
+      127,
+      126,
+      125,
+      124,
+      123,
+      110,
+      109,
+      108
+    ],
+    "stablePatchVersions": [],
+    "browserBaseVersion": [
+      158,
+      0,
+      8127,
+      null
+    ],
+    "uaClientHintsPlatformVersions": [
+      "1.0.0",
+      "2.0.0",
+      "3.0.0",
+      "4.0.0",
+      "5.0.0",
+      "6.0.0",
+      "7.0.0",
+      "8.0.0",
+      "8.0.0",
+      "10.0.0",
+      "10.0.0",
+      "10.0.0",
+      "11.0.0",
+      "12.0.0"
+    ],
+    "operatingSystemVersion": {
+      "major": "10"
+    },
+    "operatingSystemId": "windows-10",
+    "pattern": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+    "browserId": "chrome-158-0",
+    "marketshare": 2.6
+  },
   "windows-10--chrome-148-0": {
     "id": "windows-10--chrome-148-0",
-    "allPatchVersions": [],
+    "allPatchVersions": [
+      288,
+      287,
+      286,
+      285,
+      284,
+      283,
+      282,
+      281,
+      280,
+      279
+    ],
     "stablePatchVersions": [
       168,
       97
@@ -90073,11 +90930,22 @@
     "operatingSystemId": "windows-10",
     "pattern": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36",
     "browserId": "chrome-148-0",
-    "marketshare": 0
+    "marketshare": 0.05
   },
   "windows-10--chrome-147-0": {
     "id": "windows-10--chrome-147-0",
-    "allPatchVersions": [],
+    "allPatchVersions": [
+      149,
+      148,
+      147,
+      146,
+      145,
+      144,
+      143,
+      142,
+      141,
+      140
+    ],
     "stablePatchVersions": [
       138,
       117,
@@ -90112,11 +90980,22 @@
     "operatingSystemId": "windows-10",
     "pattern": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/147.0.0.0 Safari/537.36",
     "browserId": "chrome-147-0",
-    "marketshare": 2.03
+    "marketshare": 0.02
   },
   "windows-10--chrome-146-0": {
     "id": "windows-10--chrome-146-0",
-    "allPatchVersions": [],
+    "allPatchVersions": [
+      252,
+      251,
+      250,
+      249,
+      248,
+      247,
+      246,
+      245,
+      244,
+      243
+    ],
     "stablePatchVersions": [
       178,
       165,
@@ -90153,11 +91032,22 @@
     "operatingSystemId": "windows-10",
     "pattern": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36",
     "browserId": "chrome-146-0",
-    "marketshare": 2.1
+    "marketshare": 0.13
   },
   "windows-10--chrome-145-0": {
     "id": "windows-10--chrome-145-0",
-    "allPatchVersions": [],
+    "allPatchVersions": [
+      218,
+      217,
+      216,
+      187,
+      186,
+      175,
+      174,
+      173,
+      172,
+      166
+    ],
     "stablePatchVersions": [
       160,
       117,
@@ -90194,11 +91084,22 @@
     "operatingSystemId": "windows-10",
     "pattern": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Safari/537.36",
     "browserId": "chrome-145-0",
-    "marketshare": 0.69
+    "marketshare": 0.04
   },
   "windows-10--chrome-144-0": {
     "id": "windows-10--chrome-144-0",
-    "allPatchVersions": [],
+    "allPatchVersions": [
+      264,
+      263,
+      262,
+      261,
+      260,
+      259,
+      258,
+      257,
+      256,
+      255
+    ],
     "stablePatchVersions": [
       133,
       97,
@@ -90232,11 +91133,22 @@
     "operatingSystemId": "windows-10",
     "pattern": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/144.0.0.0 Safari/537.36",
     "browserId": "chrome-144-0",
-    "marketshare": 0.27
+    "marketshare": 0.04
   },
   "windows-10--chrome-143-0": {
     "id": "windows-10--chrome-143-0",
-    "allPatchVersions": [],
+    "allPatchVersions": [
+      205,
+      204,
+      203,
+      202,
+      201,
+      200,
+      199,
+      198,
+      197,
+      196
+    ],
     "stablePatchVersions": [
       193,
       170,
@@ -90272,11 +91184,22 @@
     "operatingSystemId": "windows-10",
     "pattern": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36",
     "browserId": "chrome-143-0",
-    "marketshare": 0.06
+    "marketshare": 0.02
   },
   "windows-10--chrome-142-0": {
     "id": "windows-10--chrome-142-0",
-    "allPatchVersions": [],
+    "allPatchVersions": [
+      273,
+      272,
+      271,
+      270,
+      269,
+      268,
+      267,
+      266,
+      265,
+      264
+    ],
     "stablePatchVersions": [
       176,
       163,
@@ -90311,11 +91234,22 @@
     "operatingSystemId": "windows-10",
     "pattern": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36",
     "browserId": "chrome-142-0",
-    "marketshare": 0.04
+    "marketshare": 0.12
   },
   "windows-10--chrome-141-0": {
     "id": "windows-10--chrome-141-0",
-    "allPatchVersions": [],
+    "allPatchVersions": [
+      135,
+      134,
+      133,
+      132,
+      131,
+      130,
+      129,
+      128,
+      127,
+      126
+    ],
     "stablePatchVersions": [
       123,
       108,
@@ -90351,21 +91285,21 @@
     "operatingSystemId": "windows-10",
     "pattern": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36",
     "browserId": "chrome-141-0",
-    "marketshare": 0.02
+    "marketshare": 0.01
   },
   "windows-10--chrome-140-0": {
     "id": "windows-10--chrome-140-0",
     "allPatchVersions": [
-      1,
-      0,
-      2,
-      1,
-      0,
-      1,
-      0,
-      1,
-      0,
-      2
+      264,
+      263,
+      262,
+      261,
+      260,
+      259,
+      258,
+      257,
+      256,
+      255
     ],
     "stablePatchVersions": [
       208,
@@ -90401,21 +91335,21 @@
     "operatingSystemId": "windows-10",
     "pattern": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36",
     "browserId": "chrome-140-0",
-    "marketshare": 0.02
+    "marketshare": 0.01
   },
   "windows-10--chrome-139-0": {
     "id": "windows-10--chrome-139-0",
     "allPatchVersions": [
       400,
-      35,
-      34,
-      33,
-      32,
-      31,
-      30,
-      29,
-      28,
-      27
+      172,
+      171,
+      170,
+      169,
+      168,
+      167,
+      166,
+      165,
+      164
     ],
     "stablePatchVersions": [
       155,
@@ -90451,21 +91385,21 @@
     "operatingSystemId": "windows-10",
     "pattern": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/139.0.0.0 Safari/537.36",
     "browserId": "chrome-139-0",
-    "marketshare": 0.13
+    "marketshare": 0.01
   },
   "windows-10--chrome-138-0": {
     "id": "windows-10--chrome-138-0",
     "allPatchVersions": [
-      152,
-      151,
-      150,
-      149,
-      148,
-      147,
-      146,
-      145,
-      144,
-      143
+      310,
+      309,
+      308,
+      307,
+      306,
+      305,
+      304,
+      303,
+      302,
+      301
     ],
     "stablePatchVersions": [
       184,
@@ -90503,11 +91437,12 @@
     "operatingSystemId": "windows-10",
     "pattern": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Safari/537.36",
     "browserId": "chrome-138-0",
-    "marketshare": 0.11
+    "marketshare": 0.02
   },
   "windows-10--chrome-137-0": {
     "id": "windows-10--chrome-137-0",
     "allPatchVersions": [
+      138,
       137,
       136,
       135,
@@ -90516,8 +91451,7 @@
       132,
       131,
       130,
-      129,
-      128
+      129
     ],
     "stablePatchVersions": [
       120,
@@ -90554,11 +91488,12 @@
     "operatingSystemId": "windows-10",
     "pattern": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/137.0.0.0 Safari/537.36",
     "browserId": "chrome-137-0",
-    "marketshare": 0.02
+    "marketshare": 0.01
   },
   "windows-10--chrome-136-0": {
     "id": "windows-10--chrome-136-0",
     "allPatchVersions": [
+      186,
       185,
       184,
       183,
@@ -90567,8 +91502,7 @@
       180,
       179,
       178,
-      177,
-      176
+      177
     ],
     "stablePatchVersions": [
       114,
@@ -90603,7 +91537,7 @@
     "operatingSystemId": "windows-10",
     "pattern": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Safari/537.36",
     "browserId": "chrome-136-0",
-    "marketshare": 0.02
+    "marketshare": 0.27
   },
   "windows-10--chrome-135-0": {
     "id": "windows-10--chrome-135-0",
@@ -90653,7 +91587,7 @@
     "operatingSystemId": "windows-10",
     "pattern": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/135.0.0.0 Safari/537.36",
     "browserId": "chrome-135-0",
-    "marketshare": 0
+    "marketshare": 0.01
   },
   "windows-10--chrome-134-0": {
     "id": "windows-10--chrome-134-0",
@@ -90704,7 +91638,7 @@
     "operatingSystemId": "windows-10",
     "pattern": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36",
     "browserId": "chrome-134-0",
-    "marketshare": 0
+    "marketshare": 0.01
   },
   "windows-10--chrome-133-0": {
     "id": "windows-10--chrome-133-0",
@@ -90755,21 +91689,21 @@
     "operatingSystemId": "windows-10",
     "pattern": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36",
     "browserId": "chrome-133-0",
-    "marketshare": 0
+    "marketshare": 0.01
   },
   "windows-10--chrome-132-0": {
     "id": "windows-10--chrome-132-0",
     "allPatchVersions": [
-      227,
-      226,
-      225,
-      224,
-      223,
-      222,
-      221,
-      220,
-      219,
-      218
+      245,
+      244,
+      243,
+      242,
+      241,
+      240,
+      239,
+      238,
+      228,
+      227
     ],
     "stablePatchVersions": [
       160,
@@ -90856,7 +91790,7 @@
     "operatingSystemId": "windows-10",
     "pattern": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
     "browserId": "chrome-131-0",
-    "marketshare": 0.02
+    "marketshare": 0.04
   },
   "windows-10--chrome-130-0": {
     "id": "windows-10--chrome-130-0",
@@ -90906,7 +91840,7 @@
     "operatingSystemId": "windows-10",
     "pattern": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36",
     "browserId": "chrome-130-0",
-    "marketshare": 0.02
+    "marketshare": 0.01
   },
   "windows-10--chrome-129-0": {
     "id": "windows-10--chrome-129-0",
@@ -91157,7 +92091,7 @@
     "operatingSystemId": "windows-10",
     "pattern": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36",
     "browserId": "chrome-125-0",
-    "marketshare": 0.03
+    "marketshare": 0.02
   },
   "windows-10--chrome-124-0": {
     "id": "windows-10--chrome-124-0",
@@ -91210,7 +92144,7 @@
     "operatingSystemId": "windows-10",
     "pattern": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
     "browserId": "chrome-124-0",
-    "marketshare": 0
+    "marketshare": 0.01
   },
   "windows-10--chrome-123-0": {
     "id": "windows-10--chrome-123-0",
@@ -91311,7 +92245,7 @@
     "operatingSystemId": "windows-10",
     "pattern": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
     "browserId": "chrome-122-0",
-    "marketshare": 0.01
+    "marketshare": 0
   },
   "windows-10--chrome-121-0": {
     "id": "windows-10--chrome-121-0",
@@ -91414,7 +92348,7 @@
     "operatingSystemId": "windows-10",
     "pattern": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
     "browserId": "chrome-120-0",
-    "marketshare": 0
+    "marketshare": 0.01
   },
   "windows-10--chrome-119-0": {
     "id": "windows-10--chrome-119-0",
@@ -91615,7 +92549,7 @@
     "operatingSystemId": "windows-10",
     "pattern": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/116.0.0.0 Safari/537.36",
     "browserId": "chrome-116-0",
-    "marketshare": 0.01
+    "marketshare": 0.02
   },
   "windows-10--chrome-115-0": {
     "id": "windows-10--chrome-115-0",
@@ -91814,7 +92748,7 @@
     "operatingSystemId": "windows-10",
     "pattern": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/112.0.0.0 Safari/537.36",
     "browserId": "chrome-112-0",
-    "marketshare": 0.01
+    "marketshare": 0
   },
   "windows-10--chrome-111-0": {
     "id": "windows-10--chrome-111-0",
@@ -91918,6 +92852,7 @@
   "windows-10--chrome-109-0": {
     "id": "windows-10--chrome-109-0",
     "allPatchVersions": [
+      176,
       174,
       173,
       172,
@@ -91926,8 +92861,7 @@
       169,
       168,
       167,
-      166,
-      165
+      166
     ],
     "stablePatchVersions": [
       120,
@@ -91961,7 +92895,7 @@
     "operatingSystemId": "windows-10",
     "pattern": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/109.0.0.0 Safari/537.36",
     "browserId": "chrome-109-0",
-    "marketshare": 0.05
+    "marketshare": 0.04
   },
   "windows-10--chrome-108-0": {
     "id": "windows-10--chrome-108-0",
@@ -92258,7 +93192,7 @@
     "operatingSystemId": "windows-10",
     "pattern": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/103.0.5060.$patch$ Safari/537.36",
     "browserId": "chrome-103-0",
-    "marketshare": 0.01
+    "marketshare": 0.02
   },
   "windows-10--chrome-102-0": {
     "id": "windows-10--chrome-102-0",
@@ -93413,7 +94347,7 @@
     "operatingSystemId": "windows-10",
     "pattern": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/74.0.3729.$patch$ Safari/537.36",
     "browserId": "chrome-74-0",
-    "marketshare": 0
+    "marketshare": 0.01
   },
   "windows-10--chrome-73-0": {
     "id": "windows-10--chrome-73-0",
@@ -94635,7 +95569,7 @@
     "operatingSystemId": "windows-10",
     "pattern": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/147.0.0.0 Safari/537.36 Edg/147.0.0.0",
     "browserId": "edge-147-0",
-    "marketshare": 0.83
+    "marketshare": 0
   },
   "windows-10--edge-146-0": {
     "id": "windows-10--edge-146-0",
@@ -94654,7 +95588,7 @@
     "operatingSystemId": "windows-10",
     "pattern": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36 Edg/146.0.0.0",
     "browserId": "edge-146-0",
-    "marketshare": 0.76
+    "marketshare": 0
   },
   "windows-10--edge-145-0": {
     "id": "windows-10--edge-145-0",
@@ -94673,7 +95607,7 @@
     "operatingSystemId": "windows-10",
     "pattern": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Safari/537.36 Edg/145.0.0.0",
     "browserId": "edge-145-0",
-    "marketshare": 0.04
+    "marketshare": 0
   },
   "windows-10--edge-144-0": {
     "id": "windows-10--edge-144-0",
@@ -94711,7 +95645,7 @@
     "operatingSystemId": "windows-10",
     "pattern": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36 Edg/143.0.0.0",
     "browserId": "edge-143-0",
-    "marketshare": 0.02
+    "marketshare": 0
   },
   "windows-10--edge-142-0": {
     "id": "windows-10--edge-142-0",
@@ -95984,7 +96918,7 @@
     "operatingSystemId": "windows-10",
     "pattern": "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:150.0) Gecko/20100101 Firefox/150.0",
     "browserId": "firefox-150-0",
-    "marketshare": 0.07
+    "marketshare": 0
   },
   "windows-10--firefox-149-0": {
     "id": "windows-10--firefox-149-0",
@@ -96003,7 +96937,7 @@
     "operatingSystemId": "windows-10",
     "pattern": "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:149.0) Gecko/20100101 Firefox/149.0",
     "browserId": "firefox-149-0",
-    "marketshare": 0.31
+    "marketshare": 0
   },
   "windows-10--firefox-148-0": {
     "id": "windows-10--firefox-148-0",
@@ -96022,7 +96956,7 @@
     "operatingSystemId": "windows-10",
     "pattern": "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:148.0) Gecko/20100101 Firefox/148.0",
     "browserId": "firefox-148-0",
-    "marketshare": 0.01
+    "marketshare": 0
   },
   "windows-10--firefox-147-0": {
     "id": "windows-10--firefox-147-0",
@@ -96041,7 +96975,7 @@
     "operatingSystemId": "windows-10",
     "pattern": "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:147.0) Gecko/20100101 Firefox/147.0",
     "browserId": "firefox-147-0",
-    "marketshare": 0.01
+    "marketshare": 0
   },
   "windows-10--firefox-146-0": {
     "id": "windows-10--firefox-146-0",
@@ -96174,7 +97108,7 @@
     "operatingSystemId": "windows-10",
     "pattern": "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0",
     "browserId": "firefox-140-0",
-    "marketshare": 0.01
+    "marketshare": 0
   },
   "windows-10--firefox-139-0": {
     "id": "windows-10--firefox-139-0",
@@ -96649,7 +97583,7 @@
     "operatingSystemId": "windows-10",
     "pattern": "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:109.0) Gecko/20100101 Firefox/115.0",
     "browserId": "firefox-115-0",
-    "marketshare": 0.03
+    "marketshare": 0.02
   },
   "windows-10--firefox-114-0": {
     "id": "windows-10--firefox-114-0",
@@ -98250,6 +99184,7 @@
   "windows-8-1--chrome-109-0": {
     "id": "windows-8-1--chrome-109-0",
     "allPatchVersions": [
+      176,
       174,
       173,
       172,
@@ -98258,8 +99193,7 @@
       169,
       168,
       167,
-      166,
-      165
+      166
     ],
     "stablePatchVersions": [
       120,
@@ -103861,6 +104795,7 @@
   "windows-8--chrome-109-0": {
     "id": "windows-8--chrome-109-0",
     "allPatchVersions": [
+      176,
       174,
       173,
       172,
@@ -103869,8 +104804,7 @@
       169,
       168,
       167,
-      166,
-      165
+      166
     ],
     "stablePatchVersions": [
       120,
@@ -109273,6 +110207,7 @@
   "windows-7--chrome-109-0": {
     "id": "windows-7--chrome-109-0",
     "allPatchVersions": [
+      176,
       174,
       173,
       172,
@@ -109281,8 +110216,7 @@
       169,
       168,
       167,
-      166,
-      165
+      166
     ],
     "stablePatchVersions": [
       120,
