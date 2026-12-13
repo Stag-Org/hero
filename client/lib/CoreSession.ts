@@ -26,6 +26,8 @@ export default class CoreSession
 {
   public tabsById = new Map<number, CoreTab>();
   public sessionId: string;
+  // needed by another connection to resume this session or read its data
+  public sessionToken: string;
   public sessionName: string;
   public commandQueue: CoreCommandQueue;
   public eventHeap: CoreEventHeap;
@@ -56,7 +58,7 @@ export default class CoreSession
   private closingPromise: Promise<{ didKeepAlive: boolean; message?: string }>;
 
   constructor(
-    sessionMeta: ISessionMeta,
+    sessionMeta: ISessionMeta & { sessionToken?: string },
     connectionToCore: ConnectionToHeroCore,
     options: ISessionCreateOptions,
     callsiteLocator: CallsiteLocator,
@@ -64,8 +66,9 @@ export default class CoreSession
     super();
     const { sessionName, mode } = options;
     this.mode = mode;
-    const { sessionId } = sessionMeta;
+    const { sessionId, sessionToken } = sessionMeta;
     this.sessionId = sessionId;
+    this.sessionToken = sessionToken;
     this.sessionName = sessionName;
     this.callsiteLocator = callsiteLocator;
     this.meta = {

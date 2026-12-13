@@ -30,17 +30,7 @@ export class CoreHelloPlugin extends CorePlugin {
 
 As shown above, you can export multiple plugins from the same file. Also a client/core plugin combination can share the same `id` (unlike two core plugins, which must each have unique ids).
 
-To register this plugin in Hero, just pass it to `hero.use()`. In the following example we pass through a path to the plugin file instead of the plugin class itself -- we're doing this because by default Core runs in a separate process from Client.
-
-```javascript
-import hero from '@stag-org/hero';
-
-hero.use(require.resolve('./HelloPlugin'));
-
-await hero.hello('World');
-```
-
-NOTE: you can also register a plugin "directly" in Hero-Core. You do need to understand the [Client vs Core](../advanced-concepts/client-vs-core.md) separation. Wherever your `Core` process is going to be initialized, you can add code to tap into `@stag-org/hero-core`.
+A Core plugin runs inside Core, so it must be registered where Core runs. You do need to understand the [Client vs Core](../advanced-concepts/client-vs-core.md) separation. Wherever your `Core` process is going to be initialized, register the plugin with `@stag-org/hero-core`:
 
 ```javascript
 import HeroCore from '@stag-org/hero-core';
@@ -51,6 +41,30 @@ HeroCore.use(CorePlugin);
 
 (function main() { // your code here
 ```
+
+A registered Core plugin is available to every session. A client plugin that depends on it (through `coreDependencyIds`) works once the Core plugin is registered. If a client asks for a Core plugin that is not registered, creating the session fails with an error that names the plugin.
+
+### Loading plugins requested by a client {#dynamic-plugin-loading}
+
+Core can also load a plugin that a client names, by module name or file path:
+
+```javascript
+import hero from '@stag-org/hero';
+
+hero.use(require.resolve('./HelloPlugin'));
+
+await hero.hello('World');
+```
+
+Loading a module runs its code on the machine running Core, so this is off by default. Turn it on only when every client that connects to Core is trusted to run code there, for example a script and Core in the same process or on your own machine:
+
+```javascript
+import HeroCore from '@stag-org/hero-core';
+
+HeroCore.allowDynamicPluginLoading = true;
+```
+
+Up to version 2.0.0-alpha.35, `allowDynamicPluginLoading` defaulted to `true`.
 
 The rest of this page documents the various functionalities you can add to your class.
 

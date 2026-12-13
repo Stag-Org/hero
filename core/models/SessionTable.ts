@@ -45,6 +45,7 @@ export default class SessionTable extends SqliteTable<ISessionRecord> {
         ['publicIp', 'TEXT'],
         ['proxyIp', 'TEXT'],
         ['createSessionOptions', 'TEXT'],
+        ['sessionTokenHash', 'TEXT'],
       ],
       true,
     );
@@ -103,6 +104,7 @@ export default class SessionTable extends SqliteTable<ISessionRecord> {
     scriptInvocationMeta: IScriptInvocationMeta,
     deviceProfile: IDeviceProfile,
     createSessionOptions: Omit<ISessionCreateOptions, keyof IHeroMeta>,
+    sessionTokenHash?: string,
   ): void {
     this.id = configuration.sessionId;
     const record = [
@@ -135,6 +137,7 @@ export default class SessionTable extends SqliteTable<ISessionRecord> {
       configuration.upstreamProxyIpMask?.publicIp,
       configuration.upstreamProxyIpMask?.proxyIp,
       TypeSerializer.stringify(createSessionOptions),
+      sessionTokenHash ?? null,
     ];
     this.insertNow(record);
   }
@@ -206,4 +209,5 @@ export interface ISessionRecord {
   proxyIp?: string;
   deviceProfile: IDeviceProfile;
   createSessionOptions: ISessionCreateOptions;
+  sessionTokenHash?: string;
 }

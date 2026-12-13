@@ -27,6 +27,14 @@ const { version } = require('../package.json');
 
 const { log } = Log(module);
 
+// commands whose first argument names the session to read data from
+const readsFromSessionCommands = new Set([
+  'Session.getCollectedAssetNames',
+  'Session.getSnippets',
+  'Session.getDetachedResources',
+  'Session.getDetachedElements',
+]);
+
 export default class ConnectionToHeroClient
   extends TypedEventEmitter<IConnectionToClientEvents>
   implements IConnectionToClient<any, {}>, ICommandableTarget
@@ -39,9 +47,14 @@ export default class ConnectionToHeroClient
 
   private autoShutdownTimer: NodeJS.Timeout;
   private readonly sessionIdToRemoteEvents = new Map<string, RemoteEvents>();
+  // sessions this connection created or was given (with their sessionToken). Kept after they close.
+  private readonly accessibleSessionIds = new Set<string>();
   private activeCommandMessageIds = new Set<string>();
 
-  constructor(readonly transport: ITransport, private core: HeroCore) {
+  constructor(
+    readonly transport: ITransport,
+    private core: HeroCore,
+  ) {
     super();
     transport.on('message', message => this.handleRequest(message));
     transport.once('disconnected', error => this.disconnect(error));
@@ -103,8 +116,10 @@ export default class ConnectionToHeroClient
     try {
       await this.transport.send(response);
     } catch (err) {
-      if (err instanceof CanceledPromiseError || String(err).includes('Websocket was not open'))
+      // the client disconnected before the response could be sent
+      if (err instanceof CanceledPromiseError || /websocket (was|is) not open/i.test(String(err))) {
         return;
+      }
       throw err;
     }
   }
@@ -189,19 +204,38 @@ export default class ConnectionToHeroClient
 
   ///////  SESSION /////////////////////////////////////////////////////////////////////////////////////////////////////
 
-  public async createSession(options: ISessionCreateOptions = {}): Promise<ISessionMeta> {
+  public async createSession(
+    options: ISessionCreateOptions = {},
+  ): Promise<ISessionMeta & { sessionToken: string }> {
     if (this.disconnectPromise) throw new Error('Connection closed');
     clearTimeout(this.autoShutdownTimer);
 
+    const readableSessionIds: string[] = [];
+    for (const [otherSessionId, token, tokenOption] of [
+      [options.resumeSessionId, options.resumeSessionToken, 'resumeSessionToken'],
+      [options.replaySessionId, options.replaySessionToken, 'replaySessionToken'],
+    ]) {
+      if (!otherSessionId) continue;
+      await this.assertCanOpenSession(otherSessionId, token, tokenOption, options);
+      readableSessionIds.push(otherSessionId);
+    }
+
     const { session, tab } = await Session.create(options, this.core);
+    for (const id of readableSessionIds) session.readableSessionIds.add(id);
     const sessionId = session.id;
+    this.accessibleSessionIds.add(sessionId);
     if (!this.sessionIdToRemoteEvents.has(sessionId)) {
       const remoteEvents = new RemoteEvents(session, this.sendEvent);
       this.sessionIdToRemoteEvents.set(sessionId, remoteEvents);
       session.once('closing', () => this.sessionIdToRemoteEvents.delete(sessionId));
       session.once('closed', this.checkForAutoShutdown);
     }
-    return { tabId: tab?.id, sessionId: session.id, frameId: tab?.mainFrameId };
+    return {
+      tabId: tab?.id,
+      sessionId: session.id,
+      frameId: tab?.mainFrameId,
+      sessionToken: session.sessionToken,
+    };
   }
 
   /////// INTERNAL FUNCTIONS /////////////////////////////////////////////////////////////////////////////
@@ -232,13 +266,53 @@ export default class ConnectionToHeroClient
     await Promise.all(promises);
   }
 
+  private canAccessSession(sessionId: string): boolean {
+    return HeroCore.allowSessionAccessFromAnyConnection || this.accessibleSessionIds.has(sessionId);
+  }
+
+  private assertCanReadSession(session: Session, fromSessionId: string): void {
+    if (!fromSessionId || fromSessionId === session?.id) return;
+    if (this.canAccessSession(fromSessionId)) return;
+    if (session?.readableSessionIds.has(fromSessionId)) return;
+    throw new Error(
+      `This connection cannot read session "${fromSessionId}". Create a session with replaySessionId and replaySessionToken (the sessionToken of that session) to read its data.`,
+    );
+  }
+
+  private async assertCanOpenSession(
+    sessionId: string,
+    sessionToken: string,
+    tokenOption: string,
+    options: ISessionCreateOptions,
+  ): Promise<void> {
+    if (this.canAccessSession(sessionId)) return;
+    const isMatch = await Session.isSessionToken(
+      sessionId,
+      sessionToken,
+      this.core,
+      options.sessionDbDirectory,
+    );
+    if (isMatch) return;
+    throw new Error(
+      `Session "${sessionId}" was created by another connection. Pass its sessionToken as ${tokenOption}. The script that created it can read it with "await hero.sessionToken".`,
+    );
+  }
+
   private async executeCommand(
     command: string,
     args: any[],
     meta: ISessionMeta,
     commandMeta: ICommandPresetMeta,
   ): Promise<any> {
+    if (meta?.sessionId && !this.canAccessSession(meta.sessionId)) {
+      throw new Error(
+        `This connection did not create session "${meta.sessionId}", so it cannot send it commands. To continue a session from a new connection, create a session with its resumeSessionId and resumeSessionToken.`,
+      );
+    }
     const session = Session.get(meta?.sessionId);
+    if (readsFromSessionCommands.has(command)) {
+      this.assertCanReadSession(session, args[0]);
+    }
     const tab = Session.getTab(meta);
     const frame = tab?.getFrameEnvironment(meta?.frameId);
     const events = this.sessionIdToRemoteEvents.get(meta?.sessionId);

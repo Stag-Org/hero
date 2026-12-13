@@ -224,6 +224,15 @@ export default class Hero extends AwaitedEventTarget<IHeroEvents> {
     return coreSession.then(x => x.sessionId);
   }
 
+  /**
+   * A secret for this session. A script on another connection needs it to resume this session
+   * (resumeSessionToken) or replay its data (replaySessionToken).
+   */
+  public get sessionToken(): Promise<string> {
+    const coreSession = this.#getCoreSessionOrReject();
+    return coreSession.then(x => x.sessionToken);
+  }
+
   public get sessionName(): Promise<string> {
     return Promise.resolve(this.#options.sessionName);
   }

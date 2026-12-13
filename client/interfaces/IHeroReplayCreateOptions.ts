@@ -5,6 +5,7 @@ type IHeroReplayCreateOptions =
   | Pick<
       IHeroCreateOptions,
       | 'replaySessionId'
+      | 'replaySessionToken'
       | 'connectionToCore'
       | 'input'
       | 'mode'

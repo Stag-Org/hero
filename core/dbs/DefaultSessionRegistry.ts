@@ -4,6 +4,7 @@ import * as Fs from 'fs';
 import * as Path from 'path';
 import ISessionRegistry from '../interfaces/ISessionRegistry';
 import SessionDb from './SessionDb';
+import { assertValidSessionId } from '../lib/SessionIds';
 
 export default class DefaultSessionRegistry implements ISessionRegistry {
   private byId: {
@@ -102,6 +103,7 @@ export default class DefaultSessionRegistry implements ISessionRegistry {
   }
 
   private resolvePath(sessionId: string, customPath?: string): string {
+    assertValidSessionId(sessionId);
     return customPath ?? Path.join(this.defaultDir, `${sessionId}.db`);
   }
 }

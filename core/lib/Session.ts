@@ -27,6 +27,7 @@ import IEmulationProfile from '@stag-org/unblocked-specification/plugin/IEmulati
 import { IEmulatorOptions } from '@stag-org/default-browser-emulator';
 import IViewport from '@stag-org/unblocked-specification/agent/browser/IViewport';
 import { IFrame } from '@stag-org/unblocked-specification/agent/browser/IFrame';
+import * as Fs from 'fs';
 import * as Path from 'path';
 import ISessionRegistry from '../interfaces/ISessionRegistry';
 import Tab from './Tab';
@@ -42,6 +43,9 @@ import { IRemoteEmitFn, IRemoteEventListener } from '../interfaces/IRemoteEventL
 import { IOutputChangeRecord } from '../models/OutputTable';
 import env from '../env';
 import DetachedAssets from './DetachedAssets';
+import { assertValidSessionId } from './SessionIds';
+import { isRedactedUrl, redactSessionOptions } from './redactSecrets';
+import { createSessionToken, hashSessionToken, isSessionTokenMatch } from './SessionTokens';
 
 const { version } = require('../package.json');
 
@@ -129,6 +133,15 @@ export default class Session
 
   public agent: Agent;
 
+  /**
+   * Returned only to the connection that creates this session. Another connection must present it to resume this
+   * session or read its data.
+   */
+  public readonly sessionToken = createSessionToken();
+  public readonly sessionTokenHash = hashSessionToken(this.sessionToken);
+  // other sessions whose data this session may read (eg, the session it resumes or replays)
+  public readonly readableSessionIds = new Set<string>();
+
   protected readonly logger: IBoundLog;
   protected hasLoadedUserProfile = false;
   protected commandRecorder: CommandRecorder;
@@ -165,6 +178,10 @@ export default class Session
 
     this.createdTime = Date.now();
     this.id = this.assignId(options.sessionId);
+    if (options.sessionDbDirectory) {
+      options.sessionDbDirectory = core.resolveSessionDbDirectory(options.sessionDbDirectory);
+      Fs.mkdirSync(options.sessionDbDirectory, { recursive: true });
+    }
     const customPath = options.sessionDbDirectory
       ? Path.join(options.sessionDbDirectory, `${this.id}.db`)
       : undefined;
@@ -534,11 +551,7 @@ export default class Session
         throw new Error('The pre-provided sessionId is already in use.');
       }
       // make sure this is a valid sessionId
-      if (/^[0-9a-zA-Z-_]{6,}/.test(sessionId) === false) {
-        throw new Error(
-          'Unsupported sessionId format provided. Must be > 10 characters including: a-z, 0-9 and dashes.',
-        );
-      }
+      assertValidSessionId(sessionId);
     }
     sessionId ??= nanoid();
     Session.byId[sessionId] = this;
@@ -878,7 +891,9 @@ export default class Session
       this.createdTime,
       scriptInvocationMeta,
       this.emulationProfile.deviceProfile,
-      optionsToStore,
+      // a proxy password is not stored. A script that resumes the session from its record passes it again.
+      redactSessionOptions(optionsToStore),
+      this.sessionTokenHash,
     );
   }
 
@@ -917,7 +932,12 @@ ${data}`,
 
     const record = db.session.get();
     if (record.createSessionOptions) {
+      const { upstreamProxyUrl } = options;
       Object.assign(options, record.createSessionOptions);
+      // stored records have no proxy password: keep the url the script provided
+      if (upstreamProxyUrl && isRedactedUrl(record.createSessionOptions.upstreamProxyUrl)) {
+        options.upstreamProxyUrl = upstreamProxyUrl;
+      }
     }
     options.userAgent = record.userAgentString;
     options.locale = record.locale;
@@ -937,6 +957,10 @@ ${data}`,
     let tab: Tab;
     let isSessionResume = false;
 
+    // tokens are checked by the connection before a session is created. Never store or log them.
+    delete options.resumeSessionToken;
+    delete options.replaySessionToken;
+
     // try to resume session. Modify options to match if not active.
     const { resumeSessionId, resumeSessionStartLocation } = options;
     if (resumeSessionId) {
@@ -946,7 +970,7 @@ ${data}`,
           await session.resume(options);
           tab = session.getLastActiveTab();
           isSessionResume = true;
-          session.logger.info('Continuing session', { options });
+          session.logger.info('Continuing session', { options: redactSessionOptions(options) });
         }
       }
       if (!session) {
@@ -969,7 +993,9 @@ ${data}`,
         const resumed = Session.get(resumeSessionId);
         // Bind the new session close to the original one if it's still open
         if (resumed) {
-          resumed.logger.info('Session resumed from start.', { options });
+          resumed.logger.info('Session resumed from start.', {
+            options: redactSessionOptions(options),
+          });
           resumed.events.once(resumed, 'closed', () => Session.get(newId)?.close(true));
         }
       }
@@ -983,6 +1009,31 @@ ${data}`,
     }
 
     return { session, tab, isSessionResume };
+  }
+
+  /**
+   * Checks that a token is the sessionToken of a session, live or stored.
+   */
+  public static async isSessionToken(
+    sessionId: string,
+    sessionToken: string,
+    core: Core,
+    sessionDbDirectory?: string,
+  ): Promise<boolean> {
+    const live = Session.get(sessionId);
+    if (live) return isSessionTokenMatch(sessionToken, live.sessionTokenHash);
+    if (!sessionToken) return false;
+
+    let customPath: string;
+    if (sessionDbDirectory) {
+      customPath = Path.join(core.resolveSessionDbDirectory(sessionDbDirectory), `${sessionId}.db`);
+    }
+    try {
+      const db = await core.sessionRegistry.get(sessionId, customPath);
+      return isSessionTokenMatch(sessionToken, db?.session.get()?.sessionTokenHash);
+    } catch {
+      return false;
+    }
   }
 
   public static get(sessionId: string): Session {

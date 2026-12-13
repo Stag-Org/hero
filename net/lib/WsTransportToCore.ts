@@ -27,7 +27,10 @@ export default class WsTransportToCore
   private events = new EventSubscriber();
   private readonly hostPromise: Promise<void>;
 
-  constructor(host: string | Promise<string>) {
+  constructor(
+    host: string | Promise<string>,
+    private readonly options: { authToken?: string } = {},
+  ) {
     super();
     if (typeof host === 'string') {
       this.setHost(host);
@@ -87,6 +90,9 @@ export default class WsTransportToCore
       const webSocket = new WebSocket(this.host, {
         followRedirects: false,
         handshakeTimeout: timeoutMs,
+        headers: this.options.authToken
+          ? { authorization: `Bearer ${this.options.authToken}` }
+          : undefined,
       });
       this.isDisconnecting = false;
 

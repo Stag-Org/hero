@@ -150,9 +150,9 @@ export default class ConnectionToHeroCore extends ConnectionToCore<any, {}> {
     this.emit('event', { event: payload });
   }
 
-  public static remote(address: string): ConnectionToHeroCore {
+  public static remote(address: string, authToken?: string): ConnectionToHeroCore {
     address = ConnectionToHeroCore.resolveHost(address);
-    const transport = new WsTransportToCore(address);
+    const transport = new WsTransportToCore(address, { authToken });
     return new ConnectionToHeroCore(transport);
   }
 

@@ -3,10 +3,11 @@
 import Hero from '@stag-org/hero';
 import * as Fs from 'fs';
 
-const sessionIdPath = `${__dirname}/previousSession.txt`;
-const resumeSessionId = Fs.existsSync(sessionIdPath)
-  ? Fs.readFileSync(sessionIdPath, 'utf8')
-  : undefined;
+const sessionPath = `${__dirname}/previousSession.json`;
+// the session token lets this script (on a new connection) continue the session. Keep it private.
+const { sessionId: resumeSessionId, sessionToken: resumeSessionToken } = Fs.existsSync(sessionPath)
+  ? JSON.parse(Fs.readFileSync(sessionPath, 'utf8'))
+  : ({} as { sessionId?: string; sessionToken?: string });
 
 (async () => {
   const hero = new Hero({
@@ -14,10 +15,12 @@ const resumeSessionId = Fs.existsSync(sessionIdPath)
     showChrome: true,
     sessionKeepAlive: true,
     resumeSessionId,
+    resumeSessionToken,
     resumeSessionStartLocation: 'currentLocation', // 'currentLocation | pageStart', // default: currentLocation
   });
   const sessionId = await hero.sessionId;
-  Fs.writeFileSync(sessionIdPath, sessionId);
+  const sessionToken = await hero.sessionToken;
+  Fs.writeFileSync(sessionPath, JSON.stringify({ sessionId, sessionToken }), { mode: 0o600 });
   await hero.goto('https://ulixee.org');
   await hero.waitForPaintingStable();
 
