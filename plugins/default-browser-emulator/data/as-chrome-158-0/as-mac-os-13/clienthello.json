@@ -1,0 +1,199 @@
+{
+  "version": "0x303 (TLS 1.2)",
+  "ciphers": [
+    "{0xDA, 0xDA} GREASE",
+    "{0x13, 0x01} TLS_AES_128_GCM_SHA256",
+    "{0x13, 0x02} TLS_AES_256_GCM_SHA384",
+    "{0x13, 0x03} TLS_CHACHA20_POLY1305_SHA256",
+    "{0xC0, 0x2B} TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256",
+    "{0xC0, 0x2F} TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
+    "{0xC0, 0x2C} TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384",
+    "{0xC0, 0x30} TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384",
+    "{0xCC, 0xA9} TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256",
+    "{0xCC, 0xA8} TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256",
+    "{0xC0, 0x13} TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA",
+    "{0xC0, 0x14} TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA",
+    "{0x00, 0x9C} TLS_RSA_WITH_AES_128_GCM_SHA256",
+    "{0x00, 0x9D} TLS_RSA_WITH_AES_256_GCM_SHA384",
+    "{0x00, 0x2F} TLS_RSA_WITH_AES_128_CBC_SHA",
+    "{0x00, 0x35} TLS_RSA_WITH_AES_256_CBC_SHA"
+  ],
+  "compressionMethods": [
+    "No Compression (0x00)"
+  ],
+  "extensions": [
+    {
+      "type": "GREASE",
+      "decimal": 6682,
+      "values": []
+    },
+    {
+      "type": "session_ticket",
+      "decimal": 35,
+      "values": []
+    },
+    {
+      "type": "ec_point_formats",
+      "decimal": 11,
+      "values": [
+        "uncompressed (0)"
+      ]
+    },
+    {
+      "type": "psk_key_exchange_modes",
+      "decimal": 45,
+      "values": [
+        "psk_dhe_ke (1)"
+      ]
+    },
+    {
+      "type": "server_name",
+      "decimal": 0,
+      "values": [
+        "0000 - 00 18 00 00 15 74 6c 73-2e 64 61 2e 73 74 61   .....tls.da.sta",
+        "000f - 67 69 72 69 74 65 32 2e-63 6f 6d               girite2.com"
+      ]
+    },
+    {
+      "type": "supported_versions",
+      "decimal": 43,
+      "values": [
+        "GREASE (35466)",
+        "TLS 1.3 (772)",
+        "TLS 1.2 (771)"
+      ]
+    },
+    {
+      "type": "key_share",
+      "decimal": 51,
+      "values": [
+        "NamedGroup: GREASE (14906)",
+        "key_exchange:  (len=1): 00",
+        "NamedGroup: X25519MLKEM768 (4588)",
+        "key_exchange:  (len=1216): 3AE7847BBAC705B2CA4691971445061043695B51B33994A46E860D2DEA2B4BD204D6A25F9E8B7C486B28F9230316FA5BCCABBB645291B5E49DB0BB97858BB233955EC948CE68094EAA4CC5195647654A6920FAC3F5F2394FE0B250E26216B72F5548401A66A458DB27F6A165FEECBBF2E2B33571BF0E277E636605F549B1F957A90000B51E7079512A41782BC48A448E1AA66AC6A55D92772BC381BDBE24AF5B2BB3166B31A9E86B0A02492AE1605E0BB8FBC556E8715F6E906759507324DB3139D65A32A02D34EA3F4DB629D5AB85B978873F7378A9D936119C6606561316DC726272619946B855A59AC4655D4B834A945992BD1621A8C86217C77FF91C5718BC57D12034E8A42C5D224E11DBB4EABB86C41B913E439B5A53A30853038958857C8C1C964B61B66B960CE92DC87C3B9D8A01721CBFD263379CE4B5E93530D0B18F96348A21949E605781C6D41034B3321D3B4B604C7D034167A48192392979F7DBB7B0AA49B4952A4132C663610A9FF5CA88739E8FD5858CA38F206957FB5491E7A6C22DBAB7168958D5549C3B4C7F14302DDF2AA90CE9A066047397CCA2B19AA6626401F6BA1B4AD94750958CEAA7150D9262B111803F61984B3BC1CB47489360423AA876D82C756C242AB51A8A6C7AC0155C4A4C86843FE99C62196E54F6CEFE4423E1182CE599CC2CC54414D72D3CA27E631769EA4A7B924C7245C771AB01BF008522DB2643417C50B0D1BF51DA9395BA8DCF94443906CE40203F7F3A6B58405F26B6587AD77613F07A62C71DD2B2C25F482669E713D2313448FB94CE68211517503D9768F374B053EB61FA30B995858EECC95BC69B531A4C370849769C0B8403F62C9FF9A4935CB1FD593BCFBB59A41912CD270EA84973B68014CAD77EBE7388CF1372BA63B07966B35CE32184E156463B36482C1228D83399723E82365E6D9B459066BE4CA2C2E1A18F64DBB5D8441118728604580778E2130103AA0F740DDE492BD869509EA187BD262E66292FB2E91D180CAD404203010A4ED496432E3C4BFAB80CB743242B38365E80099419A970850A2A993675943EAC9B7A418616301ABF36F92600D30EC091A486F836802C08D36459E53A3D3D0C727278483DD00FB20AAE982164A94B11AF15244F724673D20E268151246979E41473A7D1A5FEF1B1E12B609C7B3960790DE7A5CD6C076505D117DCD304DB1775B6DBA81DD9BB348495EC8A08A66B512542BA7B63BA5C68BAEA888670C708B6066AF4C9898D259FED6737516CB86500A469C0286A5A1609239A59210C2842C3BF14582F87A51007AC80E55F81C27EF4DA5B1B28C5A054CFC4F149D9BC6D4BB2B29719B2BF236C2A7034AADC6F3C295D8CB2B10A118F60D51F50FAA7423C58C17A41A2270A9384C270D74C7742082D8710C458201C9CA09CD94E90305A1E3B42BF7C5E6D265728B4945118B47A810E2C5ACA4591B02BD4C6E8B3779A771D9F3481A0BC0004C00E885199926536C5F869158841638AC8D68791E06C1ADA000C277182F9766399EB39AF23A503C12F0E88922CB11CD42B38FC61B1E12C20728988F4E14CEC8415A32575C02A6B39631B6AB83356582E46263C2962498497CFE4127241B91A81420B0E9A7B275A4D3DB8B08273CF00BEFE48364AD88A56D14EFE562B1FFC9856DA43D5A7F88B3EE7291A7814332276541080C42EB677888584A605B71C98D234477B",
+        "NamedGroup: ecdh_x25519 (29)",
+        "key_exchange:  (len=32): F12E6155C32732A5722044400C55EF5E7C63D8080C769E32D617BD7586DEC35A"
+      ]
+    },
+    {
+      "type": "application_layer_protocol_negotiation",
+      "decimal": 16,
+      "values": [
+        "h2",
+        "http/1.1"
+      ]
+    },
+    {
+      "type": "renegotiate",
+      "decimal": 65281,
+      "values": [
+        "<EMPTY>"
+      ]
+    },
+    {
+      "type": "UNKNOWN",
+      "decimal": 51764,
+      "values": [
+        "0000 - 00 b8 05 82 df 13 02 01-05 82 df 13 02 06 05   ...............",
+        "000f - 82 df 13 02 0d 05 82 df-13 02 0e 05 82 df 13   ...............",
+        "001e - 02 0f 05 82 df 13 02 12-05 82 df 13 02 13 05   ...............",
+        "002d - 82 df 13 02 14 08 83 9a-64 8c 9b 2d 01 07 08   ........d..-...",
+        "003c - 83 9a 64 8c 9b 2d 01 08-08 83 9a 64 8c 9b 2d   ..d..-.....d..-",
+        "004b - 01 09 08 83 9a 64 8c 9b-2d 01 0a 08 83 9a 64   .....d..-.....d",
+        "005a - 8c 9b 2d 01 0b 08 83 9a-64 8c 9b 2d 01 0c 08   ..-.....d..-...",
+        "0069 - 83 9a 64 8c 9b 2d 01 0d-08 83 9a 64 8c 9b 2d   ..d..-.....d..-",
+        "0078 - 01 12 08 83 9a 64 8c 9b-2d 01 13 04 d6 79 09   .....d..-....y.",
+        "0087 - 01 04 d6 79 09 04 04 d6-79 09 05 04 d6 79 09   ...y....y....y.",
+        "0096 - 06 04 d6 79 09 07 04 d6-79 09 08 04 d6 79 09   ...y....y....y.",
+        "00a5 - 0a 04 d6 79 09 0b 04 d6-79 09 0c 04 d6 79 09   ...y....y....y.",
+        "00b4 - 0d 04 d6 79 09 0f                              ...y.."
+      ]
+    },
+    {
+      "type": "extended_master_secret",
+      "decimal": 23,
+      "values": []
+    },
+    {
+      "type": "UNKNOWN",
+      "decimal": 65037,
+      "values": [
+        "0000 - 00 00 01 00 01 47 00 20-44 8a 92 8d 34 0e 1d   .....G. D...4..",
+        "000f - 57 b0 39 bb 11 fb 3e a8-d2 9f 04 8f 1c 3f 4a   W.9...>......?J",
+        "001e - 7b fe 4f c3 5c c5 72 e4-2f 48 00 90 0c 28 8f   {.O.\\.r./H...(.",
+        "002d - 0c 45 2b 63 09 75 ac b6-1a c1 71 49 17 44 98   .E+c.u....qI.D.",
+        "003c - 8c 27 71 32 50 51 3f f7-cd 82 4e d5 de 68 0a   .'q2PQ?...N..h.",
+        "004b - 78 c1 7a de e7 a3 f5 7a-b8 33 44 c0 5d f0 08   x.z....z.3D.]..",
+        "005a - e8 97 b2 2a 56 c0 be b0-30 51 b3 3d 92 e5 18   ...*V...0Q.=...",
+        "0069 - 82 ae ad 87 5c cf 49 81-b0 48 c2 8a 37 a6 c0   ....\\.I..H..7..",
+        "0078 - 6d 18 ed f1 eb 92 7e 8e-0e 86 b2 24 aa 33 d8   m.....~....$.3.",
+        "0087 - 55 c7 6b 9f a2 b6 2c 38-4a 93 e6 36 98 d0 2b   U.k...,8J..6..+",
+        "0096 - 4d ef f2 6f 53 3e 79 44-09 43 d3 c4 fd 82 69   M..oS>yD.C....i",
+        "00a5 - 33 41 40 5e 24 85 18 30-7d 75 b2 06 f9 98 1f   3A@^$..0}u.....",
+        "00b4 - 0f b7 1e 80 1b aa                              ......"
+      ]
+    },
+    {
+      "type": "status_request",
+      "decimal": 5,
+      "values": [
+        "0000 - 01 00 00 00 00                                 ....."
+      ]
+    },
+    {
+      "type": "compress_certificate",
+      "decimal": 27,
+      "values": [
+        "brotli (2)"
+      ]
+    },
+    {
+      "type": "signature_algorithms",
+      "decimal": 13,
+      "values": [
+        "UNKNOWN (0x4a4a)",
+        "mldsa44 (0x0904)",
+        "mldsa65 (0x0905)",
+        "mldsa87 (0x0906)",
+        "ecdsa_secp256r1_sha256 (0x0403)",
+        "rsa_pss_rsae_sha256 (0x0804)",
+        "rsa_pkcs1_sha256 (0x0401)",
+        "ecdsa_secp384r1_sha384 (0x0503)",
+        "rsa_pss_rsae_sha384 (0x0805)",
+        "rsa_pkcs1_sha384 (0x0501)",
+        "rsa_pss_rsae_sha512 (0x0806)",
+        "rsa_pkcs1_sha512 (0x0601)"
+      ]
+    },
+    {
+      "type": "supported_groups",
+      "decimal": 10,
+      "values": [
+        "GREASE (14906)",
+        "X25519MLKEM768 (4588)",
+        "ecdh_x25519 (29)",
+        "secp256r1 (P-256) (23)",
+        "secp384r1 (P-384) (24)"
+      ]
+    },
+    {
+      "type": "signed_certificate_timestamps",
+      "decimal": 18,
+      "values": []
+    },
+    {
+      "type": "UNKNOWN",
+      "decimal": 17613,
+      "values": [
+        "0000 - 00 03 02 68 32                                 ...h2"
+      ]
+    },
+    {
+      "type": "GREASE",
+      "decimal": 2570,
+      "values": [
+        "0000 - 00                                             ."
+      ]
+    }
+  ]
+}
