@@ -125,7 +125,9 @@ To release (needs the Go change merged first):
    dev dependency).
 2. Push the tag `v2.0.0-alpha.35` from that commit. `new-version.yml` runs GoReleaser, which creates the GitHub release
    with `connect_<version>_{linux,mac,win}_{x86_64,arm64}.gz` and `connect.checksum`.
-3. Publish the packages (see above). The repository is public, so installs download the binary without a token.
+3. Publish the packages: run the "Publish Packages" workflow with the tag (for example `v2.0.0-alpha.36`) once the
+   tag's "New Version" run has finished. It skips versions that are already published. The repository is public, so
+   installs download the binary without a token.
 
 ## Stag-Org's Chrome packages (`Stag-Org/chrome-versions`)
 
