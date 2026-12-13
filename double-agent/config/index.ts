@@ -41,8 +41,10 @@ export default class Config {
   static userAgentIds: string[] = [];
   static dataDir = Path.join(rootDir, 'data');
 
-  // copied from browser-profiler
-  static profilesDataDir = Path.resolve(Paths.rootDir, '../../..', 'browser-profile-data');
+  // copied from browser-profiler; DA_PROFILES_DATA_DIR overrides it (a clone of Stag-Org/browser-profile-data)
+  static profilesDataDir = env.DA_PROFILES_DATA_DIR
+    ? Path.resolve(env.DA_PROFILES_DATA_DIR)
+    : Path.resolve(Paths.rootDir, '../../..', 'browser-profile-data');
 
   static collect = {
     port: parseEnvInt(env.COLLECT_PORT),

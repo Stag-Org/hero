@@ -1,14 +1,21 @@
 import * as Fs from 'fs';
 import * as Path from 'path';
+import { gunzipSync } from 'zlib';
 
 export function extractProfilePathsMap(
   profileDir: string,
   userAgentId: string,
   profilePathsMap: IProfilePathsMap = {},
 ): IProfilePathsMap {
-  for (const fileName of Fs.readdirSync(profileDir)) {
-    if (!fileName.endsWith('.json') || fileName.startsWith('_')) continue;
-    const [pluginId, filenameSuffix] = fileName.replace('.json', '').split('--');
+  const fileNames = Fs.readdirSync(profileDir);
+  for (const fileName of fileNames) {
+    if (fileName.startsWith('_')) continue;
+    // browser-profile-data stores large profiles (the DOM environment) gzipped
+    const isGzipped = fileName.endsWith('.json.gz');
+    if (!fileName.endsWith('.json') && !isGzipped) continue;
+    // a run that already unzipped a profile keeps both files: read the plain one
+    if (isGzipped && fileNames.includes(fileName.replace(/\.gz$/, ''))) continue;
+    const [pluginId, filenameSuffix] = fileName.replace(/\.json(\.gz)?$/, '').split('--');
     const profilePath = Path.join(profileDir, fileName);
     profilePathsMap[pluginId] = profilePathsMap[pluginId] || {};
     if (filenameSuffix) {
@@ -23,7 +30,7 @@ export function extractProfilePathsMap(
 
 export function importProfile<TProfile>(profilePath: IProfilePath): TProfile {
   if (typeof profilePath === 'string') {
-    const rawData = Fs.readFileSync(profilePath, 'utf8');
+    const rawData = readProfileFile(profilePath);
     try {
       return JSON.parse(rawData) as TProfile;
     } catch (error) {
@@ -34,7 +41,7 @@ export function importProfile<TProfile>(profilePath: IProfilePath): TProfile {
     const dataByFilenameSuffix: any = {};
     let profile;
     for (const filenameSuffix of Object.keys(profilePath)) {
-      const rawData = Fs.readFileSync(profilePath[filenameSuffix], 'utf8');
+      const rawData = readProfileFile(profilePath[filenameSuffix]);
       try {
         profile = JSON.parse(rawData);
       } catch (error) {
@@ -46,6 +53,11 @@ export function importProfile<TProfile>(profilePath: IProfilePath): TProfile {
     profile.data = dataByFilenameSuffix;
     return profile as TProfile;
   }
+}
+
+function readProfileFile(path: string): string {
+  if (path.endsWith('.gz')) return gunzipSync(Fs.readFileSync(path)).toString('utf8');
+  return Fs.readFileSync(path, 'utf8');
 }
 
 export interface IProfilePathsMap {

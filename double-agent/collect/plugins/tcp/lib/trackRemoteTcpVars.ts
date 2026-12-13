@@ -15,7 +15,6 @@ if (os.platform() === 'linux' && (!device || device === 'lo0')) {
 const isDebug = !!Config.collect.tcpDebug;
 
 export default function trackRemoteTcpVars(serverPort: string | number) {
-  const pcap: any = require('pcap'); // has to be 'any' so that it can deploy on windows
   const packets: {
     [source: string]: {
       windowSize: number;
@@ -27,6 +26,8 @@ export default function trackRemoteTcpVars(serverPort: string | number) {
   let pcapSession: any;
   let hasError;
   try {
+    // optional dependency (needs libpcap): when it is missing, this plugin reports an error instead of stopping the server
+    const pcap: any = require('pcap'); // has to be 'any' so that it can deploy on windows
     const tcpTracker = new pcap.TCPTracker();
     // @ts-ignore
     pcapSession = new pcap.PcapSession(
@@ -80,6 +81,6 @@ export default function trackRemoteTcpVars(serverPort: string | number) {
   return {
     hasError,
     getPacket,
-    stop: () => pcapSession.close(),
+    stop: () => pcapSession?.close(),
   };
 }
