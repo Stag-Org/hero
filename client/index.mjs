@@ -36,6 +36,9 @@ const {
   IHTMLElement,
   INodeList,
   IHTMLCollection,
+  ProxyPool,
+  ProxyPoolError,
+  redactProxyUrl,
 } = cjsImport;
 
 export {
@@ -74,6 +77,9 @@ export {
   INodeList,
   IHTMLCollection,
   IUserProfile,
+  ProxyPool,
+  ProxyPoolError,
+  redactProxyUrl,
 };
 
 export default cjsImport.default;

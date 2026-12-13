@@ -241,6 +241,7 @@ export default class CoreCommandQueue {
       })
       .catch(error => {
         this.decorateErrorStack(error, callsite);
+        this.commandCounter?.emitter.emit('command-error', command, error);
         throw error;
       });
   }

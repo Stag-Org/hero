@@ -20,6 +20,7 @@
     "@stag-org/hero-timetravel": "2.0.0-alpha.35",
     "@stag-org/unblocked-agent-mitm": "2.0.0-alpha.35",
     "@stag-org/unblocked-specification": "2.0.0-alpha.35",
+    "proxy": "^2.2.0",
     "ws": "^8.18.0"
   }
 }
