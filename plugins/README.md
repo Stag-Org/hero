@@ -102,6 +102,10 @@ Rendering Canvas output for a series of commands is often used to fingerprint ma
 
 WebGL adds more details to the above - the settings of a GPU and output can both be used to fingerprint and detect deceptions.
 
+Done: each session reports the GPU of one real device that fits its operating system and architecture: the vendor and renderer, the WebGL limits, extensions and shader precision formats, the same in pages, iframes and workers (see [default-browser-emulator/devices](./default-browser-emulator/devices/README.md)).
+
+Not done: the pixels that canvas and WebGL draw still come from the machine that runs Chrome. On a server without a GPU that is Chrome's software renderer (SwiftShader), so a site that draws a scene and hashes it gets the same picture for every session on similar hosts, whatever GPU is reported. Limits above what the host supports (eg, a larger texture size) are reported but can't be used. WebGPU (`navigator.gpu.requestAdapter()`) is left as the host has it: no adapter on a server without a GPU.
+
 ### Audio Fingerprinting
 
 Like the above, this fingerprinting technique uses unique markers in the hardware to fingerprint the device.

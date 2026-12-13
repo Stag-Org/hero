@@ -157,7 +157,11 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
     this.userAgentData = this.getUserAgentData();
     // set default device profile options
     emulationProfile.deviceProfile ??= {};
-    configureDeviceProfile(this.deviceProfile);
+    configureDeviceProfile(this.deviceProfile, {
+      userAgentOption: emulationProfile.userAgentOption,
+      architecture: this.userAgentData?.architecture,
+      logger: this.logger,
+    });
   }
 
   configure(emulationProfile: IEmulationProfile<T>): void {

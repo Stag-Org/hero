@@ -11,6 +11,8 @@ export type ISurfaceName = 'page' | 'iframe' | 'worker';
 export interface IWebGlReading {
   // the values a site reads BEFORE asking for WEBGL_debug_renderer_info (Chrome returns null)
   unmaskedBeforeExtension: { vendor: string; renderer: string };
+  // read in a second context after the first one enabled WEBGL_debug_renderer_info (Chrome returns null)
+  unmaskedInOtherContext: { vendor: string; renderer: string };
   unmaskedVendor: string;
   unmaskedRenderer: string;
   parameters: Record<string, any>;
@@ -257,6 +259,12 @@ export async function readSurface(): Promise<ISurfaceReading> {
       // typed arrays (eg, MAX_VIEWPORT_DIMS) become plain arrays so they survive JSON
       parameters[name] = ArrayBuffer.isView(value) ? Array.from(value as any) : value;
     }
+    const anisotropic = gl.getExtension('EXT_texture_filter_anisotropic');
+    if (anisotropic) {
+      parameters.MAX_TEXTURE_MAX_ANISOTROPY_EXT = gl.getParameter(
+        anisotropic.MAX_TEXTURE_MAX_ANISOTROPY_EXT,
+      );
+    }
 
     const shaderPrecision: Record<string, [number, number, number]> = {};
     for (const shader of ['VERTEX_SHADER', 'FRAGMENT_SHADER']) {
@@ -278,8 +286,20 @@ export async function readSurface(): Promise<ISurfaceReading> {
     }
 
     const contextAttributes = { ...gl.getContextAttributes() };
+    // the extension is turned on per context: another context still answers null
+    const otherCanvas = isWorker
+      ? new scope.OffscreenCanvas(64, 64)
+      : scope.document.createElement('canvas');
+    const otherContext = otherCanvas.getContext(type);
+    const unmaskedInOtherContext = otherContext
+      ? {
+          vendor: otherContext.getParameter(debugParams.vendor),
+          renderer: otherContext.getParameter(debugParams.renderer),
+        }
+      : null;
     return {
       unmaskedBeforeExtension,
+      unmaskedInOtherContext,
       unmaskedVendor,
       unmaskedRenderer,
       parameters,

@@ -126,7 +126,13 @@ export default function loadDomOverrides(
 
   domOverrides.addOverrideAndUseConfig(
     InjectedScript.WEBGL_RENDERING_CONTEXT_PROTOTYPE_GETPARAMETERS,
-    deviceProfile.webGlParameters,
+    {
+      parameters: deviceProfile.webGlParameters ?? {},
+      webGl2Parameters: deviceProfile.webGl2Parameters,
+      extensions: deviceProfile.webGlExtensions,
+      webGl2Extensions: deviceProfile.webGl2Extensions,
+      shaderPrecisionFormats: deviceProfile.webGlShaderPrecisionFormats,
+    },
     { registerWorkerOverride: true },
   );
 
