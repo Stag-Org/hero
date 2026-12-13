@@ -1,6 +1,6 @@
 {
   "name": "@stag-org/commons",
-  "version": "2.0.0-alpha.35",
+  "version": "2.0.0-alpha.36",
   "private": true,
   "description": "Common utilities for Ulixee",
   "dependencies": {

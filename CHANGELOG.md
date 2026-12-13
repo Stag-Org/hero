@@ -3,7 +3,7 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
-# Unreleased
+# [2.0.0-alpha.36](https://github.com/Stag-Org/hero/compare/v2.0.0-alpha.35...v2.0.0-alpha.36) (2026-12-13)
 
 ### BREAKING CHANGES
 
