@@ -312,10 +312,12 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
     const timeoutMessage = `Timeout waiting for "tab.goto(${url})"`;
 
     const timer = new Timer(options?.timeoutMs ?? 30e3, this.waitTimeouts);
-    const loader = await timer.waitForPromise(
-      this.navigate(formattedUrl, navigateOptions),
-      timeoutMessage,
-    );
+    const loader = await timer
+      .waitForPromise(this.navigate(formattedUrl, navigateOptions), timeoutMessage)
+      .catch(error => {
+        // the proxy can give a more specific reason than Chrome (eg, a certificate that failed verification)
+        throw navigation.navigationError ?? error;
+      });
     this.mainFrame.navigations.assignLoaderId(navigation, loader.loaderId);
 
     const resourceId = await timer.waitForPromise(

@@ -144,6 +144,23 @@ Configures a proxy url to route traffic through for a given Hero. This function 
 
 An upstream proxy url should be a fully formatted url to the proxy. If your proxy is socks5, start it with `socks5://`, http `http://` or `https://` as needed. An upstream proxy url can optionally include the user authentication parameters in the url. It will be parsed out and used as the authentication.
 
+### Website Certificates <div class="specs"><i>Core</i><i>Hero</i></div> {#website-certificates}
+
+Chrome connects to Hero's proxy, and the proxy connects to the website. The proxy verifies the website's certificate, as Chrome would, against the root certificates of the machine running Core (the system store on Linux, the Keychain on macOS and the certificate store on Windows).
+
+A certificate that is untrusted, expired or issued for another host fails the request:
+
+- `hero.goto()` rejects with a `CertificateError` whose message starts with the Chrome error code, eg `net::ERR_CERT_AUTHORITY_INVALID`, `net::ERR_CERT_DATE_INVALID` or `net::ERR_CERT_COMMON_NAME_INVALID`, and names the host.
+- A script, image, `fetch` or other subresource fails to load in the page, as it would in Chrome.
+
+To accept invalid certificates for one session, for example a host you know has a broken certificate, set `allowInsecureCertificates: true` in the [Hero constructor](../basic-client/hero.md#constructor). To accept them for every session, set the environment variable below. Either way, each session that accepts invalid certificates logs a warning. A session's `allowInsecureCertificates` setting wins over the environment variable.
+
+`Environmental variable`: `ULX_MITM_ALLOW_INSECURE=true`
+
+To trust an extra certificate authority (for example a corporate proxy), add it to the root store of the machine running Core. On Linux, you can also point `SSL_CERT_FILE` or `SSL_CERT_DIR` at your certificates.
+
+Up to version 2.0.0-alpha.35, Hero accepted every certificate unless `ULX_MITM_ALLOW_INSECURE=false` was set.
+
 ### Timezone From IP Address <div class="specs"><i>Core</i></div> {#timezone-from-ip}
 
 Websites can compare the browser's timezone with the location of the IP address a request comes from. By default a session uses the timezone of the machine running Core, which is usually `UTC` on a server, whatever IP address websites see.

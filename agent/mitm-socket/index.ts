@@ -10,6 +10,9 @@ import IHttpSocketConnectOptions from '@stag-org/unblocked-specification/agent/n
 import { IBoundLog } from '@stag-org/commons/interfaces/ILog';
 import TimeoutError from '@stag-org/commons/interfaces/TimeoutError';
 import MitmSocketSession from './lib/MitmSocketSession';
+import CertificateError from './lib/CertificateError';
+
+export { CertificateError };
 
 let idCounter = 0;
 
@@ -64,6 +67,7 @@ export default class MitmSocket
   private socketReadyPromise = new Resolvable<void>();
   private events = new EventSubscriber();
   private readonly callStack: string;
+  private closeAfterConnectErrorTimeout: NodeJS.Timeout;
 
   constructor(
     readonly sessionId: string,
@@ -92,6 +96,7 @@ export default class MitmSocket
 
     this.createTime = new Date();
     this.close = this.close.bind(this);
+    this.onSocketEnded = this.onSocketEnded.bind(this);
   }
 
   public isReusable(): boolean {
@@ -112,12 +117,14 @@ export default class MitmSocket
 
     const parentLogId = this.logger.info(`MitmSocket.Closing`);
     this.isClosing = true;
+    clearTimeout(this.closeAfterConnectErrorTimeout);
     this.closeTime = new Date();
     if (!this.connectPromise?.isResolved) {
       this.connectPromise?.reject(
         buildConnectError(
           this.connectError ?? `Failed to connect to ${this.serverName}`,
           this.callStack,
+          this.serverName,
         ),
       );
     }
@@ -129,6 +136,20 @@ export default class MitmSocket
     this.logger.stats(`MitmSocket.Closed`, {
       parentLogId,
     });
+  }
+
+  /**
+   * The connect process reports why a connect failed (eg, a certificate that failed verification) on its own
+   * channel. That report can arrive after it has closed this socket, so wait for it briefly before closing.
+   */
+  public onSocketEnded(): void {
+    if (this.isClosing) return;
+    const isConnectPending = this.connectPromise && !this.connectPromise.isResolved;
+    if (isConnectPending && !this.connectError) {
+      this.closeAfterConnectErrorTimeout ??= setTimeout(this.close, 1e3).unref();
+      return;
+    }
+    this.close();
   }
 
   public onConnected(socket: net.Socket): void {
@@ -147,8 +168,8 @@ export default class MitmSocket
       }
       this.isConnected = false;
     });
-    this.events.on(socket, 'end', this.close);
-    this.events.once(socket, 'close', this.close);
+    this.events.on(socket, 'end', this.onSocketEnded);
+    this.events.once(socket, 'close', this.onSocketEnded);
     this.socketReadyPromise.resolve();
   }
 
@@ -246,6 +267,7 @@ export default class MitmSocket
       buildConnectError(
         this.connectError ?? `Socket process exited during connect`,
         this.callStack,
+        this.serverName,
       ),
     );
   }
@@ -259,7 +281,8 @@ export default class MitmSocket
       message.includes('connection refused') ||
       message.includes('no such host') ||
       message.includes('Dial (proxy/remote)') ||
-      message.includes('PROXY_ERR')
+      message.includes('PROXY_ERR') ||
+      CertificateError.isVerificationError(message)
     ) {
       this.connectError = message.trim();
       if (this.connectError.includes('Error:')) {
@@ -294,10 +317,12 @@ class SocketConnectError extends Error {
   override name = 'SocketConnectError';
 }
 
-function buildConnectError(connectError: string, callStack: string): Error {
+function buildConnectError(connectError: string, callStack: string, host?: string): Error {
   let error: Error;
   connectError ??= 'Error connecting to host';
-  if (connectError.includes('SOCKS5_PROXY_ERR')) {
+  if (CertificateError.isVerificationError(connectError) && !connectError.includes('PROXY_ERR')) {
+    error = CertificateError.fromVerificationError(connectError, host);
+  } else if (connectError.includes('SOCKS5_PROXY_ERR')) {
     error = new Socks5ProxyConnectError(
       connectError.replace('SOCKS5_PROXY_ERR', 'Socks5 Proxy Connect Error').trim(),
     );
