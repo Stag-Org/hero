@@ -46,6 +46,7 @@ import { configureBrowserLaunchArgs } from './lib/helpers/configureBrowserLaunch
 import loadDomOverrides from './lib/loadDomOverrides';
 import DomOverridesBuilder from './lib/DomOverridesBuilder';
 import configureDeviceProfile from './lib/helpers/configureDeviceProfile';
+import { IDeviceHardware } from './lib/Devices';
 import configureHttp2Session from './lib/helpers/configureHttp2Session';
 import lookupPublicIp from './lib/helpers/lookupPublicIp';
 import IUserAgentData from './interfaces/IUserAgentData';
@@ -143,6 +144,8 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
 
   protected readonly data: IBrowserData;
   private readonly userAgentData: IUserAgentData;
+  // the cores, memory and screen picked from the device catalog
+  private readonly deviceHardware: IDeviceHardware;
 
   #domOverridesBuilder: DomOverridesBuilder;
   // The timezone this emulator filled in (the host's, or the public IP's), as opposed to one that
@@ -157,7 +160,7 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
     this.userAgentData = this.getUserAgentData();
     // set default device profile options
     emulationProfile.deviceProfile ??= {};
-    configureDeviceProfile(this.deviceProfile, {
+    this.deviceHardware = configureDeviceProfile(this.deviceProfile, {
       userAgentOption: emulationProfile.userAgentOption,
       architecture: this.userAgentData?.architecture,
       logger: this.logger,
@@ -168,8 +171,15 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
     emulationProfile.windowNavigatorPlatform ??=
       this.data.windowNavigator.navigator.platform._$value;
     emulationProfile.locale ??= this.data.browserConfig.defaultLocale;
+    if (Viewports.isLegacyDefault(emulationProfile.viewport)) {
+      // restored from a user profile saved before sessions had a screen per device
+      this.logger.info('DeviceProfile.replacedLegacyViewport', {
+        deviceId: this.deviceProfile.deviceId,
+      });
+      emulationProfile.viewport = undefined;
+    }
     emulationProfile.viewport ??= Viewports.getDefault(
-      this.data.windowBaseFraming,
+      this.deviceHardware?.screen,
       this.data.windowFraming,
     );
     this.deviceProfile.viewport = emulationProfile.viewport;

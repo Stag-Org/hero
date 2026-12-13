@@ -29,7 +29,10 @@ describe('basic Screen emulation tests', () => {
       frameBorderWidth: 0,
       frameBorderHeight: 0,
     };
-    const viewport = Viewports.getDefault(windowFraming, windowFraming);
+    const viewport = Viewports.getDefault(
+      { width: 1536, height: 864, devicePixelRatio: 1.25 },
+      windowFraming,
+    );
     const agent = pool.createAgent({
       logger,
       options: { viewport },
@@ -52,6 +55,35 @@ describe('basic Screen emulation tests', () => {
     expect(innerWidth).toBe(viewport.width);
     const innerHeight = await page.evaluate('innerHeight');
     expect(innerHeight).toBe(viewport.height);
+    expect(await page.evaluate('devicePixelRatio')).toBe(1.25);
+    expect(await page.evaluate('outerWidth')).toBe(viewport.windowWidth);
+    expect(await page.evaluate('outerHeight')).toBe(viewport.windowHeight);
+  });
+
+  it('should fit the window inside the available screen', () => {
+    const windowFraming = {
+      screenGapLeft: 0,
+      screenGapTop: 30,
+      screenGapRight: 0,
+      screenGapBottom: 0,
+      frameBorderWidth: 0,
+      frameBorderHeight: 87,
+    };
+    for (const random of [() => 0, () => 0.5, () => 0.9999]) {
+      const viewport = Viewports.getDefault(
+        { width: 1470, height: 956, devicePixelRatio: 2, colorDepth: 30, menuBarHeight: 33 },
+        windowFraming,
+        random,
+      );
+      expect(viewport.screenAvailTop).toBe(33);
+      expect(viewport.screenAvailHeight).toBe(956 - 33);
+      expect(viewport.positionY).toBeGreaterThanOrEqual(33);
+      expect(viewport.positionY + viewport.windowHeight).toBeLessThanOrEqual(956);
+      expect(viewport.positionX + viewport.windowWidth).toBeLessThanOrEqual(1470);
+      expect(viewport.windowHeight - viewport.height).toBe(87);
+      expect(viewport.deviceScaleFactor).toBe(2);
+      expect(viewport.colorDepth).toBe(30);
+    }
   });
 
   it('should support Media Queries', async () => {

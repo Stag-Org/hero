@@ -7,7 +7,7 @@
  * One session runs for each operating system the default Chrome has emulator data for. Its page, iframe
  * and worker are read with test/assets/identityCollector.ts.
  *
- * Known gaps are marked test.failing and name the issue that fixes them (#18 tracks them all). Such a test
+ * A known gap is marked test.failing and names the issue that fixes it (#18 tracks them all). Such a test
  * passes while its body fails. When a fix makes the body pass, the test fails until the marker is removed.
  *
  * Linux only (one page load per operating system). v26/coherence.cjs prints the same values for any url.
@@ -25,7 +25,7 @@ import BrowserEngineOptions from '../lib/BrowserEngineOptions';
 import UserAgentOptions from '../lib/UserAgentOptions';
 import selectUserAgentOption from '../lib/helpers/selectUserAgentOption';
 import configureDeviceProfile from '../lib/helpers/configureDeviceProfile';
-import { getDevice } from '../lib/Devices';
+import { getDevice, getDeviceCatalog, hasConfiguration } from '../lib/Devices';
 import buildUserAgentData, { isPlaceholderBrand } from '../lib/helpers/buildUserAgentData';
 import {
   collectedHeaderSets,
@@ -266,8 +266,6 @@ describeOnLinux.each(operatingSystemIds)('a session emulating %s', osId => {
   });
 
   test('request headers carry the same values as JavaScript', () => {
-    // memory is checked by its own test below (#23)
-    const exclude = new Set(['device-memory', 'sec-ch-device-memory']);
     const { page, iframe, worker } = identity.collected;
     const checks: ICheck[] = [];
     for (const [setName, headers] of Object.entries(identity.headerSets)) {
@@ -275,7 +273,6 @@ describeOnLinux.each(operatingSystemIds)('a session emulating %s', osId => {
       if (setName.startsWith('iframe')) reading = iframe ?? page;
       if (setName.startsWith('worker')) reading = { ...(worker ?? page), screen: undefined };
       for (const [name, value] of Object.entries(expectedHeaders(reading))) {
-        if (exclude.has(name)) continue;
         // viewport hints describe the document that made the request
         if (/viewport/.test(name) && setName !== 'page fetch') continue;
         const actual = getHeader(headers, name);
@@ -305,6 +302,8 @@ describeOnLinux.each(operatingSystemIds)('a session emulating %s', osId => {
         'sec-ch-ua-platform-version',
         'sec-ch-ua-wow64',
         'sec-ch-dpr',
+        'sec-ch-device-memory',
+        'device-memory',
       ]) {
         checks.push({
           name: `${setName} has ${name}`,
@@ -546,7 +545,72 @@ describeOnLinux.each(operatingSystemIds)('a session emulating %s', osId => {
     assertChecks(identity, checks);
   });
 
-  test.failing('#23: the window fits inside the available screen', () => {
+  test('cores, memory, heap and screen are those of one product of the device', () => {
+    const { deviceProfile, userAgentOption } = identity;
+    const device = getDevice(deviceProfile.deviceId);
+    const page = identity.collected.page;
+    const checks: ICheck[] = [
+      {
+        name: 'the session has a catalog device',
+        ok: !!device,
+        detail: deviceProfile.deviceId,
+      },
+    ];
+    if (device) {
+      checks.push({
+        name: 'cores and memory are a product of the device',
+        ok: hasConfiguration(
+          device,
+          page.hardware.hardwareConcurrency,
+          page.hardware.deviceMemory,
+          chromeMajor,
+        ),
+        detail: {
+          hardwareConcurrency: page.hardware.hardwareConcurrency,
+          deviceMemory: page.hardware.deviceMemory,
+          configurations: device.configurations.map(x => x.name),
+        },
+      });
+      const { screens } = getDeviceCatalog();
+      const s = page.screen;
+      const screenIds = device.configurations
+        .filter(
+          x =>
+            !(Number(userAgentOption.operatingSystemVersion.major) < x.minOsVersion) &&
+            !(Number(userAgentOption.operatingSystemVersion.major) > x.maxOsVersion),
+        )
+        .flatMap(x => x.screens);
+      checks.push({
+        name: 'the screen is one of the device',
+        ok: screenIds.some(id => {
+          const screen = screens[id];
+          return (
+            screen.width === s.width &&
+            screen.height === s.height &&
+            screen.devicePixelRatio === s.devicePixelRatio &&
+            screen.colorDepth === s.colorDepth
+          );
+        }),
+        detail: {
+          screen: [s.width, s.height, s.devicePixelRatio, s.colorDepth],
+          device: screenIds,
+        },
+      });
+    }
+    checks.push(
+      equalCheck('jsHeapSizeLimit', page.hardware.jsHeapSizeLimit, deviceProfile.maxHeapSize),
+      {
+        name: `navigator.deviceMemory is a value Chrome ${chromeMajor} reports`,
+        ok: (chromeMajor >= 147 ? [2, 4, 8, 16, 32] : [0.25, 0.5, 1, 2, 4, 8]).includes(
+          page.hardware.deviceMemory,
+        ),
+        detail: page.hardware.deviceMemory,
+      },
+    );
+    assertChecks(identity, checks);
+  });
+
+  test('the window fits inside the available screen', () => {
     const checks: ICheck[] = [];
     for (const surface of surfacesOf(identity)) {
       const s = surface.screen;
@@ -613,17 +677,24 @@ describeOnLinux('the devices sessions can be given', () => {
     expect(invalid).toEqual([]);
   });
 
-  test.failing('#23: cores and memory describe a machine that exists', () => {
-    // Until the device catalog exists, flag pairs no real machine has: fewer than 1 GB for every 2 cores.
-    // navigator.deviceMemory is capped (8 through Chrome 146, 32 from Chrome 147), so the cap is exempt.
+  test('cores and memory describe a machine that exists', () => {
+    // pairs no real machine has: fewer than 1 GB for every 2 cores. navigator.deviceMemory is capped
+    // (8 through Chrome 146, 32 from Chrome 147), so the cap is exempt.
     const memoryCap = chromeMajor >= 147 ? 32 : 8;
     const impossible = new Set<string>();
-    for (let i = 0; i < 300; i += 1) {
-      const deviceProfile: IDeviceProfile = {};
-      configureDeviceProfile(deviceProfile);
-      const { hardwareConcurrency, deviceMemory } = deviceProfile;
-      if (deviceMemory < memoryCap && deviceMemory * 2 < hardwareConcurrency) {
-        impossible.add(`${hardwareConcurrency} cores with ${deviceMemory} GB`);
+    for (const osId of operatingSystemIds) {
+      for (let i = 0; i < 100; i += 1) {
+        const userAgentOption = selectUserAgentOption(selectorFor(osId), userAgentOptions);
+        const deviceProfile: IDeviceProfile = {};
+        configureDeviceProfile(deviceProfile, {
+          userAgentOption,
+          architecture: buildUserAgentData(userAgentOption, dataLoader.as(userAgentOption))
+            .architecture,
+        });
+        const { hardwareConcurrency, deviceMemory } = deviceProfile;
+        if (deviceMemory < memoryCap && deviceMemory * 2 < hardwareConcurrency) {
+          impossible.add(`${osId}: ${hardwareConcurrency} cores with ${deviceMemory} GB`);
+        }
       }
     }
     expect([...impossible]).toEqual([]);
@@ -652,7 +723,7 @@ describeOnLinux('the devices sessions can be given', () => {
       );
     });
 
-    test.failing('#23: Device-Memory headers equal navigator.deviceMemory', () => {
+    test('Device-Memory headers equal navigator.deviceMemory', () => {
       const checks: ICheck[] = [];
       for (const setName of ['page fetch', 'iframe document']) {
         for (const name of ['device-memory', 'sec-ch-device-memory']) {

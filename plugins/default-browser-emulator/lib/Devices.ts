@@ -1,7 +1,12 @@
 import * as Fs from 'fs';
 import * as Path from 'path';
 import IDeviceProfile from '@stag-org/unblocked-specification/plugin/IDeviceProfile';
-import { IDevice, IDeviceCatalog } from '../interfaces/IDevice';
+import {
+  IDevice,
+  IDeviceCatalog,
+  IDeviceConfiguration,
+  IDeviceScreen,
+} from '../interfaces/IDevice';
 
 // WebGL enums of WEBGL_debug_renderer_info
 export const UNMASKED_VENDOR_WEBGL = 37445;
@@ -29,16 +34,23 @@ export interface IDeviceQuery {
   architecture?: string;
 }
 
+function runsOsVersion(
+  item: Pick<IDevice, 'minOsVersion' | 'maxOsVersion'>,
+  version: number | undefined,
+): boolean {
+  if (!Number.isFinite(version)) return true;
+  if (item.minOsVersion !== undefined && version < item.minOsVersion) return false;
+  if (item.maxOsVersion !== undefined && version > item.maxOsVersion) return false;
+  return true;
+}
+
 export function findDevices(query: IDeviceQuery): IDevice[] {
   const version = query.operatingSystemVersion;
   return getDeviceCatalog().devices.filter(device => {
     if (device.operatingSystem !== query.operatingSystem) return false;
     if (query.architecture && device.architecture !== query.architecture) return false;
-    if (Number.isFinite(version)) {
-      if (device.minOsVersion !== undefined && version < device.minOsVersion) return false;
-      if (device.maxOsVersion !== undefined && version > device.maxOsVersion) return false;
-    }
-    return true;
+    if (!runsOsVersion(device, version)) return false;
+    return device.configurations.some(x => runsOsVersion(x, version));
   });
 }
 
@@ -51,13 +63,111 @@ export function pickDevice(query: IDeviceQuery, random = Math.random): IDevice |
   if (!devices.length) devices = findDevices({ ...query, operatingSystemVersion: undefined });
   if (!devices.length) return undefined;
 
-  const total = devices.reduce((sum, device) => sum + device.weight, 0);
+  return pickWeighted(devices, device => device.weight, random);
+}
+
+function pickWeighted<T>(items: T[], weightOf: (item: T) => number, random: () => number): T {
+  const total = items.reduce((sum, item) => sum + weightOf(item), 0);
   let point = random() * total;
-  for (const device of devices) {
-    point -= device.weight;
-    if (point < 0) return device;
+  for (const item of items) {
+    point -= weightOf(item);
+    if (point < 0) return item;
   }
-  return devices[devices.length - 1];
+  return items[items.length - 1];
+}
+
+export interface IDeviceHardware {
+  // the configuration's name, eg "MacBook Air 13-inch (M2, 2022)"
+  configuration: string;
+  hardwareConcurrency: number;
+  memoryGb: number;
+  storageTib: number;
+  screenId: string;
+  screen: IDeviceScreen;
+}
+
+/**
+ * Picks one product the device comes in, and its cores, memory, disk and screen. Every value comes from
+ * that product's lists, weighted by how common the value is among Chrome users of the operating system.
+ */
+export function pickHardware(
+  device: IDevice,
+  operatingSystemVersion?: number,
+  random = Math.random,
+): IDeviceHardware {
+  const { screens, weights: weightsByOs } = getDeviceCatalog();
+  let configurations = device.configurations.filter(x => runsOsVersion(x, operatingSystemVersion));
+  if (!configurations.length) configurations = device.configurations;
+
+  const screenWeight = (id: string): number => screens[id]?.weight ?? 0;
+  // a product is as common as its screens
+  const configuration = pickWeighted(
+    configurations,
+    x => x.screens.reduce((sum, id) => sum + screenWeight(id), 0),
+    random,
+  );
+  const weights = weightsByOs[device.operatingSystem];
+  const screenId = pickWeighted(configuration.screens, screenWeight, random);
+  return {
+    configuration: configuration.name,
+    hardwareConcurrency: pickWeighted(
+      configuration.hardwareConcurrency,
+      x => weights.hardwareConcurrency[x] ?? 0.1,
+      random,
+    ),
+    memoryGb: pickWeighted(configuration.memoryGb, x => weights.memoryGb[x] ?? 0.1, random),
+    storageTib: pickWeighted(configuration.storageTib, () => 1, random),
+    screenId,
+    screen: screens[screenId],
+  };
+}
+
+/**
+ * Whether a device could have these cores and memory (the values a restored user profile holds).
+ */
+export function hasConfiguration(
+  device: IDevice,
+  hardwareConcurrency: number,
+  deviceMemory: number,
+  chromeMajor: number,
+): boolean {
+  return device.configurations.some(
+    (x: IDeviceConfiguration) =>
+      x.hardwareConcurrency.includes(hardwareConcurrency) &&
+      x.memoryGb.some(memory => reportedDeviceMemory(memory, chromeMajor) === deviceMemory),
+  );
+}
+
+/**
+ * The navigator.deviceMemory and Device-Memory value of a machine with this much memory.
+ *
+ * Desktop Chrome reported at most 8 through Chrome 146. Chrome 147 reports 2, 4, 8, 16 and 32 ("Update
+ * Device Memory API limits", https://groups.google.com/a/chromium.org/g/blink-dev/c/vXtAmrVZeDk). Chrome
+ * 158 measured: 16 on a 16 GB machine. The catalog only has sizes that are powers of 2.
+ */
+export function reportedDeviceMemory(memoryGb: number, chromeMajor: number): number {
+  const steps = !chromeMajor || chromeMajor >= 147 ? [2, 4, 8, 16, 32] : [0.25, 0.5, 1, 2, 4, 8];
+  let reported = steps[0];
+  for (const step of steps) if (memoryGb >= step) reported = step;
+  return reported;
+}
+
+/**
+ * performance.memory.jsHeapSizeLimit of Chrome on a machine with this much memory, as the fork's real
+ * Chrome profiles report it (Stag-Org/browser-profile-data, browser-dom-environment): 8 GB machines
+ * 2190000000 on Chrome 130 to 132, 2330000000 on 133 to 143 and 3760000000 on 158; 16 GB machines
+ * 3760000000 on 130 to 158. Chrome 144 to 157 weren't measured. 4 GB and less keep Hero's earlier values.
+ */
+export function jsHeapSizeLimit(memoryGb: number, chromeMajor: number): number {
+  const major = chromeMajor || Infinity;
+  if (memoryGb >= 16) return 3_760_000_000;
+  if (memoryGb >= 8) {
+    if (major <= 132) return 2_190_000_000;
+    if (major <= 143) return 2_330_000_000;
+    return 3_760_000_000;
+  }
+  if (memoryGb >= 4) return 2_172_649_472;
+  return 1_620_000_000;
 }
 
 export function getDevice(id: string): IDevice | undefined {

@@ -11,7 +11,6 @@ export default function modifyHeaders(
   userAgentData: IUserAgentData,
   resource: IHttpResourceLoadDetails,
 ): boolean {
-  const deviceProfile = emulationProfile.deviceProfile;
   const userAgentString = emulationProfile.userAgentOption.string;
   const _locale = emulationProfile.locale;
   const defaultOrder = getResourceHeaderDefaults(emulationProfile, data.headers, resource);
@@ -30,8 +29,10 @@ export default function modifyHeaders(
       } else {
         newHeaders[header] = value;
       }
-      // client hints must match navigator.userAgentData (eg, platform "Windows")
-      const clientHint = clientHintHeaderValue(lower, userAgentData);
+      // client hints must match navigator.userAgentData (eg, platform "Windows") and the device
+      const clientHint =
+        clientHintHeaderValue(lower, userAgentData) ??
+        deviceHintHeaderValue(lower, emulationProfile);
       if (clientHint !== undefined) newHeaders[header] = clientHint;
     }
     if (!hasKeepAlive && !resource.isServerHttp2) {
@@ -63,16 +64,9 @@ export default function modifyHeaders(
     if (lowerName === 'accept-language') {
       // value = `${locale};q=0.9`;
       // if header is an Sec- header, trust Chrome
-    } else if (lowerName === 'rtt') {
-      value = deviceProfile.rtt;
-    } else if (lowerName === 'sec-ch-viewport-width' || lowerName === 'viewport-width') {
-      value = emulationProfile.viewport.width;
-    } else if (lowerName === 'sec-ch-viewport-height' || lowerName === 'viewport-height') {
-      value = emulationProfile.viewport.height;
-    } else if (lowerName === 'sec-ch-dpr' || lowerName === 'dpr') {
-      value = emulationProfile.viewport.deviceScaleFactor;
-    } else if (lowerName === 'sec-ch-device-memory' || lowerName === 'device-memory') {
-      value = deviceProfile.deviceMemory;
+    } else if (deviceHintHeaderValue(lowerName, emulationProfile) !== undefined) {
+      // Chrome sends these only to a site that asked for them (Accept-CH)
+      if (value !== undefined) value = deviceHintHeaderValue(lowerName, emulationProfile);
     } else if (lowerName === 'sec-ch-ua' || lowerName === 'sec-ch-ua-platform') {
       // Chrome sends these on every request. They must match navigator.userAgentData (eg, "Windows").
       value = clientHintHeaderValue(lowerName, userAgentData) ?? pickRandom(defaults) ?? value;
@@ -111,7 +105,9 @@ export default function modifyHeaders(
 
     // insert at same index it would have been otherwise (unless past end). Client hints missing
     // from the collected order still need the session's values.
-    const clientHint = clientHintHeaderValue(lowerHeader, userAgentData);
+    const clientHint =
+      clientHintHeaderValue(lowerHeader, userAgentData) ??
+      deviceHintHeaderValue(lowerHeader, emulationProfile);
     headerList.splice(index, 0, [header, clientHint ?? value]);
   }
 
@@ -213,4 +209,30 @@ const lowerCaseMap = new Map<string, string>();
 function toLowerCase(header: string): string {
   if (!lowerCaseMap.has(header)) lowerCaseMap.set(header, header.toLowerCase());
   return lowerCaseMap.get(header);
+}
+
+/**
+ * The value of a device client hint header (memory, pixel ratio, viewport, round trip time) that
+ * JavaScript reports for the same device, or undefined for any other header.
+ */
+export function deviceHintHeaderValue(
+  lowerName: string,
+  emulationProfile: IEmulationProfile,
+): string | undefined {
+  const { deviceProfile, viewport } = emulationProfile;
+  let value: number;
+  if (lowerName === 'sec-ch-device-memory' || lowerName === 'device-memory') {
+    value = deviceProfile?.deviceMemory;
+  } else if (lowerName === 'sec-ch-dpr' || lowerName === 'dpr') {
+    value = viewport?.deviceScaleFactor;
+  } else if (lowerName === 'sec-ch-viewport-width' || lowerName === 'viewport-width') {
+    value = viewport?.width;
+  } else if (lowerName === 'sec-ch-viewport-height' || lowerName === 'viewport-height') {
+    value = viewport?.height;
+  } else if (lowerName === 'rtt') {
+    value = deviceProfile?.rtt;
+  } else {
+    return undefined;
+  }
+  return value === undefined || value === null ? undefined : String(value);
 }

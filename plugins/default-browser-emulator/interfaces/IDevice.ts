@@ -20,6 +20,46 @@ export interface IGpuCapture {
   webGl2?: Partial<IWebGlCapture>;
 }
 
+/**
+ * A screen at its usual scaling, in CSS pixels. The available area is the screen less the operating
+ * system's taskbar or menu bar, as the emulator data recorded it (window-framing.json).
+ */
+export interface IDeviceScreen {
+  width: number;
+  height: number;
+  devicePixelRatio: number;
+  colorDepth: number;
+  // the menu bar beside the camera notch of a MacBook display, taller than the usual one
+  menuBarHeight?: number;
+  // how common the screen is among Chrome users of its operating system
+  weight: number;
+  description: string;
+  source: string;
+}
+
+/**
+ * The products a GPU comes in (eg, "MacBook Air 13-inch (M2, 2022)"), with the values a buyer could get.
+ * Every combination of the lists exists.
+ */
+export interface IDeviceConfiguration {
+  name: string;
+  minOsVersion?: number;
+  maxOsVersion?: number;
+  hardwareConcurrency: number[];
+  // physical memory. navigator.deviceMemory is derived from it (see reportedDeviceMemory)
+  memoryGb: number[];
+  storageTib: number[];
+  // keys of IDeviceCatalog.screens
+  screens: string[];
+  sources: string[];
+}
+
+export interface IHardwareWeights {
+  // relative weight by value, eg { 8: 23.76, 12: 25.95 }
+  hardwareConcurrency: Record<string, number>;
+  memoryGb: Record<string, number>;
+}
+
 export interface IDevice {
   id: string;
   operatingSystem: 'mac-os' | 'windows';
@@ -39,10 +79,14 @@ export interface IDevice {
     // values of this GPU that differ from the capture
     parameters?: Record<string, IWebGlParameterValue>;
   };
+  configurations: IDeviceConfiguration[];
   sources: string[];
 }
 
 export interface IDeviceCatalog {
   captures: Record<string, IGpuCapture>;
+  // how common each core count and memory size is, by operating system
+  weights: { source: string } & Record<IDevice['operatingSystem'], IHardwareWeights>;
+  screens: Record<string, IDeviceScreen>;
   devices: IDevice[];
 }

@@ -3,72 +3,127 @@ import IDeviceProfile from '@stag-org/unblocked-specification/plugin/IDeviceProf
 import IUserAgentOption from '@stag-org/unblocked-specification/plugin/IUserAgentOption';
 import { IBoundLog } from '@stag-org/commons/interfaces/ILog';
 import { randomBytes } from 'crypto';
-import { applyDevice, getDevice, isLegacyDefaultGpu, pickDevice } from '../Devices';
+import {
+  applyDevice,
+  getDevice,
+  IDeviceHardware,
+  isLegacyDefaultGpu,
+  jsHeapSizeLimit,
+  pickDevice,
+  pickHardware,
+  reportedDeviceMemory,
+} from '../Devices';
+import { IDevice } from '../../interfaces/IDevice';
 
 export interface IDeviceSession {
   userAgentOption: IUserAgentOption;
   // the client hint architecture the session reports
   architecture?: string;
   logger?: IBoundLog;
+  random?: () => number;
 }
 
+/**
+ * Fills in the device a session reports: GPU, cores, memory, heap limit and disk all come from one
+ * product of the device catalog (devices/devices.json). Values the caller set, or a restored user profile
+ * holds, are kept.
+ *
+ * Returns the hardware picked for the session (with the screen its viewport should use), or undefined
+ * when no catalog device fits the session.
+ */
 export default function configureDeviceProfile(
   deviceProfile: IDeviceProfile,
   session?: IDeviceSession,
-): void {
-  deviceProfile.deviceMemory ??= pickRandom([2, 4, 8]);
+): IDeviceHardware | undefined {
   deviceProfile.rtt ??= pickRandom([25, 50, 100]);
-  deviceProfile.hardwareConcurrency ??= pickRandom([4, 8, 10, 12, 16, 24]);
   deviceProfile.videoDevice ??= {
     deviceId: randomBytes(32).toString('hex'),
     groupId: randomBytes(32).toString('hex'),
   };
 
-  // values observed in real chrome instances
-  deviceProfile.maxHeapSize = 4294705152;
-  if (deviceProfile.deviceMemory === 4) {
-    deviceProfile.maxHeapSize = 2172649472;
-  } else if (deviceProfile.deviceMemory === 2) {
-    deviceProfile.maxHeapSize = 1620000000;
+  const chromeMajor = Number(session?.userAgentOption?.browserVersion?.major) || undefined;
+  const isLegacy = !deviceProfile.deviceId && isLegacyDefaultGpu(deviceProfile.webGlParameters);
+  if (isLegacy) {
+    // A user profile saved before the device catalog: its GPU doesn't exist on most operating systems,
+    // and its cores and memory were drawn one by one. It gets a device once, and keeps it.
+    for (const key of [
+      'webGlParameters',
+      'hardwareConcurrency',
+      'deviceMemory',
+      'maxHeapSize',
+      'deviceStorageTib',
+    ] as const) {
+      delete deviceProfile[key];
+    }
   }
 
-  deviceProfile.deviceStorageTib ??= pickRandom([0.5, 1, 2, 4, 8, 16]);
+  const device = session ? chooseDevice(deviceProfile, session) : undefined;
+  if (!device) {
+    if (session) {
+      // the host's GPU shows through. Better than one that can't exist on this operating system.
+      session.logger?.warn('DeviceProfile.noDeviceForOperatingSystem', {
+        operatingSystem: session.userAgentOption?.operatingSystemCleanName,
+        architecture: session.architecture,
+      });
+    }
+    configureWithoutDevice(deviceProfile, chromeMajor);
+    return undefined;
+  }
 
-  if (session) configureGpu(deviceProfile, session);
+  // GPU values the caller set (or a restored user profile holds) are kept
+  if (!deviceProfile.webGlParameters) applyDevice(deviceProfile, device);
+  deviceProfile.deviceId ??= device.id;
+
+  const hardware = pickHardware(
+    device,
+    Number(session.userAgentOption?.operatingSystemVersion?.major),
+    session.random,
+  );
+  deviceProfile.hardwareConcurrency ??= hardware.hardwareConcurrency;
+  const memoryGb = deviceProfile.deviceMemory ?? hardware.memoryGb;
+  deviceProfile.deviceMemory ??= reportedDeviceMemory(hardware.memoryGb, chromeMajor);
+  deviceProfile.maxHeapSize ??= jsHeapSizeLimit(memoryGb, chromeMajor);
+  deviceProfile.deviceStorageTib ??= hardware.storageTib;
+
+  if (isLegacy) {
+    session.logger?.info('DeviceProfile.replacedLegacyDevice', { deviceId: device.id });
+  }
+  return hardware;
 }
 
-/**
- * Gives the session the GPU of a real device that fits its operating system and architecture. GPU
- * values the caller set (or a restored user profile holds) are kept.
- */
-function configureGpu(deviceProfile: IDeviceProfile, session: IDeviceSession): void {
-  const isLegacy = isLegacyDefaultGpu(deviceProfile.webGlParameters);
-  if (deviceProfile.webGlParameters && !isLegacy) return;
-
+function chooseDevice(deviceProfile: IDeviceProfile, session: IDeviceSession): IDevice | undefined {
   const { userAgentOption, architecture, logger } = session;
-  const chosen = deviceProfile.deviceId ? getDevice(deviceProfile.deviceId) : undefined;
-  if (deviceProfile.deviceId && !chosen) {
+  if (deviceProfile.deviceId) {
+    const chosen = getDevice(deviceProfile.deviceId);
+    if (chosen) return chosen;
     logger?.warn('DeviceProfile.unknownDeviceId', { deviceId: deviceProfile.deviceId });
+    delete deviceProfile.deviceId;
   }
-  const device =
-    chosen ??
-    pickDevice({
+  return pickDevice(
+    {
       operatingSystem: userAgentOption?.operatingSystemCleanName,
       operatingSystemVersion: Number(userAgentOption?.operatingSystemVersion?.major),
       architecture,
-    });
-  if (!device) {
-    // the host's GPU shows through. Better than one that can't exist on this operating system.
-    logger?.warn('DeviceProfile.noDeviceForOperatingSystem', {
-      operatingSystem: userAgentOption?.operatingSystemCleanName,
-      architecture,
-    });
-    if (isLegacy) delete deviceProfile.webGlParameters;
-    return;
-  }
-  applyDevice(deviceProfile, device);
-  if (isLegacy) {
-    // a user profile saved before the device catalog: it gets a real device once, and keeps it
-    logger?.info('DeviceProfile.replacedLegacyGpu', { deviceId: device.id });
-  }
+    },
+    session.random,
+  );
+}
+
+/**
+ * No catalog device fits (eg, a Linux user agent): pairs of cores and memory that real machines have.
+ */
+function configureWithoutDevice(deviceProfile: IDeviceProfile, chromeMajor: number): void {
+  const [cores, memoryGb] = pickRandom([
+    [4, 8],
+    [8, 8],
+    [8, 16],
+    [12, 16],
+    [16, 16],
+    [16, 32],
+  ]);
+  deviceProfile.hardwareConcurrency ??= cores;
+  const memory = deviceProfile.deviceMemory ?? memoryGb;
+  deviceProfile.deviceMemory ??= reportedDeviceMemory(memoryGb, chromeMajor);
+  deviceProfile.maxHeapSize ??= jsHeapSizeLimit(memory, chromeMajor);
+  deviceProfile.deviceStorageTib ??= pickRandom([0.5, 1]);
 }
