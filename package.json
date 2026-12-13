@@ -63,6 +63,7 @@
   "workspaces": {
     "packages": [
       "agent/*",
+      "bot-detection",
       "browser-emulator-builder",
       "browser-profiler/*",
       "client",

@@ -1,0 +1,13 @@
+{
+  "name": "@ulixee/hero-bot-detection",
+  "version": "2.0.0-alpha.35",
+  "description": "Runs Hero and a plain Chrome through open bot-detection pages served on loopback, and compares them",
+  "private": true,
+  "dependencies": {
+    "@stag-org/commons": "2.0.0-alpha.35",
+    "@stag-org/default-browser-emulator": "2.0.0-alpha.35",
+    "@stag-org/hero": "2.0.0-alpha.35",
+    "@stag-org/hero-core": "2.0.0-alpha.35",
+    "@ulixee/hero-testing": "2.0.0-alpha.35"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "knownFailures": [
+    { "check": "rebrowser/ipcFloodingProtection", "issue": 39 },
+    { "check": "creepjs/lie:DOMRectReadOnly.toJSON", "issue": 46 },
+    { "check": "creepjs/trash:WebGLRenderingContext.getParameter", "issue": 18 },
+    {
+      "check": "creepjs/trash:deviceMemory",
+      "issue": 23,
+      "mayPass": true,
+      "why": "Hero picks deviceMemory at random from 2, 4 and 8 GB; only 8 is above the 4 GB JavaScript heap limit CreepJS reads"
+    }
+  ]
+}
