@@ -63,11 +63,14 @@ jobs:
           LABELED_MACOS: ${{ github.event.action == 'labeled' }}
           DISPATCH_MACOS: ${{ github.event_name == 'workflow_dispatch' && inputs.macos }}
         run: |
+          # Linux jobs run on Blacksmith (Ubuntu 26.04), like this workflow's other jobs. Steps that only apply to
+          # Linux check runner.os, so this label is the only place to change.
+          linux=blacksmith-4vcpu-ubuntu-2604
           # '26.x' (not 26) keeps the extra Chrome versions as their own jobs: an include whose values all
           # match an existing job would be merged into it
-          linux_windows='{"os":["windows-latest","ubuntu-22.04"],"node-version":[26],"include":[
-            {"node-version":"26.x","os":"ubuntu-22.04","browser":"chrome-135-0"},
-            {"node-version":"26.x","os":"ubuntu-22.04","browser":"chrome-130-0"}]}'
+          linux_windows=$(jq -nc --arg linux "$linux" '{"os":["windows-latest",$linux],"node-version":[26],"include":[
+            {"node-version":"26.x","os":$linux,"browser":"chrome-135-0"},
+            {"node-version":"26.x","os":$linux,"browser":"chrome-130-0"}]}')
           if [ "$LABELED_MACOS" = "true" ]; then
             matrix='{"os":["macos-latest"],"node-version":[26]}'
           elif [ "$DISPATCH_MACOS" = "true" ]; then
@@ -107,7 +110,7 @@ jobs:
           cache: yarn
 
       - name: Install pcap
-        if: ${{ matrix.os == 'ubuntu-22.04' }}
+        if: ${{ runner.os == 'Linux' }}
         # the runner image's apt index goes stale (404 on superseded packages), so refresh it first
         run: sudo apt-get update && sudo apt-get install -y libpcap-dev
 
@@ -137,12 +140,22 @@ jobs:
         run: yarn add -W @ulixee/${{ matrix.browser }}
 
       - name: Linux - Apt Install Chrome(s)
-        if: ${{ matrix.os == 'ubuntu-22.04' }}
+        if: ${{ runner.os == 'Linux' }}
         working-directory: ./build
         run: sudo $(npx install-browser-deps)
 
+      - name: Linux - Allow Chrome's sandbox
+        if: ${{ runner.os == 'Linux' }}
+        # Since Ubuntu 23.10, AppArmor stops programs from using unprivileged user namespaces unless a profile allows
+        # them. No profile covers the Chrome builds Hero downloads, so Chrome's sandbox can't start ("No usable
+        # sandbox!") when tests run as the runner user. Ubuntu 22.04 had no such restriction. Lift it for this job.
+        run: |
+          if [ -f /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          fi
+
       - name: Run Lint
-        if: ${{ matrix.os == 'ubuntu-22.04' && matrix.node-version == 26 }}
+        if: ${{ runner.os == 'Linux' && matrix.node-version == 26 }}
         run: NODE_OPTIONS=--max-old-space-size=4096 yarn lint
 
       - name: Run tests
