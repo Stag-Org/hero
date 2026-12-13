@@ -8,6 +8,14 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 ### BREAKING CHANGES
 
 * **mitm:** website certificates are now verified by default, as in Chrome. A certificate that is untrusted, expired or issued for another host fails the request: `goto` rejects with a `CertificateError` (eg `net::ERR_CERT_AUTHORITY_INVALID`) and subresources fail to load in the page. To accept invalid certificates, set the new session option `allowInsecureCertificates: true`, or `ULX_MITM_ALLOW_INSECURE=true` for every session. Previously certificates were only verified when `ULX_MITM_ALLOW_INSECURE=false` was set. See [Website Certificates](docs/overview/configuration.md#website-certificates).
+* **core:** Core now loads only the plugins registered on it with `HeroCore.use()`. A client can no longer make Core load a plugin by module name or path; a client that requests an unregistered Core plugin fails with an error naming it. To restore the old behaviour where every client is trusted, set `HeroCore.allowDynamicPluginLoading = true`. See [Core Plugins](docs/plugins/core-plugins.md#dynamic-plugin-loading).
+* **core:** a session answers only the connection that created it. Sending commands to, resuming (`resumeSessionId`) or replaying (`replaySessionId`) a session from another connection needs its token: read `await hero.sessionToken` and pass it as `resumeSessionToken` or `replaySessionToken`. Operators whose clients all trust each other can set `HeroCore.allowSessionAccessFromAnyConnection = true`.
+* **core:** a `sessionDbDirectory` is resolved inside Core's data directory, and one outside it is refused unless `HeroCore.allowSessionDbDirectoryOutsideDataDir = true`. Client-provided session ids must be 6 to 64 characters of letters, digits, `-` and `_`.
+
+### Features
+
+* **core:** `CoreServer` serves a Core over WebSockets, requires a shared `authToken` from every client, refuses web page origins that are not allowed and limits message size. The client sends the token with `connectionToCore: { host, authToken }`. See [Running Core for More Than One Client](docs/advanced-concepts/multiple-clients.md).
+* **core:** the password in an `upstreamProxyUrl` is no longer stored in session databases or written to logs. A resumed session uses the `upstreamProxyUrl` passed again by the client.
 
 # [2.0.0-alpha.34](https://github.com/ulixee/hero/compare/v2.0.0-alpha.33...v2.0.0-alpha.34) (2025-09-08)
 
