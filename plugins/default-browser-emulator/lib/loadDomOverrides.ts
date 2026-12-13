@@ -61,6 +61,7 @@ export default function loadDomOverrides(
       headless: isHeadless,
       pdfViewerEnabled: data.windowNavigator.navigator.pdfViewerEnabled?._$value,
       userAgentData,
+      replaceUserAgentData: !canDevtoolsSetEveryClientHint(emulationProfile),
       rtt: emulationProfile.deviceProfile.rtt,
     },
     { registerWorkerOverride: true },
@@ -130,4 +131,14 @@ export default function loadDomOverrides(
   );
 
   return domOverrides;
+}
+
+/**
+ * Chrome before 139 can't take formFactors in Emulation.setUserAgentOverride, and reports an empty
+ * list instead of real Chrome's ["Desktop"]. Those versions get navigator.userAgentData from the
+ * injected script, from the same values.
+ */
+export function canDevtoolsSetEveryClientHint(emulationProfile: IEmulationProfile): boolean {
+  const major = Number.parseInt(emulationProfile.browserEngine?.fullVersion?.split('.')[0], 10);
+  return !Number.isFinite(major) || major >= 139;
 }

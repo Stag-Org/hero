@@ -25,6 +25,7 @@ import BrowserEngineOptions from '../lib/BrowserEngineOptions';
 import UserAgentOptions from '../lib/UserAgentOptions';
 import selectUserAgentOption from '../lib/helpers/selectUserAgentOption';
 import configureDeviceProfile from '../lib/helpers/configureDeviceProfile';
+import buildUserAgentData, { isPlaceholderBrand } from '../lib/helpers/buildUserAgentData';
 import {
   collectedHeaderSets,
   collectorPageScript,
@@ -179,11 +180,6 @@ function webGlReadings(identity: IIdentity): [string, IWebGlReading][] {
   return readings;
 }
 
-// Chrome's GREASE brand, eg "Not.A/Brand", "Not?A_Brand", "Not-A.Brand"
-function isPlaceholderBrand(brand: string): boolean {
-  return /^Not.?A.?Brand$/i.test(brand);
-}
-
 function parseBrandHeader(header: string): { brand: string; version: string }[] {
   if (!header) return undefined;
   return [...header.matchAll(/"([^"]*)";v="([^"]*)"/g)].map(([, brand, version]) => ({
@@ -242,13 +238,8 @@ describeOnLinux.each(operatingSystemIds)('a session emulating %s', osId => {
   });
 
   test('request headers carry the same values as JavaScript', () => {
-    // Bitness, form factors (#20) and memory (#23) are checked by their own tests below.
-    const exclude = new Set([
-      'sec-ch-ua-bitness',
-      'sec-ch-ua-form-factors',
-      'device-memory',
-      'sec-ch-device-memory',
-    ]);
+    // memory is checked by its own test below (#23)
+    const exclude = new Set(['device-memory', 'sec-ch-device-memory']);
     const { page, iframe, worker } = identity.collected;
     const checks: ICheck[] = [];
     for (const [setName, headers] of Object.entries(identity.headerSets)) {
@@ -277,6 +268,8 @@ describeOnLinux.each(operatingSystemIds)('a session emulating %s', osId => {
       for (const name of [
         'sec-ch-ua',
         'sec-ch-ua-arch',
+        'sec-ch-ua-bitness',
+        'sec-ch-ua-form-factors',
         'sec-ch-ua-full-version-list',
         'sec-ch-ua-mobile',
         'sec-ch-ua-model',
@@ -339,7 +332,7 @@ describeOnLinux.each(operatingSystemIds)('a session emulating %s', osId => {
     );
   });
 
-  test.failing('#20: getHighEntropyValues returns the keys of real Chrome, in its order', () => {
+  test('getHighEntropyValues returns the keys of real Chrome, in its order', () => {
     // Chrome always returns brands, mobile and platform, plus the requested hints, in alphabetical order
     // (a WebIDL dictionary).
     const expectedKeys = [...new Set([...highEntropyHints, 'brands', 'mobile', 'platform'])].sort();
@@ -357,7 +350,7 @@ describeOnLinux.each(operatingSystemIds)('a session emulating %s', osId => {
     assertChecks(identity, checks);
   });
 
-  test.failing('#20: client hints report the collected architecture and bitness', () => {
+  test('client hints report the collected architecture, bitness and Windows release', () => {
     const collected = identity.collectedHints?.jsHighEntropyHints ?? {};
     const checks: ICheck[] = [];
     for (const surface of surfacesOf(identity)) {
@@ -369,8 +362,22 @@ describeOnLinux.each(operatingSystemIds)('a session emulating %s', osId => {
           collected.architecture ?? 'x86',
         ),
         equalCheck(`${surface.surface}: bitness`, high.bitness, collected.bitness ?? '64'),
-        equalCheck(`${surface.surface}: formFactors`, high.formFactors, ['Desktop']),
+        equalCheck(
+          `${surface.surface}: formFactors`,
+          high.formFactors,
+          collected.formFactors ?? ['Desktop'],
+        ),
       );
+      // Windows: the release real Chrome reported (see buildUserAgentData)
+      if (osId.startsWith('windows') && collected.platformVersion) {
+        checks.push(
+          equalCheck(
+            `${surface.surface}: platformVersion`,
+            high.platformVersion,
+            collected.platformVersion,
+          ),
+        );
+      }
     }
     const expected = expectedHeaders(identity.collected.page);
     for (const setName of ['page fetch', 'iframe document']) {
@@ -387,7 +394,7 @@ describeOnLinux.each(operatingSystemIds)('a session emulating %s', osId => {
     assertChecks(identity, checks);
   });
 
-  test.failing('#20: every real brand in fullVersionList has the same full version', () => {
+  test('every real brand in fullVersionList has the same full version', () => {
     const checks: ICheck[] = [];
     const lists: [string, { brand: string; version: string }[]][] = surfacesOf(identity).map(x => [
       x.surface,
@@ -498,31 +505,29 @@ describeOnLinux.each(operatingSystemIds)('a session emulating %s', osId => {
 });
 
 describeOnLinux('the devices sessions can be given', () => {
-  test.failing(
-    '#20: every platformVersion a session can report is real for its operating system',
-    () => {
-      // https://learn.microsoft.com/en-us/microsoft-edge/web-platform/how-to-detect-win11
-      // Windows 10 releases report 1.0.0 to 10.0.0, Windows 11 13.0.0 and above.
-      const invalid: string[] = [];
-      for (const osId of operatingSystemIds) {
-        const seen = new Set<string>();
-        // the choice is random, so draw often enough to see every option
-        for (let i = 0; i < 200; i += 1) {
-          seen.add(
-            selectUserAgentOption(selectorFor(osId), userAgentOptions).uaClientHintsPlatformVersion,
-          );
-        }
-        for (const version of seen) {
-          const major = Number(version.split('.')[0]);
-          let ok = /^\d+\.\d+\.\d+$/.test(version);
-          if (osId === 'windows-10') ok &&= major >= 1 && major <= 10;
-          if (osId === 'windows-11') ok &&= major >= 13;
-          if (!ok) invalid.push(`${osId}: ${version}`);
-        }
+  test('every platformVersion a session can report is real for its operating system', () => {
+    // https://learn.microsoft.com/en-us/microsoft-edge/web-platform/how-to-detect-win11
+    // Windows 10 releases report 1.0.0 to 10.0.0, Windows 11 13.0.0 and above.
+    const invalid: string[] = [];
+    for (const osId of operatingSystemIds) {
+      const seen = new Set<string>();
+      // the user agent is chosen at random, so draw often enough to see every option
+      for (let i = 0; i < 200; i += 1) {
+        const userAgentOption = selectUserAgentOption(selectorFor(osId), userAgentOptions);
+        seen.add(
+          buildUserAgentData(userAgentOption, dataLoader.as(userAgentOption)).platformVersion,
+        );
       }
-      expect(invalid).toEqual([]);
-    },
-  );
+      for (const version of seen) {
+        const major = Number(version.split('.')[0]);
+        let ok = /^\d+\.\d+\.\d+$/.test(version);
+        if (osId === 'windows-10') ok &&= major >= 1 && major <= 10;
+        if (osId === 'windows-11') ok &&= major >= 13;
+        if (!ok) invalid.push(`${osId}: ${version}`);
+      }
+    }
+    expect(invalid).toEqual([]);
+  });
 
   test.failing('#23: cores and memory describe a machine that exists', () => {
     // Until the device catalog exists, flag pairs no real machine has: fewer than 1 GB for every 2 cores.

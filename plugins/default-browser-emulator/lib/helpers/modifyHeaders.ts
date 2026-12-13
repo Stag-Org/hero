@@ -30,15 +30,9 @@ export default function modifyHeaders(
       } else {
         newHeaders[header] = value;
       }
-      if (lower === 'sec-ch-ua-platform') {
-        // must align to user platform! (eg, "Windows")
-        newHeaders[header] = `"${userAgentData.platform}"`;
-      }
-      if (lower === 'sec-ch-ua') {
-        newHeaders[header] = `"${userAgentData.brands
-          .map(x => `"${x.brand}";v="${x.version}"`)
-          .join(',')}"`;
-      }
+      // client hints must match navigator.userAgentData (eg, platform "Windows")
+      const clientHint = clientHintHeaderValue(lower, userAgentData);
+      if (clientHint !== undefined) newHeaders[header] = clientHint;
     }
     if (!hasKeepAlive && !resource.isServerHttp2) {
       newHeaders.Connection = 'keep-alive';
@@ -79,10 +73,16 @@ export default function modifyHeaders(
       value = emulationProfile.viewport.deviceScaleFactor;
     } else if (lowerName === 'sec-ch-device-memory' || lowerName === 'device-memory') {
       value = deviceProfile.deviceMemory;
-    } else if (lowerName === 'sec-ch-ua-platform') {
-      value = `"${userAgentData.platform}"`;
-    } else if (lowerName === 'sec-ch-ua') {
-      value = pickRandom(defaults) ?? value;
+    } else if (lowerName === 'sec-ch-ua' || lowerName === 'sec-ch-ua-platform') {
+      // Chrome sends these on every request. They must match navigator.userAgentData (eg, "Windows").
+      value = clientHintHeaderValue(lowerName, userAgentData) ?? pickRandom(defaults) ?? value;
+    } else if (
+      value !== undefined &&
+      clientHintHeaderValue(lowerName, userAgentData) !== undefined
+    ) {
+      // a hint the site asked for: the same value as navigator.userAgentData (Chrome before 139
+      // sends an empty Sec-CH-UA-Form-Factors under emulation)
+      value = clientHintHeaderValue(lowerName, userAgentData);
     } else if (value && lowerName.startsWith('sec-')) {
       // keep given value
     } else if (value && lowerName === 'accept' && isXhr) {
@@ -92,7 +92,6 @@ export default function modifyHeaders(
     } else if (defaults && !defaults.includes(value as string)) {
       value = pickRandom(defaults);
     }
-    // TODO: sec-ch-ua-full-version-list
 
     if (value) {
       headerList.push([headerName, value]);
@@ -110,8 +109,10 @@ export default function modifyHeaders(
     // if past the end, reset the index to the last spot
     if (index >= headerList.length) index = headerList.length - 1;
 
-    // insert at same index it would have been otherwise (unless past end)
-    headerList.splice(index, 0, [header, value]);
+    // insert at same index it would have been otherwise (unless past end). Client hints missing
+    // from the collected order still need the session's values.
+    const clientHint = clientHintHeaderValue(lowerHeader, userAgentData);
+    headerList.splice(index, 0, [header, clientHint ?? value]);
   }
 
   const newHeaders: IHttpHeaders = {};
@@ -167,6 +168,44 @@ function getResourceHeaderDefaults(
   }
 
   return defaultOrders.length ? pickRandom(defaultOrders) : null;
+}
+
+/**
+ * The value of a Sec-CH-UA-* request header for the session's client hints, written the way Chrome writes
+ * it. Undefined for other headers. Chrome builds these headers from the same userAgentData (setUserAgent),
+ * so this only repairs a request that didn't get them from Chrome.
+ */
+export function clientHintHeaderValue(lowerName: string, userAgentData: IUserAgentData): string {
+  if (!userAgentData) return undefined;
+  const quote = (value: string): string => `"${value}"`;
+  const brandList = (brands: IUserAgentData['brands']): string =>
+    brands.map(x => `${quote(x.brand)};v=${quote(x.version)}`).join(', ');
+  switch (lowerName) {
+    case 'sec-ch-ua':
+      return brandList(userAgentData.brands);
+    case 'sec-ch-ua-full-version-list':
+      return brandList(userAgentData.fullVersionList);
+    case 'sec-ch-ua-full-version':
+      return quote(userAgentData.uaFullVersion);
+    case 'sec-ch-ua-platform':
+      return quote(userAgentData.platform);
+    case 'sec-ch-ua-platform-version':
+      return quote(userAgentData.platformVersion);
+    case 'sec-ch-ua-arch':
+      return quote(userAgentData.architecture);
+    case 'sec-ch-ua-bitness':
+      return quote(userAgentData.bitness);
+    case 'sec-ch-ua-model':
+      return quote(userAgentData.model);
+    case 'sec-ch-ua-mobile':
+      return userAgentData.mobile ? '?1' : '?0';
+    case 'sec-ch-ua-wow64':
+      return userAgentData.wow64 ? '?1' : '?0';
+    case 'sec-ch-ua-form-factors':
+      return userAgentData.formFactors.map(quote).join(', ');
+    default:
+      return undefined;
+  }
 }
 
 const lowerCaseMap = new Map<string, string>();

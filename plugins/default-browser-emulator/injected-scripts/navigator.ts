@@ -5,13 +5,29 @@ export type Args = {
   platform: string;
   headless: boolean;
   pdfViewerEnabled: boolean;
-  userAgentData: any;
+  userAgentData: IUserAgentData;
+  replaceUserAgentData: boolean;
   rtt: number;
+};
+
+// keep in sync with interfaces/IUserAgentData (injected scripts can't import it)
+type IUserAgentData = {
+  brands: { brand: string; version: string }[];
+  fullVersionList: { brand: string; version: string }[];
+  platform: string;
+  platformVersion: string;
+  uaFullVersion: string;
+  architecture: string;
+  bitness: string;
+  model: string;
+  mobile: boolean;
+  wow64: boolean;
+  formFactors: string[];
 };
 
 export function main({
   args,
-  utils: { replaceGetter, ObjectCached, replaceFunction, ReflectCached },
+  utils: { replaceGetter, replaceFunction, ObjectCached, ReflectCached },
 }: ScriptInput<Args>) {
   if (args.userAgentString) {
     replaceGetter(self.navigator, 'userAgent', () => args.userAgentString, {
@@ -29,43 +45,48 @@ export function main({
     replaceGetter((self.NetworkInformation as any).prototype as any, 'rtt', () => args.rtt);
   }
 
-  if (args.userAgentData && 'userAgentData' in self.navigator) {
-    const userAgentData = self.navigator.userAgentData as any;
-    function checkThisArg(thisArg, customMessage = '') {
-      if (ObjectCached.getPrototypeOf(thisArg) !== (self as any).NavigatorUAData.prototype) {
-        throw new TypeError(`${customMessage}Illegal invocation`);
-      }
-    }
+  // Chrome reports the session's client hints itself, in JavaScript and in headers alike, from the
+  // userAgentMetadata that setUserAgent passes over the DevTools protocol, so navigator.userAgentData
+  // is normally left alone: a replaced function is one more thing a site can detect. It is replaced
+  // only where Chrome can't report them: versions before 139 (no formFactors in the protocol), and
+  // scopes that ignore the override (service workers of older Chrome still report the host platform).
+  const navigatorUAData = (self.navigator as any).userAgentData;
+  if (
+    args.userAgentData &&
+    navigatorUAData &&
+    (args.replaceUserAgentData || navigatorUAData.platform !== args.userAgentData.platform)
+  ) {
+    const data = args.userAgentData;
+    const copy = (value: any): any =>
+      Array.isArray(value) ? value.map(x => (typeof x === 'object' ? { ...x } : x)) : value;
 
-    replaceGetter(userAgentData, 'brands', (_, thisArg) => {
-      checkThisArg(thisArg);
-      const clonedValues = args.userAgentData.brands.map(x => ({ ...x }));
-
-      return ObjectCached.seal(ObjectCached.freeze(clonedValues));
+    // Each replacement calls Chrome's own function first, so a wrong `this` or a bad argument fails
+    // with Chrome's own error.
+    replaceGetter(navigatorUAData, 'brands', (target, thisArg) => {
+      ReflectCached.apply(target, thisArg, []);
+      return ObjectCached.freeze(copy(data.brands));
     });
-    replaceGetter(userAgentData, 'platform', (_, thisArg) => {
-      checkThisArg(thisArg);
-      return args.userAgentData.platform;
+    replaceGetter(navigatorUAData, 'mobile', (target, thisArg) => {
+      ReflectCached.apply(target, thisArg, []);
+      return data.mobile;
     });
-    replaceFunction(userAgentData, 'getHighEntropyValues', async (target, thisArg, argArray) => {
-      // TODO: pull Error messages directly from dom extraction files
-      checkThisArg(thisArg, "Failed to execute 'getHighEntropyValues' on 'NavigatorUAData': ");
-      // check if these work
-      await ReflectCached.apply(target, thisArg, argArray);
-
-      const props: any = {
-        brands: ObjectCached.seal(ObjectCached.freeze(args.userAgentData.brands)),
-        mobile: false,
-      };
-      if (argArray.length && Array.isArray(argArray[0])) {
-        for (const key of argArray[0]) {
-          if (key in args.userAgentData) {
-            props[key] = args.userAgentData[key];
-          }
-        }
+    replaceGetter(navigatorUAData, 'platform', (target, thisArg) => {
+      ReflectCached.apply(target, thisArg, []);
+      return data.platform;
+    });
+    replaceFunction(navigatorUAData, 'toJSON', (target, thisArg, argArray) => {
+      ReflectCached.apply(target, thisArg, argArray);
+      return { brands: copy(data.brands), mobile: data.mobile, platform: data.platform };
+    });
+    // Chrome's answer decides which keys come back, and in which order (always brands, mobile and
+    // platform, plus the known hints asked for, sorted by name). Only the values are replaced.
+    replaceFunction(navigatorUAData, 'getHighEntropyValues', async (target, thisArg, argArray) => {
+      const values: Record<string, unknown> = await ReflectCached.apply(target, thisArg, argArray);
+      const result: Record<string, unknown> = {};
+      for (const key of ObjectCached.keys(values)) {
+        result[key] = key in data ? copy((data as any)[key]) : values[key];
       }
-
-      return Promise.resolve(props);
+      return result;
     });
   }
 

@@ -12,6 +12,7 @@ export default function uaPageScript(ctx: IRequestContext) {
     'model',
     'platformVersion',
     'fullVersionList',
+    'formFactors',
   ];
   try {
     const promise = navigator.userAgentData.getHighEntropyValues(keys).then(values => 

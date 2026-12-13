@@ -43,6 +43,7 @@ import configureDeviceProfile from './lib/helpers/configureDeviceProfile';
 import configureHttp2Session from './lib/helpers/configureHttp2Session';
 import lookupPublicIp from './lib/helpers/lookupPublicIp';
 import IUserAgentData from './interfaces/IUserAgentData';
+import buildUserAgentData from './lib/helpers/buildUserAgentData';
 import UserAgentOptions from './lib/UserAgentOptions';
 import BrowserEngineOptions from './lib/BrowserEngineOptions';
 import { getDefaultGeoIpResolver, IGeoIpResolver, isValidTimezoneId } from './lib/GeoIp';
@@ -341,31 +342,20 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
   }
 
   protected getUserAgentData(): IUserAgentData {
-    if (!this.data.windowNavigator.navigator.userAgentData) return null;
-    const { browserVersion, uaClientHintsPlatformVersion } = this.emulationProfile.userAgentOption;
-    const uaFullVersion = `${browserVersion.major}.0.${browserVersion.build}.${browserVersion.patch}`;
-
-    const brands = this.data.windowNavigator.navigator.userAgentData.brands;
-    const brandData = [brands['0'], brands['1'], brands['2']].map(x => ({
-      brand: x.brand._$value,
-      version: x.version._$value,
-    }));
-    const fullVersionList = brandData.map(x => ({
-      brand: x.brand,
-      version:
-        x.brand === 'Chromium' || x.brand === 'Chrome' ? uaFullVersion : `${x.version}.0.0.0`,
-    }));
-    return {
-      uaFullVersion,
-      brands: brandData,
-      fullVersionList,
-      platform: this.data.windowNavigator.navigator.userAgentData.platform._$value,
-      platformVersion: uaClientHintsPlatformVersion,
-      architecture: 'x86',
-      model: '',
-      mobile: false,
-      wow64: false,
-    };
+    const userAgentData = buildUserAgentData(this.emulationProfile.userAgentOption, this.data);
+    const userAgentOption = this.emulationProfile.userAgentOption;
+    if (
+      userAgentData &&
+      userAgentOption.uaClientHintsPlatformVersion !== userAgentData.platformVersion
+    ) {
+      // keep the option (saved with user profiles) in step with what the session reports. A copy, because
+      // parsed options are cached and shared.
+      this.emulationProfile.userAgentOption = {
+        ...userAgentOption,
+        uaClientHintsPlatformVersion: userAgentData.platformVersion,
+      };
+    }
+    return userAgentData;
   }
 
   private isTimezoneDefaulted(): boolean {

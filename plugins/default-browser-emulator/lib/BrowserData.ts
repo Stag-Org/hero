@@ -12,6 +12,7 @@ import IBrowserData, {
   IDataHeaders,
   IDataHttp2Settings,
   IDataSpeechVoices,
+  IDataUserAgentHints,
   IDataWindowChrome,
   IDataWindowFraming,
   IDataWindowNavigator,
@@ -65,8 +66,10 @@ export default class BrowserData implements IBrowserData {
     return loadData(`${this.osDataDir}/codecs.json`);
   }
 
-  public get userAgentHints(): IDataCodecs {
-    return loadData(`${this.osDataDir}/user-agent-hints.json`);
+  public get userAgentHints(): IDataUserAgentHints {
+    const path = `${this.osDataDir}/user-agent-hints.json`;
+    if (!Fs.existsSync(path)) return undefined;
+    return loadData(path);
   }
 
   public get speech(): IDataSpeechVoices {
