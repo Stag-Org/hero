@@ -25,7 +25,7 @@ export default class DnsOverTlsSocket {
 
   private pending = new Map<
     number,
-    { host: string; resolvable: IResolvablePromise<IDnsResponse> }
+    { host: string; resolvable: IResolvablePromise<IDnsResponse>; isResent: boolean }
   >();
 
   private buffer: Buffer = null;
@@ -78,41 +78,60 @@ export default class DnsOverTlsSocket {
     this.events.on(this.mitmSocket.socket, 'data', this.onData.bind(this));
 
     const onCloseRegistration = this.events.on(this.mitmSocket, 'close', () => {
+      // The connection broke while queries were in flight. They would wait for their timeout, so
+      // send them again: a reset closes the socket without an 'eof', and an orderly end can close
+      // it before its 'eof' arrives.
+      if (!this.isClosing && this.pending.size) {
+        void this.reconnect();
+        return;
+      }
       this.isClosing = true;
       if (this.onClose) this.onClose();
     });
-    this.events.on(this.mitmSocket, 'eof', async () => {
+    this.events.on(this.mitmSocket, 'eof', () => {
       this.events.off(onCloseRegistration);
-      if (this.isClosing) return;
-      this.mitmSocket.close();
-      try {
-        this.isConnected = this.connect();
-        await this.isConnected;
-        if (this.isClosing) return;
-        // re-run pending queries. Take them out of the map first: getDnsResponse adds a new entry
-        // per query, and a Map iterator visits entries added during iteration, so re-querying
-        // while iterating this.pending never ends (it blocks the event loop until the heap is full).
-        const unanswered = [...this.pending.values()];
-        this.pending.clear();
-        for (const entry of unanswered) {
-          entry.resolvable.resolve(this.getDnsResponse(entry.host));
-        }
-      } catch (error) {
-        this.logger.info('Error re-connecting to dns', {
-          error,
-        });
-      }
+      void this.reconnect();
     });
   }
 
-  private getDnsResponse(host: string): Promise<IDnsResponse> {
+  private async reconnect(): Promise<void> {
+    if (this.isClosing) return;
+    this.mitmSocket.close();
+    try {
+      this.isConnected = this.connect();
+      await this.isConnected;
+    } catch (error) {
+      this.logger.info('Error re-connecting to dns', {
+        error,
+      });
+      this.disconnect();
+      return;
+    }
+    if (this.isClosing) return;
+    // re-run pending queries. Take them out of the map first: getDnsResponse adds a new entry
+    // per query, and a Map iterator visits entries added during iteration, so re-querying
+    // while iterating this.pending never ends (it blocks the event loop until the heap is full).
+    const unanswered = [...this.pending.values()];
+    this.pending.clear();
+    for (const entry of unanswered) {
+      // send each query again only once, so a resolver that drops it every time can't keep us
+      // reconnecting until the query times out
+      if (entry.isResent) {
+        entry.resolvable.reject(new CanceledPromiseError('Dns connection closed twice'), true);
+      } else {
+        entry.resolvable.resolve(this.getDnsResponse(entry.host, true));
+      }
+    }
+  }
+
+  private getDnsResponse(host: string, isResent = false): Promise<IDnsResponse> {
     const id = this.query({
       name: host,
       class: 'IN',
       type: 'A',
     });
     const resolvable = createPromise<IDnsResponse>(5e3);
-    const entry = { host, resolvable };
+    const entry = { host, resolvable, isResent };
     this.pending.set(id, entry);
     // forget queries that time out, so a later reconnect doesn't re-send them
     resolvable.promise.catch(() => {
