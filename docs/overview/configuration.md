@@ -159,6 +159,10 @@ Point Core at a local IP database and a session that was not given a `timezoneId
 - A session never fails because of this lookup. If the database is missing, the IP address is not in it, or the lookup takes more than 5 seconds, the session uses the host's timezone and logs a warning.
 - With a rotating proxy, the lookup can leave through a different exit IP than later requests. Use a sticky proxy session if the two must match.
 
+Add a network database to let the [proxy exit check](../PROXY.md#the-exit-check) recognize hosting networks:
+
+`Environmental variable`: `ULX_GEOIP_ASN_DB=/your-absolute-path/GeoLite2-ASN.mmdb`
+
 To use another source, assign your own resolver before creating sessions. Set it to `null` to always use the host's timezone.
 
 ```js
