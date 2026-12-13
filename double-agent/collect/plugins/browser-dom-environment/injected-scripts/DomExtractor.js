@@ -52,6 +52,12 @@ function DomExtractor(selfName, pageMeta = {}) {
     'webkitRequestFullScreen',
     'webkitRequestFullscreen',
     'getDisplayMedia',
+    // EventTarget.when() (Observable API, Chrome 158+): calling it with no event name says nothing useful
+    'when',
+    // Element.streamHTML() / streamHTMLUnsafe() (HTML streaming API, Chrome 158+) with no argument empty the element:
+    // on <html> they remove <head> and <body>, so the page's body.ready marker never appears and the session hangs
+    'streamHTML',
+    'streamHTMLUnsafe',
   ].map(x => x.replace(/self\./g, `${selfName}.`));
   const doNotAccess = [
     'document.body',
@@ -458,7 +464,11 @@ function DomExtractor(selfName, pageMeta = {}) {
       return 'SKIPPED VALUE';
     }
     try {
-      if (value && typeof value === 'symbol') {
+      if (typeof value === 'bigint') {
+        // BigInt values (e.g. a changeId property on the https page in Chrome 159) make JSON.stringify throw in
+        // runAndSave, so the page never saves; record them as strings
+        value = `${value}n`;
+      } else if (value && typeof value === 'symbol') {
         value = `${String(value)}`;
       } else if (value && (value instanceof Promise || typeof value.then === 'function')) {
         value = 'Promise';
@@ -545,6 +555,8 @@ function DomExtractor(selfName, pageMeta = {}) {
       console.log(promiseRejectionEvent);
     });
     const props = await extractPropsFromObject(self, selfName);
+    // extraction finished: stop the stall timer so it can't report a false stall
+    if (stallTimer) clearTimeout(stallTimer);
     await fetch(saveToUrl, {
       method: 'POST',
       body: JSON.stringify({
