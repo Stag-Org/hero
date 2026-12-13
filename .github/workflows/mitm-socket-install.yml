@@ -41,13 +41,16 @@ jobs:
           registry-url: https://npm.pkg.github.com
           scope: '@stag-org'
 
-      - name: Remove Go from PATH
+      - name: Delete Go
         shell: pwsh
+        # Runner images ship Go (Linux links it into /usr/bin), so delete the go binaries themselves rather than
+        # dropping whole PATH folders.
         run: |
-          $sep = [IO.Path]::PathSeparator
-          $exe = if ($IsWindows) { 'go.exe' } else { 'go' }
-          $kept = $env:PATH -split [regex]::Escape($sep) | Where-Object { $_ -and -not (Test-Path (Join-Path $_ $exe)) }
-          "PATH=$($kept -join $sep)" >> $env:GITHUB_ENV
+          while ($go = Get-Command go -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1) {
+            "Deleting $($go.Source)"
+            if ($IsWindows) { Remove-Item -Force $go.Source } else { sudo rm -f $go.Source }
+            if ($LASTEXITCODE -or (Test-Path $go.Source)) { throw "could not delete $($go.Source)" }
+          }
 
       - name: Check that Go is gone
         shell: pwsh
@@ -60,7 +63,8 @@ jobs:
         shell: bash
         working-directory: ${{ runner.temp }}
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.PAT }}
+          # packages: read above; the @stag-org packages are linked to this repository
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ inputs.version || 'latest' }}
         run: |
           mkdir smoke && cd smoke
