@@ -1,0 +1,25 @@
+{
+  "name": "@double-agent/tls-server",
+  "version": "2.0.0-alpha.35",
+  "description": "TLS server for capturing clienthello",
+  "homepage": "https://ulixee.org",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Stag-Org/hero.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Stag-Org/hero/issues"
+  },
+  "license": "MIT",
+  "author": "Data Liberation Foundation",
+  "engines": {
+    "node": ">=20"
+  },
+  "main": "index.js",
+  "types": "index.d.ts",
+  "dependencies": {
+    "@double-agent/config": "2.0.0-alpha.35",
+    "@stag-org/commons": "2.0.0-alpha.35"
+  },
+  "private": true
+}
