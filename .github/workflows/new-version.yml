@@ -7,7 +7,7 @@ on:
 
 jobs:
   socket:
-    runs-on: blacksmith-4vcpu-ubuntu-2604
+    runs-on: ubuntu-latest
     # GoReleaser creates the release and uploads the connect binaries + connect.checksum that install.js downloads
     permissions:
       contents: write
