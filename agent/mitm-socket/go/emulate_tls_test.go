@@ -46,6 +46,7 @@ func TestClientHelloIdFor(t *testing.T) {
 		"chrome-143": tls.HelloChrome_133,
 		"chrome-144": tls.HelloChrome_155,
 		"chrome-155": tls.HelloChrome_155,
+		"chrome-158": tls.HelloChrome_155,
 		"chrome-159": tls.HelloChrome_155,
 		"chrome-200": tls.HelloChrome_155,
 	}
@@ -69,7 +70,7 @@ func TestChrome143HelloMatchesCapturedChrome143(t *testing.T) {
 	}
 }
 
-// Until #5 collects a Chrome 159 hello, compare with uTLS's real Chrome 155 capture (testdata/README.md).
+// Compares with uTLS's real Chrome 155 capture (testdata/README.md).
 func TestChrome159HelloMatchesRealChrome155Capture(t *testing.T) {
 	raw, err := os.ReadFile("testdata/chrome155_clienthello.hex")
 	if err != nil {
@@ -91,26 +92,35 @@ func TestChrome159HelloMatchesRealChrome155Capture(t *testing.T) {
 	}
 }
 
-// Compares with the real Chrome 159 hello that #5 profiles. Point HERO_CHROME159_CLIENTHELLO at
-// as-chrome-159-0/<os>/clienthello.json, or copy it to testdata/chrome-159-windows-11-clienthello.json.
-func TestChrome159HelloMatchesProfiledChrome159(t *testing.T) {
-	path := os.Getenv("HERO_CHROME159_CLIENTHELLO")
-	if path == "" {
-		path = "testdata/chrome-159-windows-11-clienthello.json"
+// Compares with real Chrome 158 hellos that DoubleAgent profiled on BrowserStack (as-chrome-158-0/<os>/clienthello.json).
+// To check another capture, set HERO_CLIENTHELLO_JSON to its clienthello.json and HERO_CLIENTHELLO_ID to its
+// clientHelloId (default chrome-158).
+func TestChromeHelloMatchesProfiledHellos(t *testing.T) {
+	cases := map[string]string{
+		"testdata/chrome-158-mac-os-15-clienthello.json":  "chrome-158",
+		"testdata/chrome-158-windows-11-clienthello.json": "chrome-158",
 	}
-	if _, err := os.Stat(path); err != nil {
-		t.Skipf("no Chrome 159 clienthello.json at %s yet (collected by Stag-Org/hero#5)", path)
+	if path := os.Getenv("HERO_CLIENTHELLO_JSON"); path != "" {
+		id := os.Getenv("HERO_CLIENTHELLO_ID")
+		if id == "" {
+			id = "chrome-158"
+		}
+		cases = map[string]string{path: id}
 	}
-	want := summaryFromProfileJson(t, path)
-	got := summaryFromRaw(t, captureHeroHello(t, "chrome-159", false))
-	compareSummaries(t, want, got, true)
-	if ja4(want) != ja4(got) {
-		t.Errorf("JA4 mismatch: profile %s, hero %s", ja4(want), ja4(got))
+	for path, id := range cases {
+		t.Run(path, func(t *testing.T) {
+			want := summaryFromProfileJson(t, path)
+			got := summaryFromRaw(t, captureHeroHello(t, id, false))
+			compareSummaries(t, want, got, true)
+			if ja4(want) != ja4(got) {
+				t.Errorf("JA4 mismatch: profile %s, hero %s", ja4(want), ja4(got))
+			}
+		})
 	}
 }
 
 func TestWebsocketHelloDropsOnlyAlpn(t *testing.T) {
-	for _, id := range []string{"chrome-143", "chrome-159"} {
+	for _, id := range []string{"chrome-143", "chrome-158"} {
 		normal := summaryFromRaw(t, captureHeroHello(t, id, false))
 		ws := summaryFromRaw(t, captureHeroHello(t, id, true))
 		if _, ok := ws.extBodies[extALPN]; ok {
@@ -183,7 +193,15 @@ func compareSummaries(t *testing.T, want, got helloSummary, compareTrustAnchors 
 			t.Errorf("%s differ:\n  real Chrome: %v\n  Hero:        %v", name, w, g)
 		}
 	}
-	check("cipher suites", want.Ciphers, got.Ciphers)
+	if prefersChaCha20(want.Ciphers) && !prefersChaCha20(got.Ciphers) {
+		// BoringSSL puts ChaCha20 first on CPUs without AES acceleration. Some BrowserStack Windows VMs capture
+		// that order (e.g. Chrome 140 and 158 on Windows 11, but not 141-143); real desktops have AES-NI and send
+		// AES first, which is what Hero sends. Compare the suites without their order.
+		t.Logf("real Chrome put ChaCha20 first (no AES hardware on the capture machine); comparing cipher sets")
+		check("cipher suites", sortedCopy(want.Ciphers), sortedCopy(got.Ciphers))
+	} else {
+		check("cipher suites", want.Ciphers, got.Ciphers)
+	}
 	check("extensions", want.Extensions, got.Extensions)
 	check("supported groups", want.Groups, got.Groups)
 	check("key share groups", want.KeyShares, got.KeyShares)
@@ -197,6 +215,16 @@ func compareSummaries(t *testing.T, want, got helloSummary, compareTrustAnchors 
 			t.Errorf("trust_anchors bodies differ (Chrome's root store changed?):\n  real Chrome: %x\n  Hero:        %x", w, g)
 		}
 	}
+}
+
+func prefersChaCha20(ciphers []uint16) bool {
+	return len(ciphers) > 0 && ciphers[0] == tls.TLS_CHACHA20_POLY1305_SHA256
+}
+
+func sortedCopy(values []uint16) []uint16 {
+	out := append([]uint16(nil), values...)
+	sort.Slice(out, func(i, j int) bool { return out[i] < out[j] })
+	return out
 }
 
 func ja4(s helloSummary) string {

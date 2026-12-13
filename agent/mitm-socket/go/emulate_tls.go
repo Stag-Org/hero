@@ -63,7 +63,7 @@ func EmulateTls(dialConn net.Conn, addr string, sessionArgs SessionArgs, connect
 	return tlsConn, nil
 }
 
-// ClientHelloSpecFor returns the uTLS ClientHello spec Hero sends for a clientHelloId such as "chrome-159".
+// ClientHelloSpecFor returns the uTLS ClientHello spec Hero sends for a clientHelloId such as "chrome-158".
 // For websockets the ALPN extension is removed, as Chrome does for a websocket over HTTP/1.1.
 func ClientHelloSpecFor(clientHelloId string, isWebsocket bool) (tls.ClientHelloSpec, error) {
 	var spec tls.ClientHelloSpec
@@ -122,9 +122,10 @@ func clientHelloIdFor(clientHelloId string) tls.ClientHelloID {
 		return tls.HelloChrome_133
 	// HelloChrome_155 adds the trust_anchors extension (0xca34), GREASE + ML-DSA signature schemes and the new
 	// ALPS codepoint, checked by uTLS against a real Chrome 155.0.8059.40 capture. Sources disagree on which
-	// release first shipped trust_anchors (146, 150 or 152), and Hero only has emulation data for Chrome 143 and
-	// 159, so any boundary from 144 to 159 behaves the same here. Check new Chrome majors against their captured
-	// clienthello.json (see emulate_tls_test.go): the trust anchor list follows Chrome's root store.
+	// release first shipped trust_anchors (146, 150 or 152). Hero has emulation data for Chrome 143 and 158, and
+	// real Chrome 158 hellos match this preset on all 7 profiled OSes, so any boundary from 144 to 158 behaves
+	// the same. Check new Chrome majors against their captured clienthello.json (see emulate_tls_test.go): the
+	// trust anchor list follows Chrome's root store.
 	default:
 		return tls.HelloChrome_155
 	}
