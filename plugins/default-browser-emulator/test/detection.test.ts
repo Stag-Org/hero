@@ -340,7 +340,8 @@ testIfNotOnGithubMac(
   
   return { vendor, src: iframe.contentWindow.document.body.outerHTML };
  })()`);
-    expect(result.vendor).toBe('Intel Inc.');
+    expect(result.vendor).toBe(agent.emulationProfile.deviceProfile.webGlParameters[37445]);
+    expect(result.vendor).toMatch(/^Google Inc\. \(/);
     expect(result.src).toBe('<body></body>');
   },
 );
@@ -1092,7 +1093,7 @@ describe('Proxy detections', () => {
   return { path, result };
  })()`);
     expect(result.path).not.toContain(injectedSourceUrl);
-    expect(result.result).toBe('Intel Inc.');
+    expect(result.result).toBe(agent.emulationProfile.deviceProfile.webGlParameters[37445]);
   });
 
   test('should not have too much recursion in prototype', async () => {

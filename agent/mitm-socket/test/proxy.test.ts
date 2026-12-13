@@ -257,6 +257,50 @@ test('should handle websockets over proxies', async () => {
   expect(connect).toHaveBeenCalledTimes(1);
 });
 
+test('should give proxy failures a stable code', async () => {
+  // a proxy that wants credentials we don't send
+  const proxy = await startProxy();
+  (proxy as any).authenticate = () => false;
+  const proxyPort = (proxy.address() as AddressInfo).port;
+  const rejected = new MitmSocket(`${sessionId}`, TestLogger.forTest(module), {
+    host: 'localhost',
+    port: '443',
+    servername: 'localhost',
+    proxyUrl: `http://localhost:${proxyPort}`,
+    isSsl: true,
+  });
+  Helpers.onClose(async () => rejected.close());
+  await expect(rejected.connect(mitmSocketSession)).rejects.toMatchObject({
+    name: 'HttpProxyConnectError',
+    code: 'ERR_UPSTREAM_PROXY_CONNECT',
+    proxyStatusCode: 407,
+  });
+
+  // nothing listening
+  const closedPort = await getClosedPort();
+  for (const scheme of ['http', 'socks5']) {
+    const unreachable = new MitmSocket(`${sessionId}`, TestLogger.forTest(module), {
+      host: 'localhost',
+      port: '443',
+      servername: 'localhost',
+      proxyUrl: `${scheme}://localhost:${closedPort}`,
+      isSsl: true,
+    });
+    Helpers.onClose(async () => unreachable.close());
+    const error = await unreachable.connect(mitmSocketSession).catch(x => x);
+    expect(error).toMatchObject({ code: 'ERR_UPSTREAM_PROXY_CONNECT' });
+    expect(error.proxyStatusCode).toBeUndefined();
+  }
+});
+
+async function getClosedPort(): Promise<number> {
+  const server = http.createServer();
+  await new Promise<void>(resolve => server.listen(0, resolve));
+  const port = (server.address() as AddressInfo).port;
+  await new Promise(resolve => server.close(resolve));
+  return port;
+}
+
 async function startProxy() {
   const proxyPromise = createPromise();
   const proxy = createProxy(http.createServer());

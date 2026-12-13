@@ -1,3 +1,7 @@
+import {
+  isUpstreamProxyConnectError,
+  IUpstreamProxyConnectError,
+} from '@stag-org/unblocked-specification/agent/net/UpstreamProxyErrors';
 import RequestSession, {
   IRequestSessionHttpErrorEvent,
   IRequestSessionRequestEvent,
@@ -45,6 +49,7 @@ export default class Resources
   >();
 
   private readonly mitmRequestsPendingBrowserRequest: IMitmRequestPendingBrowserRequest[] = [];
+  private lastUpstreamProxyError: { error: IUpstreamProxyConnectError; timestamp: number };
   private events = new EventSubscriber();
 
   constructor(private browserContext: BrowserContext) {
@@ -100,6 +105,15 @@ export default class Resources
     this.browserRequestIdToResources.clear();
     this.events.close();
     this.browserContext = null;
+  }
+
+  /**
+   * The last error caused by the session's upstream proxy (unreachable, refused or rejected the
+   * request) at or after the given time, if any.
+   */
+  public getUpstreamProxyErrorSince(timestamp: number): IUpstreamProxyConnectError | undefined {
+    const last = this.lastUpstreamProxyError;
+    if (last && last.timestamp >= timestamp) return last.error;
   }
 
   public cancelPending(): void {
@@ -334,6 +348,9 @@ export default class Resources
   }
 
   protected onMitmError(event: IRequestSessionHttpErrorEvent): void {
+    if (isUpstreamProxyConnectError(event.error)) {
+      this.lastUpstreamProxyError = { error: event.error, timestamp: Date.now() };
+    }
     if (!this.isCollecting) return;
     const { browserRequestId, request, resourceType, response } = event.request;
     let tabId = this.getBrowserRequestTabId(browserRequestId);

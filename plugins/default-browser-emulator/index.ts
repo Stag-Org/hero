@@ -18,6 +18,12 @@ import IBrowserUserConfig from '@stag-org/unblocked-specification/agent/browser/
 import IBrowser from '@stag-org/unblocked-specification/agent/browser/IBrowser';
 import Log from '@stag-org/commons/lib/Logger';
 import { IFrame } from '@stag-org/unblocked-specification/agent/browser/IFrame';
+import {
+  isUpstreamProxyConnectError,
+  IUpstreamProxyExitError,
+  IUpstreamProxyExitFailureReason,
+  UpstreamProxyErrorCode,
+} from '@stag-org/unblocked-specification/agent/net/UpstreamProxyErrors';
 import Viewports from './lib/Viewports';
 import BrowserEngine from './lib/BrowserEngine';
 import setWorkerDomOverrides from './lib/setWorkerDomOverrides';
@@ -46,7 +52,12 @@ import IUserAgentData from './interfaces/IUserAgentData';
 import buildUserAgentData from './lib/helpers/buildUserAgentData';
 import UserAgentOptions from './lib/UserAgentOptions';
 import BrowserEngineOptions from './lib/BrowserEngineOptions';
-import { getDefaultGeoIpResolver, IGeoIpResolver, isValidTimezoneId } from './lib/GeoIp';
+import {
+  getDefaultGeoIpResolver,
+  IGeoIpLocation,
+  IGeoIpResolver,
+  isValidTimezoneId,
+} from './lib/GeoIp';
 
 import { name } from './package.json';
 import IBrowserEmulatorConfig, { InjectedScript } from './interfaces/IBrowserEmulatorConfig';
@@ -93,16 +104,19 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
    * IP, or the host's public IP when there is no proxy. A session that was not given a `timezoneId`
    * gets the timezone of that location instead of the host's timezone.
    *
-   * Left undefined, it becomes a local MaxMind-format city database (eg, GeoLite2 City) at the path
-   * in the ULX_GEOIP_DB environment variable when the first session needs it, or null when that
-   * variable is not set. Assign your own resolver to use another source, or null to always use the
-   * host's timezone.
+   * Left undefined, it becomes local MaxMind-format databases at the paths in the ULX_GEOIP_DB (city,
+   * eg GeoLite2 City) and ULX_GEOIP_ASN_DB (networks, eg GeoLite2 ASN) environment variables when the
+   * first session needs it, or null when neither is set. Assign your own resolver to use another
+   * source, or null to always use the host's timezone.
+   *
+   * The same resolver checks a proxy's exit for `upstreamProxyExitCheck`.
    */
   public static geoIpResolver: IGeoIpResolver | null | undefined;
   // How long a session waits for its public IP and location before it uses the host's timezone.
   public static geoIpLookupTimeoutMs = 5e3;
   public readonly logger: IBoundLog;
   public readonly emulationProfile: IEmulationProfile<T>;
+  #sessionPublicIp: Promise<string>;
   public readonly config: IBrowserEmulatorConfig;
 
   public get userAgentString(): string {
@@ -143,7 +157,11 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
     this.userAgentData = this.getUserAgentData();
     // set default device profile options
     emulationProfile.deviceProfile ??= {};
-    configureDeviceProfile(this.deviceProfile);
+    configureDeviceProfile(this.deviceProfile, {
+      userAgentOption: emulationProfile.userAgentOption,
+      architecture: this.userAgentData?.architecture,
+      logger: this.logger,
+    });
   }
 
   configure(emulationProfile: IEmulationProfile<T>): void {
@@ -220,6 +238,7 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
       });
     }
 
+    await this.checkUpstreamProxyExit(agent);
     await this.setTimezoneFromPublicIp(agent);
   }
 
@@ -290,6 +309,87 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
       setUserAgent(this.emulationProfile, devtools, this.userAgentData),
       setWorkerDomOverrides(this.domOverridesBuilder, this.data, worker),
     ]);
+  }
+
+  /**
+   * Fails the session before its first page when the upstream proxy exits somewhere other than the
+   * caller expects (`upstreamProxyExitCheck`). The error is coded ERR_UPSTREAM_PROXY_EXIT, or
+   * ERR_UPSTREAM_PROXY_CONNECT when the proxy itself could not be used.
+   */
+  protected async checkUpstreamProxyExit(agent: IHttpSocketAgent): Promise<void> {
+    const profile = this.emulationProfile;
+    const check = profile.upstreamProxyExitCheck;
+    if (!profile.upstreamProxyUrl || !(check?.countryCode || check?.rejectHostingNetwork)) return;
+
+    if (DefaultBrowserEmulator.geoIpResolver === undefined) {
+      DefaultBrowserEmulator.geoIpResolver = getDefaultGeoIpResolver();
+    }
+    const resolver = DefaultBrowserEmulator.geoIpResolver;
+    if (!resolver) {
+      throw new Error(
+        'upstreamProxyExitCheck needs an IP database: set ULX_GEOIP_DB (countries) and ULX_GEOIP_ASN_DB (networks), or assign DefaultBrowserEmulator.geoIpResolver.',
+      );
+    }
+
+    let exitIp: string;
+    let location: IGeoIpLocation;
+    try {
+      await withTimeout(
+        (async () => {
+          exitIp = await this.lookupSessionPublicIp(agent);
+          location = await resolver.lookup(exitIp);
+        })(),
+        DefaultBrowserEmulator.geoIpLookupTimeoutMs,
+      );
+    } catch (error) {
+      if (isUpstreamProxyConnectError(error)) throw error;
+      throw new UpstreamProxyExitError(
+        'lookup-failed',
+        `The proxy's exit IP could not be looked up (${error.message})`,
+        exitIp,
+      );
+    }
+
+    const exitDetails = {
+      exitIp,
+      exitCountryCode: location?.countryCode,
+      exitAsn: location?.asn,
+      exitAsOrganization: location?.asOrganization,
+    };
+    if (check.countryCode) {
+      if (!location?.countryCode) {
+        throw new UpstreamProxyExitError(
+          'lookup-failed',
+          `No country is known for the proxy's exit IP (${exitIp})`,
+          exitIp,
+          exitDetails,
+        );
+      }
+      if (location.countryCode.toUpperCase() !== check.countryCode.toUpperCase()) {
+        throw new UpstreamProxyExitError(
+          'country-mismatch',
+          `The proxy exits in ${location.countryCode}, not ${check.countryCode.toUpperCase()} (exit IP ${exitIp})`,
+          exitIp,
+          exitDetails,
+        );
+      }
+    }
+    if (check.rejectHostingNetwork) {
+      if (location?.isHostingNetwork === undefined) {
+        this.logger.warn(
+          "UpstreamProxyExitCheck: the network of the proxy's exit IP is unknown, so it was not checked. Set ULX_GEOIP_ASN_DB to check it.",
+          { exitIp },
+        );
+      } else if (location.isHostingNetwork) {
+        throw new UpstreamProxyExitError(
+          'hosting-network',
+          `The proxy exits from a hosting network (${[`AS${location.asn ?? '?'}`, location.asOrganization].filter(Boolean).join(' ')}, exit IP ${exitIp})`,
+          exitIp,
+          exitDetails,
+        );
+      }
+    }
+    this.logger.info('UpstreamProxyExitCheck passed', exitDetails);
   }
 
   /**
@@ -364,7 +464,13 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
     );
   }
 
-  private async lookupSessionPublicIp(agent: IHttpSocketAgent): Promise<string> {
+  private lookupSessionPublicIp(agent: IHttpSocketAgent): Promise<string> {
+    // the exit check and the timezone both need it: look it up once per session
+    this.#sessionPublicIp ??= this.lookupSessionPublicIpUncached(agent);
+    return this.#sessionPublicIp;
+  }
+
+  private async lookupSessionPublicIpUncached(agent: IHttpSocketAgent): Promise<string> {
     const { upstreamProxyUrl, upstreamProxyIpMask } = this.emulationProfile;
     const ipLookupService = upstreamProxyIpMask?.ipLookupService;
 
@@ -459,6 +565,26 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
 
   public static default(): IBrowserEngine {
     return new BrowserEngine(defaultBrowserEngine);
+  }
+}
+
+class UpstreamProxyExitError extends Error implements IUpstreamProxyExitError {
+  override readonly name = 'UpstreamProxyExitError';
+  readonly code = UpstreamProxyErrorCode.Exit;
+  exitCountryCode?: string;
+  exitAsn?: number;
+  exitAsOrganization?: string;
+
+  constructor(
+    readonly reason: IUpstreamProxyExitFailureReason,
+    message: string,
+    readonly exitIp?: string,
+    details?: Pick<IUpstreamProxyExitError, 'exitCountryCode' | 'exitAsn' | 'exitAsOrganization'>,
+  ) {
+    super(message);
+    if (details?.exitCountryCode) this.exitCountryCode = details.exitCountryCode;
+    if (details?.exitAsn) this.exitAsn = details.exitAsn;
+    if (details?.exitAsOrganization) this.exitAsOrganization = details.exitAsOrganization;
   }
 }
 

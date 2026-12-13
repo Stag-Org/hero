@@ -25,13 +25,31 @@ import IResourceType, { ResourceType } from '@stag-org/unblocked-specification/a
 import { InteractionCommand, MouseButton,  } from '@stag-org/unblocked-specification/agent/interact/IInteractions';
 import { Node, XPathResult } from '@stag-org/hero-interfaces/AwaitedDom';
 import { LoadStatus, LocationStatus, LocationTrigger } from '@stag-org/unblocked-specification/agent/browser/Location';
-import IHeroCreateOptions from './interfaces/IHeroCreateOptions';
+import IHeroCreateOptions, { IHeroProxyPoolOptions } from './interfaces/IHeroCreateOptions';
 import IHeroReplayCreateOptions from './interfaces/IHeroReplayCreateOptions';
 import IConnectionToCoreOptions from './interfaces/IConnectionToCoreOptions';
 import { Command } from './interfaces/IInteractions';
 import { Hero, HeroReplay, FrameEnvironment, Tab, Resource, WebsocketResource } from './lib/extendables';
 import ConnectionToHeroCore from './connections/ConnectionToHeroCore';
 import DetachedElement from './lib/DetachedElement';
+import ProxyPool, {
+  IProxyCandidate,
+  IProxyPoolEntry,
+  IProxyPoolEvents,
+  IProxyPoolOptions,
+  IProxyStats,
+  IProxyStrategy,
+  IProxyUrlContext,
+  ProxyPoolError,
+  redactProxyUrl,
+} from './lib/ProxyPool';
+import {
+  IProxyAcquireOptions,
+  IProxyLease,
+  IProxyOutcome,
+  IProxyProvider,
+  IProxyTags,
+} from './interfaces/IProxyProvider';
 import './env';
 
 export default Hero;
@@ -73,4 +91,20 @@ export {
   IHTMLElement,
   INodeList,
   IHTMLCollection,
+  ProxyPool,
+  ProxyPoolError,
+  redactProxyUrl,
+  IProxyPoolOptions,
+  IProxyPoolEntry,
+  IProxyPoolEvents,
+  IProxyStats,
+  IProxyStrategy,
+  IProxyCandidate,
+  IProxyUrlContext,
+  IProxyProvider,
+  IProxyLease,
+  IProxyOutcome,
+  IProxyAcquireOptions,
+  IProxyTags,
+  IHeroProxyPoolOptions,
 };
