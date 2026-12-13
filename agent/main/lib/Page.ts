@@ -514,14 +514,23 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
         try {
           await this.devtoolsSession.send('Page.close');
         } catch (err) {
-          if (
-            !err.message.includes('Not attached to an active page') &&
-            !err.message.includes('Target closed') &&
-            !(err instanceof CanceledPromiseError)
+          if (err.message.includes('Not attached to an active page')) {
+            // Chrome answers this while the page swaps its main frame (for example to an error
+            // page), and the page stays open. Close the target instead; it reports back as
+            // Target.targetDestroyed, which closes this Page.
+            await this.closeTargetFromBrowser();
+          } else if (
+            err.message.includes('Target closed') ||
+            err instanceof CanceledPromiseError
           ) {
+            this.didClose();
+          } else {
             throw err;
           }
-          this.didClose();
+        }
+        if (!this.isClosed) {
+          // wait for Chrome to report the target gone, until the timeout above
+          await this.closePromise.promise;
         }
         clearTimeout(timeout);
       } else {
@@ -592,6 +601,17 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
       this.events.on(session, 'Page.windowOpen', this.onWindowOpen.bind(this)),
       this.events.on(session, 'Page.screencastFrame', this.onScreencastFrame.bind(this)),
     );
+  }
+
+  private async closeTargetFromBrowser(): Promise<void> {
+    try {
+      await this.browserContext.browser.devtoolsSession.send('Target.closeTarget', {
+        targetId: this.targetId,
+      });
+    } catch {
+      // the target is already gone
+      this.didClose();
+    }
   }
 
   private cleanup(): void {
