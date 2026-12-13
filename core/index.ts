@@ -38,7 +38,17 @@ export type THeroCoreEvents = Pick<
 >;
 
 export default class HeroCore extends TypedEventEmitter<THeroCoreEvents & { close: void }> {
-  public static allowDynamicPluginLoading = true;
+  /**
+   * Lets a client ask Core to load (require) plugins by module name or path. Off by default: Core only loads
+   * plugins registered on it with HeroCore.use(). Turn it on only when every client that connects to Core is trusted
+   * to run code on the machine running Core.
+   */
+  public static allowDynamicPluginLoading = false;
+  /**
+   * A session's sessionDbDirectory must be inside Core's dataDir unless this is true.
+   * Turn it on only when every client that connects to Core is trusted with the file system of the machine running Core.
+   */
+  public static allowSessionDbDirectoryOutsideDataDir = false;
   public static defaultCorePluginsById: { [id: string]: ICorePluginClass } = {};
   public static events = new TypedEventEmitter<THeroCoreEvents>();
   public static defaultUnblockedPlugins: IUnblockedPluginClass[] = [
@@ -133,6 +143,26 @@ export default class HeroCore extends TypedEventEmitter<THeroCoreEvents & { clos
     connection.once('disconnected', () => this.connections.delete(connection));
     this.connections.add(connection);
     return connection;
+  }
+
+  /**
+   * Resolves a client-provided sessionDbDirectory against Core's dataDir. Throws if it is outside the dataDir,
+   * unless HeroCore.allowSessionDbDirectoryOutsideDataDir is true.
+   */
+  public resolveSessionDbDirectory(sessionDbDirectory: string): string {
+    const dataDir = Path.resolve(this.dataDir);
+    const resolved = Path.resolve(dataDir, sessionDbDirectory);
+    if (HeroCore.allowSessionDbDirectoryOutsideDataDir) return resolved;
+
+    const relative = Path.relative(dataDir, resolved);
+    const isInside =
+      relative === '' || (relative.split(Path.sep)[0] !== '..' && !Path.isAbsolute(relative));
+    if (!isInside) {
+      throw new Error(
+        `The sessionDbDirectory (${sessionDbDirectory}) must be inside Core's data directory (${dataDir}). An operator can allow other directories with HeroCore.allowSessionDbDirectoryOutsideDataDir = true.`,
+      );
+    }
+    return resolved;
   }
 
   public getUtilityContext(): Promise<BrowserContext> {

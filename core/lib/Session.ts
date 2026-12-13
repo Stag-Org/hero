@@ -27,6 +27,7 @@ import IEmulationProfile from '@stag-org/unblocked-specification/plugin/IEmulati
 import { IEmulatorOptions } from '@stag-org/default-browser-emulator';
 import IViewport from '@stag-org/unblocked-specification/agent/browser/IViewport';
 import { IFrame } from '@stag-org/unblocked-specification/agent/browser/IFrame';
+import * as Fs from 'fs';
 import * as Path from 'path';
 import ISessionRegistry from '../interfaces/ISessionRegistry';
 import Tab from './Tab';
@@ -42,6 +43,7 @@ import { IRemoteEmitFn, IRemoteEventListener } from '../interfaces/IRemoteEventL
 import { IOutputChangeRecord } from '../models/OutputTable';
 import env from '../env';
 import DetachedAssets from './DetachedAssets';
+import { assertValidSessionId } from './SessionIds';
 
 const { version } = require('../package.json');
 
@@ -165,6 +167,10 @@ export default class Session
 
     this.createdTime = Date.now();
     this.id = this.assignId(options.sessionId);
+    if (options.sessionDbDirectory) {
+      options.sessionDbDirectory = core.resolveSessionDbDirectory(options.sessionDbDirectory);
+      Fs.mkdirSync(options.sessionDbDirectory, { recursive: true });
+    }
     const customPath = options.sessionDbDirectory
       ? Path.join(options.sessionDbDirectory, `${this.id}.db`)
       : undefined;
@@ -534,11 +540,7 @@ export default class Session
         throw new Error('The pre-provided sessionId is already in use.');
       }
       // make sure this is a valid sessionId
-      if (/^[0-9a-zA-Z-_]{6,}/.test(sessionId) === false) {
-        throw new Error(
-          'Unsupported sessionId format provided. Must be > 10 characters including: a-z, 0-9 and dashes.',
-        );
-      }
+      assertValidSessionId(sessionId);
     }
     sessionId ??= nanoid();
     Session.byId[sessionId] = this;

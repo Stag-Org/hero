@@ -74,6 +74,8 @@ export default class CorePlugins implements ICorePlugins {
       if (dependencyMap) {
         this.loadDependencies(dependencyMap);
       }
+    } else {
+      this.assertRequestedPluginsRegistered(corePluginPaths, dependencyMap);
     }
     this.configure(agent.emulationProfile);
   }
@@ -122,6 +124,39 @@ export default class CorePlugins implements ICorePlugins {
     this.instances.push(corePlugin);
     this.instanceById[corePlugin.id] = corePlugin;
     this.agent.hook(corePlugin);
+  }
+
+  private assertRequestedPluginsRegistered(
+    corePluginPaths: string[] = [],
+    dependencyMap: IDependencyMap = {},
+  ): void {
+    const howToRegister =
+      'Register plugins where Core runs with HeroCore.use(Plugin), or, if every client that connects to this Core is trusted, set HeroCore.allowDynamicPluginLoading = true.';
+
+    // A client sends the module name or path it loaded. Registered plugins are matched by id (a package's id is
+    // normally its name), so a path that matches no id might still be registered under another id.
+    for (const corePluginPath of corePluginPaths) {
+      if (this.corePluginsById[corePluginPath]) continue;
+      this.logger.warn('CorePlugins.NotLoadingClientRequestedPath', {
+        corePluginPath,
+        message: `This Hero Core does not load plugins by path for clients. ${howToRegister}`,
+      });
+    }
+
+    const missing: string[] = [];
+    for (const [clientPluginId, corePluginIds] of Object.entries(dependencyMap)) {
+      for (const corePluginId of corePluginIds) {
+        if (this.corePluginsById[corePluginId]) continue;
+        missing.push(`"${corePluginId}" (needed by client plugin "${clientPluginId}")`);
+      }
+    }
+    if (!missing.length) return;
+
+    throw new Error(
+      `This Hero Core only loads the plugins registered on it. Not registered: ${missing.join(
+        ', ',
+      )}. ${howToRegister}`,
+    );
   }
 
   private loadDependencies(dependencyMap: IDependencyMap): void {
