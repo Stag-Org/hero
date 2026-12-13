@@ -44,6 +44,7 @@ import { IOutputChangeRecord } from '../models/OutputTable';
 import env from '../env';
 import DetachedAssets from './DetachedAssets';
 import { assertValidSessionId } from './SessionIds';
+import { isRedactedUrl, redactSessionOptions } from './redactSecrets';
 import { createSessionToken, hashSessionToken, isSessionTokenMatch } from './SessionTokens';
 
 const { version } = require('../package.json');
@@ -890,7 +891,8 @@ export default class Session
       this.createdTime,
       scriptInvocationMeta,
       this.emulationProfile.deviceProfile,
-      optionsToStore,
+      // a proxy password is not stored. A script that resumes the session from its record passes it again.
+      redactSessionOptions(optionsToStore),
       this.sessionTokenHash,
     );
   }
@@ -930,7 +932,12 @@ ${data}`,
 
     const record = db.session.get();
     if (record.createSessionOptions) {
+      const { upstreamProxyUrl } = options;
       Object.assign(options, record.createSessionOptions);
+      // stored records have no proxy password: keep the url the script provided
+      if (upstreamProxyUrl && isRedactedUrl(record.createSessionOptions.upstreamProxyUrl)) {
+        options.upstreamProxyUrl = upstreamProxyUrl;
+      }
     }
     options.userAgent = record.userAgentString;
     options.locale = record.locale;
@@ -963,7 +970,7 @@ ${data}`,
           await session.resume(options);
           tab = session.getLastActiveTab();
           isSessionResume = true;
-          session.logger.info('Continuing session', { options });
+          session.logger.info('Continuing session', { options: redactSessionOptions(options) });
         }
       }
       if (!session) {
@@ -986,7 +993,9 @@ ${data}`,
         const resumed = Session.get(resumeSessionId);
         // Bind the new session close to the original one if it's still open
         if (resumed) {
-          resumed.logger.info('Session resumed from start.', { options });
+          resumed.logger.info('Session resumed from start.', {
+            options: redactSessionOptions(options),
+          });
           resumed.events.once(resumed, 'closed', () => Session.get(newId)?.close(true));
         }
       }

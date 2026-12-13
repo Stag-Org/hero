@@ -180,12 +180,12 @@ export default abstract class BaseIpcHandler {
 
   private onChildProcessMessage(message: string): void {
     if (this.isClosing) return;
-    this.logger.info(`${this.handlerName}.stdout: ${message}`);
+    this.logger.info(`${this.handlerName}.stdout: ${redactUrlPasswords(message)}`);
   }
 
   private onChildProcessStderr(message: string): void {
     if (this.isClosing) return;
-    this.logger.error(`${this.handlerName}.stderr: ${message}`);
+    this.logger.error(`${this.handlerName}.stderr: ${redactUrlPasswords(message)}`);
   }
 
   private spawnChild(): void {
@@ -229,4 +229,9 @@ export interface IGoIpcOpts {
   rejectUnauthorized?: boolean;
   debug?: boolean;
   debugData?: boolean; // include bytes read from client/remote (NOTE: lots of output)
+}
+
+// debug output of the connect process includes proxy urls. Never log their passwords.
+function redactUrlPasswords(message: string): string {
+  return message.replace(/([a-z][\w+.-]*:\/\/[^:/\s"'@]*:)[^@\s"']+@/gi, '$1redacted@');
 }

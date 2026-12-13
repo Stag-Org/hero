@@ -5,6 +5,7 @@ import * as Path from 'path';
 import Core, { Session } from '../index';
 import ConnectionToHeroClient from '../connections/ConnectionToHeroClient';
 import { isValidSessionId } from '../lib/SessionIds';
+import { redactUrlPassword } from '../lib/redactSecrets';
 
 let core: Core;
 beforeAll(async () => {
@@ -229,5 +230,37 @@ describe('session ownership', () => {
     } finally {
       Core.allowSessionAccessFromAnyConnection = false;
     }
+  });
+});
+
+describe('secrets', () => {
+  it.each([
+    ['http://user:secret@proxy.example:8080', 'http://user:redacted@proxy.example:8080'],
+    ['socks5://user:secret@10.0.0.1:1080', 'socks5://user:redacted@10.0.0.1:1080'],
+    ['https://user:secret@proxy.example/', 'https://user:redacted@proxy.example/'],
+    ['http://proxy.example:8080', 'http://proxy.example:8080'],
+    ['http://user@proxy.example:8080', 'http://user@proxy.example:8080'],
+  ])('redacts the password of %s', (url, expected) => {
+    expect(redactUrlPassword(url)).toBe(expected);
+  });
+
+  it('does not store a proxy password with the session', async () => {
+    const { session } = await Session.create(
+      {
+        upstreamProxyUrl: 'http://user:proxy-password-123@127.0.0.1:9',
+        upstreamProxyIpMask: { publicIp: '10.0.0.1', proxyIp: '10.0.0.2' },
+        sessionPersistence: false,
+      },
+      core,
+    );
+    Helpers.needsClosing.push(session);
+    // the session itself still uses the full url
+    expect(session.options.upstreamProxyUrl).toBe('http://user:proxy-password-123@127.0.0.1:9');
+
+    const record = session.db.session.get();
+    expect(record.createSessionOptions.upstreamProxyUrl).toBe('http://user:redacted@127.0.0.1:9');
+    expect(JSON.stringify(record)).not.toContain('proxy-password-123');
+    const meta = await session.getHeroMeta();
+    expect(meta.upstreamProxyUrl).toBe('http://user:redacted@127.0.0.1:9');
   });
 });
