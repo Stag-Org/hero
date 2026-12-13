@@ -207,7 +207,14 @@ export default class BrowserProcess extends TypedEventEmitter<{ close: void }> {
     }
 
     try {
-      this.transport?.close();
+      const transport = this.transport;
+      if (transport && !transport.isClosed) {
+        transport.close();
+        // A child process of Chrome can keep the DevTools pipe open after Chrome exits, so the
+        // transport may never see it close. Tell its listeners (the Connection) now, or commands
+        // waiting on Chrome, such as the ones Browser.launch() sends, never settle.
+        for (const onClose of transport.onCloseFns) onClose();
+      }
     } catch (e) {
       // drown
     }

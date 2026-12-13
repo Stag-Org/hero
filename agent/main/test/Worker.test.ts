@@ -106,6 +106,24 @@ describe('Worker test', () => {
     expect(error.stack).toContain('this is my error');
   });
 
+  it("should not list Chrome's own extension service workers", async () => {
+    // Chrome starts a built-in extension's service worker when a new browser context opens its
+    // first page. Hero used to list it in that page's workers, which made worker counts flaky.
+    const extensionContext = await browser.newContext({ logger: TestLogger.forTest(module) });
+    const workerUrls: string[] = [];
+    extensionContext.on('worker', ({ worker }) => workerUrls.push(worker.url));
+    try {
+      const extensionPage = await extensionContext.newPage();
+      workerUrls.push(...extensionPage.workers.map(x => x.url));
+      await extensionPage.goto(server.emptyPage);
+      await new Promise(resolve => setTimeout(resolve, 500));
+      workerUrls.push(...extensionPage.workers.map(x => x.url));
+      expect(workerUrls.filter(x => x.startsWith('chrome-extension://'))).toEqual([]);
+    } finally {
+      await extensionContext.close();
+    }
+  });
+
   it('should clear upon navigation', async () => {
     await page.goto(server.emptyPage);
     const workerCreatedPromise = page.waitOn('worker');
