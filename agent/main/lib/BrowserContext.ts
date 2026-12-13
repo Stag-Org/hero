@@ -240,16 +240,7 @@ export default class BrowserContext
   onTargetDetached(targetId: string): void {
     this.attachedTargetIds.delete(targetId);
     this.targetsById.delete(targetId);
-    const page = this.pagesById.get(targetId);
-    if (page) {
-      this.pagesById.delete(targetId);
-      this.pagesByTabId.delete(page.tabId);
-      page.didClose();
-      if (this.pagesById.size === 0) {
-        this.emit('all-pages-closed');
-      }
-      return;
-    }
+    if (this.onPageTargetGone(targetId)) return;
 
     const devtoolsSession = this.devtoolsSessionsById.get(targetId);
     if (devtoolsSession) {
@@ -297,8 +288,9 @@ export default class BrowserContext
 
   targetDestroyed(targetId: string): void {
     this.attachedTargetIds.delete(targetId);
-    const page = this.pagesById.get(targetId);
-    if (page) page.didClose();
+    // Chrome can send Target.targetDestroyed before Target.detachedFromTarget, and Page.close()
+    // resolves as soon as the page closes, so remove the page (and emit all-pages-closed) here too
+    this.onPageTargetGone(targetId);
   }
 
   targetKilled(targetId: string, errorCode: number): void {
@@ -454,5 +446,18 @@ export default class BrowserContext
     this.waitForPageAttachedById = null;
     this.creatingTargetPromises.length = null;
     this.commandMarker = null;
+  }
+
+  /** Removes a closed page target; returns true if the target was a page. */
+  private onPageTargetGone(targetId: string): boolean {
+    const page = this.pagesById.get(targetId);
+    if (!page) return false;
+    this.pagesById.delete(targetId);
+    this.pagesByTabId.delete(page.tabId);
+    page.didClose();
+    if (this.pagesById.size === 0) {
+      this.emit('all-pages-closed');
+    }
+    return true;
   }
 }
