@@ -67,7 +67,24 @@ async function main() {
 }
 ```
 
+## Serve Core with CoreServer
+
+`@stag-org/hero-core` includes `CoreServer`, a WebSocket server for Core that requires a shared secret from every client, refuses connections from web pages and limits message size. See [Running Core for More Than One Client](./multiple-clients.md).
+
+```js
+import HeroCore, { CoreServer } from '@stag-org/hero-core';
+
+const server = new CoreServer(new HeroCore(), {
+  authToken: process.env.HERO_CORE_AUTH_TOKEN,
+  host: '0.0.0.0',
+  port: 1818,
+});
+await server.listen();
+```
+
 ## Integrate with a node Http(s) Server
+
+Core does not authenticate connections itself. If you attach it to your own server, authenticate each connection before calling `heroCore.addConnection()` (see [Running Core for More Than One Client](./multiple-clients.md)).
 
 If you have an existing HTTP server and you want to run your client code separately, you can integrate with an Http/Https server (eg, you might do this to load balance a large volume of scrapes).
 
