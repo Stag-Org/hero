@@ -23,6 +23,7 @@ export default interface IEmulationProfile<T = any> {
   upstreamProxyIpMask?: { publicIp?: string; proxyIp?: string; ipLookupService?: string };
   geolocation?: IGeolocation;
   dnsOverTlsProvider?: { host: string; servername: string; port?: number };
+  allowInsecureCertificates?: boolean;
 }
 
 export type IEmulationOptions = IBrowserUserConfig &
@@ -36,4 +37,5 @@ export type IEmulationOptions = IBrowserUserConfig &
     | 'upstreamProxyUrl'
     | 'geolocation'
     | 'dnsOverTlsProvider'
+    | 'allowInsecureCertificates'
   >;

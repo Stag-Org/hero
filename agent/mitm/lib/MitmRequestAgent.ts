@@ -31,6 +31,7 @@ export default class MitmRequestAgent {
   private readonly socketPoolByOrigin = new Map<string, SocketPool>();
   private readonly socketPoolByResolvedHost = new Map<string, SocketPool>();
   private logger: IBoundLog;
+  private readonly rejectUnauthorized: boolean;
 
   constructor(session: RequestSession) {
     this.session = session;
@@ -41,8 +42,18 @@ export default class MitmRequestAgent {
     for (const hook of session.hooks) hook.onTcpConfiguration?.(tcpSettings);
     for (const hook of session.hooks) hook.onTlsConfiguration?.(tlsSettings);
 
+    this.rejectUnauthorized = shouldVerifyCertificates(session);
+    if (!this.rejectUnauthorized) {
+      this.logger.warn('MitmRequestAgent.CertificateVerificationDisabled', {
+        message:
+          'Website certificates are not verified in this session. Invalid, expired and self-signed certificates will be accepted.',
+        allowInsecureCertificates: session.allowInsecureCertificates,
+        ULX_MITM_ALLOW_INSECURE: env.allowInsecure,
+      });
+    }
+
     this.socketSession = new MitmSocketSession(session.logger, {
-      rejectUnauthorized: env.allowInsecure === false,
+      rejectUnauthorized: this.rejectUnauthorized,
       clientHelloId: tlsSettings?.tlsClientHelloId,
       tcpTtl: tcpSettings?.tcpTtl,
       tcpWindowSize: tcpSettings?.tcpWindowSize,
@@ -64,7 +75,7 @@ export default class MitmRequestAgent {
       host: url.hostname,
       port: url.port || (ctx.isSSL ? 443 : 80),
       headers: ctx.requestHeaders,
-      rejectUnauthorized: env.allowInsecure === false,
+      rejectUnauthorized: this.rejectUnauthorized,
       // @ts-ignore
       insecureHTTPParser: true, // if we don't include this setting, invalid characters in http requests will blow up responses
     };
@@ -401,4 +412,15 @@ export default class MitmRequestAgent {
     await connectPromise;
     return proxyToServerH2Client;
   }
+}
+
+/**
+ * Website certificates are verified unless a session sets allowInsecureCertificates,
+ * or the environment sets ULX_MITM_ALLOW_INSECURE=true. A session setting wins over the environment.
+ */
+function shouldVerifyCertificates(
+  session: Pick<RequestSession, 'allowInsecureCertificates'>,
+): boolean {
+  const allowInsecure = session.allowInsecureCertificates ?? env.allowInsecure;
+  return allowInsecure !== true;
 }

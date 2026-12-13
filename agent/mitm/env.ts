@@ -9,9 +9,8 @@ if(env.ULX_NETWORK_DIR) env.ULX_NETWORK_DIR = parseEnvPath(env.ULX_NETWORK_DIR);
 
 export default {
   sslKeylogFile: env.SSLKEYLOGFILE,
-  // TODO: this is insecure by default because golang 1.14 has an issue verifying certain certificate authorities:
-  // https://github.com/golang/go/issues/24652
-  // https://github.com/golang/go/issues/38365
+  // Website certificates are verified unless this is explicitly true.
+  // A session can also opt out with the allowInsecureCertificates option.
   allowInsecure: parseEnvBool(env.ULX_MITM_ALLOW_INSECURE),
   enableMitmCache: parseEnvBool(env.ULX_MITM_ENABLED_CACHE),
   defaultStorageDirectory: env.ULX_NETWORK_DIR ?? env.ULX_DATA_DIR,

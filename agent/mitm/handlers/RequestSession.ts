@@ -68,6 +68,7 @@ export default class RequestSession
     logger: IBoundLog,
     public upstreamProxyUrl?: string,
     public upstreamProxyUseSystemDns?: boolean,
+    public allowInsecureCertificates?: boolean,
   ) {
     super();
     this.logger = logger.createChild(module);

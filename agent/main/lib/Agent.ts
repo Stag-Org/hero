@@ -101,6 +101,7 @@ export default class Agent extends TypedEventEmitter<{ close: void }> {
       this.logger,
       this.plugins.profile.upstreamProxyUrl,
       this.plugins.profile.upstreamProxyUseLocalDns,
+      this.plugins.profile.allowInsecureCertificates,
     );
     this.enableMitm = !env.disableMitm && !this.plugins.profile.options.disableMitm;
 

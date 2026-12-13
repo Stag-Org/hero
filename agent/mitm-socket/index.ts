@@ -10,6 +10,9 @@ import IHttpSocketConnectOptions from '@stag-org/unblocked-specification/agent/n
 import { IBoundLog } from '@stag-org/commons/interfaces/ILog';
 import TimeoutError from '@stag-org/commons/interfaces/TimeoutError';
 import MitmSocketSession from './lib/MitmSocketSession';
+import CertificateError from './lib/CertificateError';
+
+export { CertificateError };
 
 let idCounter = 0;
 
@@ -118,6 +121,7 @@ export default class MitmSocket
         buildConnectError(
           this.connectError ?? `Failed to connect to ${this.serverName}`,
           this.callStack,
+          this.serverName,
         ),
       );
     }
@@ -246,6 +250,7 @@ export default class MitmSocket
       buildConnectError(
         this.connectError ?? `Socket process exited during connect`,
         this.callStack,
+        this.serverName,
       ),
     );
   }
@@ -259,7 +264,8 @@ export default class MitmSocket
       message.includes('connection refused') ||
       message.includes('no such host') ||
       message.includes('Dial (proxy/remote)') ||
-      message.includes('PROXY_ERR')
+      message.includes('PROXY_ERR') ||
+      CertificateError.isVerificationError(message)
     ) {
       this.connectError = message.trim();
       if (this.connectError.includes('Error:')) {
@@ -294,10 +300,12 @@ class SocketConnectError extends Error {
   override name = 'SocketConnectError';
 }
 
-function buildConnectError(connectError: string, callStack: string): Error {
+function buildConnectError(connectError: string, callStack: string, host?: string): Error {
   let error: Error;
   connectError ??= 'Error connecting to host';
-  if (connectError.includes('SOCKS5_PROXY_ERR')) {
+  if (CertificateError.isVerificationError(connectError) && !connectError.includes('PROXY_ERR')) {
+    error = CertificateError.fromVerificationError(connectError, host);
+  } else if (connectError.includes('SOCKS5_PROXY_ERR')) {
     error = new Socks5ProxyConnectError(
       connectError.replace('SOCKS5_PROXY_ERR', 'Socks5 Proxy Connect Error').trim(),
     );

@@ -1,7 +1,8 @@
 import { CanceledPromiseError } from '@stag-org/commons/interfaces/IPendingWaitEvent';
 import Log, { hasBeenLoggedSymbol } from '@stag-org/commons/lib/Logger';
 import * as http from 'http';
-import { ClientHttp2Stream, Http2ServerRequest, Http2ServerResponse } from 'http2';
+import { ClientHttp2Stream, constants, Http2ServerRequest, Http2ServerResponse } from 'http2';
+import { CertificateError } from '@stag-org/unblocked-agent-mitm-socket';
 import IMitmRequestContext from '../interfaces/IMitmRequestContext';
 import ResourceState from '../interfaces/ResourceState';
 import HttpResponseCache from '../lib/HttpResponseCache';
@@ -166,7 +167,13 @@ export default class HttpRequestHandler extends BaseHttpHandler {
     }
 
     try {
-      if (!proxyToClientResponse.headersSent) {
+      if (error?.name === CertificateError.name && !proxyToClientResponse.headersSent) {
+        // Chrome gets no response for a website whose certificate fails verification. Close the request without
+        // one, so the page sees a network error (as in Chrome) instead of an HTTP status.
+        const http2Stream = (proxyToClientResponse as Http2ServerResponse).stream;
+        if (http2Stream) http2Stream.close(constants.NGHTTP2_INTERNAL_ERROR);
+        else (proxyToClientResponse as http.ServerResponse).socket?.destroy();
+      } else if (!proxyToClientResponse.headersSent) {
         proxyToClientResponse.sendDate = false;
         proxyToClientResponse.writeHead(status);
         const errorText = this.context.requestSession.respondWithHttpErrorStacks ? error.stack : '';

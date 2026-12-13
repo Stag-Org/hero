@@ -1,3 +1,7 @@
+// Tests serve https from local servers with a throwaway certificate. Hero verifies website certificates by default,
+// so the suite opts out here. Tests of certificate verification turn it back on (see agent/main/test/certificates.test).
+process.env.ULX_MITM_ALLOW_INSECURE ??= 'true';
+
 // eslint-disable-next-line import/no-extraneous-dependencies
 const SetupAwaitedHandler = require('@stag-org/hero/lib/SetupAwaitedHandler');
 

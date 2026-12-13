@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# Unreleased
+
+### BREAKING CHANGES
+
+* **mitm:** website certificates are now verified by default, as in Chrome. A certificate that is untrusted, expired or issued for another host fails the request: `goto` rejects with a `CertificateError` (eg `net::ERR_CERT_AUTHORITY_INVALID`) and subresources fail to load in the page. To accept invalid certificates, set the new session option `allowInsecureCertificates: true`, or `ULX_MITM_ALLOW_INSECURE=true` for every session. Previously certificates were only verified when `ULX_MITM_ALLOW_INSECURE=false` was set. See [Website Certificates](docs/overview/configuration.md#website-certificates).
+
 # [2.0.0-alpha.34](https://github.com/ulixee/hero/compare/v2.0.0-alpha.33...v2.0.0-alpha.34) (2025-09-08)
 
 ### Bug Fixes
