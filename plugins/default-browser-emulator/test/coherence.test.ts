@@ -25,6 +25,7 @@ import BrowserEngineOptions from '../lib/BrowserEngineOptions';
 import UserAgentOptions from '../lib/UserAgentOptions';
 import selectUserAgentOption from '../lib/helpers/selectUserAgentOption';
 import configureDeviceProfile from '../lib/helpers/configureDeviceProfile';
+import { getDevice } from '../lib/Devices';
 import buildUserAgentData, { isPlaceholderBrand } from '../lib/helpers/buildUserAgentData';
 import {
   collectedHeaderSets,
@@ -180,6 +181,33 @@ function webGlReadings(identity: IIdentity): [string, IWebGlReading][] {
   return readings;
 }
 
+// WebGL enum values (as Chrome 158 defines them) of the parameters the catalog captures, by name as
+// the collector reads them
+const webGlParameterNames: Record<string, string> = {
+  3379: 'MAX_TEXTURE_SIZE',
+  3386: 'MAX_VIEWPORT_DIMS',
+  33901: 'ALIASED_POINT_SIZE_RANGE',
+  33902: 'ALIASED_LINE_WIDTH_RANGE',
+  34024: 'MAX_RENDERBUFFER_SIZE',
+  34047: 'MAX_TEXTURE_MAX_ANISOTROPY_EXT',
+  34076: 'MAX_CUBE_MAP_TEXTURE_SIZE',
+  34921: 'MAX_VERTEX_ATTRIBS',
+  34930: 'MAX_TEXTURE_IMAGE_UNITS',
+  35660: 'MAX_VERTEX_TEXTURE_IMAGE_UNITS',
+  35661: 'MAX_COMBINED_TEXTURE_IMAGE_UNITS',
+  36347: 'MAX_VERTEX_UNIFORM_VECTORS',
+  36348: 'MAX_VARYING_VECTORS',
+  36349: 'MAX_FRAGMENT_UNIFORM_VECTORS',
+  35632: 'FRAGMENT_SHADER',
+  35633: 'VERTEX_SHADER',
+  36336: 'LOW_FLOAT',
+  36337: 'MEDIUM_FLOAT',
+  36338: 'HIGH_FLOAT',
+  36339: 'LOW_INT',
+  36340: 'MEDIUM_INT',
+  36341: 'HIGH_INT',
+};
+
 function parseBrandHeader(header: string): { brand: string; version: string }[] {
   if (!header) return undefined;
   return [...header.matchAll(/"([^"]*)";v="([^"]*)"/g)].map(([, brand, version]) => ({
@@ -323,12 +351,19 @@ describeOnLinux.each(operatingSystemIds)('a session emulating %s', osId => {
   test('WebGL hides the unmasked GPU until a page asks for it', () => {
     assertChecks(
       identity,
-      webGlReadings(identity).map(([name, gl]) =>
-        equalCheck(`${name}: before getExtension`, gl.unmaskedBeforeExtension, {
-          vendor: null,
-          renderer: null,
-        }),
-      ),
+      webGlReadings(identity)
+        .map(([name, gl]) => [
+          equalCheck(`${name}: before getExtension`, gl.unmaskedBeforeExtension, {
+            vendor: null,
+            renderer: null,
+          }),
+          equalCheck(
+            `${name}: in a context that didn't ask, after another one did`,
+            gl.unmaskedInOtherContext,
+            { vendor: null, renderer: null },
+          ),
+        ])
+        .flat(),
     );
   });
 
@@ -421,7 +456,7 @@ describeOnLinux.each(operatingSystemIds)('a session emulating %s', osId => {
     assertChecks(identity, checks);
   });
 
-  test.failing('#22: the GPU fits the operating system and architecture', () => {
+  test('the GPU fits the operating system and architecture', () => {
     const isWindows = osId.startsWith('windows');
     const architecture = identity.collectedHints?.jsHighEntropyHints?.architecture ?? 'x86';
     const checks: ICheck[] = [];
@@ -456,6 +491,55 @@ describeOnLinux.each(operatingSystemIds)('a session emulating %s', osId => {
           name: `${name}: ${architecture === 'arm' ? 'an Apple GPU on Apple silicon' : 'no Apple GPU on an Intel Mac'}`,
           ok: renderer.includes('Apple') === (architecture === 'arm'),
           detail: renderer,
+        });
+      }
+    }
+    assertChecks(identity, checks);
+  });
+
+  test('the GPU is a catalog device of this operating system, in every context', () => {
+    const { deviceProfile, userAgentOption } = identity;
+    const device = getDevice(deviceProfile.deviceId);
+    const architecture = identity.collectedHints?.jsHighEntropyHints?.architecture ?? 'x86';
+    const checks: ICheck[] = [
+      { name: 'device is in the catalog', ok: !!device, detail: deviceProfile.deviceId },
+      equalCheck(
+        'device operating system',
+        device?.operatingSystem,
+        userAgentOption.operatingSystemCleanName,
+      ),
+      equalCheck('device architecture', device?.architecture, architecture),
+    ];
+    for (const [name, gl] of webGlReadings(identity)) {
+      checks.push(
+        equalCheck(`${name}: vendor`, gl.unmaskedVendor, device?.gpu.vendor),
+        equalCheck(`${name}: renderer`, gl.unmaskedRenderer, device?.gpu.renderer),
+      );
+    }
+    assertChecks(identity, checks);
+  });
+
+  test('WebGL reports the limits, extensions and shader precision of the device', () => {
+    const { deviceProfile } = identity;
+    const checks: ICheck[] = [];
+    for (const [name, gl] of webGlReadings(identity)) {
+      for (const [enumValue, value] of Object.entries(deviceProfile.webGlParameters)) {
+        const parameterName = webGlParameterNames[enumValue];
+        if (!parameterName) continue;
+        checks.push(equalCheck(`${name}: ${parameterName}`, gl.parameters[parameterName], value));
+      }
+      for (const [key, format] of Object.entries(deviceProfile.webGlShaderPrecisionFormats)) {
+        const [shaderType, precisionType] = key.split(',');
+        const label = `${webGlParameterNames[shaderType]}.${webGlParameterNames[precisionType]}`;
+        checks.push(equalCheck(`${name}: precision ${label}`, gl.shaderPrecision[label], format));
+      }
+      if (name.endsWith('webgl')) {
+        // only those the device has. Ones the host's Chrome lacks can't be added.
+        const deviceExtensions = new Set(deviceProfile.webGlExtensions);
+        checks.push({
+          name: `${name}: extensions the device doesn't have`,
+          ok: gl.extensions.every(x => deviceExtensions.has(x)),
+          detail: gl.extensions.filter(x => !deviceExtensions.has(x)),
         });
       }
     }
