@@ -24,7 +24,11 @@ Sets notification preference defaults to match headed Chrome defaults.
 
 ### Viewport, Screen Resolution and Offset
 
-This emulation uses data from real operating systems to determine appropriate screen sizes, border/chrome width, and expected offsets on the page (to account for common dock configurations).
+Each session gets a screen of its device (eg, the 1470 by 956 display at pixel ratio 2 of a MacBook Air 13-inch, or a 1920 by 1080 display at 125% on a Windows laptop), the taskbar or menu bar of its operating system version, and a browser window that fits inside the available area (`outerWidth` and `outerHeight` never exceed `availWidth` and `availHeight`). The window frame (tabs, toolbar, borders) comes from data of real operating systems. See [default-browser-emulator/devices](./default-browser-emulator/devices/README.md).
+
+### Cores, Memory and Disk
+
+`navigator.hardwareConcurrency`, `navigator.deviceMemory` (and the `Device-Memory` headers), `performance.memory.jsHeapSizeLimit` and the storage quota come from one product of the session's device (eg, a MacBook Pro 14-inch with an M4: 10 cores, 16 or 32 GB), never from separate random lists.
 
 ### Media Devices
 

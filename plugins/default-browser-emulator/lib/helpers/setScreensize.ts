@@ -25,14 +25,20 @@ export default async function setScreensize(
     }),
   ];
 
-  if (emulationProfile.browserEngine.isHeaded && viewport.screenWidth) {
+  // window.outerWidth and outerHeight are the size of the browser window, headless or not
+  const windowWidth =
+    viewport.windowWidth ?? (emulationProfile.browserEngine.isHeaded ? viewport.screenWidth : null);
+  const windowHeight =
+    viewport.windowHeight ??
+    (emulationProfile.browserEngine.isHeaded ? viewport.screenHeight : null);
+  if (windowWidth && windowHeight) {
     promises.push(
       page.devtoolsSession.send('Browser.getWindowForTarget').then(({ windowId }) => {
         return devtools.send('Browser.setWindowBounds', {
           windowId,
           bounds: {
-            width: viewport.screenWidth,
-            height: viewport.screenHeight,
+            width: windowWidth,
+            height: windowHeight,
             windowState: 'normal',
           },
         });

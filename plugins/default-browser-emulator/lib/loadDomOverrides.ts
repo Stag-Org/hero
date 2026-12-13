@@ -112,10 +112,19 @@ export default function loadDomOverrides(
   domOverrides.addOverrideAndUseConfig(InjectedScript.SPEECH_SYNTHESIS_GETVOICES, { voices });
 
   const frame = data.windowFraming;
+  const { viewport } = emulationProfile;
+  const hasAvailableArea =
+    viewport.screenAvailWidth !== undefined && viewport.screenAvailHeight !== undefined;
   domOverrides.addOverrideAndUseConfig(InjectedScript.WINDOW_SCREEN, {
-    unAvailHeight: frame.screenGapTop + frame.screenGapBottom,
-    unAvailWidth: frame.screenGapLeft + frame.screenGapRight,
-    colorDepth: emulationProfile.viewport.colorDepth ?? frame.colorDepth,
+    unAvailHeight: hasAvailableArea
+      ? viewport.screenHeight - viewport.screenAvailHeight
+      : frame.screenGapTop + frame.screenGapBottom,
+    unAvailWidth: hasAvailableArea
+      ? viewport.screenWidth - viewport.screenAvailWidth
+      : frame.screenGapLeft + frame.screenGapRight,
+    availTop: viewport.screenAvailTop ?? frame.screenGapTop,
+    availLeft: viewport.screenAvailLeft ?? frame.screenGapLeft,
+    colorDepth: viewport.colorDepth ?? frame.colorDepth,
   });
 
   domOverrides.addOverrideAndUseConfig(

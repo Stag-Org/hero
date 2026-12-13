@@ -364,10 +364,11 @@ test('should properly emulate memory', async () => {
   return { deviceMemory, heapSize };
 })()`);
 
-  expect([2, 4, 8]).toContain(deviceMemory);
-  const heapSizeGb = heapSize ? +(heapSize / 1073741824).toFixed(1) : 0;
-
-  expect(heapSizeGb).toBeLessThanOrEqual(deviceMemory);
+  // Chrome 147 and later report up to 32 GB on desktop, earlier versions up to 8
+  const chromeMajor = Number(agent.emulationProfile.userAgentOption.browserVersion.major);
+  expect(chromeMajor >= 147 ? [2, 4, 8, 16, 32] : [2, 4, 8]).toContain(deviceMemory);
+  expect(deviceMemory).toBe(agent.emulationProfile.deviceProfile.deviceMemory);
+  expect(heapSize).toBe(agent.emulationProfile.deviceProfile.maxHeapSize);
 });
 
 test('should not overflow on console.debug', async () => {

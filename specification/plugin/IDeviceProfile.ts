@@ -11,8 +11,8 @@ export default interface IDeviceProfile {
     groupId: string;
   };
   viewport?: IViewport;
-  // The catalog device the GPU values come from (default-browser-emulator devices/devices.json). Set it
-  // without webGlParameters to choose a device.
+  // The catalog device the GPU, cores, memory and screen come from (default-browser-emulator
+  // devices/devices.json). Set it alone to choose a device. Values set beside it are kept.
   deviceId?: string;
   // WebGL getParameter answers by enum value, eg { 37445: 'Google Inc. (Intel)' }. Arrays stand for the
   // typed arrays Chrome returns.
