@@ -51,6 +51,13 @@ export default async function runLocalDoms(
 
   for (const browserEngineOption of browserEngineOptions) {
     const major = String(browserEngineOption.major);
+    // BROWSER_ID (eg "chrome-158") limits the run to matching browsers, like runBrowserstackDoms
+    if (
+      process.env.BROWSER_ID &&
+      !createBrowserId('chrome', major).includes(process.env.BROWSER_ID)
+    ) {
+      continue;
+    }
     if (shouldRunDockers) {
       const latestLinux = browserEngineOption.versions.find(x => x.linux);
       const fullVersion = latestLinux?.fullVersion;

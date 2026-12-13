@@ -328,7 +328,9 @@ export default class DomStateGenerator {
       page => {
         return page.devtoolsSession
           .send('Emulation.setLocaleOverride', {
-            locale: sessionRecord.locale,
+            // the session locale is an Accept-Language list (eg "en-US,en"); Chrome 158+ rejects a
+            // list here ("Invalid locale name"), so pass only the first tag
+            locale: sessionRecord.locale?.split(',')[0].split(';')[0].trim() || undefined,
           })
           .catch(error => {
             // All pages in the same renderer share locale. All such pages belong to the same
