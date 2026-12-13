@@ -2,6 +2,8 @@ import { ChildProcess, spawn } from 'child_process';
 import * as Fs from 'fs';
 import * as Os from 'os';
 import * as Path from 'path';
+import { Readable, Writable } from 'stream';
+import CdpPipe from './CdpPipe';
 
 /**
  * The control: the same Chrome binary Hero uses, started the way a person starts it. No automation flags, no
@@ -10,6 +12,9 @@ import * as Path from 'path';
  * Hero.
  *
  * It runs with a window, except on Linux without a display (CI runs the suite under Xvfb, so it has one).
+ *
+ * Pages that need clicks (DoubleAgent's) are driven over --remote-debugging-pipe with the Page, DOM and Input
+ * domains only: nothing is evaluated in the page and Runtime is never enabled.
  */
 export default class ControlBrowser {
   public readonly isHeadless = process.platform === 'linux' && !process.env.DISPLAY;
@@ -26,37 +31,17 @@ export default class ControlBrowser {
   }
 
   public async open(url: string): Promise<void> {
-    this.userDataDir = await Fs.promises.mkdtemp(
-      Path.join(Os.tmpdir(), 'hero-bot-detection-control-'),
-    );
-    const args = [
-      `--user-data-dir=${this.userDataDir}`,
-      '--no-first-run',
-      '--no-default-browser-check',
-    ];
-    if (this.isHeadless) args.push('--headless=new');
-    // Chrome refuses to start as root without it (local container runs); Hero adds the same flag then
-    if (process.getuid?.() === 0) args.push('--no-sandbox');
-    args.push(url);
+    await this.launch([url], false);
+  }
 
-    const env = { ...process.env };
-    // Chrome on Linux reads proxy variables; the control goes direct, like Hero's own upstream
-    for (const name of [
-      'http_proxy',
-      'https_proxy',
-      'HTTP_PROXY',
-      'HTTPS_PROXY',
-      'all_proxy',
-      'ALL_PROXY',
-    ]) {
-      delete env[name];
-    }
-
-    this.process = spawn(this.executablePath, args, { env, stdio: 'ignore', detached: true });
-    this.exited = new Promise(resolve => {
-      this.process.once('exit', () => resolve());
-      this.process.once('error', () => resolve());
-    });
+  /**
+   * Starts Chrome with a DevTools pipe and no page argument. extraArgs: only what a test page needs to load (eg,
+   * --ignore-certificate-errors-spki-list for a self-signed test certificate).
+   */
+  public async openForDriving(extraArgs: string[] = []): Promise<CdpPipe> {
+    await this.launch(['--remote-debugging-pipe', ...extraArgs], true);
+    const [, , , pipeWrite, pipeRead] = this.process.stdio;
+    return new CdpPipe(pipeWrite as Writable, pipeRead as Readable);
   }
 
   public async close(): Promise<void> {
@@ -84,5 +69,44 @@ export default class ControlBrowser {
     await Fs.promises
       .rm(this.userDataDir, { recursive: true, force: true, maxRetries: 3 })
       .catch(() => null);
+  }
+
+  private async launch(extraArgs: string[], withPipe: boolean): Promise<void> {
+    this.userDataDir = await Fs.promises.mkdtemp(
+      Path.join(Os.tmpdir(), 'hero-bot-detection-control-'),
+    );
+    const args = [
+      `--user-data-dir=${this.userDataDir}`,
+      '--no-first-run',
+      '--no-default-browser-check',
+    ];
+    if (this.isHeadless) args.push('--headless=new');
+    // Chrome refuses to start as root without it (local container runs); Hero adds the same flag then
+    if (process.getuid?.() === 0) args.push('--no-sandbox');
+    args.push(...extraArgs);
+
+    const env = { ...process.env };
+    // Chrome on Linux reads proxy variables; the control goes direct, like Hero's own upstream
+    for (const name of [
+      'http_proxy',
+      'https_proxy',
+      'HTTP_PROXY',
+      'HTTPS_PROXY',
+      'all_proxy',
+      'ALL_PROXY',
+    ]) {
+      delete env[name];
+    }
+
+    this.process = spawn(this.executablePath, args, {
+      env,
+      // --remote-debugging-pipe: Chrome reads commands on fd 3 and writes on fd 4
+      stdio: withPipe ? ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] : 'ignore',
+      detached: true,
+    });
+    this.exited = new Promise(resolve => {
+      this.process.once('exit', () => resolve());
+      this.process.once('error', () => resolve());
+    });
   }
 }

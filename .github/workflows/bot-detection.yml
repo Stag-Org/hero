@@ -1,8 +1,9 @@
 name: Bot Detection
 
-# Runs Hero, and the same Chrome launched plainly, through open bot detectors (bot-detection/README.md).
-# - Everything runs inside a network namespace that has only a loopback interface: the detector pages are served
-#   by the test on 127.0.0.1 and localhost, and nothing can reach the internet. The job checks that first.
+# Runs Hero, and the same Chrome launched plainly, through open bot detectors and DoubleAgent (bot-detection/README.md).
+# - Everything runs inside a network namespace that has only a loopback interface: the detector pages and
+#   DoubleAgent's servers are run by the tests on loopback, and nothing can reach the internet. The job checks that
+#   first. Only the steps before it (checkout, install, the profile data) use the network.
 # - The job summary shows counts and the ids of new failures. Full reports stay on the runner (no upload).
 # - Never a required check.
 on:
@@ -36,10 +37,10 @@ env:
 
 jobs:
   detectors:
-    name: Detectors (Linux, offline)
+    name: Detectors and DoubleAgent (Linux, offline)
     # 22.04: Hero's downloaded Chrome needs unprivileged user namespaces for its sandbox (see the Test Matrix)
     runs-on: ubuntu-22.04
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
         with:
@@ -68,9 +69,33 @@ jobs:
           sudo $(npx install-browser-deps)
           command -v xvfb-run || (sudo apt-get update && sudo apt-get install -y xvfb)
 
+      # real Chrome's profiles for the default Chrome, from which DoubleAgent's probes are generated (public repo)
+      - name: Fetch real Chrome profiles
+        working-directory: ./build
+        run: |
+          browser_id=$(node -e "console.log(require('@stag-org/default-browser-emulator').defaultBrowserEngine.id)")
+          echo "Default Chrome: $browser_id"
+          git clone --depth 1 --filter=blob:none --sparse https://github.com/Stag-Org/browser-profile-data "$RUNNER_TEMP/browser-profile-data"
+          git -C "$RUNNER_TEMP/browser-profile-data" sparse-checkout set --no-cone "/profiles/*--$browser_id/"
+          echo "DA_PROFILES_DATA_DIR=$RUNNER_TEMP/browser-profile-data" >> "$GITHUB_ENV"
+
+      # self-signed: Hero runs with ULX_MITM_ALLOW_INSECURE=true in tests; the control accepts only this key
+      - name: Create DoubleAgent's certificate
+        working-directory: ./build/double-agent/collect/certs
+        run: |
+          openssl req -x509 -newkey rsa:2048 -nodes -keyout privkey.pem -out fullchain.pem -days 2 \
+            -subj "/CN=double-agent.collect" \
+            -addext "subjectAltName=DNS:double-agent.collect,DNS:sub.double-agent.collect,DNS:tls.double-agent.collect,DNS:double-agent-external.collect"
+
       - name: Create a network namespace with only loopback
         run: |
           sudo ip netns add offline
+          # DoubleAgent's host names, on loopback inside the namespace only
+          sudo mkdir -p /etc/netns/offline
+          { echo "127.0.0.1 localhost"; echo "::1 localhost";
+            for host in double-agent.collect sub.double-agent.collect tls.double-agent.collect double-agent-external.collect; do
+              echo "127.0.0.1 $host"
+            done; } | sudo tee /etc/netns/offline/hosts
           sudo ip netns exec offline ip link set lo up
           sudo ip netns exec offline ip -brief link
           if sudo ip netns exec offline curl -sS --max-time 5 -o /dev/null https://github.com; then
@@ -87,9 +112,21 @@ jobs:
             xvfb-run -a -s "-screen 0 1920x1080x24" \
             yarn jest bot-detection/test/detectors.test.js --runInBand --forceExit --testTimeout=120000
 
+      - name: Run DoubleAgent
+        if: ${{ !cancelled() }}
+        working-directory: ./build
+        run: |
+          sudo ip netns exec offline sudo -u "$(id -un)" env "PATH=$PATH" "HOME=$HOME" \
+            "DA_PROFILES_DATA_DIR=$DA_PROFILES_DATA_DIR" \
+            HERO_BOT_DETECTION=1 NODE_ENV=test ULX_DATA_DIR=.data NODE_OPTIONS=--max-old-space-size=4096 \
+            xvfb-run -a -s "-screen 0 1920x1080x24" \
+            yarn jest bot-detection/test/doubleAgent.test.js --runInBand --forceExit --testTimeout=120000
+
       - name: Summary
         if: ${{ always() }}
         run: |
-          if [ -f bot-detection/reports/summary.txt ]; then
-            { echo '```'; cat bot-detection/reports/summary.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-          fi
+          for file in summary.txt doubleagent-summary.txt; do
+            if [ -f "bot-detection/reports/$file" ]; then
+              { echo '```'; cat "bot-detection/reports/$file"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+            fi
+          done

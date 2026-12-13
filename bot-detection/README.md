@@ -1,8 +1,8 @@
 # Bot detection tests
 
-Runs Hero, and the same Chrome binary launched plainly (the control), through four open bot detectors, then
-compares the two. A check counts against Hero only when Hero does worse than the control, so the runner's own
-limits (no GPU, a Linux host behind a Windows or Mac profile) aren't blamed on Hero.
+Runs Hero, and the same Chrome binary launched plainly (the control), through four open bot detectors and through
+DoubleAgent, then compares the two. A check counts against Hero only when Hero does worse than the control, so the
+runner's own limits (no GPU, a Linux host behind a Windows or Mac profile) aren't blamed on Hero.
 
 | Detector                                                                      | What it checks                                                                | On a new failure |
 | ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | ---------------- |
@@ -10,8 +10,10 @@ limits (no GPU, a Linux host behind a Windows or Mac profile) aren't blamed on H
 | [CreepJS](https://github.com/abrahamjuliot/creepjs)                           | fingerprint lies, headless and stealth signals                                | fails            |
 | [BotD](https://github.com/fingerprintjs/BotD)                                 | FingerprintJS's open-source bot verdict                                       | fails            |
 | [Brotector](https://github.com/kaliiiiiiiiii/brotector)                       | older webdriver checks (last updated 2024)                                    | information only |
+| DoubleAgent (`double-agent/` in this repository)                              | ~84,000 values against real Chrome: DOM, TLS, HTTP/2, headers, codecs         | fails            |
 
-Hero runs once per emulated operating system (Windows 11, macOS 15). Hero's own probes for driver traces are in
+Hero runs once per emulated operating system (Windows 11, macOS 15). The four detectors are in
+`test/detectors.test.ts`, DoubleAgent in `test/doubleAgent.test.ts`. Hero's own probes for driver traces are in
 `end-to-end/test/automationLeaks.test.ts` and run in the Test Matrix.
 
 ## Precautions
@@ -27,7 +29,9 @@ Hero runs once per emulated operating system (Windows 11, macOS 15). Hero's own 
   gitignored. CI uploads no report.
 - **Known failures don't block.** `baseline.json` lists each known failure with the issue that fixes it. The test
   fails on a failure that isn't listed, and on a listed one that now passes (remove it then). An entry can say
-  `mayPass` when its result varies, with the root cause in `why`.
+  `mayPass` when its result varies, with the root cause in `why`, and `profiles` when only some profiles fail it.
+  An entry without an issue is a difference that isn't Hero's to fix (for example the reference machines' window
+  size); its `why` says so.
 - **Never a required check.**
 
 ## Running it
@@ -47,8 +51,41 @@ sudo ip netns exec hero-offline sudo -u "$USER" env "PATH=$PATH" HERO_BOT_DETECT
 HERO_BOT_DETECTION=1 NODE_ENV=test ULX_DATA_DIR=.data-test npx jest bot-detection/test/detectors.test.js --runInBand
 ```
 
-`HERO_BOT_DETECTION_REPORTS` changes where reports go. `ULX_DEFAULT_BROWSER_ID` picks another installed Chrome, as
+For DoubleAgent, also see the next section. `HERO_BOT_DETECTION_REPORTS` changes where reports go. `ULX_DEFAULT_BROWSER_ID` picks another installed Chrome, as
 in the rest of the suite.
+
+## DoubleAgent
+
+DoubleAgent scores what each browser sends and runs against "probes": the values real Chrome of the same version
+produced on real Windows and Mac machines. The test generates the probes on each run from the profiles in
+[Stag-Org/browser-profile-data](https://github.com/Stag-Org/browser-profile-data) for the default Chrome, then
+loads every DoubleAgent page in Hero and in the control, and compares their scores. It needs:
+
+- **The profiles.** A clone of browser-profile-data next to this repository (`../browser-profile-data`), or its
+  path in `DA_PROFILES_DATA_DIR`. Only the default Chrome's profiles are read, so a sparse checkout is enough
+  (about 8 MB for Chrome 158):
+
+  ```bash
+  git clone --filter=blob:none --sparse https://github.com/Stag-Org/browser-profile-data ../browser-profile-data
+  git -C ../browser-profile-data sparse-checkout set --no-cone '/profiles/*--chrome-158-0/'
+  ```
+
+- **Its host names on loopback.** `double-agent.collect`, `sub.double-agent.collect`, `tls.double-agent.collect` and
+  `double-agent-external.collect` must resolve to `127.0.0.1`: add them to `/etc/hosts`, or, in a network namespace,
+  to `/etc/netns/<namespace>/hosts`.
+- **A certificate for them.** Self-signed is fine: Hero runs with `ULX_MITM_ALLOW_INSECURE=true` in tests, and the
+  control accepts only this certificate's public key.
+
+  ```bash
+  cd build/double-agent/collect/certs
+  openssl req -x509 -newkey rsa:2048 -nodes -keyout privkey.pem -out fullchain.pem -days 30 \
+    -subj "/CN=double-agent.collect" \
+    -addext "subjectAltName=DNS:double-agent.collect,DNS:sub.double-agent.collect,DNS:tls.double-agent.collect,DNS:double-agent-external.collect"
+  ```
+
+Then run `bot-detection/test/doubleAgent.test.js` the same way as the detectors. It takes about 3 minutes.
+DoubleAgent's servers listen on port 3000 and up (`COLLECT_PORT`). The TCP plugin is left out: it needs root to
+capture packets, and its check can't fail.
 
 ## Reading a failure
 

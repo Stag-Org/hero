@@ -3,8 +3,9 @@ import { CheckStatus, ICheckResult, IDetector } from './detectors';
 export interface IBaselineEntry {
   // detector id and check id, eg "rebrowser/runtimeEnableLeak"
   check: string;
-  // the issue that fixes it
-  issue: number;
+  // the issue that fixes it. Left out for an accepted difference that isn't Hero's to fix (eg the reference
+  // profile's machine differs from real users' machines); `why` then says so, and the entry may pass.
+  issue?: number;
   // limit the entry to these profile ids; all profiles when left out
   profiles?: string[];
   // the check sometimes passes (a timing window); passing then doesn't fail the job. Needs a root cause in `why`.
@@ -18,9 +19,9 @@ export interface IComparison {
   // Hero worse than the control, not in the baseline: fails the job
   newFailures: string[];
   // Hero worse than the control, in the baseline: warns
-  knownFailures: { check: string; issue: number }[];
+  knownFailures: { check: string; issue?: number }[];
   // in the baseline but Hero no longer worse than the control: fails the job, so the entry gets removed
-  fixed: { check: string; issue: number }[];
+  fixed: { check: string; issue?: number }[];
   // Hero worse than the control on a check the profile's claimed OS decides (Windows or Mac claimed on Linux)
   osBound: string[];
   // failing for both Hero and the control: what this machine can't pass
@@ -36,7 +37,7 @@ const severity: Record<CheckStatus, number> = { na: 0, pass: 0, warn: 1, fail: 2
  * fail where it warns). A check the control never reported counts as passed by it.
  */
 export function compare(
-  detector: IDetector,
+  detector: Pick<IDetector, 'id' | 'osBoundChecks' | 'informational'>,
   profile: { id: string; matchesHost: boolean },
   heroChecks: ICheckResult[],
   controlChecks: ICheckResult[],
@@ -69,7 +70,7 @@ export function compare(
     .map(id => ({ check: id, issue: entryFor(id).issue }))
     .sort((a, b) => a.check.localeCompare(b.check));
   const fixed = entries
-    .filter(x => !x.mayPass)
+    .filter(x => !x.mayPass && x.issue)
     .map(x => x.check.slice(detector.id.length + 1))
     .filter(id => !counted.includes(id))
     .map(id => ({ check: id, issue: entryFor(id).issue }));
@@ -105,7 +106,7 @@ export function publicSummary(comparisons: IComparison[]): string {
     let line = `${x.detector} (${x.profile}${x.informational ? ', information only' : ''}): ${parts.join(', ')}`;
     if (x.newFailures.length && !x.informational) line += `\n  new: ${x.newFailures.join(', ')}`;
     if (x.fixed.length && !x.informational) {
-      line += `\n  now passing (remove from baseline.json): ${x.fixed.map(f => `${f.check} (#${f.issue})`).join(', ')}`;
+      line += `\n  now passing (remove from baseline.json): ${x.fixed.map(f => `${f.check}${f.issue ? ` (#${f.issue})` : ''}`).join(', ')}`;
     }
     lines.push(line);
   }
