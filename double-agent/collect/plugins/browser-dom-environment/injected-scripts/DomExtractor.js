@@ -464,7 +464,11 @@ function DomExtractor(selfName, pageMeta = {}) {
       return 'SKIPPED VALUE';
     }
     try {
-      if (value && typeof value === 'symbol') {
+      if (typeof value === 'bigint') {
+        // BigInt values (e.g. a changeId property on the https page in Chrome 159) make JSON.stringify throw in
+        // runAndSave, so the page never saves; record them as strings
+        value = `${value}n`;
+      } else if (value && typeof value === 'symbol') {
         value = `${String(value)}`;
       } else if (value && (value instanceof Promise || typeof value.then === 'function')) {
         value = 'Promise';
