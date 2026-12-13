@@ -12,8 +12,9 @@ import TimeoutError from '@stag-org/commons/interfaces/TimeoutError';
 import { UpstreamProxyErrorCode } from '@stag-org/unblocked-specification/agent/net/UpstreamProxyErrors';
 import MitmSocketSession from './lib/MitmSocketSession';
 import CertificateError from './lib/CertificateError';
+import certificateCoversHost from './lib/certificateCoversHost';
 
-export { CertificateError };
+export { CertificateError, certificateCoversHost };
 
 let idCounter = 0;
 
@@ -43,6 +44,11 @@ export default class MitmSocket
   public remoteAddress: string;
   public localAddress: string;
   public serverName: string;
+  /**
+   * The hosts the website's certificate is valid for (DNS names and IP addresses). Undefined if the connection
+   * isn't TLS, or the connect binary doesn't report them.
+   */
+  public certificateNames?: string[];
 
   // eslint-disable-next-line no-multi-assign
   public id = (idCounter += 1);
@@ -107,6 +113,14 @@ export default class MitmSocket
 
   public setProxyUrl(url: string): void {
     this.connectOpts.proxyUrl = url;
+  }
+
+  /**
+   * Whether this connection's certificate is valid for `hostname`. Undefined when the certificate names are unknown.
+   */
+  public isCertificateValidFor(hostname: string): boolean | undefined {
+    if (!this.certificateNames) return undefined;
+    return certificateCoversHost(this.certificateNames, hostname);
   }
 
   public isHttp2(): boolean {
@@ -238,6 +252,7 @@ export default class MitmSocket
       }
       this.remoteAddress = message.remoteAddress;
       this.localAddress = message.localAddress;
+      if (Array.isArray(message.certificateNames)) this.certificateNames = message.certificateNames;
       this.emit('connect');
       this.connectPromise.resolve();
     } else if (status === 'error') {

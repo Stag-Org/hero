@@ -2,6 +2,8 @@ import { Helpers, TestLogger } from '@ulixee/unblocked-agent-testing';
 import * as http2 from 'http2';
 import { IncomingHttpHeaders, IncomingHttpStatusHeader } from 'http2';
 import { URL } from 'url';
+import * as Fs from 'fs';
+import * as net from 'net';
 import MitmSocket from '@stag-org/unblocked-agent-mitm-socket';
 import IHttpHeaders from '@stag-org/unblocked-specification/agent/net/IHttpHeaders';
 import MitmSocketSession from '@stag-org/unblocked-agent-mitm-socket/lib/MitmSocketSession';
@@ -11,6 +13,7 @@ import RequestSession from '../handlers/RequestSession';
 import HttpRequestHandler from '../handlers/HttpRequestHandler';
 import HeadersHandler from '../handlers/HeadersHandler';
 import MitmRequestContext from '../lib/MitmRequestContext';
+import MitmRequestAgent from '../lib/MitmRequestAgent';
 import { parseRawHeaders } from '../lib/Utils';
 import CacheHandler from '../handlers/CacheHandler';
 import env from '../env';
@@ -235,12 +238,88 @@ test('should send trailers', async () => {
   expect(trailers['mr-trailer']).toBe('1');
 });
 
-async function createH2Connection(sessionIdPrefix: string, url: string) {
+test('shares a connection with another host at the same IP only if its certificate covers that host', async () => {
+  const sessionByAuthority: { [authority: string]: http2.Http2Session } = {};
+  const server = http2.createSecureServer(
+    {
+      // valid for localhost and covered.test, not for not-covered.test
+      key: Fs.readFileSync(`${__dirname}/../../testing/certs/multi-host-key.pem`),
+      cert: Fs.readFileSync(`${__dirname}/../../testing/certs/multi-host-cert.pem`),
+    },
+    (req, res) => {
+      sessionByAuthority[req.headers[':authority']] = req.stream.session;
+      res.end('ok');
+    },
+  );
+  const sessions = new Set<http2.ServerHttp2Session>();
+  server.on('session', session => sessions.add(session));
+  await new Promise<void>(resolve => server.listen(0, resolve));
+  const port = (server.address() as net.AddressInfo).port;
+  Helpers.onClose(() => {
+    for (const session of sessions) session.destroy();
+    return new Promise<void>(resolve => server.close(() => resolve()));
+  });
+
+  // every host resolves to this server
+  const client = await createH2Connection('same-ip', `https://localhost:${port}`, session => {
+    session.lookupDns = async () => '127.0.0.1';
+  });
+  const request = async (authority: string): Promise<number> => {
+    const stream = client.request({ ':path': '/', ':authority': authority });
+    const headers = await new Promise<http2.IncomingHttpHeaders>((resolve, reject) => {
+      stream.once('response', resolve);
+      stream.once('error', reject);
+    });
+    await Helpers.readableToBuffer(stream);
+    return Number(headers[':status']);
+  };
+
+  await expect(request(`localhost:${port}`)).resolves.toBe(200);
+  await expect(request(`covered.test:${port}`)).resolves.toBe(200);
+  await expect(request(`not-covered.test:${port}`)).resolves.toBe(200);
+
+  const first = sessionByAuthority[`localhost:${port}`];
+  expect(first).toBeTruthy();
+  expect(sessionByAuthority[`not-covered.test:${port}`]).toBeTruthy();
+  expect({
+    coveredSharesConnection: sessionByAuthority[`covered.test:${port}`] === first,
+    notCoveredSharesConnection: sessionByAuthority[`not-covered.test:${port}`] === first,
+  }).toEqual({ coveredSharesConnection: true, notCoveredSharesConnection: false });
+});
+
+test('does not share a connection with another host if the certificate names are unknown', async () => {
+  const mitmServer = await MitmServer.start(certificateGenerator);
+  Helpers.onClose(() => mitmServer.close());
+  const fakeSocket = {
+    serverName: 'a.test',
+    isCertificateValidFor: () => undefined,
+  } as unknown as MitmSocket;
+
+  const canShare = (allowInsecureCertificates: boolean): boolean[] => {
+    const session = createSession(mitmServer, 'unknown-names');
+    session.allowInsecureCertificates = allowInsecureCertificates;
+    const agent = new MitmRequestAgent(session);
+    Helpers.onClose(() => agent.close());
+    return ['a.test', 'b.test'].map(host => agent['canShareConnection'](fakeSocket, host));
+  };
+
+  // verifying certificates: only the host the connection was opened for
+  expect(canShare(false)).toEqual([true, false]);
+  // not verifying certificates: as before
+  expect(canShare(true)).toEqual([true, true]);
+});
+
+async function createH2Connection(
+  sessionIdPrefix: string,
+  url: string,
+  configureSession?: (session: RequestSession) => void,
+) {
   const hostUrl = new URL(url);
   const mitmServer = await MitmServer.start(certificateGenerator);
   Helpers.onClose(() => mitmServer.close());
 
   const session = createSession(mitmServer, sessionIdPrefix);
+  configureSession?.(session);
   const sessionId = session.sessionId;
   const proxyCredentials = session.getProxyCredentials();
   const proxyHost = `http://${proxyCredentials}@localhost:${mitmServer.port}`;
