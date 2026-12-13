@@ -1,0 +1,77 @@
+name: MITM socket install (no Go)
+
+# Installs the published @stag-org/unblocked-agent-mitm-socket package from GitHub Packages on runners with Go
+# removed from PATH, so install.js must download connect from this repository's release. Then it makes a real
+# Chrome-emulated TLS + HTTP/2 request with the downloaded binary. macOS is left out on purpose: it is run
+# on demand only (see lint-and-test.yml).
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Package version or dist-tag to install'
+        default: latest
+  pull_request:
+    paths:
+      - 'agent/mitm-socket/install.js'
+      - 'agent/mitm-socket/package.dist.json'
+      - '.github/workflows/mitm-socket-install.yml'
+      - '.github/workflows/new-version.yml'
+      - '.github/scripts/mitm-socket-smoke.js'
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  install:
+    name: Install without Go (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, windows-11-arm, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://npm.pkg.github.com
+          scope: '@stag-org'
+
+      - name: Delete Go
+        shell: pwsh
+        # Runner images ship Go (Linux links it into /usr/bin), so delete the go binaries themselves rather than
+        # dropping whole PATH folders.
+        run: |
+          while ($go = Get-Command go -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1) {
+            "Deleting $($go.Source)"
+            if ($IsWindows) { Remove-Item -Force $go.Source } else { sudo rm -f $go.Source }
+            if ($LASTEXITCODE -or (Test-Path $go.Source)) { throw "could not delete $($go.Source)" }
+          }
+
+      - name: Check that Go is gone
+        shell: pwsh
+        run: |
+          $go = Get-Command go -ErrorAction SilentlyContinue
+          if ($go) { throw "go is still on PATH: $($go.Source)" }
+          node -p "'No go on PATH. node ' + process.version + ' on ' + process.platform + '-' + process.arch"
+
+      - name: npm install the socket package
+        shell: bash
+        working-directory: ${{ runner.temp }}
+        env:
+          # packages: read above; the @stag-org packages are linked to this repository
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ inputs.version || 'latest' }}
+        run: |
+          mkdir smoke && cd smoke
+          npm init -y > /dev/null
+          npm install --foreground-scripts "@stag-org/unblocked-agent-mitm-socket@$VERSION"
+
+      - name: Connect with the downloaded binary
+        shell: bash
+        working-directory: ${{ runner.temp }}/smoke
+        run: node "$GITHUB_WORKSPACE/.github/scripts/mitm-socket-smoke.js"
