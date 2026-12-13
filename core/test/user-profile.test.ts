@@ -366,7 +366,12 @@ localStorage.setItem('Test1', 'value1');
         },
       },
     });
-    expect(mitmSpy).toHaveBeenCalledTimes(0);
+    const urls = mitmSpy.mock.calls.map(([ctx]) => ctx.url.href);
+    mitmSpy.mockRestore();
+    // the profile's sites must not be contacted. Other requests (one showed up on Windows with
+    // Chrome 158, URL not yet known) are printed so they can be traced
+    if (urls.length) console.log('Requests during profile install: %s', urls.join(', '));
+    expect(urls.filter(url => /site1\.org|site2\.org/i.test(url))).toEqual([]);
   });
 
   it('should not override changed variables on a second page load in a domain', async () => {

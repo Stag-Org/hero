@@ -1,19 +1,19 @@
 import { BrowserUtils, TestLogger } from '@ulixee/unblocked-agent-testing';
 import { TestServer } from './server';
 import { Browser, BrowserContext, Page } from '../index';
-import { IWorker } from '@stag-org/unblocked-specification/agent/browser/IWorker';
 
 /**
  * The 'worker' event fires as soon as Chrome attaches to a worker, before the worker has run its
- * script. Until then the script's globals don't exist, and calling fetch() from the worker crashes
- * Chrome's renderer (the page and worker die with "Target closed"). Wait for worker.js to run.
+ * script. Evaluating in the worker before then (fetch() on older Chrome, any Runtime.evaluate on
+ * Chrome 158 on Windows) crashes Chrome's renderer ("Target closed"). worker.html sets
+ * window.workerScriptRan when the worker's first message arrives, so wait for that on the page.
  */
-async function waitForWorkerScript(worker: IWorker): Promise<void> {
+async function waitForWorkerScript(page: Page): Promise<void> {
   for (let i = 0; i < 200; i += 1) {
-    if (await worker.evaluate<boolean>(`typeof self.workerFunction === 'function'`)) return;
+    if (await page.evaluate<boolean>(`window.workerScriptRan === true`)) return;
     await new Promise(resolve => setTimeout(resolve, 25));
   }
-  throw new Error(`${worker.url} did not run its script within 5 seconds`);
+  throw new Error(`the page's worker did not run its script within 5 seconds`);
 }
 
 describe('Worker test', () => {
@@ -55,7 +55,7 @@ describe('Worker test', () => {
     const worker = page.workers[0];
     expect(worker.url).toContain('worker.js');
 
-    await waitForWorkerScript(worker);
+    await waitForWorkerScript(page);
     expect(await worker.evaluate(`self.workerFunction()`)).toBe('worker function result');
     await page.goto(server.emptyPage);
     expect(page.workers.length).toBe(0);
@@ -146,7 +146,7 @@ describe('Worker test', () => {
       page.goto(`${server.baseUrl}/worker/worker.html`),
     ]);
     // fetch() in a worker whose script hasn't started yet crashes Chrome's renderer
-    await waitForWorkerScript(workerEvent.worker);
+    await waitForWorkerScript(page);
     const url = `${server.baseUrl}/one-style.css`;
     const requestPromise = page.waitOn(
       'resource-will-be-requested',

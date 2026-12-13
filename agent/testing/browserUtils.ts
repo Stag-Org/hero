@@ -77,7 +77,12 @@ export class PageHooks implements IBrowserHooks, IBrowserContextHooks {
       devtools
         .send('Emulation.setTimezoneOverride', { timezoneId: this.timezoneId })
         .catch(() => null),
-      devtools.send('Emulation.setLocaleOverride', { locale: this.locale }).catch(err => err),
+      devtools
+        .send('Emulation.setLocaleOverride', {
+          // takes a single locale; Chrome 158+ rejects an Accept-Language list like "en-US,en"
+          locale: this.locale?.split(',')[0].split(';')[0].trim() || undefined,
+        })
+        .catch(err => err),
       this.viewport
         ? devtools
             .send('Emulation.setDeviceMetricsOverride', {

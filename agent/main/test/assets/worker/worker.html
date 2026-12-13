@@ -7,6 +7,8 @@
     <script>
       var worker = new Worker('worker.js');
       worker.onmessage = function(message) {
+        // the worker posts once its script has run (tests wait on this before evaluating in it)
+        window.workerScriptRan = true;
         console.log(message.data);
       };
     </script>
