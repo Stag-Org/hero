@@ -14,6 +14,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+import { IUpstreamProxyConnectError } from '@stag-org/unblocked-specification/agent/net/UpstreamProxyErrors';
 import { IBoundLog } from '@stag-org/commons/interfaces/ILog';
 import { CanceledPromiseError } from '@stag-org/commons/interfaces/IPendingWaitEvent';
 import EventSubscriber from '@stag-org/commons/lib/EventSubscriber';
@@ -269,12 +270,21 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
   }
 
   async navigate(url: string, options: { referrer?: string } = {}): Promise<{ loaderId: string }> {
+    const startTime = Date.now();
     const navigationResponse = await this.devtoolsSession.send('Page.navigate', {
       url,
       referrer: options.referrer,
       frameId: this.mainFrame.id,
     });
-    if (navigationResponse.errorText) throw new Error(navigationResponse.errorText);
+    if (navigationResponse.errorText) {
+      // Chrome only sees the error page the MITM answered with. Report the proxy's own error, with a
+      // stable code, so a client can tell a failing proxy apart from a failing website.
+      const proxyError = this.browserContext.resources.getUpstreamProxyErrorSince(startTime);
+      if (proxyError) {
+        throw createUpstreamProxyNavigationError(proxyError, navigationResponse.errorText);
+      }
+      throw new Error(navigationResponse.errorText);
+    }
     await this.framesManager.waitForFrame(navigationResponse, url, true);
     return { loaderId: navigationResponse.loaderId };
   }
@@ -789,4 +799,17 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
       isMitmEnabled,
     );
   }
+}
+
+function createUpstreamProxyNavigationError(
+  proxyError: IUpstreamProxyConnectError,
+  browserErrorText: string,
+): IUpstreamProxyConnectError {
+  const error = new Error(
+    `${proxyError.message} (${browserErrorText})`,
+  ) as IUpstreamProxyConnectError;
+  error.name = proxyError.name;
+  error.code = proxyError.code;
+  if (proxyError.proxyStatusCode) error.proxyStatusCode = proxyError.proxyStatusCode;
+  return error;
 }

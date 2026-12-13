@@ -9,6 +9,7 @@ import EventSubscriber from '@stag-org/commons/lib/EventSubscriber';
 import IHttpSocketConnectOptions from '@stag-org/unblocked-specification/agent/net/IHttpSocketConnectOptions';
 import { IBoundLog } from '@stag-org/commons/interfaces/ILog';
 import TimeoutError from '@stag-org/commons/interfaces/TimeoutError';
+import { UpstreamProxyErrorCode } from '@stag-org/unblocked-specification/agent/net/UpstreamProxyErrors';
 import MitmSocketSession from './lib/MitmSocketSession';
 import CertificateError from './lib/CertificateError';
 
@@ -309,9 +310,13 @@ export default class MitmSocket
 
 class Socks5ProxyConnectError extends Error {
   override name = 'Socks5ProxyConnectError';
+  readonly code = UpstreamProxyErrorCode.Connect;
 }
 class HttpProxyConnectError extends Error {
   override name = 'HttpProxyConnectError';
+  readonly code = UpstreamProxyErrorCode.Connect;
+  // the status the proxy answered the CONNECT request with, when it answered (eg, 407 or 502)
+  proxyStatusCode?: number;
 }
 class SocketConnectError extends Error {
   override name = 'SocketConnectError';
@@ -327,9 +332,12 @@ function buildConnectError(connectError: string, callStack: string, host?: strin
       connectError.replace('SOCKS5_PROXY_ERR', 'Socks5 Proxy Connect Error').trim(),
     );
   } else if (connectError.includes('HTTP_PROXY_ERR')) {
-    error = new HttpProxyConnectError(
+    const proxyError = new HttpProxyConnectError(
       connectError.replace('HTTP_PROXY_ERR', 'Http Proxy Connect Error').trim(),
     );
+    const statusMatch = connectError.match(/HTTP_PROXY_ERR connection refused \((\d{3})\)/);
+    if (statusMatch) proxyError.proxyStatusCode = Number(statusMatch[1]);
+    error = proxyError;
   } else {
     error = new SocketConnectError(connectError.trim());
   }

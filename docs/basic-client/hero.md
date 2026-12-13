@@ -83,7 +83,10 @@ const Hero = require('@stag-org/hero-playground');
   - showDevtools: `boolean` - Automatically show devtools when Chrome is open using `showChrome`. Default `false`.
   - showChromeAlive `boolean`. A boolean whether to show the ChromeAlive! window in Ulixee Desktop (must be active in Ulixee Cloud). Default `false`.
   - userProfile `IUserProfile`. A json object matching the format created by [hero.exportUserProfile()](#export-profile). This property allows restoring user storage and cookies from a previous session.
-  - upstreamProxyUrl `string`. A socks5 or http proxy url (and optional auth) to use for all HTTP requests in this session. The optional "auth" should be included in the UserInfo section of the url, eg: `http://username:password@proxy.com:80`.
+  - upstreamProxyUrl `string | ProxyPool | { pool, tags?, stickyKey? }`. A socks5 or http proxy url (and optional auth) to use for all HTTP requests in this session. The optional "auth" should be included in the UserInfo section of the url, eg: `http://username:password@proxy.com:80`. Or a [ProxyPool](../PROXY.md#4-proxypool) (or any object with an `acquire` method), which leases a proxy when the session is created and gets it back when the session closes. See [Proxies in Hero](../PROXY.md).
+  - upstreamProxyExitCheck `object`. Fails the session before its first page unless the proxy exits where expected. A ProxyPool with `verifyExit` sets this for you. Needs an IP database in Core (`ULX_GEOIP_DB`, `ULX_GEOIP_ASN_DB`).
+    - countryCode `string`. The ISO country code the exit IP must be in, eg `US`.
+    - rejectHostingNetwork `boolean`. Fail when the exit IP belongs to a hosting or cloud network.
   - upstreamProxyUseSystemDns `boolean`. A variable to indicate DNS should be resolved on the host machine. By default, if a proxy is used, hosts will be resolved by the remote proxy.
   - upstreamProxyIpMask `object`. Optional settings to mask the Public IP Address of a host machine when using a proxy. This is used by the default BrowserEmulator to mask WebRTC IPs.
     - ipLookupService `string`. The URL of an http based IpLookupService. A list of common options can be found in the [Unblocked Plugin](https://github.com/ulixee/hero/blob/main/plugins/default-browser-emulator/lib/helpers/lookupPublicIp.ts#L81).
@@ -227,6 +230,12 @@ A human-readable identifier of the current Hero session.
 Returns all open browser tabs.
 
 #### **Type**: [`Promise<Tab[]>`](../advanced-client/tab.md)
+
+### hero.upstreamProxyLease {#upstream-proxy-lease}
+
+The proxy leased for this session when `upstreamProxyUrl` was a [ProxyPool](../PROXY.md#4-proxypool), else `null`. Call `report('blocked')` on it when a website blocked the session. Proxy failures are reported for you.
+
+#### **Type**: `Promise<IProxyLease | null>`
 
 ### hero.url {#url}
 

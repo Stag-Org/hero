@@ -49,6 +49,11 @@ import IResourceFilterProperties from '@stag-org/hero-interfaces/IResourceFilter
 import { CanceledPromiseError } from '@stag-org/commons/interfaces/IPendingWaitEvent';
 import ShutdownHandler from '@stag-org/commons/lib/ShutdownHandler';
 import { EventEmitter } from 'events';
+import { inspect } from 'util';
+import {
+  isUpstreamProxyConnectError,
+  isUpstreamProxyExitError,
+} from '@stag-org/unblocked-specification/agent/net/UpstreamProxyErrors';
 import DetachedElement from './DetachedElement';
 import DetachedResource from './DetachedResource';
 import WebsocketResource from './WebsocketResource';
@@ -61,7 +66,8 @@ import IInteractions, {
   ITypeInteraction,
 } from '../interfaces/IInteractions';
 import Tab, { createTab, getCoreTab } from './Tab';
-import IHeroCreateOptions from '../interfaces/IHeroCreateOptions';
+import IHeroCreateOptions, { IHeroProxyPoolOptions } from '../interfaces/IHeroCreateOptions';
+import { IProxyLease, IProxyOutcome, IProxyProvider } from '../interfaces/IProxyProvider';
 import AwaitedEventTarget from './AwaitedEventTarget';
 import IHeroDefaults from '../interfaces/IHeroDefaults';
 import ConnectionFactory from '../connections/ConnectionFactory';
@@ -110,6 +116,9 @@ export default class Hero extends AwaitedEventTarget<IHeroEvents> {
   #activeTab: Tab;
   #isClosingPromise: Promise<void>;
 
+  #upstreamProxyRequest: IHeroProxyPoolOptions;
+  #upstreamProxyLease: HeroProxyLease;
+
   #detachedElements: DetachedElements;
   #detachedResources: DetachedResources;
   #directEventEmitter = new EventEmitter();
@@ -138,7 +147,12 @@ export default class Hero extends AwaitedEventTarget<IHeroEvents> {
 
     bindFunctions(this);
 
-    const { name, connectionToCore, callsiteLocator, ...options } = createOptions;
+    const { name, connectionToCore, callsiteLocator, upstreamProxyUrl, ...options } = createOptions;
+    if (typeof upstreamProxyUrl === 'string') {
+      (options as ISessionCreateOptions).upstreamProxyUrl = upstreamProxyUrl;
+    } else if (upstreamProxyUrl) {
+      this.#upstreamProxyRequest = toProxyPoolOptions(upstreamProxyUrl);
+    }
     options.blockedResourceTypes ??= Hero.defaults.blockedResourceTypes;
     options.blockedResourceUrls ??= Hero.defaults.blockedResourceUrls;
     options.userProfile ??= Hero.defaults.userProfile;
@@ -235,6 +249,14 @@ export default class Hero extends AwaitedEventTarget<IHeroEvents> {
     return this.activeTab.url;
   }
 
+  /**
+   * The proxy leased for this session when it was given a proxy pool, else null. Report how the
+   * session went with `report('blocked')` (proxy failures are reported for you).
+   */
+  public get upstreamProxyLease(): Promise<IProxyLease | null> {
+    return this.#getCoreSessionOrReject().then(() => this.#upstreamProxyLease ?? null);
+  }
+
   public get coreHost(): Promise<string> {
     return Promise.resolve(this.#connectionToCore?.transport.host);
   }
@@ -300,7 +322,11 @@ export default class Hero extends AwaitedEventTarget<IHeroEvents> {
       try {
         const sessionOrError = await this.#coreSessionPromise;
         if (sessionOrError instanceof CoreSession) {
-          await sessionOrError.close();
+          try {
+            await sessionOrError.close();
+          } finally {
+            this.#upstreamProxyLease?.close();
+          }
         }
         if (this.#didAutoCreateConnection) {
           await this.#connectionToCore.disconnect();
@@ -682,14 +708,20 @@ export default class Hero extends AwaitedEventTarget<IHeroEvents> {
 
   #getCoreSessionOrReject(): Promise<CoreSession> {
     if (!this.#coreSessionPromise) {
-      this.#coreSessionPromise = this.#connectionToCore
-        .createSession(this.#options, this.#callsiteLocator)
+      this.#coreSessionPromise = this.#leaseUpstreamProxy()
+        .then(() => this.#connectionToCore.createSession(this.#options, this.#callsiteLocator))
         .then(session => {
-          if (session instanceof CoreSession) this.#initializeClientPlugins(this.#clientPlugins);
+          if (session instanceof CoreSession) {
+            this.#upstreamProxyLease?.onSessionCreated(session);
+            this.#initializeClientPlugins(this.#clientPlugins);
+          }
           this.#directEventEmitter.emit('connected');
           return session;
         })
-        .catch(err => err);
+        .catch(err => {
+          this.#upstreamProxyLease?.onSessionFailed(err);
+          return err;
+        });
 
       const coreTab = this.#coreSessionPromise
         .then(x => {
@@ -708,6 +740,15 @@ export default class Hero extends AwaitedEventTarget<IHeroEvents> {
       if (coreSession === null) return null;
       throw coreSession;
     });
+  }
+
+  async #leaseUpstreamProxy(): Promise<void> {
+    if (!this.#upstreamProxyRequest) return;
+    const { pool, tags, stickyKey } = this.#upstreamProxyRequest;
+    const lease = await pool.acquire({ tags, stickyKey });
+    this.#upstreamProxyLease = new HeroProxyLease(lease);
+    this.#options.upstreamProxyUrl = lease.url;
+    if (lease.exitCheck) this.#options.upstreamProxyExitCheck = lease.exitCheck;
   }
 
   #initializeClientPlugins(plugins: IClientPlugin[]): void {
@@ -750,4 +791,91 @@ async function getCoreFrameForInteractions(
       if (coreFrame) return coreFrame;
     }
   }
+}
+
+function toProxyPoolOptions(option: IProxyProvider | IHeroProxyPoolOptions): IHeroProxyPoolOptions {
+  if (typeof (option as IProxyProvider).acquire === 'function') {
+    return { pool: option as IProxyProvider };
+  }
+  if (typeof (option as IHeroProxyPoolOptions).pool?.acquire === 'function') {
+    return option as IHeroProxyPoolOptions;
+  }
+  throw new TypeError(
+    'upstreamProxyUrl must be a url, a proxy pool, or { pool, tags?, stickyKey? }.',
+  );
+}
+
+/**
+ * A session's lease on a pool proxy. Reports proxy failures by itself (at most one per session), and
+ * reports "ok" when the session closes if nothing else was reported.
+ */
+class HeroProxyLease implements IProxyLease {
+  #hasReported = false;
+  #isClosed = false;
+
+  get url(): string {
+    return this.lease.url;
+  }
+
+  get name(): string {
+    return this.lease.name;
+  }
+
+  get tags(): IProxyLease['tags'] {
+    return this.lease.tags;
+  }
+
+  get exitCheck(): IProxyLease['exitCheck'] {
+    return this.lease.exitCheck;
+  }
+
+  constructor(private readonly lease: IProxyLease) {}
+
+  report(outcome: IProxyOutcome): void {
+    this.#hasReported = true;
+    this.lease.report(outcome);
+  }
+
+  release(): void {
+    this.close();
+  }
+
+  onSessionCreated(session: CoreSession): void {
+    if (this.lease.exitCheck) this.lease.exitVerified?.();
+    session.emitter.on('command-error', (_command: string, error: Error) => {
+      if (this.#isClosed || this.#hasReported) return;
+      const outcome = getProxyOutcomeForError(error);
+      if (outcome) this.report(outcome);
+    });
+  }
+
+  onSessionFailed(error: Error): void {
+    const outcome = getProxyOutcomeForError(error);
+    if (outcome) this.report(outcome);
+    this.#isClosed = true;
+    this.lease.release();
+  }
+
+  close(): void {
+    if (this.#isClosed) return;
+    this.#isClosed = true;
+    if (!this.#hasReported) this.report('ok');
+    this.lease.release();
+  }
+
+  toJSON(): unknown {
+    return { name: this.name, tags: this.tags };
+  }
+
+  [inspect.custom](): string {
+    return `ProxyLease { name: ${JSON.stringify(this.name)} }`;
+  }
+}
+
+function getProxyOutcomeForError(error: Error): IProxyOutcome | null {
+  if (isUpstreamProxyConnectError(error)) return 'proxy-error';
+  if (isUpstreamProxyExitError(error)) {
+    return error.reason === 'lookup-failed' ? 'proxy-error' : 'exit-mismatch';
+  }
+  return null;
 }
