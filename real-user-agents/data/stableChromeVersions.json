@@ -1,5 +1,70 @@
 [
   {
+    "id": "chrome-159-0",
+    "name": "chrome",
+    "majorVersion": 159,
+    "buildVersion": 8154,
+    "stablePatchesByOs": {
+      "mac": [
+        59
+      ],
+      "win": [
+        59
+      ],
+      "linux": [
+        58
+      ]
+    }
+  },
+  {
+    "id": "chrome-158-0",
+    "name": "chrome",
+    "majorVersion": 158,
+    "buildVersion": 8127,
+    "stablePatchesByOs": {
+      "mac": [
+        109,
+        108
+      ],
+      "win": [],
+      "linux": [
+        107,
+        88,
+        36
+      ]
+    }
+  },
+  {
+    "id": "chrome-157-0",
+    "name": "chrome",
+    "majorVersion": 157,
+    "buildVersion": 8103,
+    "stablePatchesByOs": {
+      "mac": [],
+      "win": [],
+      "linux": [
+        78,
+        50,
+        38
+      ]
+    }
+  },
+  {
+    "id": "chrome-156-0",
+    "name": "chrome",
+    "majorVersion": 156,
+    "buildVersion": 8078,
+    "stablePatchesByOs": {
+      "mac": [],
+      "win": [],
+      "linux": [
+        79,
+        73,
+        47
+      ]
+    }
+  },
+  {
     "id": "chrome-148-0",
     "name": "chrome",
     "majorVersion": 148,
