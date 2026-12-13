@@ -1,0 +1,59 @@
+// Smoke test for an npm-installed @stag-org/unblocked-agent-mitm-socket (run by mitm-socket-install.yml).
+// Run it from the folder that holds node_modules. It makes a real Chrome-emulated TLS connection with the
+// downloaded connect binary and sends one HTTP/2 request over it.
+const { createRequire } = require('module');
+const fs = require('fs');
+const http2 = require('http2');
+const os = require('os');
+const path = require('path');
+
+const requireInstalled = createRequire(path.join(process.cwd(), 'package.json'));
+const packageName = '@stag-org/unblocked-agent-mitm-socket';
+const packageDir = path.dirname(requireInstalled.resolve(`${packageName}/package.json`));
+const MitmSocket = requireInstalled(packageName).default;
+const MitmSocketSession = requireInstalled(`${packageName}/lib/MitmSocketSession`).default;
+const { log } = requireInstalled('@stag-org/commons/lib/Logger').default(module);
+
+const host = process.env.SMOKE_HOST || 'github.com';
+const clientHelloId = process.env.SMOKE_CLIENT_HELLO_ID || 'chrome-158';
+
+(async function main() {
+  const binDir = path.join(packageDir, 'dist', `${os.platform()}-${os.arch()}`);
+  const binary = path.join(binDir, os.platform() === 'win32' ? 'connect.exe' : 'connect');
+  if (!fs.existsSync(binary)) throw new Error(`connect binary not installed at ${binary}`);
+  const version = fs.readFileSync(path.join(binDir, 'version'), 'utf8');
+  console.log('Installed %s (version file %s, %d bytes)', binary, version, fs.statSync(binary).size);
+
+  const session = new MitmSocketSession(log, { clientHelloId, rejectUnauthorized: true });
+  const socket = new MitmSocket('smoke', log, {
+    host,
+    port: '443',
+    servername: host,
+    isSsl: true,
+  });
+  try {
+    await socket.connect(session, 30e3);
+    console.log('TLS connected to %s as %s, ALPN=%s', host, clientHelloId, socket.alpn);
+    if (socket.alpn !== 'h2') throw new Error(`expected ALPN h2, got ${socket.alpn}`);
+
+    const client = http2.connect(`https://${host}`, { createConnection: () => socket.socket });
+    const status = await new Promise((resolve, reject) => {
+      const request = client.request({ ':path': '/' });
+      request.once('response', headers => resolve(headers[':status']));
+      request.once('error', reject);
+      request.resume();
+      request.end();
+    });
+    client.destroy();
+    console.log('HTTP/2 GET https://%s/ -> %s', host, status);
+    if (!(status >= 200 && status < 400)) throw new Error(`unexpected status ${status}`);
+  } finally {
+    socket.close();
+    session.close();
+  }
+  console.log('OK: the downloaded connect binary works');
+  process.exit(0);
+})().catch(error => {
+  console.error(error);
+  process.exit(1);
+});
