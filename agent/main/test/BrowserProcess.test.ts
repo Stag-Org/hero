@@ -1,5 +1,7 @@
 import { BrowserUtils, TestLogger, Helpers } from '@ulixee/unblocked-agent-testing/index';
+import * as Fs from 'fs';
 import * as Os from 'os';
+import * as Path from 'path';
 import { Browser } from '../index';
 import BrowserLaunchError from '../errors/BrowserLaunchError';
 
@@ -40,6 +42,27 @@ describe('launchProcess', () => {
     await browser.launch();
     await Promise.all([browser.close(), browser.close()]);
     await expect(browser.close()).resolves.toBe(undefined);
+  });
+
+  it('should reject if Chrome exits while a child process keeps the DevTools pipe open', async () => {
+    if (Os.platform() !== 'linux') return;
+    // Stands in for a Chrome that exits during launch while one of its own child processes still
+    // holds the DevTools pipe, so the pipe doesn't close when Chrome exits.
+    const executablePath = Path.join(Os.tmpdir(), `hero-exiting-chrome-${process.pid}.sh`);
+    Fs.writeFileSync(executablePath, '#!/bin/sh\nsleep 2 &\nsleep 0.2\nexit 1\n', { mode: 0o755 });
+    try {
+      const browser = new Browser({
+        ...BrowserUtils.defaultBrowserEngine,
+        executablePath,
+        launchArguments: [],
+      });
+      Helpers.needsClosing.push(browser);
+      const error = await browser.launch().catch(e => e);
+      expect(error).toBeInstanceOf(BrowserLaunchError);
+      expect(error.message).toContain('exit code: 1');
+    } finally {
+      Fs.unlinkSync(executablePath);
+    }
   });
 
   it('should throw a friendly error if its headed and there is no xserver on linux running', async () => {

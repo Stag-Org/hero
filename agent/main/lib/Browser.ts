@@ -518,9 +518,14 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
       const devtoolsSession = this.connection.getSession(sessionId);
       if (!devtoolsSession) return;
 
-      const context = this.getBrowserContext(targetInfo.browserContextId);
-      context?.onSharedWorkerAttached(devtoolsSession, targetInfo).catch(() => null);
-      if (event.waitingForDebugger) {
+      // Chrome starts its own extensions' service workers (such as Hangouts' thunk.js) inside new
+      // browser contexts. They belong to no page, so don't hand them to one.
+      const isExtensionWorker = targetInfo.url.startsWith('chrome-extension://');
+      if (!isExtensionWorker) {
+        const context = this.getBrowserContext(targetInfo.browserContextId);
+        context?.onSharedWorkerAttached(devtoolsSession, targetInfo).catch(() => null);
+      }
+      if (event.waitingForDebugger || isExtensionWorker) {
         devtoolsSession
           .send('Runtime.runIfWaitingForDebugger')
           .catch(() => null)
