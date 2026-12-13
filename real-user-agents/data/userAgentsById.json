@@ -83326,7 +83326,9 @@
       109,
       108
     ],
-    "stablePatchVersions": [],
+    "stablePatchVersions": [
+      108
+    ],
     "browserBaseVersion": [
       158,
       0,
@@ -90853,7 +90855,9 @@
       109,
       108
     ],
-    "stablePatchVersions": [],
+    "stablePatchVersions": [
+      108
+    ],
     "browserBaseVersion": [
       158,
       0,
