@@ -2,10 +2,12 @@ import * as Fs from 'fs';
 import * as Os from 'os';
 import * as Path from 'path';
 import { MmdbGeoIpResolver, getDefaultGeoIpResolver, isValidTimezoneId } from '../lib/GeoIp';
+import { isHostingNetwork } from '../lib/HostingNetworks';
 import buildMmdb from './helpers/buildMmdb';
 
 let tmpDir: string;
 let databasePath: string;
+let asnDatabasePath: string;
 const originalRefreshInterval = MmdbGeoIpResolver.refreshCheckIntervalMs;
 
 const tokyo = {
@@ -33,11 +35,33 @@ beforeAll(() => {
       { cidr: '192.0.2.0/24', record: { country: { iso_code: 'US' } } },
     ]),
   );
+  asnDatabasePath = Path.join(tmpDir, 'asn.mmdb');
+  Fs.writeFileSync(
+    asnDatabasePath,
+    buildMmdb(
+      [
+        {
+          cidr: '203.0.113.0/24',
+          record: { autonomous_system_number: 16509, autonomous_system_organization: 'AMAZON-02' },
+        },
+        {
+          cidr: '198.51.100.0/25',
+          record: { autonomous_system_number: 7922, autonomous_system_organization: 'COMCAST-7922' },
+        },
+        {
+          cidr: '198.51.100.128/25',
+          record: { autonomous_system_number: 64500, autonomous_system_organization: 'Example Hosting Ltd' },
+        },
+      ],
+      { databaseType: 'GeoLite2-ASN' },
+    ),
+  );
 });
 
 afterEach(() => {
   MmdbGeoIpResolver.refreshCheckIntervalMs = originalRefreshInterval;
   delete process.env.ULX_GEOIP_DB;
+  delete process.env.ULX_GEOIP_ASN_DB;
 });
 
 afterAll(() => {
@@ -134,7 +158,61 @@ describe('MmdbGeoIpResolver', () => {
   });
 });
 
+describe('MmdbGeoIpResolver with an ASN database', () => {
+  it('adds the network and whether it is a hosting network', async () => {
+    const resolver = new MmdbGeoIpResolver(databasePath, { asnDatabasePath });
+    await expect(resolver.lookup('203.0.113.7')).resolves.toEqual({
+      timezoneId: 'Asia/Tokyo',
+      countryCode: 'JP',
+      latitude: 35.6895,
+      longitude: 139.6917,
+      asn: 16509,
+      asOrganization: 'AMAZON-02',
+      isHostingNetwork: true,
+    });
+    await expect(resolver.lookup('198.51.100.9')).resolves.toMatchObject({
+      countryCode: 'US',
+      asn: 7922,
+      isHostingNetwork: false,
+    });
+    // only in the ASN database
+    await expect(resolver.lookup('198.51.100.200')).resolves.toMatchObject({
+      countryCode: undefined,
+      asn: 64500,
+      isHostingNetwork: true,
+    });
+  });
+
+  it('works with an ASN database alone', async () => {
+    const resolver = new MmdbGeoIpResolver(null, { asnDatabasePath });
+    await expect(resolver.lookup('198.51.100.9')).resolves.toMatchObject({
+      timezoneId: undefined,
+      asn: 7922,
+      isHostingNetwork: false,
+    });
+  });
+});
+
+describe('isHostingNetwork', () => {
+  it('knows the large clouds by number and hosting companies by name', () => {
+    expect(isHostingNetwork(16509, 'AMAZON-02')).toBe(true);
+    expect(isHostingNetwork(14061, 'DIGITALOCEAN-ASN')).toBe(true);
+    expect(isHostingNetwork(64512, 'Some Cloud Services GmbH')).toBe(true);
+    expect(isHostingNetwork(64512, 'Example Data Center LLC')).toBe(true);
+    expect(isHostingNetwork(7922, 'COMCAST-7922')).toBe(false);
+    expect(isHostingNetwork(3320, 'Deutsche Telekom AG')).toBe(false);
+    expect(isHostingNetwork(21928, 'T-MOBILE-AS21928')).toBe(false);
+    expect(isHostingNetwork(undefined, undefined)).toBe(false);
+  });
+});
+
 describe('getDefaultGeoIpResolver', () => {
+  it('reads networks from ULX_GEOIP_ASN_DB', async () => {
+    process.env.ULX_GEOIP_ASN_DB = asnDatabasePath;
+    const resolver = getDefaultGeoIpResolver();
+    await expect(resolver.lookup('203.0.113.7')).resolves.toMatchObject({ asn: 16509 });
+  });
+
   it('is off unless ULX_GEOIP_DB is set', () => {
     expect(getDefaultGeoIpResolver()).toBeNull();
     process.env.ULX_GEOIP_DB = databasePath;
