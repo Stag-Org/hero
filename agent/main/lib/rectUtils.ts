@@ -70,8 +70,12 @@ export function createPointInRect(
   const innerHeight = height - paddingHeight;
   y += paddingHeight / 2;
 
-  x += Math.random() * innerWidth;
-  y += Math.random() * innerHeight;
+  // Pick the point inside the ellipse that fits the padded box, not in its corners: round controls
+  // (Chrome 158 hit-tests a radio button by its circle) and rounded corners don't take clicks there.
+  const angle = Math.random() * 2 * Math.PI;
+  const distance = Math.sqrt(Math.random());
+  x += innerWidth / 2 + Math.cos(angle) * distance * (innerWidth / 2);
+  y += innerHeight / 2 + Math.sin(angle) * distance * (innerHeight / 2);
 
   if (options?.constrainToViewport) {
     const { constrainToViewport } = options;

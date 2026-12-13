@@ -98,6 +98,17 @@ describe('createPointInRect', () => {
     expect(point.x).toBeLessThanOrEqual(8);
   });
 
+  test('creates points that hit a round control such as a radio button', () => {
+    // Chrome 158 hit-tests a radio button (13 by 13 pixels) by its circle, so a point in a corner of
+    // its box clicks the page behind it.
+    const radio = { x: 88.21875, y: 11, width: 13, height: 13 };
+    const center = { x: radio.x + radio.width / 2, y: radio.y + radio.height / 2 };
+    for (let i = 0; i < 10e3; i += 1) {
+      const point = createPointInRect(radio, { paddingPercent: { height: 10, width: 10 } });
+      expect(Math.hypot(point.x - center.x, point.y - center.y)).toBeLessThanOrEqual(radio.width / 2);
+    }
+  });
+
   test('creates points in a rect with padding when position is negative', () => {
     const point = createPointInRect(
       { x: 0, y: -10, width: 10, height: 10 },
