@@ -7,6 +7,9 @@ name: Test Matrix
 #
 # Older Chrome versions (BROWSERS in the matrix step) run weekly, not on PRs: they slowed every PR and were the
 # source of version-specific flakes. Run them on demand with "Also run older Chrome versions" checked.
+#
+# "Worker stress rounds" (manual runs only) replaces the test suite with that many rounds of the worker tests while
+# every core is kept busy, to measure how often a worker misses its emulation under load (#44).
 on:
   push:
     branches:
@@ -27,11 +30,15 @@ on:
         description: 'Also run older Chrome versions (run weekly anyway)'
         type: boolean
         default: false
+      worker_stress_rounds:
+        description: 'Instead of the suite, run the worker tests this many times under full CPU load (0 = off)'
+        type: number
+        default: 0
 
 concurrency:
   # a labeling run gets its own group so it doesn't cancel the regular run for the same commit; so does the weekly
   # run, so it and a push to the default branch don't cancel each other
-  group: ${{ github.workflow }}-${{ github.ref }}${{ github.event.action == 'labeled' && format('-label-{0}', github.event.label.name) || '' }}${{ github.event_name == 'schedule' && '-weekly' || '' }}
+  group: ${{ github.workflow }}-${{ github.ref }}${{ github.event.action == 'labeled' && format('-label-{0}', github.event.label.name) || '' }}${{ github.event_name == 'schedule' && '-weekly' || '' }}${{ inputs.worker_stress_rounds > 0 && '-worker-stress' || '' }}
   cancel-in-progress: true
 
 env:
@@ -43,7 +50,7 @@ jobs:
   mitm-socket-go:
     name: MITM socket (Go tests, govulncheck)
     # the run-macos label re-triggers the workflow; this job doesn't need to run again for it
-    if: ${{ github.event.action != 'labeled' }}
+    if: ${{ github.event.action != 'labeled' && !(inputs.worker_stress_rounds > 0) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
@@ -102,7 +109,7 @@ jobs:
     name: Test ${{matrix.browser || 'chrome-latest' }} (node ${{ matrix.node-version }}; ${{ matrix.os }})
     # macOS runners get through the suite far more slowly (some end-to-end tests hang until their 2-minute
     # timeouts) and never finished in 30 minutes
-    timeout-minutes: ${{ matrix.os == 'macos-latest' && 90 || 30 }}
+    timeout-minutes: ${{ (matrix.os == 'macos-latest' || inputs.worker_stress_rounds > 0) && 90 || 30 }}
 
     strategy:
       fail-fast: false
@@ -165,6 +172,7 @@ jobs:
         run: NODE_OPTIONS=--max-old-space-size=4096 yarn lint
 
       - name: Run tests
+        if: ${{ !(inputs.worker_stress_rounds > 0) }}
         run: yarn jest --testTimeout=60000 --maxWorkers=1 --forceExit
         working-directory: ./build
         env:
@@ -172,6 +180,46 @@ jobs:
           ULX_DATA_DIR: .data
           ULX_DEFAULT_BROWSER_ID: ${{ matrix.browser }}
           NODE_OPTIONS: --max-old-space-size=4096
+
+      - name: Worker stress rounds (#44)
+        if: ${{ inputs.worker_stress_rounds > 0 }}
+        shell: bash
+        working-directory: ./build
+        env:
+          NODE_ENV: test
+          ULX_DATA_DIR: .data
+          ULX_DEFAULT_BROWSER_ID: ${{ matrix.browser }}
+          NODE_OPTIONS: --max-old-space-size=4096
+          ROUNDS: ${{ inputs.worker_stress_rounds }}
+        run: |
+          # keep every core busy, like `yes` on every core in the Linux check for #44
+          cores=$(node -p "require('os').availableParallelism()")
+          pids=()
+          for _ in $(seq "$cores"); do
+            NODE_OPTIONS= node -e 'for (;;) {}' &
+            pids+=($!)
+          done
+          trap 'kill "${pids[@]}" 2>/dev/null || true' EXIT
+          echo "Busy loops on $cores cores"
+
+          failed=0
+          for round in $(seq "$ROUNDS"); do
+            start=$SECONDS
+            ok=yes
+            yarn jest --testTimeout=60000 --maxWorkers=1 --forceExit \
+              '[/\\]Worker\.test\.js$' '[/\\]workerEmulation\.test\.js$' '[/\\]coherence\.test\.js$' \
+              '[/\\]stealthLeaks\.test\.js$' > "round-$round.log" 2>&1 || ok=no
+            yarn jest --testTimeout=60000 --maxWorkers=1 --forceExit '[/\\]detection\.test\.js$' -t 'shared worker' \
+              >> "round-$round.log" 2>&1 || ok=no
+            echo "Round $round of $ROUNDS: $([ $ok = yes ] && echo pass || echo FAIL) in $((SECONDS - start)) s"
+            if [ $ok = no ]; then
+              failed=$((failed + 1))
+              grep -E '●|Tests:' "round-$round.log" || true
+            fi
+          done
+          echo "Worker stress: $failed of $ROUNDS rounds failed on $RUNNER_OS with $cores busy cores"
+          echo "Worker stress: **$failed of $ROUNDS rounds failed** on $RUNNER_OS with $cores busy cores" >> "$GITHUB_STEP_SUMMARY"
+          [ "$failed" = 0 ]
 
       # Hero gives the Chrome it downloads its own bundle ID (agent/main/lib/MacChromeBundle.ts), so GoogleUpdater
       # registers it as an app of its own and never replaces it with Google Chrome. Shows what the updaters registered.
