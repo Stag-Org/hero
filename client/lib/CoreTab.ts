@@ -1,3 +1,5 @@
+import IGotoOptions from '@stag-org/hero-interfaces/IGotoOptions';
+import { IChallengeResult } from '@stag-org/unblocked-specification/agent/browser/IChallenge';
 import IDetachedResource from '@stag-org/hero-interfaces/IDetachedResource';
 import ISessionMeta from '@stag-org/hero-interfaces/ISessionMeta';
 import { IJsPath } from '@stag-org/js-path';
@@ -258,11 +260,16 @@ export default class CoreTab implements IJsPathEventTarget {
     return await this.commandQueue.run('Tab.detachResource', name, resourceId, Date.now());
   }
 
-  public async goto(
-    href: string,
-    options: { timeoutMs?: number; referrer?: string },
-  ): Promise<IResourceMeta> {
+  public async goto(href: string, options: IGotoOptions): Promise<IResourceMeta> {
     return await this.commandQueue.run('Tab.goto', href, options);
+  }
+
+  public async waitForChallenge(options?: { timeoutMs?: number }): Promise<IChallengeResult | null> {
+    return await this.commandQueue.run('Tab.waitForChallenge', options);
+  }
+
+  public async getChallenges(): Promise<IChallengeResult[]> {
+    return await this.commandQueue.run('Tab.getChallenges');
   }
 
   public async goBack(options: { timeoutMs?: number }): Promise<string> {

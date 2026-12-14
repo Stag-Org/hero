@@ -198,9 +198,29 @@ export default class Session
   }
 
   public getSummary(): ISessionSummary {
+    const results = [...this.tabsById.values()].flatMap(tab => tab.challenges?.results ?? []);
+    const count = (outcome: string): number => results.filter(x => x.outcome === outcome).length;
+    let upstreamProxy: string;
+    if (this.options.upstreamProxyUrl) {
+      try {
+        const url = new URL(this.options.upstreamProxyUrl);
+        upstreamProxy = `${url.protocol}//${url.host}`;
+      } catch {
+        upstreamProxy = undefined;
+      }
+    }
     return {
       id: this.id,
       options: { ...this.options },
+      challenges: {
+        total: results.length,
+        passed: count('passed'),
+        failed: count('failed'),
+        timeout: count('timeout'),
+        userAgentString: this.emulationProfile?.userAgentOption?.string,
+        upstreamProxy,
+        results,
+      },
     };
   }
 

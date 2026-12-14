@@ -241,6 +241,12 @@ Make this tab the `activeTab` within a browser, which directs many Hero methods 
 
 #### **Returns**: `Promise`
 
+### tab.getChallenges *()* {#get-challenges}
+
+Returns every challenge page this tab has met, with its outcome. See [Challenge Pages](../advanced-concepts/challenges.md).
+
+#### **Returns**: `Promise<IChallengeResult[]>`
+
 ### tab.getComputedStyle *(element, pseudoElement)* <div class="specs"><i>W3C</i></div> {#computed-style}
 
 Perform a native `Window.getComputedStyle` request in the current main [FrameEnvironment](../advanced-client/frame-environment.md) - it returns an object containing the values of all CSS properties of an element, after applying active stylesheets and resolving any basic computation those values may contain. Individual CSS property values are accessed through APIs provided by the object, or by indexing with CSS property names.
@@ -302,7 +308,7 @@ Navigates forward in the navigation history stack.
 
 #### **Returns**: `Promise<string>` The new document url.
 
-### tab.goto *(locationHref, options?: { timeoutMs?: number, referrer?: string })* {#goto}
+### tab.goto *(locationHref, options?: { timeoutMs?: number, referrer?: string, handleChallenges?: boolean | { timeoutMs?: number } })* {#goto}
 
 Executes a navigation request for the document associated with the parent Hero instance.
 
@@ -312,6 +318,7 @@ Executes a navigation request for the document associated with the parent Hero i
 - options `object` Optional object with the options for the navigation.
   - timeoutMs `number`. Optional timeout milliseconds. Default `30,000`. A value of `0` will never timeout.
   - referrer `string`. Optional string containing the referrer you would like to inject.
+  - handleChallenges `boolean | { timeoutMs?: number }`. Optional. Wait out a challenge page (eg, Cloudflare's "Just a moment...") before resolving, and resolve with the page behind it. Off by default. See [Challenge Pages](../advanced-concepts/challenges.md).
 
 #### **Returns**: [`Promise<Resource>`](../advanced-client/resource.md) The loaded resource representing this page.
 
@@ -453,6 +460,17 @@ Check a [State](#wait-for-state) defined as per `tab.waitForState` above. Instea
 - state `object` | `(assert: IPageStateAssert) => void`. A state object or just the callback directly as a shorter option.
 
 #### **Returns**: `Promise<boolean>`
+
+### tab.waitForChallenge *(options?: { timeoutMs?: number })* {#wait-for-challenge}
+
+Waits for a challenge page in this tab (an interstitial or a widget such as Cloudflare Turnstile) to clear. A widget's checkbox is clicked once, with the human emulator. See [Challenge Pages](../advanced-concepts/challenges.md).
+
+#### **Arguments**:
+
+- options `object`
+  - timeoutMs `number`. How long to wait for the challenge to clear. Default `30,000`.
+
+#### **Returns**: `Promise<IChallengeResult | null>` `null` when the page holds no challenge, otherwise `{ vendor, kind, outcome, durationMs, url, didClick, handledBy }` where outcome is `passed`, `failed` (clicked, did not clear) or `timeout`.
 
 ### tab.waitForElement *(element,options)* {#wait-for-element}
 
