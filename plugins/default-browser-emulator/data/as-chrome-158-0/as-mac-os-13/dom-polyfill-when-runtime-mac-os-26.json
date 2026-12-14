@@ -1,0 +1,67 @@
+{
+  "add": [],
+  "remove": [
+    {
+      "path": "window.Text.prototype",
+      "propertyName": "getDestinationInsertionPoints"
+    },
+    {
+      "path": "window.Element.prototype",
+      "propertyName": "createShadowRoot"
+    },
+    {
+      "path": "window.Element.prototype",
+      "propertyName": "getDestinationInsertionPoints"
+    },
+    {
+      "path": "window.Document.prototype",
+      "propertyName": "registerElement"
+    },
+    {
+      "path": "window",
+      "propertyName": "cdc_adoQpoasnfa76pfcZLmcfl"
+    },
+    {
+      "path": "window.HTMLLinkElement.prototype",
+      "propertyName": "import"
+    }
+  ],
+  "modify": [
+    {
+      "path": "window.webkitRTCPeerConnection.startDiagnosticLogging",
+      "propertyName": "_$invocation",
+      "property": "b52b5f9b-4635-4578-8b97-4419073c9f6c"
+    },
+    {
+      "path": "window.webkitRTCPeerConnection.startDiagnosticLogging",
+      "propertyName": "_$otherInvocation.window.RTCPeerConnection.startDiagnosticLogging",
+      "property": "a527202e-4e5f-4710-b661-76498370ebdd"
+    },
+    {
+      "path": "window.DOMRectReadOnly.prototype.toJSON",
+      "propertyName": "_$otherInvocation.window.viewport.segments.0.toJSON",
+      "property": "{x: 0,y: 0,width: 980,height: 612,top: 0,right: 980,bottom: 612,left: 0}"
+    },
+    {
+      "path": "window.ClipboardChangeEvent.new().timeStamp",
+      "propertyName": "_$value",
+      "property": 7424.70000000298
+    },
+    {
+      "path": "window.LanguageModel.create",
+      "propertyName": "_$invocation",
+      "property": "NotAllowedError: Requires a user gesture when availability is \"downloading\" or \"downloadable\"."
+    },
+    {
+      "path": "window.Summarizer.availability",
+      "propertyName": "_$invocation",
+      "property": "downloadable"
+    },
+    {
+      "path": "window.Summarizer.create",
+      "propertyName": "_$invocation",
+      "property": "NotAllowedError: Requires a user gesture when availability is \"downloading\" or \"downloadable\"."
+    }
+  ],
+  "reorder": []
+}

@@ -1,0 +1,24 @@
+{
+  "name": "@double-agent/user-mouse",
+  "version": "1.0.0",
+  "description": "Does the mouse move (scrolling, clicking, movement)?",
+  "homepage": "https://ulixee.org",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Stag-Org/hero.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Stag-Org/hero/issues"
+  },
+  "license": "MIT",
+  "author": "Data Liberation Foundation",
+  "engines": {
+    "node": ">=20"
+  },
+  "main": "index.js",
+  "private": true,
+  "checkCategories": [
+    "Mouse Movement"
+  ],
+  "scripts": {}
+}
