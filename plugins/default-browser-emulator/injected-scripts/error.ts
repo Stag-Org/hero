@@ -40,13 +40,22 @@ export function main({
   Error.prototype.constructor = Error;
   toOriginalFn.set(Error, OriginalError);
 
-  ObjectCached.getOwnPropertyNames(self).forEach(key => {
-    if (!key.includes('Error')) return;
-    const item = self[key];
-    if (OriginalError.isPrototypeOf(item) && ObjectCached.getPrototypeOf(item) === OriginalError) {
-      ObjectCached.setPrototypeOf(item, Error);
-    }
-  });
+  // Chrome reads stackTraceLimit and prepareStackTrace from the original Error, so every error class that inherits
+  // from it has to inherit from the new one instead, or it shows Hero's values. WebAssembly has its own.
+  const namespaces: any[] = [self];
+  if (typeof WebAssembly === 'object' && WebAssembly) namespaces.push(WebAssembly);
+  for (const namespace of namespaces) {
+    ObjectCached.getOwnPropertyNames(namespace).forEach(key => {
+      if (!key.includes('Error')) return;
+      const item = namespace[key];
+      if (
+        OriginalError.isPrototypeOf(item) &&
+        ObjectCached.getPrototypeOf(item) === OriginalError
+      ) {
+        ObjectCached.setPrototypeOf(item, Error);
+      }
+    });
+  }
 
   function prepareStackAndStackTraces(
     error: Error,

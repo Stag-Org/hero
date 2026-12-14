@@ -150,6 +150,16 @@ function filterNotSupportedByPolyfillPlugin(
     return true;
   }
 
+  // A random id returned by a call (eg RTCPeerConnection.startDiagnosticLogging's session id) differs on every
+  // call, not between operating systems: replaying a recorded one would skip the real call
+  if (
+    propertyName.includes('_$otherInvocation') &&
+    typeof value === 'string' &&
+    /^[\da-f]{8}-[\da-f]{4}-[1-8][\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i.test(value)
+  ) {
+    return true;
+  }
+
   // Currently we don't support creating otherInvocations with new()
   if (propertyName.includes('_$otherInvocation') && propertyName.includes('new()')) {
     return true;

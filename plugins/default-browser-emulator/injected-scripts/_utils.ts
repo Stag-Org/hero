@@ -180,7 +180,9 @@ function internalModifyDescriptor<T, K extends keyof T>(
   ObjectCached.defineProperties(newDescriptor[opts.descriptorKey], originalValueDescriptors);
   ObjectCached.defineProperty(descriptorOwner, key, newDescriptor);
 
-  toOriginalFn.set(newDescriptor[opts.descriptorKey], target);
+  // When this property was already replaced, `target` is that replacement: point at what it stands for, so
+  // toString shows the native source and not the first replacement's
+  toOriginalFn.set(newDescriptor[opts.descriptorKey], toOriginalFn.get(target) ?? target);
 
   return newDescriptor;
 }
@@ -266,26 +268,24 @@ function runAndInjectProxyInStack(target: any, thisArg: any, argArray: any, prox
   if (!descriptor) return;
 
   const OriginalProxy = Proxy;
-  const originalProxyProperties = ObjectCached.getOwnPropertyDescriptors(Proxy);
 
-  ObjectCached.defineProperty(self, 'Proxy', {
-    // eslint-disable-next-line object-shorthand
-    value: function Proxy(this, target, handler) {
-      // eslint-disable-next-line strict
-      'use strict';
-      if (!new.target) {
-        return ReflectCached.apply(OriginalProxy, this, [target, handler]);
-      }
-
-      const result = ReflectCached.construct(OriginalProxy, [target, handler], new.target);
-      if (target && typeof target === 'object') proxyToTarget.set(result, target);
+  // A Proxy of the original, not a new function: an ordinary function has its own `prototype`, and Chrome's Proxy
+  // has none. Own keys, descriptors and calls without `new` all go to the original.
+  const ProxyReplacement = new OriginalProxy(OriginalProxy, {
+    construct(target, argArray, newTarget) {
+      const result = ReflectCached.construct(
+        target,
+        argArray,
+        newTarget === ProxyReplacement ? target : newTarget,
+      );
+      const proxied = argArray[0];
+      if (proxied && typeof proxied === 'object') proxyToTarget.set(result, proxied);
       return result;
     },
   });
 
-  ObjectCached.defineProperties(Proxy, originalProxyProperties);
-  Proxy.prototype.constructor = Proxy;
-  toOriginalFn.set(Proxy, OriginalProxy);
+  ObjectCached.defineProperty(self, 'Proxy', { ...descriptor, value: ProxyReplacement });
+  toOriginalFn.set(ProxyReplacement, OriginalProxy);
 })();
 
 /////// END TOSTRING  //////////////////////////////////////////////////////////////////////////////////////////////////
