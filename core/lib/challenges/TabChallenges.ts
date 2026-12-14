@@ -8,6 +8,7 @@ import {
   IChallengeResult,
   IDetectedChallenge,
 } from '@stag-org/unblocked-specification/agent/browser/IChallenge';
+import { LoadStatus } from '@stag-org/unblocked-specification/agent/browser/Location';
 import type Frame from '@stag-org/unblocked-agent/lib/Frame';
 import { ISOLATED_WORLD } from '@stag-org/unblocked-agent/lib/FramesManager';
 import type Tab from '../Tab';
@@ -15,6 +16,7 @@ import challengeSignals from './challengeSignals';
 
 const maxBodyChars = 64 * 1024;
 const pollMs = 250;
+const maxLoadWaitMs = 10e3;
 
 export interface IActiveChallenge extends IDetectedChallenge {
   url: string;
@@ -143,8 +145,12 @@ export default class TabChallenges {
   private async runWait(options: IWaitForChallengeOptions): Promise<IChallengeResult | null> {
     const timeoutMs = options.timeoutMs ?? 30e3;
     const deadline = Date.now() + timeoutMs;
-    const challenge = this.active ?? (await this.detect());
-    if (!challenge) return null;
+    let challenge = this.active ?? (await this.detect());
+    if (!challenge) {
+      // a widget's frame may not have committed its url yet: look again once the page (frames included) has loaded
+      challenge = await this.detectAfterLoad(Math.min(deadline - Date.now(), maxLoadWaitMs));
+      if (!challenge) return null;
+    }
 
     let handledBy: IChallengeResult['handledBy'] = 'hero';
     const handler = this.getHandler();
@@ -175,6 +181,17 @@ export default class TabChallenges {
       return this.resolve(challenge, 'passed', didClick, handledBy);
     }
     return this.resolve(challenge, didClick ? 'failed' : 'timeout', didClick, handledBy);
+  }
+
+  private async detectAfterLoad(timeoutMs: number): Promise<IActiveChallenge | null> {
+    if (timeoutMs <= 0) return null;
+    try {
+      await this.tab.waitForLoad(LoadStatus.AllContentLoaded, { timeoutMs });
+    } catch (error) {
+      if (this.tab.isClosing) throw error;
+      // not loaded in time: decide on what is there now
+    }
+    return this.active ?? (await this.detect());
   }
 
   private resolve(

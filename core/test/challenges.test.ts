@@ -118,7 +118,7 @@ describe('interstitial', () => {
 describe('widget', () => {
   async function runWidgetServers(solves: boolean) {
     const state = { clicks: 0, trustedClicks: 0, mouseMoves: 0 };
-    const widget = await Helpers.runHttpsServer((req, res) => {
+    const widget = await Helpers.runHttpsServer(async (req, res) => {
       if (req.url.startsWith('/clicked')) {
         const params = new URL(req.url, 'https://x').searchParams;
         state.clicks += 1;
@@ -126,6 +126,8 @@ describe('widget', () => {
         state.mouseMoves = Number(params.get('moves'));
         return res.end('');
       }
+      // like a real widget, the frame loads after the page's DOMContentLoaded
+      await new Promise(resolve => setTimeout(resolve, 1e3));
       res.setHeader('content-type', 'text/html');
       res.end(`<html><body><div id="host" style="width:300px;height:65px"></div><script>
         let moves = 0;
