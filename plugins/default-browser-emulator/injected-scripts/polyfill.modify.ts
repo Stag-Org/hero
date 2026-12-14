@@ -19,7 +19,7 @@ export function main({
     ReflectCached,
     invocationReturnOrThrow,
     OtherInvocationsTracker,
-    PathToInstanceTracker
+    PathToInstanceTracker,
   },
 }: ScriptInput<Args>) {
   for (const itemToModify of args.itemsToModify) {
@@ -65,24 +65,17 @@ export function main({
         toOriginalFn.set(descriptor.get!, itemToModify.property);
       } else if (itemToModify.propertyName === '_$set') {
         overriddenFns.set(descriptor.set!, itemToModify.property);
-        toOriginalFn.set(descriptor.get!, itemToModify.property);
+        toOriginalFn.set(descriptor.set!, itemToModify.property);
       } else if (itemToModify.propertyName.startsWith('_$otherInvocation')) {
-        replaceFunction(parent, property, (target, thisArg, argArray) => {
-          const otherInvocation = OtherInvocationsTrackerHere.getOtherInvocation(
-            itemToModify.path,
-            thisArg,
-          );
+        // A random id (eg RTCPeerConnection.startDiagnosticLogging's session id) differs on every call, not
+        // between operating systems: replaying a recorded one skips the real call and its side effects.
+        if (isRandomId(itemToModify.property)) continue;
 
-          return otherInvocation !== undefined
-            ? invocationReturnOrThrowHere(otherInvocation.invocation, otherInvocation.isAsync)
-            : ReflectCachedHere.apply(target, thisArg, argArray);
-        });
-
-        // TODO why is this needed, Im guessing since this is one big dump?
         const ReflectCachedHere = ReflectCached;
         const invocationReturnOrThrowHere = invocationReturnOrThrow;
         const OtherInvocationsTrackerHere = OtherInvocationsTracker;
-        // Create single proxy on original prototype so 'this' rebinding is possible.
+        // One replacement per function, on the original prototype so 'this' rebinding is possible. Replacing it
+        // again for each other invocation would wrap the first replacement.
         if (!OtherInvocationsTracker.basePaths.has(itemToModify.path)) {
           replaceFunction(parent, property, (target, thisArg, argArray) => {
             const otherInvocation = OtherInvocationsTrackerHere.getOtherInvocation(
@@ -113,4 +106,11 @@ export function main({
   }
 
   PathToInstanceTracker.updateAllReferences();
+}
+
+function isRandomId(value: unknown): boolean {
+  return (
+    typeof value === 'string' &&
+    /^[\da-f]{8}-[\da-f]{4}-[1-8][\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i.test(value)
+  );
 }

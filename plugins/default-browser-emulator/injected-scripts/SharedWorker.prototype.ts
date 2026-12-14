@@ -16,19 +16,19 @@ export function main({
   // shared workers created from blobs don't automatically pause in devtools, so we have to manipulate
   ObjectCached.defineProperty(self, 'SharedWorker', {
     // eslint-disable-next-line object-shorthand
-    value: function SharedWorker(this, scriptURL, options) {
-      // eslint-disable-next-line strict
-      'use strict';
+    value: function SharedWorker(this, ...argArray) {
+      // Chrome checks the arguments, so they are passed on as given (new SharedWorker() must still throw)
       if (!new.target) {
-        return ReflectCached.apply(OriginalSharedWorker, this, [scriptURL, options]);
+        return ReflectCached.apply(OriginalSharedWorker, this, argArray);
       }
 
+      const scriptURL = argArray[0];
       let isBlob = false;
       try {
         isBlob = scriptURL?.toString().startsWith('blob:');
       } catch {}
       if (!isBlob) {
-        return ReflectCached.construct(OriginalSharedWorker, [scriptURL, options], new.target);
+        return ReflectCached.construct(OriginalSharedWorker, argArray, new.target);
       }
 
       // read blob contents synchronously
@@ -42,7 +42,7 @@ export function main({
       const newBlob = new Blob([script]);
       return ReflectCached.construct(
         OriginalSharedWorker,
-        [URL.createObjectURL(newBlob), options],
+        [URL.createObjectURL(newBlob), ...argArray.slice(1)],
         new.target,
       );
     },

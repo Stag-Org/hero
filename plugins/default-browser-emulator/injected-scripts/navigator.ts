@@ -42,7 +42,11 @@ export function main({
   }
 
   if ('NetworkInformation' in self) {
-    replaceGetter((self.NetworkInformation as any).prototype as any, 'rtt', () => args.rtt);
+    // Chrome's getter runs first, so reading it from anything but a NetworkInformation throws as in Chrome
+    replaceGetter((self.NetworkInformation as any).prototype as any, 'rtt', (target, thisArg) => {
+      ReflectCached.apply(target, thisArg, []);
+      return args.rtt;
+    });
   }
 
   // Chrome reports the session's client hints itself, in JavaScript and in headers alike, from the
