@@ -13,9 +13,7 @@ declare global {
   interface Window {
     extractDomChanges(): PageRecorderResultSet;
     flushPageRecorder(id: string): void;
-    checkForShadowRoot(
-      path: { localName: string; id: string; index: number; hasShadowHost: boolean }[],
-    ): void;
+    checkForShadowRoot(host: Element): void;
     listenToInteractionEvents(): void;
     trackElement(element: Element): void;
     doNotTrackElement(element: Element): void;
@@ -169,6 +167,8 @@ class PageEventsRecorder {
   }
 
   public flushAndReturnLists(id: string): void {
+    // open roots attached after their host was recorded have no mutation to report them
+    window.ShadowRoots?.registerOpenRoots();
     const changes = recorder.extractChanges();
 
     recorder.resetLists();
@@ -231,45 +231,10 @@ class PageEventsRecorder {
     this.getPropertyChanges(Date.now());
   }
 
-  public checkForShadowRoot(
-    path: { localName: string; id: string; index: number; hasShadowHost: boolean }[],
-  ): void {
-    const timestamp = Date.now();
-    const buildMap = new Map();
-    let element: Element = document.body;
-    for (let i = 0; i < path.length; i += 1) {
-      const { localName, index, id, hasShadowHost } = path[i];
-      if (localName === 'body') continue;
-      let queryBody: ParentNode = element;
-      if (hasShadowHost) {
-        queryBody = element.shadowRoot;
-        if (!queryBody) {
-          return;
-        }
-        // make sure we're watching this
-        this.serializeShadowRoot(element, timestamp, buildMap);
-      }
-      const children = Array.from(queryBody.children);
-
-      element = children[index];
-      if (!element || element.id !== id || element.localName !== localName) {
-        element = children.find(x => (x.id === id || !id) && x.localName === localName);
-      }
-      if (!element) {
-        const matches = children.filter(x => x.localName === localName);
-        if (matches.length === 1) element = matches[0];
-      }
-
-      if (!element || element.localName !== localName) {
-        console.warn(
-          `Element not found at step (step: ${i}) "${localName}#${id}[${index}]"`,
-          JSON.stringify(path, null, 2),
-          queryBody,
-        );
-        return;
-      }
-    }
-    this.serializeShadowRoot(element, timestamp, buildMap);
+  public checkForShadowRoot(host: Element): void {
+    // a host the recorder has not serialized yet gets its shadow root when it is serialized
+    if (!host || !NodeTracker.has(host)) return;
+    this.serializeShadowRoot(host, Date.now(), new Map());
   }
 
   public get pageResultset(): PageRecorderResultSet {
@@ -607,7 +572,12 @@ class PageEventsRecorder {
     addedNodes: Map<Node, INodeData>,
   ): void {
     const shadowRoot = element.shadowRoot;
-    if (!shadowRoot || NodeTracker.has(shadowRoot)) return;
+    if (!shadowRoot) {
+      // a custom element may have a closed root: the agent checks noted hosts (#40)
+      if (element.localName?.includes('-')) window.ShadowRoots?.noteHost(element);
+      return;
+    }
+    if (NodeTracker.has(shadowRoot)) return;
 
     const serial = this.serializeNode(shadowRoot);
     if (!serial) return;
@@ -732,6 +702,8 @@ window.extractDomChanges = () => recorder.extractChanges();
 window.trackElement = element => recorder.trackElement(element);
 window.flushPageRecorder = (id: string) => recorder.flushAndReturnLists(id);
 window.checkForShadowRoot = host => recorder.checkForShadowRoot(host);
+// the agent registers each shadow root it finds over DevTools, including closed ones (#40)
+window.ShadowRoots?.onRegistered(root => recorder.checkForShadowRoot(root.host));
 window.listenToInteractionEvents = () => recorder.listenToInteractionEvents();
 window.doNotTrackElement = element => recorder.doNotTrackElement(element);
 

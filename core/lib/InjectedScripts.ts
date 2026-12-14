@@ -15,10 +15,6 @@ const pageScripts = {
     `${__dirname}/../injected-scripts/pageEventsRecorder.js`,
     'utf8',
   ),
-  shadowDomPiercer: fs.readFileSync(
-    `${__dirname}/../injected-scripts/domOverride_openShadowRoots.js`,
-    'utf8',
-  ),
 };
 const pageEventsCallbackName = 'paintEvents';
 
@@ -67,7 +63,6 @@ export const CorePageInjectedScript = heroIncludes;
 export default class InjectedScripts {
   public static Fetcher = `HERO.Fetcher`;
   public static PageEventsCallbackName = pageEventsCallbackName;
-  public static ShadowDomPiercerScript = pageScripts.shadowDomPiercer;
 
   public static install(
     page: IPage,

@@ -26,7 +26,6 @@ import Page from '@stag-org/unblocked-agent/lib/Page';
 import IEmulationProfile from '@stag-org/unblocked-specification/plugin/IEmulationProfile';
 import { IEmulatorOptions } from '@stag-org/default-browser-emulator';
 import IViewport from '@stag-org/unblocked-specification/agent/browser/IViewport';
-import { IFrame } from '@stag-org/unblocked-specification/agent/browser/IFrame';
 import * as Fs from 'fs';
 import * as Path from 'path';
 import ISessionRegistry from '../interfaces/ISessionRegistry';
@@ -346,19 +345,6 @@ export default class Session
     if (this.mode === 'browserless') return null;
 
     let page: Page;
-
-    // register dom script before page is initialized
-    this.agent.plugins.addDomOverride(
-      'page',
-      InjectedScripts.ShadowDomPiercerScript,
-      { callbackName: 'onShadowDomPushedCallbackFn' },
-      (data, frame: IFrame) => {
-        const tab = this.tabsById.get(frame.page.tabId);
-        if (tab) {
-          void tab.frameEnvironmentsById.get(frame.frameId)?.onShadowDomPushed(data);
-        }
-      },
-    );
 
     // if first tab, install session storage
     if (!this.hasLoadedUserProfile && this.userProfile?.storage) {

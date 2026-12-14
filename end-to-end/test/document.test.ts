@@ -429,6 +429,38 @@ describe('basic Document tests', () => {
     expect(lis).toBe(3);
   });
 
+  it('clicks elements inside closed shadow roots without opening them', async () => {
+    koaServer.get('/closed-shadow-click', ctx => {
+      ctx.body = `
+        <body>
+          <x-widget id="widget"></x-widget>
+          <script>
+            customElements.define('x-widget', class extends HTMLElement {
+              constructor() {
+                super();
+                const root = this.attachShadow({ mode: 'closed' });
+                root.innerHTML = '<button>Press</button>';
+                root.querySelector('button').addEventListener('click', () => {
+                  document.body.dataset.pressed = 'yes';
+                  document.body.dataset.rootStillClosed = String(this.shadowRoot === null);
+                });
+              }
+            });
+          </script>
+        </body>
+      `;
+    });
+    const hero = await openBrowser(`/closed-shadow-click`);
+    const button = hero.document.querySelector('#widget').shadowRoot.querySelector('button');
+    await hero.click(button);
+    await hero.waitForState({
+      all(assert) {
+        assert(hero.document.body.getAttribute('data-pressed'), 'yes');
+      },
+    });
+    expect(await hero.document.body.getAttribute('data-root-still-closed')).toBe('true');
+  });
+
   it('allows selectors in iframes', async () => {
     koaServer.get('/iframePage', ctx => {
       ctx.body = `

@@ -9,6 +9,7 @@ const pageScripts = {
   jsPath: fs.readFileSync(`${__dirname}/../injected-scripts/jsPath.js`, 'utf8'),
   MouseEvents: fs.readFileSync(`${__dirname}/../injected-scripts/MouseEvents.js`, 'utf8'),
   PaintEvents: fs.readFileSync(`${__dirname}/../injected-scripts/PaintEvents.js`, 'utf8'),
+  ShadowRoots: fs.readFileSync(`${__dirname}/../injected-scripts/ShadowRoots.js`, 'utf8'),
 };
 
 const pageEventsCallbackName = 'onPaintEvent';
@@ -28,6 +29,13 @@ window.ULX = {
 };
 })('${pageEventsCallbackName}');`.replaceAll(/# sourceMappingURL=.*\.js\.map/g, '');
 
+// Always in the isolated world: it replaces that world's shadowRoot getter, which the page must never see (#40)
+export const shadowRootsScript = `(function ulxShadowRoots() {
+const exports = {}; // workaround for ts adding an exports variable
+${pageScripts.ShadowRoots};
+window.ShadowRoots = ShadowRoots;
+})();`.replaceAll(/# sourceMappingURL=.*\.js\.map/g, '');
+
 export default class InjectedScripts {
   public static JsPath = `ULX.JsPath`;
   public static MouseEvents = `ULX.MouseEvents`;
@@ -38,6 +46,7 @@ export default class InjectedScripts {
     onPaintEvent: TNewDocumentCallbackFn,
   ): Promise<any> {
     return Promise.all([
+      framesManager.addNewDocumentScript(shadowRootsScript, true, null, devtoolsSession),
       framesManager.addNewDocumentScript(
         injectedScript,
         framesManager.page.installJsPathIntoIsolatedContext,

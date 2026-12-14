@@ -491,6 +491,8 @@ b) Use the UserProfile feature to set cookies for 1 or more domains before they'
   }
 
   public async flushPageEventsRecorder(): Promise<void> {
+    // hand the recorder the closed shadow roots of the custom elements it has seen (#40)
+    await this.frame.page.framesManager.shadowRoots.checkHosts(this.frame).catch(() => null);
     const id = Math.random().toString();
     const resolver = new Resolvable<void>();
     this.flushPageEventsRecorderResolvers.set(id, resolver);
@@ -501,14 +503,6 @@ b) Use the UserProfile feature to set cookies for 1 or more domains before they'
       .catch(() => undefined);
 
     return resolver.promise;
-  }
-
-  public async onShadowDomPushed(payload: string): Promise<void> {
-    try {
-      await this.frame.evaluate(`window.checkForShadowRoot(${payload})`, {
-        isolateFromWebPageEnvironment: true,
-      });
-    } catch {}
   }
 
   public onPageRecorderEvents(results: PageRecorderResultSet): boolean {
@@ -536,6 +530,10 @@ b) Use the UserProfile feature to set cookies for 1 or more domains before they'
 
     if (domChanges.length) {
       this.emit('paint');
+    }
+    if (domChanges.some(isCustomElementAdded)) {
+      // the recorder noted custom elements that may have closed shadow roots (#40)
+      void this.frame.page.framesManager.shadowRoots.checkHosts(this.frame).catch(() => null);
     }
 
     let lastCommand = commands.last;
@@ -729,4 +727,8 @@ b) Use the UserProfile feature to set cookies for 1 or more domains before they'
       createdTimestamp: this.createdTime.getTime(),
     });
   }
+}
+
+function isCustomElementAdded(change: PageRecorderResultSet[0][0]): boolean {
+  return change[0] === DomActionType.added && !!change[1]?.tagName?.includes('-');
 }

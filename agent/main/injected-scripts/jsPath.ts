@@ -279,7 +279,12 @@ class ObjectAtPath {
           this.objectAtPath = NodeTracker.getWatchedNodeWithId(step);
         } else if (typeof step === 'string') {
           const prop = propertyName(step);
-          this.objectAtPath = this.objectAtPath[prop];
+          const parent = this.objectAtPath;
+          this.objectAtPath = parent[prop];
+          if (prop === 'shadowRoot' && this.objectAtPath === null && 'ShadowRoots' in window) {
+            // maybe a closed root: ask the agent to hand it over (#40)
+            window.ShadowRoots.noteHost(parent, true);
+          }
         } else {
           throw new Error('unknown JsPathStep');
         }

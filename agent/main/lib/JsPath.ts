@@ -156,11 +156,22 @@ export class JsPath implements IJsPathFunctions {
     ...args: ISerializable[]
   ): Promise<IExecJsPathResult<T>> {
     this.replaceRedirectedJsPathNodePointer(jsPath);
-    const result = await this.runInjectedScriptFn<IExecJsPathResult<T>>(
+    let result = await this.runInjectedScriptFn<IExecJsPathResult<T>>(
       `${InjectedScripts.JsPath}.${fnName}`,
       jsPath,
       ...args,
     );
+    // A closed shadow root reads as null until the agent hands it to the isolated world (#40). Each pass registers
+    // the roots the path ran into, so nested closed roots take one pass per level.
+    for (let pass = 0; pass < 10 && this.mayNeedClosedShadowRoot(jsPath, result); pass += 1) {
+      const registered = await this.frame.page.framesManager.shadowRoots.checkHosts(this.frame);
+      if (!registered) break;
+      result = await this.runInjectedScriptFn<IExecJsPathResult<T>>(
+        `${InjectedScripts.JsPath}.${fnName}`,
+        jsPath,
+        ...args,
+      );
+    }
     if (result.pathError) {
       throw new InjectedScriptError(result.pathError.error, result.pathError.pathState);
     } else if (result?.isValueSerialized === true) {
@@ -172,6 +183,12 @@ export class JsPath implements IJsPathFunctions {
       this.recordExecResult(jsPath, result);
     }
     return result;
+  }
+
+  private mayNeedClosedShadowRoot(jsPath: IJsPath, result: IExecJsPathResult<any>): boolean {
+    if (!this.frame.page.installJsPathIntoIsolatedContext) return false;
+    if (!jsPath.some(step => step === 'shadowRoot')) return false;
+    return !!result?.pathError || (result?.value == null && !result?.nodePointer);
   }
 
   private async runInjectedScriptFn<T>(fnName: string, ...args: ISerializable[]): Promise<T> {
