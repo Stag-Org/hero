@@ -81,6 +81,7 @@ const Hero = require('@stag-org/hero-playground');
   - blockedResourceUrls: `(string | RegExp)[]`. Also controls browser resource loading. See for more information [here](../overview/configuration.md#blocked-urls).
   - interceptedResources: `InterceptedResource[]` A list of resources to intercept and modify. See for more information [here](../overview/configuration.md#intercepted-resources).
   - showChrome `boolean`. A boolean whether to show the Chrome browser window. Can also be set with an env variable: `ULX_SHOW_CHROME=true`. Default `false`.
+  - displayMode `'headless' | 'headed' | 'virtual'`. How Chrome runs: headless (no window), headed (a window on the current display, the same as `showChrome`), or virtual (headed on an Xvfb display that Hero starts and stops; Linux). Can also be set with an env variable: `ULX_DISPLAY_MODE=virtual`. Default `'headless'`. See [Display Modes](../advanced-concepts/display-modes.md).
   - showChromeInteractions `boolean`. A boolean whether to inject user interactions to mimic headless mouse/keyboard activity. Default `false`.
   - defaultJsWorld `'isolated' | 'main'`. Where [getJsValue](#get-js-value) and the execute-js plugin's `executeJs` run when a call doesn't say. Default `'isolated'`, which the page can't observe. Set `'main'` to keep the behaviour from before this default changed. See [JavaScript Worlds](../advanced-client/frame-environment.md#js-worlds).
   - showDevtools: `boolean` - Automatically show devtools when Chrome is open using `showChrome`. Default `false`.

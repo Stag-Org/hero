@@ -590,6 +590,8 @@ export default class Session
       entrypoint: Callsite.getEntrypoint(),
     };
     // add env vars
+    // an explicit showChrome or displayMode wins over the environment's ULX_DISPLAY_MODE
+    if (options.showChrome === undefined) options.displayMode ??= env.displayMode;
     options.showChrome ??= env.showChrome;
     options.noChromeSandbox ??= env.noChromeSandbox;
     options.disableGpu ??= env.disableGpu;
@@ -597,7 +599,8 @@ export default class Session
 
     Session.events.emit('new', { session: this });
 
-    // if no settings for chrome visibility, default to headless
+    // if no settings for chrome visibility, default to headless. showChrome is the same as "headed".
+    if (options.displayMode === 'headed') options.showChrome ??= true;
     options.showChrome ??= false;
     options.showChromeInteractions ??= options.showChrome;
 

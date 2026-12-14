@@ -18,6 +18,7 @@
     "@stag-org/hero-plugin-utils": "2.0.0-alpha.36",
     "@ulixee/hero-testing": "2.0.0-alpha.36",
     "@stag-org/hero-timetravel": "2.0.0-alpha.36",
+    "@stag-org/unblocked-agent": "2.0.0-alpha.36",
     "@stag-org/unblocked-agent-mitm": "2.0.0-alpha.36",
     "@stag-org/unblocked-specification": "2.0.0-alpha.36",
     "proxy": "^2.2.0",

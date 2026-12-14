@@ -95,6 +95,7 @@ export default class Interactor implements IInteractionsHelper {
   private preInteractionPaintStableStatus: { isStable: boolean; timeUntilReadyMs?: number };
 
   private isReady: Promise<void>;
+  private paintedLoaderId: string;
 
   private readonly frame: Frame;
 
@@ -146,6 +147,7 @@ export default class Interactor implements IInteractionsHelper {
       .then(async finalInteractions => {
         try {
           await this.initialize();
+          await this.waitForFirstPaint();
           return await this.playAllInteractions(
             finalInteractions,
             this.playInteraction.bind(this, resolvablePromise),
@@ -405,6 +407,35 @@ export default class Interactor implements IInteractionsHelper {
       }
     }
     await this.afterEachInteractionStep?.(interactionStep, startTime);
+  }
+
+  /**
+   * Headed Chrome ignores input until a page has shown its first frame (headless Chrome doesn't), so
+   * a click sent right after a navigation can be lost. Waits for the document's first paint, at most
+   * a second (a blank page never reports one).
+   */
+  private async waitForFirstPaint(): Promise<void> {
+    if (!this.browserContext.browser.engine.isHeaded) return;
+    const loaderId = this.frame.activeLoaderId;
+    if (!loaderId || this.paintedLoaderId === loaderId) return;
+    await this.frame
+      .evaluate<boolean>(
+        `new Promise(resolve => {
+          if (performance.getEntriesByType('paint').length) return resolve(true);
+          const observer = new PerformanceObserver(() => {
+            observer.disconnect();
+            resolve(true);
+          });
+          observer.observe({ type: 'paint' });
+          setTimeout(() => {
+            observer.disconnect();
+            resolve(false);
+          }, 1000);
+        })`,
+        { isolateFromWebPageEnvironment: true, shouldAwaitExpression: true, timeoutMs: 5e3 },
+      )
+      .catch(() => null);
+    this.paintedLoaderId = loaderId;
   }
 
   private async getWindowOffset(): Promise<IWindowOffset> {

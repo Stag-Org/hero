@@ -649,6 +649,15 @@ _Since 2.0.0-alpha.36 (#18 to #23), screens unreleased._
 - A coherence test checks that the page, an iframe, a worker and the request headers report the same
   device (#19). `v26/coherence.cjs` prints the same table for any URL.
 
+### Headed Chrome on a virtual display
+
+_Unreleased (#54)._ `displayMode: 'headless' | 'headed' | 'virtual'` (or `ULX_DISPLAY_MODE`).
+`virtual` runs headed Chrome on an Xvfb display that Hero starts and stops itself, so a Linux server
+with no display can run the real headed browser. Headless stays the default, and `showChrome: true`
+is the same as `'headed'`. `docker/Dockerfile` builds an image that runs this way. See
+[Display Modes](docs/advanced-concepts/display-modes.md) for what differs between the modes and what
+each costs.
+
 ### Choose the JavaScript world per call
 
 _Unreleased (#42)._ `getJsValue(path, { world })`, `executeJs({ world }, fn, ...args)` and the

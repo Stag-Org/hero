@@ -1,0 +1,208 @@
+import { ChildProcess, spawn } from 'child_process';
+import * as Fs from 'fs';
+import * as Path from 'path';
+import Log from '@stag-org/commons/lib/Logger';
+import Resolvable from '@stag-org/commons/lib/Resolvable';
+import ShutdownHandler from '@stag-org/commons/lib/ShutdownHandler';
+import env from '../env';
+
+const { log } = Log(module);
+
+export type IDisplayMode = 'headless' | 'headed' | 'virtual';
+
+export const displayModes: IDisplayMode[] = ['headless', 'headed', 'virtual'];
+
+// The packages that provide Xvfb on common Linux distributions
+export const xvfbPackages = [
+  'Debian/Ubuntu: apt-get install xvfb',
+  'Fedora/RHEL/Amazon Linux: dnf install xorg-x11-server-Xvfb',
+  'Alpine: apk add xvfb',
+  'Arch: pacman -S xorg-server-xvfb',
+];
+
+/**
+ * An Xvfb display that headed Chrome draws on when no real display exists (displayMode "virtual").
+ *
+ * One display serves every browser in this process. It starts when the first browser needs it and
+ * stops when the last one releases it. Its screen is sized to fit the largest screen Hero emulates.
+ */
+export default class VirtualDisplay {
+  private static instance: VirtualDisplay;
+
+  public display: string;
+  public readonly width: number;
+  public readonly height: number;
+
+  private users = 0;
+  private process: ChildProcess;
+  private startPromise: Resolvable<string>;
+  private stopPromise: Promise<void>;
+
+  public get pid(): number | undefined {
+    return this.process?.pid;
+  }
+
+  private constructor() {
+    [this.width, this.height] = env.virtualDisplaySize;
+  }
+
+  private async start(): Promise<string> {
+    if (this.stopPromise) await this.stopPromise;
+    if (this.startPromise) return this.startPromise.promise;
+    this.startPromise = new Resolvable<string>();
+    const startPromise = this.startPromise;
+
+    try {
+      await VirtualDisplay.assertSupported();
+      const xvfb = await VirtualDisplay.findXvfb();
+      // -displayfd: Xvfb picks a free display number and writes it to fd 3 once clients can connect
+      const child = spawn(
+        xvfb,
+        [
+          '-displayfd',
+          '3',
+          '-screen',
+          '0',
+          `${this.width}x${this.height}x24`,
+          '-nolisten',
+          'tcp',
+          '-noreset',
+        ],
+        { stdio: ['ignore', 'ignore', 'pipe', 'pipe'], detached: false },
+      );
+      this.process = child;
+      const stderr: string[] = [];
+      child.stderr.on('data', chunk => stderr.push(chunk.toString()));
+
+      let displayNumber = '';
+      child.stdio[3].on('data', chunk => {
+        displayNumber += chunk.toString();
+        if (displayNumber.includes('\n')) startPromise.resolve(`:${displayNumber.trim()}`);
+      });
+      child.once('error', error => startPromise.reject(error, true));
+      child.once('exit', (code, signal) => {
+        const wasReady = startPromise.isResolved;
+        startPromise.reject(
+          new Error(
+            `Xvfb exited before its display was ready (code ${code}, signal ${signal}).\n${stderr.join('')}`,
+          ),
+          true,
+        );
+        if (this.process !== child) return;
+        // exited on its own: the next browser that needs a display starts a new one
+        this.process = null;
+        this.startPromise = null;
+        ShutdownHandler.unregister(this.killProcess);
+        if (wasReady && this.users > 0) {
+          log.warn('VirtualDisplay.Exited', { code, signal, sessionId: null });
+        }
+      });
+      ShutdownHandler.register(this.killProcess);
+      const timeout = setTimeout(
+        () => startPromise.reject(new Error('Xvfb did not start within 10 seconds'), true),
+        10e3,
+      ).unref();
+
+      this.display = await startPromise.promise;
+      clearTimeout(timeout);
+      log.info('VirtualDisplay.Started', {
+        display: this.display,
+        size: `${this.width}x${this.height}`,
+        pid: child.pid,
+        sessionId: null,
+      });
+      return this.display;
+    } catch (error) {
+      this.startPromise = null;
+      this.killProcess();
+      throw error;
+    }
+  }
+
+  private async stop(): Promise<void> {
+    if (!this.process) {
+      this.startPromise = null;
+      return;
+    }
+    const child = this.process;
+    ShutdownHandler.unregister(this.killProcess);
+    this.stopPromise = new Promise<void>(resolve => {
+      if (child.exitCode !== null || child.signalCode !== null) return resolve();
+      child.once('exit', () => resolve());
+      child.kill('SIGTERM');
+      setTimeout(() => {
+        if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
+      }, 2e3).unref();
+    });
+    this.process = null;
+    this.startPromise = null;
+    await this.stopPromise;
+    this.stopPromise = null;
+    log.info('VirtualDisplay.Stopped', { display: this.display, sessionId: null });
+    this.display = null;
+  }
+
+  private readonly killProcess = (): void => {
+    ShutdownHandler.unregister(this.killProcess);
+    try {
+      this.process?.kill('SIGKILL');
+    } catch {
+      // already gone
+    }
+    this.process = null;
+  };
+
+  /** The display this process runs, while one runs. */
+  public static get current(): VirtualDisplay | undefined {
+    return this.instance?.process ? this.instance : undefined;
+  }
+
+  public static async acquire(): Promise<VirtualDisplay> {
+    this.instance ??= new VirtualDisplay();
+    const instance = this.instance;
+    instance.users += 1;
+    try {
+      await instance.start();
+    } catch (error) {
+      instance.users -= 1;
+      throw error;
+    }
+    return instance;
+  }
+
+  public static async release(display: VirtualDisplay): Promise<void> {
+    if (!display || display.users === 0) return;
+    display.users -= 1;
+    if (display.users === 0) await display.stop();
+  }
+
+  /** Throws with install instructions when virtual mode can't run on this host. */
+  public static async assertSupported(): Promise<void> {
+    if (process.platform !== 'linux') {
+      throw new Error(
+        `displayMode "virtual" needs Linux (Xvfb). On ${process.platform}, use "headed" to show Chrome, or "headless".`,
+      );
+    }
+    if (!(await this.findXvfb())) {
+      throw new Error(
+        `displayMode "virtual" needs Xvfb, which is not installed (no "Xvfb" in PATH). Install it with:\n  ${xvfbPackages.join(
+          '\n  ',
+        )}`,
+      );
+    }
+  }
+
+  public static async findXvfb(): Promise<string | null> {
+    for (const dir of (process.env.PATH ?? '').split(Path.delimiter)) {
+      if (!dir) continue;
+      const candidate = Path.join(dir, 'Xvfb');
+      try {
+        await Fs.promises.access(candidate, Fs.constants.X_OK);
+        return candidate;
+      } catch {
+        // keep looking
+      }
+    }
+    return null;
+  }
+}

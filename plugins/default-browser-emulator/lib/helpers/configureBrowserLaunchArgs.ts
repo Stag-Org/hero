@@ -66,11 +66,16 @@ export function configureBrowserLaunchArgs(
     '--no-startup-window',
   );
 
-  if (options.showChrome) {
+  // headed: a window on the current display; virtual: headed on Hero's Xvfb display, which nobody watches
+  const isHeaded = engine.isHeaded ?? options.showChrome === true;
+  const isOnScreen = isHeaded && engine.isVirtualDisplay !== true;
+  if (isOnScreen) {
     if (options.showDevtools) engine.launchArguments.push('--auto-open-devtools-for-tabs');
   } else {
+    engine.launchArguments.push('--mute-audio');
+  }
+  if (!isHeaded) {
     engine.launchArguments.push(
-      '--mute-audio',
       '--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4', // adds cursor to headless linux
     );
   }
