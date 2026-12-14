@@ -1,6 +1,27 @@
 import IBrowserEngine from '@stag-org/unblocked-specification/agent/browser/IBrowserEngine';
 import { defaultScreen } from '../Viewports';
 
+/**
+ * Flags Hero no longer passes because a page can measure what they change (#39). A real person's Chrome starts with
+ * none of them. A plugin that needs one back can push it to `browser.engine.launchArguments` in `onNewBrowser`.
+ */
+export const removedPageMeasurableFlags = [
+  '--allow-running-insecure-content', // an http script on an https page runs
+  '--disable-background-timer-throttling', // timers in hidden tabs keep full speed
+  '--disable-backgrounding-occluded-windows',
+  '--disable-renderer-backgrounding',
+  '--disable-client-side-phishing-detection',
+  '--disable-default-apps',
+  '--disable-extensions', // Chrome's component extensions are missing
+  '--disable-ipc-flooding-protection', // rapid history.pushState calls are not throttled
+  '--force-color-profile=srgb', // colour gamut and canvas colours pinned to sRGB
+  '--hide-scrollbars', // scrollbars take no space (now hidden per page, only for macOS profiles)
+  '--metrics-recording-only',
+  '--disable-features=LazyFrameLoading', // lazy iframes load at once
+  '--disable-features=PaintHolding', // first-paint timing after navigation
+  '--disable-features=MediaRouter',
+];
+
 export function configureBrowserLaunchArgs(
   engine: IBrowserEngine,
   options: {
@@ -10,20 +31,12 @@ export function configureBrowserLaunchArgs(
   },
 ): void {
   engine.launchArguments.push(
-    '--disable-background-timer-throttling', // Disable timers being throttled in background pages/tabs
-    '--disable-backgrounding-occluded-windows',
     '--disable-breakpad', // Disable crashdump collection (reporting is already disabled in Chromium)
-    '--disable-client-side-phishing-detection', //  Disables client-side phishing detection.
     '--disable-domain-reliability', // Disables Domain Reliability Monitoring, which tracks whether the browser has difficulty contacting Google-owned sites and uploads reports to Google.
-    '--disable-default-apps', // Disable installation of default apps on first run
     '--disable-dev-shm-usage', // https://github.com/GoogleChrome/puppeteer/issues/1834
-    '--disable-extensions', // Disable all chrome extensions.
-    '--disable-features=PaintHolding', // Don't defer paint commits (normally used to avoid flash of unstyled content)
-    '--disable-features=LazyFrameLoading',
     '--disable-features=DestroyProfileOnBrowserClose', // Disable the feature of: Destroy profiles when their last browser window is closed, instead of when the browser exits.
     '--disable-features=AvoidUnnecessaryBeforeUnloadCheckSync', // allow about:blank nav - If enabled, this feature results in the browser process only asking the renderer process to run beforeunload handlers if it knows such handlers are registered. With kAvoidUnnecessaryBeforeUnloadCheckSync, content does not report a beforeunload handler is present. A ramification of this is navigations that would normally check beforeunload handlers before continuing will not, and navigation will synchronously continue.
     '--disable-features=GlobalMediaControls', // Hide toolbar button that opens dialog for controlling media sessions.
-    '--disable-features=MediaRouter', // don't lookup local area casting options - stops network permission prompt
     '--disable-features=DialMediaRouteProvider', // don't lookup local area casting options)
     '--disable-features=OptimizationHints', // Disable the Chrome Optimization Guide and networking with its service API
     '--disable-features=AutofillServerCommunication', //  Disables autofill server communication
@@ -31,25 +44,20 @@ export function configureBrowserLaunchArgs(
 
     '--disable-blink-features=AutomationControlled',
     '--disable-hang-monitor',
-    '--disable-ipc-flooding-protection', // Some javascript functions can be used to flood the browser process with IPC. By default, protection is on to limit the number of IPC sent to 10 per second per frame.
     '--disable-prompt-on-repost', // Reloading a page that came from a POST normally prompts the user.
-    '--disable-renderer-backgrounding', // This disables non-foreground tabs from getting a lower process priority This doesn't (on its own) affect timers or painting behavior. karma-chrome-launcher#123
     '--disable-sync', // Disable syncing to a Google account
 
     '--no-service-autorun', // Disables the service process from adding itself as an autorun process. This does not delete existing autorun registrations, it just prevents the service from registering a new one.
-    '--force-color-profile=srgb', // Force all monitors to be treated as though they have the specified color profile.
 
     '--use-fake-device-for-media-stream',
     '--disable-search-engine-choice-screen', // Disable the default search engine prompt
     '--no-default-browser-check', //  Disable the default browser check, do not prompt to set it as such
-    '--metrics-recording-only', // Disable reporting to UMA, but allows for collection
     '--no-first-run', // Skip first run wizards
 
     // '--enable-automation', BAB - disable because adds infobar, stops auto-reload on network errors (using other flags)
     '--enable-auto-reload', // Enable auto-reload of error pages.
 
     '--password-store=basic', // Avoid potential instability of using Gnome Keyring or KDE wallet.
-    '--allow-running-insecure-content',
 
     `--window-size=${defaultScreen.width},${defaultScreen.height}`,
 
@@ -62,7 +70,6 @@ export function configureBrowserLaunchArgs(
     if (options.showDevtools) engine.launchArguments.push('--auto-open-devtools-for-tabs');
   } else {
     engine.launchArguments.push(
-      '--hide-scrollbars',
       '--mute-audio',
       '--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4', // adds cursor to headless linux
     );

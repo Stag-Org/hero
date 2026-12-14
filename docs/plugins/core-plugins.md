@@ -127,6 +127,17 @@ Modify any value in the object to change it session-wide.
 This is called every time a new browser engine is started, which may not be every session. A Core Plugin can add to the launch arguments that will sent to the process creation of the browser:
 - For Chrome, a list can be found [here](https://peter.sh/experiments/chromium-command-line-switches/)
 
+Since 2.0.0-alpha.37 the default browser emulator no longer passes flags whose effect a page can measure, such as `--disable-background-timer-throttling`, `--disable-ipc-flooding-protection`, `--allow-running-insecure-content`, `--hide-scrollbars` and `--disable-extensions` (the full list is `removedPageMeasurableFlags` in `@stag-org/default-browser-emulator/lib/helpers/configureBrowserLaunchArgs`). To add one back, push it here:
+
+```js
+class KeepTimersRunning extends CorePlugin {
+  static id = 'keep-timers-running';
+  onNewBrowser(browser) {
+    browser.engine.launchArguments.push('--disable-background-timer-throttling');
+  }
+}
+```
+
 #### **Arguments**:
 
 - browser `IBrowser`. The Agent browser. Arguments can be manipulated on the `engine.launchArguments` property.

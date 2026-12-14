@@ -387,7 +387,6 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
       ...this.engine.launchArguments,
       '--no-startup-window',
       '--use-mock-keychain', // Use mock keychain on Mac to prevent blocking permissions dialogs
-      '--disable-features=MediaRouter', // no prompt for network connections
       '--disable-features=AimEnabled',  // Disable ai search assist eligibility (this causes unexpected internal network traffic otherwise: "https://www.google.com/async/folae?async=_fmt:pb")
     ];
 

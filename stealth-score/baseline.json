@@ -1,10 +1,6 @@
 {
   "knownFailures": [
     {
-      "check": "rebrowser/ipcFloodingProtection",
-      "issue": 39
-    },
-    {
       "check": "creepjs/trash:WebGLRenderingContext.getParameter",
       "issue": 18
     },

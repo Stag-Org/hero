@@ -12,11 +12,12 @@
  * Linux only: one session, about 15 seconds.
  */
 import * as Fs from 'fs';
-import * as Os from 'os';
 import * as Path from 'path';
 import { Helpers, Hero } from '@ulixee/hero-testing';
 import { ITestKoaServer } from '@ulixee/hero-testing/helpers';
 import { Session } from '@stag-org/hero-core';
+import { Dns, IDnsEntry } from '@stag-org/unblocked-agent-mitm/lib/Dns';
+import { createPromise } from '@stag-org/commons/lib/utils';
 import { defaultBrowserEngine } from '@stag-org/default-browser-emulator';
 import {
   ILeakProbeState,
@@ -42,17 +43,17 @@ interface ISnapshots {
 
 let snapshots: ISnapshots;
 let lazyFrameRequested = false;
-let mixedContentChecked = false;
 let devtoolsCommands: { method: string; isBrowserSession: boolean; workerNumber?: number }[] = [];
 
-// a non-loopback address of this machine: http://localhost is a secure origin, so only another host makes an http
-// script on an https page mixed content
-function nonLoopbackAddress(): string | undefined {
-  for (const addresses of Object.values(Os.networkInterfaces())) {
-    const address = addresses?.find(x => x.family === 'IPv4' && !x.internal);
-    if (address) return address.address;
-  }
-  return undefined;
+// http://localhost is a secure origin, and Chrome lets a secure page load scripts from private IP literals (Local
+// Network Access), so the mixed-content script comes from a made-up public host name that Hero's proxy resolves to
+// this machine
+const mixedContentHost = 'mixed-content.example';
+
+function resolveInHeroDns(host: string, ip: string): void {
+  const entry = createPromise<IDnsEntry>();
+  entry.resolve({ aRecords: [{ ip, expiry: new Date(Date.now() + 3600e3) }] });
+  Dns.dnsEntries.set(host, entry);
 }
 
 async function readState(hero: Hero): Promise<ILeakProbeState> {
@@ -68,15 +69,12 @@ async function settle(ms = 600): Promise<void> {
 describeOnLinux('Stealth Score: automation leaks a page can observe', () => {
   beforeAll(async () => {
     const httpServer: ITestKoaServer = await Helpers.runKoaServer();
-    const address = nonLoopbackAddress();
+    resolveInHeroDns(mixedContentHost, '127.0.0.1');
     httpServer.get('/mixed-content.js', ctx => {
       ctx.type = 'text/javascript';
       ctx.body = mixedContentScript;
     });
-    const mixedContentScriptUrl = address
-      ? `http://${address}:${httpServer.server.address()['port']}/mixed-content.js`
-      : undefined;
-    mixedContentChecked = !!mixedContentScriptUrl;
+    const mixedContentScriptUrl = `http://${mixedContentHost}:${httpServer.server.address()['port']}/mixed-content.js`;
 
     const httpsServer = await Helpers.runHttpsServer((req, res) => {
       const url = new URL(req.url, 'https://localhost');
@@ -244,13 +242,17 @@ describeOnLinux('Stealth Score: automation leaks a page can observe', () => {
   });
 
   describe('Launch flags (#39)', () => {
-    test.failing('#39: an http script on an https page is blocked', () => {
-      expect(mixedContentChecked).toBe(true);
+    test('an http script on an https page is blocked', () => {
       expect(snapshots.afterLoad.mixedContentScriptRan).toBe(false);
     });
 
     test('a lazy iframe far below the fold does not load', () => {
       expect(lazyFrameRequested).toBe(false);
+    });
+
+    test('scrollbars take space on a page with a Windows profile', () => {
+      // a page taller than the window (the lazy iframe sits far below the fold)
+      expect(snapshots.afterLoad.scrollbarWidth).toBeGreaterThan(0);
     });
 
     test('no media device has a fake device label', () => {

@@ -156,6 +156,6 @@ export class Dns {
   }
 }
 
-interface IDnsEntry {
+export interface IDnsEntry {
   aRecords: { ip: string; expiry: Date }[];
 }
