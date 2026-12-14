@@ -1,0 +1,84 @@
+import { TypedEventEmitter } from '@stag-org/commons/lib/eventUtils';
+import ICoreConfigureOptions from '@stag-org/hero-interfaces/ICoreConfigureOptions';
+import { ICorePluginClass } from '@stag-org/hero-interfaces/ICorePlugin';
+import { IPluginClass } from '@stag-org/hero-interfaces/IPlugin';
+import ITransport from '@stag-org/net/interfaces/ITransport';
+import BrowserContext from '@stag-org/unblocked-agent/lib/BrowserContext';
+import Pool from '@stag-org/unblocked-agent/lib/Pool';
+import { LocationTrigger } from '@stag-org/unblocked-specification/agent/browser/Location';
+import { IUnblockedPluginClass } from '@stag-org/unblocked-specification/plugin/IUnblockedPlugin';
+import ConnectionToHeroClient from './connections/ConnectionToHeroClient';
+import ISessionRegistry from './interfaces/ISessionRegistry';
+import Session from './lib/Session';
+import Tab from './lib/Tab';
+import CoreServer, { ICoreServerOptions } from './lib/CoreServer';
+export { Tab, Session, LocationTrigger, CoreServer, ICoreServerOptions };
+export type THeroCoreEvents = Pick<Pool['EventTypes'], 'browser-has-no-open-windows' | 'browser-launched' | 'all-browsers-closed'>;
+export default class HeroCore extends TypedEventEmitter<THeroCoreEvents & {
+    close: void;
+}> {
+    readonly options: ICoreConfigureOptions;
+    /**
+     * Lets a client ask Core to load (require) plugins by module name or path. Off by default: Core only loads
+     * plugins registered on it with HeroCore.use(). Turn it on only when every client that connects to Core is trusted
+     * to run code on the machine running Core.
+     */
+    static allowDynamicPluginLoading: boolean;
+    /**
+     * A session's sessionDbDirectory must be inside Core's dataDir unless this is true.
+     * Turn it on only when every client that connects to Core is trusted with the file system of the machine running Core.
+     */
+    static allowSessionDbDirectoryOutsideDataDir: boolean;
+    /**
+     * A connection can only drive the sessions it created, and resume or read another session only with that
+     * session's sessionToken, unless this is true. Turn it on only when every client that connects to Core is trusted
+     * with every session.
+     */
+    static allowSessionAccessFromAnyConnection: boolean;
+    static defaultCorePluginsById: {
+        [id: string]: ICorePluginClass;
+    };
+    static events: TypedEventEmitter<THeroCoreEvents>;
+    static defaultUnblockedPlugins: IUnblockedPluginClass[];
+    static onShutdown: () => void;
+    static dataDir: string;
+    static instances: HeroCore[];
+    private static didRegisterSignals;
+    private static idCounter;
+    private static isShuttingDown;
+    get defaultUnblockedPlugins(): IUnblockedPluginClass[];
+    set defaultUnblockedPlugins(value: IUnblockedPluginClass[]);
+    get dataDir(): string;
+    sessionRegistry: ISessionRegistry;
+    readonly connections: Set<ConnectionToHeroClient>;
+    corePluginsById: {
+        [id: string]: ICorePluginClass;
+    };
+    readonly pool: Pool;
+    id: number;
+    isClosing: Promise<void>;
+    clearIdleConnectionsAfterMillis: number;
+    private isStarting;
+    private networkDb;
+    private utilityBrowserContext;
+    constructor(options?: ICoreConfigureOptions);
+    addConnection(transportToClient?: ITransport): ConnectionToHeroClient;
+    /**
+     * Resolves a client-provided sessionDbDirectory against Core's dataDir. Throws if it is outside the dataDir,
+     * unless HeroCore.allowSessionDbDirectoryOutsideDataDir is true.
+     */
+    resolveSessionDbDirectory(sessionDbDirectory: string): string;
+    getUtilityContext(): Promise<BrowserContext>;
+    start(): Promise<void>;
+    close(): Promise<void>;
+    use(PluginObject: string | ICorePluginClass | {
+        [name: string]: IPluginClass;
+    }): void;
+    static start(options?: ICoreConfigureOptions): Promise<HeroCore>;
+    static addConnection(transportToClient?: ITransport): ConnectionToHeroClient;
+    static shutdown(): Promise<any>;
+    static use(PluginObject: string | ICorePluginClass | {
+        [name: string]: IPluginClass;
+    }): void;
+    private static registerSignals;
+}
