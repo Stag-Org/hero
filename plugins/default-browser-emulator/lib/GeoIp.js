@@ -1,0 +1,118 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.MmdbGeoIpResolver = void 0;
+exports.getDefaultGeoIpResolver = getDefaultGeoIpResolver;
+exports.isValidTimezoneId = isValidTimezoneId;
+const Fs = require("fs");
+const net_1 = require("net");
+const mmdb_lib_1 = require("mmdb-lib");
+const HostingNetworks_1 = require("./HostingNetworks");
+const envUtils_1 = require("@stag-org/commons/lib/envUtils");
+/**
+ * Looks up IP addresses in local MaxMind-format (.mmdb) databases: a city database, such as GeoLite2
+ * City, for the timezone, country and position, and optionally an ASN database, such as GeoLite2 ASN,
+ * for the network the address belongs to. Nothing leaves the machine. Each file is read on first use
+ * and read again when it changes on disk, so a long-running process picks up a refreshed database.
+ */
+class MmdbGeoIpResolver {
+    /**
+     * @param databasePath path of a city database (may be null when only an ASN database is given)
+     * @param options.asnDatabasePath path of an ASN database
+     */
+    constructor(databasePath, options = {}) {
+        this.databasePath = databasePath;
+        if (databasePath)
+            this.cityDatabase = new MmdbFile(databasePath);
+        if (options.asnDatabasePath)
+            this.asnDatabase = new MmdbFile(options.asnDatabasePath);
+    }
+    async lookup(ip) {
+        let address = ip?.trim();
+        // an IPv4 address written as IPv6 (::ffff:203.0.113.7)
+        const mapped = address?.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/i);
+        if (mapped)
+            address = mapped[1];
+        if (!(0, net_1.isIP)(address))
+            return null;
+        const [record, asnRecord] = await Promise.all([
+            this.cityDatabase?.get(address),
+            this.asnDatabase?.get(address),
+        ]);
+        if (!record && !asnRecord)
+            return null;
+        const location = {
+            timezoneId: record?.location?.time_zone,
+            countryCode: record?.country?.iso_code ?? record?.registered_country?.iso_code,
+            latitude: record?.location?.latitude,
+            longitude: record?.location?.longitude,
+        };
+        if (asnRecord) {
+            location.asn = asnRecord.autonomous_system_number;
+            location.asOrganization = asnRecord.autonomous_system_organization;
+            location.isHostingNetwork = (0, HostingNetworks_1.isHostingNetwork)(location.asn, location.asOrganization);
+        }
+        return location;
+    }
+}
+exports.MmdbGeoIpResolver = MmdbGeoIpResolver;
+MmdbGeoIpResolver.refreshCheckIntervalMs = 5 * 60e3;
+class MmdbFile {
+    constructor(path) {
+        this.path = path;
+        this.lastCheckedAt = 0;
+    }
+    async get(address) {
+        await this.load();
+        // an IPv4-only database has no place to look up an IPv6 address
+        if ((0, net_1.isIP)(address) === 6 && this.reader.metadata.ipVersion === 4)
+            return null;
+        return this.reader.get(address);
+    }
+    async load() {
+        const now = Date.now();
+        if (this.reader && now - this.lastCheckedAt < MmdbGeoIpResolver.refreshCheckIntervalMs)
+            return;
+        this.loading ??= (async () => {
+            try {
+                const { mtimeMs } = await Fs.promises.stat(this.path);
+                if (!this.reader || mtimeMs !== this.loadedMtimeMs) {
+                    this.reader = new mmdb_lib_1.Reader(await Fs.promises.readFile(this.path));
+                    this.loadedMtimeMs = mtimeMs;
+                }
+            }
+            catch (error) {
+                // keep serving the copy already in memory if a refresh fails
+                if (!this.reader)
+                    throw error;
+            }
+            finally {
+                this.lastCheckedAt = Date.now();
+                this.loading = null;
+            }
+        })();
+        await this.loading;
+    }
+}
+/**
+ * The resolver the default emulator starts with: local databases at the paths in ULX_GEOIP_DB (city)
+ * and ULX_GEOIP_ASN_DB (networks), or none when neither variable is set.
+ */
+function getDefaultGeoIpResolver() {
+    const databasePath = (0, envUtils_1.parseEnvPath)(process.env.ULX_GEOIP_DB);
+    const asnDatabasePath = (0, envUtils_1.parseEnvPath)(process.env.ULX_GEOIP_ASN_DB);
+    if (!databasePath && !asnDatabasePath)
+        return null;
+    return new MmdbGeoIpResolver(databasePath, { asnDatabasePath });
+}
+function isValidTimezoneId(timezoneId) {
+    if (!timezoneId || typeof timezoneId !== 'string')
+        return false;
+    try {
+        new Intl.DateTimeFormat('en-US', { timeZone: timezoneId }).format();
+        return true;
+    }
+    catch {
+        return false;
+    }
+}
+//# sourceMappingURL=GeoIp.js.map
