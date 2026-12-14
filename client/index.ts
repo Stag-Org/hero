@@ -50,6 +50,8 @@ import {
   IProxyProvider,
   IProxyTags,
 } from './interfaces/IProxyProvider';
+import HttpResponse from './lib/HttpResponse';
+import { IHttpRequestInit } from '@stag-org/hero-interfaces/IHttpRequest';
 import './env';
 
 export default Hero;
@@ -107,4 +109,6 @@ export {
   IProxyAcquireOptions,
   IProxyTags,
   IHeroProxyPoolOptions,
+  HttpResponse,
+  IHttpRequestInit,
 };

@@ -92,6 +92,11 @@ export default class MitmRequestAgent {
         await hook.beforeHttpRequest?.(ctx);
       }
       HeadersHandler.prepareRequestHeadersForHttp2(ctx);
+      if (!ctx.clientToProxyRequest) {
+        // a direct request: send cookie crumbs as separate fields, as Chrome does over HTTP/2 (RFC 9113 8.2.3)
+        splitCookieCrumbs(ctx.requestHeaders);
+        Object.assign(ctx.requestHeaders, ctx.http2OnlyRequestHeaders ?? {});
+      }
       return this.http2Request(ctx);
     }
 
@@ -334,7 +339,8 @@ export default class MitmRequestAgent {
   private async http2Request(ctx: IMitmRequestContext): Promise<http2.ClientHttp2Stream> {
     const client = await this.createHttp2Session(ctx);
     ctx.setState(ResourceState.CreateProxyToServerRequest);
-    const weight = (ctx.clientToProxyRequest as Http2ServerRequest).stream?.state?.weight;
+    // a direct request (DirectHttpRequest) has no browser stream to copy a weight from
+    const weight = (ctx.clientToProxyRequest as Http2ServerRequest)?.stream?.state?.weight;
 
     return client.request(ctx.requestHeaders, { waitForTrailers: true, weight, exclusive: true });
   }
@@ -361,7 +367,8 @@ export default class MitmRequestAgent {
       }
     }
 
-    const clientToProxyH2Session = (ctx.clientToProxyRequest as Http2ServerRequest).stream?.session;
+    const clientToProxyH2Session = (ctx.clientToProxyRequest as Http2ServerRequest)?.stream
+      ?.session;
 
     ctx.setState(ResourceState.CreateH2Session);
 
@@ -400,6 +407,11 @@ export default class MitmRequestAgent {
       },
     );
     this.events.on(proxyToServerH2Client, 'stream', async (stream, headers, flags, rawHeaders) => {
+      // a session opened by a direct request has no browser to push to. Chrome turns push off anyway.
+      if (!ctx.clientToProxyRequest) {
+        stream.close(http2.constants.NGHTTP2_REFUSED_STREAM);
+        return;
+      }
       try {
         const pushPromise = new Http2PushPromiseHandler(ctx, stream, headers, flags, rawHeaders);
         await pushPromise.onRequest();
@@ -436,6 +448,14 @@ export default class MitmRequestAgent {
 
     await connectPromise;
     return proxyToServerH2Client;
+  }
+}
+
+function splitCookieCrumbs(headers: IHttpHeaders): void {
+  for (const [name, value] of Object.entries(headers)) {
+    if (name.toLowerCase() !== 'cookie' || typeof value !== 'string') continue;
+    const crumbs = value.split('; ').filter(Boolean);
+    if (crumbs.length > 1) headers[name] = crumbs;
   }
 }
 

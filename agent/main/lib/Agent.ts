@@ -49,6 +49,7 @@ export default class Agent extends TypedEventEmitter<{ close: void }> {
   }
 
   private isOpen: Resolvable<BrowserContext>;
+  private isHttpOnlyOpen: Promise<void>;
   private isClosing: Resolvable<void>;
   private events = new EventSubscriber();
   private readonly enableMitm: boolean = true;
@@ -165,6 +166,16 @@ export default class Agent extends TypedEventEmitter<{ close: void }> {
       }
       return openPromise;
     }
+  }
+
+  /**
+   * Prepare the agent's network stack for requests sent without a browser (a browserless session): the plugins'
+   * onHttpAgentInitialized hooks run as they do when a browser context opens.
+   */
+  public async openHttpOnly(): Promise<void> {
+    if (this.isHttpOnlyOpen) return this.isHttpOnlyOpen;
+    this.isHttpOnlyOpen = this.plugins.onHttpAgentInitialized(this.mitmRequestSession.requestAgent);
+    return this.isHttpOnlyOpen;
   }
 
   public async newPage(): Promise<Page> {

@@ -1,0 +1,247 @@
+import * as http from 'http';
+import * as http2 from 'http2';
+import { Readable } from 'stream';
+import { URL } from 'url';
+import TimeoutError from '@stag-org/commons/interfaces/TimeoutError';
+import { CanceledPromiseError } from '@stag-org/commons/interfaces/IPendingWaitEvent';
+import IHttpHeaders from '@stag-org/unblocked-specification/agent/net/IHttpHeaders';
+import IResourceType from '@stag-org/unblocked-specification/agent/net/IResourceType';
+import OriginType from '@stag-org/unblocked-specification/agent/net/OriginType';
+import RequestSession from '../handlers/RequestSession';
+import HeadersHandler from '../handlers/HeadersHandler';
+import IMitmRequestContext from '../interfaces/IMitmRequestContext';
+import ResourceState from '../interfaces/ResourceState';
+import MitmRequestContext from './MitmRequestContext';
+import { parseRawHeaders } from './Utils';
+
+export interface IDirectHttpRequestOptions {
+  url: URL;
+  method: string;
+  /** Request headers, in the order Chrome would send them. The emulator's hooks reorder and complete them. */
+  headers: IHttpHeaders;
+  /** Headers to add only on an HTTP/2 connection, after the others (eg, priority). */
+  http2OnlyHeaders?: IHttpHeaders;
+  body?: Buffer;
+  resourceType: IResourceType;
+  originType: OriginType;
+  hasUserGesture?: boolean;
+  isUserNavigation?: boolean;
+  documentUrl?: string;
+  isFromRedirect?: boolean;
+  previousUrl?: string;
+  timeoutMs?: number;
+}
+
+export interface IDirectHttpResponse {
+  context: IMitmRequestContext;
+  /** The response body as the server sent it (still content-encoded). */
+  body: Buffer;
+}
+
+/**
+ * Sends one request from Hero itself, with no browser behind it, through a session's MITM stack: the same
+ * emulator hooks (headers, HTTP/2 settings), connection pool, DNS, upstream proxy and TLS ClientHello as the
+ * session's browser requests. It does not follow redirects or handle cookies: the caller does.
+ */
+export default class DirectHttpRequest {
+  public static defaultTimeoutMs = 60e3;
+
+  public readonly context: IMitmRequestContext;
+  private readonly timeoutMs: number;
+  private isDone = false;
+
+  constructor(
+    private readonly requestSession: RequestSession,
+    private readonly options: IDirectHttpRequestOptions,
+  ) {
+    this.timeoutMs = options.timeoutMs ?? DirectHttpRequest.defaultTimeoutMs;
+    this.context = MitmRequestContext.createDirect({
+      requestSession,
+      url: options.url,
+      method: options.method,
+      requestHeaders: { ...options.headers },
+      resourceType: options.resourceType,
+      originType: options.originType,
+      hasUserGesture: options.hasUserGesture,
+      isUserNavigation: options.isUserNavigation,
+      documentUrl: options.documentUrl,
+      isFromRedirect: options.isFromRedirect,
+      previousUrl: options.previousUrl,
+      connectTimeoutMillis: Math.min(this.timeoutMs, 30e3),
+    });
+    this.context.http2OnlyRequestHeaders = options.http2OnlyHeaders;
+  }
+
+  public async send(): Promise<IDirectHttpResponse> {
+    let timeout: NodeJS.Timeout;
+    const timeoutPromise = new Promise<never>((_resolve, reject) => {
+      timeout = setTimeout(
+        () =>
+          reject(
+            new TimeoutError(
+              `Timeout waiting for a response to ${this.options.method} ${this.options.url.href}`,
+            ),
+          ),
+        this.timeoutMs,
+      ).unref();
+    });
+    try {
+      return await Promise.race([this.run(), timeoutPromise]);
+    } catch (error) {
+      this.abort();
+      this.context.setState(ResourceState.Error);
+      throw error;
+    } finally {
+      this.isDone = true;
+      clearTimeout(timeout);
+      this.context.events.close();
+    }
+  }
+
+  private async run(): Promise<IDirectHttpResponse> {
+    const ctx = this.context;
+    const session = this.requestSession;
+    if (session.isClosing) throw new CanceledPromiseError('The session is closing');
+
+    ctx.setState(ResourceState.InterceptHandler);
+    if (await session.willInterceptRequest(ctx.url, ctx.resourceType)) {
+      ctx.didInterceptResource = true;
+      ctx.setState(ResourceState.Intercepted);
+      throw new Error(
+        `The session blocks this url (blockedUrlPatterns/blockedResourceTypes): ${ctx.url.href}`,
+      );
+    }
+
+    const request = await session.requestAgent.request(ctx);
+    ctx.proxyToServerRequest = request;
+    if (this.isDone) {
+      this.abort();
+      throw new CanceledPromiseError('Request timed out while connecting');
+    }
+
+    const responsePromise = new Promise<[any, number?, string[]?]>((resolve, reject) => {
+      ctx.events.once(request, 'response', (response, flags, rawHeaders) =>
+        resolve([response, flags, rawHeaders]),
+      );
+      ctx.events.on(request, 'error', reject);
+      if (ctx.isServerHttp2) {
+        const stream = request as http2.ClientHttp2Stream;
+        ctx.events.once(stream, 'close', () =>
+          reject(new Error(`HTTP/2 stream closed before a response (code ${stream.rstCode})`)),
+        );
+      }
+      ctx.events.once(ctx.proxyToServerMitmSocket, 'close', () =>
+        reject(new Error('Socket closed before a response was received')),
+      );
+    });
+    // don't leave an unhandled rejection if writing the body fails first
+    responsePromise.catch(() => null);
+
+    await this.writeRequestBody(request);
+    const [response, , rawHeaders] = await responsePromise;
+    this.readResponseHead(response, rawHeaders);
+
+    await session.willSendHttpResponse(ctx);
+    const body = await this.readResponseBody();
+
+    session.requestAgent.freeSocket(ctx);
+    await session.didSendHttpResponse(ctx);
+    ctx.setState(ResourceState.End);
+    return { context: ctx, body };
+  }
+
+  private async writeRequestBody(
+    request: http.ClientRequest | http2.ClientHttp2Stream,
+  ): Promise<void> {
+    const ctx = this.context;
+    ctx.setState(ResourceState.WriteProxyToServerRequestBody);
+    ctx.requestPostDataStream = Readable.from(this.options.body?.length ? [this.options.body] : []);
+    await this.requestSession.willSendHttpRequestBody(ctx);
+
+    if (!(request instanceof http.ClientRequest)) {
+      // the stream is created waiting for trailers (as for browser requests): end it without any
+      const stream = request as http2.ClientHttp2Stream;
+      ctx.events.once(stream, 'wantTrailers', () => stream.sendTrailers({}));
+    }
+
+    const data: Buffer[] = [];
+    for await (const chunk of ctx.requestPostDataStream) {
+      data.push(chunk);
+      request.write(chunk);
+    }
+    delete ctx.requestPostDataStream;
+    await new Promise<void>(resolve => request.end(resolve));
+    if (data.length) ctx.requestPostData = Buffer.concat(data);
+  }
+
+  private readResponseHead(
+    response: http.IncomingMessage | http2.IncomingHttpHeaders,
+    rawHeaders?: string[],
+  ): void {
+    const ctx = this.context;
+    ctx.setState(ResourceState.ServerToProxyOnResponse);
+    ctx.responseTime = Date.now();
+    if (response instanceof http.IncomingMessage) {
+      ctx.status = response.statusCode;
+      ctx.statusMessage = response.statusMessage;
+      ctx.serverToProxyResponse = response;
+      ctx.responseOriginalHeaders = parseRawHeaders(response.rawHeaders);
+    } else {
+      ctx.status = Number(response[':status']);
+      ctx.serverToProxyResponse = ctx.proxyToServerRequest as http2.ClientHttp2Stream;
+      ctx.responseOriginalHeaders = parseRawHeaders(rawHeaders ?? []);
+    }
+    ctx.originalStatus = ctx.status;
+    ctx.statusMessage ??= http.STATUS_CODES[ctx.status];
+    ctx.responseHeaders = HeadersHandler.cleanResponseHeaders(ctx, ctx.responseOriginalHeaders);
+    ctx.responseUrl = ctx.url.href;
+    // NOTE: unlike browser requests, don't track redirects in the request session (it would make the browser's
+    // next request to that url look like it came from a redirect)
+    const redirectUrl = HeadersHandler.checkForRedirectResponseLocation(ctx);
+    if (redirectUrl) ctx.redirectedToUrl = redirectUrl.href;
+  }
+
+  private async readResponseBody(): Promise<Buffer> {
+    const ctx = this.context;
+    const response = ctx.serverToProxyResponse;
+    ctx.setState(ResourceState.WriteProxyToClientResponseBody);
+
+    if (!(response instanceof http.IncomingMessage)) {
+      ctx.events.once(response, 'trailers', (headers: http2.IncomingHttpHeaders) => {
+        ctx.responseTrailers = { ...headers };
+      });
+    }
+
+    ctx.responseBodySize = 0;
+    ctx.responseBodyStream = response;
+    await this.requestSession.willSendHttpResponseBody(ctx);
+    const chunks: Buffer[] = [];
+    for await (const chunk of ctx.responseBodyStream) {
+      const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      ctx.responseBodySize += buffer.length;
+      chunks.push(buffer);
+    }
+    delete ctx.responseBodyStream;
+
+    if (response instanceof http.IncomingMessage && response.rawTrailers?.length) {
+      ctx.responseTrailers = parseRawHeaders(response.rawTrailers);
+    }
+    return Buffer.concat(chunks);
+  }
+
+  private abort(): void {
+    const ctx = this.context;
+    const request = ctx.proxyToServerRequest;
+    try {
+      if (request instanceof http.ClientRequest) {
+        request.destroy();
+        // an http/1 connection in an unknown state can't go back to the pool
+        ctx.proxyToServerMitmSocket?.close();
+      } else if (request) {
+        if (!request.closed) request.close(http2.constants.NGHTTP2_CANCEL);
+      }
+    } catch {
+      // already closed
+    }
+  }
+}
