@@ -1,0 +1,949 @@
+{
+  "voices": [
+    {
+      "default": true,
+      "lang": "en-US",
+      "localService": true,
+      "name": "Samantha",
+      "voiceURI": "Samantha"
+    },
+    {
+      "default": false,
+      "lang": "en-US",
+      "localService": true,
+      "name": "Albert (English (United States))",
+      "voiceURI": "Albert (English (United States))"
+    },
+    {
+      "default": false,
+      "lang": "en-US",
+      "localService": true,
+      "name": "Albert (English (United States))",
+      "voiceURI": "Albert (English (United States))"
+    },
+    {
+      "default": false,
+      "lang": "it-IT",
+      "localService": true,
+      "name": "Alice (Italian (Italy))",
+      "voiceURI": "Alice (Italian (Italy))"
+    },
+    {
+      "default": false,
+      "lang": "it-IT",
+      "localService": true,
+      "name": "Alice (Italian (Italy))",
+      "voiceURI": "Alice (Italian (Italy))"
+    },
+    {
+      "default": false,
+      "lang": "sv-SE",
+      "localService": true,
+      "name": "Alva (Swedish (Sweden))",
+      "voiceURI": "Alva (Swedish (Sweden))"
+    },
+    {
+      "default": false,
+      "lang": "sv-SE",
+      "localService": true,
+      "name": "Alva (Swedish (Sweden))",
+      "voiceURI": "Alva (Swedish (Sweden))"
+    },
+    {
+      "default": false,
+      "lang": "fr-CA",
+      "localService": true,
+      "name": "Amélie (French (Canada))",
+      "voiceURI": "Amélie (French (Canada))"
+    },
+    {
+      "default": false,
+      "lang": "fr-CA",
+      "localService": true,
+      "name": "Amélie (French (Canada))",
+      "voiceURI": "Amélie (French (Canada))"
+    },
+    {
+      "default": false,
+      "lang": "ms-MY",
+      "localService": true,
+      "name": "Amira (Malay (Malaysia))",
+      "voiceURI": "Amira (Malay (Malaysia))"
+    },
+    {
+      "default": false,
+      "lang": "ms-MY",
+      "localService": true,
+      "name": "Amira (Malay (Malaysia))",
+      "voiceURI": "Amira (Malay (Malaysia))"
+    },
+    {
+      "default": false,
+      "lang": "de-DE",
+      "localService": true,
+      "name": "Anna (German (Germany))",
+      "voiceURI": "Anna (German (Germany))"
+    },
+    {
+      "default": false,
+      "lang": "de-DE",
+      "localService": true,
+      "name": "Anna (German (Germany))",
+      "voiceURI": "Anna (German (Germany))"
+    },
+    {
+      "default": false,
+      "lang": "en-US",
+      "localService": true,
+      "name": "Bad News (English (United States))",
+      "voiceURI": "Bad News (English (United States))"
+    },
+    {
+      "default": false,
+      "lang": "en-US",
+      "localService": true,
+      "name": "Bad News (English (United States))",
+      "voiceURI": "Bad News (English (United States))"
+    },
+    {
+      "default": false,
+      "lang": "en-US",
+      "localService": true,
+      "name": "Bahh (English (United States))",
+      "voiceURI": "Bahh (English (United States))"
+    },
+    {
+      "default": false,
+      "lang": "en-US",
+      "localService": true,
+      "name": "Bahh (English (United States))",
+      "voiceURI": "Bahh (English (United States))"
+    },
+    {
+      "default": false,
+      "lang": "en-US",
+      "localService": true,
+      "name": "Bells (English (United States))",
+      "voiceURI": "Bells (English (United States))"
+    },
+    {
+      "default": false,
+      "lang": "en-US",
+      "localService": true,
+      "name": "Bells (English (United States))",
+      "voiceURI": "Bells (English (United States))"
+    },
+    {
+      "default": false,
+      "lang": "en-US",
+      "localService": true,
+      "name": "Boing (English (United States))",
+      "voiceURI": "Boing (English (United States))"
+    },
+    {
+      "default": false,
+      "lang": "en-US",
+      "localService": true,
+      "name": "Boing (English (United States))",
+      "voiceURI": "Boing (English (United States))"
+    },
+    {
+      "default": false,
+      "lang": "en-US",
+      "localService": true,
+      "name": "Bubbles (English (United States))",
+      "voiceURI": "Bubbles (English (United States))"
+    },
+    {
+      "default": false,
+      "lang": "en-US",
+      "localService": true,
+      "name": "Bubbles (English (United States))",
+      "voiceURI": "Bubbles (English (United States))"
+    },
+    {
+      "default": false,
+      "lang": "he-IL",
+      "localService": true,
+      "name": "Carmit (Hebrew (Israel))",
+      "voiceURI": "Carmit (Hebrew (Israel))"
+    },
+    {
+      "default": false,
+      "lang": "he-IL",
+      "localService": true,
+      "name": "Carmit (Hebrew (Israel))",
+      "voiceURI": "Carmit (Hebrew (Israel))"
+    },
+    {
+      "default": false,
+      "lang": "en-US",
+      "localService": true,
+      "name": "Cellos (English (United States))",
+      "voiceURI": "Cellos (English (United States))"
+    },
+    {
+      "default": false,
+      "lang": "en-US",
+      "localService": true,
+      "name": "Cellos (English (United States))",
+      "voiceURI": "Cellos (English (United States))"
+    },
+    {
+      "default": false,
+      "lang": "id-ID",
+      "localService": true,
+      "name": "Damayanti (Indonesian (Indonesia))",
+      "voiceURI": "Damayanti (Indonesian (Indonesia))"
+    },
+    {
+      "default": false,
+      "lang": "id-ID",
+      "localService": true,
+      "name": "Damayanti (Indonesian (Indonesia))",
+      "voiceURI": "Damayanti (Indonesian (Indonesia))"
+    },
+    {
+      "default": false,
+      "lang": "en-GB",
+      "localService": true,
+      "name": "Daniel (English (United Kingdom))",
+      "voiceURI": "Daniel (English (United Kingdom))"
+    },
+    {
+      "default": false,
+      "lang": "en-GB",
+      "localService": true,
+      "name": "Daniel (English (United Kingdom))",
+      "voiceURI": "Daniel (English (United Kingdom))"
+    },
+    {
+      "default": false,
+      "lang": "bg-BG",
+      "localService": true,
+      "name": "Daria (Bulgarian (Bulgaria))",
+      "voiceURI": "Daria (Bulgarian (Bulgaria))"
+    },
+    {
+      "default": false,
+      "lang": "bg-BG",
+      "localService": true,
+      "name": "Daria (Bulgarian (Bulgaria))",
+      "voiceURI": "Daria (Bulgarian (Bulgaria))"
+    },
+    {
+      "default": false,
+      "lang": "nl-BE",
+      "localService": true,
+      "name": "Ellen (Dutch (Belgium))",
+      "voiceURI": "Ellen (Dutch (Belgium))"
+    },
+    {
+      "default": false,
+      "lang": "nl-BE",
+      "localService": true,
+      "name": "Ellen (Dutch (Belgium))",
+      "voiceURI": "Ellen (Dutch (Belgium))"
+    },
+    {
+      "default": false,
+      "lang": "en-US",
+      "localService": true,
+      "name": "Fred (English (United States))",
+      "voiceURI": "Fred (English (United States))"
+    },
+    {
+      "default": false,
+      "lang": "en-US",
+      "localService": true,
+      "name": "Fred (English (United States))",
+      "voiceURI": "Fred (English (United States))"
+    },
+    {
+      "default": false,
+      "lang": "te-IN",
+      "localService": true,
+      "name": "Geeta (Telugu (India))",
+      "voiceURI": "Geeta (Telugu (India))"
+    },
+    {
+      "default": false,
+      "lang": "te-IN",
+      "localService": true,
+      "name": "Geeta (Telugu (India))",
+      "voiceURI": "Geeta (Telugu (India))"
+    },
+    {
+      "default": false,
+      "lang": "en-US",
+      "localService": true,
+      "name": "Good News (English (United States))",
+      "voiceURI": "Good News (English (United States))"
+    },
+    {
+      "default": false,
+      "lang": "en-US",
+      "localService": true,
+      "name": "Good News (English (United States))",
+      "voiceURI": "Good News (English (United States))"
+    },
+    {
+      "default": false,
+      "lang": "ro-RO",
+      "localService": true,
+      "name": "Ioana (Romanian (Romania))",
+      "voiceURI": "Ioana (Romanian (Romania))"
+    },
+    {
+      "default": false,
+      "lang": "ro-RO",
+      "localService": true,
+      "name": "Ioana (Romanian (Romania))",
+      "voiceURI": "Ioana (Romanian (Romania))"
+    },
+    {
+      "default": false,
+      "lang": "en-US",
+      "localService": true,
+      "name": "Jester (English (United States))",
+      "voiceURI": "Jester (English (United States))"
+    },
+    {
+      "default": false,
+      "lang": "en-US",
+      "localService": true,
+      "name": "Jester (English (United States))",
+      "voiceURI": "Jester (English (United States))"
+    },
+    {
+      "default": false,
+      "lang": "pt-PT",
+      "localService": true,
+      "name": "Joana (Portuguese (Portugal))",
+      "voiceURI": "Joana (Portuguese (Portugal))"
+    },
+    {
+      "default": false,
+      "lang": "pt-PT",
+      "localService": true,
+      "name": "Joana (Portuguese (Portugal))",
+      "voiceURI": "Joana (Portuguese (Portugal))"
+    },
+    {
+      "default": false,
+      "lang": "en-US",
+      "localService": true,
+      "name": "Junior (English (United States))",
+      "voiceURI": "Junior (English (United States))"
+    },
+    {
+      "default": false,
+      "lang": "en-US",
+      "localService": true,
+      "name": "Junior (English (United States))",
+      "voiceURI": "Junior (English (United States))"
+    },
+    {
+      "default": false,
+      "lang": "th-TH",
+      "localService": true,
+      "name": "Kanya (Thai (Thailand))",
+      "voiceURI": "Kanya (Thai (Thailand))"
+    },
+    {
+      "default": false,
+      "lang": "th-TH",
+      "localService": true,
+      "name": "Kanya (Thai (Thailand))",
+      "voiceURI": "Kanya (Thai (Thailand))"
+    },
+    {
+      "default": false,
+      "lang": "en-AU",
+      "localService": true,
+      "name": "Karen (English (Australia))",
+      "voiceURI": "Karen (English (Australia))"
+    },
+    {
+      "default": false,
+      "lang": "en-AU",
+      "localService": true,
+      "name": "Karen (English (Australia))",
+      "voiceURI": "Karen (English (Australia))"
+    },
+    {
+      "default": false,
+      "lang": "en-US",
+      "localService": true,
+      "name": "Kathy (English (United States))",
+      "voiceURI": "Kathy (English (United States))"
+    },
+    {
+      "default": false,
+      "lang": "en-US",
+      "localService": true,
+      "name": "Kathy (English (United States))",
+      "voiceURI": "Kathy (English (United States))"
+    },
+    {
+      "default": false,
+      "lang": "ja-JP",
+      "localService": true,
+      "name": "Kyoko (Japanese (Japan))",
+      "voiceURI": "Kyoko (Japanese (Japan))"
+    },
+    {
+      "default": false,
+      "lang": "ja-JP",
+      "localService": true,
+      "name": "Kyoko (Japanese (Japan))",
+      "voiceURI": "Kyoko (Japanese (Japan))"
+    },
+    {
+      "default": false,
+      "lang": "hr-HR",
+      "localService": true,
+      "name": "Lana (Croatian (Croatia))",
+      "voiceURI": "Lana (Croatian (Croatia))"
+    },
+    {
+      "default": false,
+      "lang": "hr-HR",
+      "localService": true,
+      "name": "Lana (Croatian (Croatia))",
+      "voiceURI": "Lana (Croatian (Croatia))"
+    },
+    {
+      "default": false,
+      "lang": "sk-SK",
+      "localService": true,
+      "name": "Laura (Slovak (Slovakia))",
+      "voiceURI": "Laura (Slovak (Slovakia))"
+    },
+    {
+      "default": false,
+      "lang": "sk-SK",
+      "localService": true,
+      "name": "Laura (Slovak (Slovakia))",
+      "voiceURI": "Laura (Slovak (Slovakia))"
+    },
+    {
+      "default": false,
+      "lang": "hi-IN",
+      "localService": true,
+      "name": "Lekha (Hindi (India))",
+      "voiceURI": "Lekha (Hindi (India))"
+    },
+    {
+      "default": false,
+      "lang": "hi-IN",
+      "localService": true,
+      "name": "Lekha (Hindi (India))",
+      "voiceURI": "Lekha (Hindi (India))"
+    },
+    {
+      "default": false,
+      "lang": "uk-UA",
+      "localService": true,
+      "name": "Lesya (Ukrainian (Ukraine))",
+      "voiceURI": "Lesya (Ukrainian (Ukraine))"
+    },
+    {
+      "default": false,
+      "lang": "uk-UA",
+      "localService": true,
+      "name": "Lesya (Ukrainian (Ukraine))",
+      "voiceURI": "Lesya (Ukrainian (Ukraine))"
+    },
+    {
+      "default": false,
+      "lang": "vi-VN",
+      "localService": true,
+      "name": "Linh (Vietnamese (Vietnam))",
+      "voiceURI": "Linh (Vietnamese (Vietnam))"
+    },
+    {
+      "default": false,
+      "lang": "vi-VN",
+      "localService": true,
+      "name": "Linh (Vietnamese (Vietnam))",
+      "voiceURI": "Linh (Vietnamese (Vietnam))"
+    },
+    {
+      "default": false,
+      "lang": "pt-BR",
+      "localService": true,
+      "name": "Luciana (Portuguese (Brazil))",
+      "voiceURI": "Luciana (Portuguese (Brazil))"
+    },
+    {
+      "default": false,
+      "lang": "pt-BR",
+      "localService": true,
+      "name": "Luciana (Portuguese (Brazil))",
+      "voiceURI": "Luciana (Portuguese (Brazil))"
+    },
+    {
+      "default": false,
+      "lang": "ar-001",
+      "localService": true,
+      "name": "Majed (Arabic (world))",
+      "voiceURI": "Majed (Arabic (world))"
+    },
+    {
+      "default": false,
+      "lang": "ar-001",
+      "localService": true,
+      "name": "Majed (Arabic (world))",
+      "voiceURI": "Majed (Arabic (world))"
+    },
+    {
+      "default": false,
+      "lang": "zh-TW",
+      "localService": true,
+      "name": "Meijia (Chinese (Taiwan))",
+      "voiceURI": "Meijia (Chinese (Taiwan))"
+    },
+    {
+      "default": false,
+      "lang": "zh-TW",
+      "localService": true,
+      "name": "Meijia (Chinese (Taiwan))",
+      "voiceURI": "Meijia (Chinese (Taiwan))"
+    },
+    {
+      "default": false,
+      "lang": "el-GR",
+      "localService": true,
+      "name": "Melina (Greek (Greece))",
+      "voiceURI": "Melina (Greek (Greece))"
+    },
+    {
+      "default": false,
+      "lang": "el-GR",
+      "localService": true,
+      "name": "Melina (Greek (Greece))",
+      "voiceURI": "Melina (Greek (Greece))"
+    },
+    {
+      "default": false,
+      "lang": "ru-RU",
+      "localService": true,
+      "name": "Milena (Russian (Russia))",
+      "voiceURI": "Milena (Russian (Russia))"
+    },
+    {
+      "default": false,
+      "lang": "ru-RU",
+      "localService": true,
+      "name": "Milena (Russian (Russia))",
+      "voiceURI": "Milena (Russian (Russia))"
+    },
+    {
+      "default": false,
+      "lang": "en-IE",
+      "localService": true,
+      "name": "Moira (English (Ireland))",
+      "voiceURI": "Moira (English (Ireland))"
+    },
+    {
+      "default": false,
+      "lang": "en-IE",
+      "localService": true,
+      "name": "Moira (English (Ireland))",
+      "voiceURI": "Moira (English (Ireland))"
+    },
+    {
+      "default": false,
+      "lang": "ca-ES",
+      "localService": true,
+      "name": "Montse (Catalan (Spain))",
+      "voiceURI": "Montse (Catalan (Spain))"
+    },
+    {
+      "default": false,
+      "lang": "ca-ES",
+      "localService": true,
+      "name": "Montse (Catalan (Spain))",
+      "voiceURI": "Montse (Catalan (Spain))"
+    },
+    {
+      "default": false,
+      "lang": "es-ES",
+      "localService": true,
+      "name": "Mónica (Spanish (Spain))",
+      "voiceURI": "Mónica (Spanish (Spain))"
+    },
+    {
+      "default": false,
+      "lang": "es-ES",
+      "localService": true,
+      "name": "Mónica (Spanish (Spain))",
+      "voiceURI": "Mónica (Spanish (Spain))"
+    },
+    {
+      "default": false,
+      "lang": "nb-NO",
+      "localService": true,
+      "name": "Nora (Norwegian Bokmål (Norway))",
+      "voiceURI": "Nora (Norwegian Bokmål (Norway))"
+    },
+    {
+      "default": false,
+      "lang": "nb-NO",
+      "localService": true,
+      "name": "Nora (Norwegian Bokmål (Norway))",
+      "voiceURI": "Nora (Norwegian Bokmål (Norway))"
+    },
+    {
+      "default": false,
+      "lang": "en-US",
+      "localService": true,
+      "name": "Organ (English (United States))",
+      "voiceURI": "Organ (English (United States))"
+    },
+    {
+      "default": false,
+      "lang": "en-US",
+      "localService": true,
+      "name": "Organ (English (United States))",
+      "voiceURI": "Organ (English (United States))"
+    },
+    {
+      "default": false,
+      "lang": "es-MX",
+      "localService": true,
+      "name": "Paulina (Spanish (Mexico))",
+      "voiceURI": "Paulina (Spanish (Mexico))"
+    },
+    {
+      "default": false,
+      "lang": "es-MX",
+      "localService": true,
+      "name": "Paulina (Spanish (Mexico))",
+      "voiceURI": "Paulina (Spanish (Mexico))"
+    },
+    {
+      "default": false,
+      "lang": "bn-IN",
+      "localService": true,
+      "name": "Piya (Bangla (India))",
+      "voiceURI": "Piya (Bangla (India))"
+    },
+    {
+      "default": false,
+      "lang": "bn-IN",
+      "localService": true,
+      "name": "Piya (Bangla (India))",
+      "voiceURI": "Piya (Bangla (India))"
+    },
+    {
+      "default": false,
+      "lang": "en-US",
+      "localService": true,
+      "name": "Ralph (English (United States))",
+      "voiceURI": "Ralph (English (United States))"
+    },
+    {
+      "default": false,
+      "lang": "en-US",
+      "localService": true,
+      "name": "Ralph (English (United States))",
+      "voiceURI": "Ralph (English (United States))"
+    },
+    {
+      "default": false,
+      "lang": "en-IN",
+      "localService": true,
+      "name": "Rishi (English (India))",
+      "voiceURI": "Rishi (English (India))"
+    },
+    {
+      "default": false,
+      "lang": "en-IN",
+      "localService": true,
+      "name": "Rishi (English (India))",
+      "voiceURI": "Rishi (English (India))"
+    },
+    {
+      "default": false,
+      "lang": "da-DK",
+      "localService": true,
+      "name": "Sara (Danish (Denmark))",
+      "voiceURI": "Sara (Danish (Denmark))"
+    },
+    {
+      "default": false,
+      "lang": "da-DK",
+      "localService": true,
+      "name": "Sara (Danish (Denmark))",
+      "voiceURI": "Sara (Danish (Denmark))"
+    },
+    {
+      "default": false,
+      "lang": "fi-FI",
+      "localService": true,
+      "name": "Satu (Finnish (Finland))",
+      "voiceURI": "Satu (Finnish (Finland))"
+    },
+    {
+      "default": false,
+      "lang": "fi-FI",
+      "localService": true,
+      "name": "Satu (Finnish (Finland))",
+      "voiceURI": "Satu (Finnish (Finland))"
+    },
+    {
+      "default": false,
+      "lang": "yue-HK",
+      "localService": true,
+      "name": "Sinji (Cantonese (Hong Kong))",
+      "voiceURI": "Sinji (Cantonese (Hong Kong))"
+    },
+    {
+      "default": false,
+      "lang": "yue-HK",
+      "localService": true,
+      "name": "Sinji (Cantonese (Hong Kong))",
+      "voiceURI": "Sinji (Cantonese (Hong Kong))"
+    },
+    {
+      "default": false,
+      "lang": "kn-IN",
+      "localService": true,
+      "name": "Soumya (Kannada (India))",
+      "voiceURI": "Soumya (Kannada (India))"
+    },
+    {
+      "default": false,
+      "lang": "kn-IN",
+      "localService": true,
+      "name": "Soumya (Kannada (India))",
+      "voiceURI": "Soumya (Kannada (India))"
+    },
+    {
+      "default": false,
+      "lang": "en-US",
+      "localService": true,
+      "name": "Superstar (English (United States))",
+      "voiceURI": "Superstar (English (United States))"
+    },
+    {
+      "default": false,
+      "lang": "en-US",
+      "localService": true,
+      "name": "Superstar (English (United States))",
+      "voiceURI": "Superstar (English (United States))"
+    },
+    {
+      "default": false,
+      "lang": "en-ZA",
+      "localService": true,
+      "name": "Tessa (English (South Africa))",
+      "voiceURI": "Tessa (English (South Africa))"
+    },
+    {
+      "default": false,
+      "lang": "en-ZA",
+      "localService": true,
+      "name": "Tessa (English (South Africa))",
+      "voiceURI": "Tessa (English (South Africa))"
+    },
+    {
+      "default": false,
+      "lang": "fr-FR",
+      "localService": true,
+      "name": "Thomas (French (France))",
+      "voiceURI": "Thomas (French (France))"
+    },
+    {
+      "default": false,
+      "lang": "fr-FR",
+      "localService": true,
+      "name": "Thomas (French (France))",
+      "voiceURI": "Thomas (French (France))"
+    },
+    {
+      "default": false,
+      "lang": "sl-SI",
+      "localService": true,
+      "name": "Tina (Slovenian (Slovenia))",
+      "voiceURI": "Tina (Slovenian (Slovenia))"
+    },
+    {
+      "default": false,
+      "lang": "sl-SI",
+      "localService": true,
+      "name": "Tina (Slovenian (Slovenia))",
+      "voiceURI": "Tina (Slovenian (Slovenia))"
+    },
+    {
+      "default": false,
+      "lang": "zh-CN",
+      "localService": true,
+      "name": "Tingting (Chinese (China mainland))",
+      "voiceURI": "Tingting (Chinese (China mainland))"
+    },
+    {
+      "default": false,
+      "lang": "zh-CN",
+      "localService": true,
+      "name": "Tingting (Chinese (China mainland))",
+      "voiceURI": "Tingting (Chinese (China mainland))"
+    },
+    {
+      "default": false,
+      "lang": "en-US",
+      "localService": true,
+      "name": "Trinoids (English (United States))",
+      "voiceURI": "Trinoids (English (United States))"
+    },
+    {
+      "default": false,
+      "lang": "en-US",
+      "localService": true,
+      "name": "Trinoids (English (United States))",
+      "voiceURI": "Trinoids (English (United States))"
+    },
+    {
+      "default": false,
+      "lang": "hu-HU",
+      "localService": true,
+      "name": "Tünde (Hungarian (Hungary))",
+      "voiceURI": "Tünde (Hungarian (Hungary))"
+    },
+    {
+      "default": false,
+      "lang": "hu-HU",
+      "localService": true,
+      "name": "Tünde (Hungarian (Hungary))",
+      "voiceURI": "Tünde (Hungarian (Hungary))"
+    },
+    {
+      "default": false,
+      "lang": "ta-IN",
+      "localService": true,
+      "name": "Vani (Tamil (India))",
+      "voiceURI": "Vani (Tamil (India))"
+    },
+    {
+      "default": false,
+      "lang": "ta-IN",
+      "localService": true,
+      "name": "Vani (Tamil (India))",
+      "voiceURI": "Vani (Tamil (India))"
+    },
+    {
+      "default": false,
+      "lang": "en-US",
+      "localService": true,
+      "name": "Whisper (English (United States))",
+      "voiceURI": "Whisper (English (United States))"
+    },
+    {
+      "default": false,
+      "lang": "en-US",
+      "localService": true,
+      "name": "Whisper (English (United States))",
+      "voiceURI": "Whisper (English (United States))"
+    },
+    {
+      "default": false,
+      "lang": "en-US",
+      "localService": true,
+      "name": "Wobble (English (United States))",
+      "voiceURI": "Wobble (English (United States))"
+    },
+    {
+      "default": false,
+      "lang": "en-US",
+      "localService": true,
+      "name": "Wobble (English (United States))",
+      "voiceURI": "Wobble (English (United States))"
+    },
+    {
+      "default": false,
+      "lang": "nl-NL",
+      "localService": true,
+      "name": "Xander (Dutch (Netherlands))",
+      "voiceURI": "Xander (Dutch (Netherlands))"
+    },
+    {
+      "default": false,
+      "lang": "nl-NL",
+      "localService": true,
+      "name": "Xander (Dutch (Netherlands))",
+      "voiceURI": "Xander (Dutch (Netherlands))"
+    },
+    {
+      "default": false,
+      "lang": "tr-TR",
+      "localService": true,
+      "name": "Yelda (Turkish (Türkiye))",
+      "voiceURI": "Yelda (Turkish (Türkiye))"
+    },
+    {
+      "default": false,
+      "lang": "tr-TR",
+      "localService": true,
+      "name": "Yelda (Turkish (Türkiye))",
+      "voiceURI": "Yelda (Turkish (Türkiye))"
+    },
+    {
+      "default": false,
+      "lang": "ko-KR",
+      "localService": true,
+      "name": "Yuna (Korean (South Korea))",
+      "voiceURI": "Yuna (Korean (South Korea))"
+    },
+    {
+      "default": false,
+      "lang": "ko-KR",
+      "localService": true,
+      "name": "Yuna (Korean (South Korea))",
+      "voiceURI": "Yuna (Korean (South Korea))"
+    },
+    {
+      "default": false,
+      "lang": "en-US",
+      "localService": true,
+      "name": "Zarvox (English (United States))",
+      "voiceURI": "Zarvox (English (United States))"
+    },
+    {
+      "default": false,
+      "lang": "en-US",
+      "localService": true,
+      "name": "Zarvox (English (United States))",
+      "voiceURI": "Zarvox (English (United States))"
+    },
+    {
+      "default": false,
+      "lang": "pl-PL",
+      "localService": true,
+      "name": "Zosia (Polish (Poland))",
+      "voiceURI": "Zosia (Polish (Poland))"
+    },
+    {
+      "default": false,
+      "lang": "pl-PL",
+      "localService": true,
+      "name": "Zosia (Polish (Poland))",
+      "voiceURI": "Zosia (Polish (Poland))"
+    },
+    {
+      "default": false,
+      "lang": "cs-CZ",
+      "localService": true,
+      "name": "Zuzana (Czech (Czechia))",
+      "voiceURI": "Zuzana (Czech (Czechia))"
+    },
+    {
+      "default": false,
+      "lang": "cs-CZ",
+      "localService": true,
+      "name": "Zuzana (Czech (Czechia))",
+      "voiceURI": "Zuzana (Czech (Czechia))"
+    }
+  ]
+}

@@ -1,0 +1,72 @@
+{
+  "add": [],
+  "remove": [
+    {
+      "path": "window.Text.prototype",
+      "propertyName": "getDestinationInsertionPoints"
+    },
+    {
+      "path": "window.Element.prototype",
+      "propertyName": "createShadowRoot"
+    },
+    {
+      "path": "window.Element.prototype",
+      "propertyName": "getDestinationInsertionPoints"
+    },
+    {
+      "path": "window.Document.prototype",
+      "propertyName": "registerElement"
+    },
+    {
+      "path": "window",
+      "propertyName": "cdc_adoQpoasnfa76pfcZLmcfl"
+    },
+    {
+      "path": "window.HTMLLinkElement.prototype",
+      "propertyName": "import"
+    }
+  ],
+  "modify": [
+    {
+      "path": "window.webkitRTCPeerConnection.startDiagnosticLogging",
+      "propertyName": "_$invocation",
+      "property": "45d5566f-8546-4d9b-96e5-871079c1ce49"
+    },
+    {
+      "path": "window.webkitRTCPeerConnection.startDiagnosticLogging",
+      "propertyName": "_$otherInvocation.window.RTCPeerConnection.startDiagnosticLogging",
+      "property": "f82c9795-2859-488c-8912-5c1fca547877"
+    },
+    {
+      "path": "window.Navigator.prototype.getInstalledRelatedApps",
+      "propertyName": "_$otherInvocationAsync.window.navigator.getInstalledRelatedApps",
+      "property": "[]"
+    },
+    {
+      "path": "window.DOMRectReadOnly.prototype.toJSON",
+      "propertyName": "_$otherInvocation.window.viewport.segments.0.toJSON",
+      "property": "{x: 0,y: 0,width: 988,height: 605,top: 0,right: 988,bottom: 605,left: 0}"
+    },
+    {
+      "path": "window.Temporal.Now.timeZoneId",
+      "propertyName": "_$invocation",
+      "property": "America/New_York"
+    },
+    {
+      "path": "window.StorageManager.prototype.getDirectory",
+      "propertyName": "_$otherInvocationAsync.window.navigator.storage.getDirectory",
+      "property": "{}"
+    },
+    {
+      "path": "window.PaymentRequest.getSecurePaymentConfirmationCapabilities",
+      "propertyName": "_$invocation",
+      "property": "{browserBoundKeyHardware: false}"
+    },
+    {
+      "path": "window.Serial.prototype.getPorts",
+      "propertyName": "_$otherInvocationAsync.window.navigator.serial.getPorts",
+      "property": "[]"
+    }
+  ],
+  "reorder": []
+}
