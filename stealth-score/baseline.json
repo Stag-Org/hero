@@ -39,26 +39,16 @@
       "profiles": ["mac-os-15"]
     },
     {
-      "check": "doubleagent/http2-session:frame.flags.END_HEADERS:BooleanCheck",
-      "issue": 47
-    },
-    {
-      "check": "doubleagent/http2-session:frame.flags.PADDED:BooleanCheck",
-      "issue": 47
-    },
-    {
-      "check": "doubleagent/http2-session:frame.flags.PRIORITY:BooleanCheck",
-      "issue": 47
-    },
-    {
-      "check": "doubleagent/http2-session:frame.flags.RESERVED5:BooleanCheck",
-      "issue": 47
-    },
-    {
       "check": "doubleagent/http-assets:http2:GET:headers:cross-site:Image:direct:nocookie:order",
       "issue": 70,
       "mayPass": true,
       "why": "Not traced yet: every cross-site image Hero sends over HTTP/2 has Chrome's order (checked where it is sent), but DoubleAgent merges all requests of the group, so one request without sec-fetch-storage-access puts that header last. Fails in most runs"
+    },
+    {
+      "check": "doubleagent/http-assets:https:GET:headers:cross-site:Image:direct:nocookie:order",
+      "issue": 70,
+      "mayPass": true,
+      "why": "Same as the HTTP/2 entry: DoubleAgent merges the group's requests, and one cross-site image request without sec-fetch-storage-access puts that header last. Seen in some runs"
     },
     {
       "check": "doubleagent/browser-dom-environment:window.viewport.segments.0.bottom:NumberLengthCheck",

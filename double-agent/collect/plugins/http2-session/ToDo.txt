@@ -1,4 +1,6 @@
 - Detailed frames: Nodejs only lets you see a tiny bit into the http2 frames going back and forth. Need to switch to http2 lib (all javascript) or pull out pieces of it to have a slim version that can read the actual frames.
+  Partly done: collect/servers/Http2FrameTap.ts reads the client's frames before Node does. It records the
+  first frames of each connection (so the Settings Ack position), HEADERS flags and priority, and PRIORITY frames.
 
 - Stream reuse: Chrome will reuse the same stream/socket across domains and ports that resolve to the same address. This breaks safari <12.1 though, so I disabled it.
 

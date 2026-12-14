@@ -1,6 +1,7 @@
 import IProfile from '@double-agent/collect-http2-session/interfaces/IProfile';
 import NumberCheck from '@double-agent/analyze/lib/checks/NumberCheck';
 import BooleanCheck from '@double-agent/analyze/lib/checks/BooleanCheck';
+import StringCheck from '@double-agent/analyze/lib/checks/StringCheck';
 
 export default class CheckGenerator {
   public readonly checks = [];
@@ -40,8 +41,25 @@ export default class CheckGenerator {
         x => x.type === 'stream' && x.data.path !== '/favicon.ico',
       );
       if (firstStream) {
-        const { weight, flags } = firstStream.data;
+        const { weight, flags, priority } = firstStream.data;
         this.checks.push(new NumberCheck({ userAgentId }, { path: `frame.weight` }, weight));
+        // Read from the HEADERS frame itself (profiles collected since the frame tap was added)
+        if (priority) {
+          this.checks.push(
+            new NumberCheck({ userAgentId }, { path: `frame.priority.weight` }, priority.weight),
+            new NumberCheck(
+              { userAgentId },
+              { path: `frame.priority.dependency` },
+              priority.dependency,
+            ),
+            new BooleanCheck(
+              { userAgentId },
+              { path: `frame.priority.exclusive` },
+              priority.exclusive,
+            ),
+          );
+        }
+        // flag bits, lowest first (RFC 9113 section 6.2)
         const flagOrder = [
           'END_STREAM',
           'RESERVED2',
@@ -50,15 +68,23 @@ export default class CheckGenerator {
           'RESERVED5',
           'PRIORITY',
         ];
-        const flagsSet = [...(flags as number).toString(2)].map((x, i) => ({
-          flag: flagOrder[i],
-          isSet: x === '1',
-        }));
-        for (const { flag, isSet } of flagsSet) {
+        for (let bit = 0; bit < flagOrder.length; bit += 1) {
+          const isSet = ((flags as number) & (1 << bit)) !== 0;
           this.checks.push(
-            new BooleanCheck({ userAgentId }, { path: `frame.flags.${flag}` }, isSet),
+            new BooleanCheck({ userAgentId }, { path: `frame.flags.${flagOrder[bit]}` }, isSet),
           );
         }
+      }
+
+      const openingFrames = session.activity.find(x => x.type === 'openingFrames');
+      if (openingFrames) {
+        this.checks.push(
+          new StringCheck(
+            { userAgentId },
+            { path: 'openingFrames' },
+            (openingFrames.data as string[]).join(','),
+          ),
+        );
       }
     }
   }
