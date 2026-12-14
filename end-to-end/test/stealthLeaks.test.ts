@@ -180,7 +180,6 @@ describeOnLinux('Stealth Score: automation leaks a page can observe', () => {
       expect(snapshots.afterPopupEvaluation.getterReads).toBe(0);
     });
 
-    // the shadow-root callback was the one that fired here (#40); the cookie tracker's is next (#41)
     test('nothing but the page calls console.debug or console.log', () => {
       expect(snapshots.afterPopupEvaluation.foreignConsoleCalls).toBe(0);
     });
@@ -191,7 +190,7 @@ describeOnLinux('Stealth Score: automation leaks a page can observe', () => {
       expect(state.heroLocalhostServiceWorkerFetches).toBe(0);
     });
 
-    test.failing('#41: no hero.localhost request shows in resource timing', () => {
+    test('no hero.localhost request shows in resource timing', () => {
       expect(snapshots.afterPopupEvaluation.heroLocalhostResourceUrls).toEqual([]);
     });
 
@@ -272,7 +271,7 @@ describeOnLinux('Stealth Score: automation leaks a page can observe', () => {
       expect(pageCommands('Runtime.enable')).toBe(0);
     });
 
-    test.failing('#41: Console.enable is never sent to a page', () => {
+    test('Console.enable is never sent to a page', () => {
       expect(pageCommands('Console.enable')).toBe(0);
     });
 
