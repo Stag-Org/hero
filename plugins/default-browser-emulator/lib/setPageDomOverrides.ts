@@ -16,6 +16,13 @@ export default async function setPageDomOverrides(
     callbacks[name] = fn;
   }
 
-  // overrides happen in main frame
-  await pageOrFrame.addNewDocumentScript(script.script, false, callbacks, devtoolsSession);
+  // overrides happen in main frame. Callbacks from the main world travel over the console, which a page can watch
+  // (#41), so the channel is only set up when an override actually registers one.
+  const hasCallbacks = Object.keys(callbacks).length > 0;
+  await pageOrFrame.addNewDocumentScript(
+    script.script,
+    false,
+    hasCallbacks ? callbacks : undefined,
+    devtoolsSession,
+  );
 }

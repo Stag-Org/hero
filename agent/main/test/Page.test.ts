@@ -7,6 +7,15 @@ import { Browser } from '../index';
 import { setContent } from './_pageTestUtils';
 import Page from '../lib/Page';
 import BrowserContext from '../lib/BrowserContext';
+import DevtoolsSession from '../lib/DevtoolsSession';
+
+async function waitFor(check: () => boolean, timeoutMs = 5e3): Promise<void> {
+  const start = Date.now();
+  while (!check()) {
+    if (Date.now() - start > timeoutMs) throw new Error('Timed out waiting for callbacks');
+    await new Promise(resolve => setTimeout(resolve, 20));
+  }
+}
 
 describe('Pages', () => {
   let server: TestServer;
@@ -172,6 +181,91 @@ describe('Pages', () => {
       await page.goto(server.url('tamperable.html'));
       await page.mainFrame.waitForLoad({ loadStatus: 'DomContentLoaded' });
       expect(await page.evaluate('window.result')).toBe(123);
+    });
+  });
+
+  describe('new document script callbacks (#41)', () => {
+    function trackCallbacks(name: string): { calls: { payload: string; frameId: number }[] } {
+      const result = { calls: [] as { payload: string; frameId: number }[] };
+      page.on('page-callback-triggered', event => {
+        if (event.name === name) result.calls.push({ payload: event.payload, frameId: event.frameId });
+      });
+      return result;
+    }
+
+    it('delivers isolated-world callbacks without the console or a page-visible binding', async () => {
+      const sendSpy = jest.spyOn(DevtoolsSession.prototype, 'send');
+      try {
+        const tracked = trackCallbacks('isolatedPing');
+        await page.addNewDocumentScript(`callback('isolatedPing', location.pathname)`, true, {
+          isolatedPing: null,
+        });
+        await page.goto(server.url('tamperable.html'));
+        await page.mainFrame.waitForLoad({ loadStatus: 'DomContentLoaded' });
+        await waitFor(() => tracked.calls.length >= 1);
+        expect(tracked.calls).toEqual([
+          { payload: '/tamperable.html', frameId: page.mainFrame.frameId },
+        ]);
+
+        await page.goto(server.url('empty.html'));
+        await page.mainFrame.waitForLoad({ loadStatus: 'DomContentLoaded' });
+        await waitFor(() => tracked.calls.length >= 2);
+        expect(tracked.calls[1]).toEqual({ payload: '/empty.html', frameId: page.mainFrame.frameId });
+
+        const bindingName = (page.framesManager as any).isolatedCallbacks.bindingName;
+        expect(await page.evaluate(`typeof window[${JSON.stringify(bindingName)}]`)).toBe('undefined');
+        const commands = sendSpy.mock.calls.map(x => x[0]);
+        expect(commands).not.toContain('Console.enable');
+        expect(commands).not.toContain('Runtime.enable');
+      } finally {
+        sendSpy.mockRestore();
+      }
+    });
+
+    it('delivers isolated-world callbacks from child frames', async () => {
+      const tracked = trackCallbacks('framePing');
+      await page.addNewDocumentScript(`callback('framePing', location.pathname)`, true, {
+        framePing: null,
+      });
+      await page.goto(server.url('frames/one-frame.html'));
+      await page.mainFrame.waitForLoad({ loadStatus: 'AllContentLoaded' });
+      await waitFor(() => tracked.calls.length >= 2);
+      const child = page.frames.find(x => x.parentId === page.mainFrame.id && x.url.endsWith('frame.html'));
+      expect(tracked.calls).toEqual(
+        expect.arrayContaining([
+          { payload: '/frames/one-frame.html', frameId: page.mainFrame.frameId },
+          { payload: '/frames/frame.html', frameId: child.frameId },
+        ]),
+      );
+      const { bindingName, queueName } = (page.framesManager as any).isolatedCallbacks;
+      for (const frame of [page.mainFrame, child]) {
+        const visible = await frame.evaluate(
+          `[typeof window[${JSON.stringify(bindingName)}], typeof window[${JSON.stringify(queueName)}]]`,
+        );
+        expect(visible).toEqual(['undefined', 'undefined']);
+      }
+    });
+
+    it('still delivers main-world callbacks', async () => {
+      // the console channel matches messages on the context's secret key, which Agent always sets
+      const keyedContext = await browser.newContext({
+        logger: TestLogger.forTest(module),
+        secretKey: 'abcdefghijklmnopqrstu',
+      });
+      needsClosing.push(keyedContext);
+      keyedContext.hooks = context.hooks;
+      const keyedPage = await keyedContext.newPage();
+      const calls: { payload: string; frameId: number }[] = [];
+      keyedPage.on('page-callback-triggered', event => {
+        if (event.name === 'mainPing') calls.push({ payload: event.payload, frameId: event.frameId });
+      });
+      await keyedPage.addNewDocumentScript(`callback('mainPing', location.pathname)`, false, {
+        mainPing: null,
+      });
+      await keyedPage.goto(server.url('tamperable.html'));
+      await keyedPage.mainFrame.waitForLoad({ loadStatus: 'DomContentLoaded' });
+      await waitFor(() => calls.length >= 1);
+      expect(calls).toEqual([{ payload: '/tamperable.html', frameId: keyedPage.mainFrame.frameId }]);
     });
   });
 

@@ -16,6 +16,7 @@ import NetworkManager from './NetworkManager';
 import DomStorageTracker from './DomStorageTracker';
 import InjectedScripts from './InjectedScripts';
 import ShadowRootTracker from './ShadowRootTracker';
+import IsolatedCallbacks from './IsolatedCallbacks';
 import Page from './Page';
 import Resources from './Resources';
 import FrameNavigatedEvent = Protocol.Page.FrameNavigatedEvent;
@@ -72,6 +73,7 @@ export default class FramesManager extends TypedEventEmitter<IFrameManagerEvents
   private pageCallbacks = new Map<string, TNewDocumentCallbackFn>();
 
   private console: Console;
+  private readonly isolatedCallbacks: IsolatedCallbacks;
 
   private isReady: Promise<void>;
 
@@ -87,6 +89,7 @@ export default class FramesManager extends TypedEventEmitter<IFrameManagerEvents
 
     this.console = new Console(devtoolsSession, this.page.browserContext.secretKey);
     this.shadowRoots = new ShadowRootTracker(this.logger);
+    this.isolatedCallbacks = new IsolatedCallbacks(this.logger);
 
     this.events.on(page, 'resource-will-be-requested', this.onResourceWillBeRequested);
     this.events.on(page, 'resource-was-requested', this.onResourceWasRequested);
@@ -94,6 +97,7 @@ export default class FramesManager extends TypedEventEmitter<IFrameManagerEvents
     this.events.on(page, 'resource-failed', this.onResourceFailed);
     this.events.on(page, 'navigation-response', this.onNavigationResourceResponse);
     this.events.on(this.console, 'callback-received', this.onCallbackReceived);
+    this.events.on(this.isolatedCallbacks, 'callback-received', this.onCallbackReceived);
 
     this.events.on(this.networkManager, 'internal-request', (event: IBrowserNetworkEvents['internal-request']) => {
       const url = event.request.request.url;
@@ -132,6 +136,9 @@ export default class FramesManager extends TypedEventEmitter<IFrameManagerEvents
         this.onFrameAttached.bind(this, devtoolsSession),
       ),
       this.events.on(devtoolsSession, 'Page.frameStoppedLoading', this.onFrameStoppedLoading),
+      this.events.on(devtoolsSession, 'Runtime.bindingCalled', event =>
+        this.isolatedCallbacks.onBindingCalled(devtoolsSession, event),
+      ),
       this.events.on(
         devtoolsSession,
         'Page.lifecycleEvent',
@@ -139,7 +146,10 @@ export default class FramesManager extends TypedEventEmitter<IFrameManagerEvents
       ),
     );
     const id = devtoolsSession.id;
-    this.events.once(devtoolsSession, 'disconnected', () => this.events.endGroup(id));
+    this.events.once(devtoolsSession, 'disconnected', () => {
+      this.events.endGroup(id);
+      this.isolatedCallbacks.forgetSession(devtoolsSession);
+    });
 
     this.isReady = new Promise<void>(async (resolve, reject) => {
       try {
@@ -159,15 +169,18 @@ export default class FramesManager extends TypedEventEmitter<IFrameManagerEvents
             }),
           devtoolsSession.send('Page.setLifecycleEventsEnabled', { enabled: true }),
           InjectedScripts.install(this, devtoolsSession, this.onDomPaintEvent),
-          this.console.initialize(),
         ]);
         this.recurseFrameTree(devtoolsSession, framesResponse.frameTree);
         resolve();
+        for (const frame of this.framesById.values()) {
+          if (frame.devtoolsSession === devtoolsSession) void this.isolatedCallbacks.install(frame);
+        }
 
         if (this.main.securityOrigin && !this.main.activeLoader?.lifecycle?.load) {
           // sometimes we get a new anchor link that already has an initiated frame. If that's the case, newDocumentScripts won't trigger.
           // NOTE: we DON'T want this to trigger for internal pages (':', 'about:blank')
           await this.main.runPendingNewDocumentScripts();
+          void this.isolatedCallbacks.install(this.main);
           const readyState = readyStateResult.result?.value;
           const loaderId = this.main.activeLoaderId;
           let loadName: string;
@@ -216,8 +229,15 @@ export default class FramesManager extends TypedEventEmitter<IFrameManagerEvents
     devtoolsSession?: DevtoolsSession,
   ): Promise<{ identifier: string }> {
     devtoolsSession ??= this.devtoolsSession;
-    if (callbacks) {
+    if (callbacks && installInIsolatedScope) {
+      script = this.isolatedCallbacks.injectCallbackIntoScript(script);
+    } else if (callbacks) {
+      // Main-world callbacks still travel as console messages, which a page can observe (#41). Hero's own scripts
+      // have none; the Console domain is only switched on when a plugin registers one.
+      await this.console.initialize();
       script = this.console.injectCallbackIntoScript(script);
+    }
+    if (callbacks) {
       for (const [name, onCallbackFn] of Object.entries(callbacks)) {
         if (onCallbackFn) {
           if (this.pageCallbacks.has(name) && this.pageCallbacks.get(name) !== onCallbackFn)
@@ -235,6 +255,7 @@ export default class FramesManager extends TypedEventEmitter<IFrameManagerEvents
     // NOTE: we DON'T want this to trigger for internal pages (':', 'about:blank')
     if (this.main?.url?.startsWith('http')) {
       await this.main.runPendingNewDocumentScripts();
+      if (callbacks && installInIsolatedScope) void this.isolatedCallbacks.install(this.main);
     }
     return installedScript;
   }
@@ -355,6 +376,7 @@ export default class FramesManager extends TypedEventEmitter<IFrameManagerEvents
       this.clearChildFrames();
     }
     frame.onNavigated(navigatedEvent.frame, navigatedEvent);
+    void this.isolatedCallbacks.install(frame);
     this.emit('frame-navigated', { frame, loaderId: navigatedEvent.frame.loaderId });
     if (!frame.isDefaultUrl && !frame.parentId && devtoolsSession === this.devtoolsSession) {
       this.pendingNewDocumentScripts.length = 0;
@@ -436,6 +458,9 @@ export default class FramesManager extends TypedEventEmitter<IFrameManagerEvents
     const eventTime = this.networkManager.monotonicTimeToUnix(timestamp);
     const frame = this.recordFrame(devtoolsSession, { id: frameId, loaderId } as any);
     frame.onLifecycleEvent(name, eventTime, loaderId);
+    // Documents that never raise Page.frameNavigated (eg, the first about:blank of a frame) get the callback binding
+    // here. Installing is a no-op when the frame's isolated world already has it.
+    if (name === 'DOMContentLoaded' || name === 'load') void this.isolatedCallbacks.install(frame);
     this.domStorageTracker.track(frame.securityOrigin);
   }
 
