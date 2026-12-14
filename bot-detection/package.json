@@ -1,18 +1,18 @@
 {
   "name": "@ulixee/hero-bot-detection",
-  "version": "2.0.0-alpha.35",
+  "version": "2.0.0-alpha.36",
   "description": "Runs Hero and a plain Chrome through open bot-detection pages served on loopback, and compares them",
   "private": true,
   "dependencies": {
-    "@double-agent/analyze": "2.0.0-alpha.35",
-    "@double-agent/collect": "2.0.0-alpha.35",
-    "@double-agent/collect-controller": "2.0.0-alpha.35",
-    "@double-agent/config": "2.0.0-alpha.35",
-    "@double-agent/runner": "2.0.0-alpha.35",
-    "@stag-org/commons": "2.0.0-alpha.35",
-    "@stag-org/default-browser-emulator": "2.0.0-alpha.35",
-    "@stag-org/hero": "2.0.0-alpha.35",
-    "@stag-org/hero-core": "2.0.0-alpha.35",
-    "@ulixee/hero-testing": "2.0.0-alpha.35"
+    "@double-agent/analyze": "2.0.0-alpha.36",
+    "@double-agent/collect": "2.0.0-alpha.36",
+    "@double-agent/collect-controller": "2.0.0-alpha.36",
+    "@double-agent/config": "2.0.0-alpha.36",
+    "@double-agent/runner": "2.0.0-alpha.36",
+    "@stag-org/commons": "2.0.0-alpha.36",
+    "@stag-org/default-browser-emulator": "2.0.0-alpha.36",
+    "@stag-org/hero": "2.0.0-alpha.36",
+    "@stag-org/hero-core": "2.0.0-alpha.36",
+    "@ulixee/hero-testing": "2.0.0-alpha.36"
   }
 }
