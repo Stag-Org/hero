@@ -198,6 +198,7 @@ export default class HeroCore extends TypedEventEmitter<THeroCoreEvents & { clos
         {},
         {
           showChrome: false,
+          displayMode: 'headless',
         },
       )
       .then(browser => browser.newContext({ logger: log as IBoundLog, isIncognito: true }));

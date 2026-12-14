@@ -242,7 +242,9 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
       }
     }
 
-    emulationProfile.browserEngine.isHeaded = emulationProfile.options.showChrome;
+    const { displayMode, showChrome } = emulationProfile.options;
+    emulationProfile.browserEngine.isHeaded =
+      displayMode !== undefined ? displayMode !== 'headless' : showChrome;
   }
 
   public onDnsConfiguration(settings: IDnsSettings): void {

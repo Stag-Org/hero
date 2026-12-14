@@ -155,7 +155,12 @@ export default class Pool extends TypedEventEmitter<{
 
       for (const existingBrowser of this.browsersById.values()) {
         const agents = this.agentsByBrowserId[existingBrowser.id] ?? 0;
-        if (agents < this.maxConcurrentAgentsPerBrowser && existingBrowser.isEqualEngine(engine)) {
+        if (
+          agents < this.maxConcurrentAgentsPerBrowser &&
+          existingBrowser.isEqualEngine(engine) &&
+          // a headed browser on the real display and one on Hero's virtual display have the same flags
+          !!existingBrowser.engine.isVirtualDisplay === !!browser.engine.isVirtualDisplay
+        ) {
           this.agentsByBrowserId[existingBrowser.id] ??= 0;
           this.agentsByBrowserId[existingBrowser.id] += 1;
           this.browserIdByAgentId[agentId] = existingBrowser.id;

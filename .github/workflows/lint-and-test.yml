@@ -132,10 +132,10 @@ jobs:
           node-version: ${{ matrix.node-version }}
           cache: yarn
 
-      - name: Install pcap
+      - name: Install pcap and Xvfb
         if: ${{ matrix.os == 'ubuntu-22.04' }}
         # the runner image's apt index goes stale (404 on superseded packages), so refresh it first
-        run: sudo apt-get update && sudo apt-get install -y libpcap-dev
+        run: sudo apt-get update && sudo apt-get install -y libpcap-dev xvfb
 
       - name: Chocolatey Install Action
         if: ${{ matrix.os == 'windows-latest' }}
@@ -181,6 +181,17 @@ jobs:
           NODE_ENV: test
           ULX_DATA_DIR: .data
           ULX_DEFAULT_BROWSER_ID: ${{ matrix.browser }}
+          NODE_OPTIONS: --max-old-space-size=4096
+
+      - name: Linux - Run agent and emulator tests on a virtual display (#54)
+        # headed Chrome on an Xvfb display that Hero starts (displayMode "virtual")
+        if: ${{ matrix.os == 'ubuntu-22.04' && !matrix.browser && !(inputs.worker_stress_rounds > 0) }}
+        run: yarn jest --testTimeout=60000 --maxWorkers=1 --forceExit agent/main/test plugins/default-browser-emulator/test
+        working-directory: ./build
+        env:
+          NODE_ENV: test
+          ULX_DATA_DIR: .data
+          ULX_DISPLAY_MODE: virtual
           NODE_OPTIONS: --max-old-space-size=4096
 
       - name: Worker stress rounds (#44)

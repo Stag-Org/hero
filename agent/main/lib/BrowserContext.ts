@@ -138,6 +138,9 @@ export default class BrowserContext
       url: 'about:blank',
       browserContextId: this.id,
       background: options ? true : undefined,
+      // On Hero's virtual display, each page gets its own window: a page in a background tab is
+      // hidden (no painting, throttled), where headless Chrome treats every page as visible.
+      newWindow: this.browser.engine.isVirtualDisplay ? true : undefined,
     });
     this.createdTargetIds.add(targetId);
     this.pageOptionsByTargetId.set(targetId, options);

@@ -667,6 +667,15 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
         .catch(err => err),
       this.devtoolsSession.send('Runtime.runIfWaitingForDebugger').catch(err => err),
     ];
+    // On Hero's virtual display, window focus follows whichever window the window system activated
+    // last; every page acts focused instead, as the active page of headless Chrome does
+    if (this.browserContext.browser.engine.isVirtualDisplay) {
+      promises.push(
+        this.devtoolsSession
+          .send('Emulation.setFocusEmulationEnabled', { enabled: true })
+          .catch(err => err),
+      );
+    }
 
     for (const error of await Promise.all(promises)) {
       if (error && error instanceof Error) throw error;

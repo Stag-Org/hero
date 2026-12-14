@@ -9,6 +9,8 @@ export default interface IBrowserEngine {
   doesBrowserAnimateScrolling?: boolean;
 
   isHeaded?: boolean;
+  // headed on an Xvfb display Hero starts (see IBrowserUserConfig.displayMode)
+  isVirtualDisplay?: boolean;
   isHeadlessNew?: boolean;
   useRemoteDebuggingPort?: boolean;
   verifyLaunchable?(): Promise<any>;

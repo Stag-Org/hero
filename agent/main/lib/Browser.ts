@@ -21,6 +21,7 @@ import { Connection } from './Connection';
 import DevtoolsPreferences from './DevtoolsPreferences';
 import DevtoolsSession from './DevtoolsSession';
 import { prepareMacChromeBundle } from './MacChromeBundle';
+import VirtualDisplay, { displayModes } from './VirtualDisplay';
 import Page, { IPageCreateOptions } from './Page';
 import GetVersionResponse = Protocol.Browser.GetVersionResponse;
 import TargetInfo = Protocol.Target.TargetInfo;
@@ -57,8 +58,12 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
   }
 
   public launchPromise = new Resolvable<void | Error>();
+  // what Chrome renders with, read after launch: eg "ANGLE (Google, Vulkan 1.3.0 (SwiftShader ...))"
+  public rendering?: { renderer: string; isSoftware: boolean };
   public isLaunchStarted = false;
   private isShuttingDown: Promise<Error | void>;
+  private virtualDisplay: VirtualDisplay;
+  private virtualDisplayRelease: Promise<void>;
 
   private connection: Connection;
   private process: BrowserProcess;
@@ -90,6 +95,10 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
     browserUserConfig.disableGpu ??= env.disableGpu;
     browserUserConfig.noChromeSandbox ??= env.noChromeSandbox;
     browserUserConfig.useRemoteDebuggingPort ??= env.useRemoteDebuggingPort;
+    // an explicit showChrome or displayMode wins over the environment's ULX_DISPLAY_MODE
+    if (browserUserConfig.showChrome === undefined) {
+      browserUserConfig.displayMode ??= env.displayMode;
+    }
     browserUserConfig.showChrome ??= env.showChrome;
 
     this.applyDefaultLaunchArgs(browserUserConfig);
@@ -133,10 +142,12 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
       fullVersion: this.engine.fullVersion,
     });
 
+    let processEnv: NodeJS.ProcessEnv | undefined;
     try {
       this.isLaunchStarted = true;
       await this.engine.verifyLaunchable?.();
       await prepareMacChromeBundle(this.engine);
+      processEnv = await this.getProcessEnv();
     } catch (launchError) {
       this.launchPromise.reject(launchError);
       setImmediate(() => this.emit('close'));
@@ -146,7 +157,7 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
 
     for (let attempt = 1; ; attempt += 1) {
       try {
-        this.process = new BrowserProcess(this.engine);
+        this.process = new BrowserProcess(this.engine, processEnv);
 
         this.connection = new Connection(this.process.transport);
         this.devtoolsSession = this.connection.rootSession;
@@ -171,6 +182,7 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
         });
 
         if (this.engine.isHeaded) this.preferencesInterceptor = new DevtoolsPreferences(this.engine);
+        void this.logRendering(parentLogId);
 
         return this;
       } catch (err) {
@@ -323,6 +335,7 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
           await Promise.all(closePromises);
           await this.process?.close();
           this.connection.dispose();
+          await this.releaseVirtualDisplay();
         } finally {
           resolve();
         }
@@ -422,7 +435,28 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
       launchArgs.push('--remote-debugging-pipe');
     }
 
-    this.engine.isHeaded ||= options.showChrome === true;
+    const displayMode =
+      options.displayMode ?? (options.showChrome === true ? 'headed' : 'headless');
+    if (!displayModes.includes(displayMode)) {
+      throw new Error(
+        `displayMode must be one of ${displayModes.join(', ')} (got "${displayMode}")`,
+      );
+    }
+    this.engine.isVirtualDisplay = displayMode === 'virtual';
+    this.engine.isHeaded ||= displayMode !== 'headless';
+    // a headed Chrome with a new profile otherwise opens a first-run dialog that holds up DevTools
+    if (this.engine.isHeaded) launchArgs.push('--no-first-run');
+    // Headed Chrome with no usable GPU has no WebGL at all unless it may fall back to SwiftShader,
+    // which headless Chrome uses anyway. With a GPU, Chrome still renders on it.
+    if (this.engine.isVirtualDisplay) {
+      launchArgs.push(
+        '--enable-unsafe-swiftshader',
+        // Every page gets its own window on one screen, so all but the top one are covered. Chrome
+        // would treat those as hidden (no painting, no requestAnimationFrame); headless Chrome
+        // treats every page as visible, and so does this.
+        '--disable-backgrounding-occluded-windows',
+      );
+    }
     // If we're headed, we can support new headless mode
     if (!this.engine.isHeaded) {
       const majorVersion = this.engine.fullVersion.split('.').map(Number)[0];
@@ -613,5 +647,39 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
     context.once('close', () => this.browserContextsById.delete(id));
     this.emit('new-context', { context });
     await this.hooks?.onNewBrowserContext?.(context);
+  }
+
+  /** Logs whether Chrome renders on a GPU or in software (SwiftShader, llvmpipe). */
+  private async logRendering(parentLogId: number): Promise<void> {
+    try {
+      const { gpu } = await this.devtoolsSession.send('SystemInfo.getInfo');
+      const device = gpu.devices.find(x => x.deviceString) ?? gpu.devices[0];
+      const renderer = device?.deviceString ?? 'unknown';
+      this.rendering = {
+        renderer,
+        isSoftware: /swiftshader|llvmpipe|softpipe|software/i.test(renderer),
+      };
+      log.info('Browser.Rendering', { ...this.rendering, parentLogId, sessionId: null });
+    } catch (error) {
+      log.info('Browser.Rendering', { error, parentLogId, sessionId: null });
+    }
+  }
+
+  /** Chrome's environment: on Hero's virtual display (displayMode "virtual"), its DISPLAY. */
+  private async getProcessEnv(): Promise<NodeJS.ProcessEnv | undefined> {
+    if (!this.engine.isVirtualDisplay) return undefined;
+    this.virtualDisplay ??= await VirtualDisplay.acquire();
+    // a browser that exits without close() (a crash) still gives the display back
+    this.once('close', () => void this.releaseVirtualDisplay());
+    return { ...process.env, DISPLAY: this.virtualDisplay.display };
+  }
+
+  private releaseVirtualDisplay(): Promise<void> {
+    if (this.virtualDisplay) {
+      const display = this.virtualDisplay;
+      this.virtualDisplay = null;
+      this.virtualDisplayRelease = VirtualDisplay.release(display);
+    }
+    return this.virtualDisplayRelease ?? Promise.resolve();
   }
 }
