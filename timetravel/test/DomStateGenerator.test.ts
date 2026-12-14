@@ -44,8 +44,8 @@ describe('domStateGenerator', () => {
       await tab.waitForLoad(LoadStatus.PaintingStable);
       await tab.flushDomChanges();
       const startTime = Date.now();
-      await tab.getJsValue(`add()`);
-      await tab.getJsValue(`add()`);
+      await tab.getJsValue(`add()`, { world: 'main' });
+      await tab.getJsValue(`add()`, { world: 'main' });
       await session.close();
       domStateGenerator.addSession(session.db, tab.id, [startTime, Date.now()]);
     }
@@ -100,8 +100,8 @@ describe('domStateGenerator', () => {
       await tab.waitForLoad(LoadStatus.PaintingStable);
       await tab.flushDomChanges();
       const startTime = Date.now();
-      await tab.getJsValue(`remove()`);
-      await tab.getJsValue(`remove()`);
+      await tab.getJsValue(`remove()`, { world: 'main' });
+      await tab.getJsValue(`remove()`, { world: 'main' });
       await session.close();
       domStateGenerator.addSession(session.db, tab.id, [startTime, Date.now()]);
     }
@@ -142,7 +142,7 @@ describe('domStateGenerator', () => {
       await tab.waitForLoad(LoadStatus.PaintingStable);
       await tab.flushDomChanges();
       const startTime = Date.now();
-      await tab.getJsValue(`tick(50)`);
+      await tab.getJsValue(`tick(50)`, { world: 'main' });
       await tab.flushDomChanges();
       await session.close();
       domStateGenerator.addSession(session.db, tab.id, [startTime, Date.now()]);
@@ -204,7 +204,7 @@ describe('domStateGenerator', () => {
       const startTime = Date.now();
       await tab.goto(`${koaServer.baseUrl}/storage?state=cookieValue`);
       await tab.waitForLoad(LoadStatus.PaintingStable);
-      await tab.getJsValue(`storage()`);
+      await tab.getJsValue(`storage()`, { world: 'main' });
       await Helpers.waitForElement(
         ['document', ['querySelector', '.db-ready']],
         tab.mainFrameEnvironment,

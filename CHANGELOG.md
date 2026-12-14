@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# Unreleased
+
+### BREAKING CHANGES
+
+* **client:** `getJsValue` (on `Hero`, `Tab` and `FrameEnvironment`) and the execute-js plugin's `executeJs` now run in Hero's isolated world by default, so the website can't observe them. The isolated world shares the DOM but not the page's JavaScript globals: an expression that reads a global the page defined (`window.__NEXT_DATA__`) or calls a page function now needs `{ world: 'main' }`, as in `hero.getJsValue('window.__NEXT_DATA__', { world: 'main' })` or `hero.executeJs({ world: 'main' }, fn, ...args)`. Values the browser emulator changes in page JavaScript (such as `navigator.hardwareConcurrency`) read as the real browser's in the isolated world. A `ReferenceError` from an isolated call names the fix. To keep the old behaviour for a whole session, create Hero with `defaultJsWorld: 'main'`. See [JavaScript Worlds](docs/advanced-client/frame-environment.md#js-worlds).
+
 # [2.0.0-alpha.36](https://github.com/Stag-Org/hero/compare/v2.0.0-alpha.35...v2.0.0-alpha.36) (2026-12-13)
 
 ### BREAKING CHANGES

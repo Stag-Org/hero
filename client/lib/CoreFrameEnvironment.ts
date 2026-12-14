@@ -1,3 +1,4 @@
+import { IJsWorldOptions } from '@stag-org/hero-interfaces/IJsWorld';
 import {
   IInteractionGroups,
   isMousePositionXY,
@@ -80,8 +81,10 @@ export default class CoreFrameEnvironment {
     return await this.commandQueue.run('FrameEnvironment.execJsPath', jsPath);
   }
 
-  public async getJsValue<T>(expression: string): Promise<T> {
-    return await this.commandQueue.run('FrameEnvironment.getJsValue', expression);
+  public async getJsValue<T>(expression: string, options?: IJsWorldOptions): Promise<T> {
+    // a call without options records the same command as before
+    const args = options ? [expression, options] : [expression];
+    return await this.commandQueue.run('FrameEnvironment.getJsValue', ...args);
   }
 
   public async fetch(request: string | number, init?: IRequestInit): Promise<INodePointer> {

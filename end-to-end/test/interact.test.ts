@@ -167,7 +167,7 @@ describe('basic Interact tests', () => {
       'click',
     );
 
-    expect(await hero.activeTab.getJsValue('lastClicked')).toBe('clickedit');
+    expect(await hero.activeTab.getJsValue('lastClicked', { world: 'main' })).toBe('clickedit');
   });
 
   it('should be able to click an element in an iframe', async () => {
@@ -206,7 +206,7 @@ describe('basic Interact tests', () => {
     await frameEnv.waitForLoad(LocationStatus.AllContentLoaded);
 
     await hero.click(frameEnv.document.querySelector('a'));
-    expect(await frameEnv.getJsValue('lastClicked')).toBe('clickedit');
+    expect(await frameEnv.getJsValue('lastClicked', { world: 'main' })).toBe('clickedit');
 
     await hero.close();
   });

@@ -172,7 +172,7 @@ test('checks multiple handlers', async () => {
   await expect(hero.querySelector('.wanted').$click()).resolves.toBeUndefined();
   expect(linkSpy).toHaveBeenCalledTimes(1);
   expect(popupSpy).toHaveBeenCalledTimes(1);
-  await expect(hero.getJsValue('didClick')).resolves.toBe(true);
+  await expect(hero.getJsValue('didClick', { world: 'main' })).resolves.toBe(true);
 });
 
 describe('flow commands', () => {

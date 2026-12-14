@@ -225,20 +225,35 @@ Alias for [tab.mainFrameEnvironment.getComputedVisibility](../advanced-client/fr
   - hasDimensions `boolean`. The node has width and height.
   - isUnobstructedByOtherElements `boolean`. The node is not hidden or obscured > 50% by another element.
 
-### frameEnvironment.getJsValue *(path)* {#get-js-value}
+### frameEnvironment.getJsValue *(path, options?)* {#get-js-value}
 
-Extract any publicly accessible javascript value from the FrameEnvironment.
+Evaluate a JavaScript expression in the FrameEnvironment and return its value. Promises are awaited, and the result is serialized as JSON-compatible data.
 
 #### **Arguments**:
 
 - path `string`
+- options `object` Optional
+  - world `'isolated' | 'main'`. Where to run. Defaults to the session's `defaultJsWorld`, else `'isolated'`. See [JavaScript Worlds](#js-worlds).
 
 #### **Returns**: `Promise<SerializedValue>`
 
 ```js
 await hero.goto('https://ulixee.org');
-const navigatorAgent = await hero.activeFrame.getJsValue(`navigator.userAgent`);
+const title = await hero.activeFrame.getJsValue(`document.title`);
+// a global the page defined lives in the main world
+const nextData = await hero.activeFrame.getJsValue(`window.__NEXT_DATA__`, { world: 'main' });
 ```
+
+#### JavaScript Worlds {#js-worlds}
+
+Chrome gives each frame two places to run JavaScript:
+
+- The **isolated world**, Hero's own. It shares the DOM with the page but has its own JavaScript globals, so the page can't see your code run, and built-ins the page replaced (such as `JSON.stringify` or `fetch`) are the originals here. This is the default for `getJsValue` and the execute-js plugin's `executeJs`.
+- The **main world**, where the website's own scripts run. Use it with `{ world: 'main' }` to read globals the page defined (`window.__NEXT_DATA__`, an app's store) or to call the page's functions. The website can observe code that runs here.
+
+Values that Hero's browser emulator changes in page JavaScript (for example `navigator.hardwareConcurrency`) are only changed in the main world. In the isolated world they read as the real browser's values. Values Chrome itself emulates, such as `navigator.userAgent`, the screen size, the locale and the timezone, are the same in both.
+
+If an isolated evaluation fails with a `ReferenceError`, the error says to pass `{ world: 'main' }`, and an isolated read of `window.<name>` that returns `undefined` logs the same hint. To keep every call in the main world, as before this default changed, create Hero with `defaultJsWorld: 'main'`.
 
 ### frameEnvironment.isElementVisible *(element)* {#is-element-visible}
 

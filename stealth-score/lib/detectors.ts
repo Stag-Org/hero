@@ -105,7 +105,7 @@ const rebrowser: IDetector = {
     await hero.document.getElementById('detections-json').tagName;
     await hero.document.getElementsByClassName('div').length;
     // a main-world call, as a script that reads page variables makes
-    await hero.getJsValue('window.dummyFn()');
+    await hero.getJsValue('window.dummyFn()', { world: 'main' });
   },
 };
 

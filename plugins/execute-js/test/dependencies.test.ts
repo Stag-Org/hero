@@ -34,7 +34,7 @@ test('it should load a dependency not registered through Core.use when allowDyna
   await hero.goto(`${koaServer.baseUrl}/test2`);
   await hero.activeTab.waitForLoad(LocationStatus.DomContentLoaded);
   // @ts-ignore
-  const response = await hero.executeJs(() => {
+  const response = await hero.executeJs({ world: 'main' }, () => {
     // @ts-ignore
     return window.testRun();
   });

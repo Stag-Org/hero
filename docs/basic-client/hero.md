@@ -82,6 +82,7 @@ const Hero = require('@stag-org/hero-playground');
   - interceptedResources: `InterceptedResource[]` A list of resources to intercept and modify. See for more information [here](../overview/configuration.md#intercepted-resources).
   - showChrome `boolean`. A boolean whether to show the Chrome browser window. Can also be set with an env variable: `ULX_SHOW_CHROME=true`. Default `false`.
   - showChromeInteractions `boolean`. A boolean whether to inject user interactions to mimic headless mouse/keyboard activity. Default `false`.
+  - defaultJsWorld `'isolated' | 'main'`. Where [getJsValue](#get-js-value) and the execute-js plugin's `executeJs` run when a call doesn't say. Default `'isolated'`, which the page can't observe. Set `'main'` to keep the behaviour from before this default changed. See [JavaScript Worlds](../advanced-client/frame-environment.md#js-worlds).
   - showDevtools: `boolean` - Automatically show devtools when Chrome is open using `showChrome`. Default `false`.
   - showChromeAlive `boolean`. A boolean whether to show the ChromeAlive! window in Ulixee Desktop (must be active in Ulixee Cloud). Default `false`.
   - userProfile `IUserProfile`. A json object matching the format created by [hero.exportUserProfile()](#export-profile). This property allows restoring user storage and cookies from a previous session.
@@ -570,7 +571,7 @@ Alias for [Tab.getFrameEnvironment()](../advanced-client/tab.md#get-frame-enviro
 
 Alias for [Tab.getComputedStyle()](../advanced-client/tab.md#get-computed-style)
 
-### hero.getJsValue _(path)_ {#get-js-value}
+### hero.getJsValue _(path, options?)_ {#get-js-value}
 
 Alias for [Tab.getJsValue()](../advanced-client/tab.md#get-js-value)
 

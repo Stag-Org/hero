@@ -1,3 +1,4 @@
+import { IJsWorldOptions } from '@stag-org/hero-interfaces/IJsWorld';
 import StateMachine from '@ulixee/awaited-dom/base/StateMachine';
 import {
   ISuperElement,
@@ -218,8 +219,8 @@ export default class Tab extends AwaitedEventTarget<IEventType> {
     return createResource(Promise.resolve(coreTab), resource);
   }
 
-  public async getJsValue<T>(path: string): Promise<T> {
-    return await this.mainFrameEnvironment.getJsValue(path);
+  public async getJsValue<T>(path: string, options?: IJsWorldOptions): Promise<T> {
+    return await this.mainFrameEnvironment.getJsValue(path, options);
   }
 
   // @deprecated 2021-04-30: Replaced with getComputedVisibility

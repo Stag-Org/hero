@@ -3,6 +3,7 @@ import { IUnblockedPluginClass, PluginConfigs } from '@stag-org/unblocked-specif
 import IUserProfile from './IUserProfile';
 import ISessionOptions from './ISessionOptions';
 import IScriptInvocationMeta from './IScriptInvocationMeta';
+import IJsWorld from './IJsWorld';
 
 export default interface ISessionCreateOptions extends ISessionOptions, IEmulationOptions {
   sessionId?: string;
@@ -29,6 +30,11 @@ export default interface ISessionCreateOptions extends ISessionOptions, IEmulati
   showChromeAlive?: boolean;
   desktopConnectionId?: string;
   showChromeInteractions?: boolean;
+  /**
+   * Where getJsValue and executeJs run when a call doesn't say. Defaults to `isolated`, which the page
+   * can't observe. `main` restores the earlier behaviour.
+   */
+  defaultJsWorld?: IJsWorld;
   // Config use to configure all unblocked, and hero core plugins
   pluginConfigs?: PluginConfigs;
   unblockedPlugins?: IUnblockedPluginClass[];
