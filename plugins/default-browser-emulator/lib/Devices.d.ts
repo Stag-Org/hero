@@ -1,0 +1,63 @@
+import IDeviceProfile from '@stag-org/unblocked-specification/plugin/IDeviceProfile';
+import { IDevice, IDeviceCatalog, IDeviceScreen } from '../interfaces/IDevice';
+export declare const UNMASKED_VENDOR_WEBGL = 37445;
+export declare const UNMASKED_RENDERER_WEBGL = 37446;
+/**
+ * The real devices a session can report, from devices/devices.json. See devices/README.md for where
+ * the values come from and how to add a device.
+ */
+export declare function getDeviceCatalog(): IDeviceCatalog;
+export interface IDeviceQuery {
+    operatingSystem: string;
+    operatingSystemVersion?: number;
+    architecture?: string;
+}
+export declare function findDevices(query: IDeviceQuery): IDevice[];
+/**
+ * Picks a device for the session's operating system and architecture, more common devices more often.
+ * Without a device for the exact operating system version, any version of it will do.
+ */
+export declare function pickDevice(query: IDeviceQuery, random?: () => number): IDevice | undefined;
+export interface IDeviceHardware {
+    configuration: string;
+    hardwareConcurrency: number;
+    memoryGb: number;
+    storageTib: number;
+    screenId: string;
+    screen: IDeviceScreen;
+}
+/**
+ * Picks one product the device comes in, and its cores, memory, disk and screen. Every value comes from
+ * that product's lists, weighted by how common the value is among Chrome users of the operating system.
+ */
+export declare function pickHardware(device: IDevice, operatingSystemVersion?: number, random?: () => number): IDeviceHardware;
+/**
+ * Whether a device could have these cores and memory (the values a restored user profile holds).
+ */
+export declare function hasConfiguration(device: IDevice, hardwareConcurrency: number, deviceMemory: number, chromeMajor: number): boolean;
+/**
+ * The navigator.deviceMemory and Device-Memory value of a machine with this much memory.
+ *
+ * Desktop Chrome reported at most 8 through Chrome 146. Chrome 147 reports 2, 4, 8, 16 and 32 ("Update
+ * Device Memory API limits", https://groups.google.com/a/chromium.org/g/blink-dev/c/vXtAmrVZeDk). Chrome
+ * 158 measured: 16 on a 16 GB machine. The catalog only has sizes that are powers of 2.
+ */
+export declare function reportedDeviceMemory(memoryGb: number, chromeMajor: number): number;
+/**
+ * performance.memory.jsHeapSizeLimit of Chrome on a machine with this much memory, as the fork's real
+ * Chrome profiles report it (Stag-Org/browser-profile-data, browser-dom-environment): 8 GB machines
+ * 2190000000 on Chrome 130 to 132, 2330000000 on 133 to 143 and 3760000000 on 158; 16 GB machines
+ * 3760000000 on 130 to 158. Chrome 144 to 157 weren't measured. 4 GB and less keep Hero's earlier values.
+ */
+export declare function jsHeapSizeLimit(memoryGb: number, chromeMajor: number): number;
+export declare function getDevice(id: string): IDevice | undefined;
+/**
+ * Copies a device's GPU into a device profile. The values themselves are stored (not only the id), so
+ * that a saved user profile keeps reporting the same GPU after the catalog changes.
+ */
+export declare function applyDevice(deviceProfile: IDeviceProfile, device: IDevice): void;
+/**
+ * The single pair every session reported before the device catalog. A user profile saved back then
+ * still holds it.
+ */
+export declare function isLegacyDefaultGpu(parameters: IDeviceProfile['webGlParameters']): boolean;

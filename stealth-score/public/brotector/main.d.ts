@@ -1,0 +1,11 @@
+declare function avg(array: any): number;
+declare function copyAsJSON(): void;
+declare function OnClicked(): void;
+declare function log(data: any): Promise<void>;
+declare function main(): Promise<void>;
+declare function main(): Promise<void>;
+declare const scores: any[];
+declare const perfs: any[];
+declare const queryString: string;
+declare const urlParams: URLSearchParams;
+declare const crash: boolean;
