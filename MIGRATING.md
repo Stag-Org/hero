@@ -1,0 +1,754 @@
+# Migrating from Ulixee Hero
+
+This repository is Stag-Org's fork of [ulixee/hero](https://github.com/ulixee/hero). This page lists
+every change a Hero user or operator will notice when moving from Ulixee's Hero to this fork, in
+three parts:
+
+1. [Breaking changes](#breaking-changes): what you must change, with before and after code and how
+   to get the old behaviour back.
+2. [New features](#new-features).
+3. [Fixes](#fixes).
+
+**Baseline.** "Ulixee Hero" means the `@ulixee/*` packages at `2.0.0-alpha.34` and ulixee/hero
+`main` at `9f89f92` (2026-05-16), which is still Ulixee's latest commit. The fork starts from that
+commit.
+
+**Versions.** Each item says where it first appears:
+
+- **`2.0.0-alpha.35`** (2026-12-11): `@stag-org` packages on GitHub Packages, Node 20+, Chrome 143,
+  Chrome 155 TLS ClientHello.
+- **`2.0.0-alpha.36`** (2026-12-13): Chrome 158 default, certificate verification, stricter Core
+  defaults, proxy pool, timezone from IP, real GPUs, coherent client hints.
+- **Unreleased** (on `main`): JavaScript runs in the isolated world by default, fewer launch flags,
+  device screens, `hero.request`, challenge pages, languages from IP, stealth fixes.
+
+Issue and pull request numbers (#n) refer to
+[Stag-Org/hero](https://github.com/Stag-Org/hero/issues).
+
+## Upgrade checklist
+
+1. Point npm at GitHub Packages and rename every `@ulixee/*` import that Hero publishes to
+   `@stag-org/*` ([details](#1-packages-are-stag-org-on-github-packages)).
+2. Run Node 20 or newer ([details](#2-nodejs-20-or-newer)).
+3. Give the install a GitHub token that can read Stag-Org's Chrome releases
+   ([details](#3-chrome-158-is-the-default-and-comes-from-stag-orgs-own-packages)).
+4. Add `{ world: 'main' }` to `getJsValue` and `executeJs` calls that read page globals, or set
+   `defaultJsWorld: 'main'` ([details](#4-getjsvalue-and-executejs-run-in-the-isolated-world)).
+5. Register Core plugins with `HeroCore.use()` where Core runs
+   ([details](#6-core-loads-only-the-plugins-registered-on-it)).
+6. Pass session tokens when you resume or replay a session from another connection
+   ([details](#7-a-session-answers-only-the-connection-that-created-it)).
+7. If you scrape sites with broken certificates, opt out per session
+   ([details](#5-website-certificates-are-verified)).
+8. Read [smaller behaviour changes](#13-smaller-behaviour-changes) for anything your scripts measure
+   (screen size, screenshots, timers in background tabs, error names).
+
+---
+
+## Breaking changes
+
+### 1. Packages are `@stag-org`, on GitHub Packages
+
+_Since 2.0.0-alpha.35._
+
+The 17 published packages moved from `@ulixee/*` to `@stag-org/*` and are published to GitHub
+Packages (`https://npm.pkg.github.com`), not npmjs.com. They are internal to the Stag-Org
+organization, so installing them needs a GitHub token with `read:packages` from an account in the
+organization.
+
+| Ulixee                                | Stag-Org                                |
+| ------------------------------------- | --------------------------------------- |
+| `@ulixee/hero`                        | `@stag-org/hero`                        |
+| `@ulixee/hero-core`                   | `@stag-org/hero-core`                   |
+| `@ulixee/hero-playground`             | `@stag-org/hero-playground`             |
+| `@ulixee/hero-interfaces`             | `@stag-org/hero-interfaces`             |
+| `@ulixee/hero-plugin-utils`           | `@stag-org/hero-plugin-utils`           |
+| `@ulixee/hero-timetravel`             | `@stag-org/hero-timetravel`             |
+| `@ulixee/execute-js-plugin`           | `@stag-org/execute-js-plugin`           |
+| `@ulixee/default-browser-emulator`    | `@stag-org/default-browser-emulator`    |
+| `@ulixee/default-human-emulator`      | `@stag-org/default-human-emulator`      |
+| `@ulixee/real-user-agents`            | `@stag-org/real-user-agents`            |
+| `@ulixee/unblocked-agent`             | `@stag-org/unblocked-agent`             |
+| `@ulixee/unblocked-agent-mitm`        | `@stag-org/unblocked-agent-mitm`        |
+| `@ulixee/unblocked-agent-mitm-socket` | `@stag-org/unblocked-agent-mitm-socket` |
+| `@ulixee/unblocked-specification`     | `@stag-org/unblocked-specification`     |
+| `@ulixee/js-path`                     | `@stag-org/js-path`                     |
+| `@ulixee/commons`                     | `@stag-org/commons`                     |
+| `@ulixee/net`                         | `@stag-org/net`                         |
+
+Packages Hero only depends on keep Ulixee's name and come from npmjs.com, such as
+`@ulixee/awaited-dom`. `@ulixee/cloud` is a separate Ulixee project that this fork does not publish.
+
+Before:
+
+```js
+// npm i @ulixee/hero-playground
+import Hero from '@ulixee/hero-playground';
+import ExecuteJsPlugin from '@ulixee/execute-js-plugin';
+```
+
+After:
+
+```ini
+# .npmrc in your project (or ~/.npmrc)
+@stag-org:registry=https://npm.pkg.github.com
+//npm.pkg.github.com/:_authToken=${GITHUB_TOKEN}
+```
+
+```js
+// npm i @stag-org/hero-playground
+import Hero from '@stag-org/hero-playground';
+import ExecuteJsPlugin from '@stag-org/execute-js-plugin';
+```
+
+The version numbers continue from Ulixee's (`2.0.0-alpha.35` is the fork's first release of its
+own). Do not mix `@ulixee/*` and `@stag-org/*` Hero packages in one project: a Ulixee client and a
+Stag-Org Core are not tested together.
+
+**Old behaviour:** there is no way to keep the `@ulixee` names with this fork's code. To stay on
+Ulixee's Hero, keep installing `@ulixee/*@2.0.0-alpha.34` from npmjs.com.
+
+### 2. Node.js 20 or newer
+
+_Since 2.0.0-alpha.35._
+
+`engines.node` is now `>=20` (was `>=18`), because `better-sqlite3` moved from 11 to 12, which
+supports Node 20 and later and has Node 26 builds. CI tests Node 26 only (Ulixee tested 20 and 22).
+
+Before: Node 18, 20 or 22. After: Node 20 or newer, tested on 26.
+
+Node 24 and later no longer send HTTP/2 stream priority, so the priority Hero forwards from Chrome
+is dropped and Node prints `DEP0194`. This comes from Node, not from the fork, and is tracked in
+#47.
+
+**Old behaviour:** Node 18 is not supported. Stay on Ulixee's Hero if you must run Node 18.
+
+### 3. Chrome 158 is the default, and comes from Stag-Org's own packages
+
+_Chrome packages since 2.0.0-alpha.35 (default Chrome 143); Chrome 158 default since
+2.0.0-alpha.36._
+
+- **Default Chrome:** 139 (`@ulixee/chrome-139-0`) in Ulixee Hero; 158 (`@stag-org/chrome-158-0`,
+  158.0.8127.108; Linux 158.0.8127.107) in this fork.
+- **Chrome launcher:** `@ulixee/chrome-app` in Ulixee Hero; `@stag-org/chrome-app` in this fork.
+- **Chrome download:** public releases of ulixee/chrome-versions in Ulixee Hero; releases of the
+  private Stag-Org/chrome-versions repository, through the GitHub API in this fork.
+- **Emulation data:** up to Chrome 143 in Ulixee Hero; adds Chrome 158 profiles (macOS 13, 14, 15,
+  26, 27; Windows 10, 11; Linux runtime polyfills) in this fork.
+
+Installing `@stag-org/chrome-158-0` downloads Chrome with a GitHub token that can read
+Stag-Org/chrome-versions. The installer uses the first of `CHROME_VERSIONS_TOKEN`, `GITHUB_TOKEN`,
+`GH_TOKEN`, `NODE_AUTH_TOKEN`, or the `//npm.pkg.github.com/:_authToken` line of an `.npmrc`. The
+token needs Contents: read on that repository (a classic token with `repo` and `read:packages`
+works). Without one, the Chrome download fails.
+
+Two variables change where Chrome comes from:
+
+- `CHROME_VERSIONS_DOWNLOAD_URL`: a mirror that serves `<version>/chrome_<version>_<os>.tar.gz`
+  without authentication.
+- `CHROME_VERSIONS_REPO`: another `owner/repo` whose releases hold the same files.
+
+Hero now looks for `@stag-org/chrome-N-0` first and `@ulixee/chrome-N-0` second, so Ulixee's Chrome
+packages (up to Chrome 144 on npm) still work.
+
+The 158 emulation data starts at macOS 13: BrowserStack has no Chrome 158 on macOS 12, so a user
+agent for macOS 12 maps to macOS 13 data. Chrome 130 and 135 are still tested, weekly instead of on
+every pull request. Chrome 120 is no longer tested.
+
+**Old behaviour:** to run an older Chrome, install its package and name it as the default.
+
+```sh
+npm i @ulixee/chrome-143-0            # from npmjs.com, no token needed
+export ULX_DEFAULT_BROWSER_ID=chrome-143-0
+```
+
+### 4. `getJsValue` and `executeJs` run in the isolated world
+
+_Unreleased (#42, PR 88)._
+
+`getJsValue` (on `Hero`, `Tab` and `FrameEnvironment`) and the execute-js plugin's `executeJs` now
+run in Hero's isolated world unless the call asks for the page's main world. The isolated world
+shares the DOM with the page, so the website can't see your code run or change what built-ins such
+as `JSON.stringify` and `fetch` return. It does not share the page's JavaScript globals.
+
+What breaks, silently in some cases:
+
+- A global the page defined reads as `undefined`, with no error.
+  `getJsValue('window.__NEXT_DATA__')` used to return the page's data and now returns `undefined`.
+  Hero logs a hint for an isolated read of `window.<name>` that returns `undefined`.
+- A bare global name or a page function throws a `ReferenceError`. Its message says to pass
+  `{ world: 'main' }`.
+- Values Hero's browser emulator changes in page JavaScript exist only in the main world. In the
+  isolated world they read as the real browser's values. For example
+  `navigator.hardwareConcurrency`, `navigator.deviceMemory`, WebGL vendor and renderer, and
+  `performance.memory` read as the host's. Values Chrome itself emulates are the same in both
+  worlds: `navigator.userAgent`, `navigator.userAgentData`, screen size, locale and timezone.
+
+Before:
+
+```js
+const nextData = await hero.getJsValue('window.__NEXT_DATA__');
+const cores = await hero.getJsValue('navigator.hardwareConcurrency'); // the emulated value
+
+hero.use(ExecuteJsPlugin);
+const state = await hero.executeJs(() => window.__APP_STATE__);
+```
+
+After, choosing the world per call:
+
+```js
+const nextData = await hero.getJsValue('window.__NEXT_DATA__', { world: 'main' });
+const cores = await hero.getJsValue('navigator.hardwareConcurrency', { world: 'main' });
+
+hero.use(ExecuteJsPlugin);
+const state = await hero.executeJs({ world: 'main' }, () => window.__APP_STATE__);
+
+// DOM reads need no change and stay invisible to the page
+const title = await hero.getJsValue('document.title');
+```
+
+**Old behaviour, for a whole session:**
+
+```js
+const hero = new Hero({ defaultJsWorld: 'main' });
+```
+
+The website can observe code that runs in the main world, as it could with Ulixee's Hero. See
+[JavaScript Worlds](docs/advanced-client/frame-environment.md#js-worlds).
+
+### 5. Website certificates are verified
+
+_Since 2.0.0-alpha.36 (PR 64)._
+
+Hero's proxy now verifies each website's certificate as Chrome does, against the root certificates
+of the machine running Core. Ulixee's Hero accepted every certificate unless
+`ULX_MITM_ALLOW_INSECURE=false` was set.
+
+A certificate that is untrusted, expired or issued for another host now fails the request:
+
+- `goto` rejects with a `CertificateError` whose message starts with the Chrome error code
+  (`net::ERR_CERT_AUTHORITY_INVALID`, `net::ERR_CERT_DATE_INVALID`,
+  `net::ERR_CERT_COMMON_NAME_INVALID` or `net::ERR_CERT_INVALID`) and names the host.
+- Scripts, images, `fetch` calls and other subresources with such a certificate fail to load in the
+  page, as in Chrome. Before, the page received an HTTP 504 for them.
+
+Before: a site with a self-signed or expired certificate loaded. After: it fails as above.
+
+**Old behaviour**, for one session:
+
+```js
+const hero = new Hero({ allowInsecureCertificates: true });
+```
+
+or for every session in a Core, with the environment variable `ULX_MITM_ALLOW_INSECURE=true`. A
+session's own setting wins over the variable, and each session that accepts invalid certificates
+logs a warning. To trust an extra certificate authority instead (a corporate proxy, for example),
+add it to the system root store of the machine running Core, or on Linux point `SSL_CERT_FILE` or
+`SSL_CERT_DIR` at it. See
+[Website Certificates](docs/overview/configuration.md#website-certificates).
+
+### 6. Core loads only the plugins registered on it
+
+_Since 2.0.0-alpha.36 (PR 67)._
+
+`HeroCore.allowDynamicPluginLoading` now defaults to `false`. Core no longer loads a plugin because
+a client named its module or path. A client plugin whose Core plugin is not registered makes session
+creation fail with an error that names the missing plugin.
+
+This affects every plugin with a Core part, including `@stag-org/execute-js-plugin`, even when the
+script and Core run in one process.
+
+Before:
+
+```js
+import Hero from '@ulixee/hero-playground';
+import ExecuteJsPlugin from '@ulixee/execute-js-plugin';
+
+const hero = new Hero();
+hero.use(ExecuteJsPlugin); // Core loaded the plugin's Core half by itself
+```
+
+After:
+
+```js
+import HeroCore from '@stag-org/hero-core';
+import Hero from '@stag-org/hero-playground';
+import ExecuteJsPlugin from '@stag-org/execute-js-plugin';
+
+HeroCore.use(ExecuteJsPlugin); // where Core runs, before sessions start
+
+const hero = new Hero();
+hero.use(ExecuteJsPlugin);
+```
+
+**Old behaviour**, where every client is trusted to run code on the Core machine:
+
+```js
+import HeroCore from '@stag-org/hero-core';
+
+HeroCore.allowDynamicPluginLoading = true;
+```
+
+See [Core Plugins](docs/plugins/core-plugins.md#dynamic-plugin-loading).
+
+### 7. A session answers only the connection that created it
+
+_Since 2.0.0-alpha.36 (PR 67)._
+
+Each session now has a token, returned only to the connection that created it
+(`await hero.sessionToken`). Another connection, such as the next run of your script, must present
+it to send commands to the session, resume it or read its data. A script that creates and uses a
+session on one connection needs no change.
+
+Before:
+
+```js
+// run 1
+const hero = new Hero({ sessionKeepAlive: true });
+Fs.writeFileSync('session.txt', await hero.sessionId);
+
+// run 2
+const hero = new Hero({ resumeSessionId: Fs.readFileSync('session.txt', 'utf8') });
+```
+
+After:
+
+```js
+// run 1
+const hero = new Hero({ sessionKeepAlive: true });
+const session = { sessionId: await hero.sessionId, sessionToken: await hero.sessionToken };
+Fs.writeFileSync('session.json', JSON.stringify(session), { mode: 0o600 });
+
+// run 2
+const { sessionId, sessionToken } = JSON.parse(Fs.readFileSync('session.json', 'utf8'));
+const hero = new Hero({ resumeSessionId: sessionId, resumeSessionToken: sessionToken });
+```
+
+`HeroReplay` and other reads of another session's data (snippets, detached elements, resources) take
+`replaySessionId` with `replaySessionToken` in the same way.
+
+**Old behaviour**, where every client is trusted with every session:
+
+```js
+HeroCore.allowSessionAccessFromAnyConnection = true;
+```
+
+### 8. Session ids and session database folders are checked
+
+_Since 2.0.0-alpha.36 (PR 67)._
+
+- A `sessionId` you choose must be 6 to 64 characters of `a-z`, `A-Z`, `0-9`, `-` and `_`. Other ids
+  are refused. There is no switch for this one: rename ids that don't fit.
+- A `sessionDbDirectory` is resolved inside Core's data directory, and Core creates it if it is
+  missing. A directory outside the data directory is refused.
+
+Before:
+
+```js
+new Hero({ sessionId: 'job 1/a' });
+new Hero({ sessionDbDirectory: '/var/hero-sessions' }); // outside Core's dataDir
+```
+
+After:
+
+```js
+new Hero({ sessionId: 'job-1-a' });
+new Hero({ sessionDbDirectory: 'sessions' }); // resolved inside Core's dataDir
+```
+
+**Old behaviour** for the directory, where Core runs:
+
+```js
+HeroCore.allowSessionDbDirectoryOutsideDataDir = true;
+```
+
+### 9. Resuming a session needs its proxy URL again
+
+_Since 2.0.0-alpha.36 (PR 67)._
+
+The password in an `upstreamProxyUrl` is now replaced with `redacted` in the stored session record,
+in `hero.meta` and in logs. A session resumed from its stored record therefore has no proxy
+password.
+
+Before: `new Hero({ resumeSessionId })` reused the stored proxy URL. After: pass it again.
+
+```js
+const hero = new Hero({ resumeSessionId, resumeSessionToken, upstreamProxyUrl });
+```
+
+There is no switch to store the password again.
+
+### 10. Fewer Chrome launch flags
+
+_Unreleased (#39, PR 86)._
+
+The default browser emulator no longer passes 14 Chrome flags whose effect a page can measure. The
+visible differences:
+
+- **Timers in hidden or background tabs are throttled**, as in a normal Chrome
+  (`--disable-background-timer-throttling`, `--disable-backgrounding-occluded-windows` and
+  `--disable-renderer-backgrounding` are gone). Scripts that drive several tabs at once and rely on
+  timers in the tabs not in front can run slower.
+- **Windows profiles show scrollbars that take space.** `--hide-scrollbars` is gone. Scrollbars are
+  now hidden per page for macOS profiles only, as on a real Mac. On a Windows profile,
+  `window.innerWidth` minus `document.documentElement.clientWidth` is now the scrollbar's width, and
+  screenshots show scrollbars.
+- An `http:` script on an `https:` page is blocked as mixed content
+  (`--allow-running-insecure-content` is gone).
+- Chrome's component extensions and default apps are present (`--disable-extensions`,
+  `--disable-default-apps`).
+- Colours follow the display's colour profile instead of being pinned to sRGB
+  (`--force-color-profile=srgb`).
+- Lazy iframes load lazily, history.pushState is rate limited, and paint holding is on
+  (`LazyFrameLoading`, `--disable-ipc-flooding-protection`, `PaintHolding`).
+
+The full list is `removedPageMeasurableFlags` in
+`@stag-org/default-browser-emulator/lib/helpers/configureBrowserLaunchArgs`.
+
+**Old behaviour:** add the flags you need back with a Core plugin.
+
+```js
+import HeroCore from '@stag-org/hero-core';
+import { CorePlugin } from '@stag-org/hero-plugin-utils';
+
+class KeepTimersRunning extends CorePlugin {
+  static id = 'keep-timers-running';
+  onNewBrowser(browser) {
+    browser.engine.launchArguments.push(
+      '--disable-background-timer-throttling',
+      '--disable-backgrounding-occluded-windows',
+      '--disable-renderer-backgrounding',
+      '--hide-scrollbars',
+    );
+  }
+}
+
+HeroCore.use(KeepTimersRunning);
+```
+
+### 11. Each session has the screen, window and pixel ratio of a real device
+
+_Unreleased (#23, PR 75)._
+
+Ulixee's Hero gave every session a 1440 × 900 screen with a device pixel ratio of 1, and a window
+that filled the screen less a fixed frame. Each session now takes its screen, pixel ratio and colour
+depth from a real product of its emulated device (for example a MacBook Air 13-inch), its available
+area from the operating system's taskbar or menu bar, and a window placed inside that area. Chrome's
+window is resized to match, headless too.
+
+What you may notice:
+
+- `screen.width`, `screen.height`, `innerWidth`, `innerHeight` and `devicePixelRatio` vary between
+  sessions.
+- **Screenshots are larger** on devices with a pixel ratio above 1 (1.25 to 2 on most devices in the
+  catalog), because Chrome captures device pixels.
+- Layouts with breakpoints can change between sessions.
+
+**Old behaviour:** set the viewport yourself. A viewport you pass is kept as is.
+
+```js
+const hero = new Hero({
+  viewport: {
+    width: 1440,
+    height: 900,
+    deviceScaleFactor: 1,
+    screenWidth: 1440,
+    screenHeight: 900,
+    positionX: 0,
+    positionY: 0,
+  },
+});
+```
+
+A user profile saved with Ulixee's default viewport gets a device screen once, and Core logs
+`DeviceProfile.replacedLegacyViewport`.
+
+### 12. Hero's downloaded Chrome is re-signed on macOS
+
+_Since 2.0.0-alpha.35._
+
+On macOS, before it first launches a Chrome from its own download folder
+(`~/Library/Caches/ulixee/chrome`, or `BROWSERS_DIR`), Hero changes the app's bundle ID from
+`com.google.Chrome` to `org.ulixee.chrome` and re-signs it ad hoc. Otherwise Google's updater
+mistakes it for the Mac's own Chrome and replaces it with the current release partway through a run.
+A Chrome whose major version no longer matches the package now fails to launch with
+`ChromeVersionMismatchError` and a message on how to reinstall, instead of launching the wrong
+version.
+
+Before: Hero's copy kept Google's bundle ID and could be updated in place. After: it has its own ID
+and stays at its version.
+
+**Old behaviour:** none. To run a Chrome Hero did not download, point `CHROME_<major>_BIN` (for
+example `CHROME_158_BIN`) at its executable; Hero only changes the copies in its own download
+folder.
+
+### 13. Smaller behaviour changes
+
+- **Proxy failures have their own error.** _Since 2.0.0-alpha.36 (#63)._ A dead or refusing upstream
+  proxy used to reach `goto` as Chrome's `net::ERR_HTTP_RESPONSE_CODE_FAILURE`, the same as a
+  website's empty 504. It now rejects with an error whose `code` is `ERR_UPSTREAM_PROXY_CONNECT`,
+  whose `name` is `HttpProxyConnectError` or `Socks5ProxyConnectError`, and whose `proxyStatusCode`
+  holds the proxy's answer when it gave one. The message still ends with Chrome's error text in
+  parentheses, so code that matches the message keeps working; code that checks `error.name` needs
+  the new names.
+- **The MITM socket binary comes from Stag-Org's releases.** _Since 2.0.0-alpha.35._
+  `@stag-org/unblocked-agent-mitm-socket` downloads `connect` from Stag-Org/hero releases, not
+  ulixee/hero. Set `ULX_MITM_SOCKET_RELEASES_URL` to use a mirror. When no release is reachable, it
+  builds with Go if Go is installed (Go 1.27 or newer).
+- **Locale.** _Since 2.0.0-alpha.36 (PR 24)._ Only the first entry of `locale` is used for
+  formatting (`Intl`, dates, numbers). With the default `en-US,en`, `Intl` now resolves to `en-US`
+  (it was `en`). The whole list still sets `navigator.languages` and `Accept-Language`.
+- **GPU.** _Since 2.0.0-alpha.36 (#22)._ Sessions no longer all report `Intel Inc.` /
+  `Intel Iris OpenGL Engine`. Each reports the GPU of a real device that fits its operating system,
+  with that device's WebGL limits, extensions and shader precision. To pin the old values, pass
+  `webGlParameters` (`{ 37445: 'Intel Inc.', 37446: 'Intel Iris OpenGL Engine' }`) in the user
+  profile's `deviceProfile` ([User Profile](docs/advanced-client/user-profile.md#deviceprofile)); no
+  device is chosen then.
+- **Hardware values.** _Unreleased (#23)._ `hardwareConcurrency`, `deviceMemory` and the JavaScript
+  heap limit come from the same product as the screen, so they vary per session. `deviceMemory` is
+  at most 8 through Chrome 146 and 2 to 32 from Chrome 147, as in Chrome. Values you set are kept.
+- **Client hint headers.** `Sec-CH-UA-Full-Version-List` and `userAgentData` report the session's
+  full version for every brand; "Google Chrome" said `x.0.0.0` before (_since 2.0.0-alpha.36, #20_).
+  `Device-Memory`, `Sec-CH-Device-Memory`, `DPR` and viewport hint headers carry the session's
+  values and are no longer added to requests where Chrome would not send them (_unreleased, #23_).
+- **Request header order.** _Unreleased (#70)._ Headers follow the recorded Chrome order that best
+  matches each request, instead of a recorded order picked at random.
+- **Worker emulation.** _Unreleased (#44)._ Workers are no longer held at a breakpoint while Hero
+  injects its overrides. A worker that was already running when Hero attached, or whose emulation
+  failed, logs a warning with its URL.
+- **Injected script names.** _Unreleased (#43)._ The browser emulator's injected script is named
+  like a bundle file (`chunk-<8 hex>.js`), per session, instead of `<anonymous-0.x>`. Code that
+  filtered stack traces on the old name needs the new pattern.
+
+---
+
+## New features
+
+### HTTP requests without a tab: `hero.request`
+
+_Unreleased (#56, PR 85)._
+
+`hero.request(url, init)` fetches a URL from Core with the session's identity: the emulator's TLS
+ClientHello, Chrome's HTTP/2 settings, headers in Chrome's order for a navigation or a `fetch()`,
+the session's cookies (shared with the browser both ways), DNS, connection pool and upstream proxy.
+No JavaScript runs. It works beside the browser and in a `mode: 'browserless'` session, where Chrome
+never starts. In a local benchmark, 100 pages took 0.27 s and 160 MB instead of 6.2 s and 1.8 GB.
+
+```js
+await hero.goto('https://example.com/');
+const response = await hero.request('https://example.com/page2', {
+  referrer: 'https://example.com/',
+});
+console.log(response.status, response.text());
+```
+
+See [HTTP Requests](docs/advanced-concepts/http-requests.md). HTTP/3 is not supported; the reasons
+are in [docs/decisions/http3.md](docs/decisions/http3.md).
+
+### Challenge pages
+
+_Unreleased (#52, PR 87)._
+
+Hero recognises bot-check pages (Cloudflare's interstitial and its Turnstile widget first), waits
+for them to clear, clicks a widget's checkbox once with the human emulator, and reports the outcome.
+It solves no image, audio or puzzle CAPTCHA, and never retries.
+
+```js
+const resource = await hero.goto(url, { handleChallenges: true }); // off by default
+const result = await hero.waitForChallenge({ timeoutMs: 30e3 }); // null when there is none
+const all = await hero.activeTab.getChallenges();
+```
+
+`Core.challengeDetectors` and `Core.onChallenge` add detectors or hand challenges to your own code.
+Challenges are stored in a `Challenges` table and summarised in the session summary. See
+[Challenge Pages](docs/advanced-concepts/challenges.md).
+
+### Proxy pool, exit checks and proxy error codes
+
+_Since 2.0.0-alpha.36 (#63, PR 66)._
+
+- `ProxyPool` (exported by `@stag-org/hero`) leases one proxy per session and takes it back at
+  close. It picks by round robin, weighted random, least recently used or your function; honours
+  tags, sticky keys and a per-proxy session cap; builds gateway URLs per session (`{session}` in the
+  URL); and rests failing proxies with a doubling, capped, jittered cooldown. Any object with an
+  `acquire` method can replace it.
+- `upstreamProxyExitCheck: { countryCode, rejectHostingNetwork }` fails a session with
+  `ERR_UPSTREAM_PROXY_EXIT` before its first page when the proxy exits in the wrong country or on a
+  hosting network (needs `ULX_GEOIP_DB`, and `ULX_GEOIP_ASN_DB` for networks).
+- `hero.upstreamProxyLease` lets you report a block (`report('blocked')`). Proxy failures are
+  reported for you.
+
+```js
+import Hero, { ProxyPool } from '@stag-org/hero';
+
+const pool = new ProxyPool({
+  proxies: [{ url: 'http://user:pass@proxy-1.example.com:8000', tags: { country: 'US' } }],
+  verifyExit: true,
+});
+const hero = new Hero({ upstreamProxyUrl: pool });
+```
+
+See [Proxies in Hero](docs/PROXY.md).
+
+### Timezone, languages and geolocation from the IP address
+
+- **Timezone** _(since 2.0.0-alpha.36, #21)_: set `ULX_GEOIP_DB` to a MaxMind-format city database
+  (such as GeoLite2 City, which you download with your own MaxMind licence key) and a session
+  without a `timezoneId` gets the timezone of its proxy's exit IP, or of the host's public IP
+  without a proxy. Off when the variable is unset. `DefaultBrowserEmulator.geoIpResolver` takes your
+  own resolver.
+- **Languages and geolocation** _(unreleased, #48)_: `localeFromIp: true` gives a session without a
+  `locale` a language of its IP's country (from Unicode CLDR, weighted per session).
+  `geolocationFromIp: true` gives a session without a `geolocation` a position within 3 km of its
+  IP's location, without granting the permission. Both off by default, per session or through
+  `DefaultBrowserEmulator.localeFromIp` and `.geolocationFromIp`.
+
+A setting you pass, or one restored from a user profile, is never replaced, and a failed or slow
+lookup never fails a session. See
+[Timezone From IP Address](docs/overview/configuration.md#timezone-from-ip).
+
+### `CoreServer` with a shared token
+
+_Since 2.0.0-alpha.36 (PR 67)._
+
+`CoreServer` (exported by `@stag-org/hero-core`) serves a Core over WebSockets. It requires a shared
+`authToken` from every client, refuses web page origins that are not allowed, limits message size
+and listens on `127.0.0.1` unless told otherwise. The client sends the token with
+`connectionToCore: { host, authToken }`.
+
+```js
+const server = new CoreServer(new HeroCore(), {
+  authToken: process.env.HERO_CORE_AUTH_TOKEN,
+  port: 1818,
+});
+await server.listen();
+
+const hero = new Hero({
+  connectionToCore: { host: 'localhost:1818', authToken: process.env.HERO_CORE_AUTH_TOKEN },
+});
+```
+
+See [Running Core for More Than One Client](docs/advanced-concepts/multiple-clients.md).
+
+### One coherent device per session
+
+_Since 2.0.0-alpha.36 (#18 to #23), screens unreleased._
+
+- `navigator.userAgentData` and the `Sec-CH-UA-*` headers come from one object built from real
+  Chrome data, and Chrome answers `getHighEntropyValues` itself (#20).
+- A catalog of real devices (`plugins/default-browser-emulator/devices/devices.json`: Windows PCs
+  and Macs) supplies the GPU, WebGL values, cores, memory, heap limit, disk and screen, picked by
+  operating system and weighted by how common each is (#22, #23). Name one with the user profile's
+  `deviceProfile.deviceId`. New device profile fields: `hardwareConcurrency`, `maxHeapSize`,
+  `webGl2Parameters`, `webGlExtensions`, `webGl2Extensions`, `webGlShaderPrecisionFormats`.
+  `devices/capture-device.html` reads a real machine's values for adding devices.
+- A coherence test checks that the page, an iframe, a worker and the request headers report the same
+  device (#19). `v26/coherence.cjs` prints the same table for any URL.
+
+### Choose the JavaScript world per call
+
+_Unreleased (#42)._ `getJsValue(path, { world })`, `executeJs({ world }, fn, ...args)` and the
+session option `defaultJsWorld` (see
+[breaking change 4](#4-getjsvalue-and-executejs-run-in-the-isolated-world)).
+
+### Current TLS fingerprint
+
+_Since 2.0.0-alpha.35 (#6)._ Sessions emulating Chrome 144 or newer send Chrome 155's TLS
+ClientHello (uTLS `HelloChrome_155`: trust anchors, ML-DSA signature schemes, the new ALPS
+codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello matches real Chrome
+158 captures on macOS and Windows, JA4 included.
+
+### For operators and contributors
+
+- **Stealth Score** (`stealth-score/`, the "Stealth Score" workflow): runs Hero and a plain Chrome
+  through four open bot detectors (rebrowser-bot-detector, CreepJS, BotD, Brotector) and DoubleAgent
+  on loopback, and reports where Hero does worse than the plain Chrome. It also gates a new Chrome
+  before it becomes the default. `scripts/run-on-this-machine.sh` and `.ps1` run it on a Mac or
+  Windows PC. Never a required check.
+- **Leak tests**: `end-to-end/test/stealthLeaks.test.ts` and `stealthBuiltins.test.ts` check what a
+  page can observe of the driver (#37).
+- **Profiles from your own machines**: `browser-profiler` can collect profiles from real Chrome on
+  machines you control (`profile:self-hosted`, `SELENIUM_URLS`) as well as BrowserStack, with
+  `BROWSERSTACK_PARALLEL` and `PROFILE_SESSION_TIMEOUT_MINUTES`.
+- **Data repositories**: the emulator data, browser profiles and DoubleAgent probes come from
+  Stag-Org's forks of Ulixee's data repositories, and the DoubleAgent server is configurable.
+- **Releases**: pushing a `v*` tag builds the MITM socket binaries, and the "Publish Packages"
+  workflow publishes all `@stag-org` packages from a tag.
+
+---
+
+## Fixes
+
+### Traces a website could see
+
+- Hero no longer switches the Runtime domain on and off to find a frame's execution context, which
+  ran a page's `Error.prepareStackTrace` hook. _Unreleased, #38._
+- Closed shadow roots are no longer created open and patched in the page; Hero reaches them from its
+  isolated world (a page's `composedPath()` is now correct). _Unreleased, #40._
+- Isolated-world scripts call back over a DevTools binding instead of `console.debug`; default
+  sessions send no `Console.enable` and make no registration request from the page. _Unreleased,
+  #41._
+- Your scripts run in the isolated world by default. _Unreleased, #42._
+- Injected scripts have a per-session, ordinary file name and a separate hidden key. _Unreleased,
+  #43._
+- Worker overrides are applied without the Debugger domain or a breakpoint. _Unreleased, #44._
+- 14 measurable launch flags removed. _Unreleased, #39._
+- A function Hero replaces twice prints its native source from `toString`. _Unreleased, #71._
+- Event, memory and network information patches are applied once on the prototype and behave like
+  Chrome's (wrong receivers throw). _Unreleased, #72 (partly)._
+- Hero's `Proxy`, `SharedWorker` and WebAssembly error classes behave like Chrome's. _Unreleased,
+  #73._
+- Request headers follow Chrome's recorded order; client hints come after `sec-fetch-dest` only
+  after a redirect; `priority` stays last. _Unreleased, #70 (partly)._
+- `userAgentData`, client hint headers, GPU, cores, memory and screen agree with each other and with
+  a real device. _Since 2.0.0-alpha.36, screens unreleased, #18 to #23._
+- `Emulation.setLocaleOverride` gets one locale; Chrome 158 and later rejected the list with
+  "Invalid locale name" and older Chromes resolved `Intl` to `en`. _Since 2.0.0-alpha.36, #21._
+
+### Reliability
+
+- A DNS-over-TLS connection closed with a query pending no longer loops until the heap is full;
+  timed-out queries are dropped. _Since 2.0.0-alpha.35._
+- DNS-over-TLS queries are re-sent once when the resolver resets the connection, instead of waiting
+  5 s for the system resolver. _Since 2.0.0-alpha.36._
+- A browser reset on a CONNECT or WebSocket upgrade socket no longer becomes an uncaught
+  `ECONNRESET` in the MITM proxy. _Since 2.0.0-alpha.35._
+- Chrome is launched once more if it crashes from a signal during startup. _Since 2.0.0-alpha.35._
+- `BrowserLaunchError` shows its message, Chrome's exit code or signal and its output. _Since
+  2.0.0-alpha.35._
+- Launch can no longer hang when Chrome exits while a child process holds the DevTools pipe. _Since
+  2.0.0-alpha.36._
+- `Target.targetDestroyed` before a detach closes the page, so `all-pages-closed` fires. _Since
+  2.0.0-alpha.36._
+- `Page.close` during a main-frame swap closes the tab instead of leaving it open. _Since
+  2.0.0-alpha.36._
+- Chrome's built-in extension service workers are no longer handed to pages (`page.workers`, the
+  `worker` event). _Since 2.0.0-alpha.36._
+- Clicks on radio buttons and other round controls land inside the control (Chrome 158 hit-tests the
+  circle). _Since 2.0.0-alpha.36._
+- Google's updater can no longer replace Hero's Chrome on macOS (see
+  [breaking change 12](#12-heros-downloaded-chrome-is-re-signed-on-macos)). _Since 2.0.0-alpha.35._
+- A certificate failure is reported as a `CertificateError` even when the reason arrives after the
+  socket closed. _Since 2.0.0-alpha.36._
+- An HTTP/2 connection is shared with another host at the same IP only when its certificate covers
+  that host, as in Chrome. _Since 2.0.0-alpha.36._
+- `lookupPublicIp` reaches a lookup service with an explicit port through a proxy. _Since
+  2.0.0-alpha.36._
+- A challenge widget whose frame loads after the page is still found. _Unreleased._
+
+### Data and tooling
+
+- Chrome 158 user agents for macOS 13 to 27 and Windows 10 and 11, with Windows 158 patch versions
+  (Windows sessions reported `158.0.8127.null` before). _Since 2.0.0-alpha.36._
+- macOS 27 ("Golden Gate") maps to `mac-os-27`. _Since 2.0.0-alpha.36._
+- Windows `platformVersion` stays within its release's range; the Windows API version table includes
+  24H2. _Since 2.0.0-alpha.36._
+- The DOM profiler no longer empties the page through `streamHTML()`, skips `EventTarget.when()`,
+  saves BigInt values and times out stuck sessions. _Since 2.0.0-alpha.36._
+- DoubleAgent reads gzipped profiles when generating probes (the DOM probes came out empty), loads
+  `pcap` lazily, builds `pcap` on Node 24, and captures on the configured network interface. _Since
+  2.0.0-alpha.36._
+- Many intermittent test failures traced to their root cause and fixed (workers, popups, ICE
+  gathering, parallel connections, OOP iframes). _Since 2.0.0-alpha.35._
+
+Full details for each release are in [CHANGELOG.md](CHANGELOG.md).
