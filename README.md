@@ -14,6 +14,8 @@ Check out our [website for more details](https://ulixee.org).
 
 Coming from Ulixee's `@ulixee/hero`? Read [MIGRATING.md](./MIGRATING.md) first: it lists the breaking changes, new features and fixes in this fork.
 
+To see how Hero fits with the Chrome and data pipeline and the capture services built on it, read [ARCH.md](./ARCH.md).
+
 You can get a playground started with Hero very quickly. A playground is a one-time use hero instance that will shut down once you've run a single script. This is great for quick scripts or testing.
 
 ```shell script
