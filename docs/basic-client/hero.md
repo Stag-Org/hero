@@ -583,7 +583,7 @@ Alias for [Tab.goBack](../advanced-client/tab.md#back)
 
 Alias for [Tab.goForward](../advanced-client/tab.md#forward)
 
-### hero.goto _(href, options?: { timeoutMs?, referrer? })_ {#goto}
+### hero.goto _(href, options?: { timeoutMs?, referrer?, handleChallenges? })_ {#goto}
 
 Alias for [Tab.goto](../advanced-client/tab.md#goto)
 
@@ -618,6 +618,10 @@ Alias for [Tab.validateState](../advanced-client/tab.md#validate-state)
 ### hero.waitForFileChooser _(options)_ {#wait-for-file-chooser}
 
 Alias for [Tab.waitForFileChooser()](../advanced-client/tab.md#wait-for-file-chooser)
+
+### hero.waitForChallenge _(options)_ {#wait-for-challenge}
+
+Alias for [Tab.waitForChallenge](../advanced-client/tab.md#wait-for-challenge)
 
 ### hero.waitForElement _(element, options)_ {#wait-for-element}
 

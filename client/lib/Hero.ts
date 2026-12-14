@@ -78,6 +78,8 @@ import CoreFrameEnvironment from './CoreFrameEnvironment';
 import DomState from './DomState';
 import ConnectionToHeroCore from '../connections/ConnectionToHeroCore';
 import { IHttpRequestInit } from '@stag-org/hero-interfaces/IHttpRequest';
+import IGotoOptions from '@stag-org/hero-interfaces/IGotoOptions';
+import { IChallengeResult } from '@stag-org/unblocked-specification/agent/browser/IChallenge';
 import HttpResponse from './HttpResponse';
 import CoreSession from './CoreSession';
 import { InternalPropertiesSymbol } from './internal';
@@ -520,11 +522,12 @@ export default class Hero extends AwaitedEventTarget<IHeroEvents> {
 
   /////// METHODS THAT DELEGATE TO ACTIVE TAB //////////////////////////////////////////////////////////////////////////
 
-  public goto(
-    href: string,
-    options?: { timeoutMs?: number; referrer?: string },
-  ): Promise<Resource> {
+  public goto(href: string, options?: IGotoOptions): Promise<Resource> {
     return this.activeTab.goto(href, options);
+  }
+
+  public waitForChallenge(options?: { timeoutMs?: number }): Promise<IChallengeResult | null> {
+    return this.activeTab.waitForChallenge(options);
   }
 
   public goBack(options?: { timeoutMs?: number }): Promise<string> {

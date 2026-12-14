@@ -9,6 +9,7 @@ import { PluginTypes } from './IPluginTypes';
 import ICorePluginCreateOptions from './ICorePluginCreateOptions';
 import ISessionCreateOptions from './ISessionCreateOptions';
 
+import { IChallengeResult } from '@stag-org/unblocked-specification/agent/browser/IChallenge';
 export default interface ICorePlugin extends ICorePluginMethods, IUnblockedPlugin {
   id: string;
   readonly sessionSummary?: ISessionSummary;
@@ -40,4 +41,17 @@ export function CorePluginClassDecorator(staticClass: ICorePluginClass): void {}
 export interface ISessionSummary {
   id: string;
   options?: ISessionCreateOptions;
+  /**
+   * Challenge pages the session ran into and how they ended, with the identity and proxy it used: the most direct
+   * measure of whether the session passes as a real browser.
+   */
+  challenges?: {
+    total: number;
+    passed: number;
+    failed: number;
+    timeout: number;
+    userAgentString?: string;
+    upstreamProxy?: string;
+    results: IChallengeResult[];
+  };
 }
