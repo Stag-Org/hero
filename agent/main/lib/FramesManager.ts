@@ -15,6 +15,7 @@ import Frame from './Frame';
 import NetworkManager from './NetworkManager';
 import DomStorageTracker from './DomStorageTracker';
 import InjectedScripts from './InjectedScripts';
+import ShadowRootTracker from './ShadowRootTracker';
 import Page from './Page';
 import Resources from './Resources';
 import FrameNavigatedEvent = Protocol.Page.FrameNavigatedEvent;
@@ -50,6 +51,7 @@ export default class FramesManager extends TypedEventEmitter<IFrameManagerEvents
   }
 
   public devtoolsSession: DevtoolsSession;
+  public readonly shadowRoots: ShadowRootTracker;
   protected readonly logger: IBoundLog;
 
   private onFrameCreatedResourceEventsByFrameId: {
@@ -84,6 +86,7 @@ export default class FramesManager extends TypedEventEmitter<IFrameManagerEvents
     bindFunctions(this);
 
     this.console = new Console(devtoolsSession, this.page.browserContext.secretKey);
+    this.shadowRoots = new ShadowRootTracker(this.logger);
 
     this.events.on(page, 'resource-will-be-requested', this.onResourceWillBeRequested);
     this.events.on(page, 'resource-was-requested', this.onResourceWasRequested);
@@ -197,6 +200,7 @@ export default class FramesManager extends TypedEventEmitter<IFrameManagerEvents
 
   public close(error?: Error): void {
     this.events.close();
+    this.shadowRoots.close();
     this.cancelPendingEvents('FramesManager closed');
     for (const frame of this.framesById.values()) {
       frame.close(error);

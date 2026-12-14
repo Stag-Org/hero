@@ -180,7 +180,8 @@ describeOnLinux('Stealth Score: automation leaks a page can observe', () => {
       expect(snapshots.afterPopupEvaluation.getterReads).toBe(0);
     });
 
-    test.failing('#41: nothing but the page calls console.debug or console.log', () => {
+    // the shadow-root callback was the one that fired here (#40); the cookie tracker's is next (#41)
+    test('nothing but the page calls console.debug or console.log', () => {
       expect(snapshots.afterPopupEvaluation.foreignConsoleCalls).toBe(0);
     });
 
@@ -194,7 +195,7 @@ describeOnLinux('Stealth Score: automation leaks a page can observe', () => {
       expect(snapshots.afterPopupEvaluation.heroLocalhostResourceUrls).toEqual([]);
     });
 
-    test.failing('#41: nothing but the page calls JSON.stringify', () => {
+    test('nothing but the page calls JSON.stringify', () => {
       expect(snapshots.afterLoad.foreignStringifyCalls).toBe(0);
     });
 
@@ -207,7 +208,7 @@ describeOnLinux('Stealth Score: automation leaks a page can observe', () => {
   });
 
   describe('DOM and globals', () => {
-    test.failing('#40: a closed shadow root keeps its nodes out of composedPath()', () => {
+    test('a closed shadow root keeps its nodes out of composedPath()', () => {
       const { composedPath } = snapshots.afterLoad;
       expect(composedPath.startsAtHost).toBe(true);
       expect(composedPath.length).toBe(composedPath.expectedLength);
