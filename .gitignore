@@ -47,3 +47,6 @@ devenv.local.nix
 # direnv
 .direnv
 /double-agent/collect/certs/server.key
+
+# Stealth Score full reports stay on the machine that ran the suite
+stealth-score/reports/

@@ -1,0 +1,195 @@
+name: Stealth Score
+
+# Runs Hero, and the same Chrome launched plainly, through open bot detectors and DoubleAgent (stealth-score/README.md).
+# - Everything runs inside a network namespace that has only a loopback interface: the detector pages and
+#   DoubleAgent's servers are run by the tests on loopback, and nothing can reach the internet. The job checks that
+#   first. Only the steps before it (checkout, install, the profile data) use the network.
+# - The job summary shows counts and the ids of new failures. Full reports stay on the runner (no upload).
+# - Never a required check.
+# - Chrome gate: with a browser id (by hand, or called by another workflow before the default Chrome moves), the
+#   suites run on the current default and on that Chrome, and the job fails if that Chrome adds failures.
+on:
+  pull_request:
+    paths:
+      - 'agent/**'
+      - 'browser-emulator-builder/data'
+      - 'stealth-score/**'
+      - 'client/**'
+      - 'core/**'
+      - 'double-agent/**'
+      - 'plugins/**'
+      - 'package.json'
+      - 'yarn.lock'
+      - '.github/workflows/stealth-score.yml'
+  schedule:
+    # nightly, 03:23 Pacific
+    - cron: '23 11 * * *'
+  workflow_dispatch:
+    inputs:
+      browser_id:
+        description: 'Chrome gate: a Chrome to compare with the current default, eg chrome-160-0 (empty: the default only)'
+        required: false
+        default: ''
+  workflow_call:
+    inputs:
+      browser_id:
+        description: 'The Chrome to compare with the current default, eg chrome-160-0'
+        required: true
+        type: string
+    secrets:
+      PAT:
+        required: true
+
+# a literal prefix: as a called workflow, github.workflow is the caller's name and would share its group
+concurrency:
+  group: stealth-score-${{ github.ref }}-${{ inputs.browser_id }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  packages: read
+
+env:
+  # @stag-org/chrome-N-0 installs download Chrome from the private Stag-Org/chrome-versions releases
+  CHROME_VERSIONS_TOKEN: ${{ secrets.PAT }}
+  NEW_BROWSER_ID: ${{ inputs.browser_id }}
+
+jobs:
+  detectors:
+    name: Detectors and DoubleAgent (Linux, offline)
+    # 22.04: Hero's downloaded Chrome needs unprivileged user namespaces for its sandbox (see the Test Matrix)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: 'recursive'
+
+      - name: Authenticate to GitHub Packages
+        run: |
+          echo "//npm.pkg.github.com/:_authToken=${{ secrets.GITHUB_TOKEN }}" >> ~/.npmrc
+          echo "@stag-org:registry=https://npm.pkg.github.com" >> ~/.npmrc
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: yarn
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: agent/mitm-socket/go/go.mod
+
+      - name: Build modules
+        run: yarn build
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: 'true'
+
+      # Hero's default is the newest installed Chrome that has emulator data, so read it before adding another one
+      - name: Choose the Chrome versions
+        working-directory: ./build
+        run: |
+          default_id=$(node -e "console.log(require('@stag-org/default-browser-emulator').defaultBrowserEngine.id)")
+          echo "Current default: $default_id"
+          echo "DEFAULT_BROWSER_ID=$default_id" >> "$GITHUB_ENV"
+          if [ -n "$NEW_BROWSER_ID" ] && [ "$NEW_BROWSER_ID" != "$default_id" ]; then
+            echo "BROWSER_IDS=$default_id $NEW_BROWSER_ID" >> "$GITHUB_ENV"
+            echo "IS_GATE=true" >> "$GITHUB_ENV"
+          else
+            echo "BROWSER_IDS=$default_id" >> "$GITHUB_ENV"
+          fi
+
+      - name: Install the Chrome to compare
+        if: ${{ env.IS_GATE == 'true' }}
+        working-directory: ./build
+        run: |
+          yarn add -W "@stag-org/$NEW_BROWSER_ID"
+          # fails here, with Hero's own message, when the emulator data for that Chrome isn't in this commit
+          ULX_DEFAULT_BROWSER_ID="$NEW_BROWSER_ID" \
+            node -e "console.log('Chrome to compare:', require('@stag-org/default-browser-emulator').defaultBrowserEngine.id)"
+
+      - name: Install Chrome dependencies and Xvfb
+        working-directory: ./build
+        run: |
+          sudo $(npx install-browser-deps)
+          command -v xvfb-run || (sudo apt-get update && sudo apt-get install -y xvfb)
+
+      # real Chrome's profiles for each Chrome scored, from which DoubleAgent's probes are generated (public repo)
+      - name: Fetch real Chrome profiles
+        run: |
+          git clone --depth 1 --filter=blob:none --sparse https://github.com/Stag-Org/browser-profile-data "$RUNNER_TEMP/browser-profile-data"
+          patterns=()
+          for id in $BROWSER_IDS; do patterns+=("/profiles/*--$id/"); done
+          git -C "$RUNNER_TEMP/browser-profile-data" sparse-checkout set --no-cone "${patterns[@]}"
+          for id in $BROWSER_IDS; do
+            count=$(find "$RUNNER_TEMP/browser-profile-data/profiles" -maxdepth 1 -name "*--$id" | wc -l)
+            echo "$id: $count real Chrome profiles"
+            if [ "$count" = 0 ]; then echo "::error::browser-profile-data has no profiles for $id"; exit 1; fi
+          done
+          echo "DA_PROFILES_DATA_DIR=$RUNNER_TEMP/browser-profile-data" >> "$GITHUB_ENV"
+
+      # self-signed: Hero runs with ULX_MITM_ALLOW_INSECURE=true in tests; the control accepts only this key
+      - name: Create DoubleAgent's certificate
+        working-directory: ./build/double-agent/collect/certs
+        run: |
+          openssl req -x509 -newkey rsa:2048 -nodes -keyout privkey.pem -out fullchain.pem -days 2 \
+            -subj "/CN=double-agent.collect" \
+            -addext "subjectAltName=DNS:double-agent.collect,DNS:sub.double-agent.collect,DNS:tls.double-agent.collect,DNS:double-agent-external.collect"
+
+      - name: Create a network namespace with only loopback
+        run: |
+          sudo ip netns add offline
+          # DoubleAgent's host names, on loopback inside the namespace only
+          sudo mkdir -p /etc/netns/offline
+          { echo "127.0.0.1 localhost"; echo "::1 localhost";
+            for host in double-agent.collect sub.double-agent.collect tls.double-agent.collect double-agent-external.collect; do
+              echo "127.0.0.1 $host"
+            done; } | sudo tee /etc/netns/offline/hosts
+          sudo ip netns exec offline ip link set lo up
+          sudo ip netns exec offline ip -brief link
+          if sudo ip netns exec offline curl -sS --max-time 5 -o /dev/null https://github.com; then
+            echo "::error::The namespace reaches the internet"
+            exit 1
+          fi
+          echo "No route out, as intended."
+
+      # One run per Chrome. On the plain run, a new failure fails the step. In the gate, each Chrome gets its own
+      # reports folder and the comparison step decides.
+      - name: Run detectors and DoubleAgent
+        working-directory: ./build
+        run: |
+          status=0
+          for browser in $BROWSER_IDS; do
+            reports=""
+            if [ "$IS_GATE" = "true" ]; then reports="$GITHUB_WORKSPACE/stealth-score/reports/$browser"; fi
+            for suite in detectors doubleAgent; do
+              echo "::group::$suite on $browser"
+              sudo ip netns exec offline sudo -u "$(id -un)" env "PATH=$PATH" "HOME=$HOME" \
+                "DA_PROFILES_DATA_DIR=$DA_PROFILES_DATA_DIR" "ULX_DEFAULT_BROWSER_ID=$browser" \
+                ${reports:+"HERO_STEALTH_SCORE_REPORTS=$reports"} \
+                HERO_STEALTH_SCORE=1 NODE_ENV=test ULX_DATA_DIR=.data NODE_OPTIONS=--max-old-space-size=4096 \
+                xvfb-run -a -s "-screen 0 1920x1080x24" \
+                yarn jest "stealth-score/test/$suite.test.js" --runInBand --forceExit --testTimeout=120000 || status=1
+              echo "::endgroup::"
+            done
+          done
+          if [ "$IS_GATE" != "true" ]; then exit $status; fi
+
+      - name: Compare the Chrome versions
+        if: ${{ env.IS_GATE == 'true' }}
+        run: |
+          node build/stealth-score/lib/chromeGate.js \
+            "stealth-score/reports/$DEFAULT_BROWSER_ID" "stealth-score/reports/$NEW_BROWSER_ID" | tee gate-summary.txt
+          status=${PIPESTATUS[0]}
+          { echo '```'; cat gate-summary.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit $status
+
+      - name: Summary
+        if: ${{ always() }}
+        run: |
+          for dir in stealth-score/reports $(for id in $BROWSER_IDS; do echo "stealth-score/reports/$id"; done); do
+            for file in summary.txt doubleagent-summary.txt; do
+              if [ -f "$dir/$file" ]; then
+                { echo '```'; cat "$dir/$file"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+              fi
+            done
+          done

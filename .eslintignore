@@ -7,3 +7,4 @@ jest.*.js
 **/install.js
 **/updateSeccompProfile.js
 docs/**/*.ts
+stealth-score/public

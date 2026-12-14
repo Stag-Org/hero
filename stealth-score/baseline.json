@@ -1,0 +1,206 @@
+{
+  "knownFailures": [
+    {
+      "check": "rebrowser/ipcFloodingProtection",
+      "issue": 39
+    },
+    {
+      "check": "creepjs/lie:DOMRectReadOnly.toJSON",
+      "issue": 71
+    },
+    {
+      "check": "creepjs/trash:WebGLRenderingContext.getParameter",
+      "issue": 18
+    },
+    {
+      "check": "creepjs/trash:deviceMemory",
+      "issue": 23,
+      "mayPass": true,
+      "why": "Hero picks deviceMemory at random from 2, 4 and 8 GB; only 8 is above the 4 GB JavaScript heap limit CreepJS reads"
+    },
+    {
+      "check": "doubleagent/browser-dom-environment:window.DOMRectReadOnly.prototype.toJSON:FunctionCheck",
+      "issue": 71
+    },
+    {
+      "check": "doubleagent/browser-dom-environment:window.Event.prototype.preventDefault:FunctionCheck",
+      "issue": 71
+    },
+    {
+      "check": "doubleagent/browser-dom-environment:window.FeaturePolicy.prototype.allowedFeatures:FunctionCheck",
+      "issue": 71
+    },
+    {
+      "check": "doubleagent/browser-dom-environment:window.FeaturePolicy.prototype.features:FunctionCheck",
+      "issue": 71
+    },
+    {
+      "check": "doubleagent/browser-dom-environment:window.GPU.prototype.getPreferredCanvasFormat:FunctionCheck",
+      "issue": 71
+    },
+    {
+      "check": "doubleagent/browser-dom-environment:detached.MemoryInfo.prototype.jsHeapSizeLimit:GetterCheck",
+      "issue": 72
+    },
+    {
+      "check": "doubleagent/browser-dom-environment:detached.MemoryInfo.prototype.jsHeapSizeLimit:PrototypeCheck",
+      "issue": 72
+    },
+    {
+      "check": "doubleagent/browser-dom-environment:detached.MemoryInfo.prototype.jsHeapSizeLimit:TypeCheck",
+      "issue": 72
+    },
+    {
+      "check": "doubleagent/browser-dom-environment:window.ClipboardChangeEvent.prototype:KeyOrderCheck",
+      "issue": 72
+    },
+    {
+      "check": "doubleagent/browser-dom-environment:window.Event.prototype.defaultPrevented:GetterCheck",
+      "issue": 72
+    },
+    {
+      "check": "doubleagent/browser-dom-environment:window.NetworkInformation.prototype.rtt:GetterCheck",
+      "issue": 72
+    },
+    {
+      "check": "doubleagent/browser-dom-environment:window.NetworkInformation.prototype.rtt:PrototypeCheck",
+      "issue": 72
+    },
+    {
+      "check": "doubleagent/browser-dom-environment:window.NetworkInformation.prototype.rtt:TypeCheck",
+      "issue": 72
+    },
+    {
+      "check": "doubleagent/browser-dom-environment:window.RTCTrackEvent.prototype:KeyOrderCheck",
+      "issue": 72
+    },
+    {
+      "check": "doubleagent/browser-dom-environment:window.console.memory.totalJSHeapSize:NumberLengthCheck",
+      "issue": 72
+    },
+    {
+      "check": "doubleagent/browser-dom-environment:window.Proxy:KeyOrderCheck",
+      "issue": 73
+    },
+    {
+      "check": "doubleagent/browser-dom-environment:window.SharedWorker.new():PrototypeCheck",
+      "issue": 73
+    },
+    {
+      "check": "doubleagent/browser-dom-environment:window.SharedWorker:ClassCheck",
+      "issue": 73
+    },
+    {
+      "check": "doubleagent/browser-dom-environment:window.WebAssembly.CompileError.stackTraceLimit:NumberLengthCheck",
+      "issue": 73
+    },
+    {
+      "check": "doubleagent/browser-dom-environment:window.WebAssembly.CompileError:KeyOrderCheck",
+      "issue": 73
+    },
+    {
+      "check": "doubleagent/browser-dom-environment:window.WebAssembly.LinkError.stackTraceLimit:NumberLengthCheck",
+      "issue": 73
+    },
+    {
+      "check": "doubleagent/browser-dom-environment:window.WebAssembly.RuntimeError.stackTraceLimit:NumberLengthCheck",
+      "issue": 73
+    },
+    {
+      "check": "doubleagent/browser-dom-environment:window.WebAssembly.SuspendError.stackTraceLimit:NumberLengthCheck",
+      "issue": 73
+    },
+    {
+      "check": "doubleagent/browser-dom-environment:window.webkitRTCPeerConnection.stopDiagnosticLogging:FunctionCheck",
+      "issue": 73
+    },
+    {
+      "check": "doubleagent/browser-dom-environment:window.LanguageDetector.availability:FunctionCheck",
+      "issue": 39
+    },
+    {
+      "check": "doubleagent/browser-dom-environment:window.LanguageDetector.create:FunctionCheck",
+      "issue": 39
+    },
+    {
+      "check": "doubleagent/browser-dom-environment:window.LanguageModel.availability:FunctionCheck",
+      "issue": 39,
+      "profiles": ["mac-os-15"]
+    },
+    {
+      "check": "doubleagent/browser-dom-environment:window.LanguageModel.create:FunctionCheck",
+      "issue": 39,
+      "profiles": ["mac-os-15"]
+    },
+    {
+      "check": "doubleagent/browser-dom-environment:window.Summarizer.availability:FunctionCheck",
+      "issue": 39,
+      "profiles": ["mac-os-15"]
+    },
+    {
+      "check": "doubleagent/http2-session:frame.flags.END_HEADERS:BooleanCheck",
+      "issue": 47
+    },
+    {
+      "check": "doubleagent/http2-session:frame.flags.PADDED:BooleanCheck",
+      "issue": 47
+    },
+    {
+      "check": "doubleagent/http2-session:frame.flags.PRIORITY:BooleanCheck",
+      "issue": 47
+    },
+    {
+      "check": "doubleagent/http2-session:frame.flags.RESERVED5:BooleanCheck",
+      "issue": 47
+    },
+    {
+      "check": "doubleagent/http-assets:http2:GET:headers:cross-site:Image:direct:nocookie:order",
+      "issue": 70,
+      "mayPass": true,
+      "why": "Hero picks at random among the recorded header orders that match a request (modifyHeaders.ts), so a run can match Chrome by chance"
+    },
+    {
+      "check": "doubleagent/http-assets:https:GET:headers:cross-site:Image:direct:nocookie:order",
+      "issue": 70,
+      "mayPass": true,
+      "why": "Hero picks at random among the recorded header orders that match a request (modifyHeaders.ts), so a run can match Chrome by chance"
+    },
+    {
+      "check": "doubleagent/http-basic-headers:http2:GET:headers:same-origin:Document:direct:nocookie:order",
+      "issue": 70,
+      "mayPass": true,
+      "why": "Hero picks at random among the recorded header orders that match a request (modifyHeaders.ts), so a run can match Chrome by chance"
+    },
+    {
+      "check": "doubleagent/http-basic-headers:http2:GET:headers:same-origin:Document:redirect:nocookie:order",
+      "issue": 70,
+      "mayPass": true,
+      "why": "Hero picks at random among the recorded header orders that match a request (modifyHeaders.ts), so a run can match Chrome by chance"
+    },
+    {
+      "check": "doubleagent/http-basic-headers:https:GET:headers:same-origin:Document:direct:nocookie:order",
+      "issue": 70,
+      "mayPass": true,
+      "why": "Hero picks at random among the recorded header orders that match a request (modifyHeaders.ts), so a run can match Chrome by chance"
+    },
+    {
+      "check": "doubleagent/http-basic-headers:https:GET:headers:same-origin:Document:redirect:nocookie:order",
+      "issue": 70,
+      "mayPass": true,
+      "why": "Hero picks at random among the recorded header orders that match a request (modifyHeaders.ts), so a run can match Chrome by chance"
+    },
+    {
+      "check": "doubleagent/browser-dom-environment:window.viewport.segments.0.right:NumberLengthCheck",
+      "why": "The reference machines ran Chrome in windows under 1000 px wide (988 and 980 px), and so does the control under Xvfb; Hero's emulated windows are wider, like most real desktops"
+    },
+    {
+      "check": "doubleagent/browser-dom-environment:window.viewport.segments.0.width:NumberLengthCheck",
+      "why": "The reference machines ran Chrome in windows under 1000 px wide (988 and 980 px), and so does the control under Xvfb; Hero's emulated windows are wider, like most real desktops"
+    },
+    {
+      "check": "doubleagent/browser-dom-environment:window.ClipboardChangeEvent.new().timeStamp:DecimalLengthCheck",
+      "mayPass": true,
+      "why": "A new event's timeStamp is the time coarsened to 0.1 ms, so its decimal digits change from run to run (4905.5, 4735.200000000186) for the control too"
+    }
+  ]
+}

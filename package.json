@@ -63,6 +63,7 @@
   "workspaces": {
     "packages": [
       "agent/*",
+      "stealth-score",
       "browser-emulator-builder",
       "browser-profiler/*",
       "client",
