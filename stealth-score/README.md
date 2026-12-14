@@ -14,7 +14,9 @@ runner's own limits (no GPU, a Linux host behind a Windows or Mac profile) aren'
 
 Hero runs once per emulated operating system (Windows 11, macOS 15). The four detectors are in
 `test/detectors.test.ts`, DoubleAgent in `test/doubleAgent.test.ts`. Hero's own probes for driver traces are in
-`end-to-end/test/stealthLeaks.test.ts` and run in the Test Matrix.
+`end-to-end/test/stealthLeaks.test.ts` and `end-to-end/test/stealthBuiltins.test.ts`. Every suite is opt-in
+(`HERO_STEALTH_SCORE=1`) and the Stealth Score workflow runs only when started by hand (Actions > Stealth Score >
+Run workflow), so none of it runs on pull requests or on a schedule.
 
 ## Precautions
 
@@ -89,8 +91,7 @@ capture packets, and its check can't fail.
 
 ## Before a new Chrome becomes the default (Chrome gate)
 
-Run the Stealth Score workflow by hand with `browser_id` set to the new Chrome (for example `chrome-160-0`), or call
-it from another workflow (`workflow_call` with the same input). The job installs `@stag-org/<browser_id>`, runs both
+Run the Stealth Score workflow by hand with `browser_id` set to the new Chrome (for example `chrome-160-0`). The job installs `@stag-org/<browser_id>`, runs both
 suites on the current default and then on the new Chrome, each with its own control, and compares them with
 `lib/chromeGate.ts`. It fails when Hero does worse than the control on a check where it didn't with the current
 default, or when a run of the new Chrome is missing or had page errors. Checks the new Chrome fixes are counted.

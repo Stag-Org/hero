@@ -6,41 +6,18 @@ name: Stealth Score
 #   first. Only the steps before it (checkout, install, the profile data) use the network.
 # - The job summary shows counts and the ids of new failures. Full reports stay on the runner (no upload).
 # - Never a required check.
-# - Chrome gate: with a browser id (by hand, or called by another workflow before the default Chrome moves), the
+# - Runs only when started by hand (Actions > Stealth Score > Run workflow).
+# - Chrome gate: with a browser id (before the default Chrome moves), the
 #   suites run on the current default and on that Chrome, and the job fails if that Chrome adds failures.
 on:
-  pull_request:
-    paths:
-      - 'agent/**'
-      - 'browser-emulator-builder/data'
-      - 'stealth-score/**'
-      - 'client/**'
-      - 'core/**'
-      - 'double-agent/**'
-      - 'plugins/**'
-      - 'package.json'
-      - 'yarn.lock'
-      - '.github/workflows/stealth-score.yml'
-  schedule:
-    # nightly, 03:23 Pacific
-    - cron: '23 11 * * *'
+  # By hand only, for now: no pull request, schedule or workflow_call triggers.
   workflow_dispatch:
     inputs:
       browser_id:
         description: 'Chrome gate: a Chrome to compare with the current default, eg chrome-160-0 (empty: the default only)'
         required: false
         default: ''
-  workflow_call:
-    inputs:
-      browser_id:
-        description: 'The Chrome to compare with the current default, eg chrome-160-0'
-        required: true
-        type: string
-    secrets:
-      PAT:
-        required: true
 
-# a literal prefix: as a called workflow, github.workflow is the caller's name and would share its group
 concurrency:
   group: stealth-score-${{ github.ref }}-${{ inputs.browser_id }}
   cancel-in-progress: true
@@ -151,6 +128,16 @@ jobs:
             exit 1
           fi
           echo "No route out, as intended."
+
+      # Hero's own probes for driver traces and replaced built-ins (end-to-end/test/stealth*.test.ts), on the
+      # current default Chrome. They serve their pages on localhost.
+      - name: Run the leak probes
+        working-directory: ./build
+        run: |
+          ULX_DEFAULT_BROWSER_ID="$DEFAULT_BROWSER_ID" HERO_STEALTH_SCORE=1 NODE_ENV=test ULX_DATA_DIR=.data \
+            NODE_OPTIONS=--max-old-space-size=4096 \
+            yarn jest end-to-end/test/stealthLeaks.test.js end-to-end/test/stealthBuiltins.test.js \
+            --runInBand --forceExit --testTimeout=120000
 
       # One run per Chrome. On the plain run, a new failure fails the step. In the gate, each Chrome gets its own
       # reports folder and the comparison step decides.
