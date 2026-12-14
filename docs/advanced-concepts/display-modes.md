@@ -85,10 +85,10 @@ same per session and in CPU.
 
 ## Docker
 
-[`docker/Dockerfile`](https://github.com/Stag-Org/hero/blob/main/docker/Dockerfile) builds an Ubuntu
-image with Xvfb, fonts, Chrome's libraries and Node.js, sets `ULX_DISPLAY_MODE=virtual`, and runs
-[`docker/example.js`](https://github.com/Stag-Org/hero/blob/main/docker/example.js) as a normal
-user. See [`docker/README.md`](https://github.com/Stag-Org/hero/blob/main/docker/README.md).
+[`docker/Dockerfile`](../../docker/Dockerfile) builds an Ubuntu image with Xvfb, fonts, Chrome's
+libraries and Node.js, sets `ULX_DISPLAY_MODE=virtual`, and runs
+[`docker/example.js`](../../docker/example.js) as a normal user. See
+[`docker/README.md`](../../docker/README.md).
 
 Docker's default seccomp profile blocks the namespaces Chrome's sandbox needs, so the image sets
 `ULX_NO_CHROME_SANDBOX=true` and the container is the boundary. To keep Chrome's sandbox, run the
