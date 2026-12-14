@@ -10,7 +10,6 @@ import {
   IPageEvents,
   TNewDocumentCallbackFn,
 } from '@stag-org/unblocked-specification/agent/browser/IPage';
-import Resolvable from '@stag-org/commons/lib/Resolvable';
 import DevtoolsSession from './DevtoolsSession';
 import Frame from './Frame';
 import NetworkManager from './NetworkManager';
@@ -332,42 +331,6 @@ export default class FramesManager extends TypedEventEmitter<IFrameManagerEvents
       frame.initiateNavigation(url, loaderId);
     }
     await frame.waitForNavigationLoader(loaderId);
-  }
-
-  public async getDefaultContextIdForFrameId(opts: {
-    frameId: string;
-    devtoolsSession?: DevtoolsSession;
-    refresh?: boolean;
-  }): Promise<number | undefined> {
-    const devtoolsSession = opts.devtoolsSession ?? this.devtoolsSession;
-    const contextId = new Resolvable<number>(10e3);
-
-    const subcriber = this.events.on(devtoolsSession, 'Runtime.executionContextCreated', event => {
-      const { context } = event;
-      const frameId = context.auxData.frameId as string;
-      const type = context.auxData.type as string;
-
-      if (
-        opts.frameId === frameId &&
-        context.name === '' &&
-        context.auxData.isDefault === true &&
-        type === 'default'
-      ) {
-        contextId.resolve(context.id);
-      }
-    });
-
-    // Enabling and disabling will trigger ExecutionContextCreatedEvent for all contexts
-    await Promise.all([
-      devtoolsSession.send('Runtime.enable'),
-      devtoolsSession.send('Runtime.disable'),
-    ]);
-
-    try {
-      return await contextId.promise;
-    } finally {
-      this.events.off(subcriber);
-    }
   }
 
   /////// FRAMES ///////////////////////////////////////////////////////////////

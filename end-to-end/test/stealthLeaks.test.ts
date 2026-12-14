@@ -166,13 +166,10 @@ describeOnLinux('Stealth Score: automation leaks a page can observe', () => {
       expect(snapshots.afterMainFrameEvaluation.stackFormats).toBe(0);
     });
 
-    test.failing(
-      '#38: an evaluation in a child frame does not make Chrome format a logged error',
-      () => {
-        expect(snapshots.afterChildFrameEvaluation.childReported).toBe(true);
-        expect(snapshots.afterChildFrameEvaluation.childStackFormats).toBe(0);
-      },
-    );
+    test('an evaluation in a child frame does not make Chrome format a logged error', () => {
+      expect(snapshots.afterChildFrameEvaluation.childReported).toBe(true);
+      expect(snapshots.afterChildFrameEvaluation.childStackFormats).toBe(0);
+    });
 
     test('an evaluation in a popup does not make Chrome format a logged error', () => {
       expect(snapshots.afterPopupEvaluation.popupReported).toBe(true);
@@ -270,7 +267,7 @@ describeOnLinux('Stealth Score: automation leaks a page can observe', () => {
     const workerCommands = (method: string): number =>
       devtoolsCommands.filter(x => x.method === method && x.workerNumber).length;
 
-    test.failing('#38: Runtime.enable is never sent to a page', () => {
+    test('Runtime.enable is never sent to a page', () => {
       expect(pageCommands('Runtime.enable')).toBe(0);
     });
 

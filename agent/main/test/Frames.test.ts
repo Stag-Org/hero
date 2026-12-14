@@ -3,9 +3,10 @@ import { Helpers, TestLogger } from '@ulixee/unblocked-agent-testing/index';
 import { inspect } from 'util';
 import { Browser, BrowserContext, Page } from '../index';
 import Agent from '../lib/Agent';
-import { attachFrame, setContent, waitForExists } from './_pageTestUtils';
+import { attachFrame, navigateFrame, setContent, waitForExists } from './_pageTestUtils';
 import { TestServer } from './server';
 import Frame from '../lib/Frame';
+import DevtoolsSession from '../lib/DevtoolsSession';
 
 describe('Frames', () => {
   let server: TestServer;
@@ -142,6 +143,98 @@ describe('Frames', () => {
     iframe.contentDocument.close();
   })()`);
       expect(await page.frames[1].evaluate('window.top.location.href')).toBe(server.emptyPage);
+    });
+  });
+
+  // #38: Hero finds a frame's main-world context from a handle, never by switching the Runtime domain on
+  describe('main-world context lookup', () => {
+    let sentMethods: string[];
+    let sendSpy: jest.SpyInstance;
+    beforeEach(() => {
+      sentMethods = [];
+      const send = DevtoolsSession.prototype.send;
+      sendSpy = jest.spyOn(DevtoolsSession.prototype, 'send').mockImplementation(function (
+        this: DevtoolsSession,
+        method: any,
+        ...args: any[]
+      ) {
+        sentMethods.push(method);
+        return (send as any).call(this, method, ...args);
+      });
+    });
+    afterEach(() => sendSpy.mockRestore());
+
+    async function expectMainWorld(frame: Frame, expectedText: string): Promise<void> {
+      // a value the page set is only visible in its main world
+      await frame.evaluate(`(window.pageValue = ${JSON.stringify(expectedText)})`, {
+        isolateFromWebPageEnvironment: true,
+      });
+      expect(await frame.evaluate('document.body.textContent.trim()')).toBe(expectedText);
+      expect(await frame.evaluate('typeof window.pageValue')).toBe('undefined');
+      await frame.evaluate('window.mainWorldValue = 1');
+      expect(
+        await frame.evaluate('typeof window.mainWorldValue', {
+          isolateFromWebPageEnvironment: true,
+        }),
+      ).toBe('undefined');
+    }
+
+    it('evaluates in a same-process child frame', async () => {
+      await page.goto(`${server.baseUrl}/frames/one-frame.html`);
+      await page.waitForLoad('AllContentLoaded');
+      expect(page.frames.length).toBe(2);
+      await expectMainWorld(page.frames[1], `Hi, I'm frame`);
+      expect(sentMethods).not.toContain('Runtime.enable');
+    });
+
+    it('evaluates in a srcdoc child frame', async () => {
+      await page.goto(server.emptyPage);
+      await page.waitForLoad('AllContentLoaded');
+      const framePromise = page.waitOn('frame-created');
+      await page.evaluate(`(async () => {
+        const frame = document.createElement('iframe');
+        frame.srcdoc = '<body>from srcdoc</body>';
+        document.body.appendChild(frame);
+        await new Promise(x => (frame.onload = x));
+      })()`);
+      const { frame: created } = await framePromise;
+      const frame = page.frames.find(x => x.id === created.id);
+      await expectMainWorld(frame, 'from srcdoc');
+      expect(sentMethods).not.toContain('Runtime.enable');
+    });
+
+    it('finds the new context after a child frame navigates', async () => {
+      await page.goto(server.emptyPage);
+      await page.waitForLoad('AllContentLoaded');
+      server.setRoute('/child-a.html', (req, res) => res.end('<body>child a</body>'));
+      server.setRoute('/child-b.html', (req, res) => res.end('<body>child b</body>'));
+      const frame = await attachFrame(page, 'frame1', `${server.baseUrl}/child-a.html`);
+      expect(await frame.evaluate('document.body.textContent')).toBe('child a');
+      await navigateFrame(page, 'frame1', `${server.baseUrl}/child-b.html`);
+      await frame.waitForLoad({ loadStatus: 'DomContentLoaded' });
+      expect(await frame.evaluate('document.body.textContent')).toBe('child b');
+      expect(sentMethods).not.toContain('Runtime.enable');
+    });
+
+    it('evaluates in a popup the page opens', async () => {
+      server.setRoute('/popup-opener.html', (req, res) => {
+        res.end(`<a href="${server.baseUrl}/popup.html" target="_blank">open</a>`);
+      });
+      server.setRoute('/popup.html', (req, res) => res.end('<body>popup</body>'));
+      await page.goto(`${server.baseUrl}/popup-opener.html`);
+      await page.waitForLoad('AllContentLoaded');
+      const popupPromise = new Promise<Page>(resolve => {
+        page.popupInitializeFn = async popupPage => resolve(popupPage);
+      });
+      await page.click('a');
+      const popup = await popupPromise;
+      try {
+        await popup.mainFrame.waitForLoad({ loadStatus: 'DomContentLoaded' });
+        await expectMainWorld(popup.mainFrame, 'popup');
+        expect(sentMethods).not.toContain('Runtime.enable');
+      } finally {
+        await popup.close();
+      }
     });
   });
 
