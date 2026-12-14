@@ -27,6 +27,8 @@ export class Worker extends TypedEventEmitter<IWorkerEvents> implements IWorker 
   private readonly initializationSent = createPromise<void>();
   private readonly networkManager: NetworkManager;
   private readonly targetInfo: TargetInfo;
+  // false when Chrome attached to the worker after it had started, so its script may have run before emulation
+  private readonly waitingForDebugger: boolean;
 
   private readonly events = new EventSubscriber();
 
@@ -48,9 +50,11 @@ export class Worker extends TypedEventEmitter<IWorkerEvents> implements IWorker 
     devtoolsSession: DevtoolsSession,
     logger: IBoundLog,
     targetInfo: TargetInfo,
+    waitingForDebugger = true,
   ) {
     super();
     this.targetInfo = targetInfo;
+    this.waitingForDebugger = waitingForDebugger;
     this.devtoolsSession = devtoolsSession;
     this.browserContext = browserContext;
     this.logger = logger.createChild(module, {
@@ -93,8 +97,8 @@ export class Worker extends TypedEventEmitter<IWorkerEvents> implements IWorker 
     if (!isInitializationScript) await this.isReady;
     const result = await this.devtoolsSession.send('Runtime.evaluate', {
       expression,
-      // To be able to use awaitPromise the eventloop must be running, which is not the
-      // case during our initialization script since we pause debugger there.
+      // To be able to use awaitPromise the event loop must be running, which is not the
+      // case during our initialization script: the worker is still waiting for the debugger.
       awaitPromise: !isInitializationScript,
       // contextId,
       returnByValue: true,
@@ -130,48 +134,38 @@ export class Worker extends TypedEventEmitter<IWorkerEvents> implements IWorker 
       return;
     }
 
+    // The worker was created paused (waitForDebuggerOnStart), so it runs no script until
+    // Runtime.runIfWaitingForDebugger. Chrome handles a session's commands in order, so the
+    // emulator's Runtime.evaluate runs before the worker's first line, without the Debugger domain
+    // (no breakpoint a page could time, and nothing to race).
+    if (!this.waitingForDebugger && !this.url.startsWith('blob:')) {
+      this.logger.warn('Worker.emulationMayBeLate', {
+        url: this.url,
+        reason: 'The worker was already running when Hero attached to it.',
+      });
+    }
+
     try {
       const emulationPromises = [hooks.onNewWorker(this)];
 
-      // Not needed in blob worker since we already have a plugin that handles this.
-      // This is needed because cdp is often times too slow to pause debugger, it could
-      // be completely to late or pause debugger mid execution somewhere, all resulting
-      // in very bad results and/or crashes.
-      const isBlobWorker = this.targetInfo.url.startsWith('blob:');
-      if (!isBlobWorker) {
-        emulationPromises.push(
-          this.devtoolsSession.send('Debugger.enable'),
-          this.devtoolsSession.send('Debugger.setBreakpointByUrl', {
-            lineNumber: 0,
-            url: this.targetInfo.url,
-          }),
-        );
-      }
-
       // Service worker will lock up without this! This happens because of deadlock in chromium
       // where debugger is waiting for worker to be created but this only happens after runIfWaitingForDebugger.
-      // Good news is: if we queue up everything this doesn't affect us, it's just weird...
+      // The commands queued before it still run first.
       // https://issues.chromium.org/issues/40830027, https://issues.chromium.org/issues/40811832
       if (this.type === 'service_worker') {
         emulationPromises.push(this.devtoolsSession.send('Runtime.runIfWaitingForDebugger'));
       }
 
       await Promise.all(emulationPromises);
-      await this.resumeAfterEmulation();
+      await this.devtoolsSession.send('Runtime.runIfWaitingForDebugger');
     } catch (error) {
       if (error instanceof CanceledPromiseError) return;
-      await this.resumeAfterEmulation().catch(() => null);
+      await this.devtoolsSession.send('Runtime.runIfWaitingForDebugger').catch(() => null);
       this.logger.warn('Emulator.onNewWorkerError', {
+        url: this.url,
         error,
       });
       throw error;
     }
-  }
-
-  private resumeAfterEmulation(): Promise<any> {
-    return Promise.all([
-      this.devtoolsSession.send('Debugger.disable'),
-      this.devtoolsSession.send('Runtime.runIfWaitingForDebugger'),
-    ]);
   }
 }

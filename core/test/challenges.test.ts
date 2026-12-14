@@ -146,7 +146,9 @@ describe('widget', () => {
       res.end(`<html><body><h1>Sign in</h1>
         <form><input type="hidden" name="cf-turnstile-response" value="">
         <iframe src="${widgetUrl}" style="width:320px;height:80px;border:0"></iframe></form>
-        <script>window.addEventListener('message', e => {
+        <script>window.pageMoves = 0;
+        document.addEventListener('mousemove', () => (window.pageMoves += 1));
+        window.addEventListener('message', e => {
           document.querySelector('[name="cf-turnstile-response"]').value = e.data;
         });</script></body></html>`);
     });
@@ -169,8 +171,11 @@ describe('widget', () => {
     await new Promise(resolve => setTimeout(resolve, 200));
     expect(state.clicks).toBe(1);
     expect(state.trustedClicks).toBe(1);
-    // the human emulator moves the mouse there first
-    expect(state.mouseMoves).toBeGreaterThan(1);
+    // the human emulator moves the mouse there first, along a path that can enter the widget's frame only
+    // at its last point (the mouse starts at the page's top left corner, next to the frame)
+    expect(state.mouseMoves).toBeGreaterThanOrEqual(1);
+    const pageMoves = await tab.getJsValue<number>('window.pageMoves', { world: 'main' });
+    expect(pageMoves + state.mouseMoves).toBeGreaterThan(1);
   });
 
   test('a widget that does not clear after the click reports failed and is not clicked again', async () => {

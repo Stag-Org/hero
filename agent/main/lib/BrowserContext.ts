@@ -261,11 +261,12 @@ export default class BrowserContext
   async onSharedWorkerAttached(
     devtoolsSession: DevtoolsSession,
     targetInfo: TargetInfo,
+    waitingForDebugger?: boolean,
   ): Promise<void> {
     const page: Page =
       [...this.pagesById.values()].find(x => !x.isClosed) ?? this.pagesById.values().next().value;
 
-    await page.onWorkerAttached(devtoolsSession, targetInfo);
+    await page.onWorkerAttached(devtoolsSession, targetInfo, waitingForDebugger);
   }
 
   beforeWorkerAttached(

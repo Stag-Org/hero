@@ -510,7 +510,9 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
     if (targetInfo.type === 'shared_worker') {
       const devtoolsSession = this.connection.getSession(sessionId);
       const context = this.getBrowserContext(targetInfo.browserContextId);
-      context?.onSharedWorkerAttached(devtoolsSession, targetInfo).catch(() => null);
+      context
+        ?.onSharedWorkerAttached(devtoolsSession, targetInfo, event.waitingForDebugger)
+        .catch(() => null);
     }
 
     if (targetInfo.type === 'service_worker') {
@@ -522,7 +524,9 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
       const isExtensionWorker = targetInfo.url.startsWith('chrome-extension://');
       if (!isExtensionWorker) {
         const context = this.getBrowserContext(targetInfo.browserContextId);
-        context?.onSharedWorkerAttached(devtoolsSession, targetInfo).catch(() => null);
+        context
+          ?.onSharedWorkerAttached(devtoolsSession, targetInfo, event.waitingForDebugger)
+          .catch(() => null);
       }
       if (event.waitingForDebugger || isExtensionWorker) {
         devtoolsSession
