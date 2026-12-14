@@ -33,6 +33,7 @@ import setScreensize from './lib/helpers/setScreensize';
 import setTimezone from './lib/helpers/setTimezone';
 import setLocale from './lib/helpers/setLocale';
 import setActiveAndFocused from './lib/helpers/setActiveAndFocused';
+import setScrollbars from './lib/helpers/setScrollbars';
 import selectUserAgentOption from './lib/helpers/selectUserAgentOption';
 import modifyHeaders from './lib/helpers/modifyHeaders';
 import configureSessionDns from './lib/helpers/configureSessionDns';
@@ -314,6 +315,7 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
       setLocale(emulationProfile, devtools),
       setScreensize(emulationProfile, page, devtools),
       setActiveAndFocused(emulationProfile, devtools),
+      setScrollbars(emulationProfile, devtools),
       setPageDomOverrides(this.domOverridesBuilder, this.data, page),
       setGeolocation(emulationProfile, page, { grantPermission: !this.#isGeolocationFromIp }),
     ]);
@@ -327,6 +329,7 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
       setUserAgent(emulationProfile, devtools, this.userAgentData),
       setTimezone(emulationProfile, devtools),
       setLocale(emulationProfile, devtools),
+      setScrollbars(emulationProfile, devtools),
       setPageDomOverrides(this.domOverridesBuilder, this.data, frame.page, frame.devtoolsSession),
       setGeolocation(emulationProfile, frame, { grantPermission: !this.#isGeolocationFromIp }),
     ]);

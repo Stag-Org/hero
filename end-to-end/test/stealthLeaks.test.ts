@@ -244,13 +244,18 @@ describeOnLinux('Stealth Score: automation leaks a page can observe', () => {
   });
 
   describe('Launch flags (#39)', () => {
-    test.failing('#39: an http script on an https page is blocked', () => {
+    test('an http script on an https page is blocked', () => {
       expect(mixedContentChecked).toBe(true);
       expect(snapshots.afterLoad.mixedContentScriptRan).toBe(false);
     });
 
     test('a lazy iframe far below the fold does not load', () => {
       expect(lazyFrameRequested).toBe(false);
+    });
+
+    test('scrollbars take space on a page with a Windows profile', () => {
+      // a page taller than the window (the lazy iframe sits far below the fold)
+      expect(snapshots.afterLoad.scrollbarWidth).toBeGreaterThan(0);
     });
 
     test('no media device has a fake device label', () => {

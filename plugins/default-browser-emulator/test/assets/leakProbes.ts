@@ -40,6 +40,8 @@ export interface ILeakProbeState {
   windowChromeKeys: string[];
   mixedContentScriptRan: boolean;
   mediaDeviceLabels: string[];
+  // innerWidth minus the root's clientWidth on a page taller than the window (0 when scrollbars take no space)
+  scrollbarWidth: number;
 }
 
 // shared by the top page, the child frame and the popup. `role` is 'top', 'child' or 'popup'.
@@ -70,6 +72,7 @@ function probeScript(role: string): string {
     windowChromeKeys: [],
     mixedContentScriptRan: false,
     mediaDeviceLabels: [],
+    scrollbarWidth: null,
   };
 
   // 1. Chrome formats a logged error (and so runs Error.prepareStackTrace) only to send it to a CDP client.
@@ -131,6 +134,7 @@ function probeScript(role: string): string {
     state.documentOwnProperties = Object.getOwnPropertyNames(document);
     state.windowChromeKeys = window.chrome ? Object.keys(window.chrome).sort() : [];
     state.mixedContentScriptRan = document.documentElement.dataset.mixedContentScript === 'ran';
+    state.scrollbarWidth = innerWidth - document.documentElement.clientWidth;
     const out = document.getElementById('out');
     if (out) out.textContent = stringify(state);
   };
