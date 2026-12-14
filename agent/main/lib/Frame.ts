@@ -30,6 +30,7 @@ import { URL } from 'url';
 import ProtocolError from '../errors/ProtocolError';
 import IWaitForOptions from '../interfaces/IWaitForOptions';
 import ConsoleMessage from './ConsoleMessage';
+import contextIdFromObjectId from './contextIdFromObjectId';
 import DevtoolsSession from './DevtoolsSession';
 import FrameNavigations from './FrameNavigations';
 import FrameNavigationsObserver from './FrameNavigationsObserver';
@@ -139,12 +140,10 @@ export default class Frame extends TypedEventEmitter<IFrameEvents> implements IF
 
   private _defaultContextId?: Promise<number>;
   private get defaultContextId(): Promise<number> {
-    this._defaultContextId ??= this.page.framesManager
-      .getDefaultContextIdForFrameId({ frameId: this.id, devtoolsSession: this.devtoolsSession })
-      .catch(error => {
-        this._defaultContextId = undefined;
-        throw error;
-      });
+    this._defaultContextId ??= this.lookupDefaultContextId().catch(error => {
+      this._defaultContextId = undefined;
+      throw error;
+    });
     return this._defaultContextId;
   }
 
@@ -770,6 +769,56 @@ export default class Frame extends TypedEventEmitter<IFrameEvents> implements IF
       return await this.isolatedContextId;
     }
     return await this.defaultContextId;
+  }
+
+  /**
+   * Finds the id of this frame's main-world execution context without switching the Runtime domain on (#38).
+   * Runtime.enable replays the page's buffered console messages, which runs page hooks such as
+   * Error.prepareStackTrace, so a page could notice the lookup. Instead, get a handle to an object in the main world
+   * and read the context id from the handle's id.
+   */
+  private async lookupDefaultContextId(): Promise<number> {
+    const devtoolsSession = this.devtoolsSession;
+    let objectId: string;
+    if (!this.parentFrame || this.parentFrame.devtoolsSession !== devtoolsSession) {
+      // The root frame of its devtools session (a main frame, or an out-of-process iframe): an evaluation without a
+      // context id runs in its main world. idOnly returns a handle without serializing (or describing) the object.
+      const evaluation = await devtoolsSession.send(
+        'Runtime.evaluate',
+        {
+          expression: 'globalThis',
+          serializationOptions: { serialization: 'idOnly' },
+        } as Protocol.Runtime.EvaluateRequest,
+        this,
+      );
+      if (evaluation.exceptionDetails) {
+        throw ConsoleMessage.exceptionToError(evaluation.exceptionDetails);
+      }
+      objectId = evaluation.result.objectId;
+    } else {
+      // A child frame in the same process: resolving its document node without a context id returns a handle in
+      // the document's main world.
+      const owner = await devtoolsSession.send('DOM.getFrameOwner', { frameId: this.id }, this);
+      const { node } = await devtoolsSession.send(
+        'DOM.describeNode',
+        { backendNodeId: owner.backendNodeId },
+        this,
+      );
+      const documentBackendNodeId = node.contentDocument?.backendNodeId;
+      if (!documentBackendNodeId) {
+        const notFound: any = new Error('The frame has no document yet');
+        notFound.code = ContextNotFoundCode;
+        throw notFound;
+      }
+      const resolved = await devtoolsSession.send(
+        'DOM.resolveNode',
+        { backendNodeId: documentBackendNodeId },
+        this,
+      );
+      objectId = resolved.object.objectId;
+    }
+    devtoolsSession.send('Runtime.releaseObject', { objectId }).catch(() => null);
+    return contextIdFromObjectId(objectId);
   }
 
   private resetContextIds(): void {

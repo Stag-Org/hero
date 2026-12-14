@@ -4,6 +4,7 @@ import IBrowser from '@stag-org/unblocked-specification/agent/browser/IBrowser';
 import { Browser, BrowserContext, Page } from '../index';
 import { attachFrame, detachFrame, navigateFrame, waitForVisible } from './_pageTestUtils';
 import { TestServer } from './server';
+import DevtoolsSession from '../lib/DevtoolsSession';
 
 describe('Frames Out of Process', () => {
   let server: TestServer;
@@ -153,6 +154,34 @@ describe('Frames Out of Process', () => {
       return window._test;
     })()`);
     expect(result).toBe('Test 123!');
+  });
+
+  it('finds an oop iframe main world without enabling Runtime (#38)', async () => {
+    const send = DevtoolsSession.prototype.send;
+    const sentMethods: string[] = [];
+    const sendSpy = jest
+      .spyOn(DevtoolsSession.prototype, 'send')
+      .mockImplementation(function (this: DevtoolsSession, method: any, ...args: any[]) {
+        sentMethods.push(method);
+        return (send as any).call(this, method, ...args);
+      });
+    try {
+      await page.goto(server.emptyPage);
+      const framePromise = page.waitOn('frame-created');
+      await attachFrame(page, 'frame1', `${server.crossProcessBaseUrl}/empty.html`);
+      const { frame } = await framePromise;
+      expect(frame.isOopif()).toBe(true);
+      await frame.evaluate('window.mainWorldValue = 1');
+      expect(await frame.evaluate('window.mainWorldValue')).toBe(1);
+      expect(
+        await frame.evaluate('typeof window.mainWorldValue', {
+          isolateFromWebPageEnvironment: true,
+        }),
+      ).toBe('undefined');
+      expect(sentMethods).not.toContain('Runtime.enable');
+    } finally {
+      sendSpy.mockRestore();
+    }
   });
 
   it('should provide access to elements', async () => {
