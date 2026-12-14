@@ -4,7 +4,7 @@ import Log from '@stag-org/commons/lib/Logger';
 import { IBoundLog } from '@stag-org/commons/interfaces/ILog';
 import { Browser } from '@stag-org/unblocked-agent';
 import { defaultHooks } from '@ulixee/unblocked-agent-testing/browserUtils';
-import { getOverrideScript, injectedSourceUrl } from '../lib/DomOverridesBuilder';
+import DomOverridesBuilder, { getOverrideScript } from '../lib/DomOverridesBuilder';
 // @ts-ignore
 // eslint-disable-next-line import/extensions
 import { replaceFunction, main } from '../injected-scripts/_utils';
@@ -42,7 +42,7 @@ test('should be able to override a function', async () => {
     holder,
   };
 
-  main({ callback: () => {}, sourceUrl: 'test', targetType: 'node' });
+  main({ callback: () => {}, sourceUrl: 'test', hiddenKey: 'test-key', targetType: 'node' });
 
   // @ts-ignore
   global.self = this;
@@ -75,12 +75,10 @@ test('should override a function and clean error stacks', async () => {
   if (debug) {
     page.on('console', console.log);
   }
-  await page.addNewDocumentScript(
-    getOverrideScript(InjectedScript.NAVIGATOR_DEVICE_MEMORY, {
-      memory: '4gb',
-    }).script,
-    false,
-  );
+  const overrides = getOverrideScript(InjectedScript.NAVIGATOR_DEVICE_MEMORY, {
+    memory: '4gb',
+  });
+  await page.addNewDocumentScript(overrides.script, false);
   await Promise.all([
     page.navigate(httpServer.baseUrl),
     page.mainFrame.waitOn('frame-lifecycle', ev => ev.name === 'DOMContentLoaded'),
@@ -98,7 +96,8 @@ test('should override a function and clean error stacks', async () => {
       return err.stack;
     }
   })();`);
-  expect(perms).not.toContain(injectedSourceUrl);
+  expect(perms).not.toContain(overrides.scriptName);
+  expect(perms).not.toMatch(/anonymous-\d/);
 });
 
 test('should be able to combine multiple single instance overrides', async () => {
@@ -120,4 +119,21 @@ test('should be able to combine multiple single instance overrides', async () =>
   expect(b.doSomeWork('')).toBe('b');
   expect(c.doSomeWork('')).toBe('base');
   expect(a.doSomeWork === b.doSomeWork && b.doSomeWork === c.doSomeWork).toBeTruthy();
+});
+
+test('gives each session its own script name and hidden key (#43)', () => {
+  const first = new DomOverridesBuilder();
+  const second = new DomOverridesBuilder();
+  expect(first.scriptName).not.toBe(second.scriptName);
+  expect(first.hiddenKey).not.toBe(second.hiddenKey);
+  expect(first.scriptName).toMatch(/^chunk-[0-9a-f]{8}\.js$/);
+  expect(first.hiddenKey.length).toBeGreaterThanOrEqual(20);
+
+  first.add(InjectedScript.NAVIGATOR_DEVICE_MEMORY, { memory: '4gb' });
+  const { script } = first.build('page');
+  expect(script).not.toMatch(/<anonymous-/);
+  expect(script).toContain(`//# sourceURL=${first.scriptName}`);
+  // the key is only handed to the scripts, never used as a name
+  expect(script.match(/\/\/# sourceURL=.*/g)).toEqual([`//# sourceURL=${first.scriptName}`]);
+  expect(first.scriptName).not.toContain(first.hiddenKey);
 });

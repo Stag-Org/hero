@@ -8,7 +8,7 @@ import Log from '@stag-org/commons/lib/Logger';
 import Resolvable from '@stag-org/commons/lib/Resolvable';
 import Timer from '@stag-org/commons/lib/Timer';
 import { createPromise } from '@stag-org/commons/lib/utils';
-import { injectedSourceUrl } from '@stag-org/default-browser-emulator/lib/DomOverridesBuilder';
+import { emulatorScriptNamePattern } from '@stag-org/default-browser-emulator/lib/DomOverridesBuilder';
 import ICommandMeta from '@stag-org/hero-interfaces/ICommandMeta';
 import IDetachedElement from '@stag-org/hero-interfaces/IDetachedElement';
 import IDetachedResource from '@stag-org/hero-interfaces/IDetachedResource';
@@ -1034,7 +1034,7 @@ export default class Tab
     const { frameId, type, message, location } = event;
 
     let level = 'info';
-    if (message.startsWith('ERROR:') && message.includes(injectedSourceUrl)) {
+    if (message.startsWith('ERROR:') && emulatorScriptNamePattern.test(message)) {
       level = 'error';
     }
     this.logger[level]('Window.console', { message });

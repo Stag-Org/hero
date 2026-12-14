@@ -6,7 +6,6 @@ import { LocationStatus } from '@stag-org/unblocked-specification/agent/browser/
 import * as fpscanner from 'fpscanner';
 import * as Fs from 'fs';
 import BrowserEmulator from '../index';
-import { injectedSourceUrl } from '../lib/DomOverridesBuilder';
 
 const fpCollectPath = require.resolve('fpcollect/src/fpCollect.js');
 const logger = TestLogger.forTest(module);
@@ -1093,7 +1092,8 @@ describe('Proxy detections', () => {
   const result = gl.getParameter.apply(gl, [37445]);
   return { path, result };
  })()`);
-    expect(result.path).not.toContain(injectedSourceUrl);
+    const emulator = agent.plugins.instances[0] as any;
+    expect(result.path).not.toContain(emulator.domOverridesBuilder.scriptName);
     expect(result.result).toBe(agent.emulationProfile.deviceProfile.webGlParameters[37445]);
   });
 

@@ -1,7 +1,10 @@
 import type ITypeSerializer from '@stag-org/commons/interfaces/ITypeSerializer';
 
 export type UtilsInput = {
+  // the emulator script's name in stack traces
   sourceUrl: string;
+  // makes Function.prototype.toString(hiddenKey) return the shared storage; random per session
+  hiddenKey: string;
   targetType: string;
   // TODO get this from agent interfaces
   callback: (name: string, data: string) => void;
@@ -13,9 +16,9 @@ export type ScriptInput<T extends Record<string, unknown> | never> = {
   args: T;
 } & UtilsInput;
 
-export function main({ sourceUrl }: UtilsInput) {
+export function main({ hiddenKey: givenHiddenKey }: UtilsInput) {
   // Can be empty in some tests
-  const hiddenKey = typeof sourceUrl === 'string' ? sourceUrl : 'testing';
+  const hiddenKey = typeof givenHiddenKey === 'string' && givenHiddenKey ? givenHiddenKey : {};
   // Storage shared between multiple runs within the same frame/page/worker...
   // Needed to sync in some cases where our scripts run multiple times.
   type SharedStorage = { ready: boolean };
@@ -30,7 +33,7 @@ export function main({ sourceUrl }: UtilsInput) {
 
   function getSharedStorage(): SharedStorage | undefined {
     try {
-      return (Function.prototype.toString as any)(sourceUrl) as SharedStorage;
+      return (Function.prototype.toString as any)(hiddenKey) as SharedStorage;
     } catch {
       return undefined;
     }
