@@ -137,7 +137,8 @@ export class Worker extends TypedEventEmitter<IWorkerEvents> implements IWorker 
     // The worker was created paused (waitForDebuggerOnStart), so it runs no script until
     // Runtime.runIfWaitingForDebugger. Chrome handles a session's commands in order, so the
     // emulator's Runtime.evaluate runs before the worker's first line, without the Debugger domain
-    // (no breakpoint a page could time, and nothing to race).
+    // (no breakpoint a page could time). Shared workers on Chrome before 158 are the exception (see
+    // needsLineZeroBreakpoint).
     if (!this.waitingForDebugger && !this.url.startsWith('blob:')) {
       this.logger.warn('Worker.emulationMayBeLate', {
         url: this.url,
@@ -147,6 +148,16 @@ export class Worker extends TypedEventEmitter<IWorkerEvents> implements IWorker 
 
     try {
       const emulationPromises = [hooks.onNewWorker(this)];
+      const holdWithBreakpoint = this.needsLineZeroBreakpoint();
+      if (holdWithBreakpoint) {
+        emulationPromises.push(
+          this.devtoolsSession.send('Debugger.enable'),
+          this.devtoolsSession.send('Debugger.setBreakpointByUrl', {
+            lineNumber: 0,
+            url: this.url,
+          }),
+        );
+      }
 
       // Service worker will lock up without this! This happens because of deadlock in chromium
       // where debugger is waiting for worker to be created but this only happens after runIfWaitingForDebugger.
@@ -157,15 +168,31 @@ export class Worker extends TypedEventEmitter<IWorkerEvents> implements IWorker 
       }
 
       await Promise.all(emulationPromises);
-      await this.devtoolsSession.send('Runtime.runIfWaitingForDebugger');
+      await this.resumeAfterEmulation(holdWithBreakpoint);
     } catch (error) {
       if (error instanceof CanceledPromiseError) return;
-      await this.devtoolsSession.send('Runtime.runIfWaitingForDebugger').catch(() => null);
+      await this.resumeAfterEmulation(this.needsLineZeroBreakpoint()).catch(() => null);
       this.logger.warn('Emulator.onNewWorkerError', {
         url: this.url,
         error,
       });
       throw error;
     }
+  }
+
+  // Before Chrome 158, a shared worker could start its script before the commands Hero queued while
+  // it waited for the debugger (seen on Chrome 130 and 135), so only a line-0 breakpoint holds it.
+  // Chrome 158 runs the queued commands first, so newer Chrome needs no Debugger domain.
+  private needsLineZeroBreakpoint(): boolean {
+    if (this.type !== 'shared_worker' || this.url.startsWith('blob:')) return false;
+    const majorVersion = this.browserContext.browser.majorVersion;
+    return majorVersion > 0 && majorVersion < 158;
+  }
+
+  private async resumeAfterEmulation(withBreakpoint: boolean): Promise<void> {
+    await Promise.all([
+      withBreakpoint ? this.devtoolsSession.send('Debugger.disable') : null,
+      this.devtoolsSession.send('Runtime.runIfWaitingForDebugger'),
+    ]);
   }
 }

@@ -44,7 +44,13 @@ interface ISnapshots {
 
 let snapshots: ISnapshots;
 let lazyFrameRequested = false;
-let devtoolsCommands: { method: string; isBrowserSession: boolean; workerNumber?: number }[] = [];
+let devtoolsCommands: {
+  method: string;
+  isBrowserSession: boolean;
+  workerNumber?: number;
+  params?: string;
+}[] = [];
+let browserMajorVersion: number;
 
 // http://localhost is a secure origin, and Chrome lets a secure page load scripts from private IP literals (Local
 // Network Access), so the mixed-content script comes from a made-up public host name that Hero's proxy resolves to
@@ -153,6 +159,7 @@ describeOnLinux('Stealth Score: automation leaks a page can observe', () => {
     };
 
     const session = Session.get(sessionId);
+    browserMajorVersion = session.browserContext.browser.majorVersion;
     session.db.flush();
     devtoolsCommands = session.db.devtoolsMessages
       .all()
@@ -161,6 +168,7 @@ describeOnLinux('Stealth Score: automation leaks a page can observe', () => {
         method: x.method,
         isBrowserSession: !!x.isBrowserSession,
         workerNumber: x.workerNumber,
+        params: x.params,
       }));
     await hero.close();
   }, 60e3);
@@ -303,8 +311,18 @@ describeOnLinux('Stealth Score: automation leaks a page can observe', () => {
       const debuggerCommands = devtoolsCommands.filter(
         x => x.workerNumber && x.method.startsWith('Debugger.'),
       );
-      expect(debuggerCommands).toEqual([]);
-      expect(workerCommands('Debugger.enable')).toBe(0);
+      if (browserMajorVersion >= 158) {
+        expect(debuggerCommands).toEqual([]);
+        return;
+      }
+      // older Chrome can start a shared worker's script early, so the agent holds shared workers (only) with a
+      // line-0 breakpoint there (Worker.needsLineZeroBreakpoint)
+      const sharedWorkerNumbers = new Set(
+        debuggerCommands
+          .filter(x => x.method === 'Debugger.setBreakpointByUrl' && x.params?.includes('?shared'))
+          .map(x => x.workerNumber),
+      );
+      expect(debuggerCommands.filter(x => !sharedWorkerNumbers.has(x.workerNumber))).toEqual([]);
     });
   });
 });
