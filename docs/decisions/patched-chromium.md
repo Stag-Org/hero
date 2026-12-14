@@ -65,7 +65,7 @@ Docker image is the place). Real GPU rendering needs a GPU instance and headed C
 - **fingerprint-chromium** (adryfish, on ungoogled-chromium): command-line flags for platform,
   brand, cores and GPU strings, plus a seed for noise. Patch files appear in tags about a month
   after each binary, deliberately, and the documentation names no licence
-  ([summary](https://deepwiki.com/adryfish/fingerprint-chromium)). A month's lag on a two-week
+  ([repository](https://github.com/adryfish/fingerprint-chromium)). A month's lag on a two-week
   release cycle means always running two releases behind, which is itself a signal.
 - **Camoufox** patches Firefox, not Chromium (MPL-2.0); its approach is a model, its patches don't
   apply.
