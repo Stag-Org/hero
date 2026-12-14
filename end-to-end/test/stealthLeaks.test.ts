@@ -7,7 +7,8 @@
  * Known gaps are marked test.failing and name the issue that fixes them (#36 tracks them all). Such a test passes
  * while its body fails. When a fix makes the body pass, the test fails until the marker is removed.
  *
- * Part of the Stealth Score tests (stealth-score/README.md); this one runs in the Test Matrix.
+ * Part of the Stealth Score tests (stealth-score/README.md). Opt-in: set HERO_STEALTH_SCORE=1. The "Stealth Score"
+ * workflow runs it, when started by hand.
  *
  * Linux only: one session, about 15 seconds.
  */
@@ -28,7 +29,9 @@ import {
   mixedContentScript,
 } from '@stag-org/default-browser-emulator/test/assets/leakProbes';
 
-const describeOnLinux = process.platform === 'linux' ? describe : describe.skip;
+// Opt-in (HERO_STEALTH_SCORE=1), like the rest of the Stealth Score: the workflow runs it when started by hand.
+const describeOnLinux =
+  process.env.HERO_STEALTH_SCORE === '1' && process.platform === 'linux' ? describe : describe.skip;
 
 // the emulator data for the profile the session claims
 const operatingSystemId = 'windows-11';

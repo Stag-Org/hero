@@ -282,8 +282,8 @@ flowchart LR
 - **Test Matrix** (`lint-and-test.yml`): lint, build and the Jest suites on Linux and Windows for
   every push and pull request; macOS on demand; older Chrome versions every Monday.
 - **Stealth Score** (`stealth-score.yml`): open bot detectors and DoubleAgent against Hero and a
-  plain Chrome, all on loopback. Runs on pull requests that touch measured code, nightly, and before
-  a new Chrome becomes the default. It is never a required check.
+  plain Chrome, all on loopback, plus Hero's leak probes. Runs only when started by hand (also before
+  a new Chrome becomes the default). It is never a required check.
 - **DA Check** (`double-agent-check.yml`): checks that the DoubleAgent server is up and answering;
   run on demand and after a server deploy.
 - **Check Docs Links** (`docs-links.yml`): checks the links in `README.md` and `docs/`.

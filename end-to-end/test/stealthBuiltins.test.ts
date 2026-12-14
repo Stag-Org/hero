@@ -4,13 +4,16 @@
  * #73). The page runs them after doing what makes Hero patch things (uncaught errors, unhandled rejections, reading
  * performance.memory), then the test reads the results through Hero's isolated world.
  *
- * Part of the Stealth Score tests (stealth-score/README.md); this one runs in the Test Matrix.
+ * Part of the Stealth Score tests (stealth-score/README.md). Opt-in: set HERO_STEALTH_SCORE=1. The "Stealth Score"
+ * workflow runs it, when started by hand.
  *
  * Linux only, like stealthLeaks.test.ts: one session per emulated operating system, a few seconds each.
  */
 import { Helpers, Hero } from '@ulixee/hero-testing';
 
-const describeOnLinux = process.platform === 'linux' ? describe : describe.skip;
+// Opt-in (HERO_STEALTH_SCORE=1), like the rest of the Stealth Score: the workflow runs it when started by hand.
+const describeOnLinux =
+  process.env.HERO_STEALTH_SCORE === '1' && process.platform === 'linux' ? describe : describe.skip;
 
 interface IBuiltinChecks {
   // functions, getters and setters of built-in objects whose source isn't Chrome's "[native code]"
