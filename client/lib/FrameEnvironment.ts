@@ -1,3 +1,4 @@
+import { IJsWorldOptions } from '@stag-org/hero-interfaces/IJsWorld';
 import StateMachine from '@ulixee/awaited-dom/base/StateMachine';
 import {
   ISuperElement,
@@ -200,9 +201,9 @@ export default class FrameEnvironment {
     return await this.getComputedVisibility(element as any).then(x => x.isVisible);
   }
 
-  public async getJsValue<T>(path: string): Promise<T> {
+  public async getJsValue<T>(path: string, options?: IJsWorldOptions): Promise<T> {
     const coreFrame = await this.#coreFramePromise;
-    return coreFrame.getJsValue<T>(path);
+    return coreFrame.getJsValue<T>(path, options);
   }
 
   public querySelector(selector: string): ISuperNode {

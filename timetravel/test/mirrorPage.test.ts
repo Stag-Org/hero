@@ -76,7 +76,7 @@ describe('MirrorPage tests', () => {
 
     const htmlAtSteps: { html: string; index: number }[] = [];
     async function compareTabsAfterEvaluate(evaluateScript: string) {
-      await tab.getJsValue(evaluateScript);
+      await tab.getJsValue(evaluateScript, { world: 'main' });
       await mirrorPage.load();
 
       const sourceHtmlNext = await tab.page.mainFrame.outerHTML();

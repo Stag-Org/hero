@@ -62,11 +62,11 @@ it('should be able to get window variables', async () => {
   await tab.goto(`${koaServer.baseUrl}/vars`);
   await tab.waitForLoad('DomContentLoaded');
 
-  const pageClicks = await tab.getJsValue('pageClicks');
+  const pageClicks = await tab.getJsValue('pageClicks', { world: 'main' });
   expect(pageClicks).toStrictEqual([1, 2, 3]);
 
-  await tab.getJsValue(`add('item4')`);
-  const pageClicks2 = await tab.getJsValue('pageClicks');
+  await tab.getJsValue(`add('item4')`, { world: 'main' });
+  const pageClicks2 = await tab.getJsValue('pageClicks', { world: 'main' });
 
   expect(pageClicks2).toStrictEqual([1, 2, 3, 'item4']);
   await session.close();

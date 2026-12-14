@@ -35,7 +35,7 @@ test('it should run function in browser and return response', async () => {
 
   await hero.goto(`${koaServer.baseUrl}/test1`);
   await hero.activeTab.waitForLoad(LocationStatus.DomContentLoaded);
-  const response = await hero.executeJs(() => {
+  const response = await hero.executeJs({ world: 'main' }, () => {
     // @ts-ignore
     return window.testRun();
   });
@@ -54,7 +54,8 @@ test('it can pass parameters and get results', async () => {
 </body>`;
   });
 
-  const hero = new Hero();
+  // the session default applies when a call doesn't name a world
+  const hero = new Hero({ defaultJsWorld: 'main' });
   Helpers.onClose(() => hero.close());
   hero.use(ExecuteJsPlugin);
 
@@ -101,22 +102,75 @@ test('it should run function in iframe', async () => {
   await iframe.waitForLoad(LocationStatus.DomContentLoaded);
 
   await expect(
-    iframe.executeJs(() => {
+    iframe.executeJs({ world: 'main' }, () => {
       // @ts-ignore
       return window.testFunc();
     }),
   ).resolves.toBe('iframe');
   await expect(
-    hero.activeTab.executeJs(() => {
+    hero.activeTab.executeJs({ world: 'main' }, () => {
       // @ts-ignore
       return window.testFunc();
     }),
   ).resolves.toBe('page');
   await expect(
-    hero.executeJs(() => {
+    hero.executeJs({ world: 'main' }, () => {
       // @ts-ignore
       return window.testFunc();
     }),
   ).resolves.toBe('page');
+  await hero.close();
+});
+
+test('it runs in the isolated world by default, out of sight of the page', async () => {
+  koaServer.get('/isolated', ctx => {
+    ctx.body = `<body>
+<div id="target">from the DOM</div>
+<script>
+    window.testRun = function() {
+      return 'ItWorks';
+    }
+    window.stringifyCalls = 0;
+    const stringify = JSON.stringify;
+    JSON.stringify = function (...args) {
+      window.stringifyCalls += 1;
+      return stringify.apply(this, args);
+    }
+</script>
+</body>`;
+  });
+
+  const hero = new Hero();
+  Helpers.onClose(() => hero.close());
+  hero.use(ExecuteJsPlugin);
+
+  await hero.goto(`${koaServer.baseUrl}/isolated`);
+  await hero.activeTab.waitForLoad(LocationStatus.DomContentLoaded);
+
+  // same DOM, own globals
+  await expect(
+    hero.executeJs(() => {
+      return JSON.stringify([document.querySelector('#target').textContent]);
+    }),
+  ).resolves.toBe('["from the DOM"]');
+  await expect(hero.getJsValue('window.stringifyCalls', { world: 'main' })).resolves.toBe(0);
+  await expect(
+    hero.executeJs(() => {
+      // @ts-ignore
+      return typeof window.testRun;
+    }),
+  ).resolves.toBe('undefined');
+
+  // the page's replaced JSON.stringify runs only when asked for the main world
+  await hero.executeJs({ world: 'main' }, () => JSON.stringify([1]));
+  await expect(hero.getJsValue('window.stringifyCalls', { world: 'main' })).resolves.toBe(1);
+
+  // a page global read from the isolated world says how to reach it
+  await expect(
+    hero.executeJs(() => {
+      // @ts-ignore
+      return testRun();
+    }),
+  ).rejects.toThrow('{ world: "main" }');
   await hero.close();
 });

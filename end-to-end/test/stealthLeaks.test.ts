@@ -36,6 +36,7 @@ const userAgent = '~ windows = 11';
 
 interface ISnapshots {
   afterLoad: ILeakProbeState;
+  afterDefaultEvaluation: ILeakProbeState;
   afterMainFrameEvaluation: ILeakProbeState;
   afterChildFrameEvaluation: ILeakProbeState;
   afterPopupEvaluation: ILeakProbeState;
@@ -58,7 +59,12 @@ function resolveInHeroDns(host: string, ip: string): void {
 
 async function readState(hero: Hero): Promise<ILeakProbeState> {
   // through the isolated world: a main-world evaluation would disturb the probes it reads
-  const text = await hero.document.querySelector('#out').textContent;
+  // the page saves its state every 100 ms, so it can be empty right after a fast load
+  let text = '';
+  for (let i = 0; i < 50 && !text; i += 1) {
+    text = await hero.document.querySelector('#out').textContent;
+    if (!text) await settle(100);
+  }
   return JSON.parse(text);
 }
 
@@ -112,8 +118,13 @@ describeOnLinux('Stealth Score: automation leaks a page can observe', () => {
     await settle();
     const afterLoad = await readState(hero);
 
+    // a default evaluation runs in the isolated world (#42), even one that calls a built-in the page replaced
+    await hero.getJsValue('JSON.stringify([document.title])');
+    await settle();
+    const afterDefaultEvaluation = await readState(hero);
+
     // a main-world evaluation, as a script that reads page variables makes
-    await hero.getJsValue('document.title');
+    await hero.getJsValue('document.title', { world: 'main' });
     await settle();
     const afterMainFrameEvaluation = await readState(hero);
 
@@ -121,7 +132,7 @@ describeOnLinux('Stealth Score: automation leaks a page can observe', () => {
     const childFrame = await hero.activeTab.getFrameEnvironment(
       hero.document.querySelector('#child'),
     );
-    await childFrame.getJsValue('location.href');
+    await childFrame.getJsValue('location.href', { world: 'main' });
     await settle();
     const afterChildFrameEvaluation = await readState(hero);
 
@@ -129,12 +140,13 @@ describeOnLinux('Stealth Score: automation leaks a page can observe', () => {
     await hero.click(hero.document.querySelector('#open-popup'));
     const popup = await hero.waitForNewTab();
     await popup.waitForLoad('DomContentLoaded');
-    await popup.getJsValue('location.href');
+    await popup.getJsValue('location.href', { world: 'main' });
     await settle();
     const afterPopupEvaluation = await readState(hero);
 
     snapshots = {
       afterLoad,
+      afterDefaultEvaluation,
       afterMainFrameEvaluation,
       afterChildFrameEvaluation,
       afterPopupEvaluation,
@@ -196,7 +208,12 @@ describeOnLinux('Stealth Score: automation leaks a page can observe', () => {
       expect(snapshots.afterLoad.foreignStringifyCalls).toBe(0);
     });
 
-    // #42 makes the isolated world the default for callers' scripts; a main-world evaluation must stay invisible
+    test('a default evaluation does not call the page’s JSON.stringify, even when its code calls it (#42)', () => {
+      expect(snapshots.afterDefaultEvaluation.foreignStringifyCalls).toBe(
+        snapshots.afterLoad.foreignStringifyCalls,
+      );
+    });
+
     test('a main-world evaluation does not call the page’s JSON.stringify', () => {
       expect(snapshots.afterMainFrameEvaluation.foreignStringifyCalls).toBe(
         snapshots.afterLoad.foreignStringifyCalls,

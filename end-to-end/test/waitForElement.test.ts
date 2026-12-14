@@ -83,11 +83,11 @@ describe('basic waitForElement tests', () => {
     const visibility = await tab.getComputedVisibility(tab.querySelector('a#child'));
     expect(visibility.isVisible).toBe(true);
 
-    await tab.getJsValue('setTimeout(() => hide(), 100)');
+    await tab.getJsValue('setTimeout(() => hide(), 100)', { world: 'main' });
 
     await expect(tab.querySelector('a#child').$waitForHidden()).resolves.toBeTruthy();
 
-    await tab.getJsValue('setTimeout(() => show(), 100)');
+    await tab.getJsValue('setTimeout(() => show(), 100)', { world: 'main' });
 
     await expect(tab.querySelector('a#child').$waitForVisible()).resolves.toBeTruthy();
   });

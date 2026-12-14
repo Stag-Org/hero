@@ -268,18 +268,19 @@ const style = await getComputedStyle(selector);
 const opacity = await style.getProperty('opacity');
 ```
 
-### tab.getJsValue *(path)* {#get-js-value}
+### tab.getJsValue *(path, options?)* {#get-js-value}
 
-Extract any publicly accessible javascript value from the current main [FrameEnvironment](../advanced-client/frame-environment.md) context.
+Evaluate a JavaScript expression in the current main [FrameEnvironment](../advanced-client/frame-environment.md) and return its value.
 
-NOTE: This type of operation could potentially be snooped on by the hosting website as it must run in the main Javascript environment
-in order to access variables.
+It runs in Hero's isolated world unless you pass `{ world: 'main' }`. Page-defined globals need the main world, which the website can observe. See [JavaScript Worlds](../advanced-client/frame-environment.md#js-worlds).
 
 Alias for [tab.mainFrameEnvironment.getJsValue](../advanced-client/frame-environment.md#get-js-value).
 
 #### **Arguments**:
 
 - path `string`
+- options `object` Optional
+  - world `'isolated' | 'main'`. Where to run. Defaults to the session's `defaultJsWorld`, else `'isolated'`.
 
 #### **Returns**: `Promise<SerializedValue>`
 

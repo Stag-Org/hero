@@ -1,3 +1,4 @@
+import { IJsWorldOptions } from '@stag-org/hero-interfaces/IJsWorld';
 import { BlockedResourceType } from '@stag-org/hero-interfaces/ITabOptions';
 import { bindFunctions } from '@stag-org/commons/lib/utils';
 import ISessionCreateOptions from '@stag-org/hero-interfaces/ISessionCreateOptions';
@@ -553,8 +554,8 @@ export default class Hero extends AwaitedEventTarget<IHeroEvents> {
     return this.activeTab.getComputedVisibility(node);
   }
 
-  public getJsValue<T>(path: string): Promise<T> {
-    return this.activeTab.getJsValue<T>(path);
+  public getJsValue<T>(path: string, options?: IJsWorldOptions): Promise<T> {
+    return this.activeTab.getJsValue<T>(path, options);
   }
 
   // @deprecated 2021-04-30: Replaced with getComputedVisibility

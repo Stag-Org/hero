@@ -21,6 +21,7 @@ import ISetCookieOptions from '@stag-org/hero-interfaces/ISetCookieOptions';
 import { IBoundLog } from '@stag-org/commons/interfaces/ILog';
 import IWaitForOptions from '@stag-org/hero-interfaces/IWaitForOptions';
 import IFrameMeta from '@stag-org/hero-interfaces/IFrameMeta';
+import { IJsWorldOptions, mainWorldHint } from '@stag-org/hero-interfaces/IJsWorld';
 import * as Os from 'os';
 import INavigation from '@stag-org/unblocked-specification/agent/browser/INavigation';
 import { TypedEventEmitter } from '@stag-org/commons/lib/eventUtils';
@@ -241,8 +242,26 @@ export default class FrameEnvironment
     await this.frame.interact(...interactionGroups);
   }
 
-  public async getJsValue<T>(expression: string): Promise<T> {
-    return await this.frame.evaluate<T>(expression, { isolateFromWebPageEnvironment: false });
+  public async getJsValue<T>(expression: string, options?: IJsWorldOptions): Promise<T> {
+    const world = options?.world ?? this.session.options.defaultJsWorld ?? 'isolated';
+    const isolateFromWebPageEnvironment = world !== 'main';
+    try {
+      const value = await this.frame.evaluate<T>(expression, { isolateFromWebPageEnvironment });
+      if (
+        isolateFromWebPageEnvironment &&
+        value === undefined &&
+        /^\s*(?:window|globalThis|self)\.[\w$]+\s*;?\s*$/.test(expression)
+      ) {
+        this.logger.warn('getJsValue returned undefined in the isolated world', {
+          expression,
+          hint: mainWorldHint,
+        });
+      }
+      return value;
+    } catch (error) {
+      if (isolateFromWebPageEnvironment) addMainWorldHint(error);
+      throw error;
+    }
   }
 
   public async execJsPath<T>(jsPath: IJsPath): Promise<IExecJsPathResult<T>> {
@@ -731,4 +750,11 @@ b) Use the UserProfile feature to set cookies for 1 or more domains before they'
 
 function isCustomElementAdded(change: PageRecorderResultSet[0][0]): boolean {
   return change[0] === DomActionType.added && !!change[1]?.tagName?.includes('-');
+}
+
+function addMainWorldHint(error: Error): void {
+  if (!(error instanceof Error)) return;
+  if (!/ReferenceError/.test(`${error.message}\n${error.stack}`)) return;
+  error.message = `${error.message} (${mainWorldHint})`;
+  if (error.stack) error.stack = `${error.stack}\n${mainWorldHint}`;
 }

@@ -1,11 +1,19 @@
 // This import statement is important for all this to work, otherwise we don't extend but replace the ulixee module definition.
 // https://github.com/microsoft/TypeScript/issues/10859
 import type {} from '@stag-org/hero/lib/extendables';
+import type { IJsWorldOptions } from '@stag-org/hero-interfaces/IJsWorld';
 import ClientPlugin from './lib/ClientPlugin';
 import CorePlugin from './lib/CorePlugin';
 
 interface IExecuteJsPlugin {
+  /** Runs fn in the isolated world (or the session's defaultJsWorld), which the page can't see. */
   executeJs<T extends any[]>(fn: string | ((...args: T) => any), ...args: T);
+  /** Runs fn in the given world. Use { world: 'main' } to reach page globals and functions. */
+  executeJs<T extends any[]>(
+    options: IJsWorldOptions,
+    fn: string | ((...args: T) => any),
+    ...args: T
+  );
 }
 
 declare module '@stag-org/hero/lib/extendables' {

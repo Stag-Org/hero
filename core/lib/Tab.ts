@@ -1,3 +1,4 @@
+import { IJsWorldOptions } from '@stag-org/hero-interfaces/IJsWorld';
 import { IBoundLog } from '@stag-org/commons/interfaces/ILog';
 import { CanceledPromiseError } from '@stag-org/commons/interfaces/IPendingWaitEvent';
 import ISourceCodeLocation from '@stag-org/commons/interfaces/ISourceCodeLocation';
@@ -498,8 +499,8 @@ export default class Tab
     return this.mainFrameEnvironment.isAllContentLoaded();
   }
 
-  public getJsValue<T>(path: string): Promise<{ value: T; type: string }> {
-    return this.mainFrameEnvironment.getJsValue(path);
+  public getJsValue<T>(path: string, options?: IJsWorldOptions): Promise<T> {
+    return this.mainFrameEnvironment.getJsValue<T>(path, options);
   }
 
   public execJsPath<T>(jsPath: IJsPath): Promise<IExecJsPathResult<T>> {
