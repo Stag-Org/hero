@@ -122,7 +122,8 @@ flowchart LR
   body.
 - **Go connect binary** (`agent/mitm-socket/`) opens the TLS connection to the website with the
   ClientHello of the Chrome being emulated, and verifies the website's certificate the way Chrome
-  does. Each release publishes prebuilt binaries.
+  does. On HTTP/2 connections it also writes Chrome's stream priority into each HEADERS frame, which
+  Node 24+ no longer sends. Each release publishes prebuilt binaries.
 - **Upstream proxy** is optional. With none, websites see the host's own IP address, which on AWS is
   a datacenter address. [docs/PROXY.md](./docs/PROXY.md) covers single proxies, provider gateways
   and the ProxyPool.

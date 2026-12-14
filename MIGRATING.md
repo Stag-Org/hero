@@ -117,9 +117,9 @@ supports Node 20 and later and has Node 26 builds. CI tests Node 26 only (Ulixee
 
 Before: Node 18, 20 or 22. After: Node 20 or newer, tested on 26.
 
-Node 24 and later no longer send HTTP/2 stream priority, so the priority Hero forwards from Chrome
-is dropped and Node prints `DEP0194`. This comes from Node, not from the fork, and is tracked in
-#47.
+Node 24 and later no longer send HTTP/2 stream priority. Since #47 (unreleased) Hero no longer asks
+Node for it, so Node prints no `DEP0194`, and the MITM socket writes Chrome's priority into each
+request's HEADERS frame itself.
 
 **Old behaviour:** Node 18 is not supported. Stay on Ulixee's Hero if you must run Node 18.
 
@@ -701,6 +701,10 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
   the user agent in pages itself, through the DevTools protocol, so a page finds no replaced getter
   for them. `plugins/default-browser-emulator/README.md` lists every remaining injected script and
   why it stays. _Unreleased, #46._
+- HTTP/2 requests carry Chrome's stream priority again (exclusive, weight from the request's
+  `priority` header, dependency on the newest open stream at least as urgent), and the connection
+  acknowledges the server's SETTINGS after its first request, as Chrome does. Node 24+ had dropped
+  the priority fields from every HEADERS frame. _Unreleased, #47._
 - A function Hero replaces twice prints its native source from `toString`. _Unreleased, #71._
 - Event, memory and network information patches are applied once on the prototype and behave like
   Chrome's (wrong receivers throw). _Unreleased, #72 (partly)._

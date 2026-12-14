@@ -16,6 +16,8 @@ type DomainSocketPiper struct {
 	wg       sync.WaitGroup
 	signals  *Signals
 	debug    bool
+	// set for HTTP/2 connections: adds Chrome's stream priority to the HEADERS frames Node writes
+	h2Priority *H2PriorityWriter
 }
 
 func (piper *DomainSocketPiper) Pipe(remote net.Conn) {
@@ -75,8 +77,21 @@ func (piper *DomainSocketPiper) copy(dst net.Conn, src net.Conn, clientHasData c
 			if isReadingFromRemote == false && len(clientHasData) == 0 {
 				clientHasData <- true
 			}
-			w, writeErr = dst.Write(data[0:n])
-			if w < 0 || n < w {
+			toWrite := data[0:n]
+			if piper.h2Priority != nil {
+				if isReadingFromRemote {
+					piper.h2Priority.ObserveServerFrames(toWrite)
+				} else {
+					toWrite = piper.h2Priority.Rewrite(toWrite)
+				}
+			}
+			toWriteLen := len(toWrite)
+			w = 0
+			writeErr = nil
+			if toWriteLen > 0 {
+				w, writeErr = dst.Write(toWrite)
+			}
+			if w < 0 || toWriteLen < w {
 				w = 0
 				if writeErr == nil {
 					writeErr = errors.New("invalid write result")
@@ -84,7 +99,7 @@ func (piper *DomainSocketPiper) copy(dst net.Conn, src net.Conn, clientHasData c
 			}
 			totalBytes += int64(w)
 
-			if writeErr == nil && n != w {
+			if writeErr == nil && toWriteLen != w {
 				writeErr = io.ErrShortWrite
 			}
 			if writeErr != nil {

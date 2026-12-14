@@ -4,6 +4,8 @@ import { IncomingHttpHeaders, IncomingHttpStatusHeader } from 'http2';
 import { URL } from 'url';
 import * as Fs from 'fs';
 import * as net from 'net';
+import * as tls from 'tls';
+import { Duplex } from 'stream';
 import MitmSocket from '@stag-org/unblocked-agent-mitm-socket';
 import IHttpHeaders from '@stag-org/unblocked-specification/agent/net/IHttpHeaders';
 import MitmSocketSession from '@stag-org/unblocked-agent-mitm-socket/lib/MitmSocketSession';
@@ -18,6 +20,7 @@ import { parseRawHeaders } from '../lib/Utils';
 import CacheHandler from '../handlers/CacheHandler';
 import env from '../env';
 import { MitmProxy } from '../index';
+import { createPromise } from '@stag-org/commons/lib/utils';
 
 const mocks = {
   httpRequestHandler: {
@@ -307,6 +310,118 @@ test('does not share a connection with another host if the certificate names are
   expect(canShare(false)).toEqual([true, false]);
   // not verifying certificates: as before
   expect(canShare(true)).toEqual([true, true]);
+});
+
+test("should send Chrome's HTTP/2 stream priority to the origin", async () => {
+  // An origin that logs the HEADERS frames it receives. Node's http2 module no longer reports
+  // priority fields (DEP0194), so the frames are read before they reach it.
+  const headersFrames: { path: string; streamId: number; flags: number; priority?: any }[] = [];
+  const openingFrames: string[] = [];
+  const origin = http2.createServer();
+  const tlsServer = tls.createServer({ ...Helpers.sslCerts(), ALPNProtocols: ['h2'] }, socket => {
+    const tap = new Duplex({
+      read: () => socket.resume(),
+      write: (chunk, encoding, callback) => socket.write(chunk, callback),
+      final: callback => socket.end(callback),
+      destroy: (error, callback) => {
+        socket.destroy();
+        callback(error);
+      },
+    });
+    const preface = 24;
+    let pending = Buffer.alloc(0);
+    let skip = preface;
+    socket.on('data', (chunk: Buffer) => {
+      pending = Buffer.concat([pending, chunk]);
+      if (skip && pending.length >= skip) {
+        pending = pending.subarray(skip);
+        skip = 0;
+      }
+      while (!skip && pending.length >= 9 && pending.length >= 9 + pending.readUIntBE(0, 3)) {
+        const length = pending.readUIntBE(0, 3);
+        const [type, flags] = [pending[3], pending[4]];
+        const streamId = pending.readUInt32BE(5) & 0x7fffffff;
+        const payload = pending.subarray(9, 9 + length);
+        pending = pending.subarray(9 + length);
+        openingFrames.push(`${type}:${flags & 1}`);
+        if (type !== 1) continue;
+        const frame: (typeof headersFrames)[0] = { path: null, streamId, flags };
+        if (flags & 0x20) {
+          const offset = flags & 0x8 ? 1 : 0;
+          const dependency = payload.readUInt32BE(offset);
+          frame.priority = {
+            exclusive: dependency >= 0x80000000,
+            dependency: dependency & 0x7fffffff,
+            weight: payload[offset + 4] + 1,
+          };
+        }
+        headersFrames.push(frame);
+      }
+      if (!tap.push(chunk)) socket.pause();
+    });
+    socket.on('end', () => tap.push(null));
+    socket.on('close', () => tap.destroy());
+    origin.emit('connection', tap);
+  });
+  await new Promise<void>(resolve => tlsServer.listen(0, resolve));
+  Helpers.onClose(() => new Promise<void>(resolve => tlsServer.close(() => resolve())));
+  Helpers.onClose(async () => origin.close());
+
+  const imageArrived = createPromise();
+  const documentArrived = createPromise();
+  origin.on('stream', (stream, headers) => {
+    headersFrames.find(x => x.streamId === stream.id).path = headers[':path'] as string;
+    if (headers[':path'] === '/document') {
+      documentArrived.resolve();
+      // keep the document open while the image is requested, as a page load does
+      void (async () => {
+        await imageArrived.promise;
+        stream.respond({ ':status': 200 });
+        stream.end('doc');
+      })();
+    } else {
+      imageArrived.resolve();
+      stream.respond({ ':status': 200 });
+      stream.end('img');
+    }
+  });
+
+  const { port } = tlsServer.address() as net.AddressInfo;
+  const client = await createH2Connection('h2-priority', `https://localhost:${port}`);
+  const request = (path: string, priority: string): Promise<Buffer> => {
+    const stream = client.request({
+      ':method': 'GET',
+      ':authority': `localhost:${port}`,
+      ':scheme': 'https',
+      ':path': path,
+      priority,
+    });
+    return Helpers.readableToBuffer(stream);
+  };
+  const documentBody = request('/document', 'u=0, i');
+  await documentArrived.promise;
+  const imageBody = request('/image', 'u=2, i');
+  expect((await Promise.all([documentBody, imageBody])).map(String)).toEqual(['doc', 'img']);
+
+  const [document, image] = headersFrames;
+  // Chrome 158: exclusive, weight from the urgency in the priority header, and a dependency on
+  // the newest open stream that is at least as urgent
+  expect({
+    path: document.path,
+    flags: document.flags & 0x20,
+    priority: document.priority,
+  }).toEqual({
+    path: '/document',
+    flags: 0x20,
+    priority: { exclusive: true, dependency: 0, weight: 256 },
+  });
+  expect({ path: image.path, flags: image.flags & 0x20, priority: image.priority }).toEqual({
+    path: '/image',
+    flags: 0x20,
+    priority: { exclusive: true, dependency: document.streamId, weight: 183 },
+  });
+  // Chrome acknowledges the server's SETTINGS after its first HEADERS frame (type 4, ACK flag)
+  expect(openingFrames.indexOf('4:1')).toBeGreaterThan(openingFrames.indexOf('1:1'));
 });
 
 async function createH2Connection(
