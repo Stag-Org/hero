@@ -1,0 +1,31 @@
+{
+  "name": "@ulixee/hero-stealth-score",
+  "version": "2.0.0-alpha.36",
+  "description": "Runs Hero and a plain Chrome through open bot detectors and DoubleAgent on loopback, and compares them",
+  "homepage": "https://ulixee.org",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Stag-Org/hero.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Stag-Org/hero/issues"
+  },
+  "license": "MIT",
+  "author": "Data Liberation Foundation",
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@double-agent/analyze": "2.0.0-alpha.36",
+    "@double-agent/collect": "2.0.0-alpha.36",
+    "@double-agent/collect-controller": "2.0.0-alpha.36",
+    "@double-agent/config": "2.0.0-alpha.36",
+    "@double-agent/runner": "2.0.0-alpha.36",
+    "@stag-org/commons": "2.0.0-alpha.36",
+    "@stag-org/default-browser-emulator": "2.0.0-alpha.36",
+    "@stag-org/hero": "2.0.0-alpha.36",
+    "@stag-org/hero-core": "2.0.0-alpha.36",
+    "@ulixee/hero-testing": "2.0.0-alpha.36"
+  },
+  "private": true
+}

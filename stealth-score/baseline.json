@@ -1,0 +1,87 @@
+{
+    "knownFailures": [
+        {
+            "check": "creepjs/trash:WebGLRenderingContext.getParameter",
+            "issue": 18
+        },
+        {
+            "check": "creepjs/trash:deviceMemory",
+            "issue": 23,
+            "mayPass": true,
+            "why": "Hero picks deviceMemory at random from 2, 4 and 8 GB; only 8 is above the 4 GB JavaScript heap limit CreepJS reads"
+        },
+        {
+            "check": "doubleagent/browser-dom-environment:window.console.memory.totalJSHeapSize:NumberLengthCheck",
+            "issue": 72,
+            "why": "Hero's pages report precise heap sizes (7 digits) where the control's are rounded to 10,000,000; not traced yet"
+        },
+        {
+            "check": "doubleagent/browser-dom-environment:window.LanguageDetector.availability:FunctionCheck",
+            "issue": 39
+        },
+        {
+            "check": "doubleagent/browser-dom-environment:window.LanguageDetector.create:FunctionCheck",
+            "issue": 39
+        },
+        {
+            "check": "doubleagent/browser-dom-environment:window.LanguageModel.availability:FunctionCheck",
+            "issue": 39,
+            "profiles": ["mac-os-15"]
+        },
+        {
+            "check": "doubleagent/browser-dom-environment:window.LanguageModel.create:FunctionCheck",
+            "issue": 39,
+            "profiles": ["mac-os-15"]
+        },
+        {
+            "check": "doubleagent/browser-dom-environment:window.Summarizer.availability:FunctionCheck",
+            "issue": 39,
+            "profiles": ["mac-os-15"]
+        },
+        {
+            "check": "doubleagent/http2-session:frame.flags.END_HEADERS:BooleanCheck",
+            "issue": 47
+        },
+        {
+            "check": "doubleagent/http2-session:frame.flags.PADDED:BooleanCheck",
+            "issue": 47
+        },
+        {
+            "check": "doubleagent/http2-session:frame.flags.PRIORITY:BooleanCheck",
+            "issue": 47
+        },
+        {
+            "check": "doubleagent/http2-session:frame.flags.RESERVED5:BooleanCheck",
+            "issue": 47
+        },
+        {
+            "check": "doubleagent/http-assets:http2:GET:headers:cross-site:Image:direct:nocookie:order",
+            "issue": 70,
+            "mayPass": true,
+            "why": "Not traced yet: every cross-site image Hero sends over HTTP/2 has Chrome's order (checked where it is sent), but DoubleAgent merges all requests of the group, so one request without sec-fetch-storage-access puts that header last. Fails in most runs"
+        },
+        {
+            "check": "doubleagent/browser-dom-environment:window.viewport.segments.0.bottom:NumberLengthCheck",
+            "mayPass": true,
+            "why": "The reference machines and the control have pages under 1000 px tall; Hero picks a screen per session, and on a screen 1200 px tall or more its page is 1000 px or more tall"
+        },
+        {
+            "check": "doubleagent/browser-dom-environment:window.viewport.segments.0.height:NumberLengthCheck",
+            "mayPass": true,
+            "why": "The reference machines and the control have pages under 1000 px tall; Hero picks a screen per session, and on a screen 1200 px tall or more its page is 1000 px or more tall"
+        },
+        {
+            "check": "doubleagent/browser-dom-environment:window.viewport.segments.0.right:NumberLengthCheck",
+            "why": "The reference machines ran Chrome in windows under 1000 px wide (988 and 980 px), and so does the control under Xvfb; Hero's emulated windows are wider, like most real desktops"
+        },
+        {
+            "check": "doubleagent/browser-dom-environment:window.viewport.segments.0.width:NumberLengthCheck",
+            "why": "The reference machines ran Chrome in windows under 1000 px wide (988 and 980 px), and so does the control under Xvfb; Hero's emulated windows are wider, like most real desktops"
+        },
+        {
+            "check": "doubleagent/browser-dom-environment:window.ClipboardChangeEvent.new().timeStamp:DecimalLengthCheck",
+            "mayPass": true,
+            "why": "A new event's timeStamp is the time coarsened to 0.1 ms, so its decimal digits change from run to run (4905.5, 4735.200000000186) for the control too"
+        }
+    ]
+}
