@@ -1,26 +1,42 @@
 import * as fs from 'fs';
+import { randomBytes } from 'crypto';
 import { IFrame } from '@stag-org/unblocked-specification/agent/browser/IFrame';
 import TypeSerializer, { stringifiedTypeSerializerClass } from '@stag-org/commons/lib/TypeSerializer';
 import INewDocumentInjectedScript from '../interfaces/INewDocumentInjectedScript';
 import IBrowserEmulatorConfig, { InjectedScript } from '../interfaces/IBrowserEmulatorConfig';
 
-const injectedSourceUrl = `<anonymous-${Math.random()}>`;
 const cache: { [name: string]: string } = {};
 const shouldCache = process.env.NODE_ENV === 'production';
 const utilsScript = [
   fs.readFileSync(`${__dirname}/../injected-scripts/_utils.js`, 'utf8'),
 ].join('\n');
 
-export { injectedSourceUrl };
+// the shape of every session's script name (see DomOverridesBuilder.scriptName), for log filters
+export const emulatorScriptNamePattern = /chunk-[0-9a-f]{8}\.js/;
 
 export default class DomOverridesBuilder {
+  /**
+   * The name the emulator's script carries in stack traces (its `//# sourceURL`). The error override drops stack
+   * lines that contain it, so a page never sees it. Each session gets its own, shaped like an ordinary bundle file,
+   * so a name that ever escaped would neither be a Hero marker nor link two sessions (#43).
+   */
+  public readonly scriptName: string;
+  /**
+   * The key that makes `Function.prototype.toString(key)` return the scripts' shared storage. Random per session,
+   * and never used as a script name, so it can't leak through a stack trace (#43).
+   */
+  public readonly hiddenKey: string;
+
   private readonly scriptsByName = new Map<string, string>();
   private readonly alwaysPageScripts = new Set<INewDocumentInjectedScript>();
   private readonly alwaysWorkerScripts = new Set<INewDocumentInjectedScript>();
 
   private workerOverrides = new Set<string>();
 
-  constructor(private readonly config?: IBrowserEmulatorConfig) {}
+  constructor(private readonly config?: IBrowserEmulatorConfig) {
+    this.scriptName = `chunk-${randomBytes(4).toString('hex')}.js`;
+    this.hiddenKey = randomBytes(16).toString('base64url');
+  }
 
   public getWorkerOverrides(): string[] {
     return [...this.workerOverrides];
@@ -92,11 +108,11 @@ export default class DomOverridesBuilder {
   ${stringifiedTypeSerializerClass};
   
   const utilsInput = {
-    sourceUrl: '${injectedSourceUrl}',
+    sourceUrl: '${this.scriptName}',
+    hiddenKey: '${this.hiddenKey}',
     targetType: '${type}',
     callback: callbackHere,
   }
-  const sourceUrl = '${injectedSourceUrl}';
   ${utilsScript.replaceAll('export function', 'function')};
   const utils = main(utilsInput);
 
@@ -128,7 +144,7 @@ export default class DomOverridesBuilder {
     }
   })();
 })();
-//# sourceURL=${injectedSourceUrl}`.replace(/\/\/# sourceMap.+/g, ''),
+//# sourceURL=${this.scriptName}`.replace(/\/\/# sourceMap.+/g, ''),
     };
   }
 
@@ -249,8 +265,8 @@ try{
 export function getOverrideScript(
   name: InjectedScript,
   args?: any,
-): { script: string; callbacks: INewDocumentInjectedScript['callback'][] } {
+): { script: string; callbacks: INewDocumentInjectedScript['callback'][]; scriptName: string } {
   const injected = new DomOverridesBuilder();
   injected.add(name, args);
-  return injected.build('page');
+  return { ...injected.build('page'), scriptName: injected.scriptName };
 }

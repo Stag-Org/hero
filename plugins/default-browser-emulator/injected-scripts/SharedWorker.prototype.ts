@@ -3,7 +3,7 @@ import type { ScriptInput } from './_utils';
 export type Args = never;
 
 export function main({
-  sourceUrl,
+  hiddenKey,
   utils: { ObjectCached, ReflectCached, toOriginalFn },
 }: ScriptInput<Args>) {
   if (typeof SharedWorker === 'undefined') {
@@ -77,7 +77,7 @@ export function main({
       // See proxyUtils
       function getSharedStorage() {
         try {
-          return Function.prototype.toString('${sourceUrl}');
+          return Function.prototype.toString('${hiddenKey}');
         } catch {
           return undefined;
         }

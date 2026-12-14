@@ -31,6 +31,10 @@ interface IBuiltinChecks {
     hasPrepareStackTrace: boolean;
   }[];
   stopDiagnosticLogging: string;
+  // stack lines of errors thrown through replaced functions that belong neither to the page nor to Chrome
+  foreignStackLines: string[];
+  // what Function.prototype.toString(x) returns for strings a page could guess as a hidden key
+  toStringWithGuessedKeys: string[];
 }
 
 // runs in the page: every check is plain page code, as a site would write it
@@ -200,7 +204,46 @@ function pageScript(): void {
       }
     }
 
+    // errors thrown through functions Hero replaces: every stack line must be the page's or a built-in's
+    const stacks: string[] = [];
+    const collect = (error: any): void => {
+      if (error?.stack) stacks.push(String(error.stack));
+    };
+    try {
+      Function.prototype.toString.call({});
+    } catch (error) {
+      collect(error);
+    }
+    try {
+      Object.getOwnPropertyDescriptor(Navigator.prototype, 'hardwareConcurrency').get.call({});
+    } catch (error) {
+      collect(error);
+    }
+    await (navigator.permissions.query as any)().catch(collect);
+    const foreignStackLines: string[] = [];
+    for (const stack of stacks) {
+      for (const line of stack.split('\n').slice(1)) {
+        const isPage = line.includes(location.href);
+        // built-in frames read "at Array.map (<anonymous>)" or "at new Promise (<anonymous>)", without a position
+        const isBuiltin =
+          /\(<anonymous>\)$/.test(line) || /^\s*at (async )?[\w$.<>\[\] ]+$/.test(line);
+        if (!isPage && !isBuiltin) foreignStackLines.push(line.trim());
+      }
+    }
+
+    const toStringWithGuessedKeys = [
+      `<anonymous-0.5>`,
+      `<anonymous-${Math.random()}>`,
+      'testing',
+      '',
+    ].map(key => {
+      const result = (Function.prototype.toString as any)(key);
+      return typeof result === 'string' ? result : `${typeof result} returned`;
+    });
+
     return {
+      foreignStackLines,
+      toStringWithGuessedKeys,
       nonNativeSource: nonNativeSource(),
       redefinedAfterStart,
       gettersWithoutBrandCheck,
@@ -297,6 +340,19 @@ describeOnLinux('Stealth Score: built-ins Hero replaces look like Chrome 158', (
           hasPrepareStackTrace: false,
         });
       }
+    });
+
+    test('#43: errors thrown through replaced functions show no Hero stack line', () => {
+      expect(checks.foreignStackLines).toEqual([]);
+    });
+
+    test('#43: no string a page can guess makes Function.prototype.toString return an object', () => {
+      expect(checks.toStringWithGuessedKeys).toEqual([
+        'function () { [native code] }',
+        'function () { [native code] }',
+        'function () { [native code] }',
+        'function () { [native code] }',
+      ]);
     });
 
     test('#73: RTCPeerConnection diagnostic logging starts and stops', () => {
