@@ -162,11 +162,22 @@ describe('request header order', () => {
   });
 
   test('sec-fetch-storage-access follows sec-fetch-dest on cross-site images', () => {
+    // Chrome sends this header since version 133, so older data has no position for it: then it stays where
+    // Chrome put it
+    const isRecorded = JSON.stringify(data.headers)
+      .toLowerCase()
+      .includes('sec-fetch-storage-access');
+    const expected = isRecorded
+      ? crossSiteImageSent
+      : [
+          ...crossSiteImageSent.filter(x => x !== 'sec-fetch-storage-access'),
+          'sec-fetch-storage-access',
+        ];
     for (const isServerHttp2 of [false, true]) {
       const order = sentOrder(
         request(crossSiteImage, { isServerHttp2, originType: 'cross-site', resourceType: 'Image' }),
       );
-      expect(order.filter(x => crossSiteImageSent.includes(x))).toEqual(crossSiteImageSent);
+      expect(order.filter(x => crossSiteImageSent.includes(x))).toEqual(expected);
     }
   });
 
