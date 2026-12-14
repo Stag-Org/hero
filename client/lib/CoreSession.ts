@@ -8,6 +8,7 @@ import ISessionCreateOptions from '@stag-org/hero-interfaces/ISessionCreateOptio
 import IDetachedElement from '@stag-org/hero-interfaces/IDetachedElement';
 import IDataSnippet from '@stag-org/hero-interfaces/IDataSnippet';
 import IDetachedResource from '@stag-org/hero-interfaces/IDetachedResource';
+import { IHttpRequestInit, IHttpResponse } from '@stag-org/hero-interfaces/IHttpRequest';
 import { TypedEventEmitter } from '@stag-org/commons/lib/eventUtils';
 import CoreCommandQueue from './CoreCommandQueue';
 import CoreEventHeap from './CoreEventHeap';
@@ -108,6 +109,10 @@ export default class CoreSession
     } else {
       this.eventHeap.incomingEvent(meta, listenerId, eventData);
     }
+  }
+
+  public request(url: string, init?: IHttpRequestInit): Promise<IHttpResponse> {
+    return this.commandQueue.run('Session.request', url, init);
   }
 
   public getHeroMeta(): Promise<IHeroMeta> {

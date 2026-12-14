@@ -76,6 +76,8 @@ import FileChooser from './FileChooser';
 import CoreFrameEnvironment from './CoreFrameEnvironment';
 import DomState from './DomState';
 import ConnectionToHeroCore from '../connections/ConnectionToHeroCore';
+import { IHttpRequestInit } from '@stag-org/hero-interfaces/IHttpRequest';
+import HttpResponse from './HttpResponse';
 import CoreSession from './CoreSession';
 import { InternalPropertiesSymbol } from './internal';
 import IWaitForResourcesFilter from '../interfaces/IWaitForResourcesFilter';
@@ -457,6 +459,18 @@ export default class Hero extends AwaitedEventTarget<IHeroEvents> {
       coreFrame,
       typeInteractions.map(t => ({ type: t })),
     );
+  }
+
+  /**
+   * Send an HTTP request from Core with this session's identity, without a tab: the same TLS ClientHello,
+   * HTTP/2 settings, headers (in Chrome's order), cookies and upstream proxy as the session's browser. Cookies
+   * flow both ways with the browser. Works in a `mode: 'browserless'` session too, where no Chrome is launched.
+   * No JavaScript runs, so use it for pages that don't need it, eg, after loading one page in the browser.
+   */
+  public async request(url: string, init?: IHttpRequestInit): Promise<HttpResponse> {
+    const coreSession = await this.#getCoreSessionOrReject();
+    const response = await coreSession.request(url, init);
+    return new HttpResponse(response);
   }
 
   public async exportUserProfile(): Promise<IUserProfile> {

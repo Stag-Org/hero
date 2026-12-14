@@ -529,6 +529,23 @@ const newTab = await hero.waitForNewTab();
 await newTab.waitForPaintingStable();
 ```
 
+### hero.request _(url, init?)_ {#request}
+
+Fetches a url from Core with this session's identity and no tab: the same TLS ClientHello, HTTP/2 settings, headers (in Chrome's order), cookies and upstream proxy as the session's browser. Works in a `mode: 'browserless'` session, where Chrome is never launched. No JavaScript runs. See [HTTP Requests](../advanced-concepts/http-requests.md) for the options and the cost compared to the browser.
+
+#### **Arguments**:
+
+- url `string`. An http or https url.
+- init `object`. Optional `method`, `headers`, `body`, `mode` (`navigate` or `fetch`), `referrer`, `redirect` (`follow` or `manual`) and `timeoutMs`.
+
+#### **Returns**: `Promise<HttpResponse>` with `status`, `headers`, a decoded `body`, `text()` and `json()`.
+
+```js
+await hero.goto('https://example.com/');
+const response = await hero.request('https://example.com/page2', { referrer: 'https://example.com/' });
+console.log(response.status, response.text());
+```
+
 ## Aliased Tab Methods
 
 Hero instances have aliases to all top-level Tab methods. They will be routed to the `activeTab`.

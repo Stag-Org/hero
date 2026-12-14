@@ -1,5 +1,6 @@
 import * as http from 'http';
 import * as http2 from 'http2';
+import IHttpHeaders from '@stag-org/unblocked-specification/agent/net/IHttpHeaders';
 import IHttpResourceLoadDetails from '@stag-org/unblocked-specification/agent/net/IHttpResourceLoadDetails';
 import MitmSocket from '@stag-org/unblocked-agent-mitm-socket';
 import RequestSession from '../handlers/RequestSession';
@@ -17,5 +18,10 @@ export default interface IMitmRequestContext extends IHttpResourceLoadDetails {
   requestSession?: RequestSession;
   proxyToServerMitmSocket?: MitmSocket;
   stateChanges: Map<ResourceState, Date>;
+  /**
+   * Headers a direct request (DirectHttpRequest) adds only when the connection is HTTP/2, after the emulator has
+   * ordered the rest. Chrome sends `priority` only over HTTP/2, last.
+   */
+  http2OnlyRequestHeaders?: IHttpHeaders;
   setState(state: ResourceState);
 }

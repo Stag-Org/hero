@@ -36,6 +36,7 @@
     - Deployment
     - Multiple Clients
     - Sessions
+    - HTTP Requests
     - TimeTravel
 
 - title: Plugins

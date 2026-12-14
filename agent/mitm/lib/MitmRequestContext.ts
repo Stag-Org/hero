@@ -114,6 +114,55 @@ export default class MitmRequestContext {
     return ctx;
   }
 
+  /**
+   * A request that Hero sends itself, with no browser behind it (see DirectHttpRequest). It goes through the same
+   * hooks, connection pool and sockets as a browser request.
+   */
+  public static createDirect(
+    params: Pick<
+      IMitmRequestContext,
+      | 'requestSession'
+      | 'url'
+      | 'method'
+      | 'requestHeaders'
+      | 'resourceType'
+      | 'originType'
+      | 'hasUserGesture'
+      | 'isUserNavigation'
+      | 'documentUrl'
+      | 'isFromRedirect'
+      | 'previousUrl'
+      | 'connectTimeoutMillis'
+    >,
+  ): IMitmRequestContext {
+    const { requestSession, url, requestHeaders } = params;
+    const state = new Map<ResourceState, Date>();
+    const ctx: IMitmRequestContext = {
+      ...params,
+      id: this.nextId(),
+      isSSL: url.protocol === 'https:',
+      isUpgrade: false,
+      isServerHttp2: false,
+      isHttp2Push: false,
+      requestOriginalHeaders: Object.freeze({ ...requestHeaders }),
+      clientToProxyRequest: null,
+      proxyToClientResponse: null,
+      requestTime: Date.now(),
+      protocol: 'http/1.1',
+      didInterceptResource: false,
+      cacheHandler: null,
+      stateChanges: state,
+      setState(stateStep: ResourceState) {
+        state.set(stateStep, new Date());
+        requestSession.emit('resource-state', { context: ctx, state: stateStep });
+      },
+      events: new EventSubscriber(),
+    };
+    // no shared response cache: a direct request never answers from a cache entry the browser would not have
+    ctx.cacheHandler = new CacheHandler(null, ctx);
+    return ctx;
+  }
+
   public static createFromHttp2Push(
     parentContext: IMitmRequestContext,
     rawHeaders: string[],

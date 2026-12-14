@@ -45,6 +45,8 @@ import DetachedAssets from './DetachedAssets';
 import { assertValidSessionId } from './SessionIds';
 import { isRedactedUrl, redactSessionOptions } from './redactSecrets';
 import { createSessionToken, hashSessionToken, isSessionTokenMatch } from './SessionTokens';
+import DirectRequests from './DirectRequests';
+import { IHttpRequestInit, IHttpResponse } from '@stag-org/hero-interfaces/IHttpRequest';
 
 const { version } = require('../package.json');
 
@@ -143,6 +145,7 @@ export default class Session
 
   protected readonly logger: IBoundLog;
   protected hasLoadedUserProfile = false;
+  protected directRequests: DirectRequests;
   protected commandRecorder: CommandRecorder;
   protected _isClosing = false;
   protected isResettingState = false;
@@ -290,8 +293,21 @@ export default class Session
     return DetachedAssets.getElements(db, name);
   }
 
+  /**
+   * Send an HTTP request with this session's identity (TLS, HTTP/2 settings, headers, cookies, proxy) and no tab.
+   * Works with and without a browser (mode: 'browserless').
+   */
+  public async request(url: string, init?: IHttpRequestInit): Promise<IHttpResponse> {
+    this.directRequests ??= new DirectRequests(this);
+    return await this.directRequests.request(url, init);
+  }
+
   public async openBrowser(): Promise<void> {
-    if (this.mode === 'browserless') return;
+    if (this.mode === 'browserless') {
+      // no browser, but the same network setup: proxy exit check, timezone and locale from the exit IP
+      await this.agent.openHttpOnly();
+      return;
+    }
     const agent = this.agent;
     await agent.open();
     this.browserContext = agent.browserContext;
@@ -615,6 +631,7 @@ export default class Session
       this.newTab,
       this.getTabs,
       this.getHeroMeta,
+      this.request,
       this.addRemoteEventListener,
       this.removeRemoteEventListener,
       this.pauseCommands,
