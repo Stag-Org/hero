@@ -7,7 +7,8 @@ export type Args = {
   pdfViewerEnabled: boolean;
   userAgentData: IUserAgentData;
   replaceUserAgentData: boolean;
-  rtt: number;
+  // only before Chrome 142, which reports the RTT natively
+  rtt?: number;
 };
 
 // keep in sync with interfaces/IUserAgentData (injected scripts can't import it)
@@ -29,7 +30,13 @@ export function main({
   args,
   utils: { replaceGetter, replaceFunction, ObjectCached, ReflectCached },
 }: ScriptInput<Args>) {
-  if (args.userAgentString) {
+  // Chrome reports the user agent and platform from Emulation.setUserAgentOverride in pages and frames, but not
+  // in workers (shared and service workers keep the host's user agent, every worker keeps the host's platform).
+  // So the user agent is replaced in workers only (#46). A frame removed from its page reports an empty user agent,
+  // as in real Chrome, but the host's platform, so pages keep the platform getter.
+  const isWorker = 'WorkerGlobalScope' in self;
+
+  if (args.userAgentString && isWorker) {
     replaceGetter(self.navigator, 'userAgent', () => args.userAgentString, {
       onlyForInstance: true,
     });
@@ -41,7 +48,7 @@ export function main({
     );
   }
 
-  if ('NetworkInformation' in self) {
+  if (args.rtt !== undefined && args.rtt !== null && 'NetworkInformation' in self) {
     // Chrome's getter runs first, so reading it from anything but a NetworkInformation throws as in Chrome
     replaceGetter((self.NetworkInformation as any).prototype as any, 'rtt', (target, thisArg) => {
       ReflectCached.apply(target, thisArg, []);
@@ -100,7 +107,6 @@ export function main({
     });
   }
 
-  // always override
   replaceGetter(self.navigator, 'platform', () => args.platform, {
     onlyForInstance: true,
   });

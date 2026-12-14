@@ -20,6 +20,7 @@ const readNavigator = `({
   deviceMemory: navigator.deviceMemory,
   userAgent: navigator.userAgent,
   platform: navigator.platform,
+  rtt: navigator.connection?.rtt,
 })`;
 
 beforeAll(async () => {
@@ -91,7 +92,9 @@ test('dedicated, shared and service workers see the emulated navigator from thei
       if (results?.dedicated && results.shared && results.service) break;
       await new Promise(resolve => setTimeout(resolve, 100));
     }
-    expect(results.page.hardwareConcurrency).toBeGreaterThan(0);
+    const { deviceProfile } = agent.emulationProfile;
+    expect(results.page.hardwareConcurrency).toBe(deviceProfile.hardwareConcurrency);
+    expect(results.page.rtt).toBe(deviceProfile.rtt);
     expect({ round, dedicated: results.dedicated }).toEqual({ round, dedicated: results.page });
     if (strictSharedWorkers) {
       expect({ round, shared: results.shared }).toEqual({ round, shared: results.page });

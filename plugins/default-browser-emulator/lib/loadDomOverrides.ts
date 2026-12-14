@@ -2,6 +2,7 @@ import IEmulationProfile from '@stag-org/unblocked-specification/plugin/IEmulati
 import IBrowserData from '../interfaces/IBrowserData';
 import IUserAgentData from '../interfaces/IUserAgentData';
 import DomOverridesBuilder from './DomOverridesBuilder';
+import { canDevtoolsOverrideNetworkState } from './helpers/setNativeDeviceOverrides';
 import IBrowserEmulatorConfig, { InjectedScript } from '../interfaces/IBrowserEmulatorConfig';
 
 export default function loadDomOverrides(
@@ -36,17 +37,13 @@ export default function loadDomOverrides(
     { registerWorkerOverride: true },
   );
 
-  domOverrides.addOverrideAndUseConfig(
-    InjectedScript.CONSOLE,
-    undefined,
-    { registerWorkerOverride: true },
-  );
+  domOverrides.addOverrideAndUseConfig(InjectedScript.CONSOLE, undefined, {
+    registerWorkerOverride: true,
+  });
 
-  domOverrides.addOverrideAndUseConfig(
-    InjectedScript.JSON_STRINGIFY,
-    undefined,
-    { registerWorkerOverride: true },
-  );
+  domOverrides.addOverrideAndUseConfig(InjectedScript.JSON_STRINGIFY, undefined, {
+    registerWorkerOverride: true,
+  });
 
   domOverrides.addOverrideAndUseConfig(InjectedScript.MEDIA_DEVICES_PROTOTYPE_ENUMERATE_DEVICES, {
     groupId: deviceProfile.videoDevice?.groupId,
@@ -62,7 +59,10 @@ export default function loadDomOverrides(
       pdfViewerEnabled: data.windowNavigator.navigator.pdfViewerEnabled?._$value,
       userAgentData,
       replaceUserAgentData: !canDevtoolsSetEveryClientHint(emulationProfile),
-      rtt: emulationProfile.deviceProfile.rtt,
+      // Chrome 142 and later report the RTT natively (lib/helpers/setNativeDeviceOverrides, #46)
+      rtt: canDevtoolsOverrideNetworkState(emulationProfile)
+        ? undefined
+        : emulationProfile.deviceProfile.rtt,
     },
     { registerWorkerOverride: true },
   );
@@ -77,13 +77,12 @@ export default function loadDomOverrides(
     { registerWorkerOverride: true },
   );
 
-  domOverrides.addOverrideAndUseConfig(
-    InjectedScript.NAVIGATOR_HARDWARE_CONCURRENCY,
-    {
-      concurrency: deviceProfile.hardwareConcurrency,
-    },
-    { registerWorkerOverride: true },
-  );
+  // Chrome sets navigator.hardwareConcurrency itself in pages, frames and workers (lib/helpers/
+  // setNativeDeviceOverrides, #46), except in a frame that was removed from its page: there its navigator reports
+  // the host's cores. Pages keep the script for that case; workers have no detached frames and don't need it.
+  domOverrides.addOverrideAndUseConfig(InjectedScript.NAVIGATOR_HARDWARE_CONCURRENCY, {
+    concurrency: deviceProfile.hardwareConcurrency,
+  });
 
   if (Number(emulationProfile.browserEngine.fullVersion.split('.')[0]) >= 109) {
     domOverrides.addOverrideAndUseConfig(InjectedScript.PERFORMANCE, undefined);

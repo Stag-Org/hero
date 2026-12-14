@@ -35,7 +35,10 @@ export default function configureDeviceProfile(
   deviceProfile: IDeviceProfile,
   session?: IDeviceSession,
 ): IDeviceHardware | undefined {
-  deviceProfile.rtt ??= pickRandom([25, 50, 100]);
+  // Chrome reports navigator.connection.rtt in steps of 50 ms (it rounds its estimate, after a per-host noise of up
+  // to 10%), and sets it natively from this value (#46), so 25 would show as 0 or 50 and disagree with the RTT header
+  deviceProfile.rtt ??= pickRandom([50, 100]);
+  deviceProfile.rtt = Math.max(50, Math.round(deviceProfile.rtt / 50) * 50);
   deviceProfile.videoDevice ??= {
     deviceId: randomBytes(32).toString('hex'),
     groupId: randomBytes(32).toString('hex'),
