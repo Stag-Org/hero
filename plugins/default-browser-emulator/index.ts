@@ -59,6 +59,7 @@ import {
   IGeoIpResolver,
   isValidTimezoneId,
 } from './lib/GeoIp';
+import { geolocationNear, pickLocaleForCountry } from './lib/helpers/localeAndGeolocationFromIp';
 
 import { name } from './package.json';
 import IBrowserEmulatorConfig, { InjectedScript } from './interfaces/IBrowserEmulatorConfig';
@@ -115,9 +116,20 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
   public static geoIpResolver: IGeoIpResolver | null | undefined;
   // How long a session waits for its public IP and location before it uses the host's timezone.
   public static geoIpLookupTimeoutMs = 5e3;
+  /**
+   * Default for sessions that don't set `localeFromIp`: when a session has no locale, use a language of
+   * the country its IP address is in. Off by default, because websites then answer in that language.
+   */
+  public static localeFromIp = false;
+  /**
+   * Default for sessions that don't set `geolocationFromIp`: when a session has no geolocation, emulate
+   * a position near its IP address's location (the permission is not granted).
+   */
+  public static geolocationFromIp = false;
   public readonly logger: IBoundLog;
   public readonly emulationProfile: IEmulationProfile<T>;
   #sessionPublicIp: Promise<string>;
+  #sessionLocation: Promise<IGeoIpLocation | null>;
   public readonly config: IBrowserEmulatorConfig;
 
   public get userAgentString(): string {
@@ -151,6 +163,10 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
   // The timezone this emulator filled in (the host's, or the public IP's), as opposed to one that
   // came from the caller or a restored user profile.
   #defaultedTimezoneId: string;
+  // The locale this emulator filled in (the data's default, or one for the public IP's country).
+  #defaultedLocale: string;
+  // Set when the geolocation came from the public IP, which must not grant the permission.
+  #isGeolocationFromIp = false;
 
   constructor(emulationProfile: IEmulationProfile<T>, config?: IBrowserEmulatorConfig) {
     this.config = config ?? defaultConfig;
@@ -170,7 +186,10 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
   configure(emulationProfile: IEmulationProfile<T>): void {
     emulationProfile.windowNavigatorPlatform ??=
       this.data.windowNavigator.navigator.platform._$value;
-    emulationProfile.locale ??= this.data.browserConfig.defaultLocale;
+    if (!emulationProfile.locale) {
+      emulationProfile.locale = this.data.browserConfig.defaultLocale;
+      this.#defaultedLocale = emulationProfile.locale;
+    }
     if (Viewports.isLegacyDefault(emulationProfile.viewport)) {
       // restored from a user profile saved before sessions had a screen per device
       this.logger.info('DeviceProfile.replacedLegacyViewport', {
@@ -249,7 +268,7 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
     }
 
     await this.checkUpstreamProxyExit(agent);
-    await this.setTimezoneFromPublicIp(agent);
+    await this.applyPublicIpLocation(agent);
   }
 
   public onHttp2SessionConnect(
@@ -296,7 +315,7 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
       setScreensize(emulationProfile, page, devtools),
       setActiveAndFocused(emulationProfile, devtools),
       setPageDomOverrides(this.domOverridesBuilder, this.data, page),
-      setGeolocation(emulationProfile, page),
+      setGeolocation(emulationProfile, page, { grantPermission: !this.#isGeolocationFromIp }),
     ]);
   }
 
@@ -309,7 +328,7 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
       setTimezone(emulationProfile, devtools),
       setLocale(emulationProfile, devtools),
       setPageDomOverrides(this.domOverridesBuilder, this.data, frame.page, frame.devtoolsSession),
-      setGeolocation(emulationProfile, frame),
+      setGeolocation(emulationProfile, frame, { grantPermission: !this.#isGeolocationFromIp }),
     ]);
   }
 
@@ -347,7 +366,7 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
       await withTimeout(
         (async () => {
           exitIp = await this.lookupSessionPublicIp(agent);
-          location = await resolver.lookup(exitIp);
+          location = await this.lookupSessionLocation(exitIp, resolver);
         })(),
         DefaultBrowserEmulator.geoIpLookupTimeoutMs,
       );
@@ -403,41 +422,32 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
   }
 
   /**
-   * Websites compare the browser's timezone with the location of the IP address they see. When
-   * the caller didn't choose a timezone, use the one for that IP address. This must never fail a
-   * session: any problem leaves the host's timezone in place.
+   * Websites compare what the browser says about itself with the location of the IP address they see.
+   * Fill in what the caller didn't choose from that location: always the timezone, and the locale and
+   * geolocation when `localeFromIp` and `geolocationFromIp` ask for them. This must never fail a
+   * session: any problem leaves the defaults (the host's timezone, the data's locale) in place.
    */
-  protected async setTimezoneFromPublicIp(agent: IHttpSocketAgent): Promise<void> {
+  protected async applyPublicIpLocation(agent: IHttpSocketAgent): Promise<void> {
     const profile = this.emulationProfile;
     if (DefaultBrowserEmulator.geoIpResolver === undefined) {
       DefaultBrowserEmulator.geoIpResolver = getDefaultGeoIpResolver();
     }
     const resolver = DefaultBrowserEmulator.geoIpResolver;
-    if (!resolver || !this.isTimezoneDefaulted()) return;
+    const wantsTimezone = this.isTimezoneDefaulted();
+    const wantsLocale = this.isLocaleFromIpEnabled() && this.isLocaleDefaulted();
+    const wantsGeolocation = this.isGeolocationFromIpEnabled() && !profile.geolocation;
+    if (!resolver || !(wantsTimezone || wantsLocale || wantsGeolocation)) return;
 
     let publicIp: string;
+    let location: IGeoIpLocation;
     try {
-      const timezoneId = await withTimeout(
+      await withTimeout(
         (async () => {
           publicIp = await this.lookupSessionPublicIp(agent);
-          const location = await resolver.lookup(publicIp);
-          return location?.timezoneId;
+          location = await this.lookupSessionLocation(publicIp, resolver);
         })(),
         DefaultBrowserEmulator.geoIpLookupTimeoutMs,
       );
-      if (!isValidTimezoneId(timezoneId)) {
-        throw new Error(
-          timezoneId
-            ? `The location of this IP has an unknown timezone (${timezoneId})`
-            : 'No timezone is known for this IP',
-        );
-      }
-      // the caller may have configured a timezone while the lookup was in progress
-      if (!this.isTimezoneDefaulted()) return;
-
-      profile.timezoneId = timezoneId;
-      this.#defaultedTimezoneId = timezoneId;
-      this.logger.info('Timezone set from public IP', { publicIp, timezoneId });
     } catch (error) {
       // If the host's own IP can't be looked up (or the lookup hangs), don't make each of the next
       // sessions wait for it as well.
@@ -445,10 +455,69 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
         hostPublicIpLookupFailedAt = Date.now();
       }
       this.logger.warn(
-        'Could not find a timezone for the public IP of this session. Using the host timezone.',
-        { publicIp, timezoneId: profile.timezoneId, error },
+        wantsTimezone
+          ? 'Could not find a timezone for the public IP of this session. Using the host timezone.'
+          : 'Could not find the location of the public IP of this session. Using the defaults.',
+        { publicIp, timezoneId: profile.timezoneId, locale: profile.locale, error },
       );
+      return;
     }
+
+    if (wantsTimezone) this.setTimezoneFromLocation(publicIp, location);
+    if (wantsLocale) this.setLocaleFromLocation(publicIp, location);
+    if (wantsGeolocation) this.setGeolocationFromLocation(publicIp, location);
+  }
+
+  protected setTimezoneFromLocation(publicIp: string, location: IGeoIpLocation): void {
+    const timezoneId = location?.timezoneId;
+    // the caller may have configured a timezone while the lookup was in progress
+    if (!this.isTimezoneDefaulted()) return;
+    if (!isValidTimezoneId(timezoneId)) {
+      this.logger.warn(
+        'Could not find a timezone for the public IP of this session. Using the host timezone.',
+        {
+          publicIp,
+          timezoneId: this.emulationProfile.timezoneId,
+          error: timezoneId
+            ? `The location of this IP has an unknown timezone (${timezoneId})`
+            : 'No timezone is known for this IP',
+        },
+      );
+      return;
+    }
+    this.emulationProfile.timezoneId = timezoneId;
+    this.#defaultedTimezoneId = timezoneId;
+    this.logger.info('Timezone set from public IP', { publicIp, timezoneId });
+  }
+
+  protected setLocaleFromLocation(publicIp: string, location: IGeoIpLocation): void {
+    if (!this.isLocaleDefaulted()) return;
+    const countryCode = location?.countryCode;
+    const locale = pickLocaleForCountry(countryCode);
+    if (!locale) {
+      this.logger.warn(
+        'Could not find a language for the public IP of this session. Using the default locale.',
+        { publicIp, countryCode, locale: this.emulationProfile.locale },
+      );
+      return;
+    }
+    this.emulationProfile.locale = locale;
+    this.#defaultedLocale = locale;
+    this.logger.info('Locale set from public IP', { publicIp, countryCode, locale });
+  }
+
+  protected setGeolocationFromLocation(publicIp: string, location: IGeoIpLocation): void {
+    if (this.emulationProfile.geolocation) return;
+    const geolocation = geolocationNear(location);
+    if (!geolocation) {
+      this.logger.warn('Could not find a position for the public IP of this session.', {
+        publicIp,
+      });
+      return;
+    }
+    this.emulationProfile.geolocation = geolocation;
+    this.#isGeolocationFromIp = true;
+    this.logger.info('Geolocation set from public IP', { publicIp, geolocation });
   }
 
   protected getUserAgentData(): IUserAgentData {
@@ -468,10 +537,31 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
     return userAgentData;
   }
 
+  private isLocaleDefaulted(): boolean {
+    return !!this.#defaultedLocale && this.emulationProfile.locale === this.#defaultedLocale;
+  }
+
+  private isLocaleFromIpEnabled(): boolean {
+    return this.emulationProfile.localeFromIp ?? DefaultBrowserEmulator.localeFromIp;
+  }
+
+  private isGeolocationFromIpEnabled(): boolean {
+    return this.emulationProfile.geolocationFromIp ?? DefaultBrowserEmulator.geolocationFromIp;
+  }
+
   private isTimezoneDefaulted(): boolean {
     return (
       !!this.#defaultedTimezoneId && this.emulationProfile.timezoneId === this.#defaultedTimezoneId
     );
+  }
+
+  private lookupSessionLocation(
+    publicIp: string,
+    resolver: IGeoIpResolver,
+  ): Promise<IGeoIpLocation | null> {
+    // the exit check, timezone, locale and geolocation all need it: look it up once per session
+    this.#sessionLocation ??= Promise.resolve(resolver.lookup(publicIp));
+    return this.#sessionLocation;
   }
 
   private lookupSessionPublicIp(agent: IHttpSocketAgent): Promise<string> {

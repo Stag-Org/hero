@@ -67,6 +67,8 @@ const Hero = require('@stag-org/hero-playground');
     - accuracy `number`. Non-negative accuracy value. Defaults to random number 40-50.
   - timezoneId `string`. Overrides the host timezone. A list of valid ids are available at [unicode.org](https://unicode-org.github.io/cldr-staging/charts/37/supplemental/zone_tzid.html). If not set, the session uses the timezone of its public IP address when an [IP database](../overview/configuration.md#timezone-from-ip) is configured, and the host timezone otherwise.
   - locale `string`. Overrides the host languages settings (eg, en-US). Locale will affect navigator.language value, Accept-Language request header value as well as number and date formatting rules. A comma separated list (eg, en-US,en) sets navigator.languages and the Accept-Language header. Its first entry is the locale used for formatting.
+  - localeFromIp `boolean`. When no `locale` is set, use a language of the country the session's IP address is in. Off by default, because websites then answer in that language. Needs an [IP database](../overview/configuration.md#locale-from-ip).
+  - geolocationFromIp `boolean`. When no `geolocation` is set, emulate a position near the session's IP address, without granting the geolocation permission. Needs an [IP database](../overview/configuration.md#locale-from-ip).
   - viewport `IViewport`. Sets the emulated screen size, window position in the screen, inner/outer width and height. If not provided, the most popular resolution is used from [statcounter.com](https://gs.statcounter.com/screen-resolution-stats/desktop/united-states-of-america).
     - width `number`. The page width in pixels (minimum 0, maximum 10000000).
     - height `number`. The page height in pixels (minimum 0, maximum 10000000).

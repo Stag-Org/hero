@@ -34,6 +34,18 @@ export default interface IEmulationProfile<T = any> {
   upstreamProxyIpMask?: { publicIp?: string; proxyIp?: string; ipLookupService?: string };
   upstreamProxyExitCheck?: IUpstreamProxyExitCheck;
   geolocation?: IGeolocation;
+  /**
+   * When no locale is set, use a language of the country the session's IP address is in (the upstream
+   * proxy's exit IP, or the host's public IP). Off by default: websites answer in that language, which
+   * can break selectors and parsers written for another. Needs a GeoIP resolver on the emulator.
+   */
+  localeFromIp?: boolean;
+  /**
+   * When no geolocation is set, emulate a position near the location of the session's IP address. The
+   * geolocation permission is not granted: a page still has to be given it, as in a real browser.
+   * Needs a GeoIP resolver on the emulator.
+   */
+  geolocationFromIp?: boolean;
   dnsOverTlsProvider?: { host: string; servername: string; port?: number };
   allowInsecureCertificates?: boolean;
 }
@@ -49,6 +61,8 @@ export type IEmulationOptions = IBrowserUserConfig &
     | 'upstreamProxyUrl'
     | 'upstreamProxyExitCheck'
     | 'geolocation'
+    | 'localeFromIp'
+    | 'geolocationFromIp'
     | 'dnsOverTlsProvider'
     | 'allowInsecureCertificates'
   >;
