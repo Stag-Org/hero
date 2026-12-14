@@ -58,7 +58,7 @@ function cookiesOf(request: ISeenRequest): string[] {
 function recordingHandler(seen: ISeenRequest[], respond?: (req, res) => void) {
   return (req: http.IncomingMessage | http2.Http2ServerRequest, res: any): void => {
     const chunks: Buffer[] = [];
-    req.on('data', c => chunks.push(c));
+    req.on('data', (chunk: Buffer | string) => chunks.push(Buffer.from(chunk)));
     req.on('end', () => {
       seen.push({
         url: req.url,
