@@ -294,7 +294,16 @@ describeOnLinux('Stealth Score: automation leaks a page can observe', () => {
       expect(pageCommands('Console.enable')).toBe(0);
     });
 
-    test.failing('#44: Debugger.enable is never sent to a worker', () => {
+    test('the page made dedicated, shared and service workers', () => {
+      const workerNumbers = new Set(devtoolsCommands.map(x => x.workerNumber).filter(Boolean));
+      expect(workerNumbers.size).toBeGreaterThanOrEqual(3);
+    });
+
+    test('no Debugger command is sent to a worker', () => {
+      const debuggerCommands = devtoolsCommands.filter(
+        x => x.workerNumber && x.method.startsWith('Debugger.'),
+      );
+      expect(debuggerCommands).toEqual([]);
       expect(workerCommands('Debugger.enable')).toBe(0);
     });
   });

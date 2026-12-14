@@ -469,6 +469,7 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
   onWorkerAttached(
     devtoolsSession: DevtoolsSession,
     targetInfo: TargetInfo,
+    waitingForDebugger?: boolean,
   ): Promise<Error | void> {
     const targetId = targetInfo.targetId;
 
@@ -480,6 +481,7 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
       devtoolsSession,
       this.logger,
       targetInfo,
+      waitingForDebugger,
     );
 
     if (worker.type !== 'shared_worker') this.workersById.set(targetId, worker);
@@ -710,7 +712,7 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
       targetInfo.type === 'shared_worker' ||
       targetInfo.type === 'worker'
     ) {
-      return this.onWorkerAttached(devtoolsSession, targetInfo);
+      return this.onWorkerAttached(devtoolsSession, targetInfo, waitingForDebugger);
     }
 
     if (waitingForDebugger) {

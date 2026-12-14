@@ -191,8 +191,9 @@ function probeScript(role: string): string {
       })
       .catch(() => null);
 
-    // a dedicated worker, so the agent attaches to a worker target
+    // a dedicated and a shared worker, so the agent attaches to worker targets
     new Worker('/leaks-worker.js');
+    new SharedWorker('/leaks-worker.js?shared');
 
     document.getElementById('open-popup').addEventListener('click', () => {
       window.open('/leaks-frame?role=popup');
@@ -254,7 +255,7 @@ self.addEventListener('fetch', event => {
 `;
 
 export const leakProbeWorker = `
-self.postMessage('worker ran');
+if (typeof self.postMessage === 'function') self.postMessage('worker ran');
 `;
 
 // runs on an http page loaded by the https probe page: real Chrome blocks it as mixed content
