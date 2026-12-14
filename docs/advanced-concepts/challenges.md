@@ -32,7 +32,7 @@ const challenges = await hero.activeTab.getChallenges();
 - `outcome`: `passed` when the challenge cleared, `failed` when Hero clicked the checkbox and it still did not clear, `timeout` when it did not clear in time without a click.
 - `durationMs`, `url`, `didClick`, and `handledBy` (`hero` or `handler`, see below).
 
-`handleChallenges` is off by default. Pass `true`, or `{ timeoutMs }` to change the wait (30 seconds by default). `goto` checks the document it navigated to: a widget whose frame has not loaded yet when `goto` resolves is not seen there, so call `waitForChallenge` after the page has loaded when you expect a widget.
+`handleChallenges` is off by default. Pass `true`, or `{ timeoutMs }` to change the wait (30 seconds by default). When no challenge is visible yet, `waitForChallenge` (and `goto` with `handleChallenges`) waits for the page to load, frames included, for at most 10 seconds, and then looks once more, so a widget that loads late is still found. On a page without a challenge, that wait is the only cost.
 
 ## What Hero does
 
