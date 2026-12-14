@@ -92,23 +92,32 @@ export default function modifyHeaders(
     }
   }
 
-  // Now go through and add any custom headers
-  let index = -1;
-  for (const [header, value] of Object.entries(headers)) {
-    index += 1;
+  // Now add the headers the recorded order doesn't have (eg priority, or a page's own headers) where Chrome put
+  // them: right before the next header Chrome sent after them, or last if there is none. (The next header, not the
+  // previous one: Chrome hands Hero accept-language early, so priority's previous header is accept-encoding.)
+  const requestHeaderNames = Object.keys(headers);
+  for (let index = 0; index < requestHeaderNames.length; index += 1) {
+    const header = requestHeaderNames[index];
     const lowerHeader = toLowerCase(header);
     const isAlreadyIncluded = defaultOrder.orderKeys.has(lowerHeader);
     if (isAlreadyIncluded) continue;
 
-    // if past the end, reset the index to the last spot
-    if (index >= headerList.length) index = headerList.length - 1;
+    let insertAt = headerList.length;
+    for (let next = index + 1; next < requestHeaderNames.length; next += 1) {
+      const lowerNext = toLowerCase(requestHeaderNames[next]);
+      if (!defaultOrder.orderKeys.has(lowerNext)) continue;
+      const position = headerList.findIndex(x => toLowerCase(x[0]) === lowerNext);
+      if (position !== -1) {
+        insertAt = position;
+        break;
+      }
+    }
 
-    // insert at same index it would have been otherwise (unless past end). Client hints missing
-    // from the collected order still need the session's values.
+    // Client hints missing from the collected order still need the session's values.
     const clientHint =
       clientHintHeaderValue(lowerHeader, userAgentData) ??
       deviceHintHeaderValue(lowerHeader, emulationProfile);
-    headerList.splice(index, 0, [header, clientHint ?? value]);
+    headerList.splice(insertAt, 0, [header, clientHint ?? headers[header]]);
   }
 
   const newHeaders: IHttpHeaders = {};
@@ -145,9 +154,22 @@ function getResourceHeaderDefaults(
     if (filtered.length) defaultOrders = filtered;
   }
 
+  // A recorded isRedirect marks the request that got a redirect response, which isn't known before the request is
+  // sent. It looks like any other request, so such an order only stands in when nothing else fits.
   if (defaultOrders.length > 1) {
-    const isRedirect = isFromRedirect ?? false;
-    const filtered = defaultOrders.filter(x => (x.isRedirect ?? false) === isRedirect);
+    const filtered = defaultOrders.filter(x => !x.isRedirect);
+    if (filtered.length) defaultOrders = filtered;
+  }
+
+  // Chrome sets the user-agent client hints again when it follows a redirect, so on the request after a redirect
+  // they come after sec-fetch-dest, and before upgrade-insecure-requests otherwise. The request Chrome hands Hero
+  // has them first either way (they come with the user-agent override), so only the recorded orders can tell.
+  if (defaultOrders.length > 1) {
+    const isAfterRedirect = isFromRedirect ?? false;
+    const filtered = defaultOrders.filter(x => {
+      const hintsAfterFetchDest = hasClientHintsAfterFetchDest(x);
+      return hintsAfterFetchDest === undefined || hintsAfterFetchDest === isAfterRedirect;
+    });
     if (filtered.length) defaultOrders = filtered;
   }
 
@@ -163,7 +185,64 @@ function getResourceHeaderDefaults(
     }
   }
 
-  return defaultOrders.length ? pickRandom(defaultOrders) : null;
+  return closestToRequestOrder(defaultOrders, Object.keys(headers));
+}
+
+/**
+ * Of the recorded orders that fit a request, the one that has most of the request's headers (eg
+ * sec-fetch-storage-access), then the one that agrees most with the order Chrome gave them, then the one with the
+ * fewest headers the request doesn't have, then the first one recorded. Chrome sends one order for a given request:
+ * picking among them at random moved headers around between requests.
+ */
+function closestToRequestOrder<T extends Pick<IDataHeaderOrder, 'order' | 'orderKeys'>>(
+  orders: T[],
+  requestHeaderNames: string[],
+): T {
+  if (orders.length <= 1) return orders[0] ?? null;
+  const requestOrder = requestHeaderNames.map(toLowerCase);
+  const requestKeys = new Set(requestOrder);
+
+  let best: T = null;
+  let bestScore: number[] = null;
+  for (const order of orders) {
+    const recordedOrder = order.order.map(toLowerCase);
+    const covered = requestOrder.filter(x => order.orderKeys.has(x)).length;
+    const missing = recordedOrder.filter(x => !requestKeys.has(x) && !x.startsWith(':')).length;
+    const score = [covered, longestCommonSubsequence(recordedOrder, requestOrder), -missing];
+    if (!bestScore || isHigher(score, bestScore)) {
+      best = order;
+      bestScore = score;
+    }
+  }
+  return best;
+}
+
+function isHigher(score: number[], than: number[]): boolean {
+  for (let i = 0; i < score.length; i += 1) {
+    if (score[i] !== than[i]) return score[i] > than[i];
+  }
+  return false;
+}
+
+// undefined when the order has no user-agent client hints
+function hasClientHintsAfterFetchDest(order: Pick<IDataHeaderOrder, 'order'>): boolean | undefined {
+  const lowerOrder = order.order.map(toLowerCase);
+  const hints = lowerOrder.indexOf('sec-ch-ua');
+  const fetchDest = lowerOrder.indexOf('sec-fetch-dest');
+  if (hints === -1 || fetchDest === -1) return undefined;
+  return hints > fetchDest;
+}
+
+function longestCommonSubsequence(a: string[], b: string[]): number {
+  let previousRow = new Array<number>(b.length + 1).fill(0);
+  for (const itemA of a) {
+    const row = new Array<number>(b.length + 1).fill(0);
+    for (let j = 0; j < b.length; j += 1) {
+      row[j + 1] = itemA === b[j] ? previousRow[j] + 1 : Math.max(previousRow[j + 1], row[j]);
+    }
+    previousRow = row;
+  }
+  return previousRow[b.length];
 }
 
 /**
