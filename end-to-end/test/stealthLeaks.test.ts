@@ -59,7 +59,12 @@ function resolveInHeroDns(host: string, ip: string): void {
 
 async function readState(hero: Hero): Promise<ILeakProbeState> {
   // through the isolated world: a main-world evaluation would disturb the probes it reads
-  const text = await hero.document.querySelector('#out').textContent;
+  // the page saves its state every 100 ms, so it can be empty right after a fast load
+  let text = '';
+  for (let i = 0; i < 50 && !text; i += 1) {
+    text = await hero.document.querySelector('#out').textContent;
+    if (!text) await settle(100);
+  }
   return JSON.parse(text);
 }
 
