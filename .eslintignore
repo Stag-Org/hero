@@ -7,4 +7,4 @@ jest.*.js
 **/install.js
 **/updateSeccompProfile.js
 docs/**/*.ts
-bot-detection/public
+stealth-score/public

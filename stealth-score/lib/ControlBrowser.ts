@@ -73,7 +73,7 @@ export default class ControlBrowser {
 
   private async launch(extraArgs: string[], withPipe: boolean): Promise<void> {
     this.userDataDir = await Fs.promises.mkdtemp(
-      Path.join(Os.tmpdir(), 'hero-bot-detection-control-'),
+      Path.join(Os.tmpdir(), 'hero-stealth-score-control-'),
     );
     const args = [
       `--user-data-dir=${this.userDataDir}`,

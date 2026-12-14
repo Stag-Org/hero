@@ -12,7 +12,7 @@ import * as Path from 'path';
  */
 process.env.DA_PROBES_DATA_DIR ??= Path.join(
   Os.tmpdir(),
-  `hero-bot-detection-probes-${process.pid}`,
+  `hero-stealth-score-probes-${process.pid}`,
 );
 process.env.COLLECT_PORT ??= '3000';
 process.env.DA_COLLECT_CONTROLLER_HOST ??= `http://localhost:${process.env.COLLECT_PORT}`;

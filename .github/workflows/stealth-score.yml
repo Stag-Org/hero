@@ -1,6 +1,6 @@
-name: Bot Detection
+name: Stealth Score
 
-# Runs Hero, and the same Chrome launched plainly, through open bot detectors and DoubleAgent (bot-detection/README.md).
+# Runs Hero, and the same Chrome launched plainly, through open bot detectors and DoubleAgent (stealth-score/README.md).
 # - Everything runs inside a network namespace that has only a loopback interface: the detector pages and
 #   DoubleAgent's servers are run by the tests on loopback, and nothing can reach the internet. The job checks that
 #   first. Only the steps before it (checkout, install, the profile data) use the network.
@@ -13,14 +13,14 @@ on:
     paths:
       - 'agent/**'
       - 'browser-emulator-builder/data'
-      - 'bot-detection/**'
+      - 'stealth-score/**'
       - 'client/**'
       - 'core/**'
       - 'double-agent/**'
       - 'plugins/**'
       - 'package.json'
       - 'yarn.lock'
-      - '.github/workflows/bot-detection.yml'
+      - '.github/workflows/stealth-score.yml'
   schedule:
     # nightly, 03:23 Pacific
     - cron: '23 11 * * *'
@@ -42,7 +42,7 @@ on:
 
 # a literal prefix: as a called workflow, github.workflow is the caller's name and would share its group
 concurrency:
-  group: bot-detection-${{ github.ref }}-${{ inputs.browser_id }}
+  group: stealth-score-${{ github.ref }}-${{ inputs.browser_id }}
   cancel-in-progress: true
 
 permissions:
@@ -160,15 +160,15 @@ jobs:
           status=0
           for browser in $BROWSER_IDS; do
             reports=""
-            if [ "$IS_GATE" = "true" ]; then reports="$GITHUB_WORKSPACE/bot-detection/reports/$browser"; fi
+            if [ "$IS_GATE" = "true" ]; then reports="$GITHUB_WORKSPACE/stealth-score/reports/$browser"; fi
             for suite in detectors doubleAgent; do
               echo "::group::$suite on $browser"
               sudo ip netns exec offline sudo -u "$(id -un)" env "PATH=$PATH" "HOME=$HOME" \
                 "DA_PROFILES_DATA_DIR=$DA_PROFILES_DATA_DIR" "ULX_DEFAULT_BROWSER_ID=$browser" \
-                ${reports:+"HERO_BOT_DETECTION_REPORTS=$reports"} \
-                HERO_BOT_DETECTION=1 NODE_ENV=test ULX_DATA_DIR=.data NODE_OPTIONS=--max-old-space-size=4096 \
+                ${reports:+"HERO_STEALTH_SCORE_REPORTS=$reports"} \
+                HERO_STEALTH_SCORE=1 NODE_ENV=test ULX_DATA_DIR=.data NODE_OPTIONS=--max-old-space-size=4096 \
                 xvfb-run -a -s "-screen 0 1920x1080x24" \
-                yarn jest "bot-detection/test/$suite.test.js" --runInBand --forceExit --testTimeout=120000 || status=1
+                yarn jest "stealth-score/test/$suite.test.js" --runInBand --forceExit --testTimeout=120000 || status=1
               echo "::endgroup::"
             done
           done
@@ -177,8 +177,8 @@ jobs:
       - name: Compare the Chrome versions
         if: ${{ env.IS_GATE == 'true' }}
         run: |
-          node build/bot-detection/lib/chromeGate.js \
-            "bot-detection/reports/$DEFAULT_BROWSER_ID" "bot-detection/reports/$NEW_BROWSER_ID" | tee gate-summary.txt
+          node build/stealth-score/lib/chromeGate.js \
+            "stealth-score/reports/$DEFAULT_BROWSER_ID" "stealth-score/reports/$NEW_BROWSER_ID" | tee gate-summary.txt
           status=${PIPESTATUS[0]}
           { echo '```'; cat gate-summary.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           exit $status
@@ -186,7 +186,7 @@ jobs:
       - name: Summary
         if: ${{ always() }}
         run: |
-          for dir in bot-detection/reports $(for id in $BROWSER_IDS; do echo "bot-detection/reports/$id"; done); do
+          for dir in stealth-score/reports $(for id in $BROWSER_IDS; do echo "stealth-score/reports/$id"; done); do
             for file in summary.txt doubleagent-summary.txt; do
               if [ -f "$dir/$file" ]; then
                 { echo '```'; cat "$dir/$file"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

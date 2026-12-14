@@ -73,7 +73,7 @@ export async function checkHostsAndCertificates(): Promise<void> {
   if (wrong.length) {
     throw new Error(
       `These DoubleAgent host names must resolve to 127.0.0.1: ${wrong.join(', ')}. Add them to /etc/hosts ` +
-        '(in CI: /etc/netns/<namespace>/hosts). See bot-detection/README.md.',
+        '(in CI: /etc/netns/<namespace>/hosts). See stealth-score/README.md.',
     );
   }
 }

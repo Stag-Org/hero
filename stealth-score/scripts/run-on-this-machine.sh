@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
-# Runs the bot-detection suites (the four detectors and DoubleAgent) on this machine: tier 3, "matching hardware".
+# Runs the Stealth Score suites (the four detectors and DoubleAgent) on this machine: tier 3, "matching hardware".
 # On a Mac, the macOS profile runs on the OS it claims, so the checks that depend on the OS count for it too.
 # For Windows, use run-on-this-machine.ps1.
 #
-# Usage, from the repository root after `yarn build`:  bot-detection/scripts/run-on-this-machine.sh
+# Usage, from the repository root after `yarn build`:  stealth-score/scripts/run-on-this-machine.sh
 #
 # - Everything is served by the tests on this machine (127.0.0.1); no bot-protected site is contacted.
-# - Reports go to bot-detection/reports/<date>-<os>/ (gitignored). Keep them local.
+# - Reports go to stealth-score/reports/<date>-<os>/ (gitignored). Keep them local.
 # - Needs: openssl, git, and DoubleAgent's four host names on 127.0.0.1 (the script prints the line to add).
 set -euo pipefail
 
 repo="$(cd "$(dirname "$0")/../.." && pwd)"
 build="$repo/build"
-if [ ! -d "$build/bot-detection" ]; then
+if [ ! -d "$build/stealth-score" ]; then
   echo "Build first: run \`yarn build\` in $repo" >&2
   exit 1
 fi
@@ -27,7 +27,7 @@ if [ -z "$profiles" ] && [ -d "$repo/../browser-profile-data/profiles" ]; then
   profiles="$(cd "$repo/../browser-profile-data" && pwd)"
 fi
 if [ -z "$profiles" ]; then
-  profiles="${XDG_CACHE_HOME:-$HOME/.cache}/hero-bot-detection/browser-profile-data"
+  profiles="${XDG_CACHE_HOME:-$HOME/.cache}/hero-stealth-score/browser-profile-data"
   if [ ! -d "$profiles/.git" ]; then
     git clone --depth 1 --filter=blob:none --sparse https://github.com/Stag-Org/browser-profile-data "$profiles"
   fi
@@ -68,13 +68,13 @@ if [ -n "$wrong" ]; then
 fi
 
 # 4. Run both suites.
-reports="$repo/bot-detection/reports/$(date +%Y-%m-%d)-$(uname -s | tr '[:upper:]' '[:lower:]')"
+reports="$repo/stealth-score/reports/$(date +%Y-%m-%d)-$(uname -s | tr '[:upper:]' '[:lower:]')"
 status=0
 cd "$build"
 for suite in detectors doubleAgent; do
-  HERO_BOT_DETECTION=1 NODE_ENV=test ULX_DATA_DIR=.data-test NODE_OPTIONS=--max-old-space-size=4096 \
-    HERO_BOT_DETECTION_REPORTS="$reports" DA_PROFILES_DATA_DIR="$profiles" \
-    npx jest "bot-detection/test/$suite.test.js" --runInBand --forceExit --testTimeout=120000 || status=1
+  HERO_STEALTH_SCORE=1 NODE_ENV=test ULX_DATA_DIR=.data-test NODE_OPTIONS=--max-old-space-size=4096 \
+    HERO_STEALTH_SCORE_REPORTS="$reports" DA_PROFILES_DATA_DIR="$profiles" \
+    npx jest "stealth-score/test/$suite.test.js" --runInBand --forceExit --testTimeout=120000 || status=1
 done
 
 echo

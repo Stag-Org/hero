@@ -19,7 +19,7 @@ export interface IPatch {
 export interface IDetector {
   id: string;
   name: string;
-  // folder under bot-detection/public
+  // folder under stealth-score/public
   directory: string;
   // path (and query) the browsers open
   entry: string;

@@ -48,5 +48,5 @@ devenv.local.nix
 .direnv
 /double-agent/collect/certs/server.key
 
-# bot-detection full reports stay on the machine that ran the suite
-bot-detection/reports/
+# Stealth Score full reports stay on the machine that ran the suite
+stealth-score/reports/

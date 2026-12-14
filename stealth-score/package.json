@@ -1,7 +1,7 @@
 {
-  "name": "@ulixee/hero-bot-detection",
+  "name": "@ulixee/hero-stealth-score",
   "version": "2.0.0-alpha.36",
-  "description": "Runs Hero and a plain Chrome through open bot-detection pages served on loopback, and compares them",
+  "description": "Runs Hero and a plain Chrome through open bot detectors and DoubleAgent on loopback, and compares them",
   "private": true,
   "dependencies": {
     "@double-agent/analyze": "2.0.0-alpha.36",

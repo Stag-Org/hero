@@ -2,9 +2,9 @@
  * Runs four open bot detectors against Hero and against the same Chrome launched plainly (the control), and fails
  * only when Hero does worse than the control on a check that baseline.json doesn't list.
  *
- * Opt-in: set HERO_BOT_DETECTION=1. The "Bot Detection" workflow runs it inside a network namespace that has only
+ * Opt-in: set HERO_STEALTH_SCORE=1. The "Stealth Score" workflow runs it inside a network namespace that has only
  * a loopback interface, so nothing here can reach the internet. Every page is served by this test on 127.0.0.1 and
- * localhost. See bot-detection/README.md.
+ * localhost. See stealth-score/README.md.
  *
  * Output:
  * - the public summary (counts, ids of new failures and of fixed baseline entries) is printed and written to
@@ -24,7 +24,7 @@ import { detectors, ICheckResult, IDetector } from '../lib/detectors';
 import { compare, IBaselineEntry, IComparison, publicSummary } from '../lib/verdict';
 import reportsDir from '../lib/reportsDir';
 
-const runSuite = process.env.HERO_BOT_DETECTION === '1';
+const runSuite = process.env.HERO_STEALTH_SCORE === '1';
 const describeSuite = runSuite ? describe : describe.skip;
 
 const baseline: IBaselineEntry[] = JSON.parse(
@@ -91,7 +91,7 @@ function toChecks(detector: IDetector, posted: any): ICheckResult[] {
   return detector.toChecks(posted.results);
 }
 
-describeSuite('Bot detection', () => {
+describeSuite('Stealth Score', () => {
   beforeAll(() => {
     engine = new BrowserEngine(defaultBrowserEngine);
   });
@@ -102,7 +102,7 @@ describeSuite('Bot detection', () => {
     const dir = reportsDir();
     Fs.mkdirSync(dir, { recursive: true });
     const summary = [
-      `Bot detection: Chrome ${engine.fullVersion}, ${comparisons.length} detector runs`,
+      `Stealth Score: Chrome ${engine.fullVersion}, ${comparisons.length} detector runs`,
       publicSummary(comparisons),
     ].join('\n');
     Fs.writeFileSync(Path.join(dir, 'summary.txt'), `${summary}\n`);

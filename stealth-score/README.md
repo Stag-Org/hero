@@ -1,4 +1,4 @@
-# Bot detection tests
+# Stealth Score
 
 Runs Hero, and the same Chrome binary launched plainly (the control), through four open bot detectors and through
 DoubleAgent, then compares the two. A check counts against Hero only when Hero does worse than the control, so the
@@ -14,7 +14,7 @@ runner's own limits (no GPU, a Linux host behind a Windows or Mac profile) aren'
 
 Hero runs once per emulated operating system (Windows 11, macOS 15). The four detectors are in
 `test/detectors.test.ts`, DoubleAgent in `test/doubleAgent.test.ts`. Hero's own probes for driver traces are in
-`end-to-end/test/automationLeaks.test.ts` and run in the Test Matrix.
+`end-to-end/test/stealthLeaks.test.ts` and run in the Test Matrix.
 
 ## Precautions
 
@@ -25,7 +25,7 @@ Hero runs once per emulated operating system (Windows 11, macOS 15). The four de
 - **Pinned detectors.** The detectors are vendored byte for byte at fixed versions, so verdicts only change when
   Hero or Chrome does. Update one in its own pull request with before-and-after results.
 - **Full reports stay local.** The public log and job summary show counts per detector and the ids of new
-  failures. The full report (every check with its details) is written to `bot-detection/reports/`, which is
+  failures. The full report (every check with its details) is written to `stealth-score/reports/`, which is
   gitignored. CI uploads no report.
 - **Known failures don't block.** `baseline.json` lists each known failure with the issue that fixes it. The test
   fails on a failure that isn't listed, and on a listed one that now passes (remove it then). An entry can say
@@ -43,15 +43,15 @@ cd build
 # Linux: a network namespace with only loopback, and a virtual display, as CI runs it
 sudo ip netns add hero-offline
 sudo ip netns exec hero-offline ip link set lo up
-sudo ip netns exec hero-offline sudo -u "$USER" env "PATH=$PATH" HERO_BOT_DETECTION=1 NODE_ENV=test \
+sudo ip netns exec hero-offline sudo -u "$USER" env "PATH=$PATH" HERO_STEALTH_SCORE=1 NODE_ENV=test \
   ULX_DATA_DIR=.data-test xvfb-run -a -s "-screen 0 1920x1080x24" \
-  npx jest bot-detection/test/detectors.test.js --runInBand
+  npx jest stealth-score/test/detectors.test.js --runInBand
 
 # macOS and Windows: no namespace; the control runs headed
-HERO_BOT_DETECTION=1 NODE_ENV=test ULX_DATA_DIR=.data-test npx jest bot-detection/test/detectors.test.js --runInBand
+HERO_STEALTH_SCORE=1 NODE_ENV=test ULX_DATA_DIR=.data-test npx jest stealth-score/test/detectors.test.js --runInBand
 ```
 
-For DoubleAgent, also see the next section. `HERO_BOT_DETECTION_REPORTS` changes where reports go. `ULX_DEFAULT_BROWSER_ID` picks another installed Chrome, as
+For DoubleAgent, also see the next section. `HERO_STEALTH_SCORE_REPORTS` changes where reports go. `ULX_DEFAULT_BROWSER_ID` picks another installed Chrome, as
 in the rest of the suite.
 
 ## DoubleAgent
@@ -83,13 +83,13 @@ loads every DoubleAgent page in Hero and in the control, and compares their scor
     -addext "subjectAltName=DNS:double-agent.collect,DNS:sub.double-agent.collect,DNS:tls.double-agent.collect,DNS:double-agent-external.collect"
   ```
 
-Then run `bot-detection/test/doubleAgent.test.js` the same way as the detectors. It takes about 3 minutes.
+Then run `stealth-score/test/doubleAgent.test.js` the same way as the detectors. It takes about 3 minutes.
 DoubleAgent's servers listen on port 3000 and up (`COLLECT_PORT`). The TCP plugin is left out: it needs root to
 capture packets, and its check can't fail.
 
 ## Before a new Chrome becomes the default (Chrome gate)
 
-Run the Bot Detection workflow by hand with `browser_id` set to the new Chrome (for example `chrome-160-0`), or call
+Run the Stealth Score workflow by hand with `browser_id` set to the new Chrome (for example `chrome-160-0`), or call
 it from another workflow (`workflow_call` with the same input). The job installs `@stag-org/<browser_id>`, runs both
 suites on the current default and then on the new Chrome, each with its own control, and compares them with
 `lib/chromeGate.ts`. It fails when Hero does worse than the control on a check where it didn't with the current
@@ -104,13 +104,13 @@ On a Mac or a Windows machine, the profile for that OS runs on the OS it claims,
 From the repository root, after `yarn build`:
 
 ```bash
-bot-detection/scripts/run-on-this-machine.sh                        # macOS
-powershell -File bot-detection\scripts\run-on-this-machine.ps1      # Windows
+stealth-score/scripts/run-on-this-machine.sh                        # macOS
+powershell -File stealth-score\scripts\run-on-this-machine.ps1      # Windows
 ```
 
 The script finds or fetches the real Chrome profiles, creates DoubleAgent's certificate, checks the four host names
 (it prints the hosts-file line to add, and doesn't edit the file itself), then runs both suites. Reports go to
-`bot-detection/reports/<date>-<os>/`. There is no network namespace on these machines: the pages are still served
+`stealth-score/reports/<date>-<os>/`. There is no network namespace on these machines: the pages are still served
 locally, and no bot-protected site is contacted. The baseline is kept for the Linux job, so an entry that passes here
 shows as "now passing" without being fixed on Linux: read these runs as reports, not as a gate.
 

@@ -5,7 +5,7 @@
  * have it: what any browser on a Linux runner shows (codecs, TLS cipher order, its own user agent) isn't
  * Hero's.
  *
- * Opt-in: set HERO_BOT_DETECTION=1. Needs (see bot-detection/README.md):
+ * Opt-in: set HERO_STEALTH_SCORE=1. Needs (see stealth-score/README.md):
  * - DoubleAgent's four host names resolving to 127.0.0.1, and its certificate (double-agent/collect/certs);
  * - a clone of Stag-Org/browser-profile-data next to this repository, or DA_PROFILES_DATA_DIR.
  *
@@ -39,7 +39,7 @@ import { ControlRunnerFactory, HeroRunnerFactory } from '../lib/doubleAgentRunne
 import { compare, IBaselineEntry, IComparison, publicSummary } from '../lib/verdict';
 import reportsDir from '../lib/reportsDir';
 
-const runSuite = process.env.HERO_BOT_DETECTION === '1';
+const runSuite = process.env.HERO_STEALTH_SCORE === '1';
 const describeSuite = runSuite ? describe : describe.skip;
 
 const baseline: IBaselineEntry[] = JSON.parse(
@@ -71,7 +71,7 @@ const pluginIds = [
 const detector = { id: 'doubleagent', informational: false };
 
 describeSuite('DoubleAgent', () => {
-  const workDir = Path.join(Os.tmpdir(), `hero-bot-detection-doubleagent-${process.pid}`);
+  const workDir = Path.join(Os.tmpdir(), `hero-stealth-score-doubleagent-${process.pid}`);
   let engine: BrowserEngine;
   let userAgentIds: string[];
   const results: {

@@ -7,6 +7,8 @@
  * Known gaps are marked test.failing and name the issue that fixes them (#36 tracks them all). Such a test passes
  * while its body fails. When a fix makes the body pass, the test fails until the marker is removed.
  *
+ * Part of the Stealth Score tests (stealth-score/README.md); this one runs in the Test Matrix.
+ *
  * Linux only: one session, about 15 seconds.
  */
 import * as Fs from 'fs';
@@ -63,7 +65,7 @@ async function settle(ms = 600): Promise<void> {
   await new Promise(resolve => setTimeout(resolve, ms));
 }
 
-describeOnLinux('Automation leaks a page can observe', () => {
+describeOnLinux('Stealth Score: automation leaks a page can observe', () => {
   beforeAll(async () => {
     const httpServer: ITestKoaServer = await Helpers.runKoaServer();
     const address = nonLoopbackAddress();

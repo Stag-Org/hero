@@ -3,12 +3,12 @@ import * as Path from 'path';
 import { IComparison } from './verdict';
 
 /**
- * The Chrome gate: before a new Chrome becomes Hero's default, the bot-detection suites run once on the current
+ * The Chrome gate: before a new Chrome becomes Hero's default, the Stealth Score suites run once on the current
  * default and once on the new Chrome (each with its own control), and this compares the two runs. The new Chrome
  * fails the gate when Hero does worse than the control on a check where it didn't with the current default, or
  * when one of its runs is missing or had page errors.
  *
- * Usage: node bot-detection/lib/chromeGate.js <reports of the current default> <reports of the new Chrome>
+ * Usage: node stealth-score/lib/chromeGate.js <reports of the current default> <reports of the new Chrome>
  * The output is public (counts and check ids only), like the suites' summaries.
  */
 

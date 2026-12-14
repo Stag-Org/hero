@@ -1,6 +1,6 @@
 /**
  * A page that sets traps for automation traces and keeps what it caught in #out, as JSON (see ILeakProbeState).
- * Used by end-to-end/test/automationLeaks.test.ts (issue #37).
+ * Used by end-to-end/test/stealthLeaks.test.ts (issue #37).
  *
  * Each probe is page code doing what a bot detector does: set a trap, let the page run, count what happened. The
  * page saves its state every 100 ms with the original JSON.stringify, so the test reads it through Hero's isolated
