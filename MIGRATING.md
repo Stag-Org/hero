@@ -516,6 +516,10 @@ folder.
 - **Worker emulation.** _Unreleased (#44)._ Workers are no longer held at a breakpoint while Hero
   injects its overrides. A worker that was already running when Hero attached, or whose emulation
   failed, logs a warning with its URL.
+- **Network RTT.** _Unreleased (#46)._ A session's `deviceProfile.rtt` is 50 or 100 ms (25 is gone)
+  and a value you set is rounded to 50 ms steps: Chrome now reports it natively (Chrome 142 and
+  later), and Chrome only reports RTT in 50 ms steps. `navigator.connection.downlink` reports
+  Chrome's 10 Mbps cap instead of the host's measurement.
 - **Injected script names.** _Unreleased (#43)._ The browser emulator's injected script is named
   like a bundle file (`chunk-<8 hex>.js`), per session, instead of `<anonymous-0.x>`. Code that
   filtered stack traces on the old name needs the new pattern.
@@ -693,6 +697,10 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
   #43._
 - Worker overrides are applied without the Debugger domain or a breakpoint. _Unreleased, #44._
 - 14 measurable launch flags removed. _Unreleased, #39._
+- Chrome sets `hardwareConcurrency` (pages, frames and workers), the network RTT (Chrome 142+) and
+  the user agent in pages itself, through the DevTools protocol, so a page finds no replaced getter
+  for them. `plugins/default-browser-emulator/README.md` lists every remaining injected script and
+  why it stays. _Unreleased, #46._
 - A function Hero replaces twice prints its native source from `toString`. _Unreleased, #71._
 - Event, memory and network information patches are applied once on the prototype and behave like
   Chrome's (wrong receivers throw). _Unreleased, #72 (partly)._

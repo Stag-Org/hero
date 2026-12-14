@@ -33,6 +33,10 @@ import setScreensize from './lib/helpers/setScreensize';
 import setTimezone from './lib/helpers/setTimezone';
 import setLocale from './lib/helpers/setLocale';
 import setActiveAndFocused from './lib/helpers/setActiveAndFocused';
+import setNativeDeviceOverrides, {
+  canDevtoolsOverrideNetworkState,
+  INativeDeviceOverrides,
+} from './lib/helpers/setNativeDeviceOverrides';
 import setScrollbars from './lib/helpers/setScrollbars';
 import selectUserAgentOption from './lib/helpers/selectUserAgentOption';
 import modifyHeaders from './lib/helpers/modifyHeaders';
@@ -153,6 +157,25 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
       this.userAgentData,
     );
     return this.#domOverridesBuilder;
+  }
+
+  // the values Chrome sets itself (#46), each switched off with its injected-script config key
+  protected get nativeOverrides(): INativeDeviceOverrides {
+    const { deviceProfile } = this.emulationProfile;
+    const cores = this.config[InjectedScript.NAVIGATOR_HARDWARE_CONCURRENCY];
+    return {
+      hardwareConcurrency:
+        typeof cores === 'object'
+          ? cores.concurrency
+          : cores
+            ? deviceProfile?.hardwareConcurrency
+            : undefined,
+      rtt:
+        this.config[InjectedScript.NAVIGATOR] &&
+        canDevtoolsOverrideNetworkState(this.emulationProfile)
+          ? deviceProfile?.rtt
+          : undefined,
+    };
   }
 
   protected readonly data: IBrowserData;
@@ -315,6 +338,7 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
       setLocale(emulationProfile, devtools),
       setScreensize(emulationProfile, page, devtools),
       setActiveAndFocused(emulationProfile, devtools),
+      setNativeDeviceOverrides(devtools, this.nativeOverrides),
       setScrollbars(emulationProfile, devtools),
       setPageDomOverrides(this.domOverridesBuilder, this.data, page),
       setGeolocation(emulationProfile, page, { grantPermission: !this.#isGeolocationFromIp }),
@@ -329,6 +353,7 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
       setUserAgent(emulationProfile, devtools, this.userAgentData),
       setTimezone(emulationProfile, devtools),
       setLocale(emulationProfile, devtools),
+      setNativeDeviceOverrides(devtools, this.nativeOverrides),
       setScrollbars(emulationProfile, devtools),
       setPageDomOverrides(this.domOverridesBuilder, this.data, frame.page, frame.devtoolsSession),
       setGeolocation(emulationProfile, frame, { grantPermission: !this.#isGeolocationFromIp }),
@@ -339,6 +364,11 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
     const devtools = worker.devtoolsSession;
     return Promise.all([
       setUserAgent(this.emulationProfile, devtools, this.userAgentData),
+      setNativeDeviceOverrides(devtools, {
+        ...this.nativeOverrides,
+        // a dedicated worker answers "Not supported" and takes its page's network state
+        rtt: worker.type === 'worker' ? undefined : this.nativeOverrides.rtt,
+      }),
       setWorkerDomOverrides(this.domOverridesBuilder, this.data, worker),
     ]);
   }

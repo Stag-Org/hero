@@ -212,7 +212,7 @@ test('should handle a removed frame', async () => {
   const page = await createPage(agent);
   await page.goto(koaServer.baseUrl);
   await page.waitForLoad('PaintingStable');
-  const navigatorPlatform = await page.evaluate<string>(`(() => {
+  const removedFrameNavigator = await page.evaluate<Record<string, any>>(`(() => {
     try {
       const numberOfIframes = window.length;
       const div = document.createElement('div');
@@ -221,13 +221,19 @@ test('should handle a removed frame', async () => {
       div.innerHTML = '<div style="height: 100vh;width: 100vw;position: absolute;left:-10000px;visibility: hidden;"><iframe></iframe></div>';
       const iframeWindow = window[numberOfIframes];
       div.parentNode.removeChild(div);
-      return iframeWindow.navigator.platform;
+      const { platform, hardwareConcurrency, userAgent } = iframeWindow.navigator;
+      return { platform, hardwareConcurrency, userAgent };
     } catch (error) {
       console.error(error);
     }
   })()`);
   await page.close();
-  expect(navigatorPlatform).toBe(agent.emulationProfile.windowNavigatorPlatform);
+  // a removed frame's navigator: Chrome reports an empty user agent, but the device's platform and cores (#46)
+  expect(removedFrameNavigator).toEqual({
+    platform: agent.emulationProfile.windowNavigatorPlatform,
+    hardwareConcurrency: agent.emulationProfile.deviceProfile.hardwareConcurrency,
+    userAgent: '',
+  });
 });
 
 test('should set user agent on same origin frames', async () => {
