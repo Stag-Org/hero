@@ -124,7 +124,12 @@ describe('Frames Out of Process', () => {
 
   it('should keep track of a frames OOP state', async () => {
     await page.goto(server.emptyPage);
-    const framePromise = page.waitOn('frame-created');
+    // Wait for the frame's own navigation, not the iframe's load event in the parent.
+    // An out-of-process frame reports its url on its own devtools session, and Hero
+    // applies it only once that session is initialized, which can be after the load.
+    const framePromise = page.waitOn('frame-navigated', ({ frame }) => {
+      return frame.url === `${server.crossProcessBaseUrl}/empty.html`;
+    });
     await attachFrame(page, 'frame1', `${server.crossProcessBaseUrl}/empty.html`);
     const { frame } = await framePromise;
     expect(frame.url).toContain('/empty.html');
