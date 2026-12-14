@@ -53,7 +53,13 @@ import { ICommandableTarget } from './CommandRunner';
 import DomStateListener from './DomStateListener';
 import FrameEnvironment from './FrameEnvironment';
 import InjectedScripts from './InjectedScripts';
+import {
+  IChallengeResult,
+  IDetectedChallenge,
+} from '@stag-org/unblocked-specification/agent/browser/IChallenge';
 import Session from './Session';
+import TabChallenges, { IWaitForChallengeOptions } from './challenges/TabChallenges';
+import Core from '../index';
 
 const { log } = Log(module);
 
@@ -73,6 +79,7 @@ export default class Tab
   public isClosing = false;
   public isReady: Promise<void>;
   public readonly mirrorPage: MirrorPage;
+  public readonly challenges: TabChallenges;
 
   protected readonly logger: IBoundLog;
   private readonly mirrorNetwork: MirrorNetwork;
@@ -149,6 +156,12 @@ export default class Tab
       loadResourceDetails: MirrorNetwork.loadResourceFromDb.bind(MirrorNetwork, this.session.db),
     });
     this.mirrorPage = this.createMirrorPage();
+    this.challenges = new TabChallenges(
+      this,
+      () => Core.challengeDetectors ?? [],
+      () => Core.onChallenge,
+      this.logger,
+    );
 
     this.listen();
     this.isReady = this.waitForReady();
@@ -171,6 +184,8 @@ export default class Tab
       this.waitForMillis,
       this.waitForNewTab,
       this.waitForResources,
+      this.waitForChallenge,
+      this.getChallenges,
       this.runPluginCommand,
       this.addRemoteEventListener,
       this.removeRemoteEventListener,
@@ -516,9 +531,38 @@ export default class Tab
 
   public async goto(
     url: string,
-    options?: { timeoutMs?: number; referrer?: string },
+    options?: {
+      timeoutMs?: number;
+      referrer?: string;
+      handleChallenges?: boolean | IWaitForChallengeOptions;
+    },
   ): Promise<IResourceMeta> {
-    return await this.page.goto(url, options);
+    const resource = await this.page.goto(url, options);
+    if (!options?.handleChallenges) return resource;
+
+    // a challenge page answers first: wait it out, and resolve with the page behind it
+    const challengeOptions = options.handleChallenges === true ? {} : options.handleChallenges;
+    await this.challenges.onResource(resource);
+    const result = await this.challenges.waitForChallenge(challengeOptions);
+    if (result?.outcome === 'passed') {
+      const document = this.challenges.lastDocument;
+      if (document && document.id !== resource.id) return document;
+    }
+    return resource;
+  }
+
+  /**
+   * Waits for a challenge page (interstitial or widget) in this tab to clear. Resolves with null if there is none.
+   */
+  public async waitForChallenge(
+    options?: IWaitForChallengeOptions,
+  ): Promise<IChallengeResult | null> {
+    return await this.challenges.waitForChallenge(options);
+  }
+
+  /** Every challenge this tab ran into, and how each ended. */
+  public getChallenges(): Promise<IChallengeResult[]> {
+    return Promise.resolve([...this.challenges.results]);
   }
 
   public async goBack(options?: { timeoutMs?: number }): Promise<string> {
@@ -901,6 +945,7 @@ export default class Tab
   private listen(): void {
     const page = this.page;
     this.events.on(this, 'resource', this.onResource.bind(this));
+    this.events.on(this, 'resource', resource => void this.challenges.onResource(resource));
 
     this.close = this.close.bind(this);
     this.events.once(page, 'close', this.close);
@@ -1103,6 +1148,8 @@ export interface ITabEventParams {
   'resource-requested': IResourceMeta;
   resource: IResourceMeta;
   'websocket-message': IWebsocketMessage;
+  challenge: IDetectedChallenge & { url: string; detectedAt: number };
+  'challenge-resolved': IChallengeResult;
 }
 
 export function stringToRegex(str: string): RegExp {

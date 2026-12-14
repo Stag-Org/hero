@@ -4,6 +4,7 @@ import * as Database from 'better-sqlite3';
 import { Database as SqliteDatabase, Transaction } from 'better-sqlite3';
 import env from '../env';
 import AwaitedEventsTable from '../models/AwaitedEventsTable';
+import ChallengesTable from '../models/ChallengesTable';
 import CommandsTable from '../models/CommandsTable';
 import DetachedElementsTable from '../models/DetachedElementsTable';
 import DetachedResourcesTable from '../models/DetachedResourcesTable';
@@ -59,6 +60,7 @@ export default class SessionDb {
   public detachedElements: DetachedElementsTable;
   public detachedResources: DetachedResourcesTable;
   public snippets: SnippetsTable;
+  public challenges: ChallengesTable;
   public interactions: InteractionStepsTable;
   public flowHandlers: FlowHandlersTable;
   public flowCommands: FlowCommandsTable;
@@ -191,6 +193,7 @@ export default class SessionDb {
     this.detachedElements = new DetachedElementsTable(this.db);
     this.detachedResources = new DetachedResourcesTable(this.db);
     this.snippets = new SnippetsTable(this.db);
+    this.challenges = new ChallengesTable(this.db);
     this.flowHandlers = new FlowHandlersTable(this.db);
     this.flowCommands = new FlowCommandsTable(this.db);
     this.pageLogs = new PageLogsTable(this.db);
@@ -219,6 +222,7 @@ export default class SessionDb {
       this.detachedElements,
       this.detachedResources,
       this.snippets,
+      this.challenges,
       this.flowHandlers,
       this.flowCommands,
       this.pageLogs,

@@ -38,6 +38,10 @@ export type THeroCoreEvents = Pick<
   'browser-has-no-open-windows' | 'browser-launched' | 'all-browsers-closed'
 >;
 
+import { IChallengeDetector } from '@stag-org/unblocked-specification/agent/browser/IChallenge';
+import CloudflareChallengeDetector from './lib/challenges/CloudflareChallengeDetector';
+import { IChallengeHandler } from './lib/challenges/TabChallenges';
+
 export default class HeroCore extends TypedEventEmitter<THeroCoreEvents & { close: void }> {
   /**
    * Lets a client ask Core to load (require) plugins by module name or path. Off by default: Core only loads
@@ -64,6 +68,18 @@ export default class HeroCore extends TypedEventEmitter<THeroCoreEvents & { clos
   ];
 
   public static onShutdown: () => void;
+
+  /**
+   * Recognise challenge pages (interstitials and widgets). Add your own detectors to this list. See
+   * docs/advanced-concepts/challenges.md.
+   */
+  public static challengeDetectors: IChallengeDetector[] = [new CloudflareChallengeDetector()];
+
+  /**
+   * Hand a challenge to your own code (eg, an outside solving service) when a tab waits for it. Return an outcome
+   * to end Hero's handling, or nothing to let Hero wait it out (and click a widget's checkbox once).
+   */
+  public static onChallenge?: IChallengeHandler;
 
   public static dataDir = Env.dataDir;
   public static instances: HeroCore[] = [];

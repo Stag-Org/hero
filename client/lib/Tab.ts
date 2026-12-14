@@ -1,3 +1,5 @@
+import IGotoOptions from '@stag-org/hero-interfaces/IGotoOptions';
+import { IChallengeResult } from '@stag-org/unblocked-specification/agent/browser/IChallenge';
 import StateMachine from '@ulixee/awaited-dom/base/StateMachine';
 import {
   ISuperElement,
@@ -193,13 +195,26 @@ export default class Tab extends AwaitedEventTarget<IEventType> {
     return this.mainFrameEnvironment.getComputedStyle(element, pseudoElement);
   }
 
-  public async goto(
-    href: string,
-    options?: { timeoutMs?: number; referrer?: string },
-  ): Promise<Resource> {
+  public async goto(href: string, options?: IGotoOptions): Promise<Resource> {
     const coreTab = await this.#coreTabOrReject;
     const resource = await coreTab.goto(href, options);
     return createResource(Promise.resolve(coreTab), resource);
+  }
+
+  /**
+   * Waits for a challenge page in this tab (an interstitial such as Cloudflare's "Just a moment...", or a widget
+   * such as Turnstile) to clear. Interstitials are waited out; a widget's checkbox is clicked once with
+   * human-emulated input. Resolves with null if the tab shows no challenge. Never retries.
+   */
+  public async waitForChallenge(options?: { timeoutMs?: number }): Promise<IChallengeResult | null> {
+    const coreTab = await this.#coreTabOrReject;
+    return await coreTab.waitForChallenge(options);
+  }
+
+  /** Every challenge page this tab ran into, and how each ended. */
+  public async getChallenges(): Promise<IChallengeResult[]> {
+    const coreTab = await this.#coreTabOrReject;
+    return await coreTab.getChallenges();
   }
 
   public async goBack(options?: { timeoutMs?: number }): Promise<string> {
