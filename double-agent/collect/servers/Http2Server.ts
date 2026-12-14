@@ -1,10 +1,13 @@
 import * as http2 from 'http2';
+import type { Duplex } from 'stream';
+import type { TLSSocket } from 'tls';
 import Certs from './Certs';
 import createHttpRequestHandler from '../lib/createHttpRequestHandler';
 import createWebsocketHandler from '../lib/createWebsocketHandler';
 import IServerContext from '../interfaces/IServerContext';
 import BaseServer from './BaseServer';
 import { IRoutesByPath } from '../lib/Plugin';
+import Http2FrameTap from './Http2FrameTap';
 
 export interface IHttp2SessionActivity {
   type: string;
@@ -19,6 +22,7 @@ export default class Http2Server extends BaseServer {
   }[] = [];
 
   private http2Server: http2.Http2SecureServer;
+  private connectingFrameTap: Http2FrameTap | null = null;
 
   constructor(port: number, routesByPath: IRoutesByPath) {
     super('http2', port, routesByPath);
@@ -33,11 +37,12 @@ export default class Http2Server extends BaseServer {
       allowHTTP1: true, // allow http1 for older browsers
     };
 
-    this.http2Server = await new Promise<http2.Http2SecureServer>((resolve) => {
+    this.http2Server = await new Promise<http2.Http2SecureServer>(resolve => {
       const server = http2.createSecureServer(options, httpRequestHandler);
+      this.tapHttp2Connections(server);
       server.on('upgrade', websocketHandler);
       server.on('checkContinue', (request, response) => {
-        const session = this.sessions.find((x) => x.session === request.stream.session);
+        const session = this.sessions.find(x => x.session === request.stream.session);
         session.activity.push({
           type: 'checkContinue',
           data: {
@@ -47,13 +52,18 @@ export default class Http2Server extends BaseServer {
         });
         response.writeContinue();
       });
-      server.on('session', (session) => {
+      server.on('session', session => {
+        const frameTap = this.connectingFrameTap;
+        this.connectingFrameTap = null;
+        if (frameTap) exposeSocketDetails(session, frameTap.socket);
+
         const sessionActivity = {
           session,
           id: `${session.socket.remoteAddress}:${session.socket.remotePort}`,
           activity: [] as IHttp2SessionActivity[],
         };
         const activity = sessionActivity.activity;
+        let hasRecordedOpeningFrames = false;
         session.on('connect', () => {
           activity.push({
             type: 'connect',
@@ -64,7 +74,7 @@ export default class Http2Server extends BaseServer {
         });
 
         this.sessions.push(sessionActivity);
-        session.on('ping', (bytes) => {
+        session.on('ping', bytes => {
           activity.push({
             type: 'ping',
             data: bytes.toString('utf8'),
@@ -89,7 +99,7 @@ export default class Http2Server extends BaseServer {
             },
           });
         });
-        session.on('remoteSettings', (remoteSettings) => {
+        session.on('remoteSettings', remoteSettings => {
           const settings: any = {};
           for (const [key, value] of Object.entries(http2.getDefaultSettings())) {
             // aliased property
@@ -106,7 +116,7 @@ export default class Http2Server extends BaseServer {
             },
           });
         });
-        session.on('localSettings', (settings) => {
+        session.on('localSettings', settings => {
           activity.push({
             type: 'localSettings',
             data: {
@@ -127,6 +137,13 @@ export default class Http2Server extends BaseServer {
           });
         });
         session.on('stream', (stream, headers, flags) => {
+          if (frameTap && !hasRecordedOpeningFrames) {
+            hasRecordedOpeningFrames = true;
+            // the tap keeps adding to this list until the client acknowledges the server's SETTINGS
+            activity.push({ type: 'openingFrames', data: frameTap.openingFrames });
+            activity.push({ type: 'priorityFrames', data: frameTap.priorityFrames });
+          }
+          const headersFrame = frameTap?.getHeadersFrame(stream.id);
           activity.push({
             type: 'stream',
             data: {
@@ -136,13 +153,16 @@ export default class Http2Server extends BaseServer {
               scheme: headers[':scheme'],
               path: headers[':path'],
               flags,
+              // Node reports 16 for every stream since 22.23/24.2 (DEP0194). Kept as it was so
+              // older profiles still compare; the real values are in priority.
               weight: stream.state.weight,
+              priority: headersFrame?.priority,
               hpackOutboundSize: session.state.deflateDynamicTableSize,
               hpackInboundSize: session.state.inflateDynamicTableSize,
               remoteWindowSize: session.state.remoteWindowSize,
             },
           });
-          stream.on('streamClosed', (code) => {
+          stream.on('streamClosed', code => {
             activity.push({
               type: 'streamClosed',
               data: { code, remoteWindowSize: session.state?.remoteWindowSize },
@@ -167,8 +187,44 @@ export default class Http2Server extends BaseServer {
   }
 
   public async stop(): Promise<any> {
-    this.sessions.forEach((x) => x.session.close());
+    this.sessions.forEach(x => x.session.close());
     this.http2Server.close();
     console.log(`HTTPS Server closed (port: ${this.port}`);
   }
+
+  // Hand Node's http2 session a pass-through stream that records the client's frames. HTTP/1.1
+  // connections keep the plain TLS socket.
+  private tapHttp2Connections(server: http2.Http2SecureServer): void {
+    const listeners = server.listeners('secureConnection') as ((socket: Duplex) => void)[];
+    server.removeAllListeners('secureConnection');
+    server.on('secureConnection', (socket: TLSSocket) => {
+      if (socket.alpnProtocol !== 'h2') {
+        for (const listener of listeners) listener.call(server, socket);
+        return;
+      }
+      const frameTap = new Http2FrameTap(socket);
+      // Node creates the session (and emits 'session') synchronously from this listener
+      this.connectingFrameTap = frameTap;
+      try {
+        for (const listener of listeners) listener.call(server, frameTap);
+      } finally {
+        this.connectingFrameTap = null;
+      }
+    });
+  }
+}
+
+// Node wraps a non-native stream in a JSStreamSocket, which knows no peer address, TLS state or
+// ALPN protocol. Request handlers read these (eg, extractRequestDetails uses remoteAddress/Port).
+function exposeSocketDetails(session: http2.ServerHttp2Session, tlsSocket: TLSSocket): void {
+  const socket = session.socket as any;
+  socket._peername = {
+    address: tlsSocket.remoteAddress,
+    family: tlsSocket.remoteFamily,
+    port: tlsSocket.remotePort,
+  };
+  socket._sockname = { address: tlsSocket.localAddress, port: tlsSocket.localPort };
+  socket.encrypted = true;
+  socket.alpnProtocol = tlsSocket.alpnProtocol;
+  socket.servername = (tlsSocket as any).servername;
 }

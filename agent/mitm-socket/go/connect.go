@@ -175,6 +175,10 @@ func handleSocket(connectArgs ConnectArgs, sessionArgs SessionArgs, signals *Sig
 	}
 	SendToIpc(id, "connected", connected)
 
+	if protocol == "h2" && !sessionArgs.DisableH2Priority {
+		domainSocketPiper.h2Priority = NewH2PriorityWriter()
+	}
+
 	if uTlsConn != nil {
 		domainSocketPiper.Pipe(uTlsConn)
 	} else {
@@ -206,11 +210,13 @@ type ConnectArgs struct {
 type SessionArgs struct {
 	IpcSocketPath      string
 	RejectUnauthorized bool
-	UserAgent           string
+	UserAgent          string
 	ClientHelloId      string
 	TcpTtl             int
 	TcpWindowSize      int
 	Debug              bool
 	DebugData          bool
 	Mode               string
+	// leaves Node's HTTP/2 HEADERS frames without Chrome's stream priority (#47)
+	DisableH2Priority bool
 }

@@ -39,8 +39,9 @@ that, plus a postinstall patch for people who use upstream's npm-published `@uli
   Jest tests don't use puppeteer.
 - **`pcap` (optional, DoubleAgent's TCP plugin) doesn't compile** against Node 26's V8 (old NAN bindings). Yarn
   skips it because it's optional.
-- **Warnings, not errors:** Node prints `DEP0194` (HTTP/2 priority signaling was removed in Node 24.2 / 22.23, so
-  the priority Hero forwards from Chrome is now ignored) and `DEP0169` (`url.parse()` in `lookupPublicIp.ts`).
+- **Warnings, not errors:** Node prints `DEP0169` (`url.parse()` in `lookupPublicIp.ts`). Node 24.2 and 22.23
+  removed HTTP/2 priority signalling (`DEP0194`); Hero no longer passes priority options to Node, and the MITM
+  socket writes Chrome's stream priority into each HEADERS frame itself (#47).
 
 ## Running the data workflows on Stag-Org
 

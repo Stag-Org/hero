@@ -59,6 +59,8 @@ jobs:
       - name: Build modules
         run: yarn build
         env:
+          # test the Go connect helper in this commit, not the last release's binary
+          ULX_MITM_REBUILD_SOCKET: 'true'
           PUPPETEER_SKIP_DOWNLOAD: 'true'
 
       # Hero's default is the newest installed Chrome that has emulator data, so read it before adding another one

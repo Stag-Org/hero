@@ -339,10 +339,9 @@ export default class MitmRequestAgent {
   private async http2Request(ctx: IMitmRequestContext): Promise<http2.ClientHttp2Stream> {
     const client = await this.createHttp2Session(ctx);
     ctx.setState(ResourceState.CreateProxyToServerRequest);
-    // a direct request (DirectHttpRequest) has no browser stream to copy a weight from
-    const weight = (ctx.clientToProxyRequest as Http2ServerRequest)?.stream?.state?.weight;
-
-    return client.request(ctx.requestHeaders, { waitForTrailers: true, weight, exclusive: true });
+    // Node ignores priority options since 24.2 and 22.23 (DEP0194). The MITM socket adds Chrome's stream priority
+    // to each HEADERS frame instead, from the request's `priority` header (mitm-socket/go/h2_priority.go, #47).
+    return client.request(ctx.requestHeaders, { waitForTrailers: true });
   }
 
   private async createHttp2Session(ctx: IMitmRequestContext): Promise<ClientHttp2Session> {
