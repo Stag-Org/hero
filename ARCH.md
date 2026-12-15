@@ -231,7 +231,7 @@ flowchart LR
 - Its output is the same bundle format the extension writes, so the munger handles both lanes with
   the same code. Assets are saved content-addressed and listed in a `manifest.json`.
 - It runs on developer Macs under PM2 today; an EC2 deployment is planned. The `stag-org-hero`
-  branch moves it from `@ulixee/*` 2.0.0-alpha.34 to this fork's `@stag-org/*` 2.0.0-alpha.36.
+  branch moves it from `@ulixee/*` 2.0.0-alpha.34 to this fork's `@stag-org/*` 2.0.0-alpha.37.
 
 ### cdp-snap-ext
 

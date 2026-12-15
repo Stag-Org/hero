@@ -41,7 +41,7 @@ ENV ULX_DISPLAY_MODE=virtual
 ENV ULX_NO_CHROME_SANDBOX=true
 
 FROM base AS app
-# displayMode needs a Hero release after 2.0.0-alpha.36
+# displayMode needs 2.0.0-alpha.37 or newer
 ARG HERO_VERSION=latest
 WORKDIR /home/hero/app
 COPY docker/example.js ./

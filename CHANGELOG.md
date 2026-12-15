@@ -3,11 +3,30 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
-# Unreleased
+# [2.0.0-alpha.37](https://github.com/Stag-Org/hero/compare/v2.0.0-alpha.36...v2.0.0-alpha.37) (2026-12-15)
 
 ### BREAKING CHANGES
 
-* **client:** `getJsValue` (on `Hero`, `Tab` and `FrameEnvironment`) and the execute-js plugin's `executeJs` now run in Hero's isolated world by default, so the website can't observe them. The isolated world shares the DOM but not the page's JavaScript globals: an expression that reads a global the page defined (`window.__NEXT_DATA__`) or calls a page function now needs `{ world: 'main' }`, as in `hero.getJsValue('window.__NEXT_DATA__', { world: 'main' })` or `hero.executeJs({ world: 'main' }, fn, ...args)`. Values the browser emulator changes in page JavaScript (such as `navigator.hardwareConcurrency`) read as the real browser's in the isolated world. A `ReferenceError` from an isolated call names the fix. To keep the old behaviour for a whole session, create Hero with `defaultJsWorld: 'main'`. See [JavaScript Worlds](docs/advanced-client/frame-environment.md#js-worlds).
+* **client:** `getJsValue` (on `Hero`, `Tab` and `FrameEnvironment`) and the execute-js plugin's `executeJs` now run in Hero's isolated world by default, so the website can't observe them. The isolated world shares the DOM but not the page's JavaScript globals: an expression that reads a global the page defined (`window.__NEXT_DATA__`) or calls a page function now needs `{ world: 'main' }`, as in `hero.getJsValue('window.__NEXT_DATA__', { world: 'main' })` or `hero.executeJs({ world: 'main' }, fn, ...args)`. Values the browser emulator changes in page JavaScript (such as `navigator.hardwareConcurrency`) read as the real browser's in the isolated world. A `ReferenceError` from an isolated call names the fix. To keep the old behaviour for a whole session, create Hero with `defaultJsWorld: 'main'`. See [JavaScript Worlds](docs/advanced-client/frame-environment.md#js-worlds). (#42, PR 88)
+* **default-browser-emulator:** 14 Chrome launch flags whose effect a page can measure are no longer passed. Timers in background tabs are throttled as in a normal Chrome, Windows profiles show scrollbars that take space, `http:` scripts on `https:` pages are blocked as mixed content, and lazy iframes load lazily. Add flags back with a Core plugin's `onNewBrowser`; the removed list is `removedPageMeasurableFlags`. See [MIGRATING.md](MIGRATING.md#10-fewer-chrome-launch-flags). (#39, PR 86)
+* **default-browser-emulator:** each session takes its screen, window and device pixel ratio from a real product of its emulated device instead of a fixed 1440 × 900 screen at ratio 1, so sizes vary between sessions and screenshots are larger on devices with a ratio above 1. Pass a `viewport` to keep fixed sizes. (#23, PR 75)
+
+### Features
+
+* **agent:** `displayMode: 'headless' | 'headed' | 'virtual'` (or `ULX_DISPLAY_MODE`). `virtual` runs headed Chrome on an Xvfb display that Hero starts and stops itself, so a Linux server without a display can run the headed browser. `docker/Dockerfile` builds an image that runs this way. See [Display Modes](docs/advanced-concepts/display-modes.md). (#54, PR 101)
+* **core:** `hero.request(url, init)` fetches a URL from Core with the session's identity (TLS ClientHello, HTTP/2 settings, Chrome's header order, cookies shared with the browser, upstream proxy) and no tab, also in a `mode: 'browserless'` session. (#56, PR 85)
+* **core:** bot-check pages (Cloudflare's interstitial and Turnstile widget first) are recognised and waited out, a widget's checkbox is clicked once with the human emulator, and the outcome is reported. (#52, PR 87)
+* **default-browser-emulator:** `localeFromIp: true` takes a session's languages and geolocation from its exit IP. (#48, PR 83)
+* **client:** `getJsValue` and `executeJs` take a `world` option, and sessions a `defaultJsWorld`. (#42, PR 88)
+
+### Bug Fixes
+
+* **mitm-socket:** HTTP/2 requests carry Chrome's stream priority again (exclusive, weight from the request's `priority` header, dependency on the newest open stream at least as urgent), and the connection acknowledges the server's SETTINGS after its first request, as Chrome does. Node 24+ had dropped the priority fields. (#47, PR 100)
+* **default-browser-emulator:** Chrome sets `hardwareConcurrency`, the network RTT (Chrome 142+) and the page user agent itself through the DevTools protocol, so a page finds no replaced getter for them. A session's `deviceProfile.rtt` is 50 or 100 ms. (#46, PR 97)
+* **default-browser-emulator:** functions Hero replaces print their native source, built-in patches are applied once on prototypes, `Proxy`, `SharedWorker` and WebAssembly errors behave like Chrome's, and request headers follow the closest recorded Chrome order. (#70-#73, PR 82)
+* **default-browser-emulator:** each session has its own injected script name and hidden key. (#43, PR 84)
+* **agent:** main-world context ids are found without `Runtime.enable` (#38, PR 79); closed shadow roots are no longer rewritten in the page (#40, PR 80); isolated-world callbacks use a DevTools binding instead of the console (#41, PR 81); worker emulation no longer uses the Debugger domain (#44, PR 89, PR 92).
+* **agent:** headed Chrome waits for a page's first paint before an interaction, because it drops input that arrives earlier. (#54, PR 101)
 
 # [2.0.0-alpha.36](https://github.com/Stag-Org/hero/compare/v2.0.0-alpha.35...v2.0.0-alpha.36) (2026-12-13)
 
