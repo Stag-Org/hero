@@ -173,6 +173,11 @@ jobs:
         if: ${{ matrix.os == 'ubuntu-22.04' && matrix.node-version == 26 }}
         run: NODE_OPTIONS=--max-old-space-size=4096 yarn lint
 
+      - name: Strict TypeScript for the packages that pass it (#59)
+        # each package with a tsconfig.strict.json compiles with strict: true; see issue #59 for the rest
+        if: ${{ matrix.os == 'ubuntu-22.04' && matrix.node-version == 26 }}
+        run: yarn typecheck:strict
+
       - name: Check the README support matrix (#60)
         # README.md's support matrix is generated from package.json, this workflow and the emulator data
         if: ${{ matrix.os == 'ubuntu-22.04' && matrix.node-version == 26 }}

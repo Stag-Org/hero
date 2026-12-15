@@ -2,7 +2,7 @@ import { URL } from 'url';
 
 // logic from https://github.com/Rob--W/proxy-from-env
 
-export function getProxyForUrl(url: string): URL {
+export function getProxyForUrl(url: string): URL | null {
   const parsedUrl = new URL(url);
   let protocol = parsedUrl.protocol;
   let hostname = parsedUrl.host;

@@ -30,7 +30,7 @@ export default function downloadFile(
     file.once('finish', downloaderPromise.resolve);
     file.once('error', downloaderPromise.reject);
     response.pipe(file);
-    totalBytes = parseInt(response.headers['content-length'], 10);
+    totalBytes = parseInt(response.headers['content-length'] ?? '', 10);
     if (progressCallback) response.on('data', onData);
   });
   request.once('error', downloaderPromise.reject);
@@ -38,7 +38,7 @@ export default function downloadFile(
 
   function onData(chunk: Buffer | string): void {
     downloadedBytes += Buffer.byteLength(chunk);
-    progressCallback(downloadedBytes, totalBytes);
+    progressCallback?.(downloadedBytes, totalBytes);
   }
 }
 
@@ -50,7 +50,8 @@ export function httpGet(
   const httpModule = options.protocol === 'https:' ? https : http;
 
   const request = httpModule.request(options, (res: http.IncomingMessage): void => {
-    if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+    const statusCode = res.statusCode ?? 0;
+    if (statusCode >= 300 && statusCode < 400 && res.headers.location) {
       httpGet(res.headers.location, response);
     } else {
       response(res);

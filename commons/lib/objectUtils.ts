@@ -12,10 +12,10 @@ export function omit<T, Keys extends keyof T & string>(
   object: T,
   keys: Keys[],
 ): Pick<T, Exclude<keyof T, Keys>> {
-  object = Object(object);
+  const source: Record<string, unknown> = Object(object);
   const result = {} as any;
 
-  for (const [key, value] of Object.entries(object)) {
+  for (const [key, value] of Object.entries(source)) {
     if (!keys.includes(key as any)) {
       result[key] = value;
     }
@@ -27,10 +27,10 @@ export function pick<T, Keys extends keyof T & string>(
   object: T,
   keys: Keys[],
 ): Pick<T, Exclude<keyof T, Keys>> {
-  object = Object(object);
+  const source: Record<string, unknown> = Object(object);
   const result = {} as any;
 
-  for (const [key, value] of Object.entries(object)) {
+  for (const [key, value] of Object.entries(source)) {
     if (keys.includes(key as any)) {
       result[key] = value;
     }

@@ -11,7 +11,13 @@ const sourceMapUrlRegex =
   /(?:\/\/[@#][\s]*sourceMappingURL=([^\s'"]+)[\s]*$)|(?:\/\*[@#][\s]*sourceMappingURL=([^\s*'"]+)[\s]*(?:\*\/)[\s]*$)/gm;
 const fileUrlPrefix = 'file://';
 
-let kIsNodeError: symbol;
+let kIsNodeError: symbol | undefined;
+
+interface ISourceMap {
+  url: string | null;
+  map: TraceMap | null;
+  rawMap: any;
+}
 try {
   // Get a deliberate ERR_INVALID_ARG_TYPE
   // TODO is there a better way to reliably get an instance of NodeError?
@@ -26,9 +32,7 @@ try {
 }
 
 export class SourceMapSupport {
-  private static sourceMapCache: {
-    [source: string]: { map: TraceMap; url: string; rawMap: any };
-  } = {};
+  private static sourceMapCache: { [source: string]: ISourceMap | null } = {};
 
   private static resolvedPathCache: { [file_url: string]: string } = {};
   private static cacheKeys: { [file_url: string]: string } = {};
@@ -58,7 +62,7 @@ export class SourceMapSupport {
     }
   }
 
-  static getSourceFile(filename: string): { path: string; content?: string } {
+  static getSourceFile(filename: string): { path: string; content?: string | null } {
     const sourceMap = this.retrieveSourceMap(filename);
     if (!sourceMap.map)
       return {
@@ -78,7 +82,7 @@ export class SourceMapSupport {
   static getOriginalSourcePosition(
     position: ISourceCodeLocation,
     includeContent = false,
-  ): ISourceCodeLocation & { name?: string; content?: string } {
+  ): ISourceCodeLocation & { name?: string; content?: string | null } {
     // already translated
     if (position.source) {
       if (includeContent && 'content' in position)
@@ -97,7 +101,7 @@ export class SourceMapSupport {
         // so is *already* as absolute as possible.
         // However, we want to ensure we output in same format as input: URL or native path
         originalPosition.source = matchStyleOfPathOrUrl(position.filename, originalPosition.source);
-        let content: string = null;
+        let content: string | null = null;
         if (includeContent) {
           content = SourceLoader.getFileContents(originalPosition.source);
         }
@@ -106,7 +110,7 @@ export class SourceMapSupport {
           filename: position.filename,
           column: originalPosition.column,
           line: originalPosition.line,
-          name: originalPosition.name,
+          name: originalPosition.name ?? undefined,
           content,
         };
       }
@@ -118,20 +122,17 @@ export class SourceMapSupport {
   static retrieveSourceMap(
     source: string,
     overrideSourceRoot?: string,
-  ): {
-    url: string;
-    map: TraceMap;
-    rawMap: any;
-  } {
+  ): ISourceMap {
     const cacheKey = this.getCacheKey(source);
-    if (this.sourceMapCache[cacheKey]) return this.sourceMapCache[cacheKey];
+    const cached = this.sourceMapCache[cacheKey];
+    if (cached) return cached;
 
     // Find the *last* sourceMappingURL to avoid picking up sourceMappingURLs from comments, strings, etc.
-    let sourceMappingURL: string;
+    let sourceMappingURL: string | undefined;
     let sourceMapData: string | any;
 
-    let match: RegExpMatchArray;
-    const fileData = SourceLoader.getFileContents(source);
+    let match: RegExpExecArray | null;
+    const fileData = SourceLoader.getFileContents(source) ?? '';
     // eslint-disable-next-line no-cond-assign
     while ((match = sourceMapUrlRegex.exec(fileData))) {
       sourceMappingURL = match[1];
@@ -153,7 +154,7 @@ export class SourceMapSupport {
       if (overrideSourceRoot) {
         const sourceMapJson = JSON.parse(sourceMapData);
         sourceMapJson.sourceRoot = overrideSourceRoot;
-        sourceMapJson.sources = sourceMapJson.sources.map(x => {
+        sourceMapJson.sources = sourceMapJson.sources.map((x: string) => {
           // make relative to new source root
           if (x.startsWith('..')) return x.substring(1);
           return x;
@@ -161,22 +162,25 @@ export class SourceMapSupport {
         sourceMapData = sourceMapJson;
       }
       // eslint-disable-next-line no-multi-assign
+      // sourceMapData is only set when a sourceMappingURL was found
+      const url = sourceMappingURL as string;
       const sourceMap = {
-        url: sourceMappingURL,
-        map: new AnyMap(sourceMapData, sourceMappingURL),
+        url,
+        map: new AnyMap(sourceMapData, url),
         rawMap: sourceMapData,
       };
       this.sourceMapCache[cacheKey] = sourceMap;
       // Overwrite trace-mapping's resolutions, because they do not handle Windows paths the way we want.
       sourceMap.map.resolvedSources = sourceMap.map.sources.map(s =>
-        supportRelativeURL(sourceMap.url, s),
+        supportRelativeURL(sourceMap.url, s ?? ''),
       );
 
       // Load all sources stored inline with the source map into the file cache
       // to pretend like they are already loaded. They may not exist on disk.
-      if (sourceMap.map.sourcesContent) {
+      const sourcesContent = sourceMap.map.sourcesContent;
+      if (sourcesContent) {
         sourceMap.map.resolvedSources.forEach((resolvedSource, i) => {
-          const contents = sourceMap.map.sourcesContent[i];
+          const contents = sourcesContent[i];
           if (contents) {
             SourceLoader.setFileContents(resolvedSource, contents);
           }
@@ -194,10 +198,10 @@ export class SourceMapSupport {
       };
     }
 
-    return this.sourceMapCache[cacheKey];
+    return this.sourceMapCache[cacheKey] as ISourceMap;
   }
 
-  public static getCacheKey(pathOrFileUrl): string {
+  public static getCacheKey(pathOrFileUrl: string): string {
     if (this.cacheKeys[pathOrFileUrl]) return this.cacheKeys[pathOrFileUrl];
 
     let result = pathOrFileUrl.trim();
@@ -255,8 +259,8 @@ export class SourceMapSupport {
     }
 
     // track fn name as we go backwards through stack
-    const processedStack = [];
-    let containingFnName: string = null;
+    const processedStack: string[] = [];
+    let containingFnName: string | null = null;
     for (let i = stack.length - 1; i >= 0; i--) {
       let frame = stack[i];
       if (frame.isNative()) {
@@ -266,8 +270,9 @@ export class SourceMapSupport {
         if (filename && !filename.endsWith('.ts')) {
           const position = this.getOriginalSourcePosition({
             filename,
-            line: frame.getLineNumber(),
-            column: frame.getColumnNumber() - 1,
+            // a frame with a file name always has a position; 0 / -1 only if V8 gives none
+            line: frame.getLineNumber() ?? 0,
+            column: (frame.getColumnNumber() ?? 0) - 1,
           });
           if (position.source) {
             const fnName = containingFnName ?? frame.getFunctionName();
@@ -276,7 +281,7 @@ export class SourceMapSupport {
                 position.source = position.source.replace(toReplace, '');
               }
             }
-            containingFnName = position.name;
+            containingFnName = position.name ?? null;
             frame = new Proxy(frame, {
               get(target: NodeJS.CallSite, p: string | symbol): any {
                 if (p === 'getFunctionName') return () => fnName;
@@ -284,7 +289,7 @@ export class SourceMapSupport {
                 if (p === 'getScriptNameOrSourceURL') return () => position.source;
                 if (p === 'getLineNumber') return () => position.line;
                 if (p === 'getColumnNumber') return () => position.column + 1;
-                if (p === 'toString') return CallSiteToString.bind(frame);
+                if (p === 'toString') return CallSiteToString.bind(frame as IV8CallSite);
 
                 return target[p]?.bind(target);
               },
@@ -314,7 +319,16 @@ const ErrorPrototypeToString = err => Error.prototype.toString.call(err);
 // code of CallSite.prototype.toString but unfortunately a new release of V8
 // did something to the prototype chain and broke the shim. The only fix I
 // could find was copy/paste.
-function CallSiteToString(): string {
+// V8 CallSite methods that @types/node does not declare (the optional ones are newer).
+type IV8CallSite = NodeJS.CallSite & {
+  getScriptNameOrSourceURL(): string | undefined;
+  isAsync?(): boolean;
+  isPromiseAll?(): boolean;
+  isPromiseAny?(): boolean;
+  getPromiseIndex(): number | null;
+};
+
+function CallSiteToString(this: IV8CallSite): string {
   let fileName;
   let fileLocation = '';
   if (this.isNative()) {
@@ -322,7 +336,7 @@ function CallSiteToString(): string {
   } else {
     fileName = this.getScriptNameOrSourceURL();
     if (!fileName && this.isEval()) {
-      fileLocation = this.getEvalOrigin();
+      fileLocation = String(this.getEvalOrigin());
       fileLocation += ', '; // Expecting source position to follow.
     }
 

@@ -16,7 +16,7 @@ export default class UlixeeConfig {
   private static globalConfig: UlixeeConfig;
 
   private static configDirectoryName = '.ulixee';
-  private static cachedConfigLocations: { [cwd_entrypoint: string]: string } = {};
+  private static cachedConfigLocations: { [cwd_entrypoint: string]: string | null } = {};
   private static cachedConfigObjects: { [cwd_entrypoint: string]: UlixeeConfig } = {};
 
   public datastoreOutDir?: string;
@@ -51,7 +51,8 @@ export default class UlixeeConfig {
     const key = this.getLocationKey(runtimeLocation);
     if (!this.cachedConfigObjects[key]) {
       const directory = this.findConfigDirectory(runtimeLocation);
-      if (directory === this.globalConfigDirectory) return UlixeeConfig.global;
+      // never null here: findConfigDirectory defaults to the global directory
+      if (!directory || directory === this.globalConfigDirectory) return UlixeeConfig.global;
       const config = new UlixeeConfig(directory);
       if (this.isCacheEnabled) this.cachedConfigObjects[key] = config;
 
@@ -63,7 +64,7 @@ export default class UlixeeConfig {
   public static findConfigDirectory(
     runtimeLocation?: IRuntimeLocation,
     defaultToGlobal = true,
-  ): string {
+  ): string | null {
     runtimeLocation = this.useRuntimeLocationDefaults(runtimeLocation);
     const key = this.getLocationKey(runtimeLocation);
     if (!this.cachedConfigLocations[key]) {
@@ -90,7 +91,7 @@ export default class UlixeeConfig {
   private static traverseDirectories(
     runtimeLocation: IRuntimeLocation,
     defaultToGlobal: boolean,
-  ): string {
+  ): string | null {
     const { entrypoint, workingDirectory } = runtimeLocation;
     // look up hierarchy from the entrypoint of the script
     let currentPath = Path.dirname(entrypoint);
@@ -111,9 +112,10 @@ export default class UlixeeConfig {
     return this.globalConfigDirectory;
   }
 
-  private static hasConfigDirectory(path: string): string {
+  private static hasConfigDirectory(path: string): string | undefined {
     const pathToCheck = Path.normalize(Path.join(path, this.configDirectoryName));
     if (Fs.existsSync(pathToCheck) && Fs.statSync(pathToCheck).isDirectory()) return pathToCheck;
+    return undefined;
   }
 }
 

@@ -13,6 +13,7 @@ export interface IBoundLog<Base = any> {
 }
 
 export interface ILogData {
-  sessionId: string;
+  // null for log lines that belong to no session
+  sessionId: string | null;
   parentLogId?: number;
 }

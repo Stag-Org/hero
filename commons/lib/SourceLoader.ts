@@ -5,7 +5,7 @@ import { SourceMapSupport } from './SourceMapSupport';
 
 export default class SourceLoader {
   private static sourceLines: { [source: string]: string[] } = {};
-  private static fileContentsCache: { [filepath: string]: string } = {};
+  private static fileContentsCache: { [filepath: string]: string | null } = {};
 
   static resetCache(): void {
     this.sourceLines = {};
@@ -16,19 +16,23 @@ export default class SourceLoader {
     delete this.fileContentsCache[filepath];
   }
 
-  static getSource(codeLocation: ISourceCodeLocation): ISourceCodeLocation & { code: string } {
+  static getSource(
+    codeLocation: ISourceCodeLocation,
+  ): (ISourceCodeLocation & { code: string }) | null {
     if (!codeLocation) return null;
 
     const sourcePosition = SourceMapSupport.getOriginalSourcePosition(codeLocation, true);
+    const source = sourcePosition.source;
+    if (!source) return null;
 
     const code = sourcePosition.content;
-    if (!this.sourceLines[sourcePosition.source]) {
-      const file = code || this.getFileContents(sourcePosition.source);
+    if (!this.sourceLines[source]) {
+      const file = code || this.getFileContents(source);
       if (!file) return null;
-      this.sourceLines[sourcePosition.source] = file.split(/\r?\n/);
+      this.sourceLines[source] = file.split(/\r?\n/);
     }
 
-    (sourcePosition as any).code = this.sourceLines[sourcePosition.source][sourcePosition.line - 1];
+    (sourcePosition as any).code = this.sourceLines[source][sourcePosition.line - 1];
     return sourcePosition as any;
   }
 
@@ -36,11 +40,11 @@ export default class SourceLoader {
     if (!codeLocation) return [];
 
     const source = this.getSource(codeLocation);
-    if (source?.code) return this.sourceLines[source.source];
+    if (source?.code && source.source) return this.sourceLines[source.source];
     return [];
   }
 
-  static getFileContents(filepath: string, cache = true): string {
+  static getFileContents(filepath: string, cache = true): string | null {
     if (!filepath) return null;
     const cacheKey = SourceMapSupport.getCacheKey(filepath);
     if (cache && cacheKey in this.fileContentsCache) return this.fileContentsCache[cacheKey];
@@ -51,7 +55,7 @@ export default class SourceLoader {
       lookupFilepath = new URL(filepath);
     }
 
-    let data: string = null;
+    let data: string | null = null;
     try {
       data = fs.readFileSync(lookupFilepath, 'utf8');
     } catch (err) {
