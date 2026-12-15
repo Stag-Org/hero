@@ -11,11 +11,6 @@
       "why": "Hero picks deviceMemory at random from 2, 4 and 8 GB; only 8 is above the 4 GB JavaScript heap limit CreepJS reads"
     },
     {
-      "check": "doubleagent/browser-dom-environment:window.console.memory.totalJSHeapSize:NumberLengthCheck",
-      "issue": 72,
-      "why": "Hero's pages report precise heap sizes (7 digits) where the control's are rounded to 10,000,000; not traced yet"
-    },
-    {
       "check": "doubleagent/browser-dom-environment:window.LanguageDetector.availability:FunctionCheck",
       "issue": 39
     },

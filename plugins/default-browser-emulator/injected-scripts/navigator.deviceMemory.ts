@@ -3,6 +3,8 @@ import type { ScriptInput } from './_utils';
 export type Args = {
   memory: number;
   maxHeapSize: number;
+  /** Chrome's MemoryInfo buckets, smallest first (lib/Devices memorySizeBuckets) */
+  heapSizeBuckets: number[];
   storageTib: number;
 };
 
@@ -59,13 +61,33 @@ export function main({
     // performance.memory and console.memory are MemoryInfo objects. Patch MemoryInfo.prototype once: patching
     // each object as it is read redefines the prototype on every read. The original getter runs first, so a
     // wrong `this` fails with Chrome's own error.
+    //
+    // Reading one to find the prototype fills Chrome's per-thread heap size cache (#72). console.memory is always
+    // rounded to Chrome's buckets and keeps the cache for 20 minutes; performance.memory is precise in a process
+    // locked to one site and refreshes the cache after 50 ms. Read console.memory, so a page that reads
+    // console.memory gets rounded values as in Chrome. Reading performance.memory here made every later
+    // console.memory read precise.
     const memoryInfo =
-      ('memory' in performance && (performance as any).memory) ||
-      ('memory' in console && (console as any).memory);
+      ('memory' in console && (console as any).memory) ||
+      ('memory' in performance && (performance as any).memory);
     const memoryInfoPrototype = memoryInfo ? ObjectCached.getPrototypeOf(memoryInfo) : undefined;
     if (memoryInfoPrototype && 'jsHeapSizeLimit' in memoryInfoPrototype) {
+      const buckets = args.heapSizeBuckets;
+      const quantize = (size: number): number => {
+        for (let i = 0; i < buckets.length; i += 1) if (size <= buckets[i]) return buckets[i];
+        return buckets[buckets.length - 1];
+      };
+      const isBucket = (size: number): boolean => {
+        for (let i = 0; i < buckets.length; i += 1) if (size === buckets[i]) return true;
+        return false;
+      };
+      const emulatedRounded = quantize(args.maxHeapSize);
       replaceGetter(memoryInfoPrototype, 'jsHeapSizeLimit', (target, thisArg, argArray) => {
-        ReflectCached.apply(target, thisArg, argArray);
+        const hostLimit = ReflectCached.apply(target, thisArg, argArray);
+        // Rounded read: report the emulated limit rounded the same way
+        if (typeof hostLimit !== 'number' || isBucket(hostLimit)) return emulatedRounded;
+        // Precise read: the host's own limit is right when it rounds to the emulated one (eg, 4 GiB heaps)
+        if (quantize(hostLimit) === emulatedRounded) return hostLimit;
         return args.maxHeapSize;
       });
     }
