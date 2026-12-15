@@ -2,6 +2,7 @@ import { ChildProcess, spawn } from 'child_process';
 import * as os from 'os';
 import Log from '@stag-org/commons/lib/Logger';
 import * as net from 'net';
+import { Readable } from 'stream';
 import { unlink } from 'fs';
 import Resolvable from '@stag-org/commons/lib/Resolvable';
 import { IBoundLog } from '@stag-org/commons/interfaces/ILog';
@@ -25,7 +26,7 @@ const { log } = Log(module);
 
 let hasInitializedStore = false;
 export default abstract class BaseIpcHandler {
-  public isClosing: boolean;
+  public isClosing = false;
   public get waitForConnected(): Promise<void> {
     this.hasWaitListeners = true;
     return this.waitForConnect.promise;
@@ -40,9 +41,9 @@ export default abstract class BaseIpcHandler {
 
   private hasWaitListeners = false;
   private waitForConnect = new Resolvable<void>();
-  private child: ChildProcess;
+  private child?: ChildProcess;
   private readonly ipcServer = new net.Server();
-  private ipcSocket: net.Socket;
+  private ipcSocket?: net.Socket;
   private isExited = false;
 
   private pendingMessage = '';
@@ -60,13 +61,14 @@ export default abstract class BaseIpcHandler {
       hasInitializedStore = true;
       Fs.mkdirSync(options.storageDir, { recursive: true });
     }
-    const mode = this.options.mode;
+    const mode = this.options.mode ?? 'proxy';
     this.handlerName = `${mode[0].toUpperCase() + mode.slice(1)}IpcHandler`;
 
     bindFunctions(this);
 
-    unlink(this.options.ipcSocketPath, () => {
-      this.ipcServer.listen(this.options.ipcSocketPath);
+    const ipcSocketPath = this.options.ipcSocketPath as string; // set by getDefaultOptions
+    unlink(ipcSocketPath, () => {
+      this.ipcServer.listen(ipcSocketPath);
       this.spawnChild();
     });
     this.ipcServer.once('connection', this.onIpcConnection.bind(this));
@@ -80,7 +82,7 @@ export default abstract class BaseIpcHandler {
     if (this.child) {
       try {
         // fix for node 13 throwing errors on closed sockets
-        this.child.stdin.on('error', () => {
+        this.child.stdin?.on('error', () => {
           // catch
         });
         // NOTE: windows writes to stdin
@@ -116,8 +118,10 @@ export default abstract class BaseIpcHandler {
 
   protected async sendIpcMessage(message: any): Promise<void> {
     await this.waitForConnect.promise;
+    // onIpcConnection sets ipcSocket before it resolves waitForConnect
+    const ipcSocket = this.ipcSocket as net.Socket;
     await new Promise<void>((resolve, reject) => {
-      this.ipcSocket.write(`${JSON.stringify(message)}\n`, err => {
+      ipcSocket.write(`${JSON.stringify(message)}\n`, err => {
         if (err) reject(err);
         else resolve();
       });
@@ -144,7 +148,7 @@ export default abstract class BaseIpcHandler {
     this.beforeExit();
 
     this.ipcServer.unref().close(() => {
-      unlink(this.options.ipcSocketPath, () => null);
+      unlink(this.options.ipcSocketPath as string, () => null);
     });
     if (this.ipcSocket) {
       this.ipcSocket.unref().end();
@@ -197,12 +201,15 @@ export default abstract class BaseIpcHandler {
       cwd: options.storageDir,
     });
     const child = this.child;
+    // stdio is 'pipe', so these streams exist
+    const stdout = child.stdout as Readable;
+    const stderr = child.stderr as Readable;
     child.on('exit', this.onExit);
     child.on('error', this.onError);
-    child.stdout.setEncoding('utf8');
-    child.stderr.setEncoding('utf8');
-    child.stdout.on('data', this.onChildProcessMessage);
-    child.stderr.on('data', this.onChildProcessStderr);
+    stdout.setEncoding('utf8');
+    stderr.setEncoding('utf8');
+    stdout.on('data', this.onChildProcessMessage);
+    stderr.on('data', this.onChildProcessStderr);
   }
 
   private getDefaultOptions(options: Partial<IGoIpcOpts>): IGoIpcOpts {

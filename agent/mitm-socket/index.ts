@@ -33,17 +33,17 @@ export default class MitmSocket
 
   public readonly socketPath: string;
   public alpn = 'http/1.1';
-  public rawApplicationSettings: Buffer;
-  public alps: {
+  public rawApplicationSettings?: Buffer;
+  public alps?: {
     settings?: { id: number; value: number }[];
     acceptCh?: { domain: string; headers: string[] };
   };
 
-  public socket: net.Socket;
-  public dnsResolvedIp: string;
-  public remoteAddress: string;
-  public localAddress: string;
-  public serverName: string;
+  public socket?: net.Socket;
+  public dnsResolvedIp?: string;
+  public remoteAddress?: string;
+  public localAddress?: string;
+  public serverName?: string;
   /**
    * The hosts the website's certificate is valid for (DNS names and IP addresses). Undefined if the connection
    * isn't TLS, or the connect binary doesn't report them.
@@ -54,11 +54,11 @@ export default class MitmSocket
   public id = (idCounter += 1);
 
   public createTime: Date;
-  public dnsLookupTime: Date;
-  public ipcConnectionTime: Date;
-  public connectTime: Date;
-  public errorTime: Date;
-  public closeTime: Date;
+  public dnsLookupTime?: Date;
+  public ipcConnectionTime?: Date;
+  public connectTime?: Date;
+  public errorTime?: Date;
+  public closeTime?: Date;
 
   public isConnected = false;
   public isReused = false;
@@ -70,11 +70,11 @@ export default class MitmSocket
   protected logger: IBoundLog;
 
   private server: net.Server;
-  private connectPromise: Resolvable<void>;
+  private connectPromise?: Resolvable<void>;
   private socketReadyPromise = new Resolvable<void>();
   private events = new EventSubscriber();
   private readonly callStack: string;
-  private closeAfterConnectErrorTimeout: NodeJS.Timeout;
+  private closeAfterConnectErrorTimeout?: NodeJS.Timeout;
 
   constructor(
     readonly sessionId: string,
@@ -82,7 +82,7 @@ export default class MitmSocket
     readonly connectOpts: IHttpSocketConnectOptions,
   ) {
     super();
-    this.callStack = new Error().stack.replace('Error:', '').trim();
+    this.callStack = new Error().stack?.replace('Error:', '').trim() ?? '';
     this.serverName = connectOpts.servername;
     this.logger = logger.createChild(module);
     this.connectOpts.isSsl ??= true;
@@ -229,7 +229,7 @@ export default class MitmSocket
           ? Buffer.from(message.alps.AcceptChPayload, 'base64')
           : null;
 
-        let acceptCh: this['alps']['acceptCh'];
+        let acceptCh: { domain: string; headers: string[] } | undefined;
         if (acceptChFrame) {
           const originLength = acceptChFrame.readUint16BE();
           const origin = acceptChFrame.subarray(2, originLength + 2).toString('utf8');
@@ -254,7 +254,7 @@ export default class MitmSocket
       this.localAddress = message.localAddress;
       if (Array.isArray(message.certificateNames)) this.certificateNames = message.certificateNames;
       this.emit('connect');
-      this.connectPromise.resolve();
+      this.connectPromise?.resolve();
     } else if (status === 'error') {
       this.onError(message.error);
     } else if (status === 'eof') {
@@ -276,7 +276,7 @@ export default class MitmSocket
   private triggerConnectErrorIfNeeded(isExiting = false): void {
     if (this.connectPromise?.isResolved) return;
     if (isExiting && !this.connectError) {
-      this.connectPromise.resolve();
+      this.connectPromise?.resolve();
       return;
     }
     this.connectPromise?.reject(
@@ -302,7 +302,7 @@ export default class MitmSocket
     ) {
       this.connectError = message.trim();
       if (this.connectError.includes('Error:')) {
-        this.connectError = this.connectError.split('Error:').pop().trim();
+        this.connectError = this.connectError.split('Error:').pop()?.trim() ?? this.connectError;
       }
 
       this.triggerConnectErrorIfNeeded(false);

@@ -195,7 +195,7 @@ export function summarize(recording: IInputRecording): IFeatures {
   // clicks
   const holds: number[] = [];
   const pressMoves: number[] = [];
-  let down: IRecordedEvent = null;
+  let down: IRecordedEvent | null = null;
   for (const e of events) {
     if (e.type === 'mousedown') down = e;
     if (e.type === 'mouseup' && down) {
@@ -242,7 +242,7 @@ export function summarize(recording: IInputRecording): IFeatures {
   const keyGaps: number[] = [];
   let overlaps = 0;
   const pressed = new Map<string, number>();
-  let lastDown: number = null;
+  let lastDown: number | null = null;
   let keydowns = 0;
   for (const e of events) {
     if (e.type === 'keydown') {
@@ -253,7 +253,7 @@ export function summarize(recording: IInputRecording): IFeatures {
       lastDown = e.t;
     }
     if (e.type === 'keyup' && pressed.has(e.code)) {
-      keyHolds.push(e.t - pressed.get(e.code));
+      keyHolds.push(e.t - (pressed.get(e.code) as number));
       pressed.delete(e.code);
     }
   }

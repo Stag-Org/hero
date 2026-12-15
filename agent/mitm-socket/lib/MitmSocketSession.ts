@@ -28,7 +28,7 @@ export default class MitmSocketSession extends BaseIpcHandler {
       });
     } catch (error) {
       if (this.isClosing) {
-        return null;
+        return;
       }
       this.logger.info('MitmSocketSession.requestSocketError', {
         error,

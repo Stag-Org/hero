@@ -102,7 +102,8 @@ export default class Bezier {
         a = mt2;
         b = mt * t * 2;
         c = t2;
-      } else if (order === 3) {
+      } else {
+        // order 3 (0 and 1 returned above)
         a = mt2 * mt;
         b = mt2 * t * 3;
         c = mt * t2 * 3;
