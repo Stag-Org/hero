@@ -1,12 +1,12 @@
 {
   "name": "@double-agent/config",
-  "version": "2.0.0-alpha.36",
+  "version": "2.0.0-alpha.37",
   "license": "MIT",
   "private": true,
   "dependencies": {
-    "@double-agent/analyze": "2.0.0-alpha.36",
-    "@double-agent/collect": "2.0.0-alpha.36",
-    "@stag-org/commons": "2.0.0-alpha.36",
-    "@stag-org/real-user-agents": "2.0.0-alpha.36"
+    "@double-agent/analyze": "2.0.0-alpha.37",
+    "@double-agent/collect": "2.0.0-alpha.37",
+    "@stag-org/commons": "2.0.0-alpha.37",
+    "@stag-org/real-user-agents": "2.0.0-alpha.37"
   }
 }

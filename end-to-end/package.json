@@ -1,26 +1,26 @@
 {
   "name": "@ulixee/hero-end-to-end",
-  "version": "2.0.0-alpha.36",
+  "version": "2.0.0-alpha.37",
   "description": "End to end Hero tests",
   "private": true,
   "dependencies": {
-    "@stag-org/commons": "2.0.0-alpha.36",
-    "@stag-org/execute-js-plugin": "2.0.0-alpha.36",
-    "@stag-org/hero": "2.0.0-alpha.36",
-    "@stag-org/hero-core": "2.0.0-alpha.36",
-    "@stag-org/hero-interfaces": "2.0.0-alpha.36",
-    "@stag-org/net": "2.0.0-alpha.36"
+    "@stag-org/commons": "2.0.0-alpha.37",
+    "@stag-org/execute-js-plugin": "2.0.0-alpha.37",
+    "@stag-org/hero": "2.0.0-alpha.37",
+    "@stag-org/hero-core": "2.0.0-alpha.37",
+    "@stag-org/hero-interfaces": "2.0.0-alpha.37",
+    "@stag-org/net": "2.0.0-alpha.37"
   },
   "devDependencies": {
     "@ulixee/awaited-dom": "1.4.2",
-    "@stag-org/default-browser-emulator": "2.0.0-alpha.36",
-    "@stag-org/default-human-emulator": "2.0.0-alpha.36",
-    "@stag-org/hero-plugin-utils": "2.0.0-alpha.36",
-    "@ulixee/hero-testing": "2.0.0-alpha.36",
-    "@stag-org/hero-timetravel": "2.0.0-alpha.36",
-    "@stag-org/unblocked-agent": "2.0.0-alpha.36",
-    "@stag-org/unblocked-agent-mitm": "2.0.0-alpha.36",
-    "@stag-org/unblocked-specification": "2.0.0-alpha.36",
+    "@stag-org/default-browser-emulator": "2.0.0-alpha.37",
+    "@stag-org/default-human-emulator": "2.0.0-alpha.37",
+    "@stag-org/hero-plugin-utils": "2.0.0-alpha.37",
+    "@ulixee/hero-testing": "2.0.0-alpha.37",
+    "@stag-org/hero-timetravel": "2.0.0-alpha.37",
+    "@stag-org/unblocked-agent": "2.0.0-alpha.37",
+    "@stag-org/unblocked-agent-mitm": "2.0.0-alpha.37",
+    "@stag-org/unblocked-specification": "2.0.0-alpha.37",
     "proxy": "^2.2.0",
     "ws": "^8.18.0"
   }

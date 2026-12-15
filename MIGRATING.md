@@ -19,8 +19,9 @@ commit.
   Chrome 155 TLS ClientHello.
 - **`2.0.0-alpha.36`** (2026-12-13): Chrome 158 default, certificate verification, stricter Core
   defaults, proxy pool, timezone from IP, real GPUs, coherent client hints.
-- **Unreleased** (on `main`): JavaScript runs in the isolated world by default, fewer launch flags,
-  device screens, `hero.request`, challenge pages, languages from IP, stealth fixes.
+- **`2.0.0-alpha.37`** (2026-12-15): JavaScript runs in the isolated world by default, fewer launch
+  flags, device screens, `hero.request`, challenge pages, languages from IP, virtual display mode,
+  HTTP/2 priority like Chrome, stealth fixes.
 
 Issue and pull request numbers (#n) refer to
 [Stag-Org/hero](https://github.com/Stag-Org/hero/issues).
@@ -117,9 +118,9 @@ supports Node 20 and later and has Node 26 builds. CI tests Node 26 only (Ulixee
 
 Before: Node 18, 20 or 22. After: Node 20 or newer, tested on 26.
 
-Node 24 and later no longer send HTTP/2 stream priority. Since #47 (unreleased) Hero no longer asks
-Node for it, so Node prints no `DEP0194`, and the MITM socket writes Chrome's priority into each
-request's HEADERS frame itself.
+Node 24 and later no longer send HTTP/2 stream priority. Since #47 (2.0.0-alpha.37) Hero no longer
+asks Node for it, so Node prints no `DEP0194`, and the MITM socket writes Chrome's priority into
+each request's HEADERS frame itself.
 
 **Old behaviour:** Node 18 is not supported. Stay on Ulixee's Hero if you must run Node 18.
 
@@ -164,7 +165,7 @@ export ULX_DEFAULT_BROWSER_ID=chrome-143-0
 
 ### 4. `getJsValue` and `executeJs` run in the isolated world
 
-_Unreleased (#42, PR 88)._
+_Since 2.0.0-alpha.37 (#42, PR 88)._
 
 `getJsValue` (on `Hero`, `Tab` and `FrameEnvironment`) and the execute-js plugin's `executeJs` now
 run in Hero's isolated world unless the call asks for the page's main world. The isolated world
@@ -380,7 +381,7 @@ There is no switch to store the password again.
 
 ### 10. Fewer Chrome launch flags
 
-_Unreleased (#39, PR 86)._
+_Since 2.0.0-alpha.37 (#39, PR 86)._
 
 The default browser emulator no longer passes 14 Chrome flags whose effect a page can measure. The
 visible differences:
@@ -428,7 +429,7 @@ HeroCore.use(KeepTimersRunning);
 
 ### 11. Each session has the screen, window and pixel ratio of a real device
 
-_Unreleased (#23, PR 75)._
+_Since 2.0.0-alpha.37 (#23, PR 75)._
 
 Ulixee's Hero gave every session a 1440 × 900 screen with a device pixel ratio of 1, and a window
 that filled the screen less a fixed frame. Each session now takes its screen, pixel ratio and colour
@@ -504,25 +505,27 @@ folder.
   `webGlParameters` (`{ 37445: 'Intel Inc.', 37446: 'Intel Iris OpenGL Engine' }`) in the user
   profile's `deviceProfile` ([User Profile](docs/advanced-client/user-profile.md#deviceprofile)); no
   device is chosen then.
-- **Hardware values.** _Unreleased (#23)._ `hardwareConcurrency`, `deviceMemory` and the JavaScript
-  heap limit come from the same product as the screen, so they vary per session. `deviceMemory` is
-  at most 8 through Chrome 146 and 2 to 32 from Chrome 147, as in Chrome. Values you set are kept.
+- **Hardware values.** _Since 2.0.0-alpha.37 (#23)._ `hardwareConcurrency`, `deviceMemory` and the
+  JavaScript heap limit come from the same product as the screen, so they vary per session.
+  `deviceMemory` is at most 8 through Chrome 146 and 2 to 32 from Chrome 147, as in Chrome. Values
+  you set are kept.
 - **Client hint headers.** `Sec-CH-UA-Full-Version-List` and `userAgentData` report the session's
   full version for every brand; "Google Chrome" said `x.0.0.0` before (_since 2.0.0-alpha.36, #20_).
   `Device-Memory`, `Sec-CH-Device-Memory`, `DPR` and viewport hint headers carry the session's
-  values and are no longer added to requests where Chrome would not send them (_unreleased, #23_).
-- **Request header order.** _Unreleased (#70)._ Headers follow the recorded Chrome order that best
-  matches each request, instead of a recorded order picked at random.
-- **Worker emulation.** _Unreleased (#44)._ Workers are no longer held at a breakpoint while Hero
-  injects its overrides. A worker that was already running when Hero attached, or whose emulation
-  failed, logs a warning with its URL.
-- **Network RTT.** _Unreleased (#46)._ A session's `deviceProfile.rtt` is 50 or 100 ms (25 is gone)
-  and a value you set is rounded to 50 ms steps: Chrome now reports it natively (Chrome 142 and
-  later), and Chrome only reports RTT in 50 ms steps. `navigator.connection.downlink` reports
+  values and are no longer added to requests where Chrome would not send them (_since
+  2.0.0-alpha.37, #23_).
+- **Request header order.** _Since 2.0.0-alpha.37 (#70)._ Headers follow the recorded Chrome order
+  that best matches each request, instead of a recorded order picked at random.
+- **Worker emulation.** _Since 2.0.0-alpha.37 (#44)._ Workers are no longer held at a breakpoint
+  while Hero injects its overrides. A worker that was already running when Hero attached, or whose
+  emulation failed, logs a warning with its URL.
+- **Network RTT.** _Since 2.0.0-alpha.37 (#46)._ A session's `deviceProfile.rtt` is 50 or 100 ms (25
+  is gone) and a value you set is rounded to 50 ms steps: Chrome now reports it natively (Chrome 142
+  and later), and Chrome only reports RTT in 50 ms steps. `navigator.connection.downlink` reports
   Chrome's 10 Mbps cap instead of the host's measurement.
-- **Injected script names.** _Unreleased (#43)._ The browser emulator's injected script is named
-  like a bundle file (`chunk-<8 hex>.js`), per session, instead of `<anonymous-0.x>`. Code that
-  filtered stack traces on the old name needs the new pattern.
+- **Injected script names.** _Since 2.0.0-alpha.37 (#43)._ The browser emulator's injected script is
+  named like a bundle file (`chunk-<8 hex>.js`), per session, instead of `<anonymous-0.x>`. Code
+  that filtered stack traces on the old name needs the new pattern.
 
 ---
 
@@ -530,7 +533,7 @@ folder.
 
 ### HTTP requests without a tab: `hero.request`
 
-_Unreleased (#56, PR 85)._
+_Since 2.0.0-alpha.37 (#56, PR 85)._
 
 `hero.request(url, init)` fetches a URL from Core with the session's identity: the emulator's TLS
 ClientHello, Chrome's HTTP/2 settings, headers in Chrome's order for a navigation or a `fetch()`,
@@ -551,7 +554,7 @@ are in [docs/decisions/http3.md](docs/decisions/http3.md).
 
 ### Challenge pages
 
-_Unreleased (#52, PR 87)._
+_Since 2.0.0-alpha.37 (#52, PR 87)._
 
 Hero recognises bot-check pages (Cloudflare's interstitial and its Turnstile widget first), waits
 for them to clear, clicks a widget's checkbox once with the human emulator, and reports the outcome.
@@ -601,8 +604,8 @@ See [Proxies in Hero](docs/PROXY.md).
   without a `timezoneId` gets the timezone of its proxy's exit IP, or of the host's public IP
   without a proxy. Off when the variable is unset. `DefaultBrowserEmulator.geoIpResolver` takes your
   own resolver.
-- **Languages and geolocation** _(unreleased, #48)_: `localeFromIp: true` gives a session without a
-  `locale` a language of its IP's country (from Unicode CLDR, weighted per session).
+- **Languages and geolocation** _(since 2.0.0-alpha.37, #48)_: `localeFromIp: true` gives a session
+  without a `locale` a language of its IP's country (from Unicode CLDR, weighted per session).
   `geolocationFromIp: true` gives a session without a `geolocation` a position within 3 km of its
   IP's location, without granting the permission. Both off by default, per session or through
   `DefaultBrowserEmulator.localeFromIp` and `.geolocationFromIp`.
@@ -636,7 +639,7 @@ See [Running Core for More Than One Client](docs/advanced-concepts/multiple-clie
 
 ### One coherent device per session
 
-_Since 2.0.0-alpha.36 (#18 to #23), screens unreleased._
+_Since 2.0.0-alpha.36 (#18 to #23), screens since 2.0.0-alpha.37._
 
 - `navigator.userAgentData` and the `Sec-CH-UA-*` headers come from one object built from real
   Chrome data, and Chrome answers `getHighEntropyValues` itself (#20).
@@ -651,17 +654,17 @@ _Since 2.0.0-alpha.36 (#18 to #23), screens unreleased._
 
 ### Headed Chrome on a virtual display
 
-_Unreleased (#54)._ `displayMode: 'headless' | 'headed' | 'virtual'` (or `ULX_DISPLAY_MODE`).
-`virtual` runs headed Chrome on an Xvfb display that Hero starts and stops itself, so a Linux server
-with no display can run the real headed browser. Headless stays the default, and `showChrome: true`
-is the same as `'headed'`. `docker/Dockerfile` builds an image that runs this way. See
-[Display Modes](docs/advanced-concepts/display-modes.md) for what differs between the modes and what
-each costs.
+_Since 2.0.0-alpha.37 (#54)._ `displayMode: 'headless' | 'headed' | 'virtual'` (or
+`ULX_DISPLAY_MODE`). `virtual` runs headed Chrome on an Xvfb display that Hero starts and stops
+itself, so a Linux server with no display can run the real headed browser. Headless stays the
+default, and `showChrome: true` is the same as `'headed'`. `docker/Dockerfile` builds an image that
+runs this way. See [Display Modes](docs/advanced-concepts/display-modes.md) for what differs between
+the modes and what each costs.
 
 ### Choose the JavaScript world per call
 
-_Unreleased (#42)._ `getJsValue(path, { world })`, `executeJs({ world }, fn, ...args)` and the
-session option `defaultJsWorld` (see
+_Since 2.0.0-alpha.37 (#42)._ `getJsValue(path, { world })`, `executeJs({ world }, fn, ...args)` and
+the session option `defaultJsWorld` (see
 [breaking change 4](#4-getjsvalue-and-executejs-run-in-the-isolated-world)).
 
 ### Current TLS fingerprint
@@ -695,34 +698,36 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
 ### Traces a website could see
 
 - Hero no longer switches the Runtime domain on and off to find a frame's execution context, which
-  ran a page's `Error.prepareStackTrace` hook. _Unreleased, #38._
+  ran a page's `Error.prepareStackTrace` hook. _Since 2.0.0-alpha.37, #38._
 - Closed shadow roots are no longer created open and patched in the page; Hero reaches them from its
-  isolated world (a page's `composedPath()` is now correct). _Unreleased, #40._
+  isolated world (a page's `composedPath()` is now correct). _Since 2.0.0-alpha.37, #40._
 - Isolated-world scripts call back over a DevTools binding instead of `console.debug`; default
-  sessions send no `Console.enable` and make no registration request from the page. _Unreleased,
-  #41._
-- Your scripts run in the isolated world by default. _Unreleased, #42._
-- Injected scripts have a per-session, ordinary file name and a separate hidden key. _Unreleased,
-  #43._
-- Worker overrides are applied without the Debugger domain or a breakpoint. _Unreleased, #44._
-- 14 measurable launch flags removed. _Unreleased, #39._
+  sessions send no `Console.enable` and make no registration request from the page. _Since
+  2.0.0-alpha.37, #41._
+- Your scripts run in the isolated world by default. _Since 2.0.0-alpha.37, #42._
+- Injected scripts have a per-session, ordinary file name and a separate hidden key. _Since
+  2.0.0-alpha.37, #43._
+- Worker overrides are applied without the Debugger domain or a breakpoint. _Since 2.0.0-alpha.37,
+  #44._
+- 14 measurable launch flags removed. _Since 2.0.0-alpha.37, #39._
 - Chrome sets `hardwareConcurrency` (pages, frames and workers), the network RTT (Chrome 142+) and
   the user agent in pages itself, through the DevTools protocol, so a page finds no replaced getter
   for them. `plugins/default-browser-emulator/README.md` lists every remaining injected script and
-  why it stays. _Unreleased, #46._
+  why it stays. _Since 2.0.0-alpha.37, #46._
 - HTTP/2 requests carry Chrome's stream priority again (exclusive, weight from the request's
   `priority` header, dependency on the newest open stream at least as urgent), and the connection
   acknowledges the server's SETTINGS after its first request, as Chrome does. Node 24+ had dropped
-  the priority fields from every HEADERS frame. _Unreleased, #47._
-- A function Hero replaces twice prints its native source from `toString`. _Unreleased, #71._
+  the priority fields from every HEADERS frame. _Since 2.0.0-alpha.37, #47._
+- A function Hero replaces twice prints its native source from `toString`. _Since 2.0.0-alpha.37,
+  #71._
 - Event, memory and network information patches are applied once on the prototype and behave like
-  Chrome's (wrong receivers throw). _Unreleased, #72 (partly)._
-- Hero's `Proxy`, `SharedWorker` and WebAssembly error classes behave like Chrome's. _Unreleased,
-  #73._
+  Chrome's (wrong receivers throw). _Since 2.0.0-alpha.37, #72 (partly)._
+- Hero's `Proxy`, `SharedWorker` and WebAssembly error classes behave like Chrome's. _Since
+  2.0.0-alpha.37, #73._
 - Request headers follow Chrome's recorded order; client hints come after `sec-fetch-dest` only
-  after a redirect; `priority` stays last. _Unreleased, #70 (partly)._
+  after a redirect; `priority` stays last. _Since 2.0.0-alpha.37, #70 (partly)._
 - `userAgentData`, client hint headers, GPU, cores, memory and screen agree with each other and with
-  a real device. _Since 2.0.0-alpha.36, screens unreleased, #18 to #23._
+  a real device. _Since 2.0.0-alpha.36, screens since 2.0.0-alpha.37, #18 to #23._
 - `Emulation.setLocaleOverride` gets one locale; Chrome 158 and later rejected the list with
   "Invalid locale name" and older Chromes resolved `Intl` to `en`. _Since 2.0.0-alpha.36, #21._
 
@@ -755,7 +760,7 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
   that host, as in Chrome. _Since 2.0.0-alpha.36._
 - `lookupPublicIp` reaches a lookup service with an explicit port through a proxy. _Since
   2.0.0-alpha.36._
-- A challenge widget whose frame loads after the page is still found. _Unreleased._
+- A challenge widget whose frame loads after the page is still found. _Since 2.0.0-alpha.37._
 
 ### Data and tooling
 

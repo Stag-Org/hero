@@ -1,18 +1,18 @@
 {
   "name": "@ulixee/hero-stealth-score",
-  "version": "2.0.0-alpha.36",
+  "version": "2.0.0-alpha.37",
   "description": "Runs Hero and a plain Chrome through open bot detectors and DoubleAgent on loopback, and compares them",
   "private": true,
   "dependencies": {
-    "@double-agent/analyze": "2.0.0-alpha.36",
-    "@double-agent/collect": "2.0.0-alpha.36",
-    "@double-agent/collect-controller": "2.0.0-alpha.36",
-    "@double-agent/config": "2.0.0-alpha.36",
-    "@double-agent/runner": "2.0.0-alpha.36",
-    "@stag-org/commons": "2.0.0-alpha.36",
-    "@stag-org/default-browser-emulator": "2.0.0-alpha.36",
-    "@stag-org/hero": "2.0.0-alpha.36",
-    "@stag-org/hero-core": "2.0.0-alpha.36",
-    "@ulixee/hero-testing": "2.0.0-alpha.36"
+    "@double-agent/analyze": "2.0.0-alpha.37",
+    "@double-agent/collect": "2.0.0-alpha.37",
+    "@double-agent/collect-controller": "2.0.0-alpha.37",
+    "@double-agent/config": "2.0.0-alpha.37",
+    "@double-agent/runner": "2.0.0-alpha.37",
+    "@stag-org/commons": "2.0.0-alpha.37",
+    "@stag-org/default-browser-emulator": "2.0.0-alpha.37",
+    "@stag-org/hero": "2.0.0-alpha.37",
+    "@stag-org/hero-core": "2.0.0-alpha.37",
+    "@ulixee/hero-testing": "2.0.0-alpha.37"
   }
 }
