@@ -6,6 +6,7 @@ import type { Args as MediaDevicesArgs } from '../injected-scripts/MediaDevices.
 import type { Args as DeviceMemoryArgs } from '../injected-scripts/navigator.deviceMemory';
 import type { Args as HardwareConcurrencyArgs } from '../injected-scripts/navigator.hardwareConcurrency';
 import type { Args as NavigatorArgs } from '../injected-scripts/navigator';
+import type { Args as NativeFeaturesArgs } from '../injected-scripts/nativeFeatures';
 import type { Args as PerformanceArgs } from '../injected-scripts/performance';
 import type { Args as PolyfillAddArgs } from '../injected-scripts/polyfill.add';
 import type { Args as PolyfillModifyArgs } from '../injected-scripts/polyfill.modify';
@@ -33,6 +34,7 @@ export default interface IBrowserEmulatorConfig {
   [InjectedScript.NAVIGATOR_DEVICE_MEMORY]: InjectedScriptConfig<DeviceMemoryArgs>;
   [InjectedScript.NAVIGATOR_HARDWARE_CONCURRENCY]: InjectedScriptConfig<HardwareConcurrencyArgs>;
   [InjectedScript.NAVIGATOR]: InjectedScriptConfig<NavigatorArgs>;
+  [InjectedScript.NATIVE_FEATURES]: InjectedScriptConfig<NativeFeaturesArgs>;
   [InjectedScript.PERFORMANCE]: InjectedScriptConfig<PerformanceArgs>;
   [InjectedScript.POLYFILL_ADD]: InjectedScriptConfig<PolyfillAddArgs>;
   [InjectedScript.POLYFILL_MODIFY]: InjectedScriptConfig<PolyfillModifyArgs>;
@@ -56,6 +58,7 @@ export enum InjectedScript {
   NAVIGATOR_DEVICE_MEMORY = 'navigator.deviceMemory',
   NAVIGATOR_HARDWARE_CONCURRENCY = 'navigator.hardwareConcurrency',
   NAVIGATOR = 'navigator',
+  NATIVE_FEATURES = 'nativeFeatures',
   PERFORMANCE = 'performance',
   POLYFILL_ADD = 'polyfill.add',
   POLYFILL_MODIFY = 'polyfill.modify',

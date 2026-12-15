@@ -28,6 +28,7 @@ any page code runs.
 | Timezone                                                                 | `Emulation.setTimezoneOverride`                                       | `lib/helpers/setTimezone.ts`                |
 | Locale                                                                   | `Emulation.setLocaleOverride`                                         | `lib/helpers/setLocale.ts`                  |
 | Screen and window size, viewport, device pixel ratio                     | `Emulation.setDeviceMetricsOverride`, `Browser.setWindowBounds`       | `lib/helpers/setScreensize.ts`              |
+| Web Bluetooth, Web Share (Linux hosts)                                   | `--enable-blink-features=WebBluetooth,WebShare`                       | `lib/helpers/linuxFlaggedFeatures.ts`       |
 | Focus                                                                    | `Emulation.setFocusEmulationEnabled`                                  | `lib/helpers/setActiveAndFocused.ts`        |
 | Scrollbars (macOS profiles)                                              | `Emulation.setScrollbarsHidden`                                       | `lib/helpers/setScrollbars.ts`              |
 | Geolocation                                                              | `Emulation.setGeolocationOverride`                                    | `lib/helpers/setGeolocation.ts`             |
@@ -101,9 +102,12 @@ Choices:
   different screens share one Chrome, and `setDeviceMetricsOverride` replaces the screen with one
   without insets. Keep the script; a browser per screen configuration, or a headed browser on a
   virtual display sized like the device (#54), could make it native.
-- **Polyfills** make headless Chrome's DOM match the headed Chrome that was profiled. They hold most
-  of the detectable functions (below). Re-measure them in headed mode (#54), where most differences
-  should disappear.
+- **Polyfills** make headless Chrome's DOM match the headed Chrome that was profiled. Web Bluetooth
+  and Web Share, most of them before #98, are Chrome's own now: Linux Chrome has them behind a flag,
+  which Hero turns on (`lib/helpers/linuxFlaggedFeatures.ts`). BarcodeDetector stays a polyfill
+  (macOS only): the flag is per browser, one browser serves sessions of several operating systems,
+  and in a worker Chrome installs flagged interfaces after the emulator's script has run, so it
+  couldn't be deleted for the others. Re-measure the rest in headed mode (#54).
 - **error, UnhandledErrorsAndRejections, SharedWorker, cookie** exist to hide or support the
   emulator itself, not to set a device value.
 
@@ -123,17 +127,25 @@ only ways to make those agree.
 
 `test/tamper.test.ts` runs the probe in `test/assets/tamperProbes.ts` against every getter, setter
 and method a page or worker can reach (about 9,000 in a page, 2,700 in a worker). It first runs on a
-Chrome with no emulator, where it must find nothing, then on a default session and prints what it
-finds. On Chrome 158 (2026-12-14), about 90 functions in a page and 22 in a worker are flagged:
+Chrome with no emulator, where it must find nothing, then on a macOS session and lists what it
+finds. On Chrome 158 (2026-12-15, #98), 36 functions in a page and 19 in a worker are flagged, and
+all for one check:
 
 - **classExtends**, every replaced function: `class extends fn {}` fails with an error message that
   contains the replacement's JavaScript source, not `[native code]`. V8 prints the function's real
   source there, bypassing the masked `Function.prototype.toString`.
-- **cyclicProto**, polyfilled functions (`Bluetooth*`, `BarcodeDetector`, `navigator.share`):
-  `Object.setPrototypeOf(fn, Object.create(fn))` succeeds where Chrome throws "Cyclic \_\_proto\_\_
-  value".
-- **crossRealm**, `screen.availHeight`, `availTop`, `colorDepth`, `pixelDepth`: the getter taken
-  from another frame returns the host's value for this frame's `screen`.
+
+This one stays in JavaScript. V8 prints a Proxy's target there, so a Proxy of Chrome's function
+would pass, but an object whose prototype is a Proxy names its stack frames `Object.toString`
+instead of `Function.toString`, and CreepJS checks exactly that on every function
+(`Object.create(fn).toString()`, the probe's `toStringFrame` check). So replacements and polyfills
+are JavaScript functions shaped like Chrome's, and the way to remove a finding is to stop replacing
+the function: a native control, or a value Chrome already reports. The test lists each remaining
+replacement with its reason, so a new one fails the test and a removed one shrinks the list.
+
+Fixed in #98: the polyfills' prototype cycles (`cyclicProto`), and getters that gave another frame's
+object the host's value (`crossRealm`: screen, `deviceMemory`, `hardwareConcurrency`, `platform` now
+answer for any object of their type).
 
 Values Chrome sets natively everywhere are not replaced, so the probe can't flag them: `userAgent`,
 `appVersion` and (Chrome 142+) `rtt` in pages, `hardwareConcurrency` and `rtt` in workers. The test

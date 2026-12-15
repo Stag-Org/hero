@@ -527,6 +527,12 @@ folder.
 - **Injected script names.** _Since 2.0.0-alpha.37 (#43)._ The browser emulator's injected script is
   named like a bundle file (`chunk-<8 hex>.js`), per session, instead of `<anonymous-0.x>`. Code
   that filtered stack traces on the old name needs the new pattern.
+- **Web Bluetooth and Web Share on Linux.** _Unreleased (#98)._ On a Linux host, Chrome starts with
+  `--enable-blink-features=WebBluetooth,WebShare`, which Windows and macOS Chrome have on by
+  default. `navigator.bluetooth`, `navigator.share` and `navigator.canShare` are Chrome's own
+  instead of emulator polyfills, so calls reach Chrome: a Linux server has no Bluetooth adapter or
+  share service, so `requestDevice()` and `share()` fail as on a desktop without them. macOS
+  sessions keep reporting `getAvailability()` as `true`.
 
 ---
 
@@ -742,6 +748,13 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
   #71._
 - Event, memory and network information patches are applied once on the prototype and behave like
   Chrome's (wrong receivers throw). _Since 2.0.0-alpha.37, #72 (partly)._
+- Fewer replaced functions a page can find (94 in a page and 22 in a worker before, 36 and 19 now,
+  macOS profile): Web Bluetooth and Web Share are Chrome's own (see above); the permissions policy
+  lists and `viewport.segments` are no longer replaced; `Object.keys` and friends are replaced only
+  when a profile needs a reorder; `pdfViewerEnabled` only when Chrome reports something else. The
+  screen, `deviceMemory`, `hardwareConcurrency` and `platform` getters give the same answer when
+  taken from another frame, polyfilled functions reject prototype cycles as Chrome does, and voices
+  no longer redefine `SpeechSynthesisVoice.prototype` on each `getVoices()` call. _Unreleased, #98._
 - Hero's `Proxy`, `SharedWorker` and WebAssembly error classes behave like Chrome's. _Since
   2.0.0-alpha.37, #73._
 - Request headers follow Chrome's recorded order; client hints come after `sec-fetch-dest` only

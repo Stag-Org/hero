@@ -37,8 +37,14 @@ beforeAll(async () => {
 });
 afterAll(Helpers.afterAll);
 
-async function probe(pool: Pool): Promise<{ page: ITamperReport; worker: ITamperReport }> {
-  const agent = pool.createAgent({ logger });
+async function probe(
+  pool: Pool,
+  userAgentSelector?: string,
+): Promise<{ page: ITamperReport; worker: ITamperReport }> {
+  const agent = pool.createAgent({
+    logger,
+    customEmulatorConfig: userAgentSelector ? { userAgentSelector } : undefined,
+  });
   try {
     const page = await agent.newPage();
     await page.goto(`${server.baseUrl}/tamper/page`);
@@ -87,7 +93,8 @@ describeOnLinux('a session with the default emulator', () => {
     const pool = new Pool({ plugins: [BrowserEmulator] });
     Helpers.onClose(() => pool.close(), true);
     await pool.start();
-    reports = await probe(pool);
+    // one operating system, so the list of expected findings is fixed (macOS adds BarcodeDetector and availTop)
+    reports = await probe(pool, '~ mac = 15');
     // eslint-disable-next-line no-console
     console.log(
       `Replaced functions a page can detect:\n${summary(reports.page)}\n${summary(reports.worker)}`,
@@ -105,6 +112,83 @@ describeOnLinux('a session with the default emulator', () => {
 
     expect(flagged(reports.page, pageNative)).toEqual([]);
     expect(flagged(reports.worker, workerNative)).toEqual([]);
+  });
+
+  // #98: each of these is still a JavaScript function, because Chrome has no control for what it emulates. V8 prints
+  // a JavaScript function's own source in the `class extends` error. A Proxy of the native function would print the
+  // native source there, but an object whose prototype is a Proxy names its stack frames "Object.x", which CreepJS
+  // tests on every function (`Object.create(fn).toString()`, the toStringFrame check), so they stay functions.
+  // Everything else the probe checks must pass. A fix that removes a replacement shrinks these lists.
+  test('flags only the replacements Chrome has no control for, and only for class extends', () => {
+    const onlyClassExtends = (report: ITamperReport): string[] =>
+      report.findings.filter(x => x.failed.join() !== 'classExtends').map(x => x.name);
+    expect(onlyClassExtends(reports.page)).toEqual([]);
+    expect(onlyClassExtends(reports.worker)).toEqual([]);
+
+    const names = (report: ITamperReport): string[] =>
+      report.findings.map(x => x.name.replace(/^WebGL2RenderingContext/, 'WebGLRenderingContext'));
+    const shared = [
+      // UnhandledErrorsAndRejections: Hero prevents the default of uncaught errors
+      'Event.prototype.defaultPrevented (get)',
+      'Event.prototype.preventDefault',
+      'Event.prototype.returnValue (get)',
+      // hides the other replacements
+      'Function.prototype.toString',
+      // storage quota of the emulated disk
+      'StorageManager.prototype.estimate',
+      // the emulated GPU
+      'WebGLRenderingContext.prototype.getExtension',
+      'WebGLRenderingContext.prototype.getParameter',
+      'WebGLRenderingContext.prototype.getShaderPrecisionFormat',
+      'WebGLShaderPrecisionFormat.prototype.precision (get)',
+      'WebGLShaderPrecisionFormat.prototype.rangeMax (get)',
+      'WebGLShaderPrecisionFormat.prototype.rangeMin (get)',
+      'WebGLRenderingContext.prototype.getSupportedExtensions',
+    ];
+    const expectedPage = [
+      ...shared,
+      'Event.prototype.returnValue (set)',
+      // polyfill: macOS has BarcodeDetector, Chrome on Linux only behind a flag (lib/helpers/linuxFlaggedFeatures)
+      'BarcodeDetector.getSupportedFormats',
+      'BarcodeDetector.prototype.detect',
+      // a Mac has a Bluetooth adapter, a Linux server doesn't
+      'Bluetooth.prototype.getAvailability',
+      // put the polyfill's global where macOS has it in the key order
+      'Object.getOwnPropertyDescriptors',
+      'Object.getOwnPropertyNames',
+      'Object.keys',
+      // macOS and Windows prefer bgra8unorm, Linux rgba8unorm
+      'GPU.prototype.getPreferredCanvasFormat',
+      // emulated camera and microphone ids
+      'MediaDevices.prototype.enumerateDevices',
+      // emulated memory
+      'MemoryInfo.prototype.jsHeapSizeLimit (get)',
+      'Navigator.prototype.deviceMemory (get)',
+      // a frame removed from its page reports the host's cores and platform (#46)
+      'Navigator.prototype.hardwareConcurrency (get)',
+      'Navigator.prototype.platform (get)',
+      // hides Hero's own requests from resource timing
+      'Performance.prototype.getEntries',
+      'Performance.prototype.getEntriesByType',
+      // the emulated screen's work area and colour depth
+      'Screen.prototype.availHeight (get)',
+      'Screen.prototype.availTop (get)',
+      'Screen.prototype.availWidth (get)',
+      'Screen.prototype.colorDepth (get)',
+      'Screen.prototype.pixelDepth (get)',
+      // the profile's voices
+      'SpeechSynthesis.prototype.getVoices',
+    ];
+    // Chrome's user agent override doesn't reach workers (#46)
+    const expectedWorker = [
+      ...shared,
+      'WorkerNavigator.prototype.appVersion (get)',
+      'WorkerNavigator.prototype.deviceMemory (get)',
+      'WorkerNavigator.prototype.platform (get)',
+      'WorkerNavigator.prototype.userAgent (get)',
+    ];
+    expect([...new Set(names(reports.page))].sort()).toEqual(expectedPage.sort());
+    expect([...new Set(names(reports.worker))].sort()).toEqual(expectedWorker.sort());
   });
 
   test('leaves no own properties on navigator, screen and the like', () => {

@@ -12,6 +12,8 @@
  * - caller, arguments: reading them behaves like on any other built-in
  * - extraFrames: a call on the wrong object fails with no stack frame of a script above the caller
  * - cyclicProto, toStringReceiver: prototype tricks fail with the same errors
+ * - toStringFrame: `Object.create(fn).toString()` fails in a frame named `Function.toString` (CreepJS's check that
+ *   finds a Proxy: an object whose prototype is a Proxy names it `Object.toString`)
  * - crossRealm: the same getter taken from another frame returns the same value for the same object
  * - ownProperties: navigator, screen and friends carry no own properties
  *
@@ -74,6 +76,17 @@ export function tamperProbe(scope: 'page' | 'worker'): ITamperReport {
     }
   };
 
+  // the first stack frame of `Object.create(fn).toString()`, without its position
+  const toStringFrame = (fn: Function): string => {
+    try {
+      Object.create(fn).toString();
+      return 'returned';
+    } catch (error) {
+      const line = String((error as Error)?.stack ?? '').split('\n')[1] ?? '';
+      return line.trim().replace(/\s*\(.*\)$/, '');
+    }
+  };
+
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   class Unrelated {}
   const signature = (fn: Function, owner: any): { [check: string]: string | number } => {
@@ -91,6 +104,7 @@ export function tamperProbe(scope: 'page' | 'worker'): ITamperReport {
         ? describe(fn, () => Object.setPrototypeOf(fn, Object.create(fn)))
         : 'not extensible',
       toStringReceiver: describe(fn, () => toStringFn.call(Object.create(fn))),
+      toStringFrame: toStringFrame(fn),
     };
   };
 
