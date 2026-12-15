@@ -30,7 +30,7 @@ function writeExtension(dir: string, name: string): string {
   return path;
 }
 
-async function readAttribute(hero: Hero, name: string): Promise<string> {
+async function readAttribute(hero: Hero, name: string): Promise<string | null> {
   for (let i = 0; i < 50; i += 1) {
     const value = await hero.document.documentElement.getAttribute(`data-${name}`);
     if (value) return value;
@@ -41,7 +41,7 @@ async function readAttribute(hero: Hero, name: string): Promise<string> {
 
 async function getBrowserId(hero: Hero): Promise<string> {
   const session = Session.get(await hero.sessionId);
-  return session.browserContext.browser.id;
+  return session!.browserContext!.browser.id;
 }
 
 beforeAll(async () => {
@@ -49,7 +49,7 @@ beforeAll(async () => {
   koaServer.get('/extension-page', ctx => {
     ctx.body = '<html><body><h1>Extensions</h1></body></html>';
   });
-  extensionDir = Path.join(Path.resolve(Core.dataDir), 'extensions-test');
+  extensionDir = Path.join(Path.resolve(Core.dataDir!), 'extensions-test');
   Fs.rmSync(extensionDir, { recursive: true, force: true });
   writeExtension(extensionDir, 'ext-one');
 });
@@ -67,7 +67,7 @@ test('runs an unpacked extension in the session and keeps its pages out of the t
   expect(await readAttribute(hero, 'ext-one')).toBe('ran');
 
   const session = Session.get(await hero.sessionId);
-  const browser = session.browserContext.browser;
+  const browser = session!.browserContext!.browser;
   expect(Object.keys(browser.extensionIdsByPath)).toHaveLength(1);
   expect(await hero.tabs).toHaveLength(1);
 

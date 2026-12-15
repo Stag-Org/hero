@@ -48,22 +48,24 @@ function addMe() {
     });
     const meta = await connectionToClient.createSession();
     const tab = Session.getTab(meta);
-    await tab.goto(`${koaServer.baseUrl}/test1`);
-    await tab.waitForLoad('DomContentLoaded');
+    await tab!.goto(`${koaServer.baseUrl}/test1`);
+    await tab!.waitForLoad('DomContentLoaded');
 
-    const changesAfterLoad = await tab.getDomChanges();
+    const changesAfterLoad = await tab!.getDomChanges();
 
-    const commandId = tab.lastCommandId;
+    const commandId = tab!.lastCommandId;
     expect(changesAfterLoad).toHaveLength(12);
     expect(changesAfterLoad[0].textContent).toBe(`${koaServer.baseUrl}/test1`);
 
-    await tab.interact([{ command: 'click', mousePosition: ['document', ['querySelector', 'a']] }]);
+    await tab!.interact([
+      { command: 'click', mousePosition: ['document', ['querySelector', 'a']] },
+    ]);
     await Helpers.waitForElement(
       ['document', ['querySelector', 'a#link2']],
-      tab.mainFrameEnvironment,
+      tab!.mainFrameEnvironment,
     );
 
-    const changes = await tab.getDomChanges(tab.mainFrameId, commandId);
+    const changes = await tab!.getDomChanges(tab!.mainFrameId, commandId);
     expect(changes).toHaveLength(2);
     expect(changes[0].action).toBe(DomActionType.added);
     expect(changes[0].tagName).toBe('A');
@@ -84,25 +86,27 @@ function removeMe() {
     });
     const meta = await connectionToClient.createSession();
     const tab = Session.getTab(meta);
-    Helpers.needsClosing.push(tab.session);
-    await tab.goto(`${koaServer.baseUrl}/test2`);
-    await tab.waitForLoad('DomContentLoaded');
+    Helpers.needsClosing.push(tab!.session);
+    await tab!.goto(`${koaServer.baseUrl}/test2`);
+    await tab!.waitForLoad('DomContentLoaded');
 
-    const changesAfterLoad = await tab.getDomChanges();
+    const changesAfterLoad = await tab!.getDomChanges();
     expect(changesAfterLoad).toHaveLength(12);
     expect(changesAfterLoad[0].textContent).toBe(`${koaServer.baseUrl}/test2`);
-    const loadCommand = tab.lastCommandId;
+    const loadCommand = tab!.lastCommandId;
 
-    await Helpers.waitForElement(['document', ['querySelector', 'a']], tab.mainFrameEnvironment);
-    await tab.interact([{ command: 'click', mousePosition: ['document', ['querySelector', 'a']] }]);
+    await Helpers.waitForElement(['document', ['querySelector', 'a']], tab!.mainFrameEnvironment);
+    await tab!.interact([
+      { command: 'click', mousePosition: ['document', ['querySelector', 'a']] },
+    ]);
 
-    await tab.waitForMillis(100);
+    await tab!.waitForMillis(100);
 
-    const changes = await tab.getDomChanges(tab.mainFrameId, loadCommand);
+    const changes = await tab!.getDomChanges(tab!.mainFrameId, loadCommand);
     expect(changes).toHaveLength(2);
     expect(changes[0].action).toBe(DomActionType.removed);
 
-    await tab.session.close();
+    await tab!.session.close();
   });
 
   it('detects reordered nodes', async () => {
@@ -130,21 +134,23 @@ function sort() {
     });
     const meta = await connectionToClient.createSession();
     const tab = Session.getTab(meta);
-    Helpers.needsClosing.push(tab.session);
-    await tab.goto(`${koaServer.baseUrl}/test3`);
-    await tab.waitForLoad('DomContentLoaded');
+    Helpers.needsClosing.push(tab!.session);
+    await tab!.goto(`${koaServer.baseUrl}/test3`);
+    await tab!.waitForLoad('DomContentLoaded');
 
-    const changesAfterLoad = await tab.getDomChanges();
+    const changesAfterLoad = await tab!.getDomChanges();
     expect(changesAfterLoad).toHaveLength(30);
     expect(changesAfterLoad[0].textContent).toBe(`${koaServer.baseUrl}/test3`);
-    const loadCommand = tab.lastCommandId;
+    const loadCommand = tab!.lastCommandId;
 
-    await Helpers.waitForElement(['document', ['querySelector', 'a']], tab.mainFrameEnvironment);
-    await tab.interact([{ command: 'click', mousePosition: ['document', ['querySelector', 'a']] }]);
+    await Helpers.waitForElement(['document', ['querySelector', 'a']], tab!.mainFrameEnvironment);
+    await tab!.interact([
+      { command: 'click', mousePosition: ['document', ['querySelector', 'a']] },
+    ]);
 
-    await tab.waitForMillis(100);
+    await tab!.waitForMillis(100);
 
-    const changes = await tab.getDomChanges(tab.mainFrameId, loadCommand);
+    const changes = await tab!.getDomChanges(tab!.mainFrameId, loadCommand);
     // 1 remove and 1 add for each
     expect(changes).toHaveLength(9);
     expect(changes.filter(x => x.action === DomActionType.removed)).toHaveLength(4);
@@ -155,10 +161,10 @@ function sort() {
     const [lastChange, locationChange] = changes.slice(-2);
     expect(locationChange.action).toBe(DomActionType.location);
     expect(lastChange.action).toBe(DomActionType.added);
-    expect(lastChange.nodeId).toBe(elem1.nodeId);
-    expect(lastChange.previousSiblingId).toBe(elem3.nodeId);
+    expect(lastChange.nodeId).toBe(elem1!.nodeId);
+    expect(lastChange.previousSiblingId).toBe(elem3!.nodeId);
 
-    await tab.session.close();
+    await tab!.session.close();
   });
 
   it('detects attribute changes', async () => {
@@ -175,26 +181,28 @@ function sort() {
     });
     const meta = await connectionToClient.createSession();
     const tab = Session.getTab(meta);
-    Helpers.needsClosing.push(tab.session);
-    await tab.goto(`${koaServer.baseUrl}/test4`);
-    await tab.waitForLoad('DomContentLoaded');
+    Helpers.needsClosing.push(tab!.session);
+    await tab!.goto(`${koaServer.baseUrl}/test4`);
+    await tab!.waitForLoad('DomContentLoaded');
 
-    const changesAfterLoad = await tab.getDomChanges();
+    const changesAfterLoad = await tab!.getDomChanges();
     expect(changesAfterLoad).toHaveLength(15);
     expect(changesAfterLoad[0].textContent).toBe(`${koaServer.baseUrl}/test4`);
-    const loadCommand = tab.lastCommandId;
+    const loadCommand = tab!.lastCommandId;
 
-    await Helpers.waitForElement(['document', ['querySelector', 'a']], tab.mainFrameEnvironment);
-    await tab.interact([{ command: 'click', mousePosition: ['document', ['querySelector', 'a']] }]);
+    await Helpers.waitForElement(['document', ['querySelector', 'a']], tab!.mainFrameEnvironment);
+    await tab!.interact([
+      { command: 'click', mousePosition: ['document', ['querySelector', 'a']] },
+    ]);
 
-    await tab.waitForMillis(100);
+    await tab!.waitForMillis(100);
 
-    const changes = await tab.getDomChanges(tab.mainFrameId, loadCommand);
+    const changes = await tab!.getDomChanges(tab!.mainFrameId, loadCommand);
     expect(changes).toHaveLength(2);
     expect(changes[0].action).toBe(DomActionType.attribute);
-    expect(changes[0].attributes['new-attr']).toBe('1');
+    expect(changes[0].attributes!['new-attr']).toBe('1');
 
-    await tab.session.close();
+    await tab!.session.close();
   });
 
   it('records frame dom ids', async () => {
@@ -217,45 +225,45 @@ function sort() {
 
     const meta = await connectionToClient.createSession();
     const tab = Session.getTab(meta);
-    Helpers.needsClosing.push(tab.session);
-    await tab.goto(`${koaServer.baseUrl}/iframe`);
-    await tab.waitForLoad(LocationStatus.AllContentLoaded);
-    const session = tab.session;
+    Helpers.needsClosing.push(tab!.session);
+    await tab!.goto(`${koaServer.baseUrl}/iframe`);
+    await tab!.waitForLoad(LocationStatus.AllContentLoaded);
+    const session = tab!.session;
 
-    expect(tab.page.frames).toHaveLength(4);
-    await tab.page.frames[1].waitForLifecycleEvent('load');
-    await tab.page.frames[2].waitForLifecycleEvent('load');
+    expect(tab!.page.frames).toHaveLength(4);
+    await tab!.page.frames[1].waitForLifecycleEvent('load');
+    await tab!.page.frames[2].waitForLifecycleEvent('load');
     // await tab.page.frames[3].waitOn('frame-lifecycle', f => f.name === 'load');
 
     // triggers all flush actions
-    await tab.getDomChanges();
+    await tab!.getDomChanges();
 
     const domChanges = session.db.domChanges.all();
     const domFrames = domChanges.filter(x => x.tagName === 'IFRAME');
     expect(domFrames).toHaveLength(3);
 
-    await tab.frameEnvironmentsByDevtoolsId.get(tab.page.frames[3].id).isReady;
+    await tab!.frameEnvironmentsByDevtoolsId.get(tab!.page.frames[3].id)!.isReady;
 
     // triggers all flush actions
-    await tab.getDomChanges();
+    await tab!.getDomChanges();
 
     const frames = session.db.frames.all();
     expect(frames).toHaveLength(4);
     const test1 = frames.find(x => x.name === 'test1');
     expect(test1).toBeTruthy();
-    expect(test1.domNodeId).toBe(domFrames[0].nodeId);
+    expect(test1!.domNodeId).toBe(domFrames[0].nodeId);
 
     const srcTest = frames.find(x => x.name === 'srcTest');
     expect(srcTest).toBeTruthy();
-    expect(srcTest.domNodeId).toBe(domFrames[1].nodeId);
-    expect(srcTest.parentId).toBe(frames[0].id);
+    expect(srcTest!.domNodeId).toBe(domFrames[1].nodeId);
+    expect(srcTest!.parentId).toBe(frames[0].id);
 
     const subframe = frames.find(x => x.name === 'subframe');
     expect(subframe).toBeTruthy();
-    expect(subframe.domNodeId).toBe(domFrames[2].nodeId);
-    expect(subframe.parentId).toBe(srcTest.id);
+    expect(subframe!.domNodeId).toBe(domFrames[2].nodeId);
+    expect(subframe!.parentId).toBe(srcTest!.id);
 
-    await tab.session.close();
+    await tab!.session.close();
   });
 
   it('supports recording CSSOM', async () => {
@@ -275,24 +283,26 @@ function clickIt() {
 
     const meta = await connectionToClient.createSession();
     const tab = Session.getTab(meta);
-    Helpers.needsClosing.push(tab.session);
-    await tab.goto(`${koaServer.baseUrl}/cssom`);
-    await tab.waitForLoad('DomContentLoaded');
+    Helpers.needsClosing.push(tab!.session);
+    await tab!.goto(`${koaServer.baseUrl}/cssom`);
+    await tab!.waitForLoad('DomContentLoaded');
 
-    await Helpers.waitForElement(['document', ['querySelector', 'a']], tab.mainFrameEnvironment);
-    await tab.interact([{ command: 'click', mousePosition: ['document', ['querySelector', 'a']] }]);
+    await Helpers.waitForElement(['document', ['querySelector', 'a']], tab!.mainFrameEnvironment);
+    await tab!.interact([
+      { command: 'click', mousePosition: ['document', ['querySelector', 'a']] },
+    ]);
 
-    await tab.waitForMillis(100);
+    await tab!.waitForMillis(100);
 
-    const changes = await tab.getDomChanges();
+    const changes = await tab!.getDomChanges();
 
     const propChange = changes.find(
-      x => x.action === DomActionType.property && !!x.properties['sheet.cssRules'],
+      x => x.action === DomActionType.property && !!x.properties!['sheet.cssRules'],
     );
     expect(propChange).toBeTruthy();
 
-    expect(propChange.properties['sheet.cssRules']).toStrictEqual(['body { color: red; }']);
-    await tab.session.close();
+    expect(propChange!.properties!['sheet.cssRules']).toStrictEqual(['body { color: red; }']);
+    await tab!.session.close();
   });
 
   it('supports recording closed shadow dom roots', async () => {
@@ -324,25 +334,27 @@ customElements.define('image-list', class extends HTMLElement {
     });
     const meta = await connectionToClient.createSession();
     const tab = Session.getTab(meta);
-    Helpers.needsClosing.push(tab.session);
-    await tab.goto(`${koaServer.baseUrl}/test5`);
-    await tab.waitForLoad('DomContentLoaded');
+    Helpers.needsClosing.push(tab!.session);
+    await tab!.goto(`${koaServer.baseUrl}/test5`);
+    await tab!.waitForLoad('DomContentLoaded');
 
-    await Helpers.waitForElement(['document', ['querySelector', 'a']], tab.mainFrameEnvironment);
-    await tab.interact([{ command: 'click', mousePosition: ['document', ['querySelector', 'a']] }]);
+    await Helpers.waitForElement(['document', ['querySelector', 'a']], tab!.mainFrameEnvironment);
+    await tab!.interact([
+      { command: 'click', mousePosition: ['document', ['querySelector', 'a']] },
+    ]);
 
-    await tab.waitForMillis(100);
+    await tab!.waitForMillis(100);
 
-    const changes = await tab.getDomChanges();
+    const changes = await tab!.getDomChanges();
     expect(changes.find(x => x.action === DomActionType.added && x.nodeType === 40)).toBeTruthy();
 
     const shadowRoot = changes.find(x => x.action === DomActionType.added && x.nodeType === 40);
-    expect(changes.find(x => x.nodeId === shadowRoot.parentNodeId).tagName).toBe('IMAGE-LIST');
-    const shadowImg = changes.find(x => x.parentNodeId === shadowRoot.nodeId);
+    expect(changes.find(x => x.nodeId === shadowRoot!.parentNodeId)!.tagName).toBe('IMAGE-LIST');
+    const shadowImg = changes.find(x => x.parentNodeId === shadowRoot!.nodeId);
 
-    expect(shadowImg.tagName).toBe('IMG');
-    expect(shadowImg.attributes.alt).toBe(' new image is closed ');
-    await tab.session.close();
+    expect(shadowImg!.tagName).toBe('IMG');
+    expect(shadowImg!.attributes!.alt).toBe(' new image is closed ');
+    await tab!.session.close();
   });
 
   it('supports recording delayed shadow dom roots', async () => {
@@ -363,25 +375,27 @@ function addImage() {
     });
     const meta = await connectionToClient.createSession();
     const tab = Session.getTab(meta);
-    Helpers.needsClosing.push(tab.session);
-    await tab.goto(`${koaServer.baseUrl}/delayed-shadow`);
-    await tab.waitForLoad('DomContentLoaded');
+    Helpers.needsClosing.push(tab!.session);
+    await tab!.goto(`${koaServer.baseUrl}/delayed-shadow`);
+    await tab!.waitForLoad('DomContentLoaded');
 
-    await Helpers.waitForElement(['document', ['querySelector', 'a']], tab.mainFrameEnvironment);
-    await tab.interact([{ command: 'click', mousePosition: ['document', ['querySelector', 'a']] }]);
+    await Helpers.waitForElement(['document', ['querySelector', 'a']], tab!.mainFrameEnvironment);
+    await tab!.interact([
+      { command: 'click', mousePosition: ['document', ['querySelector', 'a']] },
+    ]);
 
-    await tab.waitForMillis(100);
+    await tab!.waitForMillis(100);
 
-    const changes = await tab.getDomChanges();
+    const changes = await tab!.getDomChanges();
     expect(changes.find(x => x.action === DomActionType.added && x.nodeType === 40)).toBeTruthy();
 
     const shadowRoot = changes.find(x => x.action === DomActionType.added && x.nodeType === 40);
-    expect(changes.find(x => x.nodeId === shadowRoot.parentNodeId).tagName).toBe('DIV');
-    const shadowImg = changes.find(x => x.parentNodeId === shadowRoot.nodeId);
+    expect(changes.find(x => x.nodeId === shadowRoot!.parentNodeId)!.tagName).toBe('DIV');
+    const shadowImg = changes.find(x => x.parentNodeId === shadowRoot!.nodeId);
 
-    expect(shadowImg.tagName).toBe('IMG');
-    expect(shadowImg.attributes.alt).toBe('Delayed');
-    await tab.session.close();
+    expect(shadowImg!.tagName).toBe('IMG');
+    expect(shadowImg!.attributes!.alt).toBe('Delayed');
+    await tab!.session.close();
   });
 });
 
@@ -417,17 +431,17 @@ describe('basic Mouse Event tests', () => {
       },
     });
     const tab = Session.getTab(meta);
-    Helpers.needsClosing.push(tab.session);
-    const session = tab.session;
+    Helpers.needsClosing.push(tab!.session);
+    const session = tab!.session;
 
-    await tab.goto(`${koaServer.baseUrl}/mouse1`);
-    await tab.waitForLoad(LocationStatus.PaintingStable);
+    await tab!.goto(`${koaServer.baseUrl}/mouse1`);
+    await tab!.waitForLoad(LocationStatus.PaintingStable);
 
-    await tab.interact([
+    await tab!.interact([
       { command: 'click', mousePosition: ['document', ['querySelector', 'BUTTON']] },
     ]);
 
-    await tab.getDomChanges();
+    await tab!.getDomChanges();
     const mouseMoves = session.db.mouseEvents.all();
 
     expect(mouseMoves.filter(x => x.event === MouseEventType.MOVE)).toHaveLength(1);
@@ -439,15 +453,15 @@ describe('basic Mouse Event tests', () => {
     const mouseDownEvents = mouseMoves.filter(x => x.event === MouseEventType.DOWN);
     expect(mouseDownEvents).toHaveLength(1);
 
-    const domChanges = await tab.getDomChanges();
+    const domChanges = await tab!.getDomChanges();
     const linkNode = domChanges.find(x => x.tagName === 'BUTTON');
 
-    expect(mouseDownEvents[0].targetNodeId).toBe(linkNode.nodeId);
+    expect(mouseDownEvents[0].targetNodeId).toBe(linkNode!.nodeId);
 
     const scrollRecords = session.db.scrollEvents.all();
     expect(scrollRecords.length).toBeGreaterThanOrEqual(1);
 
-    await tab.session.close();
+    await tab!.session.close();
   });
 });
 
@@ -467,13 +481,13 @@ describe('basic Form element tests', () => {
     });
     const meta = await connectionToClient.createSession();
     const tab = Session.getTab(meta);
-    await tab.goto(`${koaServer.baseUrl}/input`);
-    await tab.waitForLoad('PaintingStable');
+    await tab!.goto(`${koaServer.baseUrl}/input`);
+    await tab!.waitForLoad('PaintingStable');
     await new Promise(resolve => setTimeout(resolve, 250));
 
-    const session = tab.session;
+    const session = tab!.session;
 
-    await tab.interact([
+    await tab!.interact([
       {
         command: InteractionCommand.click,
         mousePosition: ['document', ['querySelector', 'input']],
@@ -484,19 +498,19 @@ describe('basic Form element tests', () => {
       },
     ]);
 
-    const textValue = await tab.execJsPath(['document', ['querySelector', 'input'], 'value']);
+    const textValue = await tab!.execJsPath(['document', ['querySelector', 'input'], 'value']);
     expect(textValue.value).toBe('Hello world!');
 
-    await tab.interact([
+    await tab!.interact([
       {
         command: InteractionCommand.click,
         mousePosition: ['document', ['querySelector', 'button']],
       },
     ]);
-    const textValue2 = await tab.execJsPath(['document', ['querySelector', 'input'], 'value']);
+    const textValue2 = await tab!.execJsPath(['document', ['querySelector', 'input'], 'value']);
     expect(textValue2.value).toBe('test');
 
-    const changesAfterType = await tab.getDomChanges();
+    const changesAfterType = await tab!.getDomChanges();
 
     // should have a change for each keypress + one for test
     expect(changesAfterType.filter(x => x.action === DomActionType.property)).toHaveLength(
@@ -506,9 +520,9 @@ describe('basic Form element tests', () => {
     const focusRecords = session.db.focusEvents.all();
     expect(focusRecords).toHaveLength(3);
     const inputNode = changesAfterType.find(x => x.tagName === 'INPUT');
-    expect(focusRecords[0].targetNodeId).toBe(inputNode.nodeId);
+    expect(focusRecords[0].targetNodeId).toBe(inputNode!.nodeId);
 
-    await tab.session.close();
+    await tab!.session.close();
   });
 
   it('detects typing in a textarea', async () => {
@@ -526,14 +540,14 @@ describe('basic Form element tests', () => {
     });
     const meta = await connectionToClient.createSession();
     const tab = Session.getTab(meta);
-    Helpers.needsClosing.push(tab.session);
-    await tab.goto(`${koaServer.baseUrl}/textarea`);
-    await tab.waitForLoad('PaintingStable');
+    Helpers.needsClosing.push(tab!.session);
+    await tab!.goto(`${koaServer.baseUrl}/textarea`);
+    await tab!.waitForLoad('PaintingStable');
     await new Promise(resolve => setTimeout(resolve, 250));
 
-    const session = tab.session;
+    const session = tab!.session;
 
-    await tab.interact([
+    await tab!.interact([
       {
         command: InteractionCommand.click,
         mousePosition: ['document', ['querySelector', 'textarea']],
@@ -544,19 +558,19 @@ describe('basic Form element tests', () => {
       },
     ]);
 
-    const textValue = await tab.execJsPath(['document', ['querySelector', 'textarea'], 'value']);
+    const textValue = await tab!.execJsPath(['document', ['querySelector', 'textarea'], 'value']);
     expect(textValue.value).toBe('Hello world!');
 
-    await tab.interact([
+    await tab!.interact([
       {
         command: InteractionCommand.click,
         mousePosition: ['document', ['querySelector', 'button']],
       },
     ]);
-    const textValue2 = await tab.execJsPath(['document', ['querySelector', 'textarea'], 'value']);
+    const textValue2 = await tab!.execJsPath(['document', ['querySelector', 'textarea'], 'value']);
     expect(textValue2.value).toBe('test');
 
-    const changesAfterType = await tab.getDomChanges();
+    const changesAfterType = await tab!.getDomChanges();
 
     // should have a change for each keypress + one for test
     expect(changesAfterType.filter(x => x.action === DomActionType.property)).toHaveLength(
@@ -566,9 +580,9 @@ describe('basic Form element tests', () => {
     const focusRecords = session.db.focusEvents.all();
     expect(focusRecords).toHaveLength(3);
     const inputNode = changesAfterType.find(x => x.tagName === 'TEXTAREA');
-    expect(focusRecords[0].targetNodeId).toBe(inputNode.nodeId);
+    expect(focusRecords[0].targetNodeId).toBe(inputNode!.nodeId);
 
-    await tab.session.close();
+    await tab!.session.close();
   });
 
   it('detects checking a checkbox', async () => {
@@ -588,30 +602,30 @@ describe('basic Form element tests', () => {
     });
     const meta = await connectionToClient.createSession();
     const tab = Session.getTab(meta);
-    Helpers.needsClosing.push(tab.session);
-    await tab.goto(`${koaServer.baseUrl}/cbox`);
-    await tab.waitForLoad('PaintingStable');
+    Helpers.needsClosing.push(tab!.session);
+    await tab!.goto(`${koaServer.baseUrl}/cbox`);
+    await tab!.waitForLoad('PaintingStable');
     await new Promise(resolve => setTimeout(resolve, 250));
 
-    const session = tab.session;
+    const session = tab!.session;
 
-    await tab.interact([
+    await tab!.interact([
       {
         command: InteractionCommand.click,
         mousePosition: ['document', ['querySelector', '#cbox1']],
       },
     ]);
 
-    await tab.interact([
+    await tab!.interact([
       {
         command: InteractionCommand.click,
         mousePosition: ['document', ['querySelector', 'button']],
       },
     ]);
-    const values = await tab.execJsPath(['document', ['querySelectorAll', ':checked']]);
-    expect(Object.keys(values.value)).toHaveLength(2);
+    const values = await tab!.execJsPath(['document', ['querySelectorAll', ':checked']]);
+    expect(Object.keys(values.value!)).toHaveLength(2);
 
-    const changesAfterType = await tab.getDomChanges();
+    const changesAfterType = await tab!.getDomChanges();
 
     // should have a change for each keypress + one for test
     expect(changesAfterType.filter(x => x.action === DomActionType.property)).toHaveLength(2);
@@ -619,9 +633,9 @@ describe('basic Form element tests', () => {
     const focusRecords = session.db.focusEvents.all();
     expect(focusRecords).toHaveLength(3);
     const inputNode = changesAfterType.find(x => x.tagName === 'INPUT');
-    expect(focusRecords[0].targetNodeId).toBe(inputNode.nodeId);
+    expect(focusRecords[0].targetNodeId).toBe(inputNode!.nodeId);
 
-    await tab.session.close();
+    await tab!.session.close();
   });
 
   it('detects changing a radio', async () => {
@@ -641,44 +655,44 @@ describe('basic Form element tests', () => {
     });
     const meta = await connectionToClient.createSession();
     const tab = Session.getTab(meta);
-    Helpers.needsClosing.push(tab.session);
-    await tab.goto(`${koaServer.baseUrl}/radio`);
-    await tab.waitForLoad('PaintingStable');
+    Helpers.needsClosing.push(tab!.session);
+    await tab!.goto(`${koaServer.baseUrl}/radio`);
+    await tab!.waitForLoad('PaintingStable');
     await new Promise(resolve => setTimeout(resolve, 250));
 
-    const session = tab.session;
+    const session = tab!.session;
 
-    await tab.interact([
+    await tab!.interact([
       {
         command: InteractionCommand.click,
         mousePosition: ['document', ['querySelector', '#radio2']],
       },
     ]);
 
-    await tab.interact([
+    await tab!.interact([
       {
         command: InteractionCommand.click,
         mousePosition: ['document', ['querySelector', 'button']],
       },
     ]);
-    const values = await tab.execJsPath(['document', ['querySelectorAll', ':checked']]);
-    expect(Object.keys(values.value)).toHaveLength(1);
+    const values = await tab!.execJsPath(['document', ['querySelectorAll', ':checked']]);
+    expect(Object.keys(values.value!)).toHaveLength(1);
 
-    const changesAfterType = await tab.getDomChanges();
+    const changesAfterType = await tab!.getDomChanges();
 
     // 2 changes per radio change
     expect(changesAfterType.filter(x => x.action === DomActionType.property)).toHaveLength(4);
     expect(
       changesAfterType.filter(
-        x => x.action === DomActionType.property && x.properties.checked === true,
+        x => x.action === DomActionType.property && x.properties!.checked === true,
       ),
     ).toHaveLength(2);
 
     const focusRecords = session.db.focusEvents.all();
     expect(focusRecords).toHaveLength(3);
     const inputNode = changesAfterType.find(x => x.attributes?.id === 'radio2');
-    expect(focusRecords[0].targetNodeId).toBe(inputNode.nodeId);
-    await tab.session.close();
+    expect(focusRecords[0].targetNodeId).toBe(inputNode!.nodeId);
+    await tab!.session.close();
   });
 
   it('detects changing a select', async () => {
@@ -699,14 +713,14 @@ describe('basic Form element tests', () => {
     });
     const meta = await connectionToClient.createSession();
     const tab = Session.getTab(meta);
-    Helpers.needsClosing.push(tab.session);
-    await tab.goto(`${koaServer.baseUrl}/select`);
-    await tab.waitForLoad('PaintingStable');
+    Helpers.needsClosing.push(tab!.session);
+    await tab!.goto(`${koaServer.baseUrl}/select`);
+    await tab!.waitForLoad('PaintingStable');
     await new Promise(resolve => setTimeout(resolve, 250));
 
-    const session = tab.session;
+    const session = tab!.session;
 
-    await tab.interact([
+    await tab!.interact([
       {
         command: InteractionCommand.click,
         mousePosition: ['document', ['querySelector', 'select']],
@@ -717,35 +731,37 @@ describe('basic Form element tests', () => {
       },
     ]);
 
-    await tab.interact([
+    await tab!.interact([
       {
         command: InteractionCommand.click,
         mousePosition: ['document', ['querySelector', 'button']],
       },
     ]);
-    const values = await tab.execJsPath(['document', ['querySelectorAll', ':checked']]);
-    expect(Object.keys(values.value)).toHaveLength(1);
+    const values = await tab!.execJsPath(['document', ['querySelectorAll', ':checked']]);
+    expect(Object.keys(values.value!)).toHaveLength(1);
 
-    const changesAfterType = await tab.getDomChanges();
+    const changesAfterType = await tab!.getDomChanges();
 
     const focusRecords = session.db.focusEvents.all();
 
     expect(focusRecords).toHaveLength(3);
     const select = changesAfterType.find(x => x.tagName === 'SELECT');
     const opt2 = changesAfterType.find(x => x.attributes?.id === 'opt2');
-    expect(focusRecords[0].targetNodeId).toBe(select.nodeId);
+    expect(focusRecords[0].targetNodeId).toBe(select!.nodeId);
 
     // 2 sets of: 1 change for each option, 1 for select
     expect(changesAfterType.filter(x => x.action === DomActionType.property)).toHaveLength(6);
     expect(
       changesAfterType.filter(
-        x => x.action === DomActionType.property && x.nodeId === select.nodeId,
+        x => x.action === DomActionType.property && x.nodeId === select!.nodeId,
       ),
     ).toHaveLength(2);
     expect(
-      changesAfterType.filter(x => x.action === DomActionType.property && x.nodeId === opt2.nodeId),
+      changesAfterType.filter(
+        x => x.action === DomActionType.property && x.nodeId === opt2!.nodeId,
+      ),
     ).toHaveLength(2);
-    await tab.session.close();
+    await tab!.session.close();
   });
 });
 
@@ -782,19 +798,21 @@ function addMe2() {
     });
     const meta = await connectionToClient.createSession();
     const tab = Session.getTab(meta);
-    Helpers.needsClosing.push(tab.session);
-    await tab.goto(`${koaServer.baseUrl}/page1`);
-    await tab.waitForLoad('DomContentLoaded');
+    Helpers.needsClosing.push(tab!.session);
+    await tab!.goto(`${koaServer.baseUrl}/page1`);
+    await tab!.waitForLoad('DomContentLoaded');
 
-    await tab.interact([{ command: 'click', mousePosition: ['document', ['querySelector', 'a']] }]);
+    await tab!.interact([
+      { command: 'click', mousePosition: ['document', ['querySelector', 'a']] },
+    ]);
 
-    const tab2 = await tab.waitForNewTab();
+    const tab2 = await tab!.waitForNewTab();
     await tab2.waitForLoad('PaintingStable');
     await tab2.interact([
       { command: 'click', mousePosition: ['document', ['querySelector', 'a']] },
     ]);
 
-    const tab1Changes = await tab.getDomChanges();
+    const tab1Changes = await tab!.getDomChanges();
     const tab2Changes = await tab2.getDomChanges();
 
     const frame1DomRecords = tab1Changes.map(x => ({
@@ -838,6 +856,6 @@ function addMe2() {
       attributes: { id: 'divPage2' },
       textContent: undefined,
     });
-    await tab.session.close();
+    await tab!.session.close();
   });
 });

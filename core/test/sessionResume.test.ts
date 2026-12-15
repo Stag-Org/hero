@@ -106,8 +106,8 @@ describe('sessionResume tests when resume location is sessionStart', () => {
       expect(newProfile.userAgentString).toBe(profile.userAgentString);
       expect(newProfile.deviceProfile).toEqual(profile.deviceProfile);
       expect(newProfile.cookies).not.toEqual(profile.cookies);
-      expect(newProfile.cookies.filter(x => x.name === 'Cookie1')).toHaveLength(0);
-      expect(newProfile.cookies.filter(x => x.name === 'Cookie2')).toHaveLength(1);
+      expect(newProfile.cookies!.filter(x => x.name === 'Cookie1')).toHaveLength(0);
+      expect(newProfile.cookies!.filter(x => x.name === 'Cookie2')).toHaveLength(1);
     }
   });
 
@@ -190,9 +190,9 @@ describe('sessionResume tests when resume location is sessionStart', () => {
       expect(newProfile.userAgentString).toBe(profile.userAgentString);
       expect(newProfile.deviceProfile).toEqual(profile.deviceProfile);
       expect(newProfile.cookies).not.toEqual(profile.cookies);
-      expect(newProfile.cookies.filter(x => x.name === 'Cookie1')).toHaveLength(0);
-      expect(newProfile.cookies.filter(x => x.name === 'Cookie2')).toHaveLength(1);
-      expect(newProfile.cookies.filter(x => x.name === 'CookieRestore')).toHaveLength(1);
+      expect(newProfile.cookies!.filter(x => x.name === 'Cookie1')).toHaveLength(0);
+      expect(newProfile.cookies!.filter(x => x.name === 'Cookie2')).toHaveLength(1);
+      expect(newProfile.cookies!.filter(x => x.name === 'CookieRestore')).toHaveLength(1);
     }
   });
 
@@ -220,7 +220,7 @@ async function createSession(
 ): Promise<{ session: Session; tab: Tab }> {
   const meta = await connectionToClient.createSession(options);
   const tab = Session.getTab(meta);
-  const session = tab.session;
+  const session = tab!.session;
   Helpers.onClose(() => session.close(true));
-  return { session: tab.session, tab };
+  return { session: tab!.session, tab: tab! };
 }

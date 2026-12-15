@@ -33,8 +33,8 @@ interface ISeenRequest {
 async function createSession(options: any = {}): Promise<{ session: Session; tab: any }> {
   const meta = await connection.createSession({ locale: 'de-DE,fr', ...options });
   const session = Session.get(meta.sessionId);
-  Helpers.needsClosing.push(session);
-  return { session, tab: Session.getTab(meta) };
+  Helpers.needsClosing.push(session!);
+  return { session: session!, tab: Session.getTab(meta)! };
 }
 
 /** Header names and values in order, without the ones that legitimately differ between two requests. */
@@ -48,7 +48,8 @@ function comparable(raw: string[], skip: string[] = []): [string, string][] {
 }
 
 /** Every cookie sent, from one header or several (HTTP/2 sends each cookie as its own field). */
-function cookiesOf(request: ISeenRequest): string[] {
+function cookiesOf(request: ISeenRequest | undefined): string[] {
+  if (!request) throw new Error('The request was not seen.');
   return comparable(request.rawHeaders)
     .filter(x => x[0].toLowerCase() === 'cookie')
     .flatMap(x => x[1].split('; '))
@@ -61,8 +62,8 @@ function recordingHandler(seen: ISeenRequest[], respond?: (req, res) => void) {
     req.on('data', (chunk: Buffer | string) => chunks.push(Buffer.from(chunk)));
     req.on('end', () => {
       seen.push({
-        url: req.url,
-        method: req.method,
+        url: req.url!,
+        method: req.method!,
         rawHeaders: req.rawHeaders,
         body: Buffer.concat(chunks).toString(),
       });
@@ -90,7 +91,7 @@ describe('headers', () => {
     expect(response.body.toString()).toContain('ok');
     const direct = seen.filter(x => x.url === '/page')[1];
 
-    expect(comparable(direct.rawHeaders)).toEqual(comparable(browser.rawHeaders));
+    expect(comparable(direct.rawHeaders)).toEqual(comparable(browser!.rawHeaders));
     expect(comparable(direct.rawHeaders).map(x => x[0])).toContain('priority');
   });
 
@@ -106,7 +107,7 @@ describe('headers', () => {
     const response = await session.request(`${server.baseUrl}/page`);
     expect(response.protocol).toBe('http/1.1');
     const direct = seen.filter(x => x.url === '/page')[1];
-    expect(comparable(direct.rawHeaders)).toEqual(comparable(browser.rawHeaders));
+    expect(comparable(direct.rawHeaders)).toEqual(comparable(browser!.rawHeaders));
   });
 
   test('a fetch sends the same headers as fetch() in the page', async () => {
@@ -154,7 +155,7 @@ describe('headers', () => {
 
     const { session: browserless } = await createSession({
       mode: 'browserless',
-      userAgent: session.emulationProfile.userAgentOption.string,
+      userAgent: session.emulationProfile.userAgentOption!.string,
     });
     expect(browserless.browserContext).toBeFalsy();
     await browserless.request(`${server.url}page`);
@@ -196,7 +197,7 @@ describe('cookies', () => {
     // and the same cookie fields, in the same order, as the browser
     await session.request(`${server.url}after`);
     const direct = seen.filter(x => x.url === '/after')[1];
-    expect(comparable(direct.rawHeaders)).toEqual(comparable(browser.rawHeaders));
+    expect(comparable(direct.rawHeaders)).toEqual(comparable(browser!.rawHeaders));
   });
 
   test('a browserless session keeps its own cookies and honours SameSite', async () => {
@@ -275,9 +276,9 @@ test('follows redirects like Chrome and decodes the body', async () => {
   });
   expect(JSON.parse(posted.body.toString())).toEqual({ done: true });
   const result = seen.find(x => x.url === '/result');
-  expect(result.method).toBe('GET');
-  expect(result.rawHeaders.map(x => x.toLowerCase())).not.toContain('content-type');
-  expect(seen.find(x => x.url === '/form').body).toBe('a=1');
+  expect(result!.method).toBe('GET');
+  expect(result!.rawHeaders.map(x => x.toLowerCase())).not.toContain('content-type');
+  expect(seen.find(x => x.url === '/form')!.body).toBe('a=1');
 
   const manual = await session.request(`${server.baseUrl}/moved`, { redirect: 'manual' });
   expect(manual.status).toBe(301);
@@ -300,9 +301,9 @@ test('records each request as a session resource', async () => {
   const urls = resources.map(x => x.requestUrl);
   expect(urls).toEqual([`${server.baseUrl}/start`, `${server.baseUrl}/end`]);
   const final = resources.find(x => x.id === response.id);
-  expect(final.statusCode).toBe(200);
-  expect(final.type).toBe('Document');
-  expect(Buffer.from(final.responseData).toString()).toBe('final');
+  expect(final!.statusCode).toBe(200);
+  expect(final!.type).toBe('Document');
+  expect(Buffer.from(final!.responseData!).toString()).toBe('final');
 });
 
 test('sends the same TLS ClientHello as the browser', async () => {

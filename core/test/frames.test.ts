@@ -16,7 +16,7 @@ test('can wait for sub-frames to load', async () => {
   Helpers.onClose(() => connection.disconnect());
   const meta = await connection.createSession();
   const tab = Session.getTab(meta);
-  Helpers.needsClosing.push(tab.session);
+  Helpers.needsClosing.push(tab!.session);
   koaServer.get('/main', ctx => {
     ctx.body = `
         <body>
@@ -34,15 +34,18 @@ test('can wait for sub-frames to load', async () => {
         </body>
       `;
   });
-  await tab.goto(`${koaServer.baseUrl}/main`);
-  await Helpers.waitForElement(['document', ['querySelector', 'iframe']], tab.mainFrameEnvironment);
+  await tab!.goto(`${koaServer.baseUrl}/main`);
+  await Helpers.waitForElement(
+    ['document', ['querySelector', 'iframe']],
+    tab!.mainFrameEnvironment,
+  );
 
-  const frames = await tab.getFrameEnvironments();
+  const frames = await tab!.getFrameEnvironments();
   expect(frames).toHaveLength(2);
   const frameMeta = frames.find(x => x.parentFrameId !== null);
-  const subFrame = tab.frameEnvironmentsById.get(frameMeta.id);
+  const subFrame = tab!.frameEnvironmentsById.get(frameMeta!.id);
 
-  await expect(subFrame.waitForLoad('PaintingStable')).resolves.toBeTruthy();
+  await expect(subFrame!.waitForLoad('PaintingStable')).resolves.toBeTruthy();
 });
 
 test('should allow query selectors in cross-domain frames', async () => {
@@ -51,7 +54,7 @@ test('should allow query selectors in cross-domain frames', async () => {
   const meta = await connection.createSession();
 
   const session = Session.get(meta.sessionId);
-  Helpers.needsClosing.push(session);
+  Helpers.needsClosing.push(session!);
   const tab = Session.getTab(meta);
   koaServer.get('/iframePage', ctx => {
     ctx.body = `
@@ -62,7 +65,7 @@ test('should allow query selectors in cross-domain frames', async () => {
       `;
   });
 
-  session.mitmRequestSession.interceptorHandlers.push({
+  session!.mitmRequestSession.interceptorHandlers.push({
     urls: ['https://framesy.org'],
     handlerFn(url, type, request, response) {
       response.end(`<html lang="en"><body>
@@ -73,10 +76,10 @@ test('should allow query selectors in cross-domain frames', async () => {
     },
   });
 
-  await tab.goto(`${koaServer.baseUrl}/iframePage`);
-  await tab.waitForLoad('DomContentLoaded');
+  await tab!.goto(`${koaServer.baseUrl}/iframePage`);
+  await tab!.waitForLoad('DomContentLoaded');
 
-  const outerH1 = await tab.execJsPath([
+  const outerH1 = await tab!.execJsPath([
     'window',
     'document',
     ['querySelector', 'h1'],
@@ -86,7 +89,7 @@ test('should allow query selectors in cross-domain frames', async () => {
 
   // should not allow cross-domain access
   await expect(
-    tab.execJsPath([
+    tab!.execJsPath([
       'window',
       'document',
       ['querySelector', 'iframe'],
@@ -96,18 +99,18 @@ test('should allow query selectors in cross-domain frames', async () => {
     ]),
   ).rejects.toThrow();
 
-  const frameMetas = await tab.getFrameEnvironments();
+  const frameMetas = await tab!.getFrameEnvironments();
   const frames = await Promise.all(
     frameMetas.map(async x => {
-      const env = tab.frameEnvironmentsById.get(x.id);
-      await env.waitForLoad('DomContentLoaded');
-      return env.toJSON();
+      const env = tab!.frameEnvironmentsById.get(x.id);
+      await env!.waitForLoad('DomContentLoaded');
+      return env!.toJSON();
     }),
   );
   const innerFrameMeta = frames.find(x => x.url === 'https://framesy.org/page');
-  const innerFrame = tab.frameEnvironmentsById.get(innerFrameMeta.id);
+  const innerFrame = tab!.frameEnvironmentsById.get(innerFrameMeta!.id);
 
-  const innerH1 = await innerFrame.execJsPath([
+  const innerH1 = await innerFrame!.execJsPath([
     'window',
     'document',
     ['querySelector', 'h1'],

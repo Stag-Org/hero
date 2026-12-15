@@ -89,7 +89,7 @@ beforeAll(async () => {
     ctx.body = '<html><body><h1>Tracker home</h1></body></html>';
   });
 
-  dataDir = Path.resolve(Core.dataDir);
+  dataDir = Path.resolve(Core.dataDir!);
   Fs.rmSync(getAdBlockerDir(dataDir), { recursive: true, force: true });
 });
 afterAll(Helpers.afterAll);
@@ -162,11 +162,11 @@ test('blocks listed third-party requests the way a content blocker does', async 
   expect(count('/filters.txt')).toBe(listRequests);
 
   const script = await hero.findResource({ url: /ad\.js/ });
-  expect(script.blockedBy).toBe('||ads.test^$third-party');
+  expect(script!.blockedBy).toBe('||ads.test^$third-party');
   const banner = await hero.findResource({ url: /banner/ });
-  expect(banner.blockedBy).toBe('/banner/*$image');
+  expect(banner!.blockedBy).toBe('/banner/*$image');
   const collect = await hero.findResource({ url: /collect/ });
-  expect(collect.blockedBy).toBe('||tracker.test^');
+  expect(collect!.blockedBy).toBe('||tracker.test^');
 });
 
 test('does not block a first-party request, the page itself, or allowed urls', async () => {
@@ -215,6 +215,6 @@ test('resets a blocked HTTP/2 stream without failing the rest of the connection'
   });
   expect(adRequests).toBe(0);
   const script = await hero.findResource({ url: /ad\.js/ });
-  expect(script.blockedBy).toBe('||ads.test^$third-party');
+  expect(script!.blockedBy).toBe('||ads.test^$third-party');
   expect(await hero.document.querySelector('#out').textContent).toBeTruthy();
 });
