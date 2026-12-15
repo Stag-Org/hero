@@ -25,7 +25,7 @@ import BrowserEngineOptions from '../lib/BrowserEngineOptions';
 import UserAgentOptions from '../lib/UserAgentOptions';
 import selectUserAgentOption from '../lib/helpers/selectUserAgentOption';
 import configureDeviceProfile from '../lib/helpers/configureDeviceProfile';
-import { getDevice, getDeviceCatalog, hasConfiguration } from '../lib/Devices';
+import { getDevice, getDeviceCatalog, hasConfiguration, roundMemorySize } from '../lib/Devices';
 import buildUserAgentData, { isPlaceholderBrand } from '../lib/helpers/buildUserAgentData';
 import {
   collectedHeaderSets,
@@ -598,7 +598,14 @@ describeOnLinux.each(operatingSystemIds)('a session emulating %s', osId => {
       });
     }
     checks.push(
-      equalCheck('jsHeapSizeLimit', page.hardware.jsHeapSizeLimit, deviceProfile.maxHeapSize),
+      {
+        // read late, so precise: the host's own limit when it rounds to the emulated one (navigator.deviceMemory.ts)
+        name: 'jsHeapSizeLimit rounds to the emulated limit',
+        ok:
+          roundMemorySize(page.hardware.jsHeapSizeLimit) ===
+          roundMemorySize(deviceProfile.maxHeapSize),
+        detail: { actual: page.hardware.jsHeapSizeLimit, expected: deviceProfile.maxHeapSize },
+      },
       {
         name: `navigator.deviceMemory is a value Chrome ${chromeMajor} reports`,
         ok: (chromeMajor >= 147 ? [2, 4, 8, 16, 32] : [0.25, 0.5, 1, 2, 4, 8]).includes(

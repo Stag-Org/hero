@@ -3,6 +3,7 @@ import IBrowserData from '../interfaces/IBrowserData';
 import IUserAgentData from '../interfaces/IUserAgentData';
 import DomOverridesBuilder from './DomOverridesBuilder';
 import { canDevtoolsOverrideNetworkState } from './helpers/setNativeDeviceOverrides';
+import { memorySizeBuckets } from './Devices';
 import {
   shouldEnableLinuxFlaggedFeatures,
   splitPolyfillForNativeFeatures,
@@ -83,6 +84,7 @@ export default function loadDomOverrides(
       memory: deviceProfile.deviceMemory,
       storageTib: deviceProfile.deviceStorageTib,
       maxHeapSize: deviceProfile.maxHeapSize,
+      heapSizeBuckets: memorySizeBuckets(),
     },
     { registerWorkerOverride: true },
   );

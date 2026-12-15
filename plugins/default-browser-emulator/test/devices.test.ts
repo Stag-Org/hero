@@ -14,6 +14,7 @@ import {
   pickDevice,
   pickHardware,
   reportedDeviceMemory,
+  roundMemorySize,
 } from '../lib/Devices';
 import configureDeviceProfile from '../lib/helpers/configureDeviceProfile';
 import selectUserAgentOption from '../lib/helpers/selectUserAgentOption';
@@ -144,6 +145,16 @@ describe('device memory and heap limit', () => {
     expect(jsHeapSizeLimit(16, 130)).toBe(3_760_000_000);
     expect(jsHeapSizeLimit(32, 158)).toBe(3_760_000_000);
     expect(jsHeapSizeLimit(4, 158)).toBe(2_172_649_472);
+  });
+
+  test('memory sizes round to the values Chrome reports', () => {
+    // values recorded by real Chrome (browser-profile-data) and by Chrome 158 on Linux
+    expect(roundMemorySize(1_048_864)).toBe(10_000_000);
+    expect(roundMemorySize(2_172_649_472)).toBe(2_190_000_000);
+    expect(roundMemorySize(4_395_630_592)).toBe(3_760_000_000);
+    for (const recorded of [1_620_000_000, 2_190_000_000, 2_330_000_000, 3_760_000_000]) {
+      expect(roundMemorySize(recorded)).toBe(recorded);
+    }
   });
 });
 

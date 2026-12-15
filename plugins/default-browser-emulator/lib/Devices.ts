@@ -170,6 +170,41 @@ export function jsHeapSizeLimit(memoryGb: number, chromeMajor: number): number {
   return 1_620_000_000;
 }
 
+let heapSizeBuckets: number[];
+
+/**
+ * The values Chrome rounds performance.memory and console.memory to when it doesn't report them precisely:
+ * QuantizeMemorySize in third_party/blink/renderer/core/timing/memory_info.cc (100 buckets from 10 MB to about
+ * 4 GB, 3 significant digits, computed in float). console.memory is always rounded; performance.memory is precise
+ * in a process locked to one site (every process of desktop Chrome), except within 50 ms of a rounded read.
+ */
+export function memorySizeBuckets(): number[] {
+  if (heapSizeBuckets) return heapSizeBuckets;
+  const float = Math.fround;
+  const list: number[] = [];
+  let next = float(10_000_000);
+  const scaling = float(Math.exp(Math.log(float(4_000_000_000) / next) / 100));
+  let nextPowerOfTen = Math.round(10 ** (Math.floor(Math.log10(next)) + 1));
+  let granularity = nextPowerOfTen / 1000;
+  for (let i = 0; i < 100; i += 1) {
+    const current = Math.trunc(next);
+    list.push(current - (current % granularity));
+    next = float(next * scaling);
+    if (next >= nextPowerOfTen) {
+      nextPowerOfTen *= 10;
+      granularity *= 10;
+    }
+  }
+  heapSizeBuckets = list;
+  return list;
+}
+
+/** A memory size as Chrome reports it when it rounds (sizes above the last bucket get the last bucket). */
+export function roundMemorySize(size: number): number {
+  const buckets = memorySizeBuckets();
+  return buckets.find(bucket => size <= bucket) ?? buckets[buckets.length - 1];
+}
+
 export function getDevice(id: string): IDevice | undefined {
   return getDeviceCatalog().devices.find(device => device.id === id);
 }
