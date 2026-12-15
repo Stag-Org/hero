@@ -1,9 +1,12 @@
-# Repository tools
+# @stag-org/repo-tools
 
-The build, lint and version scripts this repository used to install as `@ulixee/repo-tools` 1.0.34
-(MIT, Ulixee; see `LICENSE.md`). Its last release was in October 2024, so the fork keeps its own copy
-(issue #59, step 1). Behaviour is unchanged; their dependencies are the root `package.json`'s dev
-dependencies.
+The build, lint and version tools of this repository: a copy of `@ulixee/repo-tools` 1.0.34 (MIT,
+Ulixee; see `LICENSE.md`), whose last release was in October 2024 (issue #59, step 1). The scripts
+behave as they did there.
+
+This repository runs them from this folder (the root `package.json` scripts, `.eslintrc.js` and
+`tsconfig.json`). DoubleAgent installs them as the `@stag-org/repo-tools` package from GitHub
+Packages, because its server builds `double-agent/` without the rest of the repository.
 
 - `tsconfig.json`: the base TypeScript config that the root `tsconfig.json` extends.
 - `eslint.js`: the ESLint config (`monorepo(rootDir)`) that the root `.eslintrc.js` builds on.
@@ -14,5 +17,15 @@ dependencies.
   (`adjustPaths.js`).
 - `bin/version-bump.js` (`yarn version:bump`) and `bin/version-check.js` (`yarn version:check`).
 
-`double-agent/` still installs `@ulixee/repo-tools` on its own; it moves with the research tools in
-#59's step 2.
+## Bins
+
+`stag-repo-after-build`, `stag-repo-adjust-paths`, `stag-repo-version-bump` and
+`stag-repo-version-check` (the `ulx-repo-*` bins of `@ulixee/repo-tools`). `package-check` was not
+copied: nothing here used it.
+
+## Publishing
+
+The package has its own version, not the Hero release version. To publish a change, bump `version`
+in `package.json` in the same pull request, and after it merges run the "Publish repo-tools"
+workflow (a release's "Publish Packages" run also publishes it). A version that is already published
+is skipped.

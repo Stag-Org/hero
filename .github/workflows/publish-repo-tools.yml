@@ -1,0 +1,60 @@
+name: 'Publish repo-tools'
+
+# Publishes tools/repo-tools as @stag-org/repo-tools to GitHub Packages. DoubleAgent installs it from there,
+# because its server builds double-agent/ on its own, without the rest of this repository.
+# The package has its own version (tools/repo-tools/package.json): bump it in a pull request, then run this
+# workflow, or let a release's "Publish Packages" run publish it. A version that is already published is skipped.
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Branch or tag to publish from'
+        required: true
+        default: main
+        type: string
+  workflow_call:
+    inputs:
+      ref:
+        required: true
+        type: string
+
+jobs:
+  publish:
+    name: Publish @stag-org/repo-tools from ${{ inputs.ref }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      NODE_AUTH_TOKEN: ${{ secrets.PACKAGES_PUBLISH_TOKEN || secrets.GITHUB_TOKEN }}
+    defaults:
+      run:
+        working-directory: tools/repo-tools
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+
+      - name: Authenticate to GitHub Packages
+        run: |
+          echo "//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}" >> ~/.npmrc
+          echo "@stag-org:registry=https://npm.pkg.github.com" >> ~/.npmrc
+
+      - name: Publish
+        run: |
+          set -euo pipefail
+          name=$(node -p "require('./package.json').name")
+          version=$(node -p "require('./package.json').version")
+          if npm view "$name@$version" version >/dev/null 2>&1; then
+            echo "$name@$version is already published"
+          else
+            echo "Publishing $name@$version"
+            npm publish --tag latest
+          fi
+          # what a yarn.lock entry needs (double-agent/yarn.lock)
+          npm view "$name@$version" dist.tarball dist.integrity
