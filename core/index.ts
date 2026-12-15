@@ -56,6 +56,12 @@ export default class HeroCore extends TypedEventEmitter<THeroCoreEvents & { clos
    */
   public static allowSessionDbDirectoryOutsideDataDir = false;
   /**
+   * The unpacked Chrome extensions a session loads (its `extensions` option) must be inside Core's dataDir unless this
+   * is true. An extension runs code in the browser, so turn it on only when every client that connects to Core is
+   * trusted with the file system of the machine running Core.
+   */
+  public static allowExtensionsOutsideDataDir = false;
+  /**
    * A connection can only drive the sessions it created, and resume or read another session only with that
    * session's sessionToken, unless this is true. Turn it on only when every client that connects to Core is trusted
    * with every session.
@@ -177,19 +183,36 @@ export default class HeroCore extends TypedEventEmitter<THeroCoreEvents & { clos
    * unless HeroCore.allowSessionDbDirectoryOutsideDataDir is true.
    */
   public resolveSessionDbDirectory(sessionDbDirectory: string): string {
-    const dataDir = Path.resolve(this.dataDir);
-    const resolved = Path.resolve(dataDir, sessionDbDirectory);
-    if (HeroCore.allowSessionDbDirectoryOutsideDataDir) return resolved;
+    return this.resolveInsideDataDir(
+      sessionDbDirectory,
+      'sessionDbDirectory',
+      'allowSessionDbDirectoryOutsideDataDir',
+    );
+  }
 
-    const relative = Path.relative(dataDir, resolved);
-    const isInside =
-      relative === '' || (relative.split(Path.sep)[0] !== '..' && !Path.isAbsolute(relative));
-    if (!isInside) {
-      throw new Error(
-        `The sessionDbDirectory (${sessionDbDirectory}) must be inside Core's data directory (${dataDir}). An operator can allow other directories with HeroCore.allowSessionDbDirectoryOutsideDataDir = true.`,
-      );
+  /**
+   * Resolves the folders of a session's unpacked Chrome extensions against Core's dataDir and checks that each has
+   * a manifest.json. Throws if a folder is outside the dataDir, unless HeroCore.allowExtensionsOutsideDataDir is true.
+   */
+  public resolveExtensionPaths(extensions: string[]): string[] {
+    if (!Array.isArray(extensions) || extensions.some(x => typeof x !== 'string' || !x)) {
+      throw new Error('The extensions option must be a list of folder paths.');
     }
-    return resolved;
+    const resolved = new Set<string>();
+    for (const extension of extensions) {
+      const path = this.resolveInsideDataDir(
+        extension,
+        'extension folder',
+        'allowExtensionsOutsideDataDir',
+      );
+      if (!Fs.existsSync(Path.join(path, 'manifest.json'))) {
+        throw new Error(
+          `The extension folder (${extension}) has no manifest.json. Hero loads unpacked extensions: give the folder that holds manifest.json.`,
+        );
+      }
+      resolved.add(Fs.realpathSync(path));
+    }
+    return [...resolved];
   }
 
   public getUtilityContext(): Promise<BrowserContext> {
@@ -281,6 +304,33 @@ export default class HeroCore extends TypedEventEmitter<THeroCoreEvents & { clos
         this.corePluginsById[Plugin.id] = Plugin;
       }
     }
+  }
+
+  private resolveInsideDataDir(
+    path: string,
+    name: string,
+    allowFlag: 'allowSessionDbDirectoryOutsideDataDir' | 'allowExtensionsOutsideDataDir',
+  ): string {
+    const dataDir = Path.resolve(this.dataDir);
+    const resolved = Path.resolve(dataDir, path);
+    if (HeroCore[allowFlag]) return resolved;
+
+    const checks = [[dataDir, resolved]];
+    // for extensions (which must exist), compare real paths too, so a symlink inside the dataDir can't point outside
+    if (allowFlag === 'allowExtensionsOutsideDataDir' && Fs.existsSync(resolved)) {
+      checks.push([Fs.realpathSync(dataDir), Fs.realpathSync(resolved)]);
+    }
+    for (const [dir, target] of checks) {
+      const relative = Path.relative(dir, target);
+      const isInside =
+        relative === '' || (relative.split(Path.sep)[0] !== '..' && !Path.isAbsolute(relative));
+      if (!isInside) {
+        throw new Error(
+          `The ${name} (${path}) must be inside Core's data directory (${dataDir}). An operator can allow other directories with HeroCore.${allowFlag} = true.`,
+        );
+      }
+    }
+    return resolved;
   }
 
   public static async start(options: ICoreConfigureOptions = {}): Promise<HeroCore> {
