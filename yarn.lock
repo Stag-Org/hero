@@ -2059,27 +2059,6 @@
   resolved "https://registry.yarnpkg.com/@ulixee/js-path/-/js-path-2.0.0-alpha.34.tgz#6c0ab5d0eb5e9d312b525fbc124bb01a9cb943b2"
   integrity sha512-Q/JHg9LW2uSV7J1eoEta8XUlyntv26ZOE6fBkyhQ2GO+IR1rzRv10qmy8k02q8eKRgtNdvPGPEm8iO2A/nz08g==
 
-"@ulixee/repo-tools@^1.0.34":
-  version "1.0.34"
-  resolved "https://registry.yarnpkg.com/@ulixee/repo-tools/-/repo-tools-1.0.34.tgz#4a07326b1621b1495c972fcc8c4370de0065a183"
-  integrity sha512-LfV8bp4iq5ZOhZ4luEm/oSN40AgYVTXoZR2nEoHJjdJRoewEQUSihtRf/4P1wHoSxp+uZoN3DF5P58z9tAJbXA==
-  dependencies:
-    "@typescript-eslint/eslint-plugin" "^8.11.0"
-    "@typescript-eslint/parser" "^8.11.0"
-    copyfiles "^2.4.1"
-    eslint "^8.57.1"
-    eslint-config-prettier "^9.1.0"
-    eslint-import-resolver-typescript "^3.6.3"
-    eslint-plugin-eslint-comments "^3.2.0"
-    eslint-plugin-import "^2.31.0"
-    eslint-plugin-jest "^28.8.3"
-    eslint-plugin-monorepo-cop "^1.0.2"
-    eslint-plugin-prettier "^5.2.1"
-    eslint-plugin-promise "^7.1.0"
-    json5 "^2.2.3"
-    prettier "^3.2.4"
-    typescript "^5.6.3"
-
 "@ungap/structured-clone@^1.2.0":
   version "1.2.0"
   resolved "https://registry.yarnpkg.com/@ungap/structured-clone/-/structured-clone-1.2.0.tgz#756641adb587851b5ccb3e095daf27ae581c8406"
@@ -7431,7 +7410,7 @@ prettier-linter-helpers@^1.0.0:
   dependencies:
     fast-diff "^1.1.2"
 
-prettier@^3.2.4, prettier@^3.3.3:
+prettier@^3.3.3:
   version "3.3.3"
   resolved "https://registry.npmjs.org/prettier/-/prettier-3.3.3.tgz"
   integrity sha512-i2tDNA0O5IrMO757lfrdQZCc2jPNDVntV0m/+4whiDfWaTKfMNgR7Qz0NAeGz/nRqF4m5/6CLzbP4/liHt12Ew==
