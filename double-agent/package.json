@@ -14,6 +14,7 @@
   },
   "devDependencies": {
     "@stag-org/repo-tools": "^1.1.0",
+    "@types/jest": "^29.5.11",
     "typescript": "^5.6.2"
   },
   "workspaces": [
