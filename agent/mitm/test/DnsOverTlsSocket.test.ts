@@ -89,6 +89,17 @@ test('should look up a record', async () => {
   expect(pendingQueries(socket)).toBe(0);
 });
 
+test('should look up several records at once on one connection', async () => {
+  const socket = createDnsSocket();
+  const connectionsBefore = connections.length;
+  const names = ['parallel-1.test', 'parallel-2.test', 'parallel-3.test'];
+  const responses = await Promise.all(names.map(name => socket.lookupARecords(name)));
+  // each answer is matched to its own query by id
+  expect(responses.map(x => x.answers[0].name)).toEqual(names);
+  expect(connections.length - connectionsBefore).toBe(1);
+  expect(pendingQueries(socket)).toBe(0);
+});
+
 test('should re-send unanswered queries once when the resolver closes the connection', async () => {
   const socket = createDnsSocket();
   await socket.lookupARecords('first.test');

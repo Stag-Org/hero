@@ -95,15 +95,6 @@ describe('DnsOverTlsSocket', () => {
     expect(response2.answers).toHaveLength(4);
   });
 
-  test('should be able to lookup multiple records at once', async () => {
-    const response = await Promise.all([
-      testDnsSocket.lookupARecords('headers.ulixee.org'),
-      testDnsSocket.lookupARecords('tls.ulixee.org'),
-      testDnsSocket.lookupARecords('stateofscraping.org'),
-    ]);
-    expect(response).toHaveLength(3);
-  });
-
   test('should be able to lookup with google', async () => {
     let socket: DnsOverTlsSocket;
     try {
