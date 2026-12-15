@@ -639,4 +639,40 @@ describe('Frames', () => {
       await agent.close();
     });
   });
+  it('drops frame events that arrive after the page closed', async () => {
+    // Chrome can deliver Page events that wait on FramesManager.isReady while the page closes. They used to
+    // create Frames after Page.cleanup cleared the browser context (TypeError reading idTracker).
+    const closingPage = await context.newPage();
+    const framesManager = closingPage.framesManager as any;
+    const devtoolsSession = closingPage.devtoolsSession;
+    await closingPage.close();
+
+    await expect(
+      framesManager.onLifecycleEvent(devtoolsSession, {
+        frameId: 'late-frame',
+        loaderId: 'late-loader',
+        name: 'load',
+        timestamp: 1,
+      }),
+    ).resolves.toBeUndefined();
+    await expect(
+      framesManager.onFrameAttached(devtoolsSession, {
+        frameId: 'late-child',
+        parentFrameId: 'late-frame',
+      }),
+    ).resolves.toBeUndefined();
+    await expect(
+      framesManager.onFrameNavigated(devtoolsSession, {
+        frame: {
+          id: 'late-frame',
+          loaderId: 'late-loader',
+          url: 'about:blank',
+          securityOrigin: '',
+          mimeType: 'text/html',
+        },
+        type: 'Navigation',
+      }),
+    ).resolves.toBeUndefined();
+  });
+
 });
