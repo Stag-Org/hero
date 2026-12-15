@@ -1,13 +1,13 @@
 import IDevtoolsSession, {
   Protocol,
 } from '@stag-org/unblocked-specification/agent/browser/IDevtoolsSession';
-import IEmulationProfile from '@stag-org/unblocked-specification/plugin/IEmulationProfile';
+import IResolvedEmulationProfile from '../IResolvedEmulationProfile';
 import IUserAgentData from '../../interfaces/IUserAgentData';
 
 export default async function setUserAgent(
-  emulationProfile: IEmulationProfile,
+  emulationProfile: IResolvedEmulationProfile,
   devtools: IDevtoolsSession,
-  userAgentData: IUserAgentData,
+  userAgentData: IUserAgentData | null,
 ): Promise<void> {
   // Chrome builds navigator.userAgentData and the Sec-CH-UA-* headers from this, in pages, frames and
   // workers alike. formFactors is newer than this protocol definition.

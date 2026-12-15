@@ -1,9 +1,9 @@
-import IEmulationProfile from '@stag-org/unblocked-specification/plugin/IEmulationProfile';
+import IResolvedEmulationProfile from '../IResolvedEmulationProfile';
 import ITcpSettings from '@stag-org/unblocked-specification/agent/net/ITcpSettings';
 import getTcpSettingsForOs from '../utils/getTcpSettingsForOs';
 
 export default function configureSessionTcp(
-  emulationProfile: IEmulationProfile,
+  emulationProfile: IResolvedEmulationProfile,
   settings: ITcpSettings,
 ): void {
   const { operatingSystemCleanName, operatingSystemVersion } = emulationProfile.userAgentOption;

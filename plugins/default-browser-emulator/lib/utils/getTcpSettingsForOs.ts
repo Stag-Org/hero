@@ -3,7 +3,7 @@ import { IVersion } from '@stag-org/unblocked-specification/plugin/IUserAgentOpt
 export default function getTcpSettingsForOs(
   name: string,
   version: IVersion,
-): { ttl: number; windowSize: number } {
+): { ttl: number; windowSize: number } | null {
   if (!name) return null;
 
   const ttl = expectedTtlValues[name] ?? 64;

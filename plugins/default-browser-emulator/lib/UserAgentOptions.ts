@@ -13,7 +13,7 @@ import BrowserEngineOptions from './BrowserEngineOptions';
 
 export default class UserAgentOptions {
   private static parsedCached: { [uaString: string]: IUserAgentOption } = {};
-  private installedUserAgentOptions: UserAgent[];
+  private installedUserAgentOptions?: UserAgent[];
   private readonly defaultBrowserUserAgentOptions: UserAgent[];
 
   public get installedOptions(): UserAgent[] {
@@ -39,7 +39,7 @@ export default class UserAgentOptions {
   ) {
     const defaultBrowserEngine = browserEngineOptions.default;
     this.defaultBrowserUserAgentOptions = this.installedOptions.filter(
-      x => x.browserId === defaultBrowserEngine.id,
+      x => x.browserId === defaultBrowserEngine?.id,
     );
   }
 
@@ -94,7 +94,7 @@ export default class UserAgentOptions {
     return UserAgentOptions.random(filteredOptions);
   }
 
-  public findWithSelector(selectors: UserAgentSelector): IUserAgentOption {
+  public findWithSelector(selectors: UserAgentSelector): IUserAgentOption | null {
     const filteredOptions = this.installedOptions.filter(selectors.isMatch);
 
     if (!filteredOptions.length) return null;
@@ -109,11 +109,12 @@ export default class UserAgentOptions {
     const uaOs = uaParser.getOS();
 
     const [browserVersionMajor, browserVersionMinor, browserVersionPatch, browserVersionBuild] =
-      uaBrowser.version.split('.');
+      uaBrowser.version?.split('.') ?? [];
     const browserName = cleanName(uaBrowser.name || '');
 
     // eslint-disable-next-line prefer-const
-    let [osVersionMajor, osVersionMinor, osVersionPatch] = uaOs.version.split('.');
+    let [osVersionMajor, osVersionMinor, osVersionPatch]: (string | undefined)[] =
+      uaOs.version?.split('.') ?? [];
     const operatingSystemCleanName = cleanName(uaOs.name || '');
     if (
       operatingSystemCleanName === 'mac-os' &&
@@ -138,7 +139,8 @@ export default class UserAgentOptions {
         minor: osVersionMinor,
         patch: osVersionPatch,
       },
-      uaClientHintsPlatformVersion: uaOs.version,
+      // replaced below for Chrome; empty when the UA string has no OS version
+      uaClientHintsPlatformVersion: uaOs.version ?? '',
       string: userAgentString,
     };
     if (browserName.toLowerCase() === 'chrome' && Number(browserVersionMajor) > 89) {

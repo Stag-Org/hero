@@ -75,6 +75,7 @@ import setNativeUserAgent, { recordNativeViewport } from './lib/helpers/setNativ
 
 import { name } from './package.json';
 import IBrowserEmulatorConfig, { InjectedScript } from './interfaces/IBrowserEmulatorConfig';
+import IResolvedEmulationProfile, { assertResolvedProfile } from './lib/IResolvedEmulationProfile';
 
 // Configuration to rotate out the default browser id. Used for testing different browsers via cli
 const defaultBrowserId = process.env.ULX_DEFAULT_BROWSER_ID;
@@ -139,9 +140,9 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
    */
   public static geolocationFromIp = false;
   public readonly logger: IBoundLog;
-  public readonly emulationProfile: IEmulationProfile<T>;
-  #sessionPublicIp: Promise<string>;
-  #sessionLocation: Promise<IGeoIpLocation | null>;
+  public readonly emulationProfile: IResolvedEmulationProfile<T>;
+  #sessionPublicIp?: Promise<string>;
+  #sessionLocation?: Promise<IGeoIpLocation | null>;
   public readonly config: IBrowserEmulatorConfig;
   /** Native mode (#45): the host's own machine and Chrome, no device emulation. */
   public readonly isNative: boolean;
@@ -190,16 +191,18 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
   }
 
   protected readonly data: IBrowserData;
-  private readonly userAgentData: IUserAgentData;
+  // null when the emulator data has no navigator.userAgentData
+  private readonly userAgentData: IUserAgentData | null;
   // the cores, memory and screen picked from the device catalog
-  private readonly deviceHardware: IDeviceHardware;
+  // not set in native mode
+  private readonly deviceHardware?: IDeviceHardware;
 
-  #domOverridesBuilder: DomOverridesBuilder;
+  #domOverridesBuilder?: DomOverridesBuilder;
   // The timezone this emulator filled in (the host's, or the public IP's), as opposed to one that
   // came from the caller or a restored user profile.
-  #defaultedTimezoneId: string;
+  #defaultedTimezoneId?: string;
   // The locale this emulator filled in (the data's default, or one for the public IP's country).
-  #defaultedLocale: string;
+  #defaultedLocale?: string;
   // Set when the geolocation came from the public IP, which must not grant the permission.
   #isGeolocationFromIp = false;
   // native mode: whether the caller set a viewport (else Chrome's own window is left alone)
@@ -208,9 +211,11 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
   constructor(emulationProfile: IEmulationProfile<T>, config?: IBrowserEmulatorConfig) {
     this.config = config ?? defaultConfig;
     this.logger = emulationProfile.logger ?? log.createChild(module);
+    emulationProfile.deviceProfile ??= {};
+    emulationProfile.options ??= {};
+    assertResolvedProfile(emulationProfile);
     this.emulationProfile = emulationProfile;
     this.isNative = isNativeEmulation(emulationProfile);
-    emulationProfile.deviceProfile ??= {};
     if (this.isNative) {
       // Only the network layer uses the data: header order, HTTP/2 settings. Chrome sends them the same way on
       // every operating system, so a Linux host uses the Windows data of its Chrome version.
@@ -233,6 +238,7 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
   }
 
   configure(emulationProfile: IEmulationProfile<T>): void {
+    assertResolvedProfile(emulationProfile);
     if (this.isNative) {
       // Chrome's own platform, locale, window and screen. The timezone starts as the host's (Chrome's own) and
       // becomes the public IP's when a GeoIP resolver is configured, as for an emulated session.
@@ -366,7 +372,7 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
 
   public onClose(): void {
     this.#domOverridesBuilder?.cleanup();
-    this.#domOverridesBuilder = null;
+    this.#domOverridesBuilder = undefined;
   }
 
   public onNewPage(page: IPage): Promise<any> {
@@ -464,13 +470,15 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
       );
     }
 
-    let exitIp: string;
-    let location: IGeoIpLocation;
+    // set as soon as it is known, for the error when the location lookup fails
+    let foundExitIp: string | undefined;
+    let lookup: { exitIp: string; location: IGeoIpLocation | null };
     try {
-      await withTimeout(
+      lookup = await withTimeout(
         (async () => {
-          exitIp = await this.lookupSessionPublicIp(agent);
-          location = await this.lookupSessionLocation(exitIp, resolver);
+          foundExitIp = await this.lookupSessionPublicIp(agent);
+          const ipLocation = await this.lookupSessionLocation(foundExitIp, resolver);
+          return { exitIp: foundExitIp, location: ipLocation };
         })(),
         DefaultBrowserEmulator.geoIpLookupTimeoutMs,
       );
@@ -478,10 +486,11 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
       if (isUpstreamProxyConnectError(error)) throw error;
       throw new UpstreamProxyExitError(
         'lookup-failed',
-        `The proxy's exit IP could not be looked up (${error.message})`,
-        exitIp,
+        `The proxy's exit IP could not be looked up (${(error as Error).message})`,
+        foundExitIp,
       );
     }
+    const { exitIp, location } = lookup;
 
     const exitDetails = {
       exitIp,
@@ -542,17 +551,20 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
     const wantsGeolocation = this.isGeolocationFromIpEnabled() && !profile.geolocation;
     if (!resolver || !(wantsTimezone || wantsLocale || wantsGeolocation)) return;
 
-    let publicIp: string;
-    let location: IGeoIpLocation;
+    // set as soon as it is known, for the warning when the location lookup fails
+    let foundPublicIp: string | undefined;
+    let lookup: { publicIp: string; location: IGeoIpLocation | null };
     try {
-      await withTimeout(
+      lookup = await withTimeout(
         (async () => {
-          publicIp = await this.lookupSessionPublicIp(agent);
-          location = await this.lookupSessionLocation(publicIp, resolver);
+          foundPublicIp = await this.lookupSessionPublicIp(agent);
+          const ipLocation = await this.lookupSessionLocation(foundPublicIp, resolver);
+          return { publicIp: foundPublicIp, location: ipLocation };
         })(),
         DefaultBrowserEmulator.geoIpLookupTimeoutMs,
       );
     } catch (error) {
+      const publicIp = foundPublicIp;
       // If the host's own IP can't be looked up (or the lookup hangs), don't make each of the next
       // sessions wait for it as well.
       if (!publicIp && !profile.upstreamProxyUrl && !isHostPublicIpLookupPaused()) {
@@ -567,12 +579,13 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
       return;
     }
 
+    const { publicIp, location } = lookup;
     if (wantsTimezone) this.setTimezoneFromLocation(publicIp, location);
     if (wantsLocale) this.setLocaleFromLocation(publicIp, location);
     if (wantsGeolocation) this.setGeolocationFromLocation(publicIp, location);
   }
 
-  protected setTimezoneFromLocation(publicIp: string, location: IGeoIpLocation): void {
+  protected setTimezoneFromLocation(publicIp: string, location: IGeoIpLocation | null): void {
     const timezoneId = location?.timezoneId;
     // the caller may have configured a timezone while the lookup was in progress
     if (!this.isTimezoneDefaulted()) return;
@@ -594,7 +607,7 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
     this.logger.info('Timezone set from public IP', { publicIp, timezoneId });
   }
 
-  protected setLocaleFromLocation(publicIp: string, location: IGeoIpLocation): void {
+  protected setLocaleFromLocation(publicIp: string, location: IGeoIpLocation | null): void {
     if (!this.isLocaleDefaulted()) return;
     const countryCode = location?.countryCode;
     const locale = pickLocaleForCountry(countryCode);
@@ -610,7 +623,7 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
     this.logger.info('Locale set from public IP', { publicIp, countryCode, locale });
   }
 
-  protected setGeolocationFromLocation(publicIp: string, location: IGeoIpLocation): void {
+  protected setGeolocationFromLocation(publicIp: string, location: IGeoIpLocation | null): void {
     if (this.emulationProfile.geolocation) return;
     const geolocation = geolocationNear(location);
     if (!geolocation) {
@@ -624,7 +637,7 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
     this.logger.info('Geolocation set from public IP', { publicIp, geolocation });
   }
 
-  protected getUserAgentData(): IUserAgentData {
+  protected getUserAgentData(): IUserAgentData | null {
     const userAgentData = buildUserAgentData(this.emulationProfile.userAgentOption, this.data);
     const userAgentOption = this.emulationProfile.userAgentOption;
     if (
@@ -682,7 +695,9 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
       const proxyIp =
         upstreamProxyIpMask?.proxyIp ??
         (await lookupPublicIp(ipLookupService, agent, upstreamProxyUrl));
-      return proxyIp?.trim();
+      const ip = proxyIp?.trim();
+      if (!ip) throw new Error("The upstream proxy's exit IP could not be found");
+      return ip;
     }
 
     if (upstreamProxyIpMask?.publicIp) return upstreamProxyIpMask.publicIp.trim();
@@ -691,8 +706,9 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
       throw new Error('The public IP of this host could not be looked up. Not retrying yet.');
     }
     // cached by lookupPublicIp after the first success
-    const hostIp = await lookupPublicIp(ipLookupService);
-    return hostIp?.trim();
+    const hostIp = (await lookupPublicIp(ipLookupService))?.trim();
+    if (!hostIp) throw new Error('The public IP of this host could not be found');
+    return hostIp;
   }
 
   public static shouldActivate(emulationProfile: IEmulationProfile<IEmulatorOptions>): boolean {
@@ -784,6 +800,9 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
   }
 
   public static default(): IBrowserEngine {
+    if (!defaultBrowserEngine) {
+      throw new Error('No Chrome with emulator data is installed');
+    }
     return new BrowserEngine(defaultBrowserEngine);
   }
 }

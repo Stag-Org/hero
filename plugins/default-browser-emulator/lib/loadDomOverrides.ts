@@ -1,4 +1,4 @@
-import IEmulationProfile from '@stag-org/unblocked-specification/plugin/IEmulationProfile';
+import IResolvedEmulationProfile from './IResolvedEmulationProfile';
 import IBrowserData from '../interfaces/IBrowserData';
 import IUserAgentData from '../interfaces/IUserAgentData';
 import DomOverridesBuilder from './DomOverridesBuilder';
@@ -12,9 +12,9 @@ import IBrowserEmulatorConfig, { InjectedScript } from '../interfaces/IBrowserEm
 
 export default function loadDomOverrides(
   config: IBrowserEmulatorConfig,
-  emulationProfile: IEmulationProfile,
+  emulationProfile: IResolvedEmulationProfile,
   data: IBrowserData,
-  userAgentData: IUserAgentData,
+  userAgentData: IUserAgentData | null,
 ): DomOverridesBuilder {
   const domOverrides = new DomOverridesBuilder(config);
 
@@ -25,7 +25,7 @@ export default function loadDomOverrides(
 
   const locale = emulationProfile.locale;
   const voices = data.speech.voices?.map(x => {
-    x.default = locale.includes(x.lang);
+    x.default = !!locale?.includes(x.lang);
     return x;
   });
 
@@ -65,7 +65,7 @@ export default function loadDomOverrides(
     InjectedScript.NAVIGATOR,
     {
       userAgentString: emulationProfile.userAgentOption.string,
-      platform: emulationProfile.windowNavigatorPlatform,
+      platform: required(emulationProfile.windowNavigatorPlatform, 'windowNavigatorPlatform'),
       headless: isHeadless,
       pdfViewerEnabled: data.windowNavigator.navigator.pdfViewerEnabled?._$value,
       userAgentData,
@@ -81,12 +81,12 @@ export default function loadDomOverrides(
   domOverrides.addOverrideAndUseConfig(
     InjectedScript.NAVIGATOR_DEVICE_MEMORY,
     {
-      memory: deviceProfile.deviceMemory,
+      memory: required(deviceProfile.deviceMemory, 'deviceMemory'),
       storageTib: deviceProfile.deviceStorageTib,
-      maxHeapSize: deviceProfile.maxHeapSize,
+      maxHeapSize: required(deviceProfile.maxHeapSize, 'maxHeapSize'),
       heapSizeBuckets: memorySizeBuckets(),
       patchHeapSizeLimit: needsHeapSizeLimitPatch(
-        deviceProfile.maxHeapSize,
+        required(deviceProfile.maxHeapSize, 'maxHeapSize'),
         Number.parseInt(emulationProfile.browserEngine?.fullVersion?.split('.')[0], 10),
       ),
     },
@@ -97,7 +97,7 @@ export default function loadDomOverrides(
   // setNativeDeviceOverrides, #46), except in a frame that was removed from its page: there its navigator reports
   // the host's cores. Pages keep the script for that case; workers have no detached frames and don't need it.
   domOverrides.addOverrideAndUseConfig(InjectedScript.NAVIGATOR_HARDWARE_CONCURRENCY, {
-    concurrency: deviceProfile.hardwareConcurrency,
+    concurrency: required(deviceProfile.hardwareConcurrency, 'hardwareConcurrency'),
   });
 
   if (Number(emulationProfile.browserEngine.fullVersion.split('.')[0]) >= 109) {
@@ -131,16 +131,17 @@ export default function loadDomOverrides(
   domOverrides.addOverrideAndUseConfig(InjectedScript.SPEECH_SYNTHESIS_GETVOICES, { voices });
 
   const frame = data.windowFraming;
-  const { viewport } = emulationProfile;
-  const hasAvailableArea =
-    viewport.screenAvailWidth !== undefined && viewport.screenAvailHeight !== undefined;
+  const viewport = required(emulationProfile.viewport, 'viewport');
+  const { screenWidth, screenHeight, screenAvailWidth, screenAvailHeight } = viewport;
   domOverrides.addOverrideAndUseConfig(InjectedScript.WINDOW_SCREEN, {
-    unAvailHeight: hasAvailableArea
-      ? viewport.screenHeight - viewport.screenAvailHeight
-      : frame.screenGapTop + frame.screenGapBottom,
-    unAvailWidth: hasAvailableArea
-      ? viewport.screenWidth - viewport.screenAvailWidth
-      : frame.screenGapLeft + frame.screenGapRight,
+    unAvailHeight:
+      screenHeight !== undefined && screenAvailHeight !== undefined
+        ? screenHeight - screenAvailHeight
+        : frame.screenGapTop + frame.screenGapBottom,
+    unAvailWidth:
+      screenWidth !== undefined && screenAvailWidth !== undefined
+        ? screenWidth - screenAvailWidth
+        : frame.screenGapLeft + frame.screenGapRight,
     availTop: viewport.screenAvailTop ?? frame.screenGapTop,
     availLeft: viewport.screenAvailLeft ?? frame.screenGapLeft,
     colorDepth: viewport.colorDepth ?? frame.colorDepth,
@@ -167,12 +168,20 @@ export default function loadDomOverrides(
   return domOverrides;
 }
 
+// configure() and configureDeviceProfile fill these in before the first page
+function required<T>(value: T | undefined, name: string): T {
+  if (value === undefined) throw new Error(`The emulation profile has no ${name}`);
+  return value;
+}
+
 /**
  * Chrome before 139 can't take formFactors in Emulation.setUserAgentOverride, and reports an empty
  * list instead of real Chrome's ["Desktop"]. Those versions get navigator.userAgentData from the
  * injected script, from the same values.
  */
-export function canDevtoolsSetEveryClientHint(emulationProfile: IEmulationProfile): boolean {
+export function canDevtoolsSetEveryClientHint(
+  emulationProfile: IResolvedEmulationProfile,
+): boolean {
   const major = Number.parseInt(emulationProfile.browserEngine?.fullVersion?.split('.')[0], 10);
   return !Number.isFinite(major) || major >= 139;
 }

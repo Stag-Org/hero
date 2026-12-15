@@ -5,7 +5,8 @@ export type Args = {
   platform: string;
   headless: boolean;
   pdfViewerEnabled: boolean;
-  userAgentData: IUserAgentData;
+  // null when the emulator data has no navigator.userAgentData
+  userAgentData: IUserAgentData | null;
   replaceUserAgentData: boolean;
   // only before Chrome 142, which reports the RTT natively
   rtt?: number;

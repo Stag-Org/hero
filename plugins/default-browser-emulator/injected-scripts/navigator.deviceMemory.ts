@@ -7,7 +7,8 @@ export type Args = {
   heapSizeBuckets: number[];
   /** false when Chrome's own limit on this machine already rounds like the device's (lib/Devices) */
   patchHeapSizeLimit: boolean;
-  storageTib: number;
+  // unset when the device catalog had no match
+  storageTib?: number;
 };
 
 export function main({
@@ -31,11 +32,12 @@ export function main({
     );
   }
 
+  const storageTib = args.storageTib;
   if ('WorkerGlobalScope' in self || self.location.protocol === 'https:') {
-    if ('storage' in navigator && navigator.storage && args.storageTib) {
+    if ('storage' in navigator && navigator.storage && storageTib) {
       replaceFunction(self.navigator.storage, 'estimate', async (target, thisArg, argArray) => {
         const result = (await ReflectCached.apply(target, thisArg, argArray)) as any;
-        result.quota = Math.round(args.storageTib * 1024 * 1024 * 1024 * 1024 * 0.5);
+        result.quota = Math.round(storageTib * 1024 * 1024 * 1024 * 1024 * 0.5);
         return result;
       });
     }
@@ -43,7 +45,7 @@ export function main({
     if (
       'webkitTemporaryStorage' in navigator &&
       'queryUsageAndQuota' in (navigator as any).webkitTemporaryStorage &&
-      args.storageTib
+      storageTib
     ) {
       replaceFunction(
         (self.navigator as any).webkitTemporaryStorage,
@@ -53,7 +55,7 @@ export function main({
             usage => {
               (argArray[0] as any)(
                 usage,
-                Math.round(args.storageTib * 1024 * 1024 * 1024 * 1024 * 0.5),
+                Math.round(storageTib * 1024 * 1024 * 1024 * 1024 * 0.5),
               );
             },
           ]);

@@ -1,15 +1,15 @@
 import { pickRandom } from '@stag-org/commons/lib/utils';
 import IHttpHeaders from '@stag-org/unblocked-specification/agent/net/IHttpHeaders';
 import IHttpResourceLoadDetails from '@stag-org/unblocked-specification/agent/net/IHttpResourceLoadDetails';
-import IEmulationProfile from '@stag-org/unblocked-specification/plugin/IEmulationProfile';
+import IResolvedEmulationProfile from '../IResolvedEmulationProfile';
 import IBrowserData, { IDataHeaderOrder, IDataHeaders } from '../../interfaces/IBrowserData';
 import IUserAgentData from '../../interfaces/IUserAgentData';
 import { isNativeEmulation } from './nativeEmulation';
 
 export default function modifyHeaders(
-  emulationProfile: IEmulationProfile,
+  emulationProfile: IResolvedEmulationProfile,
   data: IBrowserData,
-  userAgentData: IUserAgentData,
+  userAgentData: IUserAgentData | null,
   resource: IHttpResourceLoadDetails,
 ): boolean {
   const userAgentString = emulationProfile.userAgentOption.string;
@@ -53,7 +53,7 @@ export default function modifyHeaders(
 
   const isXhr = resource.resourceType === 'Fetch' || resource.resourceType === 'XHR';
 
-  const requestLowerHeaders = {};
+  const requestLowerHeaders: IHttpHeaders = {};
   for (const [key, value] of Object.entries(resource.requestHeaders)) {
     requestLowerHeaders[toLowerCase(key)] = value;
   }
@@ -64,7 +64,7 @@ export default function modifyHeaders(
   for (const headerName of defaultOrder.order) {
     const defaults = defaultOrder.defaults[headerName];
     const lowerName = toLowerCase(headerName);
-    let value = requestLowerHeaders[lowerName];
+    let value: string | string[] | undefined = requestLowerHeaders[lowerName];
 
     // Overwrite was here to fix wrong behaviour in chrome headless mode, but this appears to have been
     // fixed for a while, and was actually causing issues. (https://github.com/ulixee/unblocked/issues/57)
@@ -138,29 +138,26 @@ export default function modifyHeaders(
 }
 
 function getResourceHeaderDefaults(
-  emulationProfile: IEmulationProfile,
+  emulationProfile: IResolvedEmulationProfile,
   headerProfiles: IDataHeaders,
   resource: IHttpResourceLoadDetails,
-): Pick<IDataHeaderOrder, 'order' | 'orderKeys' | 'defaults'> {
+): IHeaderOrderWithKeys | null {
   const { method, originType, requestHeaders: headers, resourceType, isFromRedirect } = resource;
 
   let protocol = resource.isServerHttp2 ? 'http2' : 'https';
   if (!resource.isSSL) protocol = 'http';
 
+  if (!resourceType) return null;
   let profiles = headerProfiles[protocol][resourceType];
   if (!profiles && resourceType === 'Websocket') {
     profiles = headerProfiles[protocol].WebsocketUpgrade;
   }
   if (!profiles) return null;
 
-  for (const defaultOrder of profiles) {
-    defaultOrder.orderKeys ??= new Set(defaultOrder.order.map(toLowerCase));
-  }
-
-  let defaultOrders = profiles.filter(x => x.method === method);
+  let defaultOrders = profiles.map(withOrderKeys).filter(x => x.method === method);
 
   if (defaultOrders.length > 1) {
-    const filtered = defaultOrders.filter(x => x.originTypes.includes(originType));
+    const filtered = defaultOrders.filter(x => !!originType && x.originTypes.includes(originType));
     if (filtered.length) defaultOrders = filtered;
   }
 
@@ -204,16 +201,16 @@ function getResourceHeaderDefaults(
  * fewest headers the request doesn't have, then the first one recorded. Chrome sends one order for a given request:
  * picking among them at random moved headers around between requests.
  */
-function closestToRequestOrder<T extends Pick<IDataHeaderOrder, 'order' | 'orderKeys'>>(
+function closestToRequestOrder<T extends Pick<IHeaderOrderWithKeys, 'order' | 'orderKeys'>>(
   orders: T[],
   requestHeaderNames: string[],
-): T {
+): T | null {
   if (orders.length <= 1) return orders[0] ?? null;
   const requestOrder = requestHeaderNames.map(toLowerCase);
   const requestKeys = new Set(requestOrder);
 
-  let best: T = null;
-  let bestScore: number[] = null;
+  let best: T | null = null;
+  let bestScore: number[] | null = null;
   for (const order of orders) {
     const recordedOrder = order.order.map(toLowerCase);
     const covered = requestOrder.filter(x => order.orderKeys.has(x)).length;
@@ -260,7 +257,10 @@ function longestCommonSubsequence(a: string[], b: string[]): number {
  * it. Undefined for other headers. Chrome builds these headers from the same userAgentData (setUserAgent),
  * so this only repairs a request that didn't get them from Chrome.
  */
-export function clientHintHeaderValue(lowerName: string, userAgentData: IUserAgentData): string {
+export function clientHintHeaderValue(
+  lowerName: string,
+  userAgentData: IUserAgentData | null,
+): string | undefined {
   if (!userAgentData) return undefined;
   const quote = (value: string): string => `"${value}"`;
   const brandList = (brands: IUserAgentData['brands']): string =>
@@ -296,8 +296,21 @@ export function clientHintHeaderValue(lowerName: string, userAgentData: IUserAge
 const lowerCaseMap = new Map<string, string>();
 
 function toLowerCase(header: string): string {
-  if (!lowerCaseMap.has(header)) lowerCaseMap.set(header, header.toLowerCase());
-  return lowerCaseMap.get(header);
+  let lower = lowerCaseMap.get(header);
+  if (lower === undefined) {
+    lower = header.toLowerCase();
+    lowerCaseMap.set(header, lower);
+  }
+  return lower;
+}
+
+type IHeaderOrderWithKeys = IDataHeaderOrder & { orderKeys: Set<string> };
+
+// the lower-case header names, computed once per recorded order
+function withOrderKeys(order: IDataHeaderOrder): IHeaderOrderWithKeys {
+  return Object.assign(order, {
+    orderKeys: order.orderKeys ?? new Set(order.order.map(toLowerCase)),
+  });
 }
 
 /**
@@ -306,10 +319,10 @@ function toLowerCase(header: string): string {
  */
 export function deviceHintHeaderValue(
   lowerName: string,
-  emulationProfile: IEmulationProfile,
+  emulationProfile: IResolvedEmulationProfile,
 ): string | undefined {
   const { deviceProfile, viewport } = emulationProfile;
-  let value: number;
+  let value: number | undefined;
   if (lowerName === 'sec-ch-device-memory' || lowerName === 'device-memory') {
     value = deviceProfile?.deviceMemory;
   } else if (lowerName === 'sec-ch-dpr' || lowerName === 'dpr') {

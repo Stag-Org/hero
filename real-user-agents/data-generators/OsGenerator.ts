@@ -29,7 +29,7 @@ export default class OsGenerator {
       } catch (err) {
         console.warn(
           '%s. Update descriptions at "%s" and release dates at "%s"',
-          err.message,
+          (err as Error).message,
           `data/manual/osDescriptions.json`,
           `data/manual/osReleaseDates.json`,
         );

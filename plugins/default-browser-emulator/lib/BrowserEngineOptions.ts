@@ -7,12 +7,16 @@ import { requireChromePackage, toBrowserId } from './chromePackages';
 type IBrowserEngineOptionAndVersion = IBrowserEngineOption & { version: IVersion };
 
 export default class BrowserEngineOptions {
-  public readonly default: IBrowserEngineOptionAndVersion;
+  // undefined when no Chrome with emulator data is installed
+  public readonly default: IBrowserEngineOptionAndVersion | undefined;
   public readonly installedOptions: IBrowserEngineOptionAndVersion[] = [];
 
   private browserIdsNeedingDataFiles = new Set<string>();
 
-  constructor(private dataLoader: DataLoader, defaultBrowserId: string) {
+  constructor(
+    private dataLoader: DataLoader,
+    defaultBrowserId: string | undefined,
+  ) {
     this.checkForInstalled();
     this.default = this.installedOptions[0];
     if (defaultBrowserId) {
@@ -41,7 +45,7 @@ export default class BrowserEngineOptions {
     }
   }
 
-  private getInstalled(browserId: string): ChromeApp {
+  private getInstalled(browserId: string): ChromeApp | null {
     try {
       const ChromeVersion = requireChromePackage(browserId);
       return ChromeVersion ? new ChromeVersion() : null;

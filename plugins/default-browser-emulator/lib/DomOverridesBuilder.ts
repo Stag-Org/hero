@@ -58,10 +58,10 @@ export default class DomOverridesBuilder {
     scriptNames?: string[],
   ): {
     script: string;
-    callbacks: INewDocumentInjectedScript['callback'][];
+    callbacks: NonNullable<INewDocumentInjectedScript['callback']>[];
   } {
     const scripts = new Map<string, string>();
-    const callbacks = [];
+    const callbacks: NonNullable<INewDocumentInjectedScript['callback']>[] = [];
     for (const [name, script] of this.scriptsByName) {
       const shouldIncludeScript = scriptNames ? scriptNames.includes(name) : true;
       if (shouldIncludeScript) {
@@ -165,7 +165,7 @@ export default class DomOverridesBuilder {
 
   public add<T = undefined>(
     name: InjectedScript,
-    args: T = undefined,
+    args?: T,
     registerWorkerOverride = false,
   ): void {
     let script = cache[name];
@@ -216,14 +216,14 @@ export default class DomOverridesBuilder {
       script: wrapped,
       callback: {
         name: args.callbackName,
-        fn: callbackFn,
+        fn: callbackFn ?? null,
       },
     });
   }
 
   public addOverrideAndUseConfig<T extends InjectedScript>(
     injectedScript: T,
-    defaultConfig: IBrowserEmulatorConfig[T],
+    defaultConfig?: IBrowserEmulatorConfig[T],
     opts?: { registerWorkerOverride?: boolean },
   ): void {
     if (!this.config)

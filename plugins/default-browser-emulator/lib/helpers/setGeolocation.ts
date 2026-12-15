@@ -1,6 +1,6 @@
 import { assert } from '@stag-org/commons/lib/utils';
 import { IPage } from '@stag-org/unblocked-specification/agent/browser/IPage';
-import IEmulationProfile from '@stag-org/unblocked-specification/plugin/IEmulationProfile';
+import IResolvedEmulationProfile from '../IResolvedEmulationProfile';
 import { IFrame } from '@stag-org/unblocked-specification/agent/browser/IFrame';
 
 /**
@@ -9,10 +9,10 @@ import { IFrame } from '@stag-org/unblocked-specification/agent/browser/IFrame';
  * sees the permission prompt state a real browser has.
  */
 export default function setGeolocation(
-  emulationProfile: IEmulationProfile,
+  emulationProfile: IResolvedEmulationProfile,
   pageOrFrame: IPage | IFrame,
   options: { grantPermission?: boolean } = {},
-): Promise<any> {
+): Promise<any> | undefined {
   const location = emulationProfile.geolocation;
   if (!location) return;
 
@@ -23,12 +23,12 @@ export default function setGeolocation(
   assert(location.accuracy >= 0, 'Accuracy must be a number greater than or equal to 0');
 
   const browserContext =
-    'browserContext' in pageOrFrame ? pageOrFrame.browserContext : pageOrFrame.page.browserContext;
+    'browserContext' in pageOrFrame ? pageOrFrame.browserContext : pageOrFrame.page?.browserContext;
   return Promise.all([
     pageOrFrame.devtoolsSession.send('Emulation.setGeolocationOverride', {
       ...location,
     }),
-    options.grantPermission === false
+    options.grantPermission === false || !browserContext
       ? null
       : browserContext.browser.devtoolsSession.send('Browser.grantPermissions', {
           permissions: ['geolocation'],

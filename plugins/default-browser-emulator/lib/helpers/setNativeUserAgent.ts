@@ -1,7 +1,7 @@
 import IDevtoolsSession, {
   Protocol,
 } from '@stag-org/unblocked-specification/agent/browser/IDevtoolsSession';
-import IEmulationProfile from '@stag-org/unblocked-specification/plugin/IEmulationProfile';
+import IResolvedEmulationProfile from '../IResolvedEmulationProfile';
 import { IPage } from '@stag-org/unblocked-specification/agent/browser/IPage';
 import IUserAgentData from '../../interfaces/IUserAgentData';
 
@@ -12,10 +12,12 @@ import IUserAgentData from '../../interfaces/IUserAgentData';
  * locale needs the override too, for its Accept-Language header. navigator.platform stays Chrome's own.
  */
 export default async function setNativeUserAgent(
-  emulationProfile: IEmulationProfile,
+  emulationProfile: IResolvedEmulationProfile,
   devtools: IDevtoolsSession,
-  userAgentData: IUserAgentData,
+  // always set in native mode (the host Chrome's own)
+  userAgentData: IUserAgentData | null,
 ): Promise<void> {
+  if (!userAgentData) throw new Error('Native mode needs the user agent data of the host Chrome');
   const isHeadless = !emulationProfile.browserEngine?.isHeaded;
   if (!isHeadless && !emulationProfile.locale) return;
 
@@ -45,7 +47,7 @@ export default async function setNativeUserAgent(
  * the session's viewport, which Hero's records need (eg, each tab's viewport). Nothing is overridden.
  */
 export async function recordNativeViewport(
-  emulationProfile: IEmulationProfile,
+  emulationProfile: IResolvedEmulationProfile,
   page: IPage,
 ): Promise<void> {
   if (emulationProfile.viewport) return;

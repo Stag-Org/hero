@@ -1,5 +1,5 @@
 import IDevtoolsSession from '@stag-org/unblocked-specification/agent/browser/IDevtoolsSession';
-import IEmulationProfile from '@stag-org/unblocked-specification/plugin/IEmulationProfile';
+import IResolvedEmulationProfile from '../IResolvedEmulationProfile';
 
 /**
  * macOS shows overlay scrollbars that take no space, so a page measures a scrollbar width of 0 there. Windows and
@@ -7,7 +7,7 @@ import IEmulationProfile from '@stag-org/unblocked-specification/plugin/IEmulati
  * Windows profiles a width of 0 as well (#39). Now only macOS profiles hide them, per page.
  */
 export default async function setScrollbars(
-  emulationProfile: IEmulationProfile,
+  emulationProfile: IResolvedEmulationProfile,
   devtools: IDevtoolsSession,
 ): Promise<void> {
   const operatingSystem = emulationProfile.userAgentOption?.operatingSystemCleanName ?? '';

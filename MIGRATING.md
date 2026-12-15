@@ -581,6 +581,12 @@ folder.
   - In `agent/main`: `Page.goto` and `reload` can resolve `undefined` (no matching resource),
     `goBack` and `goForward` can resolve `undefined` (no URL yet), `Browser.connectToPage` can
     resolve `undefined`, and a browser whose version is unknown reports `'Unknown'` and `-1`.
+  - `IVersion.minor` (user agent options) is optional, as for Windows 10. In the default browser
+    emulator: `IBrowserData`'s `windowChrome`, `domPolyfill` and `userAgentHints` can be
+    `undefined`, `BrowserEngineOptions.default` is `undefined` when no Chrome with emulator data is
+    installed, `buildUserAgentData` and `findWithSelector` can return `null`, and
+    `MmdbGeoIpResolver` takes a `null` city database path. In `@stag-org/real-user-agents`:
+    `RealUserAgents.findById` can return `undefined` and `findClosestVersionMatch` `null`.
 
   Runtime changes: a log entry whose `error` field is `null` no longer throws; `WsTransportToCore`
   given an empty host fails with "No host given for the connection to Core" instead of a
@@ -601,7 +607,16 @@ folder.
   events without a security origin are skipped; a WebSocket frame that arrives before the clock
   offset is known is stamped with the current time instead of `undefined`; `reloadJsPath` resolves
   `undefined` instead of `null` for a missing node; and the rect of an `<option>` outside a
-  `<select>` (for example in a `<datalist>`) is its own instead of a `TypeError`.
+  `<select>` (for example in a `<datalist>`) is its own instead of a `TypeError`. In the default
+  browser emulator: a profile without a user agent option or browser engine fails with a clear
+  error, and so does `DefaultBrowserEmulator.default()` when no Chrome with emulator data is
+  installed (both were `TypeError`s); a public IP lookup that finds no address fails (an `undefined`
+  IP went on to the GeoIP lookup), and one through a socket that has no connection fails instead of
+  hanging; when only the available screen size is known, `screen.availHeight` and `availWidth` fall
+  back to the window framing instead of `NaN`; a user agent string without a browser version parses
+  as version 1.0 instead of throwing; and the unused `lib/plugins/FirstPartyCookiesPlugin` (Safari
+  cookie rules, never registered) is removed. `RealUserAgents.extractMetaFromUserAgentId` throws a
+  clear error for a string that is not a user agent id.
 
 ---
 

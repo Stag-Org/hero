@@ -9,7 +9,7 @@ export default async function importOsVersions(): Promise<void> {
   const agent = new Agent({ options: { disableMitm: true } });
   try {
     const filePath = getDataFilePath('manual/osReleaseDates.json');
-    const existing = await readFileAsJson<{ [osId: string]: string }>(filePath);
+    const existing = (await readFileAsJson<{ [osId: string]: string }>(filePath)) ?? {};
 
     const page = await agent.newPage();
     await page.goto(

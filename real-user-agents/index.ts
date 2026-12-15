@@ -36,7 +36,7 @@ export default class RealUserAgents {
     return userAgents;
   }
 
-  public static findById(userAgentId: string): UserAgent {
+  public static findById(userAgentId: string): UserAgent | undefined {
     if (!userAgentId) return;
     return UserAgent.all()[userAgentId];
   }
@@ -65,7 +65,7 @@ export default class RealUserAgents {
     filterFn?: (userAgent: UserAgent) => boolean,
   ): UserAgent[] {
     const sortedUserAgents = this.all().sort((a, b) => b.marketshare - a.marketshare);
-    const selectedUserAgents = [];
+    const selectedUserAgents: UserAgent[] = [];
     let selectedMarketshare = 0;
 
     for (const userAgent of sortedUserAgents) {
@@ -88,6 +88,7 @@ export default class RealUserAgents {
 
   public static extractMetaFromUserAgentId(userAgentId: string): IUserAgentMeta {
     const matches = userAgentId.match(/^(([a-z-]+)(-([0-9-]+))?)--(([a-z-]+)-([0-9-]+))$/);
+    if (!matches) throw new Error(`Not a user agent id: ${userAgentId}`);
     const operatingSystemId = matches[1];
     const operatingSystemName = matches[2];
     const operatingSystemVersion = matches[4] || '';

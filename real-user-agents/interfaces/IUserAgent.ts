@@ -3,7 +3,8 @@ import IOperatingSystemVersion from './IOperatingSystemVersion';
 export default interface IUserAgent {
   id: string;
   pattern: string;
-  browserBaseVersion: [major: number, minor: number, build: number, patch?: number];
+  // build is undefined for a version string without one
+  browserBaseVersion: [major: number, minor: number, build?: number, patch?: number];
   stablePatchVersions: number[];
   allPatchVersions: number[];
   operatingSystemVersion: IOperatingSystemVersion;

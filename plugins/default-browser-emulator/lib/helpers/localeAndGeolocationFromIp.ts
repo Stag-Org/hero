@@ -12,7 +12,7 @@ const earthRadiusMeters = 6371e3;
  * there speak each candidate language. Undefined for an unknown country.
  */
 export function pickLocaleForCountry(
-  countryCode: string,
+  countryCode: string | undefined,
   random: () => number = Math.random,
 ): string | undefined {
   const choices = countryCode ? countryLanguages[countryCode.toUpperCase()] : undefined;
@@ -31,10 +31,11 @@ export function pickLocaleForCountry(
  * a Wi-Fi based fix. Undefined when the location has no coordinates.
  */
 export function geolocationNear(
-  location: Pick<IGeoIpLocation, 'latitude' | 'longitude'>,
+  location: Pick<IGeoIpLocation, 'latitude' | 'longitude'> | null | undefined,
   random: () => number = Math.random,
 ): IGeolocation | undefined {
   const { latitude, longitude } = location ?? {};
+  if (typeof latitude !== 'number' || typeof longitude !== 'number') return undefined;
   if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return undefined;
   if (Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return undefined;
 

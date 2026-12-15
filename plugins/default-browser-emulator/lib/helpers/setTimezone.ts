@@ -1,8 +1,8 @@
 import IDevtoolsSession from '@stag-org/unblocked-specification/agent/browser/IDevtoolsSession';
-import IEmulationProfile from "@stag-org/unblocked-specification/plugin/IEmulationProfile";
+import IResolvedEmulationProfile from '../IResolvedEmulationProfile';
 
 export default async function setTimezone(
-  emulationProfile: IEmulationProfile,
+  emulationProfile: IResolvedEmulationProfile,
   devtools: IDevtoolsSession,
 ): Promise<void> {
   const { timezoneId } = emulationProfile;
@@ -10,8 +10,9 @@ export default async function setTimezone(
   try {
     await devtools.send('Emulation.setTimezoneOverride', { timezoneId });
   } catch (error) {
-    if (error.message.includes('Timezone override is already in effect')) return;
-    if (error.message.includes('Invalid timezone'))
+    const message = String((error as Error).message);
+    if (message.includes('Timezone override is already in effect')) return;
+    if (message.includes('Invalid timezone'))
       throw new Error(`Invalid timezone ID: ${timezoneId}`);
     throw error;
   }

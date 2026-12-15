@@ -29,8 +29,8 @@ export default async function importBrowserstackUserAgents(): Promise<void> {
 
   const capabilities = await Axios.get('https://api.browserstack.com/automate/browsers.json', {
     auth: {
-      username: process.env.BROWSERSTACK_USER,
-      password: process.env.BROWSERSTACK_ACCESS_KEY,
+      username: requireEnv('BROWSERSTACK_USER'),
+      password: requireEnv('BROWSERSTACK_ACCESS_KEY'),
     },
   }).then(x => x.data.filter(capability => !capability.real_mobile));
 
@@ -61,9 +61,10 @@ export default async function importBrowserstackUserAgents(): Promise<void> {
     userAgentsIds.add(id);
     // NOTE: we need to create the correct OS id here because some browsers started capping the OS version sent in the
     // user agent - particularly mac 10_15_7 (https://chromestatus.com/feature/5452592194781184)
-    const [osFromId, osVersion] = id.split('--').pop().split('-');
+    // split always returns at least one item
+    const [osFromId, osVersion] = id.split('--').pop()!.split('-');
     const osName = osFromId === 'OS X' ? 'Mac OS' : 'Windows';
-    const osId = createOsId({ name: osName, version: createOsVersion(osName, osVersion, null) });
+    const osId = createOsId({ name: osName, version: createOsVersion(osName, osVersion, '') });
     todoList.push({ osId, id, capability });
   }
 
@@ -111,7 +112,7 @@ async function getRunnerForAgent(
     acceptSslCert: true,
   };
 
-  let driver: WebDriver;
+  let driver: WebDriver | undefined;
   try {
     console.log(
       `${i} - Running ${agent.browserName} ${agent.browser_version} on ${agent.os} ${agent.os_version}`,
@@ -134,8 +135,8 @@ async function getRunnerForAgent(
   } catch (error) {
     console.error('ERROR getting useragent for profile', agent, error);
   } finally {
-    drivers.delete(driver);
     if (driver) {
+      drivers.delete(driver);
       await driver.quit();
     }
   }
@@ -144,8 +145,8 @@ async function getRunnerForAgent(
 async function createBrowserStackTunnel(): Promise<BrowserStack.Local> {
   const browserStack = new BrowserStack.Local();
   console.log(`ESTABLISHING BROWSERSTACK TUNNEL`);
-  const didStart = await new Promise<Error | null>(resolve =>
-    browserStack.start({ key: process.env.BROWSERSTACK_ACCESS_KEY }, resolve),
+  const didStart = await new Promise<Error | undefined>(resolve =>
+    browserStack.start({ key: requireEnv('BROWSERSTACK_ACCESS_KEY') }, resolve),
   );
   ShutdownHandler.register(() => new Promise<void>(resolve => browserStack.stop(resolve)));
   console.log('ESTABLISHED BrowserStackLocal', { startError: didStart });
@@ -173,4 +174,10 @@ async function createTestServer(): Promise<http.Server> {
 
 function titleize(str: string): string {
   return str.charAt(0).toUpperCase() + str.slice(1);
+}
+
+function requireEnv(name: string): string {
+  const value = process.env[name];
+  if (!value) throw new Error(`Set ${name} to run this script`);
+  return value;
 }

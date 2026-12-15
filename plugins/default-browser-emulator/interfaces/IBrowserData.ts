@@ -5,16 +5,17 @@ export default interface IBrowserData
   browserConfig: IDataBrowserConfig;
   clienthello: IDataClienthello;
   codecs: IDataCodecs;
-  windowChrome: IDataWindowChrome;
+  // undefined when the data has none
+  windowChrome: IDataWindowChrome | undefined;
   windowFraming: IDataWindowFraming;
   windowNavigator: IDataWindowNavigator;
   http2Settings: IDataHttp2Settings;
-  domPolyfill: IDataDomPolyfill;
+  domPolyfill: IDataDomPolyfill | undefined;
   windowBaseFraming: IDataWindowFraming;
   headers: IDataHeaders;
   speech: IDataSpeechVoices;
   // undefined for an operating system folder without user-agent-hints.json
-  userAgentHints: IDataUserAgentHints;
+  userAgentHints: IDataUserAgentHints | undefined;
 }
 
 /**

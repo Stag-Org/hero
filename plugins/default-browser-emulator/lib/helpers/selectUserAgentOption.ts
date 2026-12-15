@@ -3,7 +3,7 @@ import UserAgentPatternSelector from '../UserAgentSelector';
 import UserAgentOptions from '../UserAgentOptions';
 
 export default function selectUserAgentOption(
-  userAgentSelector: string,
+  userAgentSelector: string | undefined,
   userAgentOptions: UserAgentOptions,
 ): IUserAgentOption {
   userAgentSelector = userAgentSelector?.trim();
