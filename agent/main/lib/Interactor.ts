@@ -343,6 +343,14 @@ export default class Interactor implements IInteractionsHelper {
         const button = mouseButton || 'left';
         const clickCount = command === InteractionCommand.doubleclick ? 2 : 1;
 
+        // a double click is two presses: the first reports detail 1 (and fires a click), the second detail 2
+        if (command === InteractionCommand.doubleclick) {
+          await this.mouse.down({ button, clickCount: 1 });
+          if (delayMillis) await waitFor(delayMillis, resolvable);
+          await this.mouse.up({ button, clickCount: 1 });
+          if (delayMillis) await waitFor(delayMillis, resolvable);
+        }
+
         if (command !== InteractionCommand.clickUp) {
           await this.mouse.down({ button, clickCount });
         }
@@ -387,7 +395,7 @@ export default class Interactor implements IInteractionsHelper {
             const text = keyboardCommand.string;
             for (const char of text) {
               if (char in KeyboardKey) {
-                await this.keyboard.press(char as IKeyboardKey, keyupDelay);
+                await this.keyboard.typeCharacter(char as IKeyboardKey, keyupDelay);
               } else {
                 await this.keyboard.sendCharacter(char);
               }
