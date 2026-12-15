@@ -22,13 +22,13 @@ import {
 
 const logger = TestLogger.forTest(module);
 // Chrome reports the network RTT natively from 142 (lib/helpers/setNativeDeviceOverrides)
-const nativeRtt = Number(emulatorBrowserEngine.version.major) >= 142;
+const nativeRtt = Number(emulatorBrowserEngine!.version.major) >= 142;
 
 let server: ITestHttpServer<any>;
 
 beforeAll(async () => {
   server = await Helpers.runHttpsServer((req, res) => {
-    if (req.url.startsWith('/tamper/worker.js')) {
+    if (req.url!.startsWith('/tamper/worker.js')) {
       res.writeHead(200, { 'content-type': 'application/javascript' });
       return res.end(tamperProbeWorkerScript());
     }
@@ -58,7 +58,7 @@ async function probe(
       !!profile.deviceProfile &&
       needsHeapSizeLimitPatch(
         profile.deviceProfile.maxHeapSize,
-        Number(profile.browserEngine.fullVersion.split('.')[0]),
+        Number(profile.browserEngine!.fullVersion.split('.')[0]),
       );
     return { ...reports, patchesHeapSizeLimit };
   } finally {

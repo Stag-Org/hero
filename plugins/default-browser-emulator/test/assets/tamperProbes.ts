@@ -116,13 +116,13 @@ export function tamperProbe(scope: 'page' | 'worker'): ITamperReport {
     controls[kind] = signature(fn, navigatorProto);
   };
   // getters, setters and methods that no emulator script touches
-  control('get', Object.getOwnPropertyDescriptor(navigatorProto, 'onLine').get);
+  control('get', Object.getOwnPropertyDescriptor(navigatorProto, 'onLine')!.get!);
   control(
     'method',
-    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(self.performance), 'now').value,
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(self.performance), 'now')!.value,
   );
   const setterOwner = scope === 'page' ? (self as any).HTMLElement.prototype : null;
-  if (setterOwner) control('set', Object.getOwnPropertyDescriptor(setterOwner, 'title').set);
+  if (setterOwner) control('set', Object.getOwnPropertyDescriptor(setterOwner, 'title')!.set!);
 
   const check = (name: string, kind: string, fn: Function, owner: any): void => {
     if (typeof fn !== 'function') return;
@@ -144,7 +144,7 @@ export function tamperProbe(scope: 'page' | 'worker'): ITamperReport {
   const checkObject = (label: string, owner: any): void => {
     for (const key of Reflect.ownKeys(owner)) {
       if (key === 'constructor' || key === 'prototype' || typeof key === 'symbol') continue;
-      let descriptor: PropertyDescriptor;
+      let descriptor: PropertyDescriptor | undefined;
       try {
         descriptor = Object.getOwnPropertyDescriptor(owner, key);
       } catch {

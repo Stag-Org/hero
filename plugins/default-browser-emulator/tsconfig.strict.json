@@ -6,5 +6,5 @@
     { "path": "./injected-scripts/tsconfig.json" }
   ],
   "include": ["./**/*.ts"],
-  "exclude": ["**/node_modules", "test", "**/test/**", "injected-scripts"]
+  "exclude": ["**/node_modules", "injected-scripts"]
 }

@@ -178,14 +178,14 @@ describe('picking a device', () => {
     new BrowserEngineOptions(dataLoader, process.env.ULX_DEFAULT_BROWSER_ID),
   );
   const options = userAgentOptions.installedOptions.filter(
-    x => x.browserId === defaultBrowserEngine.id,
+    x => x.browserId === defaultBrowserEngine!.id,
   );
 
   test.each([...new Set(options.map(x => x.operatingSystemId))])(
     'every operating system of the default Chrome has a device (%s)',
     osId => {
-      const [, name, version] = osId.match(/^(mac-os|windows)-(.+)$/);
-      const chromeMajor = Number(defaultBrowserEngine.version.major);
+      const [, name, version] = osId.match(/^(mac-os|windows)-(.+)$/)!;
+      const chromeMajor = Number(defaultBrowserEngine!.version.major);
       const option = selectUserAgentOption(
         `~ chrome >= ${chromeMajor} & chrome < ${chromeMajor + 1} & ${
           name === 'mac-os' ? 'mac' : 'windows'
@@ -210,10 +210,10 @@ describe('picking a device', () => {
         operatingSystemVersion: 13,
         architecture: 'arm',
       });
-      expect(['mac-apple-m1', 'mac-apple-m2']).toContain(macOs13.id);
+      expect(['mac-apple-m1', 'mac-apple-m2']).toContain(macOs13!.id);
 
       const windows = pickDevice({ operatingSystem: 'windows', architecture: 'x86' });
-      expect(windows.operatingSystem).toBe('windows');
+      expect(windows!.operatingSystem).toBe('windows');
     }
     expect(
       findDevices({ operatingSystem: 'mac-os', operatingSystemVersion: 27, architecture: 'x86' }),
@@ -224,7 +224,7 @@ describe('picking a device', () => {
   test('more common devices more often', () => {
     const counts: Record<string, number> = {};
     for (let i = 0; i < 2000; i += 1) {
-      const { id } = pickDevice({ operatingSystem: 'windows', architecture: 'x86' });
+      const { id } = pickDevice({ operatingSystem: 'windows', architecture: 'x86' })!;
       counts[id] = (counts[id] ?? 0) + 1;
     }
     const mostCommon = Object.entries(counts).sort((a, b) => b[1] - a[1])[0][0];
@@ -238,10 +238,10 @@ describe('picking hardware', () => {
       for (let i = 0; i < 100; i += 1) {
         const hardware = pickHardware(device);
         const configuration = device.configurations.find(x => x.name === hardware.configuration);
-        expect(configuration.hardwareConcurrency).toContain(hardware.hardwareConcurrency);
-        expect(configuration.memoryGb).toContain(hardware.memoryGb);
-        expect(configuration.storageTib).toContain(hardware.storageTib);
-        expect(configuration.screens).toContain(hardware.screenId);
+        expect(configuration!.hardwareConcurrency).toContain(hardware.hardwareConcurrency);
+        expect(configuration!.memoryGb).toContain(hardware.memoryGb);
+        expect(configuration!.storageTib).toContain(hardware.storageTib);
+        expect(configuration!.screens).toContain(hardware.screenId);
         expect(hardware.screen).toBe(screens[hardware.screenId]);
       }
     }
@@ -251,12 +251,12 @@ describe('picking hardware', () => {
     const intelMac = getDevice('mac-intel-uhd-630');
     for (let i = 0; i < 100; i += 1) {
       // macOS 26 doesn't run on the Mac mini (2018)
-      expect(pickHardware(intelMac, 26).configuration).toBe('MacBook Pro 16-inch (2019)');
+      expect(pickHardware(intelMac!, 26).configuration).toBe('MacBook Pro 16-inch (2019)');
     }
     const m2 = getDevice('mac-apple-m2');
     for (let i = 0; i < 100; i += 1) {
       // the MacBook Air 15-inch (M2) came with macOS 13
-      expect(pickHardware(m2, 12).configuration).not.toContain('15-inch');
+      expect(pickHardware(m2!, 12).configuration).not.toContain('15-inch');
     }
   });
 });
@@ -279,26 +279,26 @@ describe('configureDeviceProfile', () => {
           architecture,
         });
         const device = getDevice(deviceProfile.deviceId);
-        expect(device.operatingSystem).toBe(os);
-        expect(device.architecture).toBe(architecture);
-        const configuration = device.configurations.find(x => x.name === hardware.configuration);
-        expect(configuration.hardwareConcurrency).toContain(deviceProfile.hardwareConcurrency);
-        expect(configuration.memoryGb).toContain(hardware.memoryGb);
+        expect(device!.operatingSystem).toBe(os);
+        expect(device!.architecture).toBe(architecture);
+        const configuration = device!.configurations.find(x => x.name === hardware!.configuration);
+        expect(configuration!.hardwareConcurrency).toContain(deviceProfile.hardwareConcurrency);
+        expect(configuration!.memoryGb).toContain(hardware!.memoryGb);
         expect(deviceProfile.deviceMemory).toBe(
-          reportedDeviceMemory(hardware.memoryGb, Number(chromeMajor)),
+          reportedDeviceMemory(hardware!.memoryGb, Number(chromeMajor)),
         );
         expect(deviceProfile.maxHeapSize).toBe(
-          jsHeapSizeLimit(hardware.memoryGb, Number(chromeMajor)),
+          jsHeapSizeLimit(hardware!.memoryGb, Number(chromeMajor)),
         );
         expect(
           hasConfiguration(
-            device,
-            deviceProfile.hardwareConcurrency,
-            deviceProfile.deviceMemory,
+            device!,
+            deviceProfile.hardwareConcurrency!,
+            deviceProfile.deviceMemory!,
             Number(chromeMajor),
           ),
         ).toBe(true);
-        expect(configuration.storageTib).toContain(deviceProfile.deviceStorageTib);
+        expect(configuration!.storageTib).toContain(deviceProfile.deviceStorageTib);
       }
     }
   });
@@ -315,8 +315,8 @@ describe('configureDeviceProfile', () => {
     for (let i = 0; i < 100; i += 1) {
       const deviceProfile: IDeviceProfile = {};
       expect(configureDeviceProfile(deviceProfile)).toBeUndefined();
-      expect(deviceProfile.deviceMemory * 2).toBeGreaterThanOrEqual(
-        Math.min(deviceProfile.hardwareConcurrency, 16),
+      expect(deviceProfile.deviceMemory! * 2).toBeGreaterThanOrEqual(
+        Math.min(deviceProfile.hardwareConcurrency!, 16),
       );
     }
   });
@@ -325,12 +325,12 @@ describe('configureDeviceProfile', () => {
     const deviceProfile: IDeviceProfile = {};
     configureDeviceProfile(deviceProfile, session);
     const device = getDevice(deviceProfile.deviceId);
-    const capture = captures[device.gpu.capture];
+    const capture = captures[device!.gpu.capture];
     expect(deviceProfile.webGlParameters).toEqual({
       ...capture.webGl.parameters,
-      ...device.gpu.parameters,
-      37445: device.gpu.vendor,
-      37446: device.gpu.renderer,
+      ...device!.gpu.parameters,
+      37445: device!.gpu.vendor,
+      37446: device!.gpu.renderer,
     });
     expect(deviceProfile.webGlExtensions).toEqual(capture.webGl.extensions);
     expect(deviceProfile.webGlShaderPrecisionFormats).toEqual(capture.webGl.shaderPrecisionFormats);
@@ -339,9 +339,9 @@ describe('configureDeviceProfile', () => {
   test('uses the device a caller names', () => {
     const deviceProfile: IDeviceProfile = { deviceId: 'windows-nvidia-rtx-4060-2882' };
     configureDeviceProfile(deviceProfile, session);
-    expect(deviceProfile.webGlParameters[37446]).toContain('RTX 4060');
+    expect(deviceProfile.webGlParameters![37446]).toContain('RTX 4060');
     // ANGLE reports one vertex uniform vector less on NVIDIA
-    expect(deviceProfile.webGlParameters[36347]).toBe(4095);
+    expect(deviceProfile.webGlParameters![36347]).toBe(4095);
   });
 
   test("keeps the caller's GPU", () => {
@@ -350,7 +350,7 @@ describe('configureDeviceProfile', () => {
     configureDeviceProfile(deviceProfile, session);
     expect(deviceProfile.webGlParameters).toBe(webGlParameters);
     // the rest still comes from a device
-    expect(getDevice(deviceProfile.deviceId).operatingSystem).toBe('windows');
+    expect(getDevice(deviceProfile.deviceId)!.operatingSystem).toBe('windows');
     expect(deviceProfile.hardwareConcurrency).toBeGreaterThan(0);
   });
 
@@ -376,12 +376,17 @@ describe('configureDeviceProfile', () => {
     };
     expect(isLegacyDefaultGpu(deviceProfile.webGlParameters)).toBe(true);
     configureDeviceProfile(deviceProfile, { ...session, logger });
-    expect(deviceProfile.webGlParameters[37446]).toContain('Direct3D11');
+    expect(deviceProfile.webGlParameters![37446]).toContain('Direct3D11');
     expect(logs).toHaveLength(1);
     expect(isLegacyDefaultGpu(deviceProfile.webGlParameters)).toBe(false);
     const device = getDevice(deviceProfile.deviceId);
     expect(
-      hasConfiguration(device, deviceProfile.hardwareConcurrency, deviceProfile.deviceMemory, 158),
+      hasConfiguration(
+        device!,
+        deviceProfile.hardwareConcurrency!,
+        deviceProfile.deviceMemory!,
+        158,
+      ),
     ).toBe(true);
     expect(deviceProfile.deviceStorageTib).toBeLessThanOrEqual(2);
     expect(deviceProfile.rtt).toBe(50);

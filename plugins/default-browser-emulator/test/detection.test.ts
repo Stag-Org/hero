@@ -340,7 +340,7 @@ testIfNotOnGithubMac(
   
   return { vendor, src: iframe.contentWindow.document.body.outerHTML };
  })()`);
-    expect(result.vendor).toBe(agent.emulationProfile.deviceProfile.webGlParameters[37445]);
+    expect(result.vendor).toBe(agent.emulationProfile.deviceProfile!.webGlParameters![37445]);
     expect(result.vendor).toMatch(/^Google Inc\. \(/);
     expect(result.src).toBe('<body></body>');
   },
@@ -365,12 +365,12 @@ test('should properly emulate memory', async () => {
 })()`);
 
   // Chrome 147 and later report up to 32 GB on desktop, earlier versions up to 8
-  const chromeMajor = Number(agent.emulationProfile.userAgentOption.browserVersion.major);
+  const chromeMajor = Number(agent.emulationProfile.userAgentOption!.browserVersion.major);
   expect(chromeMajor >= 147 ? [2, 4, 8, 16, 32] : [2, 4, 8]).toContain(deviceMemory);
-  expect(deviceMemory).toBe(agent.emulationProfile.deviceProfile.deviceMemory);
+  expect(deviceMemory).toBe(agent.emulationProfile.deviceProfile!.deviceMemory);
   // precise (the host's own limit when it rounds the same) or rounded, as Chrome reports it (#72)
   expect(roundMemorySize(heapSize)).toBe(
-    roundMemorySize(agent.emulationProfile.deviceProfile.maxHeapSize),
+    roundMemorySize(agent.emulationProfile.deviceProfile!.maxHeapSize!),
   );
 });
 
@@ -701,7 +701,7 @@ describe('Proxy detections', () => {
             return 'expect [Symbol.hasInstance]';
           }
         } else if (!hasValidStack(error, '    at Function.[Symbol.hasInstance]')) {
-          return `expect Function.[Symbol.hasInstance]. Was ${error.stack.split('\n')[1]}`;
+          return `expect Function.[Symbol.hasInstance]. Was ${(error as Error).stack!.split('\n')[1]}`;
         }
       }
       return 'ok';
@@ -716,10 +716,11 @@ describe('Proxy detections', () => {
         apiFunction.__proto__ = apiFunction;
         return `${apiFunction++}... no failure`;
       } catch (error) {
-        if (error.name !== 'TypeError') return `Not TypeError - ${error.name}:${error.message}`;
-        if (error.message !== `Cyclic __proto__ value`) return 'Not cyclic __proto__';
+        if ((error as Error).name !== 'TypeError')
+          return `Not TypeError - ${(error as Error).name}:${(error as Error).message}`;
+        if ((error as Error).message !== `Cyclic __proto__ value`) return 'Not cyclic __proto__';
 
-        const targetStackLine = ((error.stack || '').split('\n') || [])[1];
+        const targetStackLine = (((error as Error).stack || '').split('\n') || [])[1];
         if (method === '__proto__') {
           let targetStack = `    at Function.set __proto__ [as __proto__]`;
           if (chromeVersion >= 121) {
@@ -728,7 +729,7 @@ describe('Proxy detections', () => {
             targetStack = `    at set __proto__ [as __proto__]`;
           }
           if (chromeVersion >= 102 && !targetStackLine.startsWith(targetStack)) {
-            return `Stack doesnt have "${targetStack.trim()}": ${error.stack}`;
+            return `Stack doesnt have "${targetStack.trim()}": ${(error as Error).stack}`;
           }
         }
       }
@@ -820,14 +821,14 @@ describe('Proxy detections', () => {
           return 'setPrototypeOf should have failed';
         }
       } catch (error) {
-        return `failed setting prototype ${error.message}`;
+        return `failed setting prototype ${(error as Error).message}`;
       }
       try {
         // eslint-disable-next-line @typescript-eslint/no-unused-expressions
         '123' in apiFunction;
         return 'ok';
       } catch (error) {
-        return `Error checking "123 in fn":${error.message}`;
+        return `Error checking "123 in fn":${(error as Error).message}`;
       }
     }
 
@@ -909,7 +910,7 @@ describe('Proxy detections', () => {
     }
   }
 })();`);
-    if (browserVersion >= 135) {
+    if (browserVersion! >= 135) {
       expect(error.stack.match(/at Object.setPrototypeOf/g)).toHaveLength(1);
     } else {
       expect(error.stack.match(/at Function.setPrototypeOf/g)).toHaveLength(1);
@@ -940,7 +941,7 @@ describe('Proxy detections', () => {
   }
 })();`);
     expect(error.stack.match(/at Proxy.setPrototypeOf/g)).toBeNull();
-    if (browserVersion >= 135) {
+    if (browserVersion! >= 135) {
       expect(error.stack.match(/at debug.setPrototypeOf/g)).toHaveLength(1);
     } else {
       expect(error.stack.match(/at Function.setPrototypeOf/g)).toHaveLength(1);
@@ -971,7 +972,7 @@ describe('Proxy detections', () => {
   }
 })();`);
     expect(error.stack.match(/at Proxy.setPrototypeOf/g)).toBeNull();
-    if (browserVersion >= 135) {
+    if (browserVersion! >= 135) {
       expect(error.stack.match(/at debug.setPrototypeOf/g)).toHaveLength(1);
     } else {
       expect(error.stack.match(/at Function.setPrototypeOf/g)).toHaveLength(1);
@@ -1015,7 +1016,7 @@ describe('Proxy detections', () => {
 })();`);
     expect(error.stack.match(/at Proxy.setPrototypeOf/g)).toBeNull();
     expect(error.stack.match(/at Object.setPrototypeOf/g)).toBeNull();
-    if (browserVersion >= 135) {
+    if (browserVersion! >= 135) {
       expect(error.stack.match(/at debug.setPrototypeOf/g)).toHaveLength(1);
     } else {
       expect(error.stack.match(/at Function.setPrototypeOf/g)).toHaveLength(1);
@@ -1098,7 +1099,7 @@ describe('Proxy detections', () => {
  })()`);
     const emulator = agent.plugins.instances[0] as any;
     expect(result.path).not.toContain(emulator.domOverridesBuilder.scriptName);
-    expect(result.result).toBe(agent.emulationProfile.deviceProfile.webGlParameters[37445]);
+    expect(result.result).toBe(agent.emulationProfile.deviceProfile!.webGlParameters![37445]);
   });
 
   test('should not have too much recursion in prototype', async () => {
@@ -1125,7 +1126,7 @@ describe('Proxy detections', () => {
     }
   })();`);
 
-    if (browserVersion >= 135) {
+    if (browserVersion! >= 135) {
       expect(error.stack.match(/at Object.setPrototypeOf/g)).toHaveLength(1);
     } else {
       expect(error.stack.match(/at Function.setPrototypeOf/g)).toHaveLength(1);
@@ -1148,7 +1149,7 @@ describe('Proxy detections', () => {
     }
   }
 })();`);
-    if (browserVersion >= 135) {
+    if (browserVersion! >= 135) {
       expect(error.stack.match(/at Object.setPrototypeOf/g)).toHaveLength(1);
     } else {
       expect(error.stack.match(/at Function.setPrototypeOf/g)).toHaveLength(1);
@@ -1186,7 +1187,7 @@ describe('Proxy detections', () => {
     }
   }
 })();`);
-    if (browserVersion >= 135) {
+    if (browserVersion! >= 135) {
       expect(error.stack.match(/at Object.setPrototypeOf/g)).toHaveLength(1);
     } else {
       expect(error.stack.match(/at Function.setPrototypeOf/g)).toHaveLength(1);
@@ -1244,7 +1245,7 @@ it('should emulate in a shared worker', async () => {
      })();
 		</script>
 </body></html>`);
-    } else if (req.url.includes('worker-result')) {
+    } else if (req.url!.includes('worker-result')) {
       const result = await Helpers.readableToBuffer(req);
       jsonResults.push(result.toString());
       if (jsonResults.length === iterations) {
@@ -1352,7 +1353,7 @@ it('should emulate in a blob shared worker', async () => {
   </body>
 </html>
 `);
-    } else if (req.url.includes('worker-result')) {
+    } else if (req.url!.includes('worker-result')) {
       const result = await Helpers.readableToBuffer(req);
       jsonResults.push(result.toString());
       if (jsonResults.length === iterations) {
@@ -1475,6 +1476,6 @@ test('should allow custom getters on errors (safety check so our logic doesnt br
 
 function testSpecificPath() {
   const testName = expect.getState().currentTestName;
-  const path = testName.replace(/[^A-Za-z0-9]/g, '');
+  const path = testName!.replace(/[^A-Za-z0-9]/g, '');
   return path;
 }

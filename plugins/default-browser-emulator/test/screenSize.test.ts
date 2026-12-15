@@ -78,9 +78,9 @@ describe('basic Screen emulation tests', () => {
       expect(viewport.screenAvailTop).toBe(33);
       expect(viewport.screenAvailHeight).toBe(956 - 33);
       expect(viewport.positionY).toBeGreaterThanOrEqual(33);
-      expect(viewport.positionY + viewport.windowHeight).toBeLessThanOrEqual(956);
-      expect(viewport.positionX + viewport.windowWidth).toBeLessThanOrEqual(1470);
-      expect(viewport.windowHeight - viewport.height).toBe(87);
+      expect(viewport.positionY! + viewport.windowHeight!).toBeLessThanOrEqual(956);
+      expect(viewport.positionX! + viewport.windowWidth!).toBeLessThanOrEqual(1470);
+      expect(viewport.windowHeight! - viewport.height).toBe(87);
       expect(viewport.deviceScaleFactor).toBe(2);
       expect(viewport.colorDepth).toBe(30);
     }

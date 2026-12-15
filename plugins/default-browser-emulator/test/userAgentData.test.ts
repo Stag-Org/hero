@@ -18,18 +18,18 @@ const browserEngineOptions = new BrowserEngineOptions(
   process.env.ULX_DEFAULT_BROWSER_ID,
 );
 const userAgentOptions = new UserAgentOptions(dataLoader, browserEngineOptions);
-const chromeMajor = Number(defaultBrowserEngine.version.major);
+const chromeMajor = Number(defaultBrowserEngine!.version.major);
 
 const operatingSystemIds = [
   ...new Set(
     userAgentOptions.installedOptions
-      .filter(x => x.browserId === defaultBrowserEngine.id)
+      .filter(x => x.browserId === defaultBrowserEngine!.id)
       .map(x => x.operatingSystemId),
   ),
 ].sort();
 
 function selectorFor(osId: string): string {
-  const [, name, version] = osId.match(/^(mac-os|windows)-(.+)$/);
+  const [, name, version] = osId.match(/^(mac-os|windows)-(.+)$/)!;
   return `~ chrome >= ${chromeMajor} & chrome < ${chromeMajor + 1} & ${
     name === 'mac-os' ? 'mac' : 'windows'
   } = ${version.replace(/-/g, '.')}`;
@@ -43,26 +43,26 @@ describe.each(operatingSystemIds)('client hints of %s', osId => {
 
   test('are what real Chrome reported on this operating system', () => {
     expect(collected).toBeTruthy();
-    expect(userAgentData.architecture).toBe(collected.architecture);
-    expect(userAgentData.bitness).toBe(collected.bitness);
-    expect(userAgentData.model).toBe(collected.model);
-    expect(userAgentData.mobile).toBe(collected.mobile);
-    expect(userAgentData.wow64).toBe(collected.wow64);
-    expect(userAgentData.platform).toBe(collected.platform);
-    expect(userAgentData.brands).toEqual(collected.brands);
-    expect(userAgentData.formFactors).toEqual(collected.formFactors ?? ['Desktop']);
+    expect(userAgentData!.architecture).toBe(collected!.architecture);
+    expect(userAgentData!.bitness).toBe(collected!.bitness);
+    expect(userAgentData!.model).toBe(collected!.model);
+    expect(userAgentData!.mobile).toBe(collected!.mobile);
+    expect(userAgentData!.wow64).toBe(collected!.wow64);
+    expect(userAgentData!.platform).toBe(collected!.platform);
+    expect(userAgentData!.brands).toEqual(collected!.brands);
+    expect(userAgentData!.formFactors).toEqual(collected!.formFactors ?? ['Desktop']);
   });
 
   test('give every real brand the session full version, in the collected order', () => {
     const { browserVersion } = userAgentOption;
     const uaFullVersion = `${browserVersion.major}.0.${browserVersion.build}.${browserVersion.patch}`;
-    expect(userAgentData.uaFullVersion).toBe(uaFullVersion);
-    expect(userAgentData.fullVersionList.map(x => x.brand)).toEqual(
-      collected.fullVersionList.map(x => x.brand),
+    expect(userAgentData!.uaFullVersion).toBe(uaFullVersion);
+    expect(userAgentData!.fullVersionList.map(x => x.brand)).toEqual(
+      collected!.fullVersionList!.map(x => x.brand),
     );
-    for (const { brand, version } of userAgentData.fullVersionList) {
+    for (const { brand, version } of userAgentData!.fullVersionList) {
       if (isPlaceholderBrand(brand)) {
-        expect(version).toBe(collected.fullVersionList.find(x => x.brand === brand).version);
+        expect(version).toBe(collected!.fullVersionList!.find(x => x.brand === brand)!.version);
       } else {
         expect(`${brand} ${version}`).toBe(`${brand} ${uaFullVersion}`);
       }
@@ -70,9 +70,9 @@ describe.each(operatingSystemIds)('client hints of %s', osId => {
   });
 
   test('report a real platformVersion', () => {
-    expect(isRealPlatformVersion(userAgentOption, userAgentData.platformVersion)).toBe(true);
+    expect(isRealPlatformVersion(userAgentOption, userAgentData!.platformVersion)).toBe(true);
     if (osId.startsWith('windows')) {
-      expect(userAgentData.platformVersion).toBe(collected.platformVersion);
+      expect(userAgentData!.platformVersion).toBe(collected!.platformVersion);
     }
   });
 });

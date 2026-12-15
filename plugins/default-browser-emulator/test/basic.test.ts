@@ -25,8 +25,8 @@ afterEach(Helpers.afterEach);
 
 describe('emulator', () => {
   it('should set for all pages', async () => {
-    let firstUserAgentOption: IUserAgentOption;
-    let firstBrowserEngine: IBrowserEngine;
+    let firstUserAgentOption: IUserAgentOption | undefined;
+    let firstBrowserEngine: IBrowserEngine | undefined;
     {
       const agent = pool.createAgent({
         customEmulatorConfig: { userAgentSelector: '~ mac = 14' },
@@ -41,7 +41,7 @@ describe('emulator', () => {
       const userAgentOption = agent.emulationProfile.userAgentOption;
       firstUserAgentOption = userAgentOption;
       firstBrowserEngine = agent.emulationProfile.browserEngine;
-      expect(await page.evaluate(`navigator.userAgent`)).toBe(userAgentOption.string);
+      expect(await page.evaluate(`navigator.userAgent`)).toBe(userAgentOption!.string);
       expect(await page.evaluate(`navigator.platform`)).toBe(
         agent.emulationProfile.windowNavigatorPlatform,
       );
@@ -54,7 +54,7 @@ describe('emulator', () => {
     {
       const agent = pool.createAgent({
         userAgentOption: {
-          ...firstUserAgentOption,
+          ...firstUserAgentOption!,
           string: 'foobar',
         },
         windowNavigatorPlatform: 'Windows',
@@ -94,8 +94,8 @@ describe('emulator', () => {
   }, 20e3);
 
   it('should work for subframes', async () => {
-    let firstUserAgentOption: IUserAgentOption;
-    let firstBrowserEngine: IBrowserEngine;
+    let firstUserAgentOption: IUserAgentOption | undefined;
+    let firstBrowserEngine: IBrowserEngine | undefined;
 
     {
       const agent = pool.createAgent({
@@ -107,14 +107,14 @@ describe('emulator', () => {
       firstUserAgentOption = agent.emulationProfile.userAgentOption;
       firstBrowserEngine = agent.emulationProfile.browserEngine;
       expect(await page.evaluate(`navigator.userAgent`)).toContain(
-        agent.emulationProfile.userAgentOption.string,
+        agent.emulationProfile.userAgentOption!.string,
       );
       await agent.close();
     }
     {
       const agent = pool.createAgent({
         userAgentOption: {
-          ...firstUserAgentOption,
+          ...firstUserAgentOption!,
           string: 'foobar',
         },
         browserEngine: firstBrowserEngine,

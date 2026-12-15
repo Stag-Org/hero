@@ -172,7 +172,7 @@ test.failing('should override before iframe.src using javascript', async () => {
     document.body.appendChild(iframe);
   })()`);
 
-  await expect(complete).resolves.toBe(agent.emulationProfile.userAgentOption.string);
+  await expect(complete).resolves.toBe(agent.emulationProfile.userAgentOption!.string);
 });
 
 test('should emulate contentWindow features', async () => {
@@ -231,7 +231,7 @@ test('should handle a removed frame', async () => {
   // a removed frame's navigator: Chrome reports an empty user agent, but the device's platform and cores (#46)
   expect(removedFrameNavigator).toEqual({
     platform: agent.emulationProfile.windowNavigatorPlatform,
-    hardwareConcurrency: agent.emulationProfile.deviceProfile.hardwareConcurrency,
+    hardwareConcurrency: agent.emulationProfile.deviceProfile!.hardwareConcurrency,
     userAgent: '',
   });
 });

@@ -49,16 +49,16 @@ const readIdentity = `(async () => {
 
 beforeAll(async () => {
   server = await Helpers.runHttpsServer((req, res) => {
-    requestHeaders[req.url] = req.rawHeaders;
-    if (req.url.startsWith('/native/worker.js')) {
+    requestHeaders[req.url!] = req.rawHeaders;
+    if (req.url!.startsWith('/native/worker.js')) {
       res.writeHead(200, { 'content-type': 'application/javascript' });
       return res.end(`(${readIdentity}).then(x => postMessage(x));`);
     }
-    if (req.url.startsWith('/native/tamper-worker.js')) {
+    if (req.url!.startsWith('/native/tamper-worker.js')) {
       res.writeHead(200, { 'content-type': 'application/javascript' });
       return res.end(tamperProbeWorkerScript());
     }
-    if (req.url.startsWith('/native/frame')) {
+    if (req.url!.startsWith('/native/frame')) {
       res.writeHead(200, { 'content-type': 'text/html' });
       return res.end('<html><body>frame</body></html>');
     }
@@ -169,11 +169,11 @@ describe('an emulating session', () => {
     await emulating.open();
     await emulatingAgain.open();
     await nativeAgent.open();
-    expect(emulatingAgain.browserContext.browser).toBe(emulating.browserContext.browser);
-    const nativeBrowser = nativeAgent.browserContext.browser;
+    expect(emulatingAgain.browserContext!.browser).toBe(emulating.browserContext!.browser);
+    const nativeBrowser = nativeAgent.browserContext!.browser;
     // on Linux, an emulating Chrome gets Linux-only feature flags that a native one doesn't
     if (process.platform === 'linux') {
-      expect(nativeBrowser).not.toBe(emulating.browserContext.browser);
+      expect(nativeBrowser).not.toBe(emulating.browserContext!.browser);
     }
     expect(nativeBrowser.engine.launchArguments.join(' ')).not.toContain('WebBluetooth');
   });

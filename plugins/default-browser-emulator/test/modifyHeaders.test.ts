@@ -15,7 +15,7 @@ const browserEngineOptions = new BrowserEngineOptions(
   process.env.ULX_DEFAULT_BROWSER_ID,
 );
 const userAgentOptions = new UserAgentOptions(dataLoader, browserEngineOptions);
-const chromeMajor = Number(defaultBrowserEngine.version.major);
+const chromeMajor = Number(defaultBrowserEngine!.version.major);
 const userAgentOption = selectUserAgentOption(
   `~ chrome >= ${chromeMajor} & chrome < ${chromeMajor + 1} & windows = 11`,
   userAgentOptions,
