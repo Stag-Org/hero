@@ -1,0 +1,28 @@
+{
+  "name": "@stag-org/hero-mcp",
+  "version": "2.0.0-alpha.37",
+  "description": "An MCP server that lets AI agents browse with Hero, and page-to-Markdown for models",
+  "main": "index.js",
+  "bin": {
+    "hero-mcp": "./bin/hero-mcp.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@stag-org/hero": "2.0.0-alpha.37",
+    "@stag-org/hero-core": "2.0.0-alpha.37",
+    "@stag-org/net": "2.0.0-alpha.37",
+    "@ulixee/awaited-dom": "1.4.2",
+    "turndown": "^7.2.5",
+    "turndown-plugin-gfm": "^1.0.2",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@stag-org/commons": "2.0.0-alpha.37",
+    "@stag-org/unblocked-agent-mitm": "2.0.0-alpha.37",
+    "@types/turndown": "^5.0.5",
+    "@ulixee/hero-testing": "2.0.0-alpha.37"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  }
+}
