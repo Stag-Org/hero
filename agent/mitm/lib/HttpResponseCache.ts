@@ -12,7 +12,7 @@ export default class HttpResponseCache {
     if (entry) {
       this.recordAccess(url);
     }
-    return entry;
+    return entry ?? null;
   }
 
   public add(url: string, file: Buffer, headers: IHttpHeaders): void {

@@ -9,8 +9,9 @@ import ResourceState from './ResourceState';
 
 export default interface IMitmRequestContext extends IHttpResourceLoadDetails {
   connectTimeoutMillis?: number;
-  clientToProxyRequest: http.IncomingMessage | http2.Http2ServerRequest;
-  cacheHandler: CacheHandler;
+  // null for requests the browser made without the proxy, and after the request is cleaned up
+  clientToProxyRequest: http.IncomingMessage | http2.Http2ServerRequest | null;
+  cacheHandler: CacheHandler | null;
   didInterceptResource: boolean;
   /** Why a network hook blocked the request (eg, the filter-list rule that matched). */
   blockedBy?: string;
@@ -25,5 +26,13 @@ export default interface IMitmRequestContext extends IHttpResourceLoadDetails {
    * ordered the rest. Chrome sends `priority` only over HTTP/2, last.
    */
   http2OnlyRequestHeaders?: IHttpHeaders;
-  setState(state: ResourceState);
+  setState(state: ResourceState): void;
+}
+
+/** What a proxy handler starts from: a request the browser sent through the proxy, in a live session. */
+export interface IMitmRequestStart {
+  requestSession: RequestSession;
+  isSSL: boolean;
+  clientToProxyRequest: http.IncomingMessage | http2.Http2ServerRequest;
+  proxyToClientResponse?: http.ServerResponse | http2.Http2ServerResponse;
 }

@@ -67,17 +67,17 @@ export function applyEnvironmentVariables(path: string, env: Record<string, stri
   }
 }
 
-export function parseEnvList(envvar: string): string[] {
+export function parseEnvList(envvar: string | undefined): string[] {
   if (!envvar) return [];
   return envvar.split(',').map(x => x.trim());
 }
 
-export function parseEnvInt(envvar: string): number | null {
+export function parseEnvInt(envvar: string | undefined): number | null {
   if (!envvar) return null;
   return parseInt(envvar, 10);
 }
 
-export function parseEnvPath(envvar: string, relativeTo?: string): string | undefined {
+export function parseEnvPath(envvar: string | undefined, relativeTo?: string): string | undefined {
   if (!envvar) return undefined;
   if (envvar?.startsWith('~')) envvar = Path.join(Os.homedir(), envvar.slice(1));
   if (envvar?.startsWith('<DATA>')) envvar = envvar.replace('<DATA>', getDataDirectory());
@@ -86,7 +86,7 @@ export function parseEnvPath(envvar: string, relativeTo?: string): string | unde
   return Path.resolve(relativeTo ?? process.cwd(), envvar);
 }
 
-export function parseEnvBool(envvar: string): boolean | undefined {
+export function parseEnvBool(envvar: string | null | undefined): boolean | undefined {
   if (envvar === null || envvar === undefined) return undefined;
   if (envvar === '1' || envvar?.toLowerCase() === 'true' || envvar?.toLowerCase() === 'yes')
     return true;
@@ -95,7 +95,7 @@ export function parseEnvBool(envvar: string): boolean | undefined {
   }
 }
 
-export function parseEnvBigint(envvar: string): bigint | null {
+export function parseEnvBigint(envvar: string | undefined): bigint | null {
   if (!envvar) return null;
   if (envvar.includes('e')) {
     const [number, exp] = envvar.split('e');

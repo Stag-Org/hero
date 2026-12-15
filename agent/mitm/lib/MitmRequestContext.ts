@@ -12,7 +12,7 @@ import { URL } from 'url';
 import CacheHandler from '../handlers/CacheHandler';
 import HeadersHandler from '../handlers/HeadersHandler';
 import { IRequestSessionResponseEvent } from '../handlers/RequestSession';
-import IMitmRequestContext from '../interfaces/IMitmRequestContext';
+import IMitmRequestContext, { IMitmRequestStart } from '../interfaces/IMitmRequestContext';
 import ResourceState from '../interfaces/ResourceState';
 import HttpResponseCache from './HttpResponseCache';
 import { parseRawHeaders } from './Utils';
@@ -23,8 +23,10 @@ export default class MitmRequestContext {
   public static createFromResourceRequest(
     resourceLoadDetails: IBrowserResourceRequest,
   ): IMitmRequestContext {
+    // resourceLoadDetails.id, when it has the key, wins
+    const defaults = { id: this.nextId() };
     return {
-      id: this.nextId(),
+      ...defaults,
       ...resourceLoadDetails,
       requestOriginalHeaders: Object.freeze({ ...resourceLoadDetails.requestHeaders }),
       didInterceptResource: !!resourceLoadDetails.browserBlockedReason,
@@ -36,11 +38,8 @@ export default class MitmRequestContext {
   }
 
   public static create(
-    params: Pick<
-      IMitmRequestContext,
-      'requestSession' | 'isSSL' | 'clientToProxyRequest' | 'proxyToClientResponse' | 'isUpgrade'
-    >,
-    responseCache: HttpResponseCache,
+    params: IMitmRequestStart & { isUpgrade: boolean },
+    responseCache: HttpResponseCache | null,
   ): IMitmRequestContext {
     const { isSSL, proxyToClientResponse, clientToProxyRequest, requestSession, isUpgrade } =
       params;
@@ -48,14 +47,16 @@ export default class MitmRequestContext {
     const protocol = isUpgrade ? 'ws' : 'http';
     const expectedProtocol = `${protocol}${isSSL ? 's' : ''}:`;
 
+    // node always sets url and method on a request it received
+    const requestUrl = clientToProxyRequest.url as string;
     let url: URL;
     if (
-      clientToProxyRequest.url.startsWith('http://') ||
-      clientToProxyRequest.url.startsWith('https://') ||
-      clientToProxyRequest.url.startsWith('ws://') ||
-      clientToProxyRequest.url.startsWith('wss://')
+      requestUrl.startsWith('http://') ||
+      requestUrl.startsWith('https://') ||
+      requestUrl.startsWith('ws://') ||
+      requestUrl.startsWith('wss://')
     ) {
-      url = new URL(clientToProxyRequest.url);
+      url = new URL(requestUrl);
     } else {
       let providedHost = (clientToProxyRequest.headers.host ??
         clientToProxyRequest.headers[':authority'] ??
@@ -70,7 +71,7 @@ export default class MitmRequestContext {
         providedHost = providedHost.split('://').slice(1).join('://');
       }
       // build urls in two steps because URL constructor will bomb on valid WHATWG urls with path
-      url = new URL(`${expectedProtocol}//${providedHost}${clientToProxyRequest.url}`);
+      url = new URL(`${expectedProtocol}//${providedHost}${requestUrl}`);
     }
 
     if (url.protocol !== expectedProtocol) {
@@ -84,7 +85,7 @@ export default class MitmRequestContext {
       isUpgrade,
       isServerHttp2: false,
       isHttp2Push: false,
-      method: clientToProxyRequest.method,
+      method: clientToProxyRequest.method as string,
       url,
       requestSession,
       requestHeaders,
@@ -146,7 +147,6 @@ export default class MitmRequestContext {
       isHttp2Push: false,
       requestOriginalHeaders: Object.freeze({ ...requestHeaders }),
       clientToProxyRequest: null,
-      proxyToClientResponse: null,
       requestTime: Date.now(),
       protocol: 'http/1.1',
       didInterceptResource: false,
@@ -154,7 +154,7 @@ export default class MitmRequestContext {
       stateChanges: state,
       setState(stateStep: ResourceState) {
         state.set(stateStep, new Date());
-        requestSession.emit('resource-state', { context: ctx, state: stateStep });
+        requestSession?.emit('resource-state', { context: ctx, state: stateStep });
       },
       events: new EventSubscriber(),
     };
@@ -176,7 +176,7 @@ export default class MitmRequestContext {
     const ctx = {
       id: this.nextId(),
       url,
-      method: requestHeaders[':method'],
+      method: requestHeaders[':method'] as string,
       isServerHttp2: parentContext.isServerHttp2,
       requestSession,
       protocol: parentContext.protocol,
@@ -189,37 +189,35 @@ export default class MitmRequestContext {
       isHttp2Push: true,
       requestOriginalHeaders: parseRawHeaders(rawHeaders),
       requestHeaders,
-      responseHeaders: null,
-      responseUrl: null,
-      responseTrailers: null,
       clientToProxyRequest: null,
-      proxyToClientResponse: null,
-      serverToProxyResponseStream: null,
-      proxyToServerRequest: null,
       requestTime: Date.now(),
       didInterceptResource: false,
       cacheHandler: null,
       stateChanges: state,
       setState(stateStep: ResourceState) {
         state.set(stateStep, new Date());
-        requestSession.emit('resource-state', { context: ctx, state: stateStep });
+        requestSession?.emit('resource-state', { context: ctx, state: stateStep });
       },
       events: new EventSubscriber(),
     } as IMitmRequestContext;
 
-    ctx.cacheHandler = new CacheHandler(parentContext.cacheHandler.responseCache, ctx);
+    ctx.cacheHandler = new CacheHandler(parentContext.cacheHandler?.responseCache ?? null, ctx);
     return ctx;
   }
 
+  /**
+   * Fields of the request and response are unset until that step happens (eg, no response yet when the request is
+   * emitted), so the emitted shapes carry undefined values.
+   */
   public static toEmittedResource(ctx: IMitmRequestContext): IRequestSessionResponseEvent {
-    const request: IResourceRequest = {
+    const request = <IResourceRequest>{
       url: ctx.url?.href,
       headers: ctx.requestHeaders,
       method: ctx.method,
       timestamp: ctx.requestTime,
     };
 
-    const response: IResourceResponse = {
+    const response = <IResourceResponse>{
       url: ctx.responseUrl,
       statusCode: ctx.originalStatus ?? ctx.status,
       statusMessage: ctx.statusMessage,
@@ -233,7 +231,7 @@ export default class MitmRequestContext {
       bodyBytes: ctx.responseBodySize,
     };
 
-    return {
+    return <IRequestSessionResponseEvent>{
       id: ctx.id,
       browserRequestId: ctx.browserRequestId,
       url: ctx.url,
@@ -309,7 +307,7 @@ export default class MitmRequestContext {
     if (redirectUrl) {
       ctx.redirectedToUrl = redirectUrl.href;
       ctx.responseUrl = ctx.redirectedToUrl;
-      ctx.requestSession.trackResourceRedirects(ctx);
+      ctx.requestSession?.trackResourceRedirects(ctx);
     }
   }
 
@@ -331,7 +329,7 @@ export default class MitmRequestContext {
     if (redirectUrl) {
       ctx.redirectedToUrl = redirectUrl.href;
       ctx.responseUrl = ctx.redirectedToUrl;
-      ctx.requestSession.trackResourceRedirects(ctx);
+      ctx.requestSession?.trackResourceRedirects(ctx);
     }
   }
 

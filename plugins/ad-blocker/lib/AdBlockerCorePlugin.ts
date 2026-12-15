@@ -79,7 +79,9 @@ export default class AdBlockerCorePlugin extends CorePlugin {
     const options = AdBlockerCorePlugin.getOptions(this.sessionSummary, createOptions.customConfig);
     const lists = options.lists?.length ? options.lists : defaultLists;
     const dataDir =
-      createOptions.dataDir ?? parseEnvPath(process.env.ULX_DATA_DIR ?? '<TMP>/.ulixee');
+      createOptions.dataDir ??
+      // a non-empty path always parses
+      (parseEnvPath(process.env.ULX_DATA_DIR ?? '<TMP>/.ulixee') as string);
 
     this.engine = loadEngine(dataDir, lists);
     refreshIfStale(dataDir, lists, AdBlockerCorePlugin.refreshHours, error =>
@@ -115,7 +117,10 @@ export default class AdBlockerCorePlugin extends CorePlugin {
     const href = url.href;
     if (this.allow.some(x => x.test(href))) return false;
 
-    const type = typesBySecFetchDest[fetchDest] ?? typesByResourceType[resourceType] ?? 'other';
+    const type =
+      (fetchDest ? typesBySecFetchDest[fetchDest] : undefined) ??
+      (resourceType ? typesByResourceType[resourceType] : undefined) ??
+      'other';
     const fetchSite = header(headers, 'sec-fetch-site');
     let sourceUrl = firstPartyUrl(headers);
     if (!sourceUrl && (fetchSite === 'same-origin' || fetchSite === 'same-site')) {
@@ -153,14 +158,19 @@ export default class AdBlockerCorePlugin extends CorePlugin {
   }
 }
 
-function header(headers: IInterceptRequestDetails['headers'], name: string): string | undefined {
+function header(
+  headers: NonNullable<IInterceptRequestDetails['headers']>,
+  name: string,
+): string | undefined {
   const value = headers[name];
   if (Array.isArray(value)) return value[0];
   return value ?? undefined;
 }
 
 /** The page that made the request, as far as the request shows it. */
-function firstPartyUrl(headers: IInterceptRequestDetails['headers']): string | undefined {
+function firstPartyUrl(
+  headers: NonNullable<IInterceptRequestDetails['headers']>,
+): string | undefined {
   for (const name of ['referer', 'origin']) {
     const value = header(headers, name);
     if (value && value !== 'null' && /^https?:/.test(value)) return value;

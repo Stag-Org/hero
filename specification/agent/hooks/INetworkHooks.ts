@@ -36,7 +36,8 @@ export default interface INetworkHooks {
 
   handleInterceptedRequest?(
     url: URL,
-    type: IResourceType,
+    // undefined when the request was intercepted before its type was known
+    type: IResourceType | undefined,
     request: http.IncomingMessage | http2.Http2ServerRequest,
     response: http.ServerResponse | http2.Http2ServerResponse,
   ): Promise<boolean> | boolean;

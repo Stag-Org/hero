@@ -32,6 +32,7 @@ export default class HeadersHandler {
   public static async determineResourceType(ctx: IMitmRequestContext): Promise<void> {
     ctx.setState(ResourceState.DetermineResourceType);
     const session = ctx.requestSession;
+    if (!session) return;
 
     const { method, requestHeaders } = ctx;
 
@@ -51,14 +52,14 @@ export default class HeadersHandler {
     if (hasUserActivity === '?1') ctx.hasUserGesture = true;
     if (fetchMode) ctx.isUserNavigation = isDocumentNavigation && ctx.hasUserGesture;
 
-    session.browserRequestMatcher.determineResourceType(ctx);
+    session.browserRequestMatcher?.determineResourceType(ctx);
 
     if (
       session.bypassResourceRegistrationForHost?.host === ctx.url.host ||
       // can't register extension content in page
       origin?.startsWith('chrome-extension://')
     ) {
-      session.browserRequestMatcher.resolveBrowserRequest(ctx);
+      session.browserRequestMatcher?.resolveBrowserRequest(ctx);
       return;
     }
 
@@ -71,7 +72,7 @@ export default class HeadersHandler {
         InterceptorHandler.getRequestDetails(ctx),
       ))
     ) {
-      session.browserRequestMatcher.resolveBrowserRequest(ctx);
+      session.browserRequestMatcher?.resolveBrowserRequest(ctx);
       return;
     }
 
@@ -88,7 +89,7 @@ export default class HeadersHandler {
   public static getRequestHeader<T = string | string[]>(
     ctx: Pick<IHttpResourceLoadDetails, 'requestHeaders'>,
     name: string,
-  ): T {
+  ): T | undefined {
     const lowerName = toLowerCase(name);
     const exactMatch = ctx.requestHeaders[name] ?? ctx.requestHeaders[lowerName];
     if (exactMatch) return exactMatch as any;
@@ -145,9 +146,10 @@ export default class HeadersHandler {
     return headers;
   }
 
-  public static checkForRedirectResponseLocation(context: IMitmRequestContext): URL {
-    if (redirectCodes.has(context.status)) {
-      const redirectLocation = context.responseHeaders.location || context.responseHeaders.Location;
+  public static checkForRedirectResponseLocation(context: IMitmRequestContext): URL | undefined {
+    if (context.status !== undefined && redirectCodes.has(context.status)) {
+      const redirectLocation =
+        context.responseHeaders?.location || context.responseHeaders?.Location;
       if (redirectLocation) {
         return new URL(redirectLocation as string, context.url);
       }
@@ -156,7 +158,7 @@ export default class HeadersHandler {
 
   public static sendRequestTrailers(ctx: IMitmRequestContext): void {
     const clientRequest = ctx.clientToProxyRequest;
-    if (!clientRequest.trailers) return;
+    if (!clientRequest?.trailers) return;
 
     const trailers = parseRawHeaders(clientRequest.rawTrailers);
     ctx.requestTrailers = trailers;
@@ -165,6 +167,7 @@ export default class HeadersHandler {
       ctx.proxyToServerRequest.addTrailers(trailers ?? {});
     } else {
       const stream = ctx.proxyToServerRequest;
+      if (!stream) return;
       stream.on('wantTrailers', () => {
         if (!trailers) stream.close();
         else stream.sendTrailers(trailers ?? {});

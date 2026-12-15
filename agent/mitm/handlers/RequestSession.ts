@@ -49,15 +49,15 @@ export default class RequestSession
     [requestedUrl: string]: {
       url: string;
       redirectChain: string[];
-      responseTime: number;
+      responseTime?: number;
     }[];
   } = {};
 
   public respondWithHttpErrorStacks = true;
 
   // use this to bypass the mitm and just return a dummy response (ie for UserProfile setup)
-  public bypassAllWithEmptyResponse: boolean;
-  public bypassResourceRegistrationForHost: URL;
+  public bypassAllWithEmptyResponse?: boolean;
+  public bypassResourceRegistrationForHost?: URL;
   public browserRequestMatcher?: IBrowserRequestMatcher;
   public logger: IBoundLog;
 
@@ -88,7 +88,7 @@ export default class RequestSession
   public lookupSourceRedirect(resource: IHttpResourceLoadDetails): void {
     const url = resource.url.href;
     const redirect = this.redirectsByRedirectedUrl[url]?.find(
-      x => resource.requestTime - x.responseTime < 5e3,
+      x => x.responseTime !== undefined && resource.requestTime - x.responseTime < 5e3,
     );
 
     resource.isFromRedirect = !!redirect;
@@ -105,13 +105,13 @@ export default class RequestSession
     const resourceRedirect = {
       url: resource.url.href,
       responseTime: resource.responseTime,
-      redirectChain: [],
+      redirectChain: [] as string[],
     };
     this.redirectsByRedirectedUrl[resource.redirectedToUrl] ??= [];
     this.redirectsByRedirectedUrl[resource.redirectedToUrl].push(resourceRedirect);
 
     const redirect = this.redirectsByRedirectedUrl[resourceRedirect.url]?.find(
-      x => resource.requestTime - x.responseTime < 5e3,
+      x => x.responseTime !== undefined && resource.requestTime - x.responseTime < 5e3,
     );
     if (redirect) {
       resourceRedirect.redirectChain = [redirect.url, ...redirect.redirectChain];
@@ -150,7 +150,8 @@ export default class RequestSession
     }
   }
 
-  public async lookupDns(host: string): Promise<string> {
+  /** The IP to connect to, the host itself, or null when every cached record for it expired. */
+  public async lookupDns(host: string): Promise<string | null> {
     if (this.dns && !this.isClosing) {
       try {
         return await this.dns.lookupIp(host);
@@ -175,16 +176,16 @@ export default class RequestSession
     const errors: Error[] = [];
     this.events.close();
     this.browserRequestMatcher?.cancelPending();
-    this.browserRequestMatcher = null;
+    this.browserRequestMatcher = undefined;
     try {
       this.requestAgent.close();
     } catch (err) {
-      errors.push(err);
+      errors.push(err as Error);
     }
     try {
       this.dns.close();
     } catch (err) {
-      errors.push(err);
+      errors.push(err as Error);
     }
     this.logger.stats('MitmRequestSession.Closed', { parentLogId: logid, errors });
 
@@ -238,8 +239,10 @@ export default class RequestSession
     }
 
     for (const handler of this.interceptorHandlers) {
+      const resourceType = ctx.resourceType;
       const isMatch =
-        handler.types?.includes(ctx.resourceType) || handler.urls?.some(x => url.match(x));
+        (resourceType !== undefined && handler.types?.includes(resourceType)) ||
+        handler.urls?.some(x => url.match(x));
       if (
         isMatch &&
         handler.handlerFn &&
@@ -285,8 +288,8 @@ export default class RequestSession
   }
 
   private getWebsocketHeadersKey(headers: IHttpHeaders): string {
-    let websocketKey: string;
-    let host: string;
+    let websocketKey: string | undefined;
+    let host: string | undefined;
     for (const key of Object.keys(headers)) {
       const lowerKey = key.toLowerCase();
       if (lowerKey === 'sec-websocket-key') websocketKey = headers[key] as string;

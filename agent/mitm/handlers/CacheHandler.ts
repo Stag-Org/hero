@@ -19,7 +19,10 @@ export default class CacheHandler {
     return this.buffer;
   }
 
-  constructor(readonly responseCache: HttpResponseCache, readonly ctx: IMitmRequestContext) {}
+  constructor(
+    readonly responseCache: HttpResponseCache | null,
+    readonly ctx: IMitmRequestContext,
+  ) {}
 
   public onRequest(): void {
     const ctx = this.ctx;
@@ -50,8 +53,8 @@ export default class CacheHandler {
     }
   }
 
-  public onResponseData(chunk: Buffer): Buffer {
-    let data = chunk;
+  public onResponseData(chunk: Buffer): Buffer | null {
+    let data: Buffer | null = chunk;
     if (this.shouldServeCachedData) {
       data = null;
     } else if (chunk) {
@@ -79,13 +82,14 @@ export default class CacheHandler {
       this.data.length
     ) {
       const resHeaders = ctx.responseHeaders;
-      this.responseCache?.add(ctx.url.href, Buffer.concat(this.data), resHeaders);
+      this.responseCache?.add(ctx.url.href, Buffer.concat(this.data), resHeaders ?? {});
     }
   }
 
   private useCached(): void {
-    const { responseHeaders, url } = this.ctx;
-    const cached = this.responseCache?.get(url.href);
+    const cached = this.responseCache?.get(this.ctx.url.href);
+    if (!cached) return;
+    const responseHeaders = (this.ctx.responseHeaders ??= {});
     let isLowerKeys = false;
     for (const key of Object.keys(responseHeaders)) {
       if (key.toLowerCase() === key) isLowerKeys = true;

@@ -17,7 +17,8 @@ export default class CorePlugin implements ICorePlugin {
   public readonly id: string;
   public readonly sessionSummary: ISessionSummary;
 
-  protected readonly browserEngine: IBrowserEngine;
+  // optional in IEmulationProfile
+  protected readonly browserEngine?: IBrowserEngine;
   protected readonly plugins: ICorePlugins;
   protected readonly logger: IBoundLog;
 
