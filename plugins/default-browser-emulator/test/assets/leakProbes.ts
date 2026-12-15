@@ -42,6 +42,17 @@ export interface ILeakProbeState {
   mediaDeviceLabels: string[];
   // innerWidth minus the root's clientWidth on a page taller than the window (0 when scrollbars take no space)
   scrollbarWidth: number;
+  // the first mouse event: screenX/Y less clientX/Y, and the window values a page compares them with (#107)
+  mouseOffsets: {
+    eventX: number;
+    eventY: number;
+    screenX: number;
+    screenY: number;
+    outerWidth: number;
+    innerWidth: number;
+    outerHeight: number;
+    innerHeight: number;
+  } | null;
 }
 
 // shared by the top page, the child frame and the popup. `role` is 'top', 'child' or 'popup'.
@@ -73,6 +84,7 @@ function probeScript(role: string): string {
     mixedContentScriptRan: false,
     mediaDeviceLabels: [],
     scrollbarWidth: null,
+    mouseOffsets: null,
   };
 
   // 1. Chrome formats a logged error (and so runs Error.prepareStackTrace) only to send it to a CDP client.
@@ -141,6 +153,24 @@ function probeScript(role: string): string {
   setInterval(save, 100);
 
   if (role !== 'top') return;
+
+  // 9. a mouse event's screen position less its page position is where the page is on the screen
+  document.addEventListener(
+    'mousemove',
+    event => {
+      state.mouseOffsets = {
+        eventX: event.screenX - event.clientX,
+        eventY: event.screenY - event.clientY,
+        screenX,
+        screenY,
+        outerWidth,
+        innerWidth,
+        outerHeight,
+        innerHeight,
+      };
+    },
+    { once: true },
+  );
 
   window.addEventListener('message', event => {
     if (event.origin !== location.origin || !event.data || !event.data.leakProbe) return;

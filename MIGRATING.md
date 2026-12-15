@@ -767,6 +767,11 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
   emulated limit) when they are precise. Hero reads and patches memory only when the host's heap
   limit rounds differently from the device's (a 4 GB device, or a host with little memory), so
   elsewhere a page's first `performance.memory` read is precise, as in Chrome. _Unreleased, #72._
+- Mouse events report the emulated window's place on the screen: `screenX`/`screenY` of a mouse
+  event equal `window.screenX`/`screenY` plus the window frame plus `clientX`/`clientY`, as on a
+  real desktop. Chrome takes them from its real window, so on a Linux host Hero moves that window.
+  They used to be `clientX + 10` and `clientY + 97` in every session (still so on other hosts).
+  _Unreleased, #107._
 - Fewer replaced functions a page can find (94 in a page and 22 in a worker before, 36 and 19 now,
   macOS profile): Web Bluetooth and Web Share are Chrome's own (see above); the permissions policy
   lists and `viewport.segments` are no longer replaced; `Object.keys` and friends are replaced only
