@@ -80,6 +80,10 @@ and pull request. `MIGRATING.md` tags each item with the release it first shippe
 
 Only the repository's own workflow token is used: no step runs on a developer's machine.
 
+`@stag-org/repo-tools` (`tools/repo-tools`, the build tools DoubleAgent installs) has its own version.
+"Publish Packages" also publishes it when that version is new; to publish a change between releases,
+bump its version and run the "Publish repo-tools" workflow.
+
 **By hand** (the way alpha.35 to alpha.37 were made): tag the merge commit and push the tag
 (`git push --no-verify origin v2.0.0-alpha.N`); the "New Version" workflow builds the binaries and
 creates the release; then run "Publish Packages" with the tag and paste the `CHANGELOG.md` section

@@ -3,6 +3,7 @@ name: 'Publish Packages'
 # Publishes the 17 public @stag-org packages to GitHub Packages from a release tag. Run it after the
 # tag's "New Version" run has created the release with the connect binaries (install.js downloads them).
 # Versions that are already published are skipped, so a failed run can be run again.
+# It also publishes @stag-org/repo-tools (tools/repo-tools, its own version) through "Publish repo-tools".
 
 on:
   workflow_dispatch:
@@ -85,3 +86,13 @@ jobs:
             echo "Publishing $name@$version"
             (cd "$dir" && npm publish --tag latest)
           done
+
+  repo-tools:
+    name: Publish @stag-org/repo-tools
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/publish-repo-tools.yml
+    with:
+      ref: refs/tags/${{ inputs.ref }}
+    secrets: inherit

@@ -793,6 +793,10 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
   against real services (public resolvers, Google's servers, IP lookup services) are written with
   `networkTest` from `@ulixee/unblocked-agent-testing` and run only when `HERO_NETWORK_TESTS=1`: the
   weekly Test Matrix run sets it, or check "Also run the tests that need the public internet".
+- **Repository tools**: `@ulixee/repo-tools` (no release since October 2024) is now
+  `@stag-org/repo-tools` in `tools/repo-tools`, published to GitHub Packages for DoubleAgent. Its bins
+  are `stag-repo-after-build`, `stag-repo-adjust-paths`, `stag-repo-version-bump` and
+  `stag-repo-version-check` (were `ulx-repo-*`).
 
 ---
 
