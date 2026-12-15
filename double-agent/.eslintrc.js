@@ -1,5 +1,5 @@
 // eslint-disable-next-line import/no-extraneous-dependencies
-const { monorepo } = require('@ulixee/repo-tools/eslint');
+const { monorepo } = require('@stag-org/repo-tools/eslint');
 
 module.exports = monorepo(__dirname);
 module.exports.overrides.push(

@@ -4,7 +4,7 @@
   "private": true,
   "description": "Double agent is a detection system for when an http request or browser interaction is not the user agent it says it is",
   "scripts": {
-    "tsc": "tsc -b -i && ulx-repo-after-build && ulx-repo-adjust-paths && node alsoCopy.js",
+    "tsc": "tsc -b -i && stag-repo-after-build && stag-repo-adjust-paths && node alsoCopy.js",
     "build": "yarn tsc && cd build && yarn && yarn workspace @double-agent/config sync",
     "watch": "yarn tsc && tsc -b -w",
     "clean": "tsc -b --clean",
@@ -13,7 +13,7 @@
     "prod": "cd build && yarn workspace @double-agent/collect-controller prod"
   },
   "devDependencies": {
-    "@ulixee/repo-tools": "^1.0.33",
+    "@stag-org/repo-tools": "^1.1.0",
     "typescript": "^5.6.2"
   },
   "workspaces": [

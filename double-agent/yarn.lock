@@ -368,31 +368,6 @@
     "@typescript-eslint/types" "8.10.0"
     eslint-visitor-keys "^3.4.3"
 
-"@ulixee/repo-tools@^1.0.33":
-  version "1.0.33"
-  resolved "https://registry.yarnpkg.com/@ulixee/repo-tools/-/repo-tools-1.0.33.tgz#b7cb2b9a3d1484092b5ca67f8801e0dd8f8cb2c1"
-  integrity sha512-rJA7ctOuk2g7/ximXuBXEYwc4tAzVBkoQU3XSSkkQDxzojFLszPtd4HzSYicleifMR6UAHNASnBi9g7bb9V4Pw==
-  dependencies:
-    "@typescript-eslint/eslint-plugin" "^6.21.0"
-    "@typescript-eslint/parser" "^6.21.0"
-    copyfiles "^2.4.1"
-    eslint "^8.56.0"
-    eslint-config-airbnb-base "^15.0.0"
-    eslint-config-airbnb-typescript "^18.0.0"
-    eslint-config-prettier "^9.1.0"
-    eslint-import-resolver-typescript "^3.6.3"
-    eslint-plugin-eslint-comments "^3.2.0"
-    eslint-plugin-import "^2.30.0"
-    eslint-plugin-jest "^28.8.3"
-    eslint-plugin-jsx-a11y "^6.10.0"
-    eslint-plugin-monorepo-cop "^1.0.2"
-    eslint-plugin-prettier "^5.2.1"
-    eslint-plugin-promise "^7.1.0"
-    json5 "^2.2.3"
-    prettier "^3.2.4"
-    pretty-quick "^4.0.0"
-    typescript "^5.6.2"
-
 "@ungap/structured-clone@^1.2.0":
   version "1.2.0"
   resolved "https://registry.yarnpkg.com/@ungap/structured-clone/-/structured-clone-1.2.0.tgz#756641adb587851b5ccb3e095daf27ae581c8406"
