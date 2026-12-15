@@ -55,7 +55,7 @@ export default class Pool extends TypedEventEmitter<{
   public maxConcurrentAgentsPerBrowser = 10;
   public readonly browsersById = new Map<string, Browser>();
   public readonly agentsById = new Map<string, Agent>();
-  public sharedMitmProxy: MitmProxy;
+  public sharedMitmProxy?: MitmProxy;
   public plugins: IUnblockedPluginClass[] = [];
   public pluginConfigs: PluginConfigs = {};
 
@@ -69,12 +69,12 @@ export default class Pool extends TypedEventEmitter<{
   private readonly agentsByBrowserId: { [browserId: string]: number } = {};
   private readonly browserIdByAgentId: { [agentId: string]: string } = {};
 
-  private isClosing: Resolvable<void>;
-  private mitmStartPromise: Promise<MitmProxy>;
+  private isClosing?: Resolvable<void>;
+  private mitmStartPromise?: Promise<MitmProxy>;
 
   private browserCreationQueue = new Queue(`BROWSER_CREATION_Q`, 1);
   private events = new EventSubscriber();
-  private certificateGenerator: ICertificateGenerator;
+  private certificateGenerator?: ICertificateGenerator;
 
   constructor(readonly options: ICreatePoolOptions = {}) {
     super();
@@ -86,7 +86,7 @@ export default class Pool extends TypedEventEmitter<{
 
   public async start(): Promise<void> {
     if (this.isClosing) await this.isClosing;
-    this.isClosing = null;
+    this.isClosing = undefined;
     this.logger.info('Pool.start');
     await this.startSharedMitm();
   }
@@ -222,17 +222,17 @@ export default class Pool extends TypedEventEmitter<{
 
       if (this.mitmStartPromise) {
         this.mitmStartPromise.then(x => x.close()).catch(err => err);
-        this.mitmStartPromise = null;
+        this.mitmStartPromise = undefined;
       }
 
       if (this.sharedMitmProxy) {
         this.sharedMitmProxy.close();
-        this.sharedMitmProxy = null;
+        this.sharedMitmProxy = undefined;
       }
 
       if (this.certificateGenerator) {
         this.certificateGenerator.close();
-        this.certificateGenerator = null;
+        this.certificateGenerator = undefined;
       }
 
       try {
@@ -288,7 +288,9 @@ export default class Pool extends TypedEventEmitter<{
     }
 
     while (this.#waitingForAvailability.length && this.hasAvailability) {
-      const { agent, promise } = this.#waitingForAvailability.shift();
+      const next = this.#waitingForAvailability.shift();
+      if (!next) break;
+      const { agent, promise } = next;
 
       this.registerActiveAgent(agent);
       promise.resolve();

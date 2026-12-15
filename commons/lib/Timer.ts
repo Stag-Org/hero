@@ -78,7 +78,7 @@ export default class Timer {
       const next = registry.shift();
       if (next) {
         const { timeout, reject } = next;
-        clearTimeout(timeout);
+        if (timeout) clearTimeout(timeout);
         reject(error, true);
       }
     }
@@ -86,6 +86,6 @@ export default class Timer {
 }
 
 interface IRegistry {
-  timeout: NodeJS.Timeout;
+  timeout?: NodeJS.Timeout | null;
   reject: (err: Error, noUnhandledRejections?: boolean) => any;
 }

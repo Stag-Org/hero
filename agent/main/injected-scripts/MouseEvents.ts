@@ -5,7 +5,7 @@ import IWindowOffset from '@stag-org/unblocked-specification/agent/browser/IWind
 class MouseEvents {
   private static pendingEvent?: Promise<IMouseResult>;
   private static pendingEventResolve?: (result: IMouseResult) => void;
-  private static targetNodeId: number;
+  private static targetNodeId?: number;
   private static containerOffset: { x: number; y: number } = { x: 0, y: 0 };
 
   public static init() {
@@ -86,6 +86,8 @@ class MouseEvents {
   }
 
   private static onMousedown(event: MouseEvent) {
+    // the listener is only added while a target is set
+    if (this.targetNodeId === undefined) return false;
     const desiredClickTarget = NodeTracker.getWatchedNodeWithId(this.targetNodeId) as Element;
     const targetNodeId = event.target ? NodeTracker.watchNode(event.target as Node) : undefined;
     const relatedTargetNodeId = event.relatedTarget
@@ -123,7 +125,7 @@ class MouseEvents {
       result.expectedNodeVisibility = this.getNodeVisibility(desiredClickTarget);
     }
 
-    this.pendingEventResolve(result);
+    this.pendingEventResolve?.(result);
     return result.didClickLocation;
   }
 
@@ -136,9 +138,9 @@ class MouseEvents {
   private static clearEvent(nodeId: number) {
     if (this.targetNodeId === nodeId) {
       window.removeEventListener('mousedown', this.onMousedown);
-      this.pendingEvent = null;
-      this.pendingEventResolve = null;
-      this.targetNodeId = null;
+      this.pendingEvent = undefined;
+      this.pendingEventResolve = undefined;
+      this.targetNodeId = undefined;
     }
   }
 }

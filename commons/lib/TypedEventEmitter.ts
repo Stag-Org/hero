@@ -55,7 +55,7 @@ export default class TypedEventEmitter<T> extends EventEmitter implements ITyped
 
   public waitOn<K extends keyof T & (string | symbol)>(
     eventType: K,
-    listenerFn?: (this: this, event?: T[K]) => boolean,
+    listenerFn?: (this: this, event: T[K]) => boolean,
     timeoutMillis = 30e3,
   ): Promise<T[K]> {
     const promise = createPromise<T[K]>(
@@ -75,7 +75,7 @@ export default class TypedEventEmitter<T> extends EventEmitter implements ITyped
     const messageId = this.#logger?.stats?.(`waitOn:${String(eventType)}`, {
       timeoutMillis,
     });
-    const callbackFn = (result?: T[K]): void => {
+    const callbackFn = (result: T[K]): void => {
       // give the listeners a second to register
       if (!listenerFn || listenerFn.call(this, result)) {
         this.#logger?.stats?.(`waitOn.resolve:${String(eventType)}`, {
@@ -109,7 +109,7 @@ export default class TypedEventEmitter<T> extends EventEmitter implements ITyped
 
   public override on<K extends keyof T & (string | symbol)>(
     eventType: K,
-    listenerFn: (this: this, event?: T[K]) => any,
+    listenerFn: (this: this, event: T[K]) => any,
     includeUnhandledEvents = false,
   ): this {
     super.on(eventType, listenerFn);
@@ -123,7 +123,7 @@ export default class TypedEventEmitter<T> extends EventEmitter implements ITyped
 
   public override off<K extends keyof T & (string | symbol)>(
     eventType: K,
-    listenerFn: (this: this, event?: T[K]) => any,
+    listenerFn: (this: this, event: T[K]) => any,
   ): this {
     // if we're removing an error logger, we should add back the default logger
     if (
@@ -138,7 +138,7 @@ export default class TypedEventEmitter<T> extends EventEmitter implements ITyped
 
   public override once<K extends keyof T & (string | symbol)>(
     eventType: K,
-    listenerFn: (this: this, event?: T[K]) => any,
+    listenerFn: (this: this, event: T[K]) => any,
     includeUnhandledEvents = false,
   ): this {
     super.once(eventType, listenerFn);
@@ -168,7 +168,7 @@ export default class TypedEventEmitter<T> extends EventEmitter implements ITyped
 
   public override addListener<K extends keyof T & (string | symbol)>(
     eventType: K,
-    listenerFn: (this: this, event?: T[K]) => any,
+    listenerFn: (this: this, event: T[K]) => any,
     includeUnhandledEvents = false,
   ): this {
     return this.on(eventType, listenerFn, includeUnhandledEvents);
@@ -176,14 +176,14 @@ export default class TypedEventEmitter<T> extends EventEmitter implements ITyped
 
   public override removeListener<K extends keyof T & (string | symbol)>(
     eventType: K,
-    listenerFn: (this: this, event?: T[K]) => any,
+    listenerFn: (this: this, event: T[K]) => any,
   ): this {
     return super.removeListener(eventType, listenerFn);
   }
 
   public override prependListener<K extends keyof T & (string | symbol)>(
     eventType: K,
-    listenerFn: (this: this, event?: T[K]) => void,
+    listenerFn: (this: this, event: T[K]) => void,
     includeUnhandledEvents = false,
   ): this {
     super.prependListener(eventType, listenerFn);
@@ -192,7 +192,7 @@ export default class TypedEventEmitter<T> extends EventEmitter implements ITyped
 
   public override prependOnceListener<K extends keyof T & (string | symbol)>(
     eventType: K,
-    listenerFn: (this: this, event?: T[K]) => void,
+    listenerFn: (this: this, event: T[K]) => void,
     includeUnhandledEvents = false,
   ): this {
     super.prependOnceListener(eventType, listenerFn);

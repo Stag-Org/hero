@@ -29,7 +29,8 @@ export interface IPage extends ITypedEventEmitter<IPageEvents> {
   interact(...interactionGroups: IInteractionGroups): Promise<void>;
   click(jsPathOrSelector: IJsPath | string): Promise<void>;
   type(text: string): Promise<void>;
-  navigate(url: string, options?: { referrer?: string }): Promise<{ loaderId: string }>;
+  // no loaderId for a navigation inside the current document
+  navigate(url: string, options?: { referrer?: string }): Promise<{ loaderId?: string }>;
   close(options?: { timeoutMs?: number }): Promise<void>;
   bringToFront(): Promise<void>;
   screenshot(options: IScreenshotOptions): Promise<Buffer>;

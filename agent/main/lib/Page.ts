@@ -81,24 +81,25 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
   public networkManager: NetworkManager;
   public framesManager: FramesManager;
   public domStorageTracker: DomStorageTracker;
-  public groupName: string;
+  public groupName?: string;
   public runPageScripts = true;
 
   public popupInitializeFn?: (
     page: Page,
-    openParams: { url: string; windowName: string },
+    // the opener's window.open() parameters, when Chrome reported them
+    openParams: { url: string; windowName: string } | undefined,
   ) => Promise<any>;
 
   public devtoolsSession: DevtoolsSession;
   public targetId: string;
   public isClosed = false;
   public readonly isReady: Promise<void>;
-  public windowOpenParams: Protocol.Page.WindowOpenEvent;
+  public windowOpenParams?: Protocol.Page.WindowOpenEvent;
   public installJsPathIntoIsolatedContext = true;
 
   // tabId is an assigned incremental id
   public readonly tabId: number;
-  public activeDialog: IDialog;
+  public activeDialog?: IDialog;
 
   public get id(): string {
     return this.targetId;
@@ -271,7 +272,10 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
     return this.mainFrame.evaluate<T>(expression, options);
   }
 
-  async navigate(url: string, options: { referrer?: string } = {}): Promise<{ loaderId: string }> {
+  async navigate(
+    url: string,
+    options: { referrer?: string } = {},
+  ): Promise<{ loaderId?: string }> {
     const startTime = Date.now();
     const navigationResponse = await this.devtoolsSession.send('Page.navigate', {
       url,
@@ -294,7 +298,7 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
   async goto(
     url: string,
     options?: { timeoutMs?: number; referrer?: string },
-  ): Promise<IResourceMeta> {
+  ): Promise<IResourceMeta | undefined> {
     let formattedUrl: string;
     let navigateOptions = {};
 
@@ -309,7 +313,7 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
       'goto',
       formattedUrl,
       this.lastActivityId,
-      null,
+      undefined,
     );
 
     if (options?.timeoutMs) {
@@ -328,18 +332,18 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
       .waitForPromise(this.navigate(formattedUrl, navigateOptions), timeoutMessage)
       .catch(error => {
         // the proxy can give a more specific reason than Chrome (eg, a certificate that failed verification)
-        throw navigation.navigationError ?? error;
+        throw navigation?.navigationError ?? error;
       });
-    this.mainFrame.navigations.assignLoaderId(navigation, loader.loaderId);
+    if (navigation) this.mainFrame.navigations.assignLoaderId(navigation, loader.loaderId);
 
     const resourceId = await timer.waitForPromise(
       this.mainFrame.navigationsObserver.waitForNavigationResourceId(),
       timeoutMessage,
     );
-    return this.browserContext.resources.get(resourceId);
+    return resourceId === undefined ? undefined : this.browserContext.resources.get(resourceId);
   }
 
-  waitForLoad(status: ILoadStatus, options?: IWaitForOptions): Promise<INavigation> {
+  waitForLoad(status: ILoadStatus, options?: IWaitForOptions): Promise<INavigation | undefined> {
     return this.mainFrame.waitForLoad({ ...(options ?? {}), loadStatus: status });
   }
 
@@ -347,7 +351,10 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
     return this.mainFrame.jsPath.exec(jsPath);
   }
 
-  async goBack(options?: { timeoutMs?: number; waitForLoadStatus?: LoadStatus }): Promise<string> {
+  async goBack(options?: {
+    timeoutMs?: number;
+    waitForLoadStatus?: LoadStatus;
+  }): Promise<string | undefined> {
     this.mainFrame.navigations.initiatedUserAction = {
       reason: 'goBack',
       startCommandId: this.lastActivityId,
@@ -366,7 +373,7 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
   async goForward(options?: {
     timeoutMs?: number;
     waitForLoadStatus?: LoadStatus;
-  }): Promise<string> {
+  }): Promise<string | undefined> {
     this.mainFrame.navigations.initiatedUserAction = {
       reason: 'goForward',
       startCommandId: this.lastActivityId,
@@ -382,7 +389,7 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
     return this.mainFrame.url;
   }
 
-  async reload(options?: { timeoutMs?: number }): Promise<IResourceMeta> {
+  async reload(options?: { timeoutMs?: number }): Promise<IResourceMeta | undefined> {
     this.mainFrame.navigations.initiatedUserAction = {
       reason: 'reload',
       startCommandId: this.lastActivityId,
@@ -392,11 +399,11 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
     const timer = new Timer(options?.timeoutMs ?? 30e3, this.waitTimeouts);
     const timeoutMessage = `Timeout waiting for "tab.reload()"`;
 
-    const loaderId = this.mainFrame.activeLoader.id;
+    const loaderId = this.mainFrame.activeLoader?.id;
     await timer.waitForPromise(this.devtoolsSession.send('Page.reload'), timeoutMessage);
-    if (this.mainFrame.activeLoader.id === loaderId) {
+    if (this.mainFrame.activeLoader?.id === loaderId) {
       await timer.waitForPromise(
-        this.mainFrame.waitOn('frame-navigated', null, options?.timeoutMs),
+        this.mainFrame.waitOn('frame-navigated', undefined, options?.timeoutMs),
         timeoutMessage,
       );
     }
@@ -404,7 +411,7 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
       this.mainFrame.navigationsObserver.waitForNavigationResourceId(),
       timeoutMessage,
     );
-    return this.browserContext.resources.get(resource);
+    return resource === undefined ? undefined : this.browserContext.resources.get(resource);
   }
 
   async bringToFront(): Promise<void> {
@@ -484,7 +491,7 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
       `Expected options.quality to be between 0 and 100 (inclusive), got ${quality}`,
     );
 
-    let clip: Viewport = clipRect;
+    let clip: Viewport | undefined = clipRect;
     if (clip) {
       clip.x = Math.round(clip.x);
       clip.y = Math.round(clip.y);
@@ -499,7 +506,8 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
 
       const { scale } = layoutMetrics.visualViewport;
       const contentSize = layoutMetrics.cssContentSize ?? layoutMetrics.contentSize;
-      clip = { x: 0, y: 0, ...contentSize, scale };
+      // (contentSize carries x and y, which are 0 for the content)
+      clip = { ...contentSize, scale };
     }
 
     const result = await this.devtoolsSession.send('Page.captureScreenshot', {
@@ -522,7 +530,7 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
     devtoolsSession: DevtoolsSession,
     targetInfo: TargetInfo,
     waitingForDebugger?: boolean,
-  ): Promise<Error | void> {
+  ): Promise<Error | null> {
     const targetId = targetInfo.targetId;
 
     this.browserContext.beforeWorkerAttached(devtoolsSession, targetId, this.targetId);
@@ -580,13 +588,14 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
         try {
           await this.devtoolsSession.send('Page.close');
         } catch (err) {
-          if (err.message.includes('Not attached to an active page')) {
+          const message = String((err as Error | undefined)?.message ?? '');
+          if (message.includes('Not attached to an active page')) {
             // Chrome answers this while the page swaps its main frame (for example to an error
             // page), and the page stays open. Close the target instead; it reports back as
             // Target.targetDestroyed, which closes this Page.
             await this.closeTargetFromBrowser();
           } else if (
-            err.message.includes('Target closed') ||
+            message.includes('Target closed') ||
             err instanceof CanceledPromiseError
           ) {
             this.didClose();
@@ -683,14 +692,15 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
   private cleanup(): void {
     this.waitTimeouts.length = 0;
     this.workersById.clear();
-    this.framesManager = null;
-    this.networkManager = null;
-    this.domStorageTracker = null;
-    this.popupInitializeFn = null;
-    this.browserContext = null;
+    // release what the closed page holds; nothing reads these after close
+    this.framesManager = null as unknown as FramesManager;
+    this.networkManager = null as unknown as NetworkManager;
+    this.domStorageTracker = null as unknown as DomStorageTracker;
+    this.popupInitializeFn = undefined;
+    this.browserContext = null as unknown as BrowserContext;
   }
 
-  private async navigateToHistory(delta: number): Promise<string> {
+  private async navigateToHistory(delta: number): Promise<string | null> {
     const history = await this.devtoolsSession.send('Page.getNavigationHistory');
     const entry = history.entries[history.currentIndex + delta];
     if (!entry) return null;
@@ -749,7 +759,7 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
       }
       if (this.mainFrame.isDefaultUrl) {
         // if we're on the default page, wait for a loader to be created before telling the page it's ready
-        await this.mainFrame.waitOn('frame-loader-created', null, 2e3).catch(() => null);
+        await this.mainFrame.waitOn('frame-loader-created', undefined, 2e3).catch(() => null);
         if (this.isClosed) return;
       }
       await this.opener.popupInitializeFn(this, this.opener.windowOpenParams);
@@ -760,10 +770,13 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
     }
   }
 
-  private onAttachedToTarget(event: Protocol.Target.AttachedToTargetEvent): Promise<any> {
+  private onAttachedToTarget(
+    event: Protocol.Target.AttachedToTargetEvent,
+  ): Promise<any> | undefined {
     const { sessionId, targetInfo, waitingForDebugger } = event;
 
-    const devtoolsSession = this.devtoolsSession.connection.getSession(sessionId);
+    const devtoolsSession = this.devtoolsSession.connection?.getSession(sessionId);
+    if (!devtoolsSession) return undefined;
     if (targetInfo.type === 'iframe') {
       this.browserContext.onIframeAttached(devtoolsSession, targetInfo, this.targetId);
       return this.framesManager.onFrameTargetAttached(devtoolsSession, targetInfo);
@@ -791,6 +804,7 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
         )
         .catch(() => null);
     }
+    return undefined;
   }
 
   private onTargetCrashed(): void {
@@ -807,7 +821,7 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
   }
 
   private onJavascriptDialogClosed(event: JavascriptDialogClosedEvent): void {
-    this.activeDialog = null;
+    this.activeDialog = undefined;
     this.emit('dialog-closed', { wasConfirmed: event.result, userInput: event.userInput });
   }
 
@@ -821,17 +835,19 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
 
   private onFileChooserOpened(event: FileChooserOpenedEvent): void {
     const frame = this.framesManager.framesById.get(event.frameId);
+    if (!frame || event.backendNodeId === undefined) return;
     frame
       .trackBackendNodeAsNodePointer(event.backendNodeId)
-      .then(nodePointerId =>
-        this.emit('filechooser', {
+      .then(nodePointerId => {
+        if (nodePointerId === undefined) return null;
+        return this.emit('filechooser', {
           prompt: {
             jsPath: [nodePointerId],
             frameId: frame.frameId,
             selectMultiple: event.mode === 'selectMultiple',
           },
-        }),
-      )
+        });
+      })
       .catch(() => null);
   }
 
@@ -842,7 +858,8 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
 
     this.emit('screenshot', {
       imageBase64: event.data,
-      timestamp: event.metadata.timestamp * 1000,
+      timestamp:
+        event.metadata.timestamp !== undefined ? event.metadata.timestamp * 1000 : Date.now(),
     });
   }
 

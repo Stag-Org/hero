@@ -21,8 +21,9 @@ import type IWaitForOptions from '../interfaces/IWaitForOptions';
 
 interface IStatusTrigger {
   status: LocationStatus;
-  resolvable: IResolvablePromise<INavigation>;
-  startCommandId: number;
+  // resolves undefined if the frame has no navigation yet
+  resolvable: IResolvablePromise<INavigation | undefined>;
+  startCommandId?: number;
   waitingForLoadTimeout?: NodeJS.Timeout;
 }
 
@@ -30,7 +31,7 @@ export default class FrameNavigationsObserver {
   // this is the default "starting" point for a wait-for location change if a previous command id is not specified
   private readonly navigations: FrameNavigations;
 
-  private resourceIdResolvable: IResolvablePromise<number>;
+  private resourceIdResolvable?: IResolvablePromise<number>;
   private logger: IBoundLog;
   private readonly statusTriggers: IStatusTrigger[] = [];
 
@@ -43,7 +44,7 @@ export default class FrameNavigationsObserver {
   public waitForLocation(
     status: ILocationTrigger,
     options: IWaitForOptions = {},
-  ): Promise<INavigation> {
+  ): Promise<INavigation | undefined> {
     assert(LocationTrigger[status], `Invalid location status: ${status}`);
     const commandMarker = this.navigations.frame.page.browserContext.commandMarker;
     commandMarker.incrementMark?.('waitForLocation');
@@ -66,7 +67,7 @@ export default class FrameNavigationsObserver {
   public async waitForLoad(
     status: ILoadStatus,
     options: IWaitForOptions & { doNotIncrementMarker?: boolean } = {},
-  ): Promise<INavigation> {
+  ): Promise<INavigation | undefined> {
     assert(LoadStatus[status], `Invalid load status: ${status}`);
     if (!this.navigations.top && this.navigations.frame.isDefaultUrl) {
       await this.navigations.frame.waitForDefaultLoader();
@@ -100,7 +101,7 @@ export default class FrameNavigationsObserver {
     return promise;
   }
 
-  public async waitForNavigationResourceId(navigation?: INavigation): Promise<number> {
+  public async waitForNavigationResourceId(navigation?: INavigation): Promise<number | undefined> {
     const nav = navigation ?? this.navigations.top;
 
     this.logger.info(`Frame.waitForNavigationResourceId`, {
@@ -152,11 +153,12 @@ export default class FrameNavigationsObserver {
     }
   }
 
-  private getResolutionStatus(trigger: IStatusTrigger): NavigationStatus {
+  private getResolutionStatus(trigger: IStatusTrigger): NavigationStatus | null {
     const desiredPipeline = LoadStatusPipeline[trigger.status];
 
     // otherwise just look for state changes > the trigger
     const top = this.navigations.top;
+    if (!top) return null;
     for (const statusChange of top.statusChanges.keys()) {
       // don't resolve states for redirected
       if (statusChange === LoadStatus.HttpRedirected) continue;
@@ -186,8 +188,8 @@ export default class FrameNavigationsObserver {
 
     trigger.waitingForLoadTimeout = setTimeout(() => {
       const top = this.navigations.top;
-      const loadDate = top.statusChanges.get(LoadStatus.AllContentLoaded);
-      const contentPaintDate = top.statusChanges.get(ContentPaint);
+      const loadDate = top?.statusChanges.get(LoadStatus.AllContentLoaded);
+      const contentPaintDate = top?.statusChanges.get(ContentPaint);
       this.resolvePendingTrigger(
         trigger,
         `TimeElapsed. Loaded="${loadDate}", ContentPaint="${contentPaintDate}"`,
@@ -199,13 +201,13 @@ export default class FrameNavigationsObserver {
   private resolvePendingTrigger(
     trigger: IStatusTrigger,
     resolvedWithStatus: string,
-    navigation: INavigation,
+    navigation: INavigation | undefined,
   ): void {
     if (!trigger.resolvable.isResolved) {
       this.logger.info(`Resolving pending "${trigger.status}" with trigger`, {
         resolvedWithStatus,
         waitingForStatus: trigger.status,
-        url: navigation.finalUrl ?? navigation.requestedUrl,
+        url: navigation?.finalUrl ?? navigation?.requestedUrl,
       });
     }
 
@@ -217,11 +219,12 @@ export default class FrameNavigationsObserver {
 
   private hasLocationTrigger(
     trigger: ILocationTrigger,
-    sinceCommandId: number,
+    sinceCommandId: number | undefined,
   ): INavigation | null {
-    let previousLoadedNavigation: INavigation;
+    let previousLoadedNavigation: INavigation | undefined;
     for (const history of this.navigations.history) {
-      const isMatch = history.startCommandId >= sinceCommandId;
+      // (no command id: nothing matches, as `n >= undefined` is false)
+      const isMatch = sinceCommandId !== undefined && history.startCommandId >= sinceCommandId;
       const hasResponse =
         (history.statusChanges.has(LoadStatus.HttpResponded) ||
           history.statusChanges.has(LoadStatus.DomContentLoaded) ||
@@ -252,7 +255,7 @@ export default class FrameNavigationsObserver {
           // Don't accept adding a slash as a page change
           const isInPageUrlAdjust =
             history.navigationReason === 'inPage' &&
-            history.finalUrl.replace(previousLoadedNavigation.finalUrl, '').length <= 1;
+            (history.finalUrl ?? '').replace(previousLoadedNavigation.finalUrl ?? '', '').length <= 1;
 
           if (!isInPageUrlAdjust) isTriggered = true;
         }
@@ -276,9 +279,9 @@ export default class FrameNavigationsObserver {
 
   private createStatusTriggeredPromise(
     status: LocationStatus,
-    timeoutMs: number,
+    timeoutMs: number | undefined,
     startCommandId?: number,
-  ): Promise<INavigation> {
+  ): Promise<INavigation | undefined> {
     const existing = this.statusTriggers.find(
       x => x.status === status && x.startCommandId === startCommandId,
     );
@@ -286,7 +289,7 @@ export default class FrameNavigationsObserver {
       return existing.resolvable.promise;
     }
 
-    const resolvable = new Resolvable<INavigation>(
+    const resolvable = new Resolvable<INavigation | undefined>(
       timeoutMs ?? 60e3,
       `Timeout waiting for navigation "${status}"`,
     );
@@ -299,7 +302,7 @@ export default class FrameNavigationsObserver {
     return resolvable.promise;
   }
 
-  private static isNavigationReload(reason: NavigationReason): boolean {
+  private static isNavigationReload(reason: NavigationReason | undefined): boolean {
     return reason === 'httpHeaderRefresh' || reason === 'metaTagRefresh' || reason === 'reload';
   }
 }

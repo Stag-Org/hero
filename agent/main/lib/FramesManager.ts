@@ -41,14 +41,18 @@ export default class FramesManager extends TypedEventEmitter<IFrameManagerEvents
   public readonly page: Page;
   public readonly pendingNewDocumentScripts: { script: string; isolated: boolean }[] = [];
 
-  public mainFrameId: string;
+  // set from the frame tree that initialize() loads
+  public mainFrameId!: string;
 
   public get main(): Frame {
-    return this.framesById.get(this.mainFrameId);
+    // the main frame is recorded before isReady resolves; callers wait for it
+    return this.framesById.get(this.mainFrameId) as Frame;
   }
 
   public get activeFrames(): Frame[] {
-    return Array.from(this.attachedFrameIds).map(x => this.framesById.get(x));
+    return Array.from(this.attachedFrameIds)
+      .map(x => this.framesById.get(x))
+      .filter((x): x is Frame => !!x);
   }
 
   public devtoolsSession: DevtoolsSession;
@@ -75,7 +79,8 @@ export default class FramesManager extends TypedEventEmitter<IFrameManagerEvents
   private console: Console;
   private readonly isolatedCallbacks: IsolatedCallbacks;
 
-  private isReady: Promise<void>;
+  // set by initialize()
+  private isReady?: Promise<void>;
   // Set by close(). Frame events that were already waiting on isReady are dropped after it, because the
   // page clears its browser context right after closing this manager.
   private isClosed = false;
@@ -104,7 +109,7 @@ export default class FramesManager extends TypedEventEmitter<IFrameManagerEvents
 
     this.events.on(this.networkManager, 'internal-request', (event: IBrowserNetworkEvents['internal-request']) => {
       const url = event.request.request.url;
-      if (this.console.isConsoleRegisterUrl(url)) {
+      if (this.console.isConsoleRegisterUrl(url) && event.request.frameId) {
         this.console.registerFrameId(url, event.request.frameId);
       }
     });
@@ -186,10 +191,13 @@ export default class FramesManager extends TypedEventEmitter<IFrameManagerEvents
           void this.isolatedCallbacks.install(this.main);
           const readyState = readyStateResult.result?.value;
           const loaderId = this.main.activeLoaderId;
-          let loadName: string;
-          if (readyState === 'interactive') loadName = 'DOMContentLoaded';
-          else if (readyState === 'complete') loadName = 'load';
-          if (loadName) setImmediate(() => this.main.onLifecycleEvent(loadName, null, loaderId));
+          const loadName =
+            readyState === 'interactive'
+              ? 'DOMContentLoaded'
+              : readyState === 'complete'
+                ? 'load'
+                : undefined;
+          if (loadName) setImmediate(() => this.main.onLifecycleEvent(loadName, undefined, loaderId));
         }
       } catch (error) {
         if (error instanceof CanceledPromiseError) {
@@ -269,7 +277,7 @@ export default class FramesManager extends TypedEventEmitter<IFrameManagerEvents
     resource: IResourceMeta,
     error?: Error,
   ): boolean {
-    if (resource.type !== 'Document' || resource.isRedirect) return;
+    if (resource.type !== 'Document' || resource.isRedirect) return false;
 
     for (const frame of this.framesById.values()) {
       const matchingResource = frame.navigations.pendingResourceId(
@@ -291,14 +299,15 @@ export default class FramesManager extends TypedEventEmitter<IFrameManagerEvents
   }
 
   public frameWithPendingNavigation(
-    browserRequestId: string,
-    requestedUrl: string,
-    finalUrl: string,
+    browserRequestId: string | undefined,
+    requestedUrl: string | undefined,
+    finalUrl: string | undefined,
   ): Frame | null {
     for (const frame of this.framesById.values()) {
       const isMatch = frame.navigations.pendingResourceId(browserRequestId, requestedUrl, finalUrl);
       if (isMatch) return frame;
     }
+    return null;
   }
 
   public clearChildFrames(): void {
@@ -356,6 +365,7 @@ export default class FramesManager extends TypedEventEmitter<IFrameManagerEvents
     await this.isReady;
     const { frameId, loaderId } = frameDetails;
     const frame = this.framesById.get(frameId);
+    if (!frame) throw new Error(`Unknown frame ${frameId}`);
     if (isInitiatingNavigation) {
       frame.initiateNavigation(url, loaderId);
     }
@@ -401,7 +411,7 @@ export default class FramesManager extends TypedEventEmitter<IFrameManagerEvents
   ): Promise<void> {
     await this.isReady;
     const { frameId, url, reason, disposition } = navigatedEvent;
-    this.framesById.get(frameId).requestedNavigation(url, reason, disposition);
+    this.framesById.get(frameId)?.requestedNavigation(url, reason, disposition);
   }
 
   private async onFrameNavigatedWithinDocument(
@@ -409,7 +419,7 @@ export default class FramesManager extends TypedEventEmitter<IFrameManagerEvents
   ): Promise<void> {
     await this.isReady;
     const { frameId, url } = navigatedEvent;
-    this.framesById.get(frameId).onNavigatedWithinDocument(url);
+    this.framesById.get(frameId)?.onNavigatedWithinDocument(url);
   }
 
   private async onFrameDetached(
@@ -425,12 +435,15 @@ export default class FramesManager extends TypedEventEmitter<IFrameManagerEvents
       // Page.frameDetached arrives after Target.attachedToTarget.
       // We've already handled the new target and frame reattach - nothing to do here.
       (devtoolsSession === this.devtoolsSession ||
-        devtoolsSession === this.framesById.get(parentId)?.devtoolsSession)
+        (parentId !== undefined && devtoolsSession === this.framesById.get(parentId)?.devtoolsSession))
     ) {
       this.attachedFrameIds.delete(frameId);
     } else if (reason === 'swap') {
-      this.framesById.get(frameId).didSwapOutOfProcess = true;
-      this.framesById.get(frameId).activeLoader.setNavigationResult();
+      const frame = this.framesById.get(frameId);
+      if (frame) {
+        frame.didSwapOutOfProcess = true;
+        frame.activeLoader?.setNavigationResult();
+      }
     }
   }
 
@@ -474,9 +487,9 @@ export default class FramesManager extends TypedEventEmitter<IFrameManagerEvents
   private onDomPaintEvent(payload: string, frame: IFrame): void {
     const { event, timestamp, url } = JSON.parse(payload);
     const frameId = frame.frameId;
-    void this.isReady.then(() => {
+    void (this.isReady ?? Promise.resolve()).then(() => {
       const coreFrame = this.framesByFrameId.get(frameId);
-      coreFrame.navigations.onDomPaintEvent(event, url, timestamp);
+      coreFrame?.navigations.onDomPaintEvent(event, url, timestamp);
       return null;
     });
   }
@@ -504,14 +517,15 @@ export default class FramesManager extends TypedEventEmitter<IFrameManagerEvents
     isFrameTreeRecurse = false,
   ): Frame {
     const { id, parentId } = newFrame;
-    if (this.framesById.has(id)) {
-      const frame = this.framesById.get(id);
+    const existingFrame = this.framesById.get(id);
+    if (existingFrame) {
+      const frame = existingFrame;
       if (isFrameTreeRecurse || (frame.isOopif() && newFrame.url)) frame.onAttached(newFrame);
       this.domStorageTracker.track(frame.securityOrigin);
       return frame;
     }
 
-    const parentFrame = parentId ? this.framesById.get(parentId) : null;
+    const parentFrame = parentId ? (this.framesById.get(parentId) ?? null) : null;
     const frame = new Frame(
       this,
       newFrame,
@@ -551,12 +565,14 @@ export default class FramesManager extends TypedEventEmitter<IFrameManagerEvents
 
   private getFrameForEventOrQueueForReady(
     type: keyof IPageEvents,
-    event: IPageEvents[keyof IPageEvents] & { frameId: string },
-  ): Frame {
-    const frame = this.framesById.get(event.frameId);
-    if (event.frameId && !frame) {
-      this.onFrameCreatedResourceEventsByFrameId[event.frameId] ??= [];
-      const events = this.onFrameCreatedResourceEventsByFrameId[event.frameId];
+    event: IPageEvents[keyof IPageEvents] & { frameId?: string },
+  ): Frame | undefined {
+    const frameId = event.frameId;
+    if (!frameId) return undefined;
+    const frame = this.framesById.get(frameId);
+    if (!frame) {
+      this.onFrameCreatedResourceEventsByFrameId[frameId] ??= [];
+      const events = this.onFrameCreatedResourceEventsByFrameId[frameId];
       if (!events.some(x => x.event === event)) {
         events.push({ event, type });
       }
@@ -663,7 +679,7 @@ export default class FramesManager extends TypedEventEmitter<IFrameManagerEvents
   private onResourceFailed(event: IPageEvents['resource-failed']): void {
     const { resource } = event;
     const loadError = Resources.translateResourceError(resource);
-    const frame = this.framesById.get(resource.frameId);
+    const frame = resource.frameId ? this.framesById.get(resource.frameId) : undefined;
 
     const resourceMeta = this.resources.onBrowserRequestFailed(
       this.page.tabId,

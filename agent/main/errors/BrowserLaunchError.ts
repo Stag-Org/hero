@@ -1,7 +1,7 @@
 export default class BrowserLaunchError extends Error {
-  constructor(message: string, stack: string, public isSandboxError = false) {
+  constructor(message: string, stack?: string, public isSandboxError = false) {
     super(message);
-    stack ??= this.stack;
+    stack ??= this.stack ?? '';
     if (stack.startsWith('Error: ')) stack = stack.substring('Error: '.length);
     this.stack = stack;
     this.name = 'BrowserLaunchError';

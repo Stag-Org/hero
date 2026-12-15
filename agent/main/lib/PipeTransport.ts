@@ -28,12 +28,14 @@ export class PipeTransport implements IConnectionTransport {
   isClosed = false;
   connectedPromise = new Resolvable<void>();
 
-  public onMessageFn: (message: string) => void;
+  public onMessageFn?: (message: string) => void;
   public readonly onCloseFns: (() => void)[] = [];
 
   constructor(childProcess: ChildProcess) {
-    const { 3: pipeWrite, 4: pipeRead } = childProcess.stdio;
-    this.pipeWrite = pipeWrite as NodeJS.WritableStream;
+    // BrowserProcess spawns Chrome with pipes on fds 3 (Chrome reads) and 4 (Chrome writes)
+    const pipeWrite = childProcess.stdio[3] as NodeJS.WritableStream;
+    const pipeRead = childProcess.stdio[4] as NodeJS.ReadableStream;
+    this.pipeWrite = pipeWrite;
     this.pendingMessage = '';
     this.events.on(pipeRead, 'data', this.onData.bind(this));
     this.events.on(pipeRead, 'close', this.onReadClosed.bind(this));

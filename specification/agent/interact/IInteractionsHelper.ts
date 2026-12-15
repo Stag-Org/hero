@@ -17,7 +17,8 @@ export default interface IInteractionsHelper {
     didTrigger: () => Promise<IMouseResult>;
   }>;
 
-  reloadJsPath(jsPath: IJsPath): Promise<INodePointer>;
+  // undefined when the path no longer finds a node
+  reloadJsPath(jsPath: IJsPath): Promise<INodePointer | undefined>;
   lookupBoundingRect(
     mousePosition: IMousePosition,
     options?: {

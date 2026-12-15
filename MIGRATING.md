@@ -79,11 +79,11 @@ organization.
 | `@ulixee/net`                         | `@stag-org/net`                         |
 | `@ulixee/awaited-dom`                 | `@stag-org/awaited-dom`                 |
 
-`@ulixee/awaited-dom` (the AwaitedDOM types and classes that `hero.document` and query results
-use) is `@stag-org/awaited-dom` since Unreleased (#130): change imports such as
-`@ulixee/awaited-dom/base/interfaces/super` to `@stag-org/awaited-dom/base/interfaces/super`. Hero no
-longer installs any `@ulixee/*` package. `@ulixee/cloud` is a separate Ulixee project that this fork
-does not publish.
+`@ulixee/awaited-dom` (the AwaitedDOM types and classes that `hero.document` and query results use)
+is `@stag-org/awaited-dom` since Unreleased (#130): change imports such as
+`@ulixee/awaited-dom/base/interfaces/super` to `@stag-org/awaited-dom/base/interfaces/super`. Hero
+no longer installs any `@ulixee/*` package. `@ulixee/cloud` is a separate Ulixee project that this
+fork does not publish.
 
 Before:
 
@@ -537,10 +537,12 @@ folder.
   instead of emulator polyfills, so calls reach Chrome: a Linux server has no Bluetooth adapter or
   share service, so `requestDevice()` and `share()` fail as on a desktop without them. macOS
   sessions keep reporting `getAvailability()` as `true`.
-- **Stricter types in `@stag-org/commons`, `@stag-org/net` and the MITM proxy.** _Unreleased (#59)._
-  `commons`, `specification`, `net`, `js-path`, `agent/mitm-socket`, `agent/mitm`, the default
-  human emulator and the ad blocker now compile with `strict: true`, so some types say what the code already returned. This only
-  matters to code compiled with `strictNullChecks`:
+- **Stricter types in `@stag-org/commons`, `@stag-org/net`, the MITM proxy and the agent.**
+  _Unreleased (#59)._ `commons`, `specification`, `net`, `js-path`, `agent/mitm-socket`,
+  `agent/mitm`, `agent/main`, the default human emulator and the ad blocker now compile with
+  `strict: true`, so some types say what the code already returned. This only matters to code
+  compiled with `strictNullChecks`:
+
   - These can return `null`: `toUrl`, `getProxyForUrl`, `SourceLoader.getSource` and
     `getFileContents`, `UlixeeConfig.findConfigDirectory`, `UlixeeHostsConfig.getVersionHost` and
     `checkLocalVersionHost`, `TimedCache.value` and `Timer.timeout`.
@@ -551,31 +553,55 @@ folder.
     disconnect), `connectAction`, `disconnectAction`, `DisconnectedError.host`,
     `WsTransportToCore.host` and `IConnectionToClient.disconnectPromise` can be unset.
   - `IHttpSocketWrapper` (and `MitmSocket`): `socket`, `dnsResolvedIp`, `remoteAddress`,
-    `localAddress`, `serverName` and the `dnsLookupTime`, `connectTime`, `errorTime` and
-    `closeTime` timestamps are optional, since each is set only once that step happens.
+    `localAddress`, `serverName` and the `dnsLookupTime`, `connectTime`, `errorTime` and `closeTime`
+    timestamps are optional, since each is set only once that step happens.
   - `CertificateGenerator.getCertificate` (and `ICertificateGenerator`) returns `null` `cert` and
     `key` when the generator closes first.
   - Network hooks: `handleInterceptedRequest` can get an `undefined` resource type (a request
-    blocked before its type was known), and `IHttp2ConnectSettings.settings` and
-    `localWindowSize` are optional (a request Hero sends itself has no browser connection).
+    blocked before its type was known), and `IHttp2ConnectSettings.settings` and `localWindowSize`
+    are optional (a request Hero sends itself has no browser connection).
   - In `agent/mitm`: `IMitmRequestContext.clientToProxyRequest` and `cacheHandler` can be `null`;
     handlers take the new `IMitmRequestStart`; `Dns.lookupIp` and `RequestSession.lookupDns` can
     resolve `null` (every cached record expired); `MitmProxy.port` can be `undefined` before it
     listens. `CorePlugin.browserEngine` (plugin-utils) is optional, as in `IEmulationProfile`.
   - The `parseEnv*` helpers in `commons/lib/envUtils` accept `undefined`.
+  - `TypedEventEmitter` listeners get a required `event` argument (it was optional).
+  - Agent specification, as the agent fills it: `IFrame.url` is optional, `activeLoader` can be
+    `undefined`, and `waitForLoad`, `getFrameElementNodePointerId`, `getNodePointerId` and
+    `evaluateOnNode` can resolve `undefined`; `IFrameNavigations.top`, `get()` and
+    `findMostRecentHistory()` can be `undefined`; most `INavigation` fields that are set later
+    (`loaderId`, `resourceId`, `browserRequestId`, `finalUrl`, `navigationReason`, `doctype`) are
+    optional; `IPage.navigate` can resolve without a `loaderId` (a navigation inside the document);
+    `IBrowserContext.id` is `undefined` for the default context; `IExecJsPathResult`'s `nodePointer`
+    can be `null`; a resource's `protocol` is `null` until its response; the `navigation-response`
+    event's `frameId` and `timestamp` are optional; `IMouseResult`'s node ids are optional;
+    `reloadJsPath` can resolve `undefined`; `getResourceTypeForChromeValue` accepts and returns
+    `undefined`; `onHttpAgentInitialized` gets `null` when the MITM is off; IndexedDB `data` and
+    `keyPath` can be `null`.
+  - In `agent/main`: `Page.goto` and `reload` can resolve `undefined` (no matching resource),
+    `goBack` and `goForward` can resolve `undefined` (no URL yet), `Browser.connectToPage` can
+    resolve `undefined`, and a browser whose version is unknown reports `'Unknown'` and `-1`.
 
   Runtime changes: a log entry whose `error` field is `null` no longer throws; `WsTransportToCore`
   given an empty host fails with "No host given for the connection to Core" instead of a
-  `TypeError`; `getCertificate` returns null `cert` and `key` instead of throwing a `TypeError`
-  when the generator closes while making a certificate; a MITM socket whose connect process exits
-  before `connect()` no longer throws a `TypeError`; the default human emulator rejects a
-  `move` or `scroll` step without a `mousePosition` with a clear error instead of a `TypeError`.
-  In the MITM proxy: work still running for a request that already ended stops with "Request is
-  no longer active" instead of a `TypeError`, and cleanup sets the context's request objects to
-  `undefined` (was `null`); a failed system DNS lookup with no DNS-over-TLS error before it
-  throws its own error (it threw `undefined`); a request agent that has closed refuses new
-  connections with a `CanceledPromiseError`; and a WebSocket upgrade answered after its request
-  closed is logged and its sockets closed, instead of an unhandled rejection.
+  `TypeError`; `getCertificate` returns null `cert` and `key` instead of throwing a `TypeError` when
+  the generator closes while making a certificate; a MITM socket whose connect process exits before
+  `connect()` no longer throws a `TypeError`; the default human emulator rejects a `move` or
+  `scroll` step without a `mousePosition` with a clear error instead of a `TypeError`. In the MITM
+  proxy: work still running for a request that already ended stops with "Request is no longer
+  active" instead of a `TypeError`, and cleanup sets the context's request objects to `undefined`
+  (was `null`); a failed system DNS lookup with no DNS-over-TLS error before it throws its own error
+  (it threw `undefined`); a request agent that has closed refuses new connections with a
+  `CanceledPromiseError`; and a WebSocket upgrade answered after its request closed is logged and
+  its sockets closed, instead of an unhandled rejection. In the agent: a Chrome executable that
+  fails to spawn now fails the launch with the spawn error (its check never let it reject); a Chrome
+  lifecycle event without a loader id is ignored instead of throwing a `TypeError`; `Interactor`
+  rejects an unknown key code, `Agent` a missing shared MITM proxy, a shared worker that has no
+  page, and `waitForFrame` an unknown frame id with a clear error instead of a `TypeError`; storage
+  events without a security origin are skipped; a WebSocket frame that arrives before the clock
+  offset is known is stamped with the current time instead of `undefined`; `reloadJsPath` resolves
+  `undefined` instead of `null` for a missing node; and the rect of an `<option>` outside a
+  `<select>` (for example in a `<datalist>`) is its own instead of a `TypeError`.
 
 ---
 
@@ -798,8 +824,8 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
   `networkTest` from `@ulixee/unblocked-agent-testing` and run only when `HERO_NETWORK_TESTS=1`: the
   weekly Test Matrix run sets it, or check "Also run the tests that need the public internet".
 - **Repository tools**: `@ulixee/repo-tools` (no release since October 2024) is now
-  `@stag-org/repo-tools` in `tools/repo-tools`, published to GitHub Packages for DoubleAgent. Its bins
-  are `stag-repo-after-build`, `stag-repo-adjust-paths`, `stag-repo-version-bump` and
+  `@stag-org/repo-tools` in `tools/repo-tools`, published to GitHub Packages for DoubleAgent. Its
+  bins are `stag-repo-after-build`, `stag-repo-adjust-paths`, `stag-repo-version-bump` and
   `stag-repo-version-check` (were `ulx-repo-*`).
 
 ---

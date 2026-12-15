@@ -57,7 +57,7 @@ ${remedyMessage}`);
    * Returns the installed package name for a browser id such as "chrome-159-0", trying
    * @stag-org/ before @ulixee/. Returns the @stag-org/ name when neither is installed.
    */
-  static resolvePackageName(browserId: string): string {
+  static resolvePackageName(browserId: string | undefined): string {
     const id = browserId?.replace(/^@(stag-org|ulixee)\//, '');
     for (const scope of chromePackageScopes) {
       try {

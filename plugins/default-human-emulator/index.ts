@@ -466,9 +466,9 @@ export default class DefaultHumanEmulator implements IUnblockedPlugin {
         helper.logger.warn(`${interactionName} - checking for new element matching query.`, {
           interactionStep,
           nodePointer,
-          didFindUpdatedPath: nodePointer.id !== targetRect.nodeId,
+          didFindUpdatedPath: !!nodePointer && nodePointer.id !== targetRect.nodeId,
         });
-        if (nodePointer.id !== targetRect.nodeId) {
+        if (nodePointer && nodePointer.id !== targetRect.nodeId) {
           return [nodePointer.id];
         }
       }

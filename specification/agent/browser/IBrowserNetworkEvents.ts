@@ -4,8 +4,14 @@ import RequestWillBeSentEvent = Protocol.Network.RequestWillBeSentEvent;
 
 export declare type IBrowserResourceRequest = Omit<
   IHttpResourceLoadDetails,
-  'requestTrailers' | 'responseTrailers' | 'requestOriginalHeaders' | 'responseOriginalHeaders'
+  | 'requestTrailers'
+  | 'responseTrailers'
+  | 'requestOriginalHeaders'
+  | 'responseOriginalHeaders'
+  | 'browserRequestId'
 > & {
+  // Chrome's request id: every request the browser reports has one
+  browserRequestId: string;
   frameId?: string;
   redirectedFromUrl?: string;
 };
@@ -13,12 +19,13 @@ export declare type IBrowserResourceRequest = Omit<
 export interface IBrowserNetworkEvents {
   'navigation-response': {
     browserRequestId: string;
-    frameId: string;
+    // Chrome leaves these out for some responses
+    frameId?: string;
     status: number;
     location?: string;
     url?: string;
     loaderId: string;
-    timestamp: number;
+    timestamp?: number;
   };
   'websocket-frame': {
     browserRequestId: string;

@@ -46,7 +46,7 @@ export class JsPath implements IJsPathFunctions {
     this.logger = logger.createChild(module);
   }
 
-  public getLastClientRect(nodeId: number): IElementRect {
+  public getLastClientRect(nodeId: number): IElementRect | undefined {
     return this.clientRectByNodePointerId.get(nodeId);
   }
 
@@ -219,12 +219,12 @@ export class JsPath implements IJsPathFunctions {
       jsPath: IJsPath;
     }[] = [];
 
-    let sourcePath: IJsPathSource;
-    // eslint-disable-next-line no-cond-assign
-    while ((sourcePath = this.nodeIdToJsPathSource.get(nodeId))) {
-      paths.unshift({ nodeId, jsPath: sourcePath.jsPath });
-      nodeId = sourcePath.parentNodeId;
-      if (!nodeId) break;
+    let currentNodeId: number | undefined = nodeId;
+    while (currentNodeId) {
+      const sourcePath = this.nodeIdToJsPathSource.get(currentNodeId);
+      if (!sourcePath) break;
+      paths.unshift({ nodeId: currentNodeId, jsPath: sourcePath.jsPath });
+      currentNodeId = sourcePath.parentNodeId;
     }
     return paths;
   }
@@ -241,7 +241,7 @@ export class JsPath implements IJsPathFunctions {
       this.clientRectByNodePointerId.set(result.nodePointer.id, result.value);
     } else if (method === getComputedVisibilityFnName) {
       const clientRect = (result.value as INodeVisibility).boundingClientRect;
-      this.clientRectByNodePointerId.set(result.nodePointer.id, clientRect);
+      if (clientRect) this.clientRectByNodePointerId.set(result.nodePointer.id, clientRect);
     }
 
     const cleanJsPath = [...jsPath];
@@ -255,7 +255,7 @@ export class JsPath implements IJsPathFunctions {
         jsPath: cleanJsPath,
       });
     }
-    if (iterableIsNodePointers) {
+    if (iterableIsNodePointers && iterableItems) {
       for (let i = 0; i < iterableItems.length; i += 1) {
         const nodePointer = iterableItems[i] as INodePointer;
         if (this.nodeIdToJsPathSource.has(nodePointer.id)) continue;

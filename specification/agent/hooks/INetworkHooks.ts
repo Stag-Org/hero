@@ -17,7 +17,8 @@ export default interface INetworkHooks {
 
   onTlsConfiguration?(settings: ITlsSettings): void;
 
-  onHttpAgentInitialized?(agent: IHttpSocketAgent): Promise<any> | void;
+  // agent is null when the session runs without the MITM proxy (disableMitm)
+  onHttpAgentInitialized?(agent: IHttpSocketAgent | null): Promise<any> | void;
 
   onHttp2SessionConnect?(
     request: IHttpResourceLoadDetails,

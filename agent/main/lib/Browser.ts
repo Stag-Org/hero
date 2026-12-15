@@ -33,24 +33,26 @@ const instanceId = nanoid(5);
 let browserIdCounter = 0;
 
 export default class Browser extends TypedEventEmitter<IBrowserEvents> implements IBrowser {
-  public devtoolsSession: DevtoolsSession;
+  // set by launch(); a browser is used only after launch() resolves
+  public devtoolsSession!: DevtoolsSession;
   public readonly id: string;
   public readonly engine: IBrowserEngine;
-  public readonly browserContextsById = new Map<string, BrowserContext>();
+  // the default (non-incognito) context is stored under undefined
+  public readonly browserContextsById = new Map<string | undefined, BrowserContext>();
   public hooks: IBrowserHooks = {};
   public get name(): string {
     if (!this.version) return 'Unlaunched';
-    return this.version.product.split('/').shift();
+    return this.version.product.split('/').shift() ?? 'Unknown';
   }
 
   public get fullVersion(): string {
     if (!this.version) return 'Unlaunched';
-    return this.version.product.split('/').pop();
+    return this.version.product.split('/').pop() ?? 'Unknown';
   }
 
   public get majorVersion(): number {
     if (!this.version) return -1;
-    return this.fullVersion?.split('.').map(Number).shift();
+    return this.fullVersion.split('.').map(Number).shift() ?? -1;
   }
 
   public get supportsBrowserContextProxy(): boolean {
@@ -82,20 +84,21 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
    * Another CDP client may drive this browser (#55): it is never shared with another session.
    */
   public readonly allowExternalDriver: boolean = false;
-  private isShuttingDown: Promise<Error | void>;
-  private virtualDisplay: VirtualDisplay;
-  private virtualDisplayRelease: Promise<void>;
+  private isShuttingDown?: Promise<Error | void>;
+  private hasShutDown = false;
+  private virtualDisplay?: VirtualDisplay;
+  private virtualDisplayRelease?: Promise<void>;
 
-  private connection: Connection;
-  private process: BrowserProcess;
+  private connection?: Connection;
+  private process?: BrowserProcess;
 
-  private version: GetVersionResponse;
+  private version?: GetVersionResponse;
   private preferencesInterceptor?: DevtoolsPreferences;
 
-  private browserContextCreationHooks: IBrowserContextHooks;
+  private browserContextCreationHooks?: IBrowserContextHooks;
   private connectOnlyToPageTargets?: { [targetId: string]: IPageCreateOptions };
 
-  private get defaultBrowserContext(): BrowserContext {
+  private get defaultBrowserContext(): BrowserContext | undefined {
     return this.browserContextsById.get(undefined);
   }
 
@@ -149,7 +152,7 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
 
     this.version = await this.devtoolsSession.send('Browser.getVersion');
 
-    this.connection.once('disconnected', this.emit.bind(this, 'close'));
+    this.connection?.once('disconnected', this.emit.bind(this, 'close'));
 
     this.launchPromise.resolve();
 
@@ -175,29 +178,31 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
       await prepareMacChromeBundle(this.engine);
       processEnv = await this.getProcessEnv();
     } catch (launchError) {
-      this.launchPromise.reject(launchError);
+      this.launchPromise.reject(launchError as Error);
       setImmediate(() => this.emit('close'));
       // will bomb here
       await this.launchPromise.promise;
     }
 
     for (let attempt = 1; ; attempt += 1) {
+      let browserProcess: BrowserProcess | undefined;
       try {
-        this.process = new BrowserProcess(this.engine, processEnv);
+        browserProcess = new BrowserProcess(this.engine, processEnv);
+        this.process = browserProcess;
 
-        this.connection = new Connection(this.process.transport);
+        this.connection = new Connection(browserProcess.transport);
         this.devtoolsSession = this.connection.rootSession;
 
         this.bindDevtoolsEvents();
 
         // Pipe transport needs data send to detect if it is connected/functional
-        this.process.transport.send('');
-        await this.process.isProcessFunctionalPromise;
+        browserProcess.transport.send('');
+        await browserProcess.isProcessFunctionalPromise;
         // Needs to be after isProcessFunctionalPromise to make sure our transport is ready
         await this.testConnection();
         await this.loadExtensions();
 
-        this.process.once('close', () => this.emit('close'));
+        browserProcess.once('close', () => this.emit('close'));
 
         this.launchPromise.resolve();
         log.stats('Browser.Launched', {
@@ -212,20 +217,27 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
         void this.logRendering(parentLogId);
 
         return this;
-      } catch (err) {
+      } catch (caughtError) {
+        let err = caughtError as NodeJS.ErrnoException;
+        if (!browserProcess) {
+          // the process could not be created: nothing to clean up or retry
+          this.launchPromise.reject(err);
+          setImmediate(() => this.emit('close'));
+          break;
+        }
         // If Chrome quit on its own, say how before we kill it (a kill would report SIGKILL instead)
         const chromeExit = await Promise.race([
-          this.process.exited.promise,
+          browserProcess.exited.promise,
           new Promise<null>(resolve => setTimeout(() => resolve(null), 1e3).unref()),
         ]);
-        await this.process.close();
+        await browserProcess.close();
 
         // Chrome 143 on Linux occasionally segfaults in its first ~100 ms, before DevTools answers (about
         // 1 launch in several hundred). Nothing we send causes it, and a second process starts normally.
         if (attempt === 1 && chromeExit?.signal && !this.isShuttingDown) {
           log.warn('Browser.LaunchCrashed.Retrying', {
             signal: chromeExit.signal,
-            chromeStderr: this.process.launchStderr.join('\n'),
+            chromeStderr: browserProcess.launchStderr.join('\n'),
             parentLogId,
             sessionId: null,
           });
@@ -233,10 +245,9 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
         }
 
         // give it a second to read errors
-        const processError = await this.process.isProcessFunctionalPromise.catch(error => error);
+        const processError = await browserProcess.isProcessFunctionalPromise.catch(error => error);
 
         let message = 'Failed to launch Chrome!';
-        // eslint-disable-next-line no-ex-assign
         if (err.code === 'EPIPE' && processError) err = processError;
         if (err.code !== 'EPIPE') {
           message += ` ${err.message}`;
@@ -245,24 +256,24 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
         if (chromeExit) {
           message += `\n\nChrome exited by itself (exit code: ${chromeExit.code}, signal: ${chromeExit.signal}).`;
         }
-        if (this.process.launchStdout.length) {
-          message += `\n\nChrome Stdout:\n\t${this.process.launchStdout.join('\n\t')}`;
+        if (browserProcess.launchStdout.length) {
+          message += `\n\nChrome Stdout:\n\t${browserProcess.launchStdout.join('\n\t')}`;
         }
-        if (this.process.launchStderr.length) {
-          message += `\n\n\nSometimes a reason can be found in the Chrome Stderr logs:\n\t${this.process.launchStderr.join(
+        if (browserProcess.launchStderr.length) {
+          message += `\n\n\nSometimes a reason can be found in the Chrome Stderr logs:\n\t${browserProcess.launchStderr.join(
             '\n\t',
           )}`;
         }
         const launchError = new BrowserLaunchError(
           message,
-          err.stack.split(/\r?\n/).slice(1).join('\n'),
+          (err.stack ?? '').split(/\r?\n/).slice(1).join('\n'),
         );
 
         this.launchPromise.reject(launchError);
         log.stats('Browser.LaunchError', {
           launchError,
           parentLogId,
-          chromeStderr: this.process.launchStderr.join('\n'),
+          chromeStderr: browserProcess.launchStderr.join('\n'),
           sessionId: null,
         });
         setImmediate(() => this.emit('close'));
@@ -275,7 +286,7 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
   }
 
   public async newContext(options: IBrowserContextCreateOptions = {}): Promise<BrowserContext> {
-    if (!this.launchPromise) throw new CanceledPromiseError('This Browser has been shut down');
+    if (this.hasShutDown) throw new CanceledPromiseError('This Browser has been shut down');
     if (!this.isLaunchStarted) throw new Error('This Browser has not had launch() called on it');
 
     const error = await this.launchPromise.promise;
@@ -305,7 +316,7 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
     targetId: string,
     options: IPageCreateOptions,
     hooks?: IBrowserContextHooks,
-  ): Promise<Page> {
+  ): Promise<Page | undefined> {
     this.connectOnlyToPageTargets ??= {};
     this.connectOnlyToPageTargets[targetId] = options;
     this.browserContextCreationHooks = hooks;
@@ -325,7 +336,7 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
     return targets.targetInfos.filter(x => x.type === 'page');
   }
 
-  public getBrowserContext(id: string): BrowserContext {
+  public getBrowserContext(id: string | undefined): BrowserContext | undefined {
     return this.browserContextsById.get(id) ?? this.defaultBrowserContext;
   }
 
@@ -354,16 +365,16 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
       this.isLaunchStarted = false;
       this.isShuttingDown = new Promise<Error | void>(async resolve => {
         try {
-          if (this.launchPromise) {
+          if (!this.hasShutDown) {
             const err = await this.launchPromise.catch(startError => startError);
-            this.launchPromise = null;
+            this.hasShutDown = true;
             if (err) return resolve(err);
           }
 
           for (const [, context] of this.browserContextsById) closePromises.push(context.close());
           await Promise.all(closePromises);
           await this.process?.close();
-          this.connection.dispose();
+          this.connection?.dispose();
           await this.releaseVirtualDisplay();
         } finally {
           resolve();
@@ -381,7 +392,7 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
   }
 
   public isConnected(): boolean {
-    return !this.connection.isClosed;
+    return !!this.connection && !this.connection.isClosed;
   }
 
   public setUserDataDir(): void {
@@ -421,7 +432,7 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
     });
     this.version = await this.devtoolsSession.send('Browser.getVersion');
 
-    this.connection.once('disconnected', this.emit.bind(this, 'close'));
+    this.connection?.once('disconnected', this.emit.bind(this, 'close'));
   }
 
   /**
@@ -438,7 +449,7 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
         });
         this.extensionIdsByPath[path] = id;
       } catch (error) {
-        error.message = `Could not load the extension at ${path}: ${error.message}`;
+        (error as Error).message = `Could not load the extension at ${path}: ${(error as Error).message}`;
         throw error;
       }
     }
@@ -534,6 +545,8 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
 
   private onAttachedToTarget(event: Protocol.Target.AttachedToTargetEvent): void {
     const { targetInfo, sessionId } = event;
+    const connection = this.connection;
+    if (!connection) return;
 
     this.browserContextsById
       .get(targetInfo.browserContextId)
@@ -557,9 +570,9 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
       }
 
       if (event.waitingForDebugger) {
-        this.connection
+        connection
           .getSession(sessionId)
-          .send('Runtime.runIfWaitingForDebugger')
+          ?.send('Runtime.runIfWaitingForDebugger')
           .catch(() => null)
           .then(() => this.devtoolsSession.send('Target.detachFromTarget', { sessionId }))
           .catch(() => null);
@@ -596,9 +609,9 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
     }
 
     if (targetInfo.type === 'page' && !isDevtoolsPanel) {
-      const devtoolsSession = this.connection.getSession(sessionId);
+      const devtoolsSession = connection.getSession(sessionId);
       const context = this.getBrowserContext(targetInfo.browserContextId);
-      if (!context) {
+      if (!context || !devtoolsSession) {
         // a tab in a context Hero didn't create (eg, opened by another CDP client): let it run
         // instead of leaving it paused for a debugger that never comes
         if (this.debugLog) log.stats('Releasing page in unknown context', { event, sessionId: null });
@@ -614,7 +627,8 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
     }
 
     if (targetInfo.type === 'shared_worker') {
-      const devtoolsSession = this.connection.getSession(sessionId);
+      const devtoolsSession = connection.getSession(sessionId);
+      if (!devtoolsSession) return;
       const context = this.getBrowserContext(targetInfo.browserContextId);
       context
         ?.onSharedWorkerAttached(devtoolsSession, targetInfo, event.waitingForDebugger)
@@ -622,7 +636,7 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
     }
 
     if (targetInfo.type === 'service_worker') {
-      const devtoolsSession = this.connection.getSession(sessionId);
+      const devtoolsSession = connection.getSession(sessionId);
       if (!devtoolsSession) return;
 
       // Chrome starts its own extensions' service workers (such as Hangouts' thunk.js) inside new
@@ -644,7 +658,8 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
     }
 
     if (isDevtoolsPanel) {
-      const devtoolsSession = this.connection.getSession(sessionId);
+      const devtoolsSession = connection.getSession(sessionId);
+      if (!devtoolsSession) return;
       const context = this.getBrowserContext(targetInfo.browserContextId);
 
       this.preferencesInterceptor?.installOnConnect(devtoolsSession).catch(() => null);
@@ -654,7 +669,7 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
     }
 
     if (event.waitingForDebugger && targetInfo.type === 'other') {
-      const devtoolsSession = this.connection.getSession(sessionId);
+      const devtoolsSession = connection.getSession(sessionId);
       if (!devtoolsSession) return;
       // Ideally, detaching should resume any target, but there is a bug in the backend.
       devtoolsSession
@@ -708,6 +723,7 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
 
   private onDetachedFromTarget(event: Protocol.Target.DetachedFromTargetEvent): void {
     const targetId = event.targetId;
+    if (!targetId) return;
     for (const [, context] of this.browserContextsById) {
       context.onTargetDetached(targetId);
     }
@@ -749,7 +765,7 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
   private releaseVirtualDisplay(): Promise<void> {
     if (this.virtualDisplay) {
       const display = this.virtualDisplay;
-      this.virtualDisplay = null;
+      this.virtualDisplay = undefined;
       this.virtualDisplayRelease = VirtualDisplay.release(display);
     }
     return this.virtualDisplayRelease ?? Promise.resolve();

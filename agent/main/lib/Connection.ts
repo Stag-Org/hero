@@ -97,7 +97,7 @@ export class Connection extends TypedEventEmitter<{
       session.onClosed();
       this.sessionsById.delete(id);
     }
-    this.transport.onMessageFn = null;
+    this.transport.onMessageFn = undefined;
     this.emit('disconnected');
   }
 }

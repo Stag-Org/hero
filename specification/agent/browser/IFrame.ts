@@ -19,8 +19,10 @@ export interface IFrame extends ITypedEventEmitter<IFrameEvents> {
   page?: IPage;
   parentId?: string;
   name?: string;
-  url: string;
-  activeLoader: INavigationLoader;
+  // unset until the frame has a document
+  url?: string;
+  // unset until the frame's first document starts loading
+  activeLoader: INavigationLoader | undefined;
   navigationReason?: string;
   disposition?: string;
   securityOrigin: string;
@@ -43,7 +45,11 @@ export interface IFrame extends ITypedEventEmitter<IFrameEvents> {
     timeoutMs?: number,
   ): Promise<void>;
 
-  waitForLoad(options?: { timeoutMs?: number; loadStatus?: ILoadStatus }): Promise<INavigation>;
+  // undefined for a child frame still on its default page, when asked for JavascriptReady
+  waitForLoad(options?: {
+    timeoutMs?: number;
+    loadStatus?: ILoadStatus;
+  }): Promise<INavigation | undefined>;
 
   evaluate<T>(
     expression: string,
@@ -62,9 +68,11 @@ export interface IFrame extends ITypedEventEmitter<IFrameEvents> {
     resolveInIsolatedContext?: boolean,
   ): Promise<string>;
 
-  getFrameElementNodePointerId(): Promise<number>;
-  getNodePointerId(devtoolsNodeId: string): Promise<number>;
-  evaluateOnNode<T>(nodeId: string, expression: string): Promise<T>;
+  // undefined for a main frame, or when the frame element can't be found
+  getFrameElementNodePointerId(): Promise<number | undefined>;
+  // undefined when the frame closes while it runs
+  getNodePointerId(devtoolsNodeId: string): Promise<number | undefined>;
+  evaluateOnNode<T>(nodeId: string, expression: string): Promise<T | undefined>;
 
   waitForScrollStop(timeoutMs?: number): Promise<[scrollX: number, scrollY: number]>;
 
@@ -85,7 +93,8 @@ export interface INavigationLoader {
   id: string;
   isNavigationComplete: boolean;
   lifecycle: ILifecycleEvents;
-  url: string;
+  // unset until the navigation has a result
+  url?: string;
 }
 
 export interface IFrameManagerEvents {
@@ -98,7 +107,7 @@ export interface IFrameEvents {
     frame: IFrame;
     name: string;
     loader: INavigationLoader;
-    timestamp: number;
+    timestamp?: number;
   };
   'frame-navigated': { frame: IFrame; navigatedInDocument?: boolean; loaderId: string };
   'frame-requested-navigation': {

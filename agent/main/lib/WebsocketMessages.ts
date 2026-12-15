@@ -62,7 +62,7 @@ export default class WebsocketMessages extends TypedEventEmitter<{
 
   public record(
     event: {
-      resourceId: number;
+      resourceId: number | undefined;
       isFromServer: boolean;
       message: string | Buffer;
       lastCommandId: number;

@@ -77,7 +77,7 @@ export default class ResourcesTable extends SqliteTable<IResourcesRecord> {
 
   public updateBrowserRequestId(
     id: number,
-    data: { tabId: number; browserRequestId: string },
+    data: { tabId?: number; browserRequestId?: string },
   ): void {
     const pendingInserts = this.findPendingInserts(x => x[0] === id);
     if (pendingInserts.length) {

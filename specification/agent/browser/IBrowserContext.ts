@@ -8,7 +8,8 @@ import { ICookie } from '../net/ICookie';
 import IInteractHooks from '../hooks/IInteractHooks';
 
 export default interface IBrowserContext extends ITypedEventEmitter<IBrowserContextEvents> {
-  id: string;
+  // undefined for the default (non-incognito) context until its first target is seen
+  id?: string;
   browserId: string;
   browser: IBrowser;
   isIncognito: boolean;

@@ -7,11 +7,11 @@ import IConnectionTransport from '../interfaces/IConnectionTransport';
 const { log } = Log(module);
 
 export class WebsocketTransport implements IConnectionTransport {
-  public get url(): string {
-    return this.webSocket.url;
+  public get url(): string | undefined {
+    return this.webSocket?.url;
   }
 
-  public onMessageFn: (message: string) => void;
+  public onMessageFn?: (message: string) => void;
   public readonly onCloseFns: (() => void)[] = [];
   public connectedPromise = new Resolvable<void>();
   public isClosed = false;

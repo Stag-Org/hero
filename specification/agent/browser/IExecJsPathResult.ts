@@ -4,5 +4,6 @@ export default interface IExecJsPathResult<T = any> {
   value: T;
   isValueSerialized?: boolean;
   pathError?: IJsPathError;
-  nodePointer?: INodePointer;
+  // null when the path ends at undefined
+  nodePointer?: INodePointer | null;
 }

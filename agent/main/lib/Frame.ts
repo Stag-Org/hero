@@ -59,11 +59,11 @@ export default class Frame extends TypedEventEmitter<IFrameEvents> implements IF
     return this.internalFrame.name ?? '';
   }
 
-  public get parentId(): string {
+  public get parentId(): string | undefined {
     return this.internalFrame.parentId;
   }
 
-  public url: string;
+  public url?: string;
 
   public get isDefaultUrl(): boolean {
     return !this.url || this.url === ':' || this.url === DEFAULT_PAGE;
@@ -73,7 +73,7 @@ export default class Frame extends TypedEventEmitter<IFrameEvents> implements IF
     if (!this.activeLoader?.isNavigationComplete || this.isDefaultUrl) return '';
     let origin = this.internalFrame.securityOrigin;
     if (!origin || origin === '://') {
-      if (this.url.startsWith('about:')) return '';
+      if (!this.url || this.url.startsWith('about:')) return '';
       this.internalFrame.securityOrigin = new URL(this.url).origin;
       origin = this.internalFrame.securityOrigin ?? '';
     }
@@ -88,7 +88,8 @@ export default class Frame extends TypedEventEmitter<IFrameEvents> implements IF
     return this.checkIfAttached();
   }
 
-  public get activeLoader(): NavigationLoader {
+  public get activeLoader(): NavigationLoader | undefined {
+    if (!this.activeLoaderId) return undefined;
     return this.navigationLoadersById[this.activeLoaderId];
   }
 
@@ -107,7 +108,7 @@ export default class Frame extends TypedEventEmitter<IFrameEvents> implements IF
   public interactor: Interactor;
 
   public jsPath: JsPath;
-  public activeLoaderId: string;
+  public activeLoaderId?: string;
   public navigationLoadersById: { [loaderId: string]: NavigationLoader } = {};
   public readonly logger: IBoundLog;
   public get hooks(): IInteractHooks {
@@ -120,19 +121,20 @@ export default class Frame extends TypedEventEmitter<IFrameEvents> implements IF
   public devtoolsSession: DevtoolsSession;
   public readonly pendingNewDocumentScripts: { script: string; isolated: boolean }[] = [];
 
-  private outOfProcess: FrameOutOfProcess;
+  private outOfProcess?: FrameOutOfProcess;
 
   #framesManager: FramesManager;
 
-  private waitTimeouts: { timeout: NodeJS.Timeout; reject: (reason?: any) => void }[] = [];
+  private waitTimeouts: { timeout?: NodeJS.Timeout; reject: (reason?: any) => void }[] = [];
   private frameElementDevtoolsNodeId?: Promise<string>;
   private readonly parentFrame: Frame | null;
-  private defaultLoaderId: string;
-  private startedLoaderId: string;
-  private internalFrame: PageFrame;
-  private closedWithError: Error;
+  private defaultLoaderId?: string;
+  private startedLoaderId?: string;
+  // set by onAttached(), which the constructor calls
+  private internalFrame!: PageFrame;
+  private closedWithError?: Error;
   private isClosing = false;
-  private defaultContextCreated: Resolvable<void>;
+  private defaultContextCreated?: Resolvable<void>;
   private readonly checkIfAttached: () => boolean;
   private inPageCounter = 0;
   private events = new EventSubscriber();
@@ -147,13 +149,16 @@ export default class Frame extends TypedEventEmitter<IFrameEvents> implements IF
     return this._defaultContextId;
   }
 
-  private _isolatedContextId?: Promise<number>;
-  private get isolatedContextId(): Promise<number> {
-    this._isolatedContextId ??= this.createIsolatedWorld().catch(error => {
-      this._isolatedContextId = undefined;
-      throw error;
-    });
-    return this._isolatedContextId;
+  // resolves undefined when the frame detached before its isolated world was created
+  private _isolatedContextId?: Promise<number | undefined>;
+  private get isolatedContextId(): Promise<number | undefined> {
+    const isolatedContextId = (this._isolatedContextId ??= this.createIsolatedWorld().catch(
+      error => {
+        this._isolatedContextId = undefined;
+        throw error;
+      },
+    ));
+    return isolatedContextId;
   }
 
   constructor(
@@ -190,7 +195,7 @@ export default class Frame extends TypedEventEmitter<IFrameEvents> implements IF
       devtoolsSession === this.#framesManager.devtoolsSession ||
       devtoolsSession === this.parentFrame?.devtoolsSession
     ) {
-      this.outOfProcess = null;
+      this.outOfProcess = undefined;
       return;
     }
 
@@ -214,7 +219,7 @@ export default class Frame extends TypedEventEmitter<IFrameEvents> implements IF
     Timer.expireAll(this.waitTimeouts, error);
     this.navigationsObserver.cancelWaiting(cancelMessage);
 
-    this.activeLoader.setNavigationResult(error);
+    this.activeLoader?.setNavigationResult(error);
     this.defaultContextCreated?.reject(error);
     this.closedWithError = error;
     this.events.close();
@@ -318,7 +323,7 @@ export default class Frame extends TypedEventEmitter<IFrameEvents> implements IF
       };
 
       const isNotFoundError =
-        err.code === ContextNotFoundCode ||
+        (err as { code?: number }).code === ContextNotFoundCode ||
         (err as ProtocolError).remoteError?.code === ContextNotFoundCode;
       if (isNotFoundError) {
         this.resetContextIds();
@@ -343,7 +348,7 @@ export default class Frame extends TypedEventEmitter<IFrameEvents> implements IF
 
   async waitForLoad(
     options?: IWaitForOptions & { loadStatus?: ILoadStatus },
-  ): Promise<INavigation> {
+  ): Promise<INavigation | undefined> {
     if (this.isOopif() && !this.url) {
       await new Promise(resolve => this.events.once(this, 'frame-navigated', resolve));
     }
@@ -356,7 +361,7 @@ export default class Frame extends TypedEventEmitter<IFrameEvents> implements IF
   async waitForLocation(
     trigger: ILocationTrigger,
     options?: IWaitForOptions,
-  ): Promise<INavigation> {
+  ): Promise<INavigation | undefined> {
     const timer = new Timer(options?.timeoutMs ?? 60e3, this.waitTimeouts);
     const navigation = await timer.waitForPromise(
       this.navigationsObserver.waitForLocation(trigger, options),
@@ -398,7 +403,7 @@ export default class Frame extends TypedEventEmitter<IFrameEvents> implements IF
     const cancelOnNavigate = (): void => {
       interactionResolvable.reject(cancelForNavigation);
     };
-    let frameCancelEvent: IRegisteredEventListener;
+    let frameCancelEvent: IRegisteredEventListener | undefined;
     try {
       this.interactor.play(interactionGroups, interactionResolvable);
       frameCancelEvent = this.events.once(this, 'frame-navigated', cancelOnNavigate);
@@ -408,7 +413,7 @@ export default class Frame extends TypedEventEmitter<IFrameEvents> implements IF
       if (error instanceof CanceledPromiseError && this.isClosing) return;
       throw error;
     } finally {
-      this.events.off(frameCancelEvent);
+      if (frameCancelEvent) this.events.off(frameCancelEvent);
     }
   }
 
@@ -420,29 +425,32 @@ export default class Frame extends TypedEventEmitter<IFrameEvents> implements IF
     return await MouseListener.getWindowOffset(this);
   }
 
-  public async getNodePointerId(devtoolsObjectId: string): Promise<number> {
+  public async getNodePointerId(devtoolsObjectId: string): Promise<number | undefined> {
     return await this.evaluateOnNode<number>(devtoolsObjectId, 'NodeTracker.watchNode(this)');
   }
 
-  public async getFrameElementNodePointerId(): Promise<number> {
+  public async getFrameElementNodePointerId(): Promise<number | undefined> {
     const frameElementNodeId = await this.getFrameElementDevtoolsNodeId();
-    if (!frameElementNodeId) return null;
-    return this.parentFrame.getNodePointerId(frameElementNodeId);
+    if (!frameElementNodeId) return undefined;
+    return this.requireParentFrame().getNodePointerId(frameElementNodeId);
   }
 
   // get absolute x/y coordinates of frame container element relative to page
 
   public async getContainerOffset(): Promise<IPoint> {
     if (!this.parentId) return { x: 0, y: 0 };
-    const parentOffset = await this.parentFrame.getContainerOffset();
+    const parentFrame = this.requireParentFrame();
+    const parentOffset = await parentFrame.getContainerOffset();
     const frameElementNodeId = await this.getFrameElementDevtoolsNodeId();
-    const thisOffset = await this.parentFrame.evaluateOnNode<IPoint>(
+    if (!frameElementNodeId) throw new Error(`Could not find the element of frame ${this.id}`);
+    const thisOffset = await parentFrame.evaluateOnNode<IPoint>(
       frameElementNodeId,
       `(() => {
       const rect = this.getBoundingClientRect();
       return { x:rect.x, y:rect.y };
  })()`,
     );
+    if (!thisOffset) throw new CanceledPromiseError('The frame closed while reading its offset');
     return {
       x: thisOffset.x + parentOffset.x,
       y: thisOffset.y + parentOffset.y,
@@ -476,8 +484,8 @@ export default class Frame extends TypedEventEmitter<IFrameEvents> implements IF
     timeoutMs ??= 30e3;
     await this.waitForNavigationLoader(loaderId, timeoutMs);
 
-    const loader = this.navigationLoadersById[loaderId ?? this.activeLoaderId];
-    if (loader.lifecycle[event]) return;
+    const loader = loaderId ? this.navigationLoadersById[loaderId] : this.activeLoader;
+    if (loader?.lifecycle[event]) return;
     await this.waitOn(
       'frame-lifecycle',
       x => {
@@ -500,7 +508,10 @@ export default class Frame extends TypedEventEmitter<IFrameEvents> implements IF
     );
   }
 
-  public async evaluateOnNode<T>(devtoolsObjectId: string, expression: string): Promise<T> {
+  public async evaluateOnNode<T>(
+    devtoolsObjectId: string,
+    expression: string,
+  ): Promise<T | undefined> {
     if (this.closedWithError) throw this.closedWithError;
     try {
       const result = await this.devtoolsSession.send(
@@ -527,14 +538,14 @@ export default class Frame extends TypedEventEmitter<IFrameEvents> implements IF
     }
   }
 
-  public async getFrameElementDevtoolsNodeId(): Promise<string> {
+  public async getFrameElementDevtoolsNodeId(): Promise<string | undefined> {
     try {
-      if (!this.parentFrame || this.frameElementDevtoolsNodeId)
-        return this.frameElementDevtoolsNodeId;
+      const parentFrame = this.parentFrame;
+      if (!parentFrame || this.frameElementDevtoolsNodeId) return this.frameElementDevtoolsNodeId;
 
-      this.frameElementDevtoolsNodeId = this.parentFrame.devtoolsSession
+      this.frameElementDevtoolsNodeId = parentFrame.devtoolsSession
         .send('DOM.getFrameOwner', { frameId: this.id }, this)
-        .then(owner => this.parentFrame.resolveDevtoolsNodeId(owner.backendNodeId, true));
+        .then(owner => parentFrame.resolveDevtoolsNodeId(owner.backendNodeId, true));
 
       // don't dispose... will cleanup frame
       return await this.frameElementDevtoolsNodeId;
@@ -559,21 +570,23 @@ export default class Frame extends TypedEventEmitter<IFrameEvents> implements IF
       },
       this,
     );
-    return result.object.objectId;
+    const objectId = result.object.objectId;
+    if (!objectId) throw new Error(`DOM.resolveNode gave no object for backend node ${backendNodeId}`);
+    return objectId;
   }
 
-  public async trackBackendNodeAsNodePointer(backendNodeId: number): Promise<number> {
+  public async trackBackendNodeAsNodePointer(backendNodeId: number): Promise<number | undefined> {
     const devtoolsNodeId = await this.resolveDevtoolsNodeId(backendNodeId);
     const nodePointerId = await this.getNodePointerId(devtoolsNodeId);
-    this.devtoolsNodeIdByNodePointerId[nodePointerId] = devtoolsNodeId;
+    if (nodePointerId !== undefined) this.devtoolsNodeIdByNodePointerId[nodePointerId] = devtoolsNodeId;
     return nodePointerId;
   }
 
   /////// NAVIGATION ///////////////////////////////////////////////////////////////////////////////////////////////////
 
-  public initiateNavigation(url: string, loaderId: string): void {
+  public initiateNavigation(url: string, loaderId: string | undefined): void {
     this.waitTimeouts.length = 0;
-    this.defaultContextCreated = null;
+    this.defaultContextCreated = undefined;
     // chain current listeners to new promise
     this.setLoader(loaderId, url);
   }
@@ -623,14 +636,15 @@ export default class Frame extends TypedEventEmitter<IFrameEvents> implements IF
     }
 
     if (this.isDefaultUrl && this.parentId && !this.navigations.top) {
-      const top = this.navigations.onNavigationRequested('newFrame', this.url, 0, loader.id);
-      this.navigations.setPageReady(top, Date.now());
+      // (an unset url is Chrome's empty frame url)
+      const top = this.navigations.onNavigationRequested('newFrame', this.url ?? '', 0, loader.id);
+      if (top) this.navigations.setPageReady(top, Date.now());
     }
 
     if (navigatedEvent.type === 'BackForwardCacheRestore') {
       this.navigations.onNavigationRequested(
         'goForwardOrBack',
-        this.url,
+        this.url ?? '',
         this.page.browserContext.commandMarker.lastId,
         loader.id,
       );
@@ -647,7 +661,7 @@ export default class Frame extends TypedEventEmitter<IFrameEvents> implements IF
     let isForActiveDomain = false;
     if (this.activeLoader) {
       try {
-        const previousUrl = new URL(this.activeLoader.url);
+        const previousUrl = new URL(this.activeLoader.url ?? '');
         if (url.startsWith(previousUrl.origin)) {
           isForActiveDomain = true;
         }
@@ -683,8 +697,10 @@ export default class Frame extends TypedEventEmitter<IFrameEvents> implements IF
   }
 
   public async waitForDefaultLoader(): Promise<void> {
-    const hasLoaderError =
-      await this.navigationLoadersById[this.defaultLoaderId]?.navigationResolver;
+    const defaultLoader = this.defaultLoaderId
+      ? this.navigationLoadersById[this.defaultLoaderId]
+      : undefined;
+    const hasLoaderError = await defaultLoader?.navigationResolver;
     if (hasLoaderError instanceof Error) throw hasLoaderError;
     await this.page.isReady;
   }
@@ -694,12 +710,13 @@ export default class Frame extends TypedEventEmitter<IFrameEvents> implements IF
       loaderId = this.activeLoaderId;
       if (loaderId === this.defaultLoaderId) {
         // wait for an actual frame to load
-        const frameLoader = await this.waitOn('frame-loader-created', null, timeoutMs ?? 60e3);
+        const frameLoader = await this.waitOn('frame-loader-created', undefined, timeoutMs ?? 60e3);
         loaderId = frameLoader.loaderId;
       }
     }
 
-    const hasLoaderError = await this.navigationLoadersById[loaderId]?.navigationResolver;
+    const loader = loaderId ? this.navigationLoadersById[loaderId] : undefined;
+    const hasLoaderError = await loader?.navigationResolver;
     if (hasLoaderError instanceof Error) throw hasLoaderError;
   }
 
@@ -714,18 +731,21 @@ export default class Frame extends TypedEventEmitter<IFrameEvents> implements IF
         }
       }
       // if the active loader never initiates before this new one, we should notify
+      const activeLoader = this.activeLoader;
       if (
-        this.activeLoaderId &&
+        activeLoader &&
         this.activeLoaderId !== pageLoaderId &&
-        !this.activeLoader.lifecycle.init &&
-        !this.activeLoader.isNavigationComplete
+        !activeLoader.lifecycle.init &&
+        !activeLoader.isNavigationComplete
       ) {
         // match chrome error if navigation is intercepted
-        this.activeLoader.setNavigationResult(new CanceledPromiseError('net::ERR_ABORTED'));
+        activeLoader.setNavigationResult(new CanceledPromiseError('net::ERR_ABORTED'));
       }
       this.startedLoaderId = pageLoaderId;
     }
 
+    // no loader yet: nothing to record (this used to throw a TypeError)
+    if (!loaderId) return;
     if (!this.navigationLoadersById[loaderId]) {
       this.setLoader(loaderId);
     }
@@ -764,7 +784,9 @@ export default class Frame extends TypedEventEmitter<IFrameEvents> implements IF
     };
   }
 
-  private async waitForContextId(isolatedFromWebPageEnvironment: boolean): Promise<number> {
+  private async waitForContextId(
+    isolatedFromWebPageEnvironment: boolean,
+  ): Promise<number | undefined> {
     if (isolatedFromWebPageEnvironment) {
       return await this.isolatedContextId;
     }
@@ -794,7 +816,9 @@ export default class Frame extends TypedEventEmitter<IFrameEvents> implements IF
       if (evaluation.exceptionDetails) {
         throw ConsoleMessage.exceptionToError(evaluation.exceptionDetails);
       }
-      objectId = evaluation.result.objectId;
+      const globalObjectId = evaluation.result.objectId;
+      if (!globalObjectId) throw new Error('Runtime.evaluate gave no object for globalThis');
+      objectId = globalObjectId;
     } else {
       // A child frame in the same process: resolving its document node without a context id returns a handle in
       // the document's main world.
@@ -815,7 +839,9 @@ export default class Frame extends TypedEventEmitter<IFrameEvents> implements IF
         { backendNodeId: documentBackendNodeId },
         this,
       );
-      objectId = resolved.object.objectId;
+      const documentObjectId = resolved.object.objectId;
+      if (!documentObjectId) throw new Error('DOM.resolveNode gave no object for the frame document');
+      objectId = documentObjectId;
     }
     devtoolsSession.send('Runtime.releaseObject', { objectId }).catch(() => null);
     return contextIdFromObjectId(objectId);
@@ -826,7 +852,7 @@ export default class Frame extends TypedEventEmitter<IFrameEvents> implements IF
     this._isolatedContextId = undefined;
   }
 
-  private setLoader(loaderId: string, url?: string): void {
+  private setLoader(loaderId: string | undefined, url?: string): void {
     if (!loaderId) return;
     if (loaderId === this.activeLoaderId) return;
     if (this.navigationLoadersById[loaderId]) return;
@@ -845,7 +871,12 @@ export default class Frame extends TypedEventEmitter<IFrameEvents> implements IF
     });
   }
 
-  private async createIsolatedWorld(): Promise<number> {
+  private requireParentFrame(): Frame {
+    if (!this.parentFrame) throw new Error(`Frame ${this.id} has no parent frame`);
+    return this.parentFrame;
+  }
+
+  private async createIsolatedWorld(): Promise<number | undefined> {
     try {
       if (!this.isAttached) return;
 
@@ -897,15 +928,24 @@ export default class Frame extends TypedEventEmitter<IFrameEvents> implements IF
     }
   }
 
-  private triggerLifecycleEvent(name: string, loader: NavigationLoader, timestamp: number): void {
+  private triggerLifecycleEvent(
+    name: string,
+    loader: NavigationLoader,
+    timestamp: number | undefined,
+  ): void {
     const lowerEventName = name.toLowerCase();
-    let status: LoadStatus.AllContentLoaded | LoadStatus.DomContentLoaded;
+    let status: LoadStatus.AllContentLoaded | LoadStatus.DomContentLoaded | undefined;
 
     if (lowerEventName === 'load') status = LoadStatus.AllContentLoaded;
     else if (lowerEventName === 'domcontentloaded') status = LoadStatus.DomContentLoaded;
 
     if (status) {
-      this.navigations.onLoadStatusChanged(status, loader.url ?? this.url, loader.id, timestamp);
+      this.navigations.onLoadStatusChanged(
+        status,
+        loader.url ?? this.url ?? '',
+        loader.id,
+        timestamp,
+      );
     }
     this.emit('frame-lifecycle', { frame: this, name, loader, timestamp });
   }

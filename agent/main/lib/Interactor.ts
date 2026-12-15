@@ -11,6 +11,7 @@ import { assert } from '@stag-org/commons/lib/utils';
 import {
   getKeyboardKey,
   IKeyboardKey,
+  IKeyboardKeyCode,
   KeyboardKey,
 } from '@stag-org/unblocked-specification/agent/interact/IKeyboardLayoutUS';
 import IInteractionsHelper, {
@@ -67,24 +68,25 @@ export default class Interactor implements IInteractionsHelper {
   }
 
   public get doesBrowserAnimateScrolling(): boolean {
-    return this.browserContext.browser.engine.doesBrowserAnimateScrolling;
+    return this.browserContext.browser.engine.doesBrowserAnimateScrolling ?? false;
   }
 
-  public beforeEachInteractionStep: (
+  public beforeEachInteractionStep?: (
     interactionStep: IInteractionStep,
     isMouseCommand: boolean,
   ) => Promise<void>;
 
-  public afterEachInteractionStep: (
+  public afterEachInteractionStep?: (
     interactionStep: IInteractionStep,
     startTime: number,
   ) => Promise<void>;
 
-  public afterInteractionGroups: () => Promise<void>;
+  public afterInteractionGroups?: () => Promise<void>;
 
   public logger: IBoundLog;
 
-  public viewportSize: IViewportSize;
+  // set by initialize(), which runs before any interaction
+  public viewportSize!: IViewportSize;
 
   // Publish rect utils
   public isPointWithinRect = rectUtils.isPointWithinRect;
@@ -92,9 +94,9 @@ export default class Interactor implements IInteractionsHelper {
   public createScrollPointForRect = rectUtils.createScrollPointForRect;
   public isRectInViewport = rectUtils.isRectInViewport;
 
-  private preInteractionPaintStableStatus: { isStable: boolean; timeUntilReadyMs?: number };
+  private preInteractionPaintStableStatus?: { isStable: boolean; timeUntilReadyMs?: number };
 
-  private isReady: Promise<void>;
+  private isReady?: Promise<void>;
 
   private readonly frame: Frame;
 
@@ -118,7 +120,7 @@ export default class Interactor implements IInteractionsHelper {
     return this.frame.page.keyboard;
   }
 
-  private playAllInteractions: IInteractHooks['playInteractions'] =
+  private playAllInteractions: NonNullable<IInteractHooks['playInteractions']> =
     Interactor.defaultPlayInteractions;
 
   constructor(frame: Frame) {
@@ -160,10 +162,10 @@ export default class Interactor implements IInteractionsHelper {
       .catch(resolvablePromise.reject);
   }
 
-  public async reloadJsPath(jsPath: IJsPath): Promise<INodePointer> {
+  public async reloadJsPath(jsPath: IJsPath): Promise<INodePointer | undefined> {
     const containerOffset = await this.frame.getContainerOffset();
     const result = await this.jsPath.reloadJsPath(jsPath, containerOffset);
-    return result.nodePointer;
+    return result.nodePointer ?? undefined;
   }
 
   public async lookupBoundingRect(
@@ -318,7 +320,7 @@ export default class Interactor implements IInteractionsHelper {
       case InteractionCommand.clickDown:
       case InteractionCommand.doubleclick: {
         const { delayMillis, mouseButton, command, mouseResultVerifier } = interactionStep;
-        let interactRect: IRectLookup;
+        let interactRect: IRectLookup | undefined;
         // if this is a jsPath, need to look it up
         if (
           interactionStep.mousePosition &&
@@ -373,7 +375,7 @@ export default class Interactor implements IInteractionsHelper {
 
       case InteractionCommand.type: {
         let counter = 0;
-        for (const keyboardCommand of interactionStep.keyboardCommands) {
+        for (const keyboardCommand of interactionStep.keyboardCommands ?? []) {
           const delay = interactionStep.keyboardDelayBetween;
           const keyupDelay = interactionStep.keyboardKeyupDelay;
           if (counter > 0 && delay) {
@@ -381,13 +383,13 @@ export default class Interactor implements IInteractionsHelper {
           }
 
           if ('keyCode' in keyboardCommand) {
-            const key = getKeyboardKey(keyboardCommand.keyCode);
+            const key = requireKeyboardKey(keyboardCommand.keyCode);
             await this.keyboard.press(key, keyupDelay);
           } else if ('up' in keyboardCommand) {
-            const key = getKeyboardKey(keyboardCommand.up);
+            const key = requireKeyboardKey(keyboardCommand.up);
             await this.keyboard.up(key);
           } else if ('down' in keyboardCommand) {
-            const key = getKeyboardKey(keyboardCommand.down);
+            const key = requireKeyboardKey(keyboardCommand.down);
             await this.keyboard.down(key);
           } else if ('shortcut' in keyboardCommand) {
             await this.keyboard.command(keyboardCommand.shortcut);
@@ -430,6 +432,8 @@ export default class Interactor implements IInteractionsHelper {
 
   private async getInteractionRect(interactionStep: IInteractionStep): Promise<IRectLookup> {
     const mousePosition = interactionStep.mousePosition;
+    // callers only ask for steps that have a mouse position
+    if (!mousePosition) throw new Error(`Interaction step has no mousePosition (${interactionStep.command})`);
     return await this.lookupBoundingRect(mousePosition, {
       relativeToScrollOffset: interactionStep.relativeToScrollOffset,
       useLastKnownPosition: interactionStep.verification === 'none',
@@ -459,7 +463,7 @@ export default class Interactor implements IInteractionsHelper {
     interactions: IInteractionGroups,
   ): Promise<IInteractionGroups> {
     const finalInteractions: IInteractionGroups = [];
-    let relativeToScrollOffset: IPoint;
+    let relativeToScrollOffset: IPoint | undefined;
     for (const group of interactions) {
       const groupCommands: IInteractionGroup = [];
       finalInteractions.push(groupCommands);
@@ -494,11 +498,17 @@ export default class Interactor implements IInteractionsHelper {
   }
 }
 
-async function waitFor(millis: number, resolvable: IResolvablePromise): Promise<void> {
+async function waitFor(millis: number | undefined, resolvable: IResolvablePromise): Promise<void> {
   if (millis === undefined || millis === null) return;
 
   await Promise.race([
     resolvable.promise,
     new Promise(resolve => setTimeout(resolve, millis).unref()),
   ]);
+}
+
+function requireKeyboardKey(keyCode: IKeyboardKeyCode): IKeyboardKey {
+  const key = getKeyboardKey(keyCode);
+  if (!key) throw new Error(`Unknown keyboard key code: ${keyCode}`);
+  return key;
 }

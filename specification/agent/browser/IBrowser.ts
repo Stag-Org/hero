@@ -11,7 +11,8 @@ export default interface IBrowser extends ITypedEventEmitter<IBrowserEvents> {
   majorVersion: number;
   engine: IBrowserEngine;
   devtoolsSession: IDevtoolsSession;
-  browserContextsById: Map<string, IBrowserContext>;
+  // the default (non-incognito) context is stored under undefined
+  browserContextsById: Map<string | undefined, IBrowserContext>;
   hooks: IBrowserHooks;
   close(): Promise<void | Error>;
 }
