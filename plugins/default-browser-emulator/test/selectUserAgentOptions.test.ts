@@ -13,12 +13,12 @@ const userAgentOptions = new UserAgentOptions(dataLoader, browserEngineOptions);
 
 test('should support choosing a specific useragent', async () => {
   const options = selectUserAgentOption(
-    `~ chrome >= ${defaultBrowserEngine.version.major} && chrome < ${
-      Number(defaultBrowserEngine.version.major) + 1
+    `~ chrome >= ${defaultBrowserEngine!.version.major} && chrome < ${
+      Number(defaultBrowserEngine!.version.major) + 1
     }`,
     userAgentOptions,
   );
-  expect(options.browserVersion.major).toBe(defaultBrowserEngine.version.major);
+  expect(options.browserVersion.major).toBe(defaultBrowserEngine!.version.major);
 });
 
 test('should support choosing a specific OS', async () => {
@@ -29,7 +29,7 @@ test('should support choosing a specific OS', async () => {
 
 test('it should find correct browser meta', async () => {
   const browserMeta = DefaultBrowserEmulator.selectBrowserMeta(
-    `Mozilla/5.0 (Macintosh; Intel Mac OS X 13_4_0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${defaultBrowserEngine.version.major}.0.4324.182 Safari/537.36`,
+    `Mozilla/5.0 (Macintosh; Intel Mac OS X 13_4_0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${defaultBrowserEngine!.version.major}.0.4324.182 Safari/537.36`,
   );
   const data = dataLoader.as(browserMeta.userAgentOption) as any;
   const asOsId = data.osDataDir.split('/').pop();
@@ -40,6 +40,6 @@ test('should throw an error for a non-installed pattern', async () => {
   try {
     expect(selectUserAgentOption('~ mac & chrome >= 500000', userAgentOptions)).not.toBeTruthy();
   } catch (err) {
-    expect(err.message).toMatch('No installed UserAgent');
+    expect((err as Error).message).toMatch('No installed UserAgent');
   }
 });

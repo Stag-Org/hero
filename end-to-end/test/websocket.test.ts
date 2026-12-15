@@ -19,7 +19,10 @@ afterEach(Helpers.afterEach);
 
 describe('Websocket tests', () => {
   it('can wait for a websocket', async () => {
-    const mitmServer = await MitmServer.start(null);
+    // this test makes no TLS connections, so it needs no certificate generator
+    const mitmServer = await MitmServer.start(
+      null as unknown as Parameters<typeof MitmServer.start>[0],
+    );
     const upgradeSpy = jest.spyOn(HttpUpgradeHandler.prototype, 'onUpgrade');
     Helpers.needsClosing.push(mitmServer);
 

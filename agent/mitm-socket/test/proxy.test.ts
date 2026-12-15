@@ -50,7 +50,7 @@ test('should be able to send a request through a proxy', async () => {
   Helpers.onClose(async () => tlsConnection.close());
   await tlsConnection.connect(mitmSocketSession);
 
-  const httpResponse = await httpGetWithSocket(`${server.baseUrl}/any`, {}, tlsConnection.socket);
+  const httpResponse = await httpGetWithSocket(`${server.baseUrl}/any`, {}, tlsConnection.socket!);
   expect(httpResponse).toBe(htmlString);
   expect(connect).toHaveBeenCalledTimes(1);
   expect(connect.mock.calls[0][0].url).toBe(`localhost:${server.port}`);
@@ -75,7 +75,7 @@ test('should be able to send a request through a secure proxy with auth', async 
   tlsConnection.setProxyUrl(`https://${password}@localhost:${proxyServer.port}`);
 
   await tlsConnection.connect(mitmSocketSession);
-  const httpResponse = await httpGetWithSocket(`${server.baseUrl}/any`, {}, tlsConnection.socket);
+  const httpResponse = await httpGetWithSocket(`${server.baseUrl}/any`, {}, tlsConnection.socket!);
   expect(httpResponse).toBe(htmlString);
   expect(connect).toHaveBeenCalledTimes(1);
 });
@@ -98,7 +98,7 @@ test('should be able to send a request through a secure proxy with auth using sp
   tlsConnection.setProxyUrl(`https://${password}@localhost:${proxyServer.port}`);
 
   await tlsConnection.connect(mitmSocketSession);
-  const httpResponse = await httpGetWithSocket(`${server.baseUrl}/any`, {}, tlsConnection.socket);
+  const httpResponse = await httpGetWithSocket(`${server.baseUrl}/any`, {}, tlsConnection.socket!);
   expect(httpResponse).toBe(htmlString);
   expect(connect).toHaveBeenCalledTimes(1);
 });
@@ -124,7 +124,7 @@ test('should be able to use a socks5 proxy', async () => {
   Helpers.onClose(async () => tlsConnection.close());
   await tlsConnection.connect(mitmSocketSession);
 
-  const httpResponse = await httpGetWithSocket(`${server.baseUrl}/any`, {}, tlsConnection.socket);
+  const httpResponse = await httpGetWithSocket(`${server.baseUrl}/any`, {}, tlsConnection.socket!);
   expect(httpResponse).toBe(htmlString);
   expect(connect).toHaveBeenCalledTimes(1);
 });
@@ -164,7 +164,7 @@ test('should be able to use a socks5 proxy with auth', async () => {
   await tlsConnection.connect(mitmSocketSession);
 
   const client = http2.connect(server.baseUrl, {
-    createConnection: () => tlsConnection.socket,
+    createConnection: () => tlsConnection.socket!,
   });
   Helpers.onClose(async () => client.close());
 
@@ -211,7 +211,7 @@ test('should be able to use a socks5 proxy with auth, using special characters',
   await tlsConnection.connect(mitmSocketSession);
 
   const client = http2.connect(server.baseUrl, {
-    createConnection: () => tlsConnection.socket,
+    createConnection: () => tlsConnection.socket!,
   });
   Helpers.onClose(async () => client.close());
 
@@ -244,7 +244,7 @@ test('should handle websockets over proxies', async () => {
 
   const wsClient = new WebSocket(`wss://localhost:${serverPort}`, {
     rejectUnauthorized: false,
-    createConnection: () => tlsConnection.socket,
+    createConnection: () => tlsConnection.socket!,
   });
 
   Helpers.onClose(async () => wsClient.close());

@@ -46,7 +46,7 @@ test('will trigger a flow handler when an error occurs', async () => {
   expect(spy).toHaveBeenCalledTimes(1);
 
   const session = Session.get(await hero.sessionId);
-  const commands = session.commands.history;
+  const commands = session!.commands.history;
   expect(commands.filter(x => x.activeFlowHandlerId !== undefined)).toHaveLength(3);
 });
 
@@ -230,7 +230,7 @@ describe('flow commands', () => {
       await field.$click();
       await field.$clearInputText();
       const text = await hero.querySelector('h1').textContent;
-      await field.$type(text);
+      await field.$type(text!);
     });
 
     expect(flowHandlerSpy).toHaveBeenCalledTimes(1);
@@ -239,7 +239,7 @@ describe('flow commands', () => {
     await expect(hero.querySelector('#text-field').value).resolves.toBe('After Flow Handler');
 
     const session = Session.get(await hero.sessionId);
-    const commands = session.commands.history;
+    const commands = session!.commands.history;
     expect(commands.filter(x => x.flowCommandId === 1 && x.retryNumber === 1)).toHaveLength(6); // type is 2
   });
 
@@ -265,7 +265,7 @@ describe('flow commands', () => {
       flowCommandSpy();
       const field = await hero.querySelector('#text-field').$waitForVisible({ timeoutMs: 500 });
       const text = await hero.querySelector('h1').textContent;
-      await field.$type(text);
+      await field!.$type(text!);
     });
 
     await expect(hero.querySelector('#text-field').value).resolves.toBe('After Flow Handler');
@@ -274,7 +274,7 @@ describe('flow commands', () => {
     expect(flowCommandSpy).toHaveBeenCalledTimes(2);
 
     const session = Session.get(await hero.sessionId);
-    const commands = session.commands.history;
+    const commands = session!.commands.history;
     expect(commands.filter(x => x.flowCommandId === 1 && x.retryNumber === 1)).toHaveLength(6); // type is 2 (focus/interact), waitForVisible is 3 (add/remove/return node pointer)
   });
 
@@ -315,7 +315,7 @@ describe('flow commands', () => {
       async () => {
         flowCommandSpy();
         const field = await hero.querySelector('#text').$waitForVisible({ timeoutMs: 500 });
-        await field.$type('test');
+        await field!.$type('test');
       },
       {
         maxRetries: 2,

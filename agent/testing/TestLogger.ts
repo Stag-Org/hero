@@ -28,7 +28,11 @@ export default class TestLogger implements ILog {
   public readonly boundContext: any = {};
   private readonly module: string;
 
-  constructor(readonly outPath: string, module: NodeModule, boundContext?: any) {
+  constructor(
+    readonly outPath: string,
+    module: NodeModule,
+    boundContext?: any,
+  ) {
     this.module = module ? extractPathFromModule(module) : '';
     if (boundContext) this.boundContext = boundContext;
     if (this.module.includes('DevtoolsSessionLogger') && isDevtoolsLogging) {
@@ -61,16 +65,16 @@ export default class TestLogger implements ILog {
   }
 
   protected log(level: ILogEntry['level'], action: string, data?: ILogData | any): number {
-    let logData: object;
-    let sessionId: string = this.boundContext.sessionId;
-    let parentId: number;
+    let logData: Record<string, unknown> | undefined;
+    let sessionId = this.boundContext.sessionId;
+    let parentId: number | undefined;
     const mergedData = { ...data, context: this.boundContext };
     if (mergedData) {
       for (const [key, val] of Object.entries(mergedData)) {
         if (key === 'parentLogId') parentId = val as number;
         else if (key === 'sessionId') sessionId = val as string;
         else {
-          if (!logData) logData = {};
+          logData ??= {};
           logData[key] = val;
         }
       }

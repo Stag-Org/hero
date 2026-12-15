@@ -124,7 +124,7 @@ export async function runHttpsServer(
     },
     close(): Promise<void> {
       if (httpServer.isClosing) {
-        return null;
+        return Promise.resolve();
       }
       httpServer.isClosing = true;
       return destroyServer();
@@ -155,11 +155,11 @@ export async function runHttpServer(
   const destroyServer = destroyServerFn(server);
   server.on('request', async (request, response) => {
     if (handler) return handler(request, response);
-    if (onRequest) onRequest(request.url, request.method, request.headers);
+    if (onRequest) onRequest(request.url ?? '/', request.method ?? 'GET', request.headers);
     if (addToResponse) addToResponse(response);
 
     let pageBody = 'Hello';
-    const requestUrl = Url.parse(request.url);
+    const requestUrl = Url.parse(request.url ?? '/');
     if (requestUrl.pathname === '/') {
       return response.end(`<html><head></head><body>Hello world</body></html>`);
     }
@@ -203,7 +203,7 @@ export async function runHttpServer(
     },
     close() {
       if (httpServer.isClosing) {
-        return null;
+        return Promise.resolve();
       }
       httpServer.isClosing = true;
       return destroyServer();
@@ -286,7 +286,7 @@ export async function http2Get(
   proxyUrl?: string,
 ): Promise<string> {
   const hostUrl = new URL(host);
-  const socketSession = new MitmSocketSession(TestLogger.forTest(module.parent), {
+  const socketSession = new MitmSocketSession(TestLogger.forTest(module.parent ?? module), {
     clientHelloId: 'Chrome79',
     rejectUnauthorized: false,
   });
@@ -301,8 +301,10 @@ export async function http2Get(
   Helpers.onClose(() => tlsConnection.close());
   await tlsConnection.connect(socketSession);
 
+  const tlsSocket = tlsConnection.socket;
+  if (!tlsSocket) throw new Error(`The TLS connection to ${host} has no socket.`);
   const client = http2.connect(host, {
-    createConnection: () => tlsConnection.socket,
+    createConnection: () => tlsSocket,
   });
   Helpers.onClose(() => client.close());
   const responseStream = await client.request(headers);
@@ -337,7 +339,7 @@ export async function runHttp2Server(
     },
     close() {
       if (httpServer.isClosing) {
-        return null;
+        return Promise.resolve();
       }
       httpServer.isClosing = true;
       for (const session of sessions) {
@@ -376,7 +378,8 @@ export function httpGetWithSocket(
       url,
       {
         ...clientOptions,
-        agent: null,
+        // no agent: Node uses createConnection directly (undefined acts like null here)
+        agent: undefined,
         createConnection: () => socket,
       },
       async res => {
@@ -402,7 +405,7 @@ export function getTlsConnection(
 ): MitmSocket {
   const tlsConnection = new MitmSocket(
     `session${(sessionId += 1)}`,
-    TestLogger.forTest(module.parent),
+    TestLogger.forTest(module.parent ?? module),
     {
       host,
       port: String(serverPort),

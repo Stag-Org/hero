@@ -36,7 +36,7 @@ describe('Load test', () => {
 
   it('should be able to capture navigation events under load', async () => {
     const concurrent = new Array(50).fill(0).map(async () => {
-      let page: Page;
+      let page: Page | undefined;
       try {
         page = await context.newPage();
         await page.goto(server.url('link.html'), { timeoutMs: 75e3 });

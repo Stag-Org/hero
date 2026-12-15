@@ -8,7 +8,7 @@ describe('Page.popups', () => {
   let page: Page;
   let browser: Browser;
   let context: BrowserContext;
-  const needsClosing = [];
+  const needsClosing: { close(): Promise<void> }[] = [];
 
   beforeAll(async () => {
     server = await TestServer.create(0);
@@ -82,8 +82,8 @@ describe('Page.popups', () => {
 
     it('should be able to capture concurrent popup navigations', async () => {
       const concurrent = new Array(5).fill(0).map(async () => {
-        let newPage: Page;
-        let popup: Page;
+        let newPage: Page | undefined;
+        let popup: Page | undefined;
         try {
           newPage = await context.newPage();
           await newPage.goto(server.url('popup.html'));
@@ -97,7 +97,7 @@ describe('Page.popups', () => {
           expect(popup.mainFrame.url).toBe(server.emptyPage);
         } finally {
           await popup?.close();
-          await newPage.close();
+          await newPage?.close();
         }
       });
       await Promise.all(concurrent);

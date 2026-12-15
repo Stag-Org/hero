@@ -10,7 +10,7 @@ let pool: Pool;
 
 const logger = TestLogger.forTest(module);
 
-const chromeVersion = defaultBrowserEngine.version.major;
+const chromeVersion = defaultBrowserEngine!.version.major;
 
 beforeEach(Helpers.beforeEach);
 beforeAll(async () => {
@@ -42,7 +42,7 @@ describe('user agent and platform', () => {
     });
     Helpers.needsClosing.push(agent);
     const agentMeta = await agent.emulationProfile.userAgentOption;
-    expect(agentMeta.string).toBe(userAgentSelector);
+    expect(agentMeta!.string).toBe(userAgentSelector);
   });
 
   it('should be able to configure a userAgent with a range', async () => {
@@ -55,9 +55,9 @@ describe('user agent and platform', () => {
     Helpers.needsClosing.push(agent);
 
     const agentMeta = await agent.emulationProfile.userAgentOption;
-    const chromeMatch = agentMeta.string.match(/Chrome\/(\d+)/);
+    const chromeMatch = agentMeta!.string.match(/Chrome\/(\d+)/);
     expect(chromeMatch).toBeTruthy();
-    const version = Number(chromeMatch[1]);
+    const version = Number(chromeMatch![1]);
     expect(version).toBe(Number(chromeVersion));
   });
 
@@ -71,9 +71,9 @@ describe('user agent and platform', () => {
     Helpers.needsClosing.push(agent);
 
     const agentMeta = await agent.emulationProfile.userAgentOption;
-    const chromeMatch = agentMeta.string.match(/Chrome\/(\d+)/);
+    const chromeMatch = agentMeta!.string.match(/Chrome\/(\d+)/);
     expect(chromeMatch).toBeTruthy();
-    const version = Number(chromeMatch[1]);
+    const version = Number(chromeMatch![1]);
     expect(version).toBe(Number(chromeVersion));
   });
 
@@ -129,7 +129,7 @@ describe('user agent and platform', () => {
     const frameParams = await frameXhr;
 
     for (const useragent of requestUserAgentStrings) {
-      expect(useragent).toBe(agentMeta.string);
+      expect(useragent).toBe(agentMeta!.string);
     }
 
     const windowParams: any = {};
@@ -137,7 +137,7 @@ describe('user agent and platform', () => {
       windowParams[prop] = await page.evaluate(`navigator.${prop}`);
     }
 
-    expect(agentMeta.string).toBe(windowParams.userAgent);
+    expect(agentMeta!.string).toBe(windowParams.userAgent);
     expect(agent.emulationProfile.windowNavigatorPlatform).toBe(windowParams.platform);
 
     for (const prop of propsToGet) {
@@ -147,7 +147,7 @@ describe('user agent and platform', () => {
       `navigator.userAgentData.getHighEntropyValues(['platformVersion', 'architecture', 'bitness', 'model', 'uaFullVersion'])`,
     );
     // (getHighEntropyValues also returns platform, which is not navigator.platform)
-    for (const [prop, value] of Object.entries(extras)) {
+    for (const [prop, value] of Object.entries(extras as Record<string, unknown>)) {
       expect(`${prop}=${JSON.stringify((frameParams as any).extras[prop])}`).toStrictEqual(
         `${prop}=${JSON.stringify(value)}`,
       );
@@ -163,7 +163,7 @@ describe('user agent and platform', () => {
     const requestUserAgentStrings: string[] = [];
 
     const httpsServer = await Helpers.runHttpsServer(async (req, res) => {
-      requestUserAgentStrings.push(req.headers['user-agent']);
+      requestUserAgentStrings.push(req.headers['user-agent']!);
       if (req.url === '/s2-page1') {
         res.end(
           `<html lang="en">
@@ -202,7 +202,7 @@ describe('user agent and platform', () => {
 
     const page1WindowParams = await getParams();
 
-    expect(agentMeta.string).toBe(page1WindowParams.userAgent);
+    expect(agentMeta!.string).toBe(page1WindowParams.userAgent);
     expect(agent.emulationProfile.windowNavigatorPlatform).toBe(page1WindowParams.platform);
 
     await page.click('a');
@@ -214,7 +214,7 @@ describe('user agent and platform', () => {
       );
     }
 
-    const page2StartParams = await page.evaluate('startPageVars');
+    const page2StartParams = await page.evaluate<Record<string, unknown>>('startPageVars');
     for (const prop of propsToGet) {
       expect(`${prop}=${page2StartParams[prop]}`).toStrictEqual(
         `${prop}=${page1WindowParams[prop]}`,
@@ -233,7 +233,7 @@ describe('user agent and platform', () => {
       expect(backParams[key]).toStrictEqual(page1WindowParams[key]);
     }
     for (const useragent of requestUserAgentStrings) {
-      expect(useragent).toStrictEqual(agentMeta.string);
+      expect(useragent).toStrictEqual(agentMeta!.string);
     }
   });
 
@@ -305,7 +305,7 @@ new Worker(blobUrl).postMessage('');
     const blobParams = await blobXhr;
 
     for (const useragent of requestUserAgentStrings) {
-      expect(useragent).toBe(agentMeta.string);
+      expect(useragent).toBe(agentMeta!.string);
     }
 
     for (const prop of propsToGet) {
@@ -389,7 +389,7 @@ self.addEventListener('message', async event => {
     const params = await xhr;
 
     for (const useragent of requestUserAgentStrings) {
-      expect(useragent).toBe(agentMeta.string);
+      expect(useragent).toBe(agentMeta!.string);
     }
 
     for (const prop of propsToGet) {
@@ -402,7 +402,7 @@ self.addEventListener('message', async event => {
     let jsonResult = new Resolvable<string>();
     const httpsServer = await Helpers.runHttpsServer(async (req, res) => {
       res.setHeader('access-control-allow-origin', '*');
-      if (req.url.match('/creepjs/tests/workers.html')) {
+      if (req.url!.match('/creepjs/tests/workers.html')) {
         res.end(`<!DOCTYPE html>
       <html lang="en">
       <body>
@@ -410,7 +410,7 @@ self.addEventListener('message', async event => {
           <script src="workers.js"></script>
       </body>
       </html>`);
-      } else if (req.url.includes('worker-result')) {
+      } else if (req.url!.includes('worker-result')) {
         const result = await Helpers.readableToBuffer(req);
         jsonResult.resolve(result.toString());
         res.end('');

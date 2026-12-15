@@ -51,13 +51,13 @@ const browserEngineOptions = new BrowserEngineOptions(
   process.env.ULX_DEFAULT_BROWSER_ID,
 );
 const userAgentOptions = new UserAgentOptions(dataLoader, browserEngineOptions);
-const chromeMajor = Number(defaultBrowserEngine.version.major);
+const chromeMajor = Number(defaultBrowserEngine!.version.major);
 
 // one user agent (and so one emulator data folder) per operating system, eg mac-os-15, windows-11
 const operatingSystemIds = [
   ...new Set(
     userAgentOptions.installedOptions
-      .filter(x => x.browserId === defaultBrowserEngine.id)
+      .filter(x => x.browserId === defaultBrowserEngine!.id)
       .map(x => x.operatingSystemId),
   ),
 ].sort();
@@ -110,7 +110,7 @@ beforeAll(async () => {
 afterAll(Helpers.afterAll);
 
 function selectorFor(osId: string): string {
-  const [, name, version] = osId.match(/^(mac-os|windows)-(.+)$/);
+  const [, name, version] = osId.match(/^(mac-os|windows)-(.+)$/)!;
   return `~ chrome >= ${chromeMajor} & chrome < ${chromeMajor + 1} & ${
     name === 'mac-os' ? 'mac' : 'windows'
   } = ${version.replace(/-/g, '.')}`;
@@ -133,10 +133,10 @@ async function collectIdentity(osId: string, deviceProfile?: IDeviceProfile): Pr
     return {
       id,
       osId,
-      userAgentOption,
-      timezoneId,
-      deviceProfile: agent.emulationProfile.deviceProfile,
-      collectedHints: dataLoader.as(userAgentOption).userAgentHints as any,
+      userAgentOption: userAgentOption!,
+      timezoneId: timezoneId!,
+      deviceProfile: agent.emulationProfile.deviceProfile!,
+      collectedHints: dataLoader.as(userAgentOption!).userAgentHints as any,
       collected,
       headerSets: collectedHeaderSets(collected, requests, id),
     };
@@ -168,7 +168,7 @@ function equalCheck(name: string, actual: any, expected: any): ICheck {
 
 function surfacesOf(identity: IIdentity): ISurfaceReading[] {
   const { page, iframe, worker } = identity.collected;
-  return [page, iframe, worker].filter(Boolean);
+  return [page, iframe, worker].filter((x): x is ISurfaceReading => !!x);
 }
 
 function webGlReadings(identity: IIdentity): [string, IWebGlReading][] {
@@ -208,7 +208,9 @@ const webGlParameterNames: Record<string, string> = {
   36341: 'HIGH_INT',
 };
 
-function parseBrandHeader(header: string): { brand: string; version: string }[] {
+function parseBrandHeader(
+  header: string | undefined,
+): { brand: string; version: string }[] | undefined {
   if (!header) return undefined;
   return [...header.matchAll(/"([^"]*)";v="([^"]*)"/g)].map(([, brand, version]) => ({
     brand,
@@ -373,10 +375,14 @@ describeOnLinux.each(operatingSystemIds)('a session emulating %s', osId => {
     const checks: ICheck[] = [];
     for (const surface of surfacesOf(identity)) {
       checks.push(
-        equalCheck(`${surface.surface}: keys`, surface.userAgentData.highEntropyKeys, expectedKeys),
+        equalCheck(
+          `${surface.surface}: keys`,
+          surface.userAgentData!.highEntropyKeys,
+          expectedKeys,
+        ),
         equalCheck(
           `${surface.surface}: keys with no hints asked for`,
-          surface.userAgentData.highEntropyWithNoHintsKeys,
+          surface.userAgentData!.highEntropyWithNoHintsKeys,
           ['brands', 'mobile', 'platform'],
         ),
       );
@@ -388,7 +394,7 @@ describeOnLinux.each(operatingSystemIds)('a session emulating %s', osId => {
     const collected = identity.collectedHints?.jsHighEntropyHints ?? {};
     const checks: ICheck[] = [];
     for (const surface of surfacesOf(identity)) {
-      const high = surface.userAgentData.highEntropy;
+      const high = surface.userAgentData!.highEntropy;
       checks.push(
         equalCheck(
           `${surface.surface}: architecture`,
@@ -432,15 +438,15 @@ describeOnLinux.each(operatingSystemIds)('a session emulating %s', osId => {
     const checks: ICheck[] = [];
     const lists: [string, { brand: string; version: string }[]][] = surfacesOf(identity).map(x => [
       x.surface,
-      x.userAgentData.highEntropy.fullVersionList,
+      x.userAgentData!.highEntropy.fullVersionList,
     ]);
     for (const setName of ['page fetch', 'iframe document']) {
       lists.push([
         `${setName} header`,
-        parseBrandHeader(getHeader(identity.headerSets[setName], 'sec-ch-ua-full-version-list')),
+        parseBrandHeader(getHeader(identity.headerSets[setName], 'sec-ch-ua-full-version-list'))!,
       ]);
     }
-    const uaFullVersion = identity.collected.page.userAgentData.highEntropy.uaFullVersion;
+    const uaFullVersion = identity.collected.page.userAgentData!.highEntropy.uaFullVersion;
     for (const [name, list] of lists) {
       for (const { brand, version } of list ?? []) {
         if (isPlaceholderBrand(brand)) continue;
@@ -522,12 +528,12 @@ describeOnLinux.each(operatingSystemIds)('a session emulating %s', osId => {
     const { deviceProfile } = identity;
     const checks: ICheck[] = [];
     for (const [name, gl] of webGlReadings(identity)) {
-      for (const [enumValue, value] of Object.entries(deviceProfile.webGlParameters)) {
+      for (const [enumValue, value] of Object.entries(deviceProfile.webGlParameters ?? {})) {
         const parameterName = webGlParameterNames[enumValue];
         if (!parameterName) continue;
         checks.push(equalCheck(`${name}: ${parameterName}`, gl.parameters[parameterName], value));
       }
-      for (const [key, format] of Object.entries(deviceProfile.webGlShaderPrecisionFormats)) {
+      for (const [key, format] of Object.entries(deviceProfile.webGlShaderPrecisionFormats ?? {})) {
         const [shaderType, precisionType] = key.split(',');
         const label = `${webGlParameterNames[shaderType]}.${webGlParameterNames[precisionType]}`;
         checks.push(equalCheck(`${name}: precision ${label}`, gl.shaderPrecision[label], format));
@@ -576,8 +582,8 @@ describeOnLinux.each(operatingSystemIds)('a session emulating %s', osId => {
       const screenIds = device.configurations
         .filter(
           x =>
-            !(Number(userAgentOption.operatingSystemVersion.major) < x.minOsVersion) &&
-            !(Number(userAgentOption.operatingSystemVersion.major) > x.maxOsVersion),
+            !(Number(userAgentOption.operatingSystemVersion.major) < x.minOsVersion!) &&
+            !(Number(userAgentOption.operatingSystemVersion.major) > x.maxOsVersion!),
         )
         .flatMap(x => x.screens);
       checks.push({
@@ -585,14 +591,14 @@ describeOnLinux.each(operatingSystemIds)('a session emulating %s', osId => {
         ok: screenIds.some(id => {
           const screen = screens[id];
           return (
-            screen.width === s.width &&
-            screen.height === s.height &&
-            screen.devicePixelRatio === s.devicePixelRatio &&
-            screen.colorDepth === s.colorDepth
+            screen.width === s!.width &&
+            screen.height === s!.height &&
+            screen.devicePixelRatio === s!.devicePixelRatio &&
+            screen.colorDepth === s!.colorDepth
           );
         }),
         detail: {
-          screen: [s.width, s.height, s.devicePixelRatio, s.colorDepth],
+          screen: [s!.width, s!.height, s!.devicePixelRatio, s!.colorDepth],
           device: screenIds,
         },
       });
@@ -603,7 +609,7 @@ describeOnLinux.each(operatingSystemIds)('a session emulating %s', osId => {
         name: 'jsHeapSizeLimit rounds to the emulated limit',
         ok:
           roundMemorySize(page.hardware.jsHeapSizeLimit) ===
-          roundMemorySize(deviceProfile.maxHeapSize),
+          roundMemorySize(deviceProfile.maxHeapSize!),
         detail: { actual: page.hardware.jsHeapSizeLimit, expected: deviceProfile.maxHeapSize },
       },
       {
@@ -670,7 +676,7 @@ describeOnLinux('the devices sessions can be given', () => {
       for (let i = 0; i < 200; i += 1) {
         const userAgentOption = selectUserAgentOption(selectorFor(osId), userAgentOptions);
         seen.add(
-          buildUserAgentData(userAgentOption, dataLoader.as(userAgentOption)).platformVersion,
+          buildUserAgentData(userAgentOption, dataLoader.as(userAgentOption))!.platformVersion,
         );
       }
       for (const version of seen) {
@@ -695,11 +701,11 @@ describeOnLinux('the devices sessions can be given', () => {
         const deviceProfile: IDeviceProfile = {};
         configureDeviceProfile(deviceProfile, {
           userAgentOption,
-          architecture: buildUserAgentData(userAgentOption, dataLoader.as(userAgentOption))
+          architecture: buildUserAgentData(userAgentOption, dataLoader!.as(userAgentOption))!
             .architecture,
         });
         const { hardwareConcurrency, deviceMemory } = deviceProfile;
-        if (deviceMemory < memoryCap && deviceMemory * 2 < hardwareConcurrency) {
+        if (deviceMemory! < memoryCap && deviceMemory! * 2 < hardwareConcurrency!) {
           impossible.add(`${osId}: ${hardwareConcurrency} cores with ${deviceMemory} GB`);
         }
       }

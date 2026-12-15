@@ -12,5 +12,5 @@
     "../agent/main/injected-scripts/PaintEvents.ts",
     "../core/injected-scripts/interactReplayer.ts"
   ],
-  "exclude": ["**/node_modules", "test", "**/test/**"]
+  "exclude": ["**/node_modules"]
 }

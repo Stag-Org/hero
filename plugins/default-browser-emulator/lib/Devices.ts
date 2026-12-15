@@ -213,7 +213,7 @@ export function roundMemorySize(size: number): number {
  * that reads performance.memory in the next 50 ms then gets rounded values where Chrome reports precise ones.
  */
 export function needsHeapSizeLimitPatch(
-  maxHeapSize: number,
+  maxHeapSize: number | undefined,
   chromeMajor: number,
   hostMemoryBytes = Os.totalmem(),
 ): boolean {
@@ -222,7 +222,7 @@ export function needsHeapSizeLimitPatch(
   return roundMemorySize(hostLimit) !== roundMemorySize(maxHeapSize);
 }
 
-export function getDevice(id: string): IDevice | undefined {
+export function getDevice(id: string | undefined): IDevice | undefined {
   return getDeviceCatalog().devices.find(device => device.id === id);
 }
 

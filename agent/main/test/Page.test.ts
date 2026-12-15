@@ -22,7 +22,7 @@ describe('Pages', () => {
   let page: Page;
   let browser: Browser;
   let context: BrowserContext;
-  const needsClosing = [];
+  const needsClosing: { close(): Promise<void> }[] = [];
 
   beforeAll(async () => {
     const hooks = new PageHooks();
@@ -57,12 +57,12 @@ describe('Pages', () => {
   describe('basic', () => {
     it('should reject all promises when page is closed', async () => {
       const newPage = await context.newPage();
-      let error = null;
+      let error: Error | null = null;
       await Promise.all([
         newPage.evaluate(`new Promise(r => {})`).catch(e => (error = e)),
         newPage.close(),
       ]);
-      expect(error.message).toContain('Cancel Pending');
+      expect(error!.message).toContain('Cancel Pending');
     });
 
     // TODO re-enable once we support console logging
@@ -76,7 +76,7 @@ describe('Pages', () => {
       await page.click('div');
       const mainFrameId = page.mainFrame.frameId;
       await page.close();
-      
+
       const message = await waitForConsole;
       await expect(message.message).toBe('Before called');
       await expect(message.frameId).toBe(mainFrameId);
@@ -108,7 +108,7 @@ describe('Pages', () => {
       await Promise.all([
         page.evaluate(`window.location.hash = 'dynamic';`),
         page.mainFrame.waitOn('frame-navigated', event => {
-          return event.navigatedInDocument;
+          return event.navigatedInDocument === true;
         }),
       ]);
       expect(page.mainFrame.url).toBe(`${server.emptyPage}#dynamic`);
@@ -188,7 +188,8 @@ describe('Pages', () => {
     function trackCallbacks(name: string): { calls: { payload: string; frameId: number }[] } {
       const result = { calls: [] as { payload: string; frameId: number }[] };
       page.on('page-callback-triggered', event => {
-        if (event.name === name) result.calls.push({ payload: event.payload, frameId: event.frameId });
+        if (event.name === name)
+          result.calls.push({ payload: event.payload, frameId: event.frameId });
       });
       return result;
     }
@@ -210,10 +211,15 @@ describe('Pages', () => {
         await page.goto(server.url('empty.html'));
         await page.mainFrame.waitForLoad({ loadStatus: 'DomContentLoaded' });
         await waitFor(() => tracked.calls.length >= 2);
-        expect(tracked.calls[1]).toEqual({ payload: '/empty.html', frameId: page.mainFrame.frameId });
+        expect(tracked.calls[1]).toEqual({
+          payload: '/empty.html',
+          frameId: page.mainFrame.frameId,
+        });
 
         const bindingName = (page.framesManager as any).isolatedCallbacks.bindingName;
-        expect(await page.evaluate(`typeof window[${JSON.stringify(bindingName)}]`)).toBe('undefined');
+        expect(await page.evaluate(`typeof window[${JSON.stringify(bindingName)}]`)).toBe(
+          'undefined',
+        );
         const commands = sendSpy.mock.calls.map(x => x[0]);
         expect(commands).not.toContain('Console.enable');
         expect(commands).not.toContain('Runtime.enable');
@@ -230,16 +236,18 @@ describe('Pages', () => {
       await page.goto(server.url('frames/one-frame.html'));
       await page.mainFrame.waitForLoad({ loadStatus: 'AllContentLoaded' });
       await waitFor(() => tracked.calls.length >= 2);
-      const child = page.frames.find(x => x.parentId === page.mainFrame.id && x.url.endsWith('frame.html'));
+      const child = page.frames.find(
+        x => x.parentId === page.mainFrame.id && x.url!.endsWith('frame.html'),
+      );
       expect(tracked.calls).toEqual(
         expect.arrayContaining([
           { payload: '/frames/one-frame.html', frameId: page.mainFrame.frameId },
-          { payload: '/frames/frame.html', frameId: child.frameId },
+          { payload: '/frames/frame.html', frameId: child!.frameId },
         ]),
       );
       const { bindingName, queueName } = (page.framesManager as any).isolatedCallbacks;
       for (const frame of [page.mainFrame, child]) {
-        const visible = await frame.evaluate(
+        const visible = await frame!.evaluate(
           `[typeof window[${JSON.stringify(bindingName)}], typeof window[${JSON.stringify(queueName)}]]`,
         );
         expect(visible).toEqual(['undefined', 'undefined']);
@@ -257,7 +265,8 @@ describe('Pages', () => {
       const keyedPage = await keyedContext.newPage();
       const calls: { payload: string; frameId: number }[] = [];
       keyedPage.on('page-callback-triggered', event => {
-        if (event.name === 'mainPing') calls.push({ payload: event.payload, frameId: event.frameId });
+        if (event.name === 'mainPing')
+          calls.push({ payload: event.payload, frameId: event.frameId });
       });
       await keyedPage.addNewDocumentScript(`callback('mainPing', location.pathname)`, false, {
         mainPing: null,
@@ -265,7 +274,9 @@ describe('Pages', () => {
       await keyedPage.goto(server.url('tamperable.html'));
       await keyedPage.mainFrame.waitForLoad({ loadStatus: 'DomContentLoaded' });
       await waitFor(() => calls.length >= 1);
-      expect(calls).toEqual([{ payload: '/tamperable.html', frameId: keyedPage.mainFrame.frameId }]);
+      expect(calls).toEqual([
+        { payload: '/tamperable.html', frameId: keyedPage.mainFrame.frameId },
+      ]);
     });
   });
 
@@ -280,7 +291,7 @@ describe('Pages', () => {
     });
 
     it.failing('should emit same log twice', async () => {
-      const messages = [];
+      const messages: string[] = [];
       page.on('console', m => messages.push(m.message));
       await page.evaluate(`
     for (let i = 0; i < 2; ++i) console.log('hello');

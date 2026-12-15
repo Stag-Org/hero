@@ -41,16 +41,17 @@ describe('typing', () => {
     let totalMillis = 0;
     await humanEmulator.playInteractions(
       groups,
-      async (interactionStep) => {
+      async interactionStep => {
         expect(interactionStep.keyboardKeyupDelay).toBeGreaterThanOrEqual(10);
         expect(interactionStep.keyboardKeyupDelay).toBeLessThanOrEqual(60);
 
         expect(interactionStep.keyboardDelayBetween).toBeGreaterThanOrEqual(353 - 60 - 353 / 2);
-        totalMillis += interactionStep.keyboardDelayBetween + interactionStep.keyboardKeyupDelay;
+        totalMillis +=
+          (interactionStep.keyboardDelayBetween ?? 0) + (interactionStep.keyboardKeyupDelay ?? 0);
         count += 1;
-        return null;
+        return;
       },
-      null,
+      null as unknown as IInteractionsHelper,
     );
     const chars = 'Test typing sentence'.length;
     expect(count).toBe(chars);
@@ -67,14 +68,14 @@ describe('move', () => {
     const humanEmulator = new HumanEmulator({
       logger: log as IBoundLog,
     });
-    const commands = [];
+    const commands: IInteractionStep[] = [];
     // @ts-ignore
     await humanEmulator.scroll(
       {
         command: 'move',
         mousePosition: [['document', 'querySelector', 'x']],
       },
-      async (step) => {
+      async step => {
         commands.push(step);
       },
       createInteractHelper({
@@ -97,14 +98,14 @@ describe('move', () => {
 describe('scroll', () => {
   test('should break a scroll into a curve', async () => {
     const humanEmulator = new HumanEmulator({ logger });
-    const commands = [];
+    const commands: IInteractionStep[] = [];
     // @ts-ignore
     await humanEmulator.scroll(
       {
         command: 'scroll',
         mousePosition: [['document', 'querySelector', 'x']],
       },
-      async (step) => {
+      async step => {
         commands.push(step);
       },
       createInteractHelper({
@@ -125,14 +126,14 @@ describe('scroll', () => {
 
   test('should not scroll if over half in screen', async () => {
     const humanEmulator = new HumanEmulator({ logger });
-    const commands = [];
+    const commands: IInteractionStep[] = [];
     // @ts-ignore
     await humanEmulator.scroll(
       {
         command: 'scroll',
         mousePosition: [['document', 'querySelector', 'x']],
       },
-      async (step) => {
+      async step => {
         commands.push(step);
       },
       createInteractHelper({
@@ -160,7 +161,7 @@ describe('scroll', () => {
         command: 'scroll',
         mousePosition: [['document', 'querySelector', 'x']],
       },
-      async (step) => {
+      async step => {
         commands.push(step);
       },
       createInteractHelper({
@@ -178,13 +179,13 @@ describe('scroll', () => {
 
     expect(commands.length).toBeGreaterThan(2);
 
-    const scrolls = commands.filter((x) => x.command === 'scroll');
+    const scrolls = commands.filter(x => x.command === 'scroll');
     for (let i = 0; i < scrolls.length; i += 1) {
       const current = scrolls[i];
       const next = scrolls[i + 1];
       if (current && next) {
         const diff = Math.round(
-          Math.abs((next.mousePosition[1] as number) - (current.mousePosition[1] as number)),
+          Math.abs((next.mousePosition![1] as number) - (current.mousePosition![1] as number)),
         );
         expect(diff).toBeLessThanOrEqual(500);
       }
@@ -217,7 +218,7 @@ function createInteractHelper(extras: Partial<IInteractionsHelper>): IInteractio
         didTrigger: () => Promise.resolve({ didClickLocation: true } as any),
       });
     },
-    reloadJsPath: () => Promise.resolve(null),
+    reloadJsPath: () => Promise.resolve(undefined),
     ...rectUtils,
     ...extras,
   };

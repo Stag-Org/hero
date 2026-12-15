@@ -123,7 +123,7 @@ async function call(client: Client, name: string, args: any = {}): Promise<strin
 function refOf(snapshot: string, name: string): number {
   const line = snapshot.split('\n').find(x => x.includes(`"${name}"`) && x.includes('[ref='));
   if (!line) throw new Error(`No ref for ${name} in\n${snapshot}`);
-  return Number(line.match(/\[ref=(\d+)]/)[1]);
+  return Number(line.match(/\[ref=(\d+)]/)![1]);
 }
 
 test('an MCP client can list the tools, read a page as Markdown, click a link by ref and read the next page', async () => {
@@ -203,7 +203,7 @@ test('type and select act on the right elements with trusted input', async () =>
     /combobox "" \[ref=\d+] value="Small" options="Small \| Medium \| Large"/,
   );
   const search = refOf(snapshot, 'Search');
-  const size = Number(snapshot.match(/combobox "" \[ref=(\d+)]/)[1]);
+  const size = Number(snapshot.match(/combobox "" \[ref=(\d+)]/)![1]);
   await call(client, 'type', { ref: search, text: 'hero mcp' });
   await call(client, 'select', { ref: size, value: 'Large' });
   await call(client, 'click', { ref: refOf(snapshot, 'Go') });
@@ -229,14 +229,14 @@ test('snapshot and Markdown switch on no DevTools domain', async () => {
 
   await call(client, 'navigate', { url: `${baseUrl}/article` });
   const hero = await session.getHero();
-  const coreSession = Session.get(await hero.sessionId);
+  const coreSession = Session.get(await hero.sessionId)!;
   const enabled = (): Set<string> => {
     coreSession.db.flush();
     return new Set(
       coreSession.db.devtoolsMessages
         .all()
         .filter(x => x.send && x.method?.endsWith('.enable'))
-        .map(x => x.method),
+        .map(x => x.method!),
     );
   };
   const before = enabled();

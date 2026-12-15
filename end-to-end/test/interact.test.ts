@@ -55,7 +55,7 @@ describe('basic Interact tests', () => {
       await hero1.goto(url);
 
       const cookie = await hero1.activeTab.cookieStorage.getItem('ulixee');
-      expect(cookie.value).toBe('test1');
+      expect(cookie!.value).toBe('test1');
     }
 
     {
@@ -65,9 +65,9 @@ describe('basic Interact tests', () => {
       const cookieStorage = await hero1.activeTab.cookieStorage;
       expect(await cookieStorage.length).toBe(2);
       const cookie1 = await cookieStorage.getItem('ulixee');
-      expect(cookie1.value).toBe('test1');
+      expect(cookie1!.value).toBe('test1');
       const cookie2 = await cookieStorage.getItem('ulixee2');
-      expect(cookie2.value).toBe('test2');
+      expect(cookie2!.value).toBe('test2');
     }
 
     {
@@ -80,7 +80,7 @@ describe('basic Interact tests', () => {
       const cookieStorage = await hero2.activeTab.cookieStorage;
       expect(await cookieStorage.length).toBe(1);
       const cookie = await cookieStorage.getItem('ulixee3');
-      expect(cookie.value).toBe('test3');
+      expect(cookie!.value).toBe('test3');
 
       await hero2.close();
     }
@@ -203,10 +203,10 @@ describe('basic Interact tests', () => {
     const frameElement = hero.document.querySelector('#frame1');
     await hero.waitForElement(frameElement);
     const frameEnv = await hero.activeTab.getFrameEnvironment(frameElement);
-    await frameEnv.waitForLoad(LocationStatus.AllContentLoaded);
+    await frameEnv!.waitForLoad(LocationStatus.AllContentLoaded);
 
-    await hero.click(frameEnv.document.querySelector('a'));
-    expect(await frameEnv.getJsValue('lastClicked', { world: 'main' })).toBe('clickedit');
+    await hero.click(frameEnv!.document.querySelector('a'));
+    expect(await frameEnv!.getJsValue('lastClicked', { world: 'main' })).toBe('clickedit');
 
     await hero.close();
   });
@@ -264,7 +264,7 @@ describe('basic Interact tests', () => {
     const sessionId = await hero.sessionId;
     const tabId = await hero.activeTab.tabId;
     const tab = Session.getTab({ tabId, sessionId });
-    const interactor = tab.mainFrameEnvironment.frame.interactor;
+    const interactor = tab!.mainFrameEnvironment.frame.interactor;
     const reloadSpy = jest.spyOn(interactor, 'reloadJsPath');
     await hero.goto(`${koaServer.baseUrl}/replace-list`);
     await hero.activeTab.waitForLoad(LocationStatus.PaintingStable);

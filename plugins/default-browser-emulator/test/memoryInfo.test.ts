@@ -19,7 +19,7 @@ let pool: Pool;
 beforeAll(async () => {
   server = await Helpers.runHttpsServer((req, res) => {
     res.writeHead(200, { 'content-type': 'text/html' });
-    if (req.url.includes('performance-first')) {
+    if (req.url!.includes('performance-first')) {
       res.end(`<html><body><script>
         window.memoryReads = { performance: { total: performance.memory.totalJSHeapSize } };
       </script></body></html>`);
@@ -88,9 +88,9 @@ test('a page that reads performance.memory first gets precise values, as in Chro
   const reads = await page.evaluate<Record<string, Partial<IRead>>>(`window.memoryReads`);
   const profile = agent.emulationProfile;
   const patches = needsHeapSizeLimitPatch(
-    profile.deviceProfile.maxHeapSize,
-    Number(profile.browserEngine.fullVersion.split('.')[0]),
+    profile.deviceProfile!.maxHeapSize,
+    Number(profile.browserEngine!.fullVersion.split('.')[0]),
   );
   // with the patch, Hero's own read at document start makes a read in the next 50 ms rounded
-  if (!patches) expect(isRounded(reads.performance.total)).toBe(false);
+  if (!patches) expect(isRounded(reads.performance.total!)).toBe(false);
 });

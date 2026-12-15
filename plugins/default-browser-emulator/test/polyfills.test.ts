@@ -40,7 +40,7 @@ test(
 
     const page = await createPage();
 
-    const objectTestProperties = {
+    const objectTestProperties: Record<string, unknown> = {
       length: {
         _$type: 'number',
         _$flags: 'c',
@@ -247,7 +247,7 @@ test('it should be able to change property order', async () => {
 
 test('it should be able to change window property order', async () => {
   const page = await createPage();
-  const windowKeys = await page.mainFrame.evaluate(`Object.keys(window)`);
+  const windowKeys = (await page.mainFrame.evaluate(`Object.keys(window)`)) as string[];
 
   const itemsToReorder = [
     {

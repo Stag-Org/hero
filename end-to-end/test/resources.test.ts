@@ -138,7 +138,7 @@ describe('basic resource tests', () => {
 
     await hero.goto(exampleUrl);
     await hero.waitForPaintingStable();
-    let lastCommandId: number;
+    let lastCommandId: number | undefined;
     for (let i = 0; i <= 4; i += 1) {
       const elem = hero.document.querySelector('a');
       await hero.click(elem);
@@ -194,13 +194,15 @@ describe('basic resource tests', () => {
       const resource = await hero1.waitForResource({ type: 'Fetch' });
       expect(resource).toBeTruthy();
       const coreSession1 = await hero1[InternalPropertiesSymbol].coreSessionPromise;
-      const { resourceMeta, coreTabPromise } = resource[InternalPropertiesSymbol];
+      const { resourceMeta, coreTabPromise } = resource![InternalPropertiesSymbol];
       const coreTab = await coreTabPromise;
       await coreTab.detachResource('xhr', resourceMeta.id);
 
       const collected = await coreSession1.getDetachedResources(await hero1.sessionId, 'xhr');
       expect(collected).toHaveLength(1);
-      expect(JSON.parse(collected[0].resource.response.buffer.toString())).toEqual({ hi: 'there' });
+      expect(JSON.parse(collected[0].resource.response!.buffer!.toString())).toEqual({
+        hi: 'there',
+      });
       await hero1.close();
     }
 

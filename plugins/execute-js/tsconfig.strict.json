@@ -1,7 +1,16 @@
 {
   "extends": "../../tsconfig.json",
   "compilerOptions": { "strict": true, "noEmit": true, "composite": false, "incremental": false },
-  "references": [{ "path": "../../awaited-dom/tsconfig.json" }],
-  "include": ["./**/*.ts"],
-  "exclude": ["**/node_modules", "test", "**/test/**"]
+  "references": [
+    { "path": "../../awaited-dom/tsconfig.json" },
+    { "path": "../../plugins/default-browser-emulator/injected-scripts/tsconfig.json" }
+  ],
+  "include": [
+    "./**/*.ts",
+    "../../agent/main/injected-scripts/NodeTracker.ts",
+    "../../agent/main/injected-scripts/ShadowRoots.ts",
+    "../../agent/main/injected-scripts/PaintEvents.ts",
+    "../../core/injected-scripts/interactReplayer.ts"
+  ],
+  "exclude": ["**/node_modules"]
 }

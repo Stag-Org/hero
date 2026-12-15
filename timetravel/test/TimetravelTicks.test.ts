@@ -40,7 +40,7 @@ describe('basic Timetravel Ticks tests', () => {
         version: '1234',
       },
     });
-    const tab = Session.getTab(meta);
+    const tab = Session.getTab(meta)!;
     sessionId = meta.sessionId;
     await tab.goto(`${koaServer.baseUrl}/api-test`);
     await tab.waitForLoad('DomContentLoaded');
@@ -61,8 +61,8 @@ describe('basic Timetravel Ticks tests', () => {
     expect(tabDetails[0].ticks.length).toBeGreaterThanOrEqual(4);
     expect(tabDetails[0].ticks.filter(x => x.isMajor)).toHaveLength(4);
     expect(tabDetails[0].ticks.filter(x => x.isNewDocumentTick)).toHaveLength(1);
-    expect(tabDetails[0].domRecording.paintEvents.length).toBeGreaterThanOrEqual(1);
+    expect(tabDetails[0].domRecording!.paintEvents.length).toBeGreaterThanOrEqual(1);
     expect(tabDetails[0].ticks.filter(x => x.eventType === 'command')).toHaveLength(4);
-    expect(tabDetails[0].mouse.length).toBeGreaterThanOrEqual(1);
+    expect(tabDetails[0].mouse!.length).toBeGreaterThanOrEqual(1);
   });
 });

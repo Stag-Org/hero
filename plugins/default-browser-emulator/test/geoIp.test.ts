@@ -20,7 +20,11 @@ const oregon = {
 };
 const buenosAires = {
   registered_country: { iso_code: 'AR' },
-  location: { latitude: -34.6037, longitude: -58.3816, time_zone: 'America/Argentina/Buenos_Aires' },
+  location: {
+    latitude: -34.6037,
+    longitude: -58.3816,
+    time_zone: 'America/Argentina/Buenos_Aires',
+  },
 };
 
 beforeAll(() => {
@@ -46,11 +50,17 @@ beforeAll(() => {
         },
         {
           cidr: '198.51.100.0/25',
-          record: { autonomous_system_number: 7922, autonomous_system_organization: 'COMCAST-7922' },
+          record: {
+            autonomous_system_number: 7922,
+            autonomous_system_organization: 'COMCAST-7922',
+          },
         },
         {
           cidr: '198.51.100.128/25',
-          record: { autonomous_system_number: 64500, autonomous_system_organization: 'Example Hosting Ltd' },
+          record: {
+            autonomous_system_number: 64500,
+            autonomous_system_organization: 'Example Hosting Ltd',
+          },
         },
       ],
       { databaseType: 'GeoLite2-ASN' },
@@ -106,7 +116,7 @@ describe('MmdbGeoIpResolver', () => {
     await expect(resolver.lookup('198.51.100.200')).resolves.toBeNull();
     await expect(resolver.lookup('8.8.8.8')).resolves.toBeNull();
     await expect(resolver.lookup('not an ip')).resolves.toBeNull();
-    await expect(resolver.lookup(undefined)).resolves.toBeNull();
+    await expect(resolver.lookup(undefined as unknown as string)).resolves.toBeNull();
   });
 
   it('returns a location without a timezone when the record has none', async () => {
@@ -121,7 +131,10 @@ describe('MmdbGeoIpResolver', () => {
 
   it('does not look up IPv6 addresses in an IPv4-only database', async () => {
     const v4Path = Path.join(tmpDir, 'v4.mmdb');
-    Fs.writeFileSync(v4Path, buildMmdb([{ cidr: '203.0.113.0/24', record: tokyo }], { ipVersion: 4 }));
+    Fs.writeFileSync(
+      v4Path,
+      buildMmdb([{ cidr: '203.0.113.0/24', record: tokyo }], { ipVersion: 4 }),
+    );
     const resolver = new MmdbGeoIpResolver(v4Path);
     await expect(resolver.lookup('203.0.113.7')).resolves.toMatchObject({
       timezoneId: 'Asia/Tokyo',
@@ -210,7 +223,7 @@ describe('getDefaultGeoIpResolver', () => {
   it('reads networks from ULX_GEOIP_ASN_DB', async () => {
     process.env.ULX_GEOIP_ASN_DB = asnDatabasePath;
     const resolver = getDefaultGeoIpResolver();
-    await expect(resolver.lookup('203.0.113.7')).resolves.toMatchObject({ asn: 16509 });
+    await expect(resolver!.lookup('203.0.113.7')).resolves.toMatchObject({ asn: 16509 });
   });
 
   it('is off unless ULX_GEOIP_DB is set', () => {

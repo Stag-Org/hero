@@ -55,9 +55,9 @@ describe('getJsValue worlds (#42)', () => {
     await expect(hero.activeTab.getJsValue('pageVar', { world: 'main' })).resolves.toBe('var');
 
     const frame = await hero.getFrameEnvironment(hero.document.querySelector('iframe'));
-    await frame.waitForLoad('DomContentLoaded');
-    await expect(frame.getJsValue('window.frameGlobal', { world: 'main' })).resolves.toBe('frame');
-    await expect(frame.getJsValue('typeof window.frameGlobal')).resolves.toBe('undefined');
+    await frame!.waitForLoad('DomContentLoaded');
+    await expect(frame!.getJsValue('window.frameGlobal', { world: 'main' })).resolves.toBe('frame');
+    await expect(frame!.getJsValue('typeof window.frameGlobal')).resolves.toBe('undefined');
   });
 
   it('says how to reach a page global from the isolated world', async () => {

@@ -8,7 +8,7 @@
 const objectIdPattern = /^-?\d+\.(-?\d+)\.-?\d+$/;
 
 export class UnexpectedObjectIdError extends Error {
-  constructor(readonly objectId: string) {
+  constructor(readonly objectId: string | undefined) {
     super(
       `Unexpected Chrome remote object id "${objectId}". Expected <isolate>.<contextId>.<number>; ` +
         'Chrome may have changed the format, so execution context ids cannot be found.',
@@ -17,7 +17,7 @@ export class UnexpectedObjectIdError extends Error {
   }
 }
 
-export default function contextIdFromObjectId(objectId: string): number {
+export default function contextIdFromObjectId(objectId: string | undefined): number {
   const match = typeof objectId === 'string' ? objectId.match(objectIdPattern) : null;
   if (!match) throw new UnexpectedObjectIdError(objectId);
   const contextId = Number(match[1]);

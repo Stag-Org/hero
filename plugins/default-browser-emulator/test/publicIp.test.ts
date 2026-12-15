@@ -36,7 +36,9 @@ const testPublicIp = '203.0.113.7';
 
 test('can read the ip from a lookup service through a mitm socket', async () => {
   const lookupService = await Helpers.runHttpsServer((req, res) => res.end(testPublicIp));
-  const mitmServer = await MitmServer.start(null);
+  const mitmServer = await MitmServer.start(
+    null as unknown as Parameters<typeof MitmServer.start>[0],
+  );
   Helpers.needsClosing.push(mitmServer);
 
   const session = new RequestSession(`local`, {}, TestLogger.forTest(module));
@@ -54,7 +56,9 @@ networkTest('can resolve a v4 address', async () => {
 });
 
 networkTest('can resolve an ip address with a mitm socket', async () => {
-  const mitmServer = await MitmServer.start(null);
+  const mitmServer = await MitmServer.start(
+    null as unknown as Parameters<typeof MitmServer.start>[0],
+  );
   Helpers.needsClosing.push(mitmServer);
 
   const session = new RequestSession(`1`, {}, TestLogger.forTest(module));

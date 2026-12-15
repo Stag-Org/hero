@@ -11,7 +11,8 @@ import { Helpers, Hero } from '@ulixee/hero-testing';
 import { ITestKoaServer } from '@ulixee/hero-testing/helpers';
 import type { IInputRecording } from '@stag-org/default-human-emulator/recorder/analyze';
 
-const outDir = process.env.HERO_INPUT_RECORDING_DIR;
+// describeIfRecording runs these tests only when the folder is set
+const outDir = process.env.HERO_INPUT_RECORDING_DIR!;
 const describeIfRecording = outDir ? describe : describe.skip;
 const recorderHtml = require.resolve('@stag-org/default-human-emulator/recorder/recorder.html');
 const sentence = 'The quick brown fox jumps over the lazy dog.';

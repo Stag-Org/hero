@@ -144,14 +144,14 @@ describe('country languages data', () => {
   it('places a position within a few kilometres of the location', () => {
     for (let i = 0; i < 200; i += 1) {
       const position = geolocationNear(munich);
-      const metersNorth = (position.latitude - munich.latitude) * 111_320;
+      const metersNorth = (position!.latitude - munich.latitude) * 111_320;
       const metersEast =
-        (position.longitude - munich.longitude) *
+        (position!.longitude - munich.longitude) *
         111_320 *
         Math.cos((munich.latitude * Math.PI) / 180);
       expect(Math.hypot(metersNorth, metersEast)).toBeLessThan(3.05e3);
-      expect(position.accuracy).toBeGreaterThanOrEqual(20);
-      expect(position.accuracy).toBeLessThanOrEqual(100);
+      expect(position!.accuracy).toBeGreaterThanOrEqual(20);
+      expect(position!.accuracy).toBeLessThanOrEqual(100);
     }
     expect(geolocationNear({ latitude: undefined, longitude: 11 })).toBeUndefined();
   });

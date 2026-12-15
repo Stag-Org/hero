@@ -25,7 +25,7 @@ const readFeatures = `({
 
 beforeAll(async () => {
   server = await Helpers.runHttpsServer((req, res) => {
-    if (req.url.startsWith('/native/worker.js')) {
+    if (req.url!.startsWith('/native/worker.js')) {
       res.writeHead(200, { 'content-type': 'application/javascript' });
       return res.end(`postMessage(${readFeatures});`);
     }

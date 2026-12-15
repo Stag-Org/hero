@@ -44,7 +44,7 @@ describe('basic Hero tests', () => {
     const connectionToCore = new MockConnectionToCore(defaultMockedPayload);
     const hero = new Hero({ connectionToCore });
     await hero.connect();
-    const events = [];
+    const events: { command: string; commandId: number; args: any[] }[] = [];
 
     void hero.on('command', (command, commandId, args) => {
       events.push({ command, commandId, args });
@@ -99,9 +99,7 @@ describe('Connection tests', () => {
     const next = VersionUtils.nextVersion(version);
     await UlixeeHostsConfig.global.setVersionHost(next, null);
     ConnectionFactory.hasLocalCloudPackage = true;
-    expect(() => ConnectionFactory.createConnection({})).toThrow(
-      'Ulixee Cloud is not started',
-    );
+    expect(() => ConnectionFactory.createConnection({})).toThrow('Ulixee Cloud is not started');
   });
 
   it('should inform a user if a Cloud needs to be installed', async () => {

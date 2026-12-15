@@ -148,7 +148,7 @@ describe('BrowserContext', () => {
     it('should send cookie header', async () => {
       let cookie = '';
       server.setRoute('/empty.html', (req, res) => {
-        cookie = req.headers.cookie;
+        cookie = req.headers.cookie ?? '';
         res.end();
       });
       await context.addCookies(

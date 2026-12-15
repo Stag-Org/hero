@@ -74,7 +74,7 @@ describe('basic MitM tests', () => {
     const session = createSession(mitmServer);
     expect(mocks.httpRequestHandler.onRequest).toHaveBeenCalledTimes(0);
 
-    let rawHeaders: string[] = null;
+    let rawHeaders: string[] | null = null;
     const res = await Helpers.httpRequest(
       httpServer.url,
       'GET',
@@ -85,7 +85,7 @@ describe('basic MitM tests', () => {
         rawHeaders = getRes.rawHeaders;
       },
     );
-    const headers = parseRawHeaders(rawHeaders);
+    const headers = parseRawHeaders(rawHeaders!);
     expect(res.includes('Hello')).toBeTruthy();
     expect(mocks.httpRequestHandler.onRequest).toHaveBeenCalledTimes(1);
     expect(headers['x-test']).toHaveLength(2);
@@ -133,7 +133,7 @@ describe('basic MitM tests', () => {
   });
 
   it('should support http calls through the mitm', async () => {
-    let headers: IncomingHttpHeaders;
+    let headers: IncomingHttpHeaders | undefined;
     const server = http
       .createServer((req, res) => {
         headers = req.headers;
@@ -163,7 +163,7 @@ describe('basic MitM tests', () => {
       session.getProxyCredentials(),
     );
     expect(res).toBe('Ok');
-    expect(headers['proxy-authorization']).not.toBeTruthy();
+    expect(headers?.['proxy-authorization']).not.toBeTruthy();
 
     expect(mocks.httpRequestHandler.onRequest).toHaveBeenCalledTimes(1);
   });
@@ -214,7 +214,7 @@ describe('basic MitM tests', () => {
       {
         'content-type': 'application/json',
       },
-      null,
+      undefined,
       Buffer.from(JSON.stringify({ gotData: true, isCompressed: 'no' })),
     );
 
@@ -260,7 +260,7 @@ describe('basic MitM tests', () => {
       {
         'content-type': 'application/json',
       },
-      null,
+      undefined,
       Buffer.from(JSON.stringify({ largeBuffer: largeBuffer.toString('hex') })),
     );
 
@@ -282,7 +282,7 @@ describe('basic MitM tests', () => {
     const requestSpy = jest.spyOn(HttpRequestHandler.prototype, 'onRequest');
     Helpers.needsClosing.push(mitmServer);
 
-    const serverMessages = [];
+    const serverMessages: WebSocket.Data[] = [];
     const serverMessagePromise = createPromise();
     const wsServer = new WebSocket.Server({ noServer: true });
     const session = createSession(mitmServer);
@@ -315,7 +315,7 @@ describe('basic MitM tests', () => {
     Helpers.onClose(async () => wsClient.close());
 
     const messagePromise = createPromise();
-    const msgs = [];
+    const msgs: WebSocket.Data[] = [];
     wsClient.on('open', async () => {
       wsClient.on('message', msg => {
         expect(msg.toString()).toMatch(/Message\d+/);
@@ -342,7 +342,7 @@ describe('basic MitM tests', () => {
     Helpers.needsClosing.push(mitmServer);
     const proxyHost = `http://localhost:${mitmServer.port}`;
 
-    const session = createSession(mitmServer, null, {
+    const session = createSession(mitmServer, undefined, {
       determineResourceType(resource: IHttpResourceLoadDetails) {
         resource.resourceType = 'Document';
       },
@@ -406,7 +406,7 @@ describe('basic MitM tests', () => {
       const gotResponse = createPromise<string>();
       client.once('data', data => gotResponse.resolve(data.toString()));
       client.on('error', () => null);
-      client.connect(mitmServer.port, 'localhost', () => client.write(rawRequest));
+      client.connect(mitmServer.port!, 'localhost', () => client.write(rawRequest));
 
       expect(await gotResponse.promise).toMatch(/^HTTP\/1.1 407/);
       // a reset (RST) makes the proxy's next read fail with ECONNRESET
@@ -421,7 +421,7 @@ describe('basic MitM tests', () => {
 
 function createSession(
   mitmProxy: MitmServer,
-  upstreamProxyUrl: string = null,
+  upstreamProxyUrl?: string,
   browserMatcher?: IBrowserRequestMatcher,
 ) {
   sessionCounter += 1;

@@ -81,20 +81,21 @@ test('dedicated, shared and service workers see the emulated navigator from thei
   Helpers.needsClosing.push(agent);
   const page = await agent.newPage();
   // shared workers on Chrome before 158 are held differently (Worker.needsLineZeroBreakpoint) and checked more loosely
-  const strictSharedWorkers = agent.browserContext.browser.majorVersion >= 158;
+  const strictSharedWorkers = agent.browserContext!.browser.majorVersion >= 158;
   let sharedWorkerMisses = 0;
 
   for (let round = 0; round < rounds; round += 1) {
     await page.goto(`${koaServer.baseUrl}/first-line/page?round=${round}`);
-    let results: Record<string, any>;
+    let results: Record<string, any> | undefined;
     for (let i = 0; i < 100; i += 1) {
       results = await page.evaluate<Record<string, any>>('window.results');
       if (results?.dedicated && results.shared && results.service) break;
       await new Promise(resolve => setTimeout(resolve, 100));
     }
+    if (!results) throw new Error(`Round ${round}: the page collected no results.`);
     const { deviceProfile } = agent.emulationProfile;
-    expect(results.page.hardwareConcurrency).toBe(deviceProfile.hardwareConcurrency);
-    expect(results.page.rtt).toBe(deviceProfile.rtt);
+    expect(results.page.hardwareConcurrency).toBe(deviceProfile!.hardwareConcurrency);
+    expect(results.page.rtt).toBe(deviceProfile!.rtt);
     expect({ round, dedicated: results.dedicated }).toEqual({ round, dedicated: results.page });
     if (strictSharedWorkers) {
       expect({ round, shared: results.shared }).toEqual({ round, shared: results.page });

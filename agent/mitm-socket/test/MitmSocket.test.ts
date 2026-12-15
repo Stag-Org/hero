@@ -34,7 +34,7 @@ test('should be able to send a tls connection', async () => {
 
   const tlsConnection = getTlsConnection(server.port);
   await tlsConnection.connect(mitmSocketSession);
-  const httpResponse = await httpGetWithSocket(`${server.baseUrl}/any`, {}, tlsConnection.socket);
+  const httpResponse = await httpGetWithSocket(`${server.baseUrl}/any`, {}, tlsConnection.socket!);
   expect(httpResponse).toBe(htmlString);
 });
 
@@ -48,7 +48,7 @@ test('should handle http2 requests', async () => {
   expect(tlsConnection.alpn).toBe('h2');
 
   const client = http2.connect('https://ulixee.org', {
-    createConnection: () => tlsConnection.socket,
+    createConnection: () => tlsConnection.socket!,
   });
   closeAfterTest(client);
 
@@ -77,10 +77,10 @@ networkTest('should be able to hit google using a Chrome Emulator', async () => 
   expect(tlsConnection.alpn).toBe('h2');
   // this is an encoded application settings set
   expect(tlsConnection.rawApplicationSettings).toBeTruthy();
-  expect(tlsConnection.alps.acceptCh).toBeTruthy();
+  expect(tlsConnection.alps?.acceptCh).toBeTruthy();
 
   const client = http2.connect('https://www.google.com', {
-    createConnection: () => tlsConnection.socket,
+    createConnection: () => tlsConnection.socket!,
   });
   closeAfterTest(client);
 
@@ -104,7 +104,7 @@ networkTest('should be able to hit gstatic using a Chrome Emulator', async () =>
   expect(tlsConnection.alpn).toBe('h2');
 
   const client = http2.connect('https://www.gstatic.com', {
-    createConnection: () => tlsConnection.socket,
+    createConnection: () => tlsConnection.socket!,
   });
   closeAfterTest(client);
 
@@ -117,7 +117,7 @@ networkTest('should be able to hit gstatic using a Chrome Emulator', async () =>
 
 test('should be able to hit a server that disconnects', async () => {
   const server = await Helpers.runHttpsServer(async (req, res) => {
-    res.socket.end(
+    res.socket!.end(
       `HTTP/1.1 301 Moved Permanently\r\nContent-Length: 0\r\nConnection: close\r\nLocation: https://www.location2.com\r\n\r\n`,
     );
   });
@@ -173,7 +173,7 @@ test.skip('should be able to get scripts from unpkg using Chrome emulator', asyn
   expect(tlsConnection.alpn).toBe('h2');
 
   const client = http2.connect('https://unpkg.com', {
-    createConnection: () => tlsConnection.socket,
+    createConnection: () => tlsConnection.socket!,
   });
   closeAfterTest(client);
 
@@ -215,12 +215,12 @@ test('should handle websockets', async () => {
 
   const wsClient = new WebSocket(`wss://localhost:${server.port}`, {
     rejectUnauthorized: false,
-    createConnection: () => tlsConnection.socket,
+    createConnection: () => tlsConnection.socket!,
   });
 
   Helpers.onClose(async () => wsClient.close());
 
-  const messages = [];
+  const messages: WebSocket.Data[] = [];
   const messagePromise = createPromise();
   wsClient.on('open', () => {
     wsClient.on('message', msg => {
@@ -236,14 +236,14 @@ test('should handle websockets', async () => {
 
 test('should handle upstream disconnects', async () => {
   const server = await Helpers.runHttpsServer((req, res) => {
-    res.connection.end();
+    res.connection!.end();
   });
 
   const tlsConnection = getTlsConnection(server.port);
   await tlsConnection.connect(mitmSocketSession);
 
   await expect(
-    httpGetWithSocket(`${server.baseUrl}/any`, {}, tlsConnection.socket),
+    httpGetWithSocket(`${server.baseUrl}/any`, {}, tlsConnection.socket!),
   ).rejects.toThrow();
 });
 

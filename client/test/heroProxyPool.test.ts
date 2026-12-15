@@ -72,7 +72,7 @@ describe('Hero with a proxy pool', () => {
     );
     expect(pool.stats()[0]).toMatchObject({ activeSessions: 1, leases: 1 });
     const lease = await hero.upstreamProxyLease;
-    expect(lease.name).toBe('http://user@proxy.test:8000');
+    expect(lease!.name).toBe('http://user@proxy.test:8000');
 
     await hero.close();
     expect(pool.stats()[0]).toMatchObject({ activeSessions: 0, successes: 1 });
@@ -145,7 +145,7 @@ describe('Hero with a proxy pool', () => {
   it('keeps what the caller reported', async () => {
     const provider = new RecordingProvider();
     const hero = new Hero({ connectionToCore: createConnection(), upstreamProxyUrl: provider });
-    (await hero.upstreamProxyLease).report('blocked');
+    (await hero.upstreamProxyLease)!.report('blocked');
     await hero.close();
     expect(provider.outcomes).toEqual(['blocked']);
   });

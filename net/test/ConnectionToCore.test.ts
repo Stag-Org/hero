@@ -23,7 +23,7 @@ const needsClosing: ((...args: any[]) => Promise<any> | any)[] = [];
 
 afterEach(async () => {
   while (needsClosing.length) {
-    await needsClosing.pop()();
+    await needsClosing.pop()?.();
   }
 });
 
@@ -53,7 +53,7 @@ test('should cancel connect messages if a connection closes before connecting', 
   const bridge = new TransportBridge();
   const connectionToCore = new ConnectionToCore(bridge.transportToCore);
 
-  let connectResult = 1;
+  let connectResult: unknown = 1;
   connectionToCore.hooks.afterConnectFn = async function () {
     try {
       connectResult = await connectionToCore.sendRequest({ command: 'test', args: [] });
@@ -65,10 +65,10 @@ test('should cancel connect messages if a connection closes before connecting', 
   const connectPromise = connectionToCore.connect();
   await new Promise(setImmediate);
 
-  expect(connectionToCore.connectAction.hookMessageId).toBeTruthy();
+  expect(connectionToCore.connectAction?.hookMessageId).toBeTruthy();
   const connectAction = connectionToCore.connectAction;
   connectionToCore.transport.emit('disconnected');
-  await expect(connectAction.resolvable).rejects.toThrow('disconnected');
+  await expect(connectAction!.resolvable).rejects.toThrow('disconnected');
 
   expect(connectionToCore.connectAction?.hookMessageId).toBeFalsy();
   expect(connectResult?.toString()).toMatch('disconnected');

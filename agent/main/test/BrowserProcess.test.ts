@@ -20,12 +20,12 @@ describe('launchProcess', () => {
     const logger = TestLogger.forTest(module);
     const context = await browser.newContext({ logger });
     const page = await context.newPage();
-    let error = null;
+    let error: Error | null = null;
     const neverResolves = page.evaluate(`new Promise(r => {})`).catch(e => (error = e));
     await page.evaluate(`new Promise(f => setTimeout(f, 0))`);
     await browser.close();
     await neverResolves;
-    expect(error.message).toContain('Cancel Pending Promise');
+    expect(error!.message).toContain('Cancel Pending Promise');
   });
 
   it('should reject if executable path is invalid', async () => {

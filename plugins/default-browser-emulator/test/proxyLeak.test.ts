@@ -66,7 +66,7 @@ test('should handle a null prototype', async () => {
     document.body.appendChild(frame);
     const descriptor = Object.getOwnPropertyDescriptor(frame.contentWindow.console, 'debug');
 
-    Object.setPrototypeOf.apply(Object, [descriptor.value, frame.contentWindow.console.debug]);
+    Object.setPrototypeOf.apply(Object, [descriptor!.value, frame.contentWindow.console.debug]);
   }
 
   const { output, referenceOutput } = await runScriptWithReference(script);
@@ -75,7 +75,7 @@ test('should handle a null prototype', async () => {
 
 test('should not have too much recursion in prototype', async () => {
   function script() {
-    const apiFunction = Object.getOwnPropertyDescriptor(Navigator.prototype, 'deviceMemory').get;
+    const apiFunction = Object.getOwnPropertyDescriptor(Navigator.prototype, 'deviceMemory')!.get!;
     Object.setPrototypeOf(apiFunction, apiFunction);
   }
 
@@ -98,15 +98,15 @@ test('cannot detect a proxy of args passed into a proxied function', async () =>
     let path = '';
     const proxyOfArgs = new Proxy([37445], {
       get(target, prop, receiver) {
-        path = new Error().stack.slice(8);
+        path = new Error().stack!.slice(8);
         return Reflect.get(target, prop, receiver);
       },
     });
 
     const canvas = document.createElement('canvas');
     const gl = canvas.getContext('webgl');
-    gl.getExtension('WEBGL_debug_renderer_info');
-    const _result = gl.getParameter.apply(gl, proxyOfArgs);
+    gl!.getExtension('WEBGL_debug_renderer_info');
+    const _result = gl!.getParameter.apply(gl, proxyOfArgs as unknown as [number]);
     return { path };
   }
 
@@ -224,7 +224,7 @@ test('Errors should not leak proxy objects, first simple edition: looking at err
         // @ts-expect-error
         document.boddfsqy.innerHTML = 'dfjksqlm';
       } catch (e) {
-        return e.stack;
+        return (e as Error).stack;
       }
     }
 
@@ -266,7 +266,7 @@ test('Errors should not leak proxy objects, advanced edition: looking at Error.p
         // @ts-expect-error
         document.boddfsqy.innerHTML = 'dfjksqlm';
       } catch (e) {
-        return e.stack;
+        return (e as Error).stack;
       }
     }
 
@@ -303,7 +303,7 @@ test('Errors should not leak proxy objects, advanced edition: looking at Error.p
       console.info.leak();
     } catch (e) {
       // trigger stack
-      const _stack = e.stack;
+      const _stack = (e as Error).stack;
     }
 
     return { errorSeen, stackTracesSeen };
@@ -320,7 +320,7 @@ test('Error should also not leak when using call with a proxy', async () => {
         // @ts-expect-error
         document.boddfsqy.innerHTML = 'dfjksqlm';
       } catch (e) {
-        return e.stack;
+        return (e as Error).stack;
       }
     }
 
@@ -338,7 +338,7 @@ test('Error should leak when using call with a proxy that was defined by externa
         // @ts-expect-error
         document.boddfsqy.innerHTML = 'dfjksqlm';
       } catch (e) {
-        return e.stack;
+        return (e as Error).stack;
       }
     }
 
@@ -358,7 +358,7 @@ test('Error should also not leak when using apply with a proxy', async () => {
         // @ts-expect-error
         document.boddfsqy.innerHTML = 'dfjksqlm';
       } catch (e) {
-        return e.stack;
+        return (e as Error).stack;
       }
     }
 
@@ -376,7 +376,7 @@ test('Error should also not leak when using bind with a proxy', async () => {
         // @ts-expect-error
         document.boddfsqy.innerHTML = 'dfjksqlm';
       } catch (e) {
-        return e.stack;
+        return (e as Error).stack;
       }
     }
 
@@ -390,7 +390,7 @@ test('Error should also not leak when using bind with a proxy', async () => {
 
 test('Bind should work as expected', async () => {
   function script() {
-    function bla() {
+    function bla(this: { data: string }) {
       return this.data;
     }
     const t = { data: 'test' };
@@ -458,13 +458,13 @@ test('throwing function stacks should be the same', async () => {
 
   function getterStack() {
     return Object.create(
-      Object.getOwnPropertyDescriptor(Navigator.prototype, 'deviceMemory').get,
+      Object.getOwnPropertyDescriptor(Navigator.prototype, 'deviceMemory')!.get!,
     ).toString();
   }
 
   function proxiedGetterStack() {
     return Object.create(
-      new Proxy(Object.getOwnPropertyDescriptor(Navigator.prototype, 'deviceMemory').get, {}),
+      new Proxy(Object.getOwnPropertyDescriptor(Navigator.prototype, 'deviceMemory')!.get!, {}),
     ).toString();
   }
 
@@ -528,11 +528,11 @@ test('string expansion trigger should not reveal different .toString location', 
 
     Object.defineProperty(error, 'name', {
       get() {
-        if (Object.getOwnPropertyDescriptor(this, 'stack').get !== expectedStack.get) {
+        if (Object.getOwnPropertyDescriptor(this, 'stack')!.get !== expectedStack!.get) {
           wrongStack = true;
         }
         seenStackInName = this.stack;
-        nameStack = new Error().stack;
+        nameStack = new Error().stack!;
         return 'name';
       },
     });
@@ -581,8 +581,8 @@ test('should trigger user unhandledrejection', async () => {
   async function script() {
     const result = {
       triggered: false,
-      defaultPrevented: null,
-      defaultPreventedAfterCall: null,
+      defaultPrevented: null as boolean | null,
+      defaultPreventedAfterCall: null as boolean | null,
     };
     window.addEventListener('unhandledrejection', event => {
       result.triggered = true;

@@ -12,7 +12,7 @@ export interface IWebGlReading {
   // the values a site reads BEFORE asking for WEBGL_debug_renderer_info (Chrome returns null)
   unmaskedBeforeExtension: { vendor: string; renderer: string };
   // read in a second context after the first one enabled WEBGL_debug_renderer_info (Chrome returns null)
-  unmaskedInOtherContext: { vendor: string; renderer: string };
+  unmaskedInOtherContext: { vendor: string; renderer: string } | null;
   unmaskedVendor: string;
   unmaskedRenderer: string;
   parameters: Record<string, any>;
@@ -28,15 +28,17 @@ export interface ISurfaceReading {
   platform: string;
   language: string;
   languages: string[];
-  userAgentData: {
-    brands: { brand: string; version: string }[];
-    mobile: boolean;
-    platform: string;
-    // getHighEntropyValues() with every hint a site can ask for, and with none
-    highEntropy: Record<string, any>;
-    highEntropyKeys: string[];
-    highEntropyWithNoHintsKeys: string[];
-  };
+  userAgentData:
+    | {
+        brands: { brand: string; version: string }[];
+        mobile: boolean;
+        platform: string;
+        // getHighEntropyValues() with every hint a site can ask for, and with none
+        highEntropy: Record<string, any>;
+        highEntropyKeys?: string[];
+        highEntropyWithNoHintsKeys?: string[];
+      }
+    | undefined;
   hardware: {
     hardwareConcurrency: number;
     deviceMemory: number;
@@ -65,7 +67,7 @@ export interface ISurfaceReading {
     locale: string;
     offset: number;
     // the offset Intl computes for timeZone at the same moment, in minutes (same sign as getTimezoneOffset)
-    offsetOfTimeZone: number;
+    offsetOfTimeZone: number | undefined;
     dateString: string;
   };
   webgl: IWebGlReading | { error: string };
@@ -97,11 +99,11 @@ export async function readSurface(): Promise<ISurfaceReading> {
   if (isWorker) surface = 'worker';
   else if (scope.top !== scope) surface = 'iframe';
 
-  async function attempt<T>(name: string, fn: () => T | Promise<T>): Promise<T> {
+  async function attempt<T>(name: string, fn: () => T | Promise<T>): Promise<T | undefined> {
     try {
       return await fn();
     } catch (error) {
-      errors.push(`${name}: ${String(error?.message ?? error)}`);
+      errors.push(`${name}: ${String((error as Error)?.message ?? error)}`);
       return undefined;
     }
   }
@@ -168,7 +170,7 @@ export async function readSurface(): Promise<ISurfaceReading> {
       timeZoneName: 'longOffset',
     })
       .formatToParts(now)
-      .find(x => x.type === 'timeZoneName').value;
+      .find(x => x.type === 'timeZoneName')!.value;
     // "GMT", "GMT+05:30", "GMT-08:00"
     const match = name.match(/GMT([+-])(\d{2}):(\d{2})/);
     if (!match) return 0;
@@ -332,7 +334,7 @@ export async function readSurface(): Promise<ISurfaceReading> {
         };
       }
     } catch (error) {
-      webgpu.error = String(error?.message ?? error);
+      webgpu.error = String((error as Error)?.message ?? error);
     }
   }
 
@@ -417,7 +419,7 @@ export async function collectSurfaces(options: {
       const response = await withTimeout(fetch(options.headersUrl), 'fetch headers');
       result.headers = await response.json();
     } catch (error) {
-      errors.push(`headers: ${String(error?.message ?? error)}`);
+      errors.push(`headers: ${String((error as Error)?.message ?? error)}`);
     }
   }
 
@@ -435,7 +437,7 @@ export async function collectSurfaces(options: {
         'iframe read',
       );
     } catch (error) {
-      errors.push(`iframe: ${String(error?.message ?? error)}`);
+      errors.push(`iframe: ${String((error as Error)?.message ?? error)}`);
     }
   }
 
@@ -443,7 +445,7 @@ export async function collectSurfaces(options: {
     try {
       const workerUrl =
         options.workerUrl ??
-        URL.createObjectURL(new Blob([options.workerSource], { type: 'text/javascript' }));
+        URL.createObjectURL(new Blob([options.workerSource!], { type: 'text/javascript' }));
       const worker = new scope.Worker(workerUrl);
       result.worker = await withTimeout(
         new Promise((resolve, reject) => {
@@ -455,7 +457,7 @@ export async function collectSurfaces(options: {
       );
       worker.terminate();
     } catch (error) {
-      errors.push(`worker: ${String(error?.message ?? error)}`);
+      errors.push(`worker: ${String((error as Error)?.message ?? error)}`);
     }
   }
   return result;
@@ -526,7 +528,7 @@ export function createCollectorRequestHandler(
   requests: ICollectorRequests,
 ): (req: import('http').IncomingMessage, res: import('http').ServerResponse) => void {
   return (req, res) => {
-    const url = new URL(req.url, 'https://localhost');
+    const url = new URL(req.url ?? '/', 'https://localhost');
     const id = url.searchParams.get('id') ?? '';
     const pairs: IHeaderPairs = [];
     for (let i = 0; i < req.rawHeaders.length; i += 2) {
@@ -739,7 +741,7 @@ export function formatIdentityTable(
   }
   const errors = [
     ...(collected.errors ?? []),
-    ...surfaces.flatMap(x => (collected[x].errors ?? []).map(e => `${x}: ${e}`)),
+    ...surfaces.flatMap(x => (collected[x]!.errors ?? []).map(e => `${x}: ${e}`)),
   ];
 
   const maxWidth = 40;

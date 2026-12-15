@@ -179,7 +179,7 @@ test('should support push streams', async () => {
   expect(buffer.toString()).toBe('H2 response');
   expect(pushRequestHeaders['/push1']).toBeTruthy();
   expect(pushRequestHeaders['/push2']).toBeTruthy();
-  expect(pushRequestHeaders['/push2'].responseHeaders['x-push-test']).toStrictEqual([
+  expect(pushRequestHeaders['/push2'].responseHeaders!['x-push-test']).toStrictEqual([
     '1',
     '2',
     '3',
@@ -235,7 +235,9 @@ test('should send trailers', async () => {
   const client = await createH2Connection('trailers', server.baseUrl);
 
   const h2stream = client.request({ ':path': '/' });
-  const trailers = await new Promise(resolve => h2stream.once('trailers', resolve));
+  const trailers = await new Promise<http2.IncomingHttpHeaders>(resolve =>
+    h2stream.once('trailers', resolve),
+  );
   const buffer = await Helpers.readableToBuffer(h2stream);
   expect(buffer.toString()).toBe('Trailin...');
   expect(trailers['mr-trailer']).toBe('1');
@@ -250,7 +252,7 @@ test('shares a connection with another host at the same IP only if its certifica
       cert: Fs.readFileSync(`${__dirname}/../../testing/certs/multi-host-cert.pem`),
     },
     (req, res) => {
-      sessionByAuthority[req.headers[':authority']] = req.stream.session;
+      sessionByAuthority[req.headers[':authority']!] = req.stream.session!;
       res.end('ok');
     },
   );
@@ -315,7 +317,8 @@ test('does not share a connection with another host if the certificate names are
 test("should send Chrome's HTTP/2 stream priority to the origin", async () => {
   // An origin that logs the HEADERS frames it receives. Node's http2 module no longer reports
   // priority fields (DEP0194), so the frames are read before they reach it.
-  const headersFrames: { path: string; streamId: number; flags: number; priority?: any }[] = [];
+  const headersFrames: { path: string | null; streamId: number; flags: number; priority?: any }[] =
+    [];
   const openingFrames: string[] = [];
   const origin = http2.createServer();
   const tlsServer = tls.createServer({ ...Helpers.sslCerts(), ALPNProtocols: ['h2'] }, socket => {
@@ -370,7 +373,7 @@ test("should send Chrome's HTTP/2 stream priority to the origin", async () => {
   const imageArrived = createPromise();
   const documentArrived = createPromise();
   origin.on('stream', (stream, headers) => {
-    headersFrames.find(x => x.streamId === stream.id).path = headers[':path'] as string;
+    headersFrames.find(x => x.streamId === stream.id)!.path = headers[':path'] as string;
     if (headers[':path'] === '/document') {
       documentArrived.resolve();
       // keep the document open while the image is requested, as a page load does
@@ -456,7 +459,7 @@ async function createH2Connection(
   Helpers.onClose(async () => tlsConnection.close());
   await tlsConnection.connect(mitmSocketSession);
   const client = http2.connect(url, {
-    createConnection: () => tlsConnection.socket,
+    createConnection: () => tlsConnection.socket!,
   });
   Helpers.onClose(async () => client.close());
   return client;
