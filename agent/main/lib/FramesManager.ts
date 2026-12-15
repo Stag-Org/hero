@@ -76,6 +76,9 @@ export default class FramesManager extends TypedEventEmitter<IFrameManagerEvents
   private readonly isolatedCallbacks: IsolatedCallbacks;
 
   private isReady: Promise<void>;
+  // Set by close(). Frame events that were already waiting on isReady are dropped after it, because the
+  // page clears its browser context right after closing this manager.
+  private isClosed = false;
 
   constructor(page: Page, devtoolsSession: DevtoolsSession) {
     super();
@@ -212,6 +215,7 @@ export default class FramesManager extends TypedEventEmitter<IFrameManagerEvents
   }
 
   public close(error?: Error): void {
+    this.isClosed = true;
     this.events.close();
     this.shadowRoots.close();
     this.cancelPendingEvents('FramesManager closed');
@@ -365,6 +369,7 @@ export default class FramesManager extends TypedEventEmitter<IFrameManagerEvents
     navigatedEvent: FrameNavigatedEvent,
   ): Promise<void> {
     await this.isReady;
+    if (this.isClosed) return;
     const startUrl = this.main?.url;
     const frame = this.recordFrame(devtoolsSession, navigatedEvent.frame);
     // if main frame, clear out other frames
@@ -434,6 +439,7 @@ export default class FramesManager extends TypedEventEmitter<IFrameManagerEvents
     frameAttachedEvent: FrameAttachedEvent,
   ): Promise<void> {
     await this.isReady;
+    if (this.isClosed) return;
     const { frameId, parentFrameId } = frameAttachedEvent;
     const frame = this.framesById.get(frameId);
     if (frame) {
@@ -454,6 +460,7 @@ export default class FramesManager extends TypedEventEmitter<IFrameManagerEvents
     event: LifecycleEventEvent,
   ): Promise<void> {
     await this.isReady;
+    if (this.isClosed) return;
     const { frameId, name, loaderId, timestamp } = event;
     const eventTime = this.networkManager.monotonicTimeToUnix(timestamp);
     const frame = this.recordFrame(devtoolsSession, { id: frameId, loaderId } as any);
