@@ -476,6 +476,18 @@ export default class Hero extends AwaitedEventTarget<IHeroEvents> {
     return new HttpResponse(response);
   }
 
+  /**
+   * The DevTools WebSocket URL of this session's browser, for another CDP client such as Patchright
+   * (`chromium.connectOverCDP(endpoint)`) or Puppeteer (`puppeteer.connect({ browserWSEndpoint })`).
+   * Needs `allowExternalDriver: true`. Chrome listens on 127.0.0.1 only, so the client must run on the
+   * machine that runs Core. Use the browser's default context: pages it opens get this session's identity
+   * and go through Hero's network layer.
+   */
+  public async getCdpEndpoint(): Promise<string> {
+    const coreSession = await this.#getCoreSessionOrReject();
+    return await coreSession.getCdpEndpoint();
+  }
+
   public async exportUserProfile(): Promise<IUserProfile> {
     const coreTab = await getCoreTab(this.activeTab);
     return await coreTab.exportUserProfile();

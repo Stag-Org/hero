@@ -119,6 +119,10 @@ export default class CoreSession
     return this.commandQueue.run('Session.getHeroMeta');
   }
 
+  public getCdpEndpoint(): Promise<string> {
+    return this.commandQueue.run('Session.getCdpEndpoint');
+  }
+
   public async newTab(): Promise<CoreTab> {
     const meta = await this.commandQueue.run<ISessionMeta>('Session.newTab');
     return this.addTab(meta);

@@ -27,6 +27,13 @@ export default class BrowserProcess extends TypedEventEmitter<{ close: void }> {
   private readonly launchedProcess: ChildProcess;
   private remoteDebuggingUrl?: Resolvable<string>;
 
+  /**
+   * The browser's DevTools WebSocket URL when Chrome listens on a debugging port (useRemoteDebuggingPort).
+   */
+  public get debuggingUrl(): Promise<string> | undefined {
+    return this.remoteDebuggingUrl?.promise;
+  }
+
   constructor(
     private browserEngine: IBrowserEngine,
     private processEnv?: NodeJS.ProcessEnv,

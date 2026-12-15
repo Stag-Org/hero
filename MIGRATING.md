@@ -686,6 +686,16 @@ session's browser through DevTools (`Extensions.loadUnpacked`), since Chrome 137
 `HeroCore.allowExtensionsOutsideDataDir = true`. Sessions with different extensions never share a
 browser. See [Unpacked Extensions](docs/overview/configuration.md#extensions).
 
+### Drive a session's browser with Patchright or Puppeteer
+
+_Unreleased (#55)._ `allowExternalDriver: true` gives the session a browser of its own, in Chrome's
+default context, with a debugging port on 127.0.0.1; `hero.getCdpEndpoint()` returns its WebSocket
+URL for Patchright's `chromium.connectOverCDP` or Puppeteer's `connect`. Pages the client opens get
+the session's identity and go through Hero's network layer. Use Patchright: stock Playwright and
+Puppeteer switch on the `Runtime` domain, which a page can detect. Also fixed: a tab another CDP
+client opens outside a session's context used to stay paused forever; Hero now lets it run, without
+the session's preparation. See [External Drivers](docs/advanced-concepts/external-drivers.md).
+
 ### Headed Chrome on a virtual display
 
 _Since 2.0.0-alpha.37 (#54)._ `displayMode: 'headless' | 'headed' | 'virtual'` (or
