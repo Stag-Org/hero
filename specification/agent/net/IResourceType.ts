@@ -27,9 +27,9 @@ export enum ResourceType {
 type IResourceType = keyof typeof ResourceType;
 
 export function getResourceTypeForChromeValue(
-  resourceType: DevtoolsResourceType,
+  resourceType: DevtoolsResourceType | undefined,
   method: string,
-): IResourceType {
+): IResourceType | undefined {
   if (method === 'OPTIONS') return 'Preflight';
 
   return resourceType as IResourceType;

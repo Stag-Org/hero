@@ -35,7 +35,8 @@ export interface IAgentCreateOptions extends Omit<IEmulationProfile, keyof IEmul
 
 export default class Agent extends TypedEventEmitter<{ close: void }> {
   public readonly id: string;
-  public browserContext: BrowserContext;
+  public browserContext: BrowserContext | null = null;
+  public readonly pool: Pool;
   public readonly mitmRequestSession: RequestSession;
   public readonly logger: IBoundLog;
   public readonly plugins: Plugins;
@@ -45,22 +46,22 @@ export default class Agent extends TypedEventEmitter<{ close: void }> {
   }
 
   public get isIncognito(): boolean {
-    return this.plugins.profile.options.disableIncognito !== true;
+    return this.plugins.profile.options?.disableIncognito !== true;
   }
 
-  private isOpen: Resolvable<BrowserContext>;
-  private isHttpOnlyOpen: Promise<void>;
-  private isClosing: Resolvable<void>;
+  private isOpen?: Resolvable<BrowserContext>;
+  private isHttpOnlyOpen?: Promise<void>;
+  private isClosing?: Resolvable<void>;
   private events = new EventSubscriber();
   private readonly enableMitm: boolean = true;
   private readonly closeBrowserOnClose: boolean = false;
-  private isolatedMitm: MitmProxy;
+  private isolatedMitm?: MitmProxy;
 
   // We use secretKey all through Agent components to make sure websites can't test if hero is present.
   // Without this secretKey if would be pretty easy to detect hero.
   private secretKey = nanoid();
 
-  private get proxyConnectionInfo(): IProxyConnectionOptions {
+  private get proxyConnectionInfo(): IProxyConnectionOptions | null {
     if (!this.enableMitm) {
       if (!this.emulationProfile.upstreamProxyUrl) return null;
       const url = new URL(this.emulationProfile.upstreamProxyUrl);
@@ -79,13 +80,16 @@ export default class Agent extends TypedEventEmitter<{ close: void }> {
 
   constructor(
     private readonly options: IAgentCreateOptions = {},
-    readonly pool?: Pool,
+    pool?: Pool,
   ) {
     super();
     this.id = options.id ?? nanoid();
-    if (!this.pool) {
-      this.pool = new Pool({ maxConcurrentAgents: 1 });
-      this.events.once(this, 'close', () => this.pool.close());
+    if (pool) {
+      this.pool = pool;
+    } else {
+      const ownPool = new Pool({ maxConcurrentAgents: 1 });
+      this.pool = ownPool;
+      this.events.once(this, 'close', () => ownPool.close());
       this.closeBrowserOnClose = true;
     }
 
@@ -104,7 +108,7 @@ export default class Agent extends TypedEventEmitter<{ close: void }> {
       this.plugins.profile.upstreamProxyUseLocalDns,
       this.plugins.profile.allowInsecureCertificates,
     );
-    this.enableMitm = !env.disableMitm && !this.plugins.profile.options.disableMitm;
+    this.enableMitm = !env.disableMitm && !this.plugins.profile.options?.disableMitm;
 
     this.logger.info('Agent created', {
       id: this.id,
@@ -118,7 +122,8 @@ export default class Agent extends TypedEventEmitter<{ close: void }> {
 
   public async open(): Promise<BrowserContext> {
     if (this.isOpen) return this.isOpen.promise;
-    this.isOpen = new Resolvable();
+    const isOpen = new Resolvable<BrowserContext>();
+    this.isOpen = isOpen;
     try {
       if (!this.options.browserEngine)
         throw new Error('A browserEngine is required to create a new Agent instance.');
@@ -143,6 +148,7 @@ export default class Agent extends TypedEventEmitter<{ close: void }> {
           // register session will automatically close with the request session
           mitmProxy.registerSession(this.mitmRequestSession, true);
         } else {
+          if (!pool.sharedMitmProxy) throw new Error('The pool has no shared MITM proxy (call pool.start() first).');
           pool.sharedMitmProxy.registerSession(this.mitmRequestSession, false);
         }
       }
@@ -156,15 +162,12 @@ export default class Agent extends TypedEventEmitter<{ close: void }> {
       });
 
       const context = await this.createBrowserContext(browser);
-      this.isOpen?.resolve(context);
+      isOpen.resolve(context);
       return context;
     } catch (err) {
-      const openPromise = this.isOpen;
       await this.close();
-      if (openPromise) {
-        openPromise.reject(err);
-      }
-      return openPromise;
+      isOpen.reject(err as Error);
+      return isOpen.promise;
     }
   }
 
@@ -179,8 +182,8 @@ export default class Agent extends TypedEventEmitter<{ close: void }> {
   }
 
   public async newPage(): Promise<Page> {
-    if (!this.browserContext) await this.open();
-    return this.browserContext.newPage();
+    const browserContext = this.browserContext ?? (await this.open());
+    return browserContext.newPage();
   }
 
   public hook(hooks: IHooksProvider): this {
@@ -192,7 +195,8 @@ export default class Agent extends TypedEventEmitter<{ close: void }> {
     if (this.isClosing) return this.isClosing;
 
     const id = this.logger.info('Agent.Closing');
-    this.isClosing = new Resolvable();
+    const isClosing = new Resolvable<void>();
+    this.isClosing = isClosing;
     try {
       await this.browserContext?.close();
     } catch (error) {
@@ -220,13 +224,13 @@ export default class Agent extends TypedEventEmitter<{ close: void }> {
       this.logger.warn('Agent.CloseError', { parentLogId: id, error });
     } finally {
       this.logger.stats('Agent.Closed', { parentLogId: id });
-      this.isClosing.resolve();
+      isClosing.resolve();
     }
-    return this.isClosing;
+    return isClosing.promise;
   }
 
   protected async createBrowserContext(browser: Browser): Promise<BrowserContext> {
-    this.browserContext = await browser.newContext({
+    const browserContext = await browser.newContext({
       logger: this.logger,
       proxy: this.proxyConnectionInfo,
       hooks: this.plugins,
@@ -234,25 +238,26 @@ export default class Agent extends TypedEventEmitter<{ close: void }> {
       commandMarker: this.options.commandMarker,
       secretKey: this.secretKey,
     });
-    this.events.once(this.browserContext, 'close', () => this.close());
+    this.browserContext = browserContext;
+    this.events.once(browserContext, 'close', () => this.close());
 
     if (this.enableMitm) {
       // hook request session to browserContext (this is how RequestSession subscribes to new page creations)
       this.plugins.hook(this.mitmRequestSession);
       const requestSession = this.mitmRequestSession;
-      this.browserContext.resources.connectToMitm(requestSession);
+      browserContext.resources.connectToMitm(requestSession);
       await this.plugins.onHttpAgentInitialized(requestSession.requestAgent);
     } else {
       await this.plugins.onHttpAgentInitialized(null);
     }
 
-    return this.browserContext;
+    return browserContext;
   }
 
   private cleanup(): void {
     this.browserContext = null;
-    this.isOpen = null;
-    this.isolatedMitm = null;
-    this.options.commandMarker = null;
+    this.isOpen = undefined;
+    this.isolatedMitm = undefined;
+    this.options.commandMarker = undefined;
   }
 }

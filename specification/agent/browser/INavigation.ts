@@ -4,20 +4,22 @@ import { ILoadStatus } from './Location';
 
 export default interface INavigation {
   id: number;
-  documentNavigationId: number;
+  // the navigation that loaded the document this in-page navigation belongs to
+  documentNavigationId?: number | null;
   frameId: number;
   tabId: number;
-  resourceId: number;
+  resourceId?: number;
   resourceIdResolvable: IResolvablePromise<number>;
-  browserRequestId: string;
-  doctype: string;
-  loaderId: string;
+  browserRequestId?: string;
+  doctype?: string;
+  // unset for a navigation Chrome has not given a loader yet
+  loaderId?: string;
   navigationError?: Error;
   startCommandId: number;
   requestedUrl: string;
   initiatedTime: number;
-  navigationReason: NavigationReason;
-  finalUrl?: string;
+  navigationReason?: NavigationReason;
+  finalUrl?: string | null;
   statusChanges: Map<NavigationStatus, number>;
 }
 

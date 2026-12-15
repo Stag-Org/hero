@@ -9,7 +9,7 @@ import { IConsoleEvents } from '@stag-org/unblocked-specification/agent/browser/
 const SCRIPT_PLACEHOLDER = '';
 
 export class Console extends TypedEventEmitter<IConsoleEvents> {
-  isReady: Resolvable<void>;
+  isReady?: Resolvable<void>;
 
   private readonly events = new EventSubscriber();
   // We store resolvable when we received websocket message before, receiving
@@ -18,14 +18,15 @@ export class Console extends TypedEventEmitter<IConsoleEvents> {
 
   constructor(
     public devtoolsSession: DevtoolsSession,
-    public secretKey: string,
+    public secretKey: string | undefined,
   ) {
     super();
   }
 
   async initialize(): Promise<void> {
     if (this.isReady) return this.isReady.promise;
-    this.isReady = new Resolvable();
+    const isReady = new Resolvable<void>();
+    this.isReady = isReady;
 
     await this.devtoolsSession.send('Console.enable');
     this.events.on(
@@ -34,8 +35,8 @@ export class Console extends TypedEventEmitter<IConsoleEvents> {
       this.handleConsoleMessage.bind(this),
     );
 
-    this.isReady.resolve();
-    return this.isReady.promise;
+    isReady.resolve();
+    return isReady.promise;
   }
 
   isConsoleRegisterUrl(url: string): boolean {
@@ -62,7 +63,8 @@ export class Console extends TypedEventEmitter<IConsoleEvents> {
     const scriptFn = injectedScript
       .toString()
       // eslint-disable-next-line no-template-curly-in-string
-      .replaceAll('${this.secretKey}', this.secretKey)
+      // a context without a key gets the text "undefined", as before strict types
+      .replaceAll('${this.secretKey}', String(this.secretKey))
       // Use function otherwise replace will try todo some magic
       .replace('SCRIPT_PLACEHOLDER', () => script);
 
@@ -112,7 +114,8 @@ export class Console extends TypedEventEmitter<IConsoleEvents> {
  * scripts have access to a callback function (over a websocket). This function takes
  * care of setting up that websocket and all other logic it needs as glue to make it all work.
  * */
-function injectedScript(): void {
+// `this.secretKey` is text that injectCallbackIntoScript replaces before the script runs
+function injectedScript(this: { secretKey: string }): void {
   const clientId = Math.random().toString().slice(2, 12);
 
   // This will signal to network manager we are trying to make websocket connection

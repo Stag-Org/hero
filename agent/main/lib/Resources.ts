@@ -38,7 +38,7 @@ export default class Resources
   public readonly cookiesByDomain = new Map<string, Record<string, ICookie>>();
   protected logger: IBoundLog;
 
-  private navigationConnectTimeoutMs: number;
+  private navigationConnectTimeoutMs?: number;
   private readonly browserRequestIdToTabId = new Map<string, number>();
   private readonly mitmErrorsByUrl = new Map<
     string,
@@ -49,7 +49,7 @@ export default class Resources
   >();
 
   private readonly mitmRequestsPendingBrowserRequest: IMitmRequestPendingBrowserRequest[] = [];
-  private lastUpstreamProxyError: { error: IUpstreamProxyConnectError; timestamp: number };
+  private lastUpstreamProxyError?: { error: IUpstreamProxyConnectError; timestamp: number };
   private events = new EventSubscriber();
 
   constructor(private browserContext: BrowserContext) {
@@ -65,7 +65,7 @@ export default class Resources
     return resources;
   }
 
-  public get(id: number): IResourceMeta {
+  public get(id: number): IResourceMeta | undefined {
     return this.resourcesById.get(id);
   }
 
@@ -86,10 +86,12 @@ export default class Resources
 
   public async beforeHttpResponse(resource: IHttpResourceLoadDetails): Promise<any> {
     if (HeadersHandler.isWorkerDest(resource, 'shared')) {
-      const worker = this.browserContext.workersById.get(resource.browserRequestId);
+      const worker = resource.browserRequestId
+        ? this.browserContext.workersById.get(resource.browserRequestId)
+        : undefined;
       // chrome won't resolve this in time on chrome 97. works as of 103. Could possibly be more versions that don't work
       if (this.browserContext.browser.majorVersion < 98) return;
-      await worker.isInitializationSent;
+      await worker?.isInitializationSent;
     }
   }
 
@@ -104,7 +106,8 @@ export default class Resources
     this.cookiesByDomain.clear();
     this.browserRequestIdToResources.clear();
     this.events.close();
-    this.browserContext = null;
+    // release the context; nothing reads it after cleanup (the event subscriptions are closed)
+    this.browserContext = null as unknown as BrowserContext;
   }
 
   /**
@@ -129,11 +132,15 @@ export default class Resources
 
   /////// BROWSER REQUEST ID MAPPING ///////////////////////////////////////////////////////////////////////////////////
 
-  public getBrowserRequestTabId(browserRequestId: string): number {
+  public getBrowserRequestTabId(browserRequestId: string | undefined): number | undefined {
+    if (!browserRequestId) return undefined;
     return this.browserRequestIdToTabId.get(browserRequestId);
   }
 
-  public getBrowserRequestLatestResource(browserRequestId: string): IResourceMeta {
+  public getBrowserRequestLatestResource(
+    browserRequestId: string | undefined,
+  ): IResourceMeta | undefined {
+    if (!browserRequestId) return undefined;
     const resources = this.browserRequestIdToResources.get(browserRequestId);
     if (!resources?.length) {
       return;
@@ -142,13 +149,17 @@ export default class Resources
     return resources[resources.length - 1];
   }
 
-  public trackBrowserRequestToResourceId(browserRequestId: string, resource: IResourceMeta): void {
+  public trackBrowserRequestToResourceId(
+    browserRequestId: string | undefined,
+    resource: IResourceMeta,
+  ): void {
     if (!this.isCollecting) return;
     if (!browserRequestId) return;
     // NOTE: browserRequestId can be shared amongst redirects
     let resources = this.browserRequestIdToResources.get(browserRequestId);
     if (!resources) {
-      resources = this.browserRequestIdToResources.set(browserRequestId, []).get(browserRequestId);
+      resources = [];
+      this.browserRequestIdToResources.set(browserRequestId, resources);
     }
     const replaceIdx = resources.findIndex(x => x.id === resource.id);
     if (replaceIdx !== -1) resources[replaceIdx] = resource;
@@ -159,8 +170,8 @@ export default class Resources
     tabId: number,
     frameId: number,
     resourceRequest: IBrowserResourceRequest,
-    getBody: () => Promise<Buffer>,
-  ): Promise<IResourceMeta | null> {
+    getBody: () => Promise<Buffer | null>,
+  ): Promise<IResourceMeta | undefined> {
     if (!this.isCollecting) return;
     if (this.browserRequestIdToResources.has(resourceRequest.browserRequestId)) return;
 
@@ -169,7 +180,7 @@ export default class Resources
     resourceDetails.frameId = frameId;
     if (!resourceRequest.browserServedFromCache) {
       resourceDetails.body = await getBody();
-      if (resourceDetails.body) {
+      if (resourceDetails.body && resourceDetails.response) {
         delete resourceDetails.response.headers['content-encoding'];
         delete resourceDetails.response.headers['Content-Encoding'];
       }
@@ -183,7 +194,7 @@ export default class Resources
     tabId: number,
     frameId: number,
     resource: IBrowserResourceRequest,
-  ): IMitmRequestPendingBrowserRequest {
+  ): IMitmRequestPendingBrowserRequest | undefined {
     if (!this.isCollecting) return;
     this.browserRequestIdToTabId.set(resource.browserRequestId, tabId);
     let pendingRequest = this.findMatchingRequest(resource);
@@ -195,7 +206,7 @@ export default class Resources
     ) {
       // figure out how long ago this request was
       const requestTimeDiff = Math.abs(resource.requestTime - pendingRequest.requestTime);
-      if (requestTimeDiff > 5e3) pendingRequest = null;
+      if (requestTimeDiff > 5e3) pendingRequest = undefined;
     }
 
     if (!pendingRequest) {
@@ -214,7 +225,7 @@ export default class Resources
 
   public onBrowserDidRequest(
     tabId: number,
-    frameId: number,
+    frameId: number | undefined,
     resource: IBrowserResourceRequest,
   ): void {
     if (!this.isCollecting) return;
@@ -234,7 +245,7 @@ export default class Resources
   }
 
   public onBrowserResourceLoaded(tabId: number, resource: IBrowserResourceRequest): boolean {
-    if (!this.isCollecting) return;
+    if (!this.isCollecting) return false;
     const knownResource = this.getBrowserRequestLatestResource(resource.browserRequestId);
     if (knownResource) {
       if (!knownResource.response) {
@@ -242,7 +253,9 @@ export default class Resources
         const resourceDetails = MitmRequestContext.toEmittedResource(ctx);
         knownResource.response = resourceDetails.response;
       }
-      knownResource.response.browserLoadedTime = resource.browserLoadedTime;
+      if (knownResource.response) {
+        knownResource.response.browserLoadedTime = resource.browserLoadedTime;
+      }
       this.emit('browser-loaded', {
         resourceId: knownResource.id,
         browserLoadedTime: resource.browserLoadedTime,
@@ -261,11 +274,11 @@ export default class Resources
 
   public onBrowserRequestFailed(
     tabId: number,
-    frameId: number,
+    frameId: number | undefined,
     resource: IBrowserResourceRequest,
     loadError: Error,
-  ): IResourceMeta {
-    if (!this.isCollecting) return null;
+  ): IResourceMeta | undefined {
+    if (!this.isCollecting) return undefined;
     this.browserRequestIdToTabId.set(resource.browserRequestId, tabId);
 
     const pendingRequest =
@@ -273,18 +286,20 @@ export default class Resources
         x => x.browserRequestId === resource.browserRequestId,
       ) ?? this.findMatchingRequest(resource, 'hasMitmResourceId');
 
-    let resourceId: number;
+    let resourceId: number | undefined;
     if (pendingRequest) {
       this.updatePendingResource(resource, pendingRequest, tabId, frameId);
       resourceId = pendingRequest.mitmResourceId;
-      if (resourceId) setTimeout(() => this.requestIsResolved(resourceId), 500).unref();
+      const mitmResourceId = resourceId;
+      if (mitmResourceId) setTimeout(() => this.requestIsResolved(mitmResourceId), 500).unref();
     }
     resourceId ??= this.getBrowserRequestLatestResource(resource.browserRequestId)?.id;
 
     // this function will resolve any pending resourceId for a navigation
     return this.emitBrowserRequestFailed(
       tabId,
-      MitmRequestContext.toEmittedResource({ id: resourceId, ...resource } as any),
+      // browser resources have no proxy id of their own: use the matched resource's
+      MitmRequestContext.toEmittedResource({ ...resource, id: resourceId } as any),
       loadError,
     );
   }
@@ -312,7 +327,7 @@ export default class Resources
       (HeadersHandler.getRequestHeader(mitmResource, 'sec-fetch-mode') === 'navigate' &&
         HeadersHandler.getRequestHeader(mitmResource, 'sec-fetch-dest') === 'empty')
     ) {
-      pendingBrowserRequest.browserRequestedPromise.resolve(null);
+      pendingBrowserRequest.browserRequestedPromise.resolve();
     }
 
     mitmResource.browserHasRequested = pendingBrowserRequest.browserRequestedPromise.promise
@@ -325,7 +340,7 @@ export default class Resources
         mitmResource.documentUrl = pendingBrowserRequest.documentUrl;
         mitmResource.browserFrameId = pendingBrowserRequest.frameId;
       })
-      .catch(() => null);
+      .catch(() => undefined);
   }
 
   /////// MITM REQUESTS ////////////////////////////////////////////////////////////////////////////////////////////////
@@ -342,8 +357,10 @@ export default class Resources
 
     const tabId = this.getBrowserRequestTabId(event.browserRequestId);
     const resource = this.record(tabId ?? defaultTabId, event, 'mitm-response');
+    if (!resource) return;
     this.requestIsResolved(resource.id);
-    const page = this.browserContext.pagesByTabId.get(resource.tabId ?? defaultTabId);
+    const pageTabId = resource.tabId ?? defaultTabId;
+    const page = pageTabId !== undefined ? this.browserContext.pagesByTabId.get(pageTabId) : undefined;
     page?.framesManager.checkForResolvedNavigation(event.browserRequestId, resource);
   }
 
@@ -391,10 +408,10 @@ export default class Resources
   }
 
   protected onMitmRequestError(
-    tabId: number,
+    tabId: number | undefined,
     event: IRequestSessionHttpErrorEvent,
     error: Error,
-  ): IResourceMeta {
+  ): IResourceMeta | undefined {
     if (!this.isCollecting) return;
     const request = event.request;
     const resource = this.resourceEventToMeta(tabId, request);
@@ -433,10 +450,10 @@ export default class Resources
   /////// STORAGE //////////////////////////////////////////////////////////////////////////////////////////////////////
 
   private record(
-    tabId: number,
+    tabId: number | null | undefined,
     resourceEvent: IRequestSessionResponseEvent | IRequestSessionRequestEvent,
     type: 'mitm-request' | 'mitm-response' | 'browser-loaded',
-  ): IResourceMeta {
+  ): IResourceMeta | undefined {
     if (!this.isCollecting) return;
     const resource = this.resourceEventToMeta(tabId, resourceEvent);
     const resourceResponseEvent = resourceEvent as IRequestSessionResponseEvent;
@@ -456,8 +473,8 @@ export default class Resources
     if (type.includes('response')) {
       const responseEvent = resourceEvent as IRequestSessionResponseEvent;
       this.recordCookies(tabId, responseEvent);
-      if (this.keepResourceBodies) {
-        resource.response.buffer = responseEvent.body;
+      if (this.keepResourceBodies && resource.response) {
+        resource.response.buffer = responseEvent.body ?? undefined;
       }
     }
     return resource;
@@ -467,7 +484,7 @@ export default class Resources
     tabId: number,
     resourceFailedEvent: IRequestSessionResponseEvent,
     error: Error,
-  ): IResourceMeta {
+  ): IResourceMeta | undefined {
     const resourceId = resourceFailedEvent.id;
     if (!resourceId) {
       this.logger.warn('Resources.BrowserRequestFailedWithoutId', {
@@ -517,7 +534,7 @@ export default class Resources
     httpResourceLoad: IBrowserResourceRequest,
     browserRequest: IMitmRequestPendingBrowserRequest,
     tabId: number,
-    frameId: number,
+    frameId: number | undefined,
   ): void {
     browserRequest.tabId ??= tabId;
     browserRequest.frameId ??= frameId;
@@ -547,9 +564,9 @@ export default class Resources
   }
 
   private findMatchingRequest(
-    resourceToMatch: IBrowserResourceRequest,
+    resourceToMatch: IBrowserResourceRequest | IHttpResourceLoadDetails,
     filter?: 'noMitmResourceId' | 'hasMitmResourceId',
-  ): IMitmRequestPendingBrowserRequest | null {
+  ): IMitmRequestPendingBrowserRequest | undefined {
     const { method } = resourceToMatch;
     const url = resourceToMatch.url?.href;
     if (!url) return;
@@ -601,11 +618,12 @@ export default class Resources
 
   private matchesMitmError(
     tabId: number,
-    url: string,
+    url: string | undefined,
     method: string,
     browserRequestId: string,
     requestTime: number,
   ): boolean {
+    if (!url) return false;
     // first check if this is a mitm error
     const errorsMatchingUrl = this.mitmErrorsByUrl.get(url);
     if (!errorsMatchingUrl) return false;
@@ -632,7 +650,7 @@ export default class Resources
   }
 
   private resourceEventToMeta(
-    tabId: number,
+    tabId: number | null | undefined,
     resourceEvent: IRequestSessionResponseEvent | IRequestSessionRequestEvent,
   ): IResourceMeta {
     const { request, response, resourceType, browserRequestId, frameId, redirectedToUrl } =
@@ -664,7 +682,7 @@ export default class Resources
     return resource;
   }
 
-  private recordCookies(tabId: number, responseEvent: IRequestSessionResponseEvent): void {
+  private recordCookies(tabId: number | null | undefined, responseEvent: IRequestSessionResponseEvent): void {
     const { response } = responseEvent;
     if (!response?.headers) return;
 
@@ -676,13 +694,18 @@ export default class Resources
     for (const cookieHeader of setCookie) {
       if (cookieHeader === '') continue;
       const cookie = Cookie.parse(cookieHeader, { loose: true });
+      // an unparseable header used to throw a TypeError here
+      if (!cookie) continue;
       let domain = cookie.domain || defaultDomain;
       // restore stripped leading .
       if (cookie.domain && cookieHeader.toLowerCase().includes(`domain=.${domain}`)) {
         domain = `.${domain}`;
       }
-      if (!this.cookiesByDomain.has(domain)) this.cookiesByDomain.set(domain, {});
-      const domainCookies = this.cookiesByDomain.get(domain);
+      let domainCookies = this.cookiesByDomain.get(domain);
+      if (!domainCookies) {
+        domainCookies = {};
+        this.cookiesByDomain.set(domain, domainCookies);
+      }
       let action = 'add';
       const existing = domainCookies[cookie.key];
       if (existing) {
@@ -693,7 +716,7 @@ export default class Resources
         }
       }
 
-      let finalCookie: ICookie;
+      let finalCookie: ICookie | undefined;
       if (action === 'remove') {
         delete domainCookies[cookie.key];
       } else {
@@ -702,7 +725,7 @@ export default class Resources
           sameSite: cookie.sameSite as any,
           url: responseEvent.url.href,
           domain,
-          path: cookie.path,
+          path: cookie.path ?? undefined,
           httpOnly: cookie.httpOnly,
           value: cookie.value,
           secure: cookie.secure,
@@ -711,7 +734,7 @@ export default class Resources
 
         if (areCookiesEqual(existing, finalCookie)) continue;
 
-        domainCookies[finalCookie.name] = finalCookie;
+        domainCookies[cookie.key] = finalCookie;
       }
       this.emit('cookie-change', {
         tabId,
@@ -739,10 +762,10 @@ export default class Resources
 }
 
 function getHeaderDetails(httpResourceLoad: Pick<IHttpResourceLoadDetails, 'requestHeaders'>): {
-  origin: string;
-  referer: string;
-  secFetchDest: string;
-  secFetchSite: string;
+  origin?: string;
+  referer?: string;
+  secFetchDest?: string;
+  secFetchSite?: string;
 } {
   const origin = HeadersHandler.getRequestHeader<string>(httpResourceLoad, 'origin');
   const referer = HeadersHandler.getRequestHeader<string>(httpResourceLoad, 'referer');
@@ -751,8 +774,8 @@ function getHeaderDetails(httpResourceLoad: Pick<IHttpResourceLoadDetails, 'requ
   return { origin, referer, secFetchDest, secFetchSite };
 }
 
-function areCookiesEqual(a: ICookie, b: ICookie): boolean {
-  if ((a && !b) || (b && !a)) return false;
+function areCookiesEqual(a: ICookie | undefined, b: ICookie | undefined): boolean {
+  if (!a || !b) return a === b;
   if (a.name !== b.name) return false;
   if (a.value !== b.value) return false;
   if (a.expires !== b.expires) return false;

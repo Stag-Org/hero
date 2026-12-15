@@ -32,7 +32,7 @@ export default class DevtoolsPreferences {
 
   constructor(browserEngine: IBrowserEngine) {
     bindFunctions(this);
-    let browserDir = browserEngine.executablePath.split(browserEngine.fullVersion).shift();
+    let browserDir = browserEngine.executablePath.split(browserEngine.fullVersion)[0];
     if (Fs.lstatSync(browserDir).isFile()) {
       browserDir = Path.dirname(browserDir);
     }
@@ -77,7 +77,9 @@ export default class DevtoolsPreferences {
 })()`,
       }),
       session.send('Runtime.runIfWaitingForDebugger'),
-    ]).catch(() => null);
+    ])
+      .then(() => undefined)
+      .catch(() => undefined);
   }
 
   private async onPreferenceAction(

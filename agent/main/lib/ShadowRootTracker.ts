@@ -62,8 +62,8 @@ export default class ShadowRootTracker {
         ownProperties: true,
       });
       const hostObjectIds = properties
-        .filter(x => /^\d+$/.test(x.name) && x.value?.objectId)
-        .map(x => x.value.objectId);
+        .map(x => (/^\d+$/.test(x.name) ? x.value?.objectId : undefined))
+        .filter((x): x is string => !!x);
       if (!hostObjectIds.length) return 0;
 
       const rootObjectIds: string[] = [];
@@ -122,9 +122,9 @@ export default class ShadowRootTracker {
     return executionContextId;
   }
 
-  private isIgnorable(error: Error): boolean {
+  private isIgnorable(error: unknown): boolean {
     if (error instanceof CanceledPromiseError) return true;
-    const message = String(error?.message ?? '');
+    const message = String((error as Error | undefined)?.message ?? '');
     return (
       message.includes('Target closed') ||
       message.includes('Session closed') ||

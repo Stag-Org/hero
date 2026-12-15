@@ -27,16 +27,17 @@ export const xvfbPackages = [
  * stops when the last one releases it. Its screen is sized to fit the largest screen Hero emulates.
  */
 export default class VirtualDisplay {
-  private static instance: VirtualDisplay;
+  private static instance?: VirtualDisplay;
 
-  public display: string;
+  // the X display (eg ":99") while Xvfb runs
+  public display?: string;
   public readonly width: number;
   public readonly height: number;
 
   private users = 0;
-  private process: ChildProcess;
-  private startPromise: Resolvable<string>;
-  private stopPromise: Promise<void>;
+  private process?: ChildProcess;
+  private startPromise?: Resolvable<string>;
+  private stopPromise?: Promise<void>;
 
   public get pid(): number | undefined {
     return this.process?.pid;
@@ -49,12 +50,14 @@ export default class VirtualDisplay {
   private async start(): Promise<string> {
     if (this.stopPromise) await this.stopPromise;
     if (this.startPromise) return this.startPromise.promise;
-    this.startPromise = new Resolvable<string>();
-    const startPromise = this.startPromise;
+    const startPromise = new Resolvable<string>();
+    this.startPromise = startPromise;
 
     try {
       await VirtualDisplay.assertSupported();
       const xvfb = await VirtualDisplay.findXvfb();
+      // assertSupported() above already threw if Xvfb is missing
+      if (!xvfb) throw new Error('Xvfb is not installed');
       // -displayfd: Xvfb picks a free display number and writes it to fd 3 once clients can connect
       const child = spawn(
         xvfb,
@@ -72,10 +75,11 @@ export default class VirtualDisplay {
       );
       this.process = child;
       const stderr: string[] = [];
-      child.stderr.on('data', chunk => stderr.push(chunk.toString()));
+      child.stderr!.on('data', chunk => stderr.push(chunk.toString()));
 
       let displayNumber = '';
-      child.stdio[3].on('data', chunk => {
+      // stdio[3] is the pipe opened above
+      child.stdio[3]!.on('data', chunk => {
         displayNumber += chunk.toString();
         if (displayNumber.includes('\n')) startPromise.resolve(`:${displayNumber.trim()}`);
       });
@@ -90,8 +94,8 @@ export default class VirtualDisplay {
         );
         if (this.process !== child) return;
         // exited on its own: the next browser that needs a display starts a new one
-        this.process = null;
-        this.startPromise = null;
+        this.process = undefined;
+        this.startPromise = undefined;
         ShutdownHandler.unregister(this.killProcess);
         if (wasReady && this.users > 0) {
           log.warn('VirtualDisplay.Exited', { code, signal, sessionId: null });
@@ -103,7 +107,8 @@ export default class VirtualDisplay {
         10e3,
       ).unref();
 
-      this.display = await startPromise.promise;
+      const display = await startPromise.promise;
+      this.display = display;
       clearTimeout(timeout);
       log.info('VirtualDisplay.Started', {
         display: this.display,
@@ -111,9 +116,9 @@ export default class VirtualDisplay {
         pid: child.pid,
         sessionId: null,
       });
-      return this.display;
+      return display;
     } catch (error) {
-      this.startPromise = null;
+      this.startPromise = undefined;
       this.killProcess();
       throw error;
     }
@@ -121,7 +126,7 @@ export default class VirtualDisplay {
 
   private async stop(): Promise<void> {
     if (!this.process) {
-      this.startPromise = null;
+      this.startPromise = undefined;
       return;
     }
     const child = this.process;
@@ -134,12 +139,12 @@ export default class VirtualDisplay {
         if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
       }, 2e3).unref();
     });
-    this.process = null;
-    this.startPromise = null;
+    this.process = undefined;
+    this.startPromise = undefined;
     await this.stopPromise;
-    this.stopPromise = null;
+    this.stopPromise = undefined;
     log.info('VirtualDisplay.Stopped', { display: this.display, sessionId: null });
-    this.display = null;
+    this.display = undefined;
   }
 
   private readonly killProcess = (): void => {
@@ -149,7 +154,7 @@ export default class VirtualDisplay {
     } catch {
       // already gone
     }
-    this.process = null;
+    this.process = undefined;
   };
 
   /** The display this process runs, while one runs. */
@@ -158,8 +163,7 @@ export default class VirtualDisplay {
   }
 
   public static async acquire(): Promise<VirtualDisplay> {
-    this.instance ??= new VirtualDisplay();
-    const instance = this.instance;
+    const instance = (this.instance ??= new VirtualDisplay());
     instance.users += 1;
     try {
       await instance.start();

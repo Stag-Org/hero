@@ -8,12 +8,16 @@ import type {
   IPathStep,
 } from '@stag-org/js-path';
 import IPoint from '@stag-org/unblocked-specification/agent/browser/IPoint';
+import type ITypeSerializer from '@stag-org/commons/interfaces/ITypeSerializer';
 
 const pointerFnName = '__getNodePointer__';
 
 declare global {
   let ObjectAtPath: any;
 }
+
+// injected into the page ahead of this script
+declare const TypeSerializer: ITypeSerializer;
 
 
 
@@ -33,7 +37,8 @@ class JsPath {
       const values = [element.value];
       if (element.parentNode instanceof HTMLSelectElement) {
         const select = element.parentNode as HTMLSelectElement;
-        select.value = undefined;
+        // clear the selection (same as setting a value no option has)
+        select.selectedIndex = -1;
         const options = Array.from(select.options);
         for (const option of options) {
           option.selected = values.includes(option.value);
@@ -47,7 +52,7 @@ class JsPath {
 
       return { value: didClick };
     } catch (error) {
-      return objectAtPath.toReturnError(error);
+      return objectAtPath.toReturnError(error as Error);
     }
   }
 
@@ -90,7 +95,7 @@ class JsPath {
       if (result.nodePointer?.type === 'undefined') result.nodePointer = null;
       return result;
     } catch (error) {
-      return objectAtPath.toReturnError(error);
+      return objectAtPath.toReturnError(error as Error);
     }
   }
 }
@@ -101,16 +106,16 @@ let lastContainerOffset: { x: number; y: number };
 
 class ObjectAtPath {
   public objectAtPath: Node | any;
-  public nodePath: (Node | any)[];
-  public hasNodePointerLoad: boolean;
+  public nodePath?: (Node | any)[];
+  public hasNodePointerLoad?: boolean;
   public hasCustomMethodLookup = false;
 
-  private _obstructedByElement: Element;
-  private lookupStep: IPathStep;
+  private _obstructedByElement?: Element;
+  private lookupStep?: IPathStep;
   private lookupStepIndex = 0;
-  private nodePointer: INodePointer;
+  private nodePointer?: INodePointer;
 
-  public get closestElement(): Element {
+  public get closestElement(): Element | undefined {
     if (!this.objectAtPath) return;
     if (this.isTextNode) {
       return this.objectAtPath.parentElement;
@@ -145,7 +150,9 @@ class ObjectAtPath {
     if (!overlapping) return false;
 
     // adjust coordinates to get more accurate results
-    const isContained = this.closestElement.contains(overlapping) || this.closestElement === overlapping;
+    const element = this.closestElement;
+    if (!element) return false;
+    const isContained = element.contains(overlapping) || element === overlapping;
     if (isContained) return false;
 
     // make sure overlapping element is visible
@@ -203,7 +210,7 @@ class ObjectAtPath {
     const element = this.closestElement;
     visibility.hasContainingElement = !!element;
 
-    if (!visibility.hasContainingElement) {
+    if (!element) {
       visibility.isVisible = false;
       visibility.isClickable = false;
       return visibility;
@@ -216,7 +223,8 @@ class ObjectAtPath {
     visibility.hasCssOpacity = style?.opacity !== '0';
     visibility.isUnobstructedByOtherElements = !this.isObstructedByAnotherElement;
     if (visibility.isUnobstructedByOtherElements === false) {
-      visibility.obstructedByElementId = this.obstructedByElementId;
+      // set: obstructed means there is an obstructing element
+      visibility.obstructedByElementId = this.obstructedByElementId ?? undefined;
       visibility.obstructedByElementRect = this.getElementRect(this.obstructedByElement);
     }
 
@@ -261,7 +269,8 @@ class ObjectAtPath {
           const finalArgs = args.map(x => {
             if (typeof x !== 'string') return x;
             if (!x.startsWith('$$jsPath=')) return x;
-            const innerPath = JSON.parse(x.split('$$jsPath=').pop());
+            // split always returns at least one item
+            const innerPath = JSON.parse(x.split('$$jsPath=').pop()!);
             const sub = new ObjectAtPath(innerPath, this.containerOffset).lookup();
             return sub.objectAtPath;
           });
@@ -318,7 +327,7 @@ class ObjectAtPath {
     };
   }
 
-  public getElementRect(element: Element): IElementRect {
+  public getElementRect(element: Element | null | undefined): IElementRect {
     if (!element) {
       return { x: 0, y: 0, width: 0, height: 0, tag: 'node', scrollX: 0, scrollY: 0 };
     }
@@ -327,11 +336,12 @@ class ObjectAtPath {
 
     // if this is an option, get the rect of the select since option has no position
     if (element instanceof HTMLOptionElement) {
-      let parent: HTMLElement = element;
+      let parent: HTMLElement | null = element;
       while (parent && !(parent instanceof HTMLSelectElement)) {
         parent = parent.parentElement;
       }
-      element = parent;
+      // an option outside a select (eg in a datalist) keeps its own rect
+      if (parent) element = parent;
     }
 
     const rect = element.getBoundingClientRect();
@@ -360,7 +370,7 @@ class ObjectAtPath {
     return box;
   }
 
-  private getNodeId(): number {
+  private getNodeId(): number | undefined {
     return NodeTracker.watchNode(this.objectAtPath);
   }
 
@@ -369,7 +379,8 @@ class ObjectAtPath {
   }
 
   public static createNodePointer(objectAtPath: any, isNested = false): INodePointer {
-    if (!objectAtPath) return { id: null, type: 'undefined' };
+    // placeholder that exec() turns into a null nodePointer
+    if (!objectAtPath) return { id: null, type: 'undefined' } as unknown as INodePointer;
 
     const nodeId = NodeTracker.watchNode(objectAtPath);
     const state = {
@@ -398,15 +409,19 @@ class ObjectAtPath {
     }
 
     if (!isNested && 'replayInteractions' in window) {
-      window.replayInteractions({ frameIdPath: '', nodeIds: ids });
+      // added by the interactions replay script when it runs in this page
+      const replayWindow = window as unknown as {
+        replayInteractions(args: { frameIdPath: string; nodeIds: (number | undefined)[] }): void;
+      };
+      replayWindow.replayInteractions({ frameIdPath: '', nodeIds: ids });
     }
 
     return state;
   }
 
-  public static elementFromPoint(x: number, y: number, target: Element): Element {
-    let container: Document | ShadowRoot = document;
-    let element: Element;
+  public static elementFromPoint(x: number, y: number, target: Element): Element | undefined {
+    let container: Document | ShadowRoot | null = document;
+    let element: Element | undefined;
     while (container) {
       // elementFromPoint works incorrectly in Chromium (http://crbug.com/1188919),
       // so we use elementsFromPoint instead.
@@ -414,8 +429,8 @@ class ObjectAtPath {
       const innerElement = elements[0];
       if (!innerElement || element === innerElement) break;
       element = innerElement;
-      if (element === target) break;
-      container = element.shadowRoot;
+      if (innerElement === target) break;
+      container = innerElement.shadowRoot;
     }
     return element;
   }
@@ -521,8 +536,8 @@ function isPojo(obj) {
 
 function propertyName(name: string): string | symbol {
   if (name.startsWith('Symbol.for')) {
-    const symbolName = name.match(/Symbol\(([\w.]+)\)/)[1];
-    return Symbol.for(symbolName);
+    const symbolName = name.match(/Symbol\(([\w.]+)\)/)?.[1];
+    if (symbolName) return Symbol.for(symbolName);
   }
   return name;
 }

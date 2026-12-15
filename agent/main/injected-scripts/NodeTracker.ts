@@ -4,9 +4,9 @@ import {} from '@stag-org/unblocked-specification/agent/browser/IWindowOffset';
 interface IStaticNodeTracker {
   has(node: Node): boolean;
   getNodeId(node: Node): number | undefined;
-  getWatchedNodeWithId(id: number, throwIfFound?: boolean): Node;
+  getWatchedNodeWithId(id: number, throwIfNotFound?: boolean): Node | undefined;
   watchNode(node: Node): number | undefined;
-  track(node: Node): number;
+  track(node: Node): number | undefined;
   restore(id: number, node: Node): void;
 }
 
@@ -29,29 +29,31 @@ class NodeTracker {
     return !!node[this.nodeIdSymbol];
   }
 
-  public static getNodeId(node: Node): number {
+  public static getNodeId(node: Node): number | undefined {
     if (!node) return undefined;
     return node[this.nodeIdSymbol] ?? undefined;
   }
 
-  public static watchNode(node: Node): number {
+  public static watchNode(node: Node): number | undefined {
     let id = this.getNodeId(node);
     if (!id) {
       // extract so we detect any nodes that haven't been extracted yet. Ie, called from jsPath
-      if ('extractDomChanges' in window) {
-        window.extractDomChanges();
-      }
-      if (!this.has(node) && 'trackElement' in window) {
-        window.trackElement(node as any);
-      }
+      // set by Hero Core's page recorder, when it runs in this page
+      const recorder = window as Window & {
+        extractDomChanges?: () => unknown;
+        trackElement?: (element: Element) => void;
+      };
+      recorder.extractDomChanges?.();
+      if (!this.has(node)) recorder.trackElement?.(node as Element);
       id = this.track(node);
     }
+    if (id === undefined) return undefined;
 
     this.watchedNodesById.set(id, node);
     return id;
   }
 
-  public static track(node: Node): number {
+  public static track(node: Node): number | undefined {
     if (!node) return;
     if (node[this.nodeIdSymbol]) {
       return node[this.nodeIdSymbol];

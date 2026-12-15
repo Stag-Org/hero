@@ -2,7 +2,7 @@ export default class ProtocolError extends Error {
   public remoteError: { message: string; data: any; code?: number };
   public method: string;
   constructor(
-    stack: string,
+    stack: string | undefined,
     method: string,
     remoteError: { message: string; data: any; code?: number },
   ) {

@@ -27,7 +27,8 @@ export interface IDomStorageEvents {
     action: 'add' | 'update' | 'remove';
     timestamp: number;
     key: string;
-    value?: string;
+    // null for an indexedDB change (the database is in meta)
+    value?: string | null;
     meta?: any;
   };
 }
@@ -53,7 +54,7 @@ export default class DomStorageTracker extends TypedEventEmitter<IDomStorageEven
 
   constructor(
     page: Page,
-    storageByOrigin: IDomStorage,
+    storageByOrigin: IDomStorage | undefined,
     networkManager: NetworkManager,
     logger: IBoundLog,
     isEnabled: boolean,
@@ -168,8 +169,7 @@ export default class DomStorageTracker extends TypedEventEmitter<IDomStorageEven
     }[] = [];
 
     for (const origin of this.trackedOrigins) {
-      const record = {
-        frame: null,
+      const record: (typeof result)[number] = {
         origin,
         databaseNames: [],
         storageForOrigin:
@@ -197,7 +197,7 @@ export default class DomStorageTracker extends TypedEventEmitter<IDomStorageEven
         }
       } catch (err) {
         // can throw if document not found in page
-        record.frame = null;
+        record.frame = undefined;
       }
     }
     return result;
@@ -215,6 +215,8 @@ export default class DomStorageTracker extends TypedEventEmitter<IDomStorageEven
   private onDomStorageAdded(event: DomStorageItemAddedEvent): void {
     const timestamp = Date.now();
     const { isLocalStorage, securityOrigin } = event.storageId;
+    // Chrome sends the origin with every DOMStorage event; a storage key alone isn't tracked
+    if (!securityOrigin) return;
 
     const originStorage = this.storageForOrigin(securityOrigin);
 
@@ -236,6 +238,8 @@ export default class DomStorageTracker extends TypedEventEmitter<IDomStorageEven
   private onDomStorageRemoved(event: DomStorageItemRemovedEvent): void {
     const timestamp = Date.now();
     const { isLocalStorage, securityOrigin } = event.storageId;
+    // Chrome sends the origin with every DOMStorage event; a storage key alone isn't tracked
+    if (!securityOrigin) return;
 
     const originStorage = this.storageForOrigin(securityOrigin);
 
@@ -255,6 +259,8 @@ export default class DomStorageTracker extends TypedEventEmitter<IDomStorageEven
   private onDomStorageUpdated(event: DomStorageItemUpdatedEvent): void {
     const timestamp = Date.now();
     const { isLocalStorage, securityOrigin } = event.storageId;
+    // Chrome sends the origin with every DOMStorage event; a storage key alone isn't tracked
+    if (!securityOrigin) return;
 
     const originStorage = this.storageForOrigin(securityOrigin);
 
@@ -275,6 +281,8 @@ export default class DomStorageTracker extends TypedEventEmitter<IDomStorageEven
   private onDomStorageCleared(event: DomStorageItemsClearedEvent): void {
     const timestamp = Date.now();
     const { isLocalStorage, securityOrigin } = event.storageId;
+    // Chrome sends the origin with every DOMStorage event; a storage key alone isn't tracked
+    if (!securityOrigin) return;
 
     const originStorage = this.storageForOrigin(securityOrigin);
 
@@ -330,7 +338,7 @@ export default class DomStorageTracker extends TypedEventEmitter<IDomStorageEven
       }
     } catch (error) {
       if (error instanceof CanceledPromiseError) return;
-      if (error.code === -32000) return;
+      if ((error as { code?: number }).code === -32000) return;
       this.logger.info('DomStorageTracker.onIndexedDBListUpdated:ERROR', {
         error,
         event,
@@ -378,7 +386,7 @@ export default class DomStorageTracker extends TypedEventEmitter<IDomStorageEven
       });
     } catch (error) {
       if (error instanceof CanceledPromiseError) return;
-      if (error.code === -32000) return;
+      if ((error as { code?: number }).code === -32000) return;
       this.logger.info('DomStorageTracker.onIndexedDBContentUpdated', {
         error,
         event,
@@ -417,6 +425,6 @@ export default class DomStorageTracker extends TypedEventEmitter<IDomStorageEven
 
 function flatKeypath(keypath: KeyPath): string | string[] | null {
   if (keypath.type === 'null') return null;
-  if (keypath.type === 'string') return keypath.string;
-  return keypath.array;
+  if (keypath.type === 'string') return keypath.string ?? null;
+  return keypath.array ?? null;
 }

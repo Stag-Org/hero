@@ -1,7 +1,7 @@
 import { IPathStep } from '@stag-org/js-path';
 
 export default class InjectedScriptError extends Error {
-  private readonly pathState: { step: IPathStep; index: number };
+  private readonly pathState?: { step: IPathStep; index: number };
   constructor(message: string, pathState?: { step: IPathStep; index: number }) {
     super(message);
     this.pathState = pathState;

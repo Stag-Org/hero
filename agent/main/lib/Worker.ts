@@ -90,7 +90,7 @@ export class Worker extends TypedEventEmitter<IWorkerEvents> implements IWorker 
     ]);
 
     setImmediate(() => this.initializationSent.resolve());
-    return result.then(() => null);
+    return result.then(() => undefined);
   }
 
   async evaluate<T>(expression: string, isInitializationScript = false): Promise<T> {

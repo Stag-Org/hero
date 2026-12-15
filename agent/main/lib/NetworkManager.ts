@@ -53,15 +53,16 @@ export default class NetworkManager extends TypedEventEmitter<IBrowserNetworkEve
     request: Protocol.Fetch.RequestPausedEvent,
   ) => Promise<Protocol.Fetch.FulfillRequestRequest | Protocol.Fetch.ContinueRequestRequest>;
 
-  private readonly proxyConnectionOptions: IProxyConnectionOptions;
+  private readonly proxyConnectionOptions?: IProxyConnectionOptions | null;
   private isChromeRetainingResources = false;
 
-  private monotonicOffsetTime: number;
+  // set from the first request; undefined until then
+  private monotonicOffsetTime?: number;
 
   constructor(
     devtoolsSession: DevtoolsSession,
     logger: IBoundLog,
-    proxyConnectionOptions?: IProxyConnectionOptions,
+    proxyConnectionOptions?: IProxyConnectionOptions | null,
     public secretKey?: string,
   ) {
     super();
@@ -328,7 +329,8 @@ export default class NetworkManager extends TypedEventEmitter<IBrowserNetworkEve
 
     if (!this.monotonicOffsetTime)
       this.monotonicOffsetTime = networkRequest.wallTime - networkRequest.timestamp;
-    const redirectedFromUrl = networkRequest.redirectResponse?.url;
+    const redirectResponse = networkRequest.redirectResponse;
+    const redirectedFromUrl = redirectResponse?.url;
 
     const isNavigation =
       networkRequest.requestId === networkRequest.loaderId && networkRequest.type === 'Document';
@@ -366,21 +368,22 @@ export default class NetworkManager extends TypedEventEmitter<IBrowserNetworkEve
       return;
     }
 
-    const publishing = this.getPublishingForRequestId(resource.browserRequestId, true);
+    const publishing = this.getOrCreatePublishing(resource.browserRequestId);
     publishing.hasRequestWillBeSentEvent = true;
 
     const existing = this.requestsById.get(resource.browserRequestId);
 
-    const isNewRedirect = redirectedFromUrl && existing && existing.url !== resource.url;
+    const isNewRedirect =
+      !!redirectResponse && !!redirectedFromUrl && existing && existing.url !== resource.url;
 
     // NOTE: same requestId will be used in devtools for redirected resources
     if (existing) {
-      if (isNewRedirect) {
+      if (isNewRedirect && redirectResponse) {
         const existingRedirects = this.redirectsById.get(resource.browserRequestId) ?? [];
         existing.redirectedToUrl = networkRequest.request.url;
-        existing.responseHeaders = networkRequest.redirectResponse.headers;
-        existing.status = networkRequest.redirectResponse.status;
-        existing.statusMessage = networkRequest.redirectResponse.statusText;
+        existing.responseHeaders = redirectResponse.headers;
+        existing.status = redirectResponse.status;
+        existing.statusMessage = redirectResponse.statusText;
         this.redirectsById.set(resource.browserRequestId, [...existingRedirects, existing]);
         publishing.isPublished = false;
         clearTimeout(publishing.emitTimeout);
@@ -405,7 +408,8 @@ export default class NetworkManager extends TypedEventEmitter<IBrowserNetworkEve
 
     let resource = this.requestsById.get(requestId);
     if (!resource) {
-      resource = {} as any;
+      // the rest arrives with requestWillBeSent
+      resource = {} as IBrowserResourceRequest;
       this.requestsById.set(requestId, resource);
     }
 
@@ -441,7 +445,7 @@ export default class NetworkManager extends TypedEventEmitter<IBrowserNetworkEve
     const resource = this.requestsById.get(browserRequestId);
     if (!resource) return;
 
-    const publishing = this.getPublishingForRequestId(browserRequestId, true);
+    const publishing = this.getOrCreatePublishing(browserRequestId);
     // if we're already waiting, go ahead and publish now
     if (publishing.emitTimeout && !publishing.isPublished) {
       this.doEmitResourceRequested(browserRequestId);
@@ -456,14 +460,14 @@ export default class NetworkManager extends TypedEventEmitter<IBrowserNetworkEve
     ).unref();
   }
 
-  private doEmitResourceRequested(browserRequestId: string): boolean {
+  private doEmitResourceRequested(browserRequestId: string): void {
     if (this.requestIdsToIgnore.has(browserRequestId)) return;
 
     const resource = this.requestsById.get(browserRequestId);
-    if (!resource) return false;
-    if (!resource.url) return false;
+    if (!resource) return;
+    if (!resource.url) return;
 
-    const publishing = this.getPublishingForRequestId(browserRequestId, true);
+    const publishing = this.getOrCreatePublishing(browserRequestId);
     clearTimeout(publishing.emitTimeout);
     publishing.emitTimeout = undefined;
 
@@ -578,7 +582,7 @@ export default class NetworkManager extends TypedEventEmitter<IBrowserNetworkEve
     this.emitLoaded(requestId, eventTime);
   }
 
-  private emitLoaded(id: string, timestamp: number): void {
+  private emitLoaded(id: string, timestamp: number | undefined): void {
     if (this.requestIdsToIgnore.has(id)) return;
 
     const resource = this.requestsById.get(id);
@@ -591,7 +595,7 @@ export default class NetworkManager extends TypedEventEmitter<IBrowserNetworkEve
       resource.browserLoadedTime = timestamp;
 
       if (this.redirectsById.has(id)) {
-        for (const redirect of this.redirectsById.get(id)) {
+        for (const redirect of this.redirectsById.get(id) ?? []) {
           redirect.browserLoadedTime = timestamp;
           this.emit('resource-loaded', {
             resource: redirect,
@@ -613,8 +617,8 @@ export default class NetworkManager extends TypedEventEmitter<IBrowserNetworkEve
     }
   }
 
-  private async downloadRequestBody(requestId: string): Promise<Buffer> {
-    if (this.requestIdsToIgnore.has(requestId)) return;
+  private async downloadRequestBody(requestId: string): Promise<Buffer | null> {
+    if (this.requestIdsToIgnore.has(requestId)) return null;
 
     if (this.isChromeRetainingResources === false || !this.devtools.isConnected()) {
       return null;
@@ -630,15 +634,14 @@ export default class NetworkManager extends TypedEventEmitter<IBrowserNetworkEve
     }
   }
 
-  private getPublishingForRequestId(id: string, createIfNull = false): IResourcePublishing {
-    if (this.requestIdsToIgnore.has(id)) return;
-
-    const publishing = this.requestPublishingById.get(id);
-    if (publishing) return publishing;
-    if (createIfNull) {
-      this.requestPublishingById.set(id, { hasRequestWillBeSentEvent: false });
-      return this.requestPublishingById.get(id);
+  // callers check requestIdsToIgnore first
+  private getOrCreatePublishing(id: string): IResourcePublishing {
+    let publishing = this.requestPublishingById.get(id);
+    if (!publishing) {
+      publishing = { hasRequestWillBeSentEvent: false };
+      this.requestPublishingById.set(id, publishing);
     }
+    return publishing;
   }
   /////// WEBSOCKET EVENT HANDLERS /////////////////////////////////////////////////////////////////
 
@@ -666,7 +669,8 @@ export default class NetworkManager extends TypedEventEmitter<IBrowserNetworkEve
       message,
       browserRequestId,
       isFromServer,
-      timestamp: this.monotonicTimeToUnix(event.timestamp),
+      // the offset is known once the handshake request was seen
+      timestamp: this.monotonicTimeToUnix(event.timestamp) ?? Date.now(),
     });
   }
 
@@ -675,6 +679,7 @@ export default class NetworkManager extends TypedEventEmitter<IBrowserNetworkEve
     this.requestIdsToIgnore.add(id);
     while (this.requestIdsToIgnore.size > 1000) {
       const value = this.requestIdsToIgnore.values().next().value;
+      if (value === undefined) break;
       this.requestIdsToIgnore.delete(value);
     }
   }

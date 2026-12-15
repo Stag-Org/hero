@@ -3,13 +3,13 @@ import INavigation, { NavigationStatus } from './INavigation';
 import { LoadStatus } from './Location';
 
 export interface IFrameNavigations extends ITypedEventEmitter<IFrameNavigationEvents> {
-  top: INavigation;
-  lastHttpNavigationRequest: INavigation;
+  top: INavigation | undefined;
+  lastHttpNavigationRequest?: INavigation;
   history: INavigation[];
   currentUrl: string;
 
-  get(id: number): INavigation;
-  findMostRecentHistory(findFn: (history: INavigation) => boolean): INavigation;
+  get(id: number): INavigation | undefined;
+  findMostRecentHistory(findFn: (history: INavigation) => boolean): INavigation | undefined;
   hasLoadStatus(status: LoadStatus): boolean;
   getPaintStableStatus(): { isStable: boolean; timeUntilReadyMs?: number };
 }

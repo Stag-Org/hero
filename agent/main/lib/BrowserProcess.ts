@@ -89,7 +89,7 @@ export default class BrowserProcess extends TypedEventEmitter<{ close: void }> {
       '--enable-blink-features=',
     ];
     const listsByPrefix = new Map<string, Set<string>>();
-    const otherArgs = [];
+    const otherArgs: string[] = [];
 
     for (const arg of launchArguments) {
       const prefix = listPrefixes.find(x => arg.startsWith(x));
@@ -97,8 +97,11 @@ export default class BrowserProcess extends TypedEventEmitter<{ close: void }> {
         otherArgs.push(arg);
         continue;
       }
-      if (!listsByPrefix.has(prefix)) listsByPrefix.set(prefix, new Set());
-      const list = listsByPrefix.get(prefix);
+      let list = listsByPrefix.get(prefix);
+      if (!list) {
+        list = new Set();
+        listsByPrefix.set(prefix, list);
+      }
       for (const feature of arg.substring(prefix.length).split(',')) {
         if (feature.trim()) list.add(feature.trim());
       }
@@ -120,7 +123,7 @@ export default class BrowserProcess extends TypedEventEmitter<{ close: void }> {
       stdio: ['ignore', 'pipe', 'pipe', 'pipe', 'pipe'],
     });
     child.on('error', e => {
-      if (!this.isProcessFunctionalPromise) {
+      if (!this.isProcessFunctionalPromise.isResolved) {
         this.isProcessFunctionalPromise.reject(new Error(`Failed to launch browser: ${e}`));
       }
     });
@@ -131,6 +134,8 @@ export default class BrowserProcess extends TypedEventEmitter<{ close: void }> {
     if (!this.launchedProcess.pid) return;
 
     const { stdout, stderr } = this.launchedProcess;
+    // spawned with stdio 'pipe', so both exist
+    if (!stdout || !stderr) return;
     const name = this.browserEngine.name;
 
     readline.createInterface({ input: stdout }).on('line', line => {

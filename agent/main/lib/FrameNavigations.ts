@@ -21,12 +21,12 @@ export default class FrameNavigations
   extends TypedEventEmitter<IFrameNavigationEvents>
   implements IFrameNavigations
 {
-  public get top(): INavigation {
+  public get top(): INavigation | undefined {
     return this.history.at(-1);
   }
 
   // last navigation not loaded in-page
-  public lastHttpNavigationRequest: INavigation;
+  public lastHttpNavigationRequest?: INavigation;
 
   public get currentUrl(): string {
     const top = this.top;
@@ -35,13 +35,13 @@ export default class FrameNavigations
   }
 
   public history: INavigation[] = [];
-  public initiatedUserAction: { startCommandId: number; reason: NavigationReason };
+  public initiatedUserAction?: { startCommandId: number; reason: NavigationReason };
 
   public logger: IBoundLog;
 
   private readonly historyByLoaderId: { [loaderId: string]: INavigation } = {};
   private readonly historyById: Record<number, INavigation> = {};
-  private nextNavigationReason: { url: string; reason: NavigationReason };
+  private nextNavigationReason?: { url: string; reason: NavigationReason };
 
   constructor(
     readonly frame: Frame,
@@ -54,12 +54,12 @@ export default class FrameNavigations
 
   public reset(): void {
     for (const entry of this.history) {
-      delete this.historyByLoaderId[entry.loaderId];
+      if (entry.loaderId) delete this.historyByLoaderId[entry.loaderId];
       delete this.historyById[entry.id];
     }
-    this.lastHttpNavigationRequest = null;
-    this.initiatedUserAction = null;
-    this.nextNavigationReason = null;
+    this.lastHttpNavigationRequest = undefined;
+    this.initiatedUserAction = undefined;
+    this.nextNavigationReason = undefined;
     this.history.length = 0;
   }
 
@@ -110,7 +110,8 @@ export default class FrameNavigations
     // doesn't have any "contentful" items that are eligible (image, headers, divs, paragraphs that fill the page)
 
     // have contentPaintedDate date, but no load
-    const timeUntilReadyMs = Date.now() - (contentPaintedDate ?? loadDate);
+    // one of the two is set (checked above)
+    const timeUntilReadyMs = Date.now() - (contentPaintedDate ?? loadDate ?? Date.now());
     return {
       isStable: timeUntilReadyMs >= 3e3,
       timeUntilReadyMs: Math.min(3e3, 3e3 - timeUntilReadyMs),
@@ -118,12 +119,12 @@ export default class FrameNavigations
   }
 
   public onNavigationRequested(
-    reason: NavigationReason,
+    reason: NavigationReason | undefined,
     url: string,
     commandId: number,
-    loaderId: string,
+    loaderId: string | undefined,
     browserRequestId?: string,
-  ): INavigation {
+  ): INavigation | undefined {
     let isNewTop = true;
     // if in page, make sure we're on the domain of the active url
     if (reason === 'inPage' && this.currentUrl) {
@@ -131,8 +132,9 @@ export default class FrameNavigations
     }
 
     let nextTop: INavigation;
-    if (this.currentUrl === url && this.top.loaderId === 'NO_LOADER_ASSIGNED') {
-      nextTop = this.top;
+    const currentTop = this.top;
+    if (currentTop && this.currentUrl === url && currentTop.loaderId === 'NO_LOADER_ASSIGNED') {
+      nextTop = currentTop;
       nextTop.loaderId = loaderId;
       nextTop.browserRequestId = browserRequestId;
     } else {
@@ -170,7 +172,7 @@ export default class FrameNavigations
     if (this.initiatedUserAction) {
       nextTop.navigationReason = this.initiatedUserAction.reason;
       nextTop.startCommandId = this.initiatedUserAction.startCommandId;
-      this.initiatedUserAction = null;
+      this.initiatedUserAction = undefined;
     }
 
     let shouldPublishLocationChange = false;
@@ -241,12 +243,12 @@ export default class FrameNavigations
     lastCommandId: number,
     redirectedFromUrl: string,
     browserRequestId: string,
-    loaderId: string,
+    loaderId: string | undefined,
   ): void {
     // if this is a redirect, capture in top
     if (!this.top) return;
 
-    let reason: NavigationReason;
+    let reason: NavigationReason | undefined;
     if (redirectedFromUrl) {
       const redirectedNavigation = this.recordRedirect(redirectedFromUrl, url, loaderId);
       reason = redirectedNavigation?.navigationReason;
@@ -271,7 +273,7 @@ export default class FrameNavigations
       top.statusChanges.has(LoadStatus.HttpRequested) &&
       // (top.statusChanges.size === 1 && top.statusChanges.has('ContentPaint'))) &&
       // add new entries for redirects
-      (!this.historyByLoaderId[loaderId] || redirectedFromUrl)
+      (!loaderId || !this.historyByLoaderId[loaderId] || redirectedFromUrl)
     ) {
       this.onNavigationRequested(reason, url, lastCommandId, loaderId, browserRequestId);
     }
@@ -287,7 +289,7 @@ export default class FrameNavigations
   ): void {
     // only record the content paint
     if (event === 'LargestContentfulPaint') {
-      this.onLoadStatusChanged(ContentPaint as any, url, null, timestamp);
+      this.onLoadStatusChanged(ContentPaint as any, url, undefined, timestamp);
     } else if (event === 'FirstContentfulPaint') {
       const contentPaintHistory = this.findMostRecentHistory(x => x.finalUrl === url);
       if (contentPaintHistory?.statusChanges?.has(LoadStatus.JavascriptReady)) {
@@ -319,9 +321,9 @@ export default class FrameNavigations
 
   public onHttpResponded(
     browserRequestId: string,
-    url: string,
-    loaderId: string,
-    responseTime: number,
+    url: string | undefined,
+    loaderId: string | undefined,
+    responseTime: number | undefined,
   ): void {
     const navigation = this.findMatchingNavigation(loaderId);
     if (!navigation) {
@@ -333,11 +335,11 @@ export default class FrameNavigations
   }
 
   public pendingResourceId(
-    browserRequestId: string,
-    requestedUrl: string,
-    finalUrl: string,
+    browserRequestId: string | undefined,
+    requestedUrl: string | undefined,
+    finalUrl: string | undefined,
     loaderId?: string,
-  ): INavigation {
+  ): INavigation | null {
     const match = this.findMostRecentHistory(x => {
       if (x.resourceIdResolvable.isResolved) return false;
       if (loaderId && x.loaderId !== loaderId) return false;
@@ -360,7 +362,7 @@ export default class FrameNavigations
   public onResourceLoaded(
     navigation: INavigation,
     resourceId: number,
-    statusCode: number,
+    statusCode: number | undefined,
     error?: Error,
   ): void {
     this.logger.info('NavigationResource resolved', {
@@ -384,7 +386,7 @@ export default class FrameNavigations
       | LoadStatus.AllContentLoaded
       | LoadStatus.PaintingStable,
     url: string,
-    loaderId: string,
+    loaderId: string | undefined,
     statusChangeDate?: number,
   ): void {
     // if this is a painting stable, it won't come from a loader event for the page
@@ -412,7 +414,7 @@ export default class FrameNavigations
     }
   }
 
-  public assignLoaderId(navigation: INavigation, loaderId: string): void {
+  public assignLoaderId(navigation: INavigation, loaderId: string | undefined): void {
     if (!loaderId) {
       navigation.loaderId = 'NO_LOADER_ASSIGNED';
       return;
@@ -422,7 +424,7 @@ export default class FrameNavigations
     this.emit('change', { navigation });
   }
 
-  public getLastLoadedNavigation(): INavigation {
+  public getLastLoadedNavigation(): INavigation | undefined {
     let navigation: INavigation;
     let hasInPageNav = false;
     for (let i = this.history.length - 1; i >= 0; i -= 1) {
@@ -441,7 +443,9 @@ export default class FrameNavigations
     return this.top;
   }
 
-  public findMostRecentHistory(callback: (history: INavigation) => boolean): INavigation {
+  public findMostRecentHistory(
+    callback: (history: INavigation) => boolean,
+  ): INavigation | undefined {
     for (let i = this.history.length - 1; i >= 0; i -= 1) {
       const navigation = this.history[i];
       if (callback(navigation)) return navigation;
@@ -455,18 +459,23 @@ export default class FrameNavigations
       (!navigation.navigationReason || navigation.navigationReason === 'newFrame')
     ) {
       navigation.navigationReason = this.nextNavigationReason.reason;
-      this.nextNavigationReason = null;
+      this.nextNavigationReason = undefined;
     }
   }
 
-  private findMatchingNavigation(loaderId: string): INavigation {
+  private findMatchingNavigation(loaderId?: string): INavigation | undefined {
+    if (!loaderId) return this.top;
     return this.historyByLoaderId[loaderId] ?? this.top;
   }
 
-  private recordRedirect(requestedUrl: string, finalUrl: string, loaderId: string): INavigation {
+  private recordRedirect(
+    requestedUrl: string,
+    finalUrl: string,
+    loaderId: string | undefined,
+  ): INavigation | undefined {
     const top = this.top;
-    if (top.requestedUrl === requestedUrl && !top.finalUrl && !top.loaderId) {
-      top.loaderId = loaderId;
+    if (top && top.requestedUrl === requestedUrl && !top.finalUrl && !top.loaderId) {
+      if (loaderId) top.loaderId = loaderId;
       top.finalUrl = finalUrl;
       this.recordStatusChange(top, LoadStatus.HttpRedirected);
       return top;
@@ -497,8 +506,9 @@ export default class FrameNavigations
       navigation.loaderId = loaderId;
       this.historyByLoaderId[loaderId] ??= navigation;
     }
-    if (navigation.statusChanges.has(newStatus)) {
-      if (statusChangeDate && statusChangeDate < navigation.statusChanges.get(newStatus)) {
+    const existingStatusDate = navigation.statusChanges.get(newStatus);
+    if (existingStatusDate !== undefined) {
+      if (statusChangeDate && statusChangeDate < existingStatusDate) {
         navigation.statusChanges.set(newStatus, statusChangeDate);
       }
       return;

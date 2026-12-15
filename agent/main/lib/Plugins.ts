@@ -45,7 +45,7 @@ export default class Plugins implements IUnblockedPlugins {
 
   public readonly instances: IUnblockedPlugin[] = [];
 
-  private hooksByName: {[K in keyof IUnblockedPlugin]-?: IUnblockedPlugin[K][]} = {
+  private hooksByName: { [K in keyof IUnblockedPlugin]-?: NonNullable<IUnblockedPlugin[K]>[] } = {
     configure: [],
     onClose: [],
     addDomOverride: [],
@@ -75,7 +75,7 @@ export default class Plugins implements IUnblockedPlugins {
 
   constructor(
     emulationProfile: IEmulationProfile,
-    pluginClasses: IUnblockedPluginClass[],
+    pluginClasses?: IUnblockedPluginClass[],
     pluginConfigs: PluginConfigs = {},
   ) {
     this.profile = emulationProfile ?? {};
@@ -135,7 +135,8 @@ export default class Plugins implements IUnblockedPlugins {
       plugin.onClose?.();
     }
     this.instances.length = 0;
-    this.profile = null;
+    // drop the profile (and the objects it holds) when the agent closes; nothing reads it afterwards
+    this.profile = null as unknown as IEmulationProfile;
   }
 
   public addDomOverride(
@@ -225,7 +226,7 @@ export default class Plugins implements IUnblockedPlugins {
     for (const fn of this.hooksByName.onTlsConfiguration) void fn(settings);
   }
 
-  public async onHttpAgentInitialized(agent: IHttpSocketAgent): Promise<void> {
+  public async onHttpAgentInitialized(agent: IHttpSocketAgent | null): Promise<void> {
     await Promise.all(this.hooksByName.onHttpAgentInitialized.map(fn => fn(agent)));
   }
 

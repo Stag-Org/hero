@@ -171,7 +171,7 @@ async function withLock(lockPath: string, fn: () => Promise<void>): Promise<void
       await Fs.mkdir(lockPath);
       break;
     } catch (error) {
-      if (error.code !== 'EEXIST') throw error;
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
     }
     const stats = await Fs.stat(lockPath).catch(() => null);
     if (stats && Date.now() - stats.mtimeMs > staleLockMs) {

@@ -45,14 +45,17 @@ export default class DevtoolsSessionLogger extends TypedEventEmitter<IDevtoolsLo
   private browserContextInitiatedMessageIds = new Set<number>();
   private sentMessagesById: {
     [id: number]: {
-      method: string;
+      method?: string;
       frameId?: string;
       requestId?: string;
     };
   } = {};
 
-  constructor(private browserContext: BrowserContext) {
+  private browserContext?: BrowserContext;
+
+  constructor(browserContext: BrowserContext) {
     super();
+    this.browserContext = browserContext;
     this.truncateMessageResponses = DevtoolsSessionLogger.defaultTruncateMessageResponses;
     this.truncateParams = DevtoolsSessionLogger.defaultTruncateParams;
     this.logger = browserContext.logger.createChild(module);
@@ -63,7 +66,7 @@ export default class DevtoolsSessionLogger extends TypedEventEmitter<IDevtoolsLo
     this.events.close();
     this.browserContextInitiatedMessageIds.clear();
     this.sentMessagesById = {};
-    this.browserContext = null;
+    this.browserContext = undefined;
   }
 
   public subscribeToDevtoolsMessages(
@@ -133,13 +136,13 @@ export default class DevtoolsSessionLogger extends TypedEventEmitter<IDevtoolsLo
 
   private isOtherBrowserContextTarget(target: TargetInfo): boolean {
     if (!target?.browserContextId) return false;
-    return target.browserContextId !== this.browserContext.id;
+    return target.browserContextId !== this.browserContext?.id;
   }
 
   private filterAndSendMessage(event: IDevtoolsLogEvents['devtools-message']): void {
     const params = event.params;
     let frameId = event.frameId;
-    let requestId: string;
+    let requestId: string | undefined;
     let pageId = event.pageTargetId;
 
     // Filter out internal communication to prevent lots of duplicate events and data
@@ -168,7 +171,8 @@ export default class DevtoolsSessionLogger extends TypedEventEmitter<IDevtoolsLo
     }
 
     if (event.direction === 'send') {
-      this.sentMessagesById[event.id] = {
+      // every sent command has an id
+      if (event.id !== undefined) this.sentMessagesById[event.id] = {
         method: event.method,
         frameId,
         requestId,
@@ -191,7 +195,7 @@ export default class DevtoolsSessionLogger extends TypedEventEmitter<IDevtoolsLo
     const method = event.method;
     const result = event.result;
     if (result) {
-      if (this.truncateMessageResponses.has(method)) {
+      if (method && this.truncateMessageResponses.has(method)) {
         let extras = '';
         if ('data' in result) {
           extras = ` ${result.data.length} chars`;
@@ -201,7 +205,7 @@ export default class DevtoolsSessionLogger extends TypedEventEmitter<IDevtoolsLo
     }
 
     if (params) {
-      const tuncaters = this.truncateParams.get(method);
+      const tuncaters = method ? this.truncateParams.get(method) : undefined;
       if (tuncaters) {
         event.params = { ...params };
         for (const truncPath of tuncaters) {
@@ -254,7 +258,8 @@ interface IDevtoolsLogEvents {
     frameId?: string;
     requestId?: string;
     sessionType: 'page' | 'worker' | 'browser' | 'iframe';
-    sessionId: string;
+    // unset for the browser session
+    sessionId?: string;
     method?: string;
     id?: number;
     params?: any;

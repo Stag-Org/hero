@@ -7,7 +7,8 @@ import IResourceProcessingDetails from './IResourceProcessingDetails';
 
 export interface IResourceEvents {
   change: {
-    tabId: number;
+    // unknown (null) when the proxy sees a request before the browser reports it
+    tabId?: number | null;
     resource: IResourceMeta;
     requestProcessingDetails: IResourceProcessingDetails;
     type:
@@ -17,7 +18,7 @@ export interface IResourceEvents {
       | 'browser-requested'
       | 'browser-error'
       | 'browser-loaded';
-    body?: Buffer;
+    body?: Buffer | null;
     postData?: Buffer;
     error?: Error;
   };
@@ -28,29 +29,30 @@ export interface IResourceEvents {
     requestProcessingDetails: IResourceProcessingDetails;
     error?: Error;
   };
-  'browser-loaded': { resourceId: number; browserLoadedTime: number };
+  'browser-loaded': { resourceId: number; browserLoadedTime?: number };
   'browser-will-request': {
     mitmMatch: IMitmRequestPendingBrowserRequest;
     resource: IBrowserResourceRequest;
   };
-  'browser-requested': { resourceId: number; browserRequestId: string; tabId: number };
+  'browser-requested': { resourceId: number; browserRequestId?: string; tabId?: number };
   'cookie-change': {
-    tabId: number;
-    frameId: number;
+    tabId?: number | null;
+    frameId?: number;
     action: string;
     url: URL;
-    timestamp: number;
-    cookie: ICookie;
+    timestamp?: number;
+    // unset when the cookie was removed
+    cookie?: ICookie;
   };
 }
 
 export interface IMitmRequestPendingBrowserRequest {
   url: string;
   method: string;
-  origin: string;
-  secFetchSite: string;
-  secFetchDest: string;
-  referer: string;
+  origin?: string;
+  secFetchSite?: string;
+  secFetchDest?: string;
+  referer?: string;
   requestTime: number;
   browserRequestedPromise: Resolvable<void>;
   tabId?: number;

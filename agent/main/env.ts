@@ -23,14 +23,14 @@ export default {
   useRosettaChromeOnMac: parseEnvBool(env.ULX_USE_CHROME_ROSETTA),
 };
 
-export function parseDisplayMode(value: string): 'headless' | 'headed' | 'virtual' | undefined {
+export function parseDisplayMode(value: string | undefined): 'headless' | 'headed' | 'virtual' | undefined {
   if (!value) return undefined;
   const mode = value.trim().toLowerCase();
   if (mode === 'headless' || mode === 'headed' || mode === 'virtual') return mode;
   throw new Error(`ULX_DISPLAY_MODE must be headless, headed or virtual (got "${value}")`);
 }
 
-function parseSize(value: string, defaultSize: [number, number]): [number, number] {
+function parseSize(value: string | undefined, defaultSize: [number, number]): [number, number] {
   if (!value) return defaultSize;
   const match = value.trim().match(/^(\d+)x(\d+)$/);
   if (!match) throw new Error(`ULX_VIRTUAL_DISPLAY_SIZE must look like 3840x2160 (got "${value}")`);

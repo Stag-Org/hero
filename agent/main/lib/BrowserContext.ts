@@ -36,7 +36,7 @@ const { log } = Log(module);
 
 export interface IBrowserContextCreateOptions {
   logger?: IBoundLog;
-  proxy?: IProxyConnectionOptions;
+  proxy?: IProxyConnectionOptions | null;
   hooks?: IBrowserContextHooks & IInteractHooks;
   isIncognito?: boolean;
   commandMarker?: ICommandMarker;
@@ -48,7 +48,7 @@ export default class BrowserContext
   implements IBrowserContext
 {
   public logger: IBoundLog;
-  public lastOpenedPage: Page;
+  public lastOpenedPage?: Page;
 
   public resources: Resources;
   public websocketMessages: WebsocketMessages;
@@ -57,10 +57,11 @@ export default class BrowserContext
   public pagesByTabId = new Map<number, Page>();
   public targetsById = new Map<string, TargetInfo>();
   public devtoolsSessionsById = new Map<string, DevtoolsSession>();
-  public devtoolsSessionLogger: DevtoolsSessionLogger;
-  public proxy: IProxyConnectionOptions;
-  public domStorage: IDomStorage;
-  public id: string;
+  public devtoolsSessionLogger?: DevtoolsSessionLogger;
+  public proxy?: IProxyConnectionOptions | null;
+  public domStorage?: IDomStorage;
+  // set by open() for an incognito context; the default context gets it from its first target's info
+  public id?: string;
   public hooks: IBrowserContextHooks & IInteractHooks = {};
 
   public readonly browser: Browser;
@@ -76,16 +77,16 @@ export default class BrowserContext
     frameId: 0,
   };
 
-  public secretKey?: string
+  public secretKey?: string;
   public commandMarker: ICommandMarker;
 
   private attachedTargetIds = new Set<string>();
-  private pageOptionsByTargetId = new Map<string, IPageCreateOptions>();
+  private pageOptionsByTargetId = new Map<string, IPageCreateOptions | undefined>();
   private readonly createdTargetIds = new Set<string>();
   private creatingTargetPromises: Promise<void>[] = [];
   private waitForPageAttachedById = new Map<string, Resolvable<Page>>();
 
-  private isClosing: Promise<void>;
+  private isClosing?: Promise<void>;
 
   private readonly events = new EventSubscriber();
 
@@ -100,9 +101,9 @@ export default class BrowserContext
     this.commandMarker = options?.commandMarker ?? new DefaultCommandMarker(this);
     this.resources = new Resources(this);
     this.websocketMessages = new WebsocketMessages(this.logger);
-    this.devtoolsSessionLogger = new DevtoolsSessionLogger(this);
-
-    this.devtoolsSessionLogger.subscribeToDevtoolsMessages(this.browser.devtoolsSession, {
+    const devtoolsSessionLogger = new DevtoolsSessionLogger(this);
+    this.devtoolsSessionLogger = devtoolsSessionLogger;
+    devtoolsSessionLogger.subscribeToDevtoolsMessages(this.browser.devtoolsSession, {
       sessionType: 'browser',
     });
   }
@@ -196,7 +197,7 @@ export default class BrowserContext
     const page = this.pagesById.get(pageId);
     if (!page) return;
 
-    this.devtoolsSessionLogger.subscribeToDevtoolsMessages(devtoolsSession, {
+    this.devtoolsSessionLogger?.subscribeToDevtoolsMessages(devtoolsSession, {
       sessionType: 'iframe',
       pageTargetId: pageId,
       iframeTargetId: targetInfo.targetId,
@@ -207,9 +208,10 @@ export default class BrowserContext
     this.attachedTargetIds.add(targetInfo.targetId);
     this.targetsById.set(targetInfo.targetId, targetInfo);
     await Promise.all(this.creatingTargetPromises);
-    if (this.pagesById.has(targetInfo.targetId)) return;
+    const existingPage = this.pagesById.get(targetInfo.targetId);
+    if (existingPage) return existingPage;
 
-    this.devtoolsSessionLogger.subscribeToDevtoolsMessages(devtoolsSession, {
+    this.devtoolsSessionLogger?.subscribeToDevtoolsMessages(devtoolsSession, {
       sessionType: 'page',
       pageTargetId: targetInfo.targetId,
     });
@@ -218,11 +220,11 @@ export default class BrowserContext
 
     let opener = targetInfo.openerId ? this.pagesById.get(targetInfo.openerId) || null : null;
     if (pageOptions?.triggerPopupOnPageId) {
-      opener = this.pagesById.get(pageOptions.triggerPopupOnPageId);
+      opener = this.pagesById.get(pageOptions.triggerPopupOnPageId) ?? null;
     }
     // make the first page the active page
     if (!opener && !this.createdTargetIds.has(targetInfo.targetId)) {
-      opener = this.pagesById.values().next().value;
+      opener = this.pagesById.values().next().value ?? null;
     }
 
     const page = new Page(
@@ -266,8 +268,9 @@ export default class BrowserContext
     targetInfo: TargetInfo,
     waitingForDebugger?: boolean,
   ): Promise<void> {
-    const page: Page =
+    const page =
       [...this.pagesById.values()].find(x => !x.isClosed) ?? this.pagesById.values().next().value;
+    if (!page) throw new Error(`No page to attach shared worker ${targetInfo.targetId} to`);
 
     await page.onWorkerAttached(devtoolsSession, targetInfo, waitingForDebugger);
   }
@@ -277,7 +280,7 @@ export default class BrowserContext
     workerTargetId: string,
     pageTargetId: string,
   ): void {
-    this.devtoolsSessionLogger.subscribeToDevtoolsMessages(devtoolsSession, {
+    this.devtoolsSessionLogger?.subscribeToDevtoolsMessages(devtoolsSession, {
       sessionType: 'worker' as const,
       pageTargetId,
       workerTargetId,
@@ -343,7 +346,7 @@ export default class BrowserContext
       this.resources.cleanup();
       this.events.close();
       this.emit('close');
-      this.devtoolsSessionLogger.close();
+      this.devtoolsSessionLogger?.close();
       this.removeAllListeners();
       this.cleanup();
       this.logger.stats('BrowserContext.Closed', { parentLogId: logId });
@@ -374,10 +377,10 @@ export default class BrowserContext
       .filter(c => {
         if (!url) return true;
 
-        let domain = c.domain;
+        let domain = c.domain ?? '';
         if (!domain.startsWith('.')) domain = `.${domain}`;
         if (!`.${url.hostname}`.endsWith(domain)) return false;
-        if (!url.pathname.startsWith(c.path)) return false;
+        if (!url.pathname.startsWith(c.path ?? '/')) return false;
         if (c.secure === true && url.protocol !== 'https:') return false;
         return true;
       });
@@ -394,7 +397,7 @@ export default class BrowserContext
       assert(cookie.value !== undefined && cookie.value !== null, 'Cookie should have a value');
       assert(cookie.domain || cookie.url, 'Cookie should have a domain or url');
 
-      let expires = cookie.expires ?? -1;
+      let expires: string | number | Date | undefined = cookie.expires ?? -1;
       if (expires && typeof expires === 'string') {
         if (expires === '-1') {
           expires = undefined;
@@ -413,10 +416,12 @@ export default class BrowserContext
         expires: expires as number,
       };
 
-      if (!cookieToSend.url) {
-        cookieToSend.url = `http${cookie.secure ? 's' : ''}://${cookie.domain}${cookie.path}`;
+      const domain = cookie.domain;
+      // (the assert above means a cookie without a url has a domain)
+      if (!cookieToSend.url && domain) {
+        cookieToSend.url = `http${cookie.secure ? 's' : ''}://${domain}${cookie.path}`;
         const match = originUrls.find(x => {
-          return x.hostname.endsWith(cookie.domain);
+          return x.hostname.endsWith(domain);
         });
         if (match) cookieToSend.url = match.href;
       }
@@ -442,14 +447,15 @@ export default class BrowserContext
   }
 
   private cleanup(): void {
-    this.devtoolsSessionLogger = null;
+    this.devtoolsSessionLogger = undefined;
     this.workersById.clear();
     this.pagesById.clear();
     this.pagesByTabId.clear();
     this.devtoolsSessionsById.clear();
-    this.waitForPageAttachedById = null;
-    this.creatingTargetPromises.length = null;
-    this.commandMarker = null;
+    this.waitForPageAttachedById.clear();
+    this.creatingTargetPromises.length = 0;
+    // release the marker (it can hold the session's command history); nothing reads it after close
+    this.commandMarker = null as unknown as ICommandMarker;
   }
 
   /** Removes a closed page target; returns true if the target was a page. */

@@ -11,7 +11,7 @@ declare const callback: (name: string, data: string) => void;
 const eventsCallback = callback.bind(null, callbackName);
 
 class PaintEvents {
-  onEventCallbackFn: (event: IDomPaintEvent, timestamp: number, url: string) => void;
+  onEventCallbackFn?: (event: IDomPaintEvent, timestamp: number, url: string) => void;
 
   constructor() {
     window.addEventListener('DOMContentLoaded', () => {

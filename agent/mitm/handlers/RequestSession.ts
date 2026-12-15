@@ -333,7 +333,8 @@ export interface IRequestSessionResponseEvent extends IRequestSessionRequestEven
   dnsResolvedIp?: string;
   resourceType: IResourceType;
   responseOriginalHeaders?: IHttpHeaders;
-  body: Buffer;
+  // null when the browser loaded a resource and had no body for it
+  body: Buffer | null;
   redirectedToUrl?: string;
   executionMillis: number;
   browserBlockedReason?: string;

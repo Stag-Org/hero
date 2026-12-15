@@ -42,7 +42,7 @@ export default class DevtoolsSession
   extends TypedEventEmitter<DevtoolsEvents>
   implements IDevtoolsSession
 {
-  public connection: Connection;
+  public connection: Connection | null;
   public messageEvents = new TypedEventEmitter<IMessageEvents>();
   public get id(): string {
     return this.sessionId;
@@ -68,11 +68,12 @@ export default class DevtoolsSession
     sendInitiator?: object,
     options?: { timeoutMs?: number },
   ): Promise<ProtocolMapping.Commands[T]['returnType']> {
-    if (!this.isConnected()) {
+    const connection = this.connection;
+    if (!connection || !this.isConnected()) {
       throw new CanceledPromiseError(`Cancel Pending Promise (${method}): Target closed.`);
     }
 
-    const id = this.connection.nextId;
+    const id = connection.nextId;
     const message = {
       sessionId: this.sessionId || undefined,
       method,
@@ -94,7 +95,7 @@ export default class DevtoolsSession
     });
     this.pendingMessages.set(id, { resolvable, method });
 
-    if (!this.connection.sendMessage(message)) {
+    if (!connection.sendMessage(message)) {
       resolvable.reject(new CanceledPromiseError('Connection failed to send message'));
       this.pendingMessages.delete(id);
     }
@@ -102,7 +103,6 @@ export default class DevtoolsSession
     this.messageEvents.emit(
       'send',
       {
-        id,
         timestamp,
         ...message,
       },
@@ -154,7 +154,7 @@ export default class DevtoolsSession
   }
 
   isConnected(): boolean {
-    return this.connection && !this.connection.isClosed;
+    return !!this.connection && !this.connection.isClosed;
   }
 }
 

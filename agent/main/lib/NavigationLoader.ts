@@ -8,10 +8,10 @@ export class NavigationLoader {
   }
 
   public readonly lifecycle: ILifecycleEvents = {};
-  public navigationResolver = new Resolvable<Error | string>();
-  public url: string;
+  public navigationResolver = new Resolvable<Error | string | null>();
+  public url?: string;
 
-  private afterStoppedLoadingTimeout: NodeJS.Timeout;
+  private afterStoppedLoadingTimeout?: NodeJS.Timeout;
   private logger: IBoundLog;
 
   constructor(readonly id: string, logger: IBoundLog) {

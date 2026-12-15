@@ -11,7 +11,7 @@ const isFocusedFnName = '__isFocused__';
 const getNodeIdFnName = '__getNodeId__';
 
 export default interface IJsPathFunctions {
-  getLastClientRect(nodeId: number): IElementRect;
+  getLastClientRect(nodeId: number): IElementRect | undefined;
   exec<T>(jsPath: IJsPath): Promise<IExecJsPathResult<T>>;
   reloadJsPath<T>(jsPath: IJsPath, containerOffset: IPoint): Promise<IExecJsPathResult<T>>;
   getSourceJsPath(nodePointer: INodePointer): IJsPath;

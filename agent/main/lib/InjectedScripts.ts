@@ -46,7 +46,7 @@ export default class InjectedScripts {
     onPaintEvent: TNewDocumentCallbackFn,
   ): Promise<any> {
     return Promise.all([
-      framesManager.addNewDocumentScript(shadowRootsScript, true, null, devtoolsSession),
+      framesManager.addNewDocumentScript(shadowRootsScript, true, undefined, devtoolsSession),
       framesManager.addNewDocumentScript(
         injectedScript,
         framesManager.page.installJsPathIntoIsolatedContext,

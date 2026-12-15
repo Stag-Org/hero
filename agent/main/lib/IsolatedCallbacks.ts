@@ -101,7 +101,7 @@ export default class IsolatedCallbacks extends TypedEventEmitter<IConsoleEvents>
       });
     } catch (error) {
       if (error instanceof CanceledPromiseError) return;
-      const message = String(error?.message ?? '');
+      const message = String((error as Error | undefined)?.message ?? '');
       if (
         message.includes('Cannot find context') ||
         message.includes('Frame with the given id was not found') ||

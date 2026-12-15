@@ -21,7 +21,8 @@ export default interface IHttpResourceLoadDetails {
   previousUrl?: string;
   firstRedirectingUrl?: string; // track back to first redirection
   redirectedToUrl?: string;
-  protocol: string;
+  // null until the response says which protocol was used
+  protocol?: string | null;
   dnsResolvedIp?: string;
   url: URL;
   method: string;

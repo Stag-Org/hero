@@ -49,7 +49,7 @@ export default class ConsoleMessage {
     return error;
   }
 
-  private static printStackTrace(stackTrace: StackTrace): string {
+  private static printStackTrace(stackTrace?: StackTrace): string {
     let message = '';
     if (!stackTrace) return message;
     for (const callframe of stackTrace.callFrames) {
