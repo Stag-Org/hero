@@ -28,5 +28,6 @@ import { randomBytes } from 'crypto';
   });
 
   console.log('Started Hero Core at %s', address);
-  if (!process.env.HERO_CORE_AUTH_TOKEN) console.log('Clients connect with authToken %s', authToken);
+  if (!process.env.HERO_CORE_AUTH_TOKEN)
+    console.log('Clients connect with authToken %s', authToken);
 })().catch(console.error);

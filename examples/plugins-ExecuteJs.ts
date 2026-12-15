@@ -1,11 +1,11 @@
 import Core from '@stag-org/hero-core';
-import Hero from '@stag-org/hero'
+import Hero from '@stag-org/hero';
 import ExecuteJsPlugin from '@stag-org/execute-js-plugin';
 
 Core.use(ExecuteJsPlugin);
 
 // NOTE: You need to start a Ulixee Cloud **in this same process** to run this example
-import './server'
+import './server';
 
 (async function main() {
   const hero = new Hero();
