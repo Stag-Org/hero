@@ -1,0 +1,275 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+// eslint-disable-next-line import/no-unresolved -- resolved through the SDK's package exports
+const index_js_1 = require("@modelcontextprotocol/sdk/client/index.js");
+// eslint-disable-next-line import/no-unresolved -- resolved through the SDK's package exports
+const inMemory_js_1 = require("@modelcontextprotocol/sdk/inMemory.js");
+// eslint-disable-next-line import/no-unresolved -- resolved through the SDK's package exports
+const streamableHttp_js_1 = require("@modelcontextprotocol/sdk/client/streamableHttp.js");
+const hero_testing_1 = require("@ulixee/hero-testing");
+const hero_core_1 = require("@stag-org/hero-core");
+const utils_1 = require("@stag-org/commons/lib/utils");
+const Dns_1 = require("@stag-org/unblocked-agent-mitm/lib/Dns");
+const createServer_1 = require("../lib/createServer");
+const httpServer_1 = require("../lib/httpServer");
+const markdown_1 = require("../lib/markdown");
+let koaServer;
+let baseUrl;
+let port;
+function resolveInHeroDns(host) {
+    const entry = (0, utils_1.createPromise)();
+    entry.resolve({ aRecords: [{ ip: '127.0.0.1', expiry: new Date(Date.now() + 3600e3) }] });
+    Dns_1.Dns.dnsEntries.set(host, entry);
+}
+const articleHtml = `<html><head><title>Fixture article</title></head><body>
+<header><nav><a href="/">Home</a> <a href="/about">About</a></nav></header>
+<main>
+  <article>
+    <h1>The fixture article</h1>
+    <p>Hero reads this <strong>article</strong> for a model. It has enough text to be the main content of the page,
+    more than the navigation and the footer together, so the main-content pick chooses it.</p>
+    <h2>Prices</h2>
+    <table>
+      <thead><tr><th>Plan</th><th>Price</th></tr></thead>
+      <tbody><tr><td>Basic</td><td>$5</td></tr><tr><td>Pro</td><td>$20</td></tr></tbody>
+    </table>
+    <ul><li>First point</li><li>Second point</li></ul>
+    <p class="hidden" style="display:none">Hidden text must not appear</p>
+    <p><a id="next" href="/next">Next page</a></p>
+  </article>
+</main>
+<footer>Footer text</footer>
+<script>window.pageSecret = 'not in markdown';</script>
+</body></html>`;
+beforeAll(async () => {
+    koaServer = await hero_testing_1.Helpers.runKoaServer();
+    port = koaServer.server.address().port;
+    baseUrl = koaServer.baseUrl;
+    resolveInHeroDns('denied.test');
+    resolveInHeroDns('allowed.test');
+    koaServer.get('/article', ctx => {
+        ctx.body = articleHtml;
+    });
+    koaServer.get('/next', ctx => {
+        ctx.body = `<html><head><title>Second page</title></head><body><main><h1>Second page</h1>
+      <p>You followed the link.</p><a href="/article">Back to the article</a></main></body></html>`;
+    });
+    koaServer.get('/form', ctx => {
+        ctx.body = `<html><body>
+      <label for="q">Search</label><input id="q" value="old">
+      <select id="size"><option value="s">Small</option><option value="m">Medium</option><option value="l">Large</option></select>
+      <button id="go" onclick="document.querySelector('#out').textContent = document.querySelector('#q').value + '|' + document.querySelector('#size').value + '|' + event.isTrusted">Go</button>
+      <div id="out"></div>
+    </body></html>`;
+    });
+    koaServer.get('/shifting', ctx => {
+        ctx.body = `<html><body><div id="list"><a href="/next">Target link</a></div>
+      <div id="out"></div>
+      <script>
+        window.addEventListener('message', () => {
+          const decoy = document.createElement('a');
+          decoy.href = '/article';
+          decoy.textContent = 'Decoy inserted later';
+          document.querySelector('#list').prepend(decoy, document.createElement('br'));
+        });
+      </script></body></html>`;
+    });
+    koaServer.get('/big', ctx => {
+        const paragraphs = Array.from({ length: 300 }, (_, i) => `<p>Paragraph ${i} with some filler text that a model does not need in full.</p>`);
+        const buttons = Array.from({ length: 20 }, (_, i) => `<button>Button ${i}</button>`);
+        ctx.body = `<html><body>${paragraphs.slice(0, 150).join('')}${buttons.join('')}${paragraphs
+            .slice(150)
+            .join('')}</body></html>`;
+    });
+    koaServer.get('/leaves', ctx => {
+        ctx.body = `<html><body><a href="http://denied.test:${port}/next">Leave</a>
+      <a href="http://allowed.test:${port}/next">Stay</a></body></html>`;
+    });
+});
+afterAll(hero_testing_1.Helpers.afterAll);
+afterEach(hero_testing_1.Helpers.afterEach);
+async function connectWithSession(options = {}) {
+    const { server, session } = (0, createServer_1.default)({ createHero: x => new hero_testing_1.Hero(x), ...options });
+    const [clientTransport, serverTransport] = inMemory_js_1.InMemoryTransport.createLinkedPair();
+    await server.connect(serverTransport);
+    const client = new index_js_1.Client({ name: 'test', version: '1.0.0' });
+    await client.connect(clientTransport);
+    hero_testing_1.Helpers.needsClosing.push({ close: () => client.close() });
+    return { client, session };
+}
+async function connect(options = {}) {
+    return (await connectWithSession(options)).client;
+}
+async function call(client, name, args = {}) {
+    const result = (await client.callTool({ name, arguments: args }));
+    const text = result.content.map(x => x.text ?? `[${x.type}]`).join('\n');
+    if (result.isError)
+        throw new Error(text);
+    return text;
+}
+function refOf(snapshot, name) {
+    const line = snapshot.split('\n').find(x => x.includes(`"${name}"`) && x.includes('[ref='));
+    if (!line)
+        throw new Error(`No ref for ${name} in\n${snapshot}`);
+    return Number(line.match(/\[ref=(\d+)]/)[1]);
+}
+test('an MCP client can list the tools, read a page as Markdown, click a link by ref and read the next page', async () => {
+    const client = await connect();
+    const { tools } = await client.listTools();
+    expect(tools.map(x => x.name).sort()).toEqual([
+        'back',
+        'click',
+        'close',
+        'get_cookies',
+        'list_tabs',
+        'navigate',
+        'read_markdown',
+        'screenshot',
+        'scroll',
+        'select',
+        'snapshot',
+        'switch_tab',
+        'type',
+        'wait_for',
+    ].sort());
+    expect(await call(client, 'navigate', { url: `${baseUrl}/article` })).toContain('Fixture article');
+    const markdown = await call(client, 'read_markdown');
+    expect(markdown).toContain('# The fixture article');
+    expect(markdown).toContain('| Plan | Price |');
+    expect(markdown).toContain('| Pro | $20 |');
+    expect(markdown).toContain('- First point');
+    expect(markdown).toContain(`[Next page](${baseUrl}/next)`);
+    expect(markdown).toContain('**article**');
+    expect(markdown).not.toContain('Hidden text');
+    expect(markdown).not.toContain('Footer text');
+    expect(markdown).not.toContain('About');
+    expect(markdown).not.toContain('pageSecret');
+    const full = await call(client, 'read_markdown', { fullPage: true });
+    expect(full).toContain('Footer text');
+    expect(full).toContain('[About]');
+    const snapshot = await call(client, 'snapshot');
+    expect(snapshot).toContain('heading "The fixture article" [level=1]');
+    const next = refOf(snapshot, 'Next page');
+    expect(await call(client, 'click', { ref: next })).toContain('Second page');
+    expect(await call(client, 'read_markdown')).toContain('You followed the link.');
+    // a ref from the old page is refused
+    await expect(call(client, 'click', { ref: next })).rejects.toThrow('Take a new snapshot');
+});
+test('a snapshot ref stays valid after an unrelated DOM change', async () => {
+    const { client, session } = await connectWithSession();
+    await call(client, 'navigate', { url: `${baseUrl}/shifting` });
+    const target = refOf(await call(client, 'snapshot'), 'Target link');
+    expect(await call(client, 'list_tabs')).toContain('/shifting (active)');
+    // post a message from the isolated world: the page's own listener inserts a decoy link before the target
+    const hero = await session.getHero();
+    await hero.activeTab.getJsValue('window.postMessage("shift", "*")');
+    await call(client, 'wait_for', { text: 'Decoy inserted later' });
+    const after = await call(client, 'snapshot');
+    expect(after.indexOf('Decoy inserted later')).toBeLessThan(after.indexOf('Target link'));
+    expect(refOf(after, 'Target link')).toBe(target);
+    expect(await call(client, 'click', { ref: target })).toContain('Second page');
+});
+test('type and select act on the right elements with trusted input', async () => {
+    const { client, session } = await connectWithSession();
+    await call(client, 'navigate', { url: `${baseUrl}/form` });
+    const snapshot = await call(client, 'snapshot');
+    expect(snapshot).toMatch(/textbox "Search" \[ref=\d+] value="old"/);
+    expect(snapshot).toMatch(/combobox "" \[ref=\d+] value="Small" options="Small \| Medium \| Large"/);
+    const search = refOf(snapshot, 'Search');
+    const size = Number(snapshot.match(/combobox "" \[ref=(\d+)]/)[1]);
+    await call(client, 'type', { ref: search, text: 'hero mcp' });
+    await call(client, 'select', { ref: size, value: 'Large' });
+    await call(client, 'click', { ref: refOf(snapshot, 'Go') });
+    const hero = await session.getHero();
+    expect(await hero.document.querySelector('#out').textContent).toBe('hero mcp|l|true');
+    await expect(call(client, 'select', { ref: size, value: 'Huge' })).rejects.toThrow('Options: Small | Medium | Large');
+});
+test('a snapshot stays under the size cap and keeps every control', async () => {
+    const client = await connect({ maxSnapshotChars: 3000 });
+    await call(client, 'navigate', { url: `${baseUrl}/big` });
+    const snapshot = await call(client, 'snapshot');
+    const outline = snapshot.split('\n\n').slice(1).join('\n\n');
+    expect(outline.length).toBeLessThanOrEqual(3000);
+    expect(snapshot).toContain('shortened to fit the size limit');
+    for (let i = 0; i < 20; i += 1)
+        expect(snapshot).toContain(`button "Button ${i}" [ref=`);
+});
+test('snapshot and Markdown switch on no DevTools domain', async () => {
+    const { client, session } = await connectWithSession();
+    await call(client, 'navigate', { url: `${baseUrl}/article` });
+    const hero = await session.getHero();
+    const coreSession = hero_core_1.Session.get(await hero.sessionId);
+    const enabled = () => {
+        coreSession.db.flush();
+        return new Set(coreSession.db.devtoolsMessages
+            .all()
+            .filter(x => x.send && x.method?.endsWith('.enable'))
+            .map(x => x.method));
+    };
+    const before = enabled();
+    await call(client, 'snapshot');
+    await call(client, 'read_markdown');
+    await call(client, 'read_markdown', { fullPage: true });
+    const after = enabled();
+    expect([...after].filter(x => !before.has(x))).toEqual([]);
+    expect(after.has('Accessibility.enable')).toBe(false);
+});
+test('domain rules and the page budget are enforced', async () => {
+    const client = await connect({
+        denyDomains: ['denied.test'],
+        maxPages: 3,
+    });
+    await expect(call(client, 'navigate', { url: `http://denied.test:${port}/next` })).rejects.toThrow('not allowed');
+    await call(client, 'navigate', { url: `${baseUrl}/leaves` }); // page 1
+    let snapshot = await call(client, 'snapshot');
+    await expect(call(client, 'click', { ref: refOf(snapshot, 'Leave') })).rejects.toThrow("denied.test, which this server's domain rules don't allow, so it went back");
+    snapshot = await call(client, 'snapshot');
+    expect(snapshot).toContain('/leaves');
+    await call(client, 'click', { ref: refOf(snapshot, 'Stay') }); // page 3 (the denied one counted)
+    await expect(call(client, 'navigate', { url: `${baseUrl}/article` })).rejects.toThrow('budget of 3 pages');
+    const allowOnly = await connect({ allowDomains: ['allowed.test'] });
+    await expect(call(allowOnly, 'navigate', { url: `${baseUrl}/article` })).rejects.toThrow('localhost is not allowed');
+    expect(await call(allowOnly, 'navigate', { url: `http://allowed.test:${port}/next` })).toContain('Second page');
+});
+test('the HTTP transport refuses a connection without the token', async () => {
+    await expect((0, httpServer_1.default)({ token: 'short' })).rejects.toThrow('token');
+    const token = 'a-test-token-that-is-long-enough';
+    const http = await (0, httpServer_1.default)({ token, createHero: x => new hero_testing_1.Hero(x) });
+    hero_testing_1.Helpers.needsClosing.push({ close: () => http.close() });
+    const initialize = {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'initialize',
+        params: {
+            protocolVersion: '2025-06-18',
+            capabilities: {},
+            clientInfo: { name: 't', version: '1' },
+        },
+    };
+    const post = (headers) => fetch(http.url, {
+        method: 'POST',
+        headers: {
+            'content-type': 'application/json',
+            accept: 'application/json, text/event-stream',
+            ...headers,
+        },
+        body: JSON.stringify(initialize),
+    });
+    expect((await post({})).status).toBe(401);
+    expect((await post({ authorization: 'Bearer wrong-token-of-the-same-size!!' })).status).toBe(401);
+    const client = new index_js_1.Client({ name: 'test', version: '1.0.0' });
+    await client.connect(new streamableHttp_js_1.StreamableHTTPClientTransport(new URL(http.url), {
+        requestInit: { headers: { authorization: `Bearer ${token}` } },
+    }));
+    hero_testing_1.Helpers.needsClosing.push({ close: () => client.close() });
+    const { tools } = await client.listTools();
+    expect(tools.find(x => x.name === 'navigate')).toBeTruthy();
+    expect(await call(client, 'navigate', { url: `${baseUrl}/next` })).toContain('Second page');
+});
+test('Markdown conversion keeps tables, code and links', () => {
+    expect((0, markdown_1.htmlToMarkdown)('<h2>Code</h2><pre><code>const a = 1;</code></pre><table><tr><th>A</th></tr><tr><td>1</td></tr></table>')).toBe('## Code\n\n```\nconst a = 1;\n```\n\n| A |\n| --- |\n| 1 |');
+});
+test('Markdown lists use one space after the marker and keep numbering', () => {
+    expect((0, markdown_1.htmlToMarkdown)('<ul><li>a<ul><li>b</li></ul></li><li>c</li></ul><ol start="3"><li>x</li><li>y</li></ol>')).toBe('- a\n  - b\n- c\n\n3. x\n4. y');
+});
+//# sourceMappingURL=mcp.test.js.map

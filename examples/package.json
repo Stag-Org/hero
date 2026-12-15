@@ -1,0 +1,28 @@
+{
+  "name": "@ulixee/hero-examples",
+  "version": "2.0.0-alpha.1",
+  "homepage": "https://ulixee.org",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Stag-Org/hero.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Stag-Org/hero/issues"
+  },
+  "license": "MIT",
+  "author": "Data Liberation Foundation",
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "yargs-parser": "^20.2.9",
+    "@stag-org/hero": "2.0.0-alpha.30",
+    "@stag-org/hero-core": "2.0.0-alpha.30",
+    "@stag-org/hero-plugin-utils": "2.0.0-alpha.30",
+    "@stag-org/net": "2.0.0-alpha.30",
+    "@stag-org/commons": "2.0.0-alpha.30",
+    "@stag-org/hero-interfaces": "2.0.0-alpha.30",
+    "@stag-org/execute-js-plugin": "2.0.0-alpha.30"
+  },
+  "private": true
+}
