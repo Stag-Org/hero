@@ -16,7 +16,7 @@ export default class CertificateGenerator extends BaseIpcHandler {
   protected logger: IBoundLog = log.createChild(module);
 
   private pendingCertsById = new Map<number, Resolvable<{ cert: string; expireDate: number }>>();
-  private privateKey: Buffer;
+  private privateKey?: Buffer;
   private waitForInit = new Resolvable<void>();
   private hasWaitForInitListeners = false;
   private store?: ICertificateStore;
@@ -33,7 +33,8 @@ export default class CertificateGenerator extends BaseIpcHandler {
     this.store = options.store;
   }
 
-  public async getCertificate(host: string): Promise<{ cert: Buffer; key: Buffer }> {
+  /** cert and key are null when the generator closes before it can make them */
+  public async getCertificate(host: string): Promise<{ cert: Buffer | null; key: Buffer | null }> {
     if (this.isClosing) return { key: null, cert: null };
     await this.waitForConnected;
     const existing = this.store?.get(host);
@@ -41,7 +42,9 @@ export default class CertificateGenerator extends BaseIpcHandler {
       return { cert: existing.pem, key: existing.key };
     }
     // if it doesn't exist, generate now
-    const { expireDate, cert, key } = await this.generateCerts(host);
+    const generated = await this.generateCerts(host);
+    if (!generated) return { key: null, cert: null };
+    const { expireDate, cert, key } = generated;
     this.store?.save({ host, pem: cert, expireDate, key });
     return { key, cert };
   }
@@ -54,7 +57,7 @@ export default class CertificateGenerator extends BaseIpcHandler {
 
   protected async generateCerts(
     host: string,
-  ): Promise<{ cert: Buffer; expireDate: number; key: Buffer }> {
+  ): Promise<{ cert: Buffer; expireDate: number; key: Buffer } | undefined> {
     await this.waitForConnected;
     certRequestId += 1;
     const id = certRequestId;
@@ -72,7 +75,8 @@ export default class CertificateGenerator extends BaseIpcHandler {
 
     this.hasWaitForInitListeners = true;
     const { cert, expireDate } = await resolvable.promise;
-    return { cert: Buffer.from(cert), expireDate, key: this.privateKey };
+    // the init message sets privateKey before it resolves waitForInit
+    return { cert: Buffer.from(cert), expireDate, key: this.privateKey as Buffer };
   }
 
   protected onMessage(rawMessage: string): void {

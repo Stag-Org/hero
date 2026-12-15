@@ -43,7 +43,7 @@ export default class DefaultHumanEmulator implements IUnblockedPlugin {
 
   public static wordsPerMinuteRange = [80, 100];
 
-  private millisPerCharacter: number;
+  private millisPerCharacter?: number;
   private readonly logger: IBoundLog;
 
   constructor(options?: IEmulationProfile) {
@@ -94,7 +94,7 @@ export default class DefaultHumanEmulator implements IUnblockedPlugin {
         }
 
         if (step.command === InteractionCommand.type) {
-          for (const keyboardCommand of step.keyboardCommands) {
+          for (const keyboardCommand of step.keyboardCommands ?? []) {
             const millisPerCharacter = this.calculateMillisPerChar();
 
             if ('string' in keyboardCommand) {
@@ -188,7 +188,7 @@ export default class DefaultHumanEmulator implements IUnblockedPlugin {
       });
       await this.moveMouseToPoint(interactionStep, runFn, helper, targetPoint, targetRect.width);
 
-      let mouseResultVerifier: () => Promise<IMouseResult>;
+      let mouseResultVerifier: (() => Promise<IMouseResult>) | undefined;
       if (
         targetRect.nodeId &&
         command !== InteractionCommand.clickUp &&
@@ -235,6 +235,7 @@ export default class DefaultHumanEmulator implements IUnblockedPlugin {
     run: (interactionStep: IInteractionStep) => Promise<void>,
     helper: IInteractionsHelper,
   ): Promise<IPoint> {
+    if (!interactionStep.mousePosition) throw new Error('"Interaction.move" needs a mousePosition');
     const rect = await helper.lookupBoundingRect(interactionStep.mousePosition, {
       relativeToScrollOffset: interactionStep.relativeToScrollOffset,
       useLastKnownPosition: interactionStep.verification === 'none',
@@ -336,6 +337,7 @@ export default class DefaultHumanEmulator implements IUnblockedPlugin {
     const currentScrollOffset = await helper.scrollOffset;
 
     const { mousePosition, relativeToScrollOffset, verification } = interactionStep;
+    if (!mousePosition) throw new Error('"Interaction.scroll" needs a mousePosition');
     if (isMousePositionXY(mousePosition)) {
       const [x, y] = mousePosition as IMousePositionXY;
       scrollToPoint = { x, y };
@@ -439,10 +441,13 @@ export default class DefaultHumanEmulator implements IUnblockedPlugin {
     helper: IInteractionsHelper,
     targetRect: IRectLookup,
   ): Promise<IMousePosition> {
-    const { nodeVisibility } = targetRect;
     const viewport = helper.viewportSize;
 
     const interactionName = `"Interaction.${interactionStep.command}"`;
+    const { nodeVisibility } = targetRect;
+    // callers come here only after looking up targetRect, with its visibility, from mousePosition
+    const mousePosition = interactionStep.mousePosition as IMousePosition;
+    if (!nodeVisibility) throw new Error(`${interactionName} element visibility is unknown.`);
     const { hasDimensions, isConnected, nodeExists } = nodeVisibility;
     helper.logger.warn(`${interactionName} element not visible.`, {
       interactionStep,
@@ -456,7 +461,8 @@ export default class DefaultHumanEmulator implements IUnblockedPlugin {
     if (!isConnected) {
       const { verification } = interactionStep;
       if (verification === 'elementAtPath') {
-        const nodePointer = await helper.reloadJsPath(interactionStep.mousePosition);
+        // a disconnected node means the position was a node path, not x/y
+        const nodePointer = await helper.reloadJsPath(mousePosition as Exclude<IMousePosition, IMousePositionXY>);
         helper.logger.warn(`${interactionName} - checking for new element matching query.`, {
           interactionStep,
           nodePointer,
@@ -473,13 +479,13 @@ export default class DefaultHumanEmulator implements IUnblockedPlugin {
     const isOffscreen = !nodeVisibility.isOnscreenVertical || !nodeVisibility.isOnscreenHorizontal;
     if (hasDimensions && isOffscreen) {
       await this.scroll(interactionStep, runFn, helper);
-      return interactionStep.mousePosition;
+      return mousePosition;
     }
 
     if (hasDimensions && !!nodeVisibility.obstructedByElementRect) {
       const { obstructedByElementRect } = nodeVisibility;
       if (obstructedByElementRect.tag === 'html' && targetRect.elementTag === 'option') {
-        return interactionStep.mousePosition;
+        return mousePosition;
       }
 
       if (obstructedByElementRect.height >= viewport.height * 0.9)
@@ -504,7 +510,7 @@ export default class DefaultHumanEmulator implements IUnblockedPlugin {
         scrollBeyondObstruction,
       });
       await this.scroll(scrollBeyondObstruction, runFn, helper);
-      return interactionStep.mousePosition;
+      return mousePosition;
     }
 
     throw new Error(`${interactionName} element isn't a ${interactionStep.command}-able target.`);

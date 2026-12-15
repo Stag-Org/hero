@@ -533,8 +533,9 @@ folder.
   instead of emulator polyfills, so calls reach Chrome: a Linux server has no Bluetooth adapter or
   share service, so `requestDevice()` and `share()` fail as on a desktop without them. macOS
   sessions keep reporting `getAvailability()` as `true`.
-- **Stricter types in `@stag-org/commons` and `@stag-org/net`.** _Unreleased (#59)._ `commons`,
-  `specification` and `net` now compile with `strict: true`, so some types say what the code already returned. This only
+- **Stricter types in `@stag-org/commons`, `@stag-org/net` and the MITM socket.** _Unreleased (#59)._
+  `commons`, `specification`, `net`, `js-path`, `agent/mitm-socket` and the default human emulator
+  now compile with `strict: true`, so some types say what the code already returned. This only
   matters to code compiled with `strictNullChecks`:
   - These can return `null`: `toUrl`, `getProxyForUrl`, `SourceLoader.getSource` and
     `getFileContents`, `UlixeeConfig.findConfigDirectory`, `UlixeeHostsConfig.getVersionHost` and
@@ -545,10 +546,18 @@ folder.
   - In `net`: `ConnectionToCore.sendRequest` can resolve `undefined` (a request cancelled by a
     disconnect), `connectAction`, `disconnectAction`, `DisconnectedError.host`,
     `WsTransportToCore.host` and `IConnectionToClient.disconnectPromise` can be unset.
+  - `IHttpSocketWrapper` (and `MitmSocket`): `socket`, `dnsResolvedIp`, `remoteAddress`,
+    `localAddress`, `serverName` and the `dnsLookupTime`, `connectTime`, `errorTime` and
+    `closeTime` timestamps are optional, since each is set only once that step happens.
+  - `CertificateGenerator.getCertificate` (and `ICertificateGenerator`) returns `null` `cert` and
+    `key` when the generator closes first.
 
-  Two runtime changes: a log entry whose `error` field is `null` no longer throws, and
-  `WsTransportToCore` given an empty host fails with "No host given for the connection to Core"
-  instead of a `TypeError`.
+  Runtime changes: a log entry whose `error` field is `null` no longer throws; `WsTransportToCore`
+  given an empty host fails with "No host given for the connection to Core" instead of a
+  `TypeError`; `getCertificate` returns null `cert` and `key` instead of throwing a `TypeError`
+  when the generator closes while making a certificate; a MITM socket whose connect process exits
+  before `connect()` no longer throws a `TypeError`; and the default human emulator rejects a
+  `move` or `scroll` step without a `mousePosition` with a clear error instead of a `TypeError`.
 
 ---
 
