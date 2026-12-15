@@ -1,4 +1,4 @@
-import { Helpers, TestLogger } from '@ulixee/unblocked-agent-testing';
+import { Helpers, networkTest, TestLogger } from '@ulixee/unblocked-agent-testing';
 import { createPromise } from '@stag-org/commons/lib/utils';
 import * as http2 from 'http2';
 import * as stream from 'stream';
@@ -58,7 +58,8 @@ test('should handle http2 requests', async () => {
   client.destroy();
 });
 
-test('should be able to hit google using a Chrome Emulator', async () => {
+// interop check: Google's servers send ALPS settings (accept-ch), which a local Node server can't (#119)
+networkTest('should be able to hit google using a Chrome Emulator', async () => {
   const socketSession = new MitmSocketSession(TestLogger.forTest(module), {
     clientHelloId: 'chrome-115',
     rejectUnauthorized: false,
@@ -89,7 +90,8 @@ test('should be able to hit google using a Chrome Emulator', async () => {
   expect(httpResponse).toMatch(/<\/body><\/html>$/i);
 });
 
-test('should be able to hit gstatic using a Chrome Emulator', async () => {
+// interop check against a real CDN; "should handle http2 requests" covers the same path locally (#119)
+networkTest('should be able to hit gstatic using a Chrome Emulator', async () => {
   const tlsConnection = new MitmSocket(String(sessionId), TestLogger.forTest(module), {
     host: 'www.gstatic.com',
     port: '443',

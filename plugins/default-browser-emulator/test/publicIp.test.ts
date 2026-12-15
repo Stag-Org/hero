@@ -1,4 +1,9 @@
-import { Helpers, TestLogger } from '@ulixee/unblocked-agent-testing';
+import {
+  Helpers,
+  isNetworkTestRun,
+  networkTest,
+  TestLogger,
+} from '@ulixee/unblocked-agent-testing';
 import RequestSession from '@stag-org/unblocked-agent-mitm/handlers/RequestSession';
 import { AddressInfo } from 'node:net';
 import { createProxy } from 'proxy';
@@ -25,11 +30,30 @@ beforeAll(async () => {
 afterAll(Helpers.afterAll);
 afterEach(Helpers.afterEach);
 
-test('can resolve a v4 address', async () => {
+// The public IP these tests use when they don't run against the real lookup services (#119): an address from
+// TEST-NET-3 (RFC 5737), which no real host has.
+const testPublicIp = '203.0.113.7';
+
+test('can read the ip from a lookup service through a mitm socket', async () => {
+  const lookupService = await Helpers.runHttpsServer((req, res) => res.end(testPublicIp));
+  const mitmServer = await MitmServer.start(null);
+  Helpers.needsClosing.push(mitmServer);
+
+  const session = new RequestSession(`local`, {}, TestLogger.forTest(module));
+  mitmServer.registerSession(session, false);
+  Helpers.needsClosing.push(session);
+
+  await expect(lookupPublicIp(lookupService.baseUrl, session.requestAgent)).resolves.toBe(
+    testPublicIp,
+  );
+});
+
+// interop checks against the real lookup services
+networkTest('can resolve a v4 address', async () => {
   await expect(ipLookupWithRetries()).resolves.toBeTruthy();
 });
 
-test('can resolve an ip address with a mitm socket', async () => {
+networkTest('can resolve an ip address with a mitm socket', async () => {
   const mitmServer = await MitmServer.start(null);
   Helpers.needsClosing.push(mitmServer);
 
@@ -41,7 +65,8 @@ test('can resolve an ip address with a mitm socket', async () => {
 });
 
 test('should override webrtc ip', async () => {
-  const publicIp = await ipLookupWithRetries();
+  // the real public IP, and a public STUN server to find it, only in a network test run (#119)
+  const publicIp = isNetworkTestRun ? await ipLookupWithRetries() : testPublicIp;
   const proxy = await startProxy();
   const proxyPort = (proxy.address() as AddressInfo).port;
   const agent = await pool.createAgent({
@@ -62,7 +87,7 @@ test('should override webrtc ip', async () => {
     localIp: expect.any(String),
     proxyIp: '1.1.1.1',
   });
-  const resultCandidates = await page.evaluate<string[]>(webrtcScript);
+  const resultCandidates = await page.evaluate<string[]>(webrtcScript(isNetworkTestRun));
   if (resultCandidates.length) {
     expect(resultCandidates.filter(x => x.includes('1.1.1.1')).length).toBeGreaterThanOrEqual(0);
     expect(resultCandidates.find(x => x.includes(publicIp))).toBeFalsy();
@@ -70,7 +95,8 @@ test('should override webrtc ip', async () => {
 });
 
 test('should override webrtc ip when mitm disabled', async () => {
-  const publicIp = await ipLookupWithRetries();
+  // the real public IP, and a public STUN server to find it, only in a network test run (#119)
+  const publicIp = isNetworkTestRun ? await ipLookupWithRetries() : testPublicIp;
   const proxy = await startProxy();
   const proxyPort = (proxy.address() as AddressInfo).port;
   const agent = await pool.createAgent({
@@ -92,7 +118,7 @@ test('should override webrtc ip when mitm disabled', async () => {
     localIp: expect.any(String),
     proxyIp: '1.1.1.1',
   });
-  const resultCandidates = await page.evaluate<string[]>(webrtcScript);
+  const resultCandidates = await page.evaluate<string[]>(webrtcScript(isNetworkTestRun));
   expect(resultCandidates.length).toBeGreaterThanOrEqual(1);
   expect(resultCandidates.find(x => x.includes(publicIp))).toBeFalsy();
 });
@@ -124,11 +150,10 @@ async function startProxy() {
   return proxy;
 }
 
-const webrtcScript = `(() => {
+// Without a STUN server, Chrome gathers only host candidates (its own interfaces).
+const webrtcScript = (useStunServer: boolean): string => `(() => {
 const peerConnection = new RTCPeerConnection({
-  iceServers: [{
-    urls: 'stun:stun.l.google.com:19302',
-  }],
+  iceServers: ${useStunServer ? "[{ urls: 'stun:stun.l.google.com:19302' }]" : '[]'},
 });
 const candidates = [];
 // resolve when ICE gathering completes (null candidate), not after a fixed delay: on slow CI runners

@@ -8,6 +8,10 @@ name: Test Matrix
 # Older Chrome versions (BROWSERS in the matrix step) run weekly, not on PRs: they slowed every PR and were the
 # source of version-specific flakes. Run them on demand with "Also run older Chrome versions" checked.
 #
+# Tests that need the public internet (interop checks against real services, see networkTest in agent/testing) are
+# skipped unless HERO_NETWORK_TESTS=1: the weekly run sets it and adds a default-Chrome Linux job for them (#119).
+# Run them on demand with "Also run the tests that need the public internet" checked.
+#
 # "Worker stress rounds" (manual runs only) replaces the test suite with that many rounds of the worker tests while
 # every core is kept busy, to measure how often a worker misses its emulation under load (#44).
 on:
@@ -18,7 +22,7 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, labeled]
   schedule:
-    # Mondays 06:00 UTC: the older Chrome versions only, against the default branch
+    # Mondays 06:00 UTC: the older Chrome versions, and the tests that need the public internet, against the default branch
     - cron: '0 6 * * 1'
   workflow_dispatch:
     inputs:
@@ -28,6 +32,10 @@ on:
         default: false
       older_chrome:
         description: 'Also run older Chrome versions (run weekly anyway)'
+        type: boolean
+        default: false
+      network_tests:
+        description: 'Also run the tests that need the public internet (run weekly anyway)'
         type: boolean
         default: false
       worker_stress_rounds:
@@ -91,7 +99,8 @@ jobs:
           if [ "$LABELED_MACOS" = "true" ]; then
             matrix='{"os":["macos-latest"],"node-version":[26]}'
           elif [ "$SCHEDULED" = "true" ]; then
-            matrix=$(jq -nc --argjson older "$older" '{include: $older}')
+            # plus the default Chrome on Linux, for the tests that need the public internet (#119)
+            matrix=$(jq -nc --argjson older "$older" '{include: ($older + [{"node-version":26,"os":"ubuntu-22.04"}])}')
           else
             matrix='{"os":["windows-latest","ubuntu-22.04"],"node-version":[26]}'
             if [ "$DISPATCH_MACOS" = "true" ]; then
@@ -192,6 +201,8 @@ jobs:
           ULX_DATA_DIR: .data
           ULX_DEFAULT_BROWSER_ID: ${{ matrix.browser }}
           NODE_OPTIONS: --max-old-space-size=4096
+          # tests that need the public internet run weekly or on demand only (#119)
+          HERO_NETWORK_TESTS: ${{ (github.event_name == 'schedule' || inputs.network_tests) && '1' || '' }}
 
       - name: Linux - Run agent and emulator tests on a virtual display (#54)
         # headed Chrome on an Xvfb display that Hero starts (displayMode "virtual")

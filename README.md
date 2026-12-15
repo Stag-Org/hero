@@ -115,6 +115,15 @@ This project has a [Code of Conduct](https://ulixee.org/code-of-conduct). By int
 
 We'd love your help in making Hero a better tool. Please don't hesitate to send a pull request.
 
+### Tests
+
+Tests use local servers, never public websites or services, so a test run doesn't depend on the internet (#119):
+
+- Serve pages from `Helpers.runKoaServer`, `Helpers.runHttpsServer` or `Helpers.runHttp2Server` (`@ulixee/unblocked-agent-testing`).
+- Name made-up sites with the reserved `.test` top-level domain (`https://site1.test`), not real domains.
+- When an interceptor answers for a site, give it the whole origin (`https://site1.test/*`). For a single path, the proxy still connects to the real site to see if it speaks HTTP/2.
+- A test that must talk to a real service is an interop check: write it with `networkTest` instead of `test`. It runs only when `HERO_NETWORK_TESTS=1` is set, which the weekly Test Matrix run does.
+
 ## License
 
 [MIT](LICENSE.md)

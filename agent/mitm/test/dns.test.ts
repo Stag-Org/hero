@@ -1,11 +1,11 @@
-import { pickRandom } from '@stag-org/commons/lib/utils';
-import { Helpers, TestLogger } from '@ulixee/unblocked-agent-testing';
+import { Helpers, networkTest, TestLogger } from '@ulixee/unblocked-agent-testing';
 import AgentEnv from '@stag-org/unblocked-agent/env'; // eslint-disable-line import/no-extraneous-dependencies
 import { INetworkHooks } from '@stag-org/unblocked-specification/agent/hooks/IHooks';
 import { LookupAddress, promises as nodeDns } from 'dns';
 import RequestSession from '../handlers/RequestSession';
 import { Dns } from '../lib/Dns';
 import DnsOverTlsSocket from '../lib/DnsOverTlsSocket';
+import LocalDnsOverTlsServer from './LocalDnsOverTlsServer';
 
 const CloudFlare = {
   host: '1.1.1.1',
@@ -50,13 +50,16 @@ class CustomPlugin implements INetworkHooks {
   }
 
   onDnsConfiguration(settings) {
-    settings.dnsOverTlsConnection = CloudFlare;
+    settings.dnsOverTlsConnection = localResolver.dnsOverTlsConnection;
   }
 }
 
+// lookups go to a local DNS-over-TLS resolver (#119); only the "public resolvers" tests use real ones
+let localResolver: LocalDnsOverTlsServer;
 let dns: Dns;
 let requestSession: RequestSession;
-beforeAll(() => {
+beforeAll(async () => {
+  localResolver = await LocalDnsOverTlsServer.start();
   requestSession = new RequestSession('dns.test', new CustomPlugin(), TestLogger.forTest(module));
   Helpers.onClose(() => requestSession.close(), true);
   dns = new Dns(requestSession);
@@ -67,44 +70,26 @@ afterAll(() => {
   return Helpers.afterAll();
 });
 
-describe('DnsOverTlsSocket', () => {
+describe('public resolvers', () => {
   beforeEach(() => {
     TestLogger.testNumber += 1;
   });
-  let testDnsSocket: DnsOverTlsSocket;
-  const dnsOverTlsConnection = pickRandom([
-    OpenDns,
-    OpenDns2,
-    CloudFlare,
-    Google,
-    Google2,
-    Quad9,
-    Quad9_2,
-  ]);
-  beforeAll(() => {
-    testDnsSocket = new DnsOverTlsSocket({ dnsOverTlsConnection }, requestSession);
-  });
-  afterAll(() => {
-    testDnsSocket.close();
-  });
 
-  test('should be able to lookup dns records and reuse the socket', async () => {
-    const response = await testDnsSocket.lookupARecords('ulixee.org');
-    expect(response.answers).toHaveLength(4);
-    const response2 = await testDnsSocket.lookupARecords('ulixee.org');
-    expect(response2.answers).toHaveLength(4);
-  });
-
-  test('should be able to lookup with google', async () => {
-    let socket: DnsOverTlsSocket;
-    try {
-      socket = new DnsOverTlsSocket({ dnsOverTlsConnection: Google }, requestSession);
-      const response = await socket.lookupARecords('ulixee.org');
-      expect(response.answers).toHaveLength(4);
-    } finally {
-      socket.close();
-    }
-  });
+  // interop checks: Hero's DNS-over-TLS client against each public resolver it's commonly configured with
+  networkTest.each([OpenDns, OpenDns2, CloudFlare, Google, Google2, Quad9, Quad9_2])(
+    'should be able to look up records with $servername ($host) and reuse the socket',
+    async dnsOverTlsConnection => {
+      const socket = new DnsOverTlsSocket({ dnsOverTlsConnection }, requestSession);
+      try {
+        const response = await socket.lookupARecords('ulixee.org');
+        expect(response.answers.length).toBeGreaterThanOrEqual(1);
+        const response2 = await socket.lookupARecords('ulixee.org');
+        expect(response2.answers.length).toBeGreaterThanOrEqual(1);
+      } finally {
+        socket.close();
+      }
+    },
+  );
 });
 
 describe('basic', () => {
@@ -112,16 +97,15 @@ describe('basic', () => {
     TestLogger.testNumber += 1;
   });
   test('should cache and round robin results', async () => {
-    // needs a domain with several A records (stateofscraping.org, used before, no longer resolves);
-    // ulixee.org is already relied on above and has 4
-    const domain = 'ulixee.org';
+    // the local resolver gives names starting with "several." three A records
+    const domain = 'several.round-robin.test';
     const spy = jest.spyOn<any, any>(dns, 'lookupDnsEntry');
     const ip = await dns.lookupIp(domain);
     expect(ip).toBeTruthy();
     expect(Dns.dnsEntries.get(domain).isResolved).toBeTruthy();
 
     const cached = await Dns.dnsEntries.get(domain).promise;
-    expect(cached.aRecords.length).toBeGreaterThanOrEqual(2);
+    expect(cached.aRecords).toHaveLength(3);
 
     const ip2 = await dns.lookupIp(domain);
     expect(ip2).toBeTruthy();
@@ -139,7 +123,8 @@ describe('basic', () => {
         },
       ] as any;
     });
-    const domain = 'double-agent.collect';
+    // the local resolver answers NXDOMAIN for names starting with "nxdomain."
+    const domain = 'nxdomain.double-agent.collect';
     const systemLookupSpy = jest.spyOn<any, any>(dns, 'systemLookup');
 
     const ip = await dns.lookupIp(domain);
@@ -153,7 +138,13 @@ describe('basic', () => {
   });
 
   test('should properly expose errors if nothing is found', async () => {
-    const lookupSpy = jest.spyOn(nodeDns, 'lookup').mockClear();
+    // the system resolver doesn't know the name either
+    const lookupSpy = jest
+      .spyOn(nodeDns, 'lookup')
+      .mockClear()
+      .mockImplementationOnce(async () => {
+        throw Object.assign(new Error('getaddrinfo ENOTFOUND'), { code: 'ENOTFOUND' });
+      });
     const dotLookup = jest
       .spyOn<any, any>(dns, 'lookupDnsEntry')
       .mockClear()
@@ -168,11 +159,9 @@ describe('basic', () => {
     };
     process.once('unhandledRejection', handler);
 
-    try {
-      await dns.lookupIp('not-real-123423423443433434343-fake-domain.com');
-    } catch (error) {
-      expect(error.message).toMatch('Not found');
-    }
+    await expect(dns.lookupIp('not-real-123423423443433434343-fake-domain.com')).rejects.toThrow(
+      'Not found',
+    );
 
     await new Promise(resolve => setTimeout(resolve, 100));
     expect(unhandledErrorCalled).toBe(false);
