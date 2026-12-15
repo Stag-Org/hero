@@ -7,6 +7,7 @@ export default function setWorkerDomOverrides(
   data: IBrowserData,
   worker: IWorker,
 ): Promise<any[]> {
+  if (!domOverrides.hasScripts('worker')) return Promise.resolve([]);
   const scriptNames = domOverrides.getWorkerOverrides();
   const script = domOverrides.build(worker.type, scriptNames);
   if (script.callbacks.length) {

@@ -157,7 +157,8 @@ export default class Pool extends TypedEventEmitter<{
         const agents = this.agentsByBrowserId[existingBrowser.id] ?? 0;
         if (
           agents < this.maxConcurrentAgentsPerBrowser &&
-          existingBrowser.isEqualEngine(engine) &&
+          // compare with the new browser's flags, which plugins have filled in (onNewBrowser)
+          existingBrowser.isEqualEngine(browser.engine) &&
           // a headed browser on the real display and one on Hero's virtual display have the same flags
           !!existingBrowser.engine.isVirtualDisplay === !!browser.engine.isVirtualDisplay &&
           // extensions run in every context of a browser

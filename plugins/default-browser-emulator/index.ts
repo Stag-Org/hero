@@ -65,6 +65,13 @@ import {
   isValidTimezoneId,
 } from './lib/GeoIp';
 import { geolocationNear, pickLocaleForCountry } from './lib/helpers/localeAndGeolocationFromIp';
+import {
+  getHostOperatingSystem,
+  hostUserAgentData,
+  hostUserAgentOption,
+  isNativeEmulation,
+} from './lib/helpers/nativeEmulation';
+import setNativeUserAgent, { recordNativeViewport } from './lib/helpers/setNativeUserAgent';
 
 import { name } from './package.json';
 import IBrowserEmulatorConfig, { InjectedScript } from './interfaces/IBrowserEmulatorConfig';
@@ -136,6 +143,8 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
   #sessionPublicIp: Promise<string>;
   #sessionLocation: Promise<IGeoIpLocation | null>;
   public readonly config: IBrowserEmulatorConfig;
+  /** Native mode (#45): the host's own machine and Chrome, no device emulation. */
+  public readonly isNative: boolean;
 
   public get userAgentString(): string {
     return this.emulationProfile.userAgentOption.string;
@@ -150,6 +159,8 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
   }
 
   protected get domOverridesBuilder(): DomOverridesBuilder {
+    // native mode: no emulator script, only what the caller or another plugin adds (eg, the WebRTC IP mask)
+    if (this.isNative) this.#domOverridesBuilder ??= new DomOverridesBuilder(this.config);
     this.#domOverridesBuilder ??= loadDomOverrides(
       this.config,
       this.emulationProfile,
@@ -191,15 +202,29 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
   #defaultedLocale: string;
   // Set when the geolocation came from the public IP, which must not grant the permission.
   #isGeolocationFromIp = false;
+  // native mode: whether the caller set a viewport (else Chrome's own window is left alone)
+  #hasCallerViewport = false;
 
   constructor(emulationProfile: IEmulationProfile<T>, config?: IBrowserEmulatorConfig) {
     this.config = config ?? defaultConfig;
     this.logger = emulationProfile.logger ?? log.createChild(module);
     this.emulationProfile = emulationProfile;
+    this.isNative = isNativeEmulation(emulationProfile);
+    emulationProfile.deviceProfile ??= {};
+    if (this.isNative) {
+      // Only the network layer uses the data: header order, HTTP/2 settings. Chrome sends them the same way on
+      // every operating system, so a Linux host uses the Windows data of its Chrome version.
+      const dataOption = nativeDataUserAgentOption(emulationProfile.userAgentOption);
+      this.data = dataLoader.as(dataOption) as any;
+      this.userAgentData = hostUserAgentData(
+        emulationProfile.browserEngine,
+        buildUserAgentData(dataOption, this.data)?.brands ?? [],
+      );
+      return;
+    }
     this.data = dataLoader.as(emulationProfile.userAgentOption) as any;
     this.userAgentData = this.getUserAgentData();
     // set default device profile options
-    emulationProfile.deviceProfile ??= {};
     this.deviceHardware = configureDeviceProfile(this.deviceProfile, {
       userAgentOption: emulationProfile.userAgentOption,
       architecture: this.userAgentData?.architecture,
@@ -208,6 +233,20 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
   }
 
   configure(emulationProfile: IEmulationProfile<T>): void {
+    if (this.isNative) {
+      // Chrome's own platform, locale, window and screen. The timezone starts as the host's (Chrome's own) and
+      // becomes the public IP's when a GeoIP resolver is configured, as for an emulated session.
+      if (!emulationProfile.timezoneId) {
+        emulationProfile.timezoneId = Intl.DateTimeFormat().resolvedOptions().timeZone;
+        this.#defaultedTimezoneId = emulationProfile.timezoneId;
+      }
+      this.#hasCallerViewport = !!emulationProfile.viewport;
+      this.deviceProfile.viewport = emulationProfile.viewport;
+      const { displayMode, showChrome } = emulationProfile.options;
+      emulationProfile.browserEngine.isHeaded =
+        displayMode !== undefined ? displayMode !== 'headless' : showChrome;
+      return;
+    }
     emulationProfile.windowNavigatorPlatform ??=
       this.data.windowNavigator.navigator.platform._$value;
     if (!emulationProfile.locale) {
@@ -334,6 +373,21 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
     // Don't await here! we want to queue all these up to run before the debugger resumes
     const devtools = page.devtoolsSession;
     const emulationProfile = this.emulationProfile;
+    if (this.isNative) {
+      return Promise.all([
+        setNativeUserAgent(emulationProfile, devtools, this.userAgentData),
+        setTimezone(emulationProfile, devtools),
+        setLocale(emulationProfile, devtools),
+        // only a window the caller asked for; else Chrome's own, recorded for the session's records
+        this.#hasCallerViewport
+          ? setScreensize(emulationProfile, page, devtools)
+          : recordNativeViewport(emulationProfile, page),
+        setActiveAndFocused(emulationProfile, devtools),
+        // only scripts the caller or another plugin added (eg, the WebRTC IP mask)
+        setPageDomOverrides(this.domOverridesBuilder, this.data, page),
+        setGeolocation(emulationProfile, page, { grantPermission: !this.#isGeolocationFromIp }),
+      ]);
+    }
     return Promise.all([
       setUserAgent(emulationProfile, devtools, this.userAgentData),
       setTimezone(emulationProfile, devtools),
@@ -351,6 +405,15 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
     // Don't await here! we want to queue all these up to run before the debugger resumes
     const devtools = frame.devtoolsSession;
     const emulationProfile = this.emulationProfile;
+    if (this.isNative) {
+      return Promise.all([
+        setNativeUserAgent(emulationProfile, devtools, this.userAgentData),
+        setTimezone(emulationProfile, devtools),
+        setLocale(emulationProfile, devtools),
+        setPageDomOverrides(this.domOverridesBuilder, this.data, frame.page, frame.devtoolsSession),
+        setGeolocation(emulationProfile, frame, { grantPermission: !this.#isGeolocationFromIp }),
+      ]);
+    }
     return Promise.all([
       setUserAgent(emulationProfile, devtools, this.userAgentData),
       setTimezone(emulationProfile, devtools),
@@ -364,6 +427,12 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
 
   public onNewWorker(worker: IWorker): Promise<any> {
     const devtools = worker.devtoolsSession;
+    if (this.isNative) {
+      return Promise.all([
+        setNativeUserAgent(this.emulationProfile, devtools, this.userAgentData),
+        setWorkerDomOverrides(this.domOverridesBuilder, this.data, worker),
+      ]);
+    }
     return Promise.all([
       setUserAgent(this.emulationProfile, devtools, this.userAgentData),
       setNativeDeviceOverrides(devtools, {
@@ -627,6 +696,22 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
   }
 
   public static shouldActivate(emulationProfile: IEmulationProfile<IEmulatorOptions>): boolean {
+    if (isNativeEmulation(emulationProfile)) {
+      // The Chrome the selector (or a restored user profile) names; the machine is always this one
+      try {
+        emulationProfile.browserEngine ??= emulationProfile.userAgentOption
+          ? DefaultBrowserEmulator.getBrowserEngine(emulationProfile.userAgentOption)
+          : DefaultBrowserEmulator.selectBrowserMeta(
+              emulationProfile.customEmulatorConfig?.userAgentSelector,
+            ).browserEngine;
+        emulationProfile.userAgentOption = hostUserAgentOption(emulationProfile.browserEngine);
+        nativeDataUserAgentOption(emulationProfile.userAgentOption);
+      } catch (error) {
+        emulationProfile.logger?.error('Failed to select a Chrome for native mode.', { error });
+        return false;
+      }
+      return true;
+    }
     if (
       emulationProfile.userAgentOption &&
       !userAgentOptions.hasDataSupport(emulationProfile.userAgentOption)
@@ -701,6 +786,33 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
   public static default(): IBrowserEngine {
     return new BrowserEngine(defaultBrowserEngine);
   }
+}
+
+/**
+ * The emulator data a native session uses for its network layer: the host operating system's, or Windows' for
+ * a Linux host (no Linux data is collected; Chrome's header order and HTTP/2 settings don't depend on it).
+ */
+function nativeDataUserAgentOption(userAgentOption: IUserAgentOption): IUserAgentOption {
+  const host = getHostOperatingSystem();
+  let option = userAgentOption;
+  if (host.cleanName === 'linux') {
+    option = {
+      ...userAgentOption,
+      operatingSystemCleanName: 'windows',
+      operatingSystemVersion: { major: '11', minor: '0' },
+    };
+  }
+  if (!userAgentOptions.hasDataSupport(option)) {
+    // BrowserData picks the closest version of the same operating system
+    const osName = option.operatingSystemCleanName;
+    const browserId = `${option.browserName}-${option.browserVersion.major}-${option.browserVersion.minor}`;
+    if (!dataLoader.getBrowserOperatingSystemVersions(browserId, osName)?.length) {
+      throw new Error(
+        `Native mode needs the emulator data of ${browserId} for ${osName} (header order, HTTP/2 settings), and there is none`,
+      );
+    }
+  }
+  return option;
 }
 
 class UpstreamProxyExitError extends Error implements IUpstreamProxyExitError {

@@ -15,6 +15,16 @@ Injected scripts are the weakest of the three: a replaced function can be found 
 inspects it rather than its value (see "What a page can detect" below). So a value goes into a
 script only when Chrome has no native control for it (#46).
 
+## Native mode
+
+With `emulation: 'native'` (or `ULX_EMULATION=native`) the emulator emulates nothing (#45): no injected
+script, no device override, and none of its launch flags that change what a page sees (Web Bluetooth and
+Web Share stay off on Linux, as in Linux Chrome). It keeps the network layer (header order, TLS and HTTP/2
+settings of the running Chrome version; Windows data on Linux) and, in headless mode, a user agent override
+that only replaces `HeadlessChrome` (`lib/helpers/setNativeUserAgent.ts`, values from
+`lib/helpers/nativeEmulation.ts`). Without a script to inject, `setPageDomOverrides` injects nothing, not
+even `_utils.ts`. See `docs/advanced-concepts/native-mode.md`.
+
 ## Values Chrome sets natively
 
 The emulator sends these to each page, out-of-process frame and worker target as it attaches, before

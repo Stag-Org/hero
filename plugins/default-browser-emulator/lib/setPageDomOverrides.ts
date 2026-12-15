@@ -10,6 +10,7 @@ export default async function setPageDomOverrides(
   pageOrFrame: IPage,
   devtoolsSession?: IDevtoolsSession,
 ): Promise<void> {
+  if (!domOverrides.hasScripts('page')) return;
   const script = domOverrides.build('page');
   const callbacks: { [name: string]: INewDocumentInjectedScript['callback']['fn'] } = {};
   for (const { name, fn } of script.callbacks) {

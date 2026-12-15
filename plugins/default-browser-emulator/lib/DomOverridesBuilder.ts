@@ -1,15 +1,17 @@
 import * as fs from 'fs';
 import { randomBytes } from 'crypto';
 import { IFrame } from '@stag-org/unblocked-specification/agent/browser/IFrame';
-import TypeSerializer, { stringifiedTypeSerializerClass } from '@stag-org/commons/lib/TypeSerializer';
+import TypeSerializer, {
+  stringifiedTypeSerializerClass,
+} from '@stag-org/commons/lib/TypeSerializer';
 import INewDocumentInjectedScript from '../interfaces/INewDocumentInjectedScript';
 import IBrowserEmulatorConfig, { InjectedScript } from '../interfaces/IBrowserEmulatorConfig';
 
 const cache: { [name: string]: string } = {};
 const shouldCache = process.env.NODE_ENV === 'production';
-const utilsScript = [
-  fs.readFileSync(`${__dirname}/../injected-scripts/_utils.js`, 'utf8'),
-].join('\n');
+const utilsScript = [fs.readFileSync(`${__dirname}/../injected-scripts/_utils.js`, 'utf8')].join(
+  '\n',
+);
 
 // the shape of every session's script name (see DomOverridesBuilder.scriptName), for log filters
 export const emulatorScriptNamePattern = /chunk-[0-9a-f]{8}\.js/;
@@ -36,6 +38,15 @@ export default class DomOverridesBuilder {
   constructor(private readonly config?: IBrowserEmulatorConfig) {
     this.scriptName = `chunk-${randomBytes(4).toString('hex')}.js`;
     this.hiddenKey = randomBytes(16).toString('base64url');
+  }
+
+  /**
+   * Whether there is anything to inject. Without a script, nothing is injected at all: the shared utilities alone
+   * replace Function.prototype.toString (native mode, #45).
+   */
+  public hasScripts(type: 'page' | 'worker'): boolean {
+    if (type === 'page') return this.scriptsByName.size > 0 || this.alwaysPageScripts.size > 0;
+    return this.workerOverrides.size > 0 || this.alwaysWorkerScripts.size > 0;
   }
 
   public getWorkerOverrides(): string[] {
