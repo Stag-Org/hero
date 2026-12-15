@@ -1,9 +1,9 @@
 {
-  "extends": "@ulixee/repo-tools/tsconfig.json",
+  "extends": "@stag-org/repo-tools/tsconfig.json",
   "compilerOptions": {
     "rootDir": ".",
-    "outDir": "./build",
+    "outDir": "./build"
   },
   "include": ["**/*.ts", "**/*.js", "**/*.json", ".eslintrc.js"],
-  "exclude": ["build", "build-dist", "node_modules", "probe-data", "*.d.ts"],
+  "exclude": ["build", "build-dist", "node_modules", "probe-data", "*.d.ts"]
 }
