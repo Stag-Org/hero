@@ -98,6 +98,24 @@ export class Keyboard implements IKeyboard {
     await this.up(key);
   }
 
+  /**
+   * Types one character the way a person does on a US keyboard: a character on the shifted layer of a key (capitals,
+   * "!", "?") holds Shift around that key, so the page sees Shift's own events and shiftKey on the key's.
+   */
+  async typeCharacter(char: IKeyboardKey, keyupDelay?: number): Promise<void> {
+    const code = Keyboard.shiftedCharacterCode(char);
+    if (!code || this.isModifierActive('Shift')) {
+      await this.press(char, keyupDelay);
+      return;
+    }
+    const pause = keyupDelay ? Math.round(keyupDelay / 2) : 0;
+    await this.down('Shift');
+    if (pause) await new Promise(resolve => setTimeout(resolve, pause));
+    await this.press(code, keyupDelay);
+    if (pause) await new Promise(resolve => setTimeout(resolve, pause));
+    await this.up('Shift');
+  }
+
   async insertText(text: string): Promise<void> {
     await this.waitForInputReady();
     await this.devtoolsSession.send('Input.insertText', { text });
@@ -153,6 +171,14 @@ export class Keyboard implements IKeyboard {
 
   private isModifierActive(key: string): boolean {
     return (this.modifiers & Keyboard.modifierBit(key)) !== 0;
+  }
+
+  /** The code of the key that types this character with Shift held, or null if it needs no Shift. */
+  public static shiftedCharacterCode(char: string): IKeyboardKey | null {
+    const definition = keyDefinitions[char];
+    if (!definition?.code) return null;
+    const base = keyDefinitions[definition.code];
+    return base?.shiftKey === char ? (definition.code as IKeyboardKey) : null;
   }
 
   private static modifierBit(key: string): number {

@@ -797,6 +797,10 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
   a real device. _Since 2.0.0-alpha.36, screens since 2.0.0-alpha.37, #18 to #23._
 - `Emulation.setLocaleOverride` gets one locale; Chrome 158 and later rejected the list with
   "Invalid locale name" and older Chromes resolved `Intl` to `en`. _Since 2.0.0-alpha.36, #21._
+- Hero's input events carry a real mouse's and keyboard's fields: a pressed button reports
+  `pressure` 0.5 and its `buttons` bit, a double click is two presses (`detail` 1, then 2, with a
+  `click` for each), wheel events happen at the pointer instead of the page's top-left corner, and
+  typing a capital or a shifted symbol holds Shift around the key. _Unreleased, #53 (partly)._
 
 ### Reliability
 

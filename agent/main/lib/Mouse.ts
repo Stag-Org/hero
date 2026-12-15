@@ -48,6 +48,9 @@ import { Keyboard } from './Keyboard';
  * @public
  */
 
+// MouseEvent.buttons bits
+const buttonBits: Record<IMouseButton, number> = { left: 1, right: 2, middle: 4 };
+
 export default class Mouse {
   public position: IPoint = { x: 0, y: 0 };
 
@@ -55,6 +58,7 @@ export default class Mouse {
   private keyboard: Keyboard;
   private button: IMouseButton | 'none' = 'none';
   private readonly waitForInputReady: () => Promise<void>;
+  private buttons = 0;
 
   /**
    * @param waitForInputReady resolves once the page accepts input (see Page.waitForInputReady)
@@ -80,6 +84,9 @@ export default class Mouse {
     await this.devtoolsSession.send('Input.dispatchMouseEvent', {
       type: 'mouseMoved',
       button: this.button,
+      buttons: this.buttons,
+      // a mouse reports pressure 0.5 while a button is down, and 0 otherwise (Pointer Events spec)
+      force: this.buttons ? 0.5 : 0,
       x: this.position.x,
       y: this.position.y,
       modifiers: this.keyboard.modifiers,
@@ -89,10 +96,13 @@ export default class Mouse {
   async down(options: IMouseOptions = {}): Promise<void> {
     const { button = 'left', clickCount = 1 } = options;
     this.button = button;
+    this.buttons |= buttonBits[button] ?? 0;
     await this.waitForInputReady();
     await this.devtoolsSession.send('Input.dispatchMouseEvent', {
       type: 'mousePressed',
       button,
+      buttons: this.buttons,
+      force: 0.5,
       x: this.position.x,
       y: this.position.y,
       modifiers: this.keyboard.modifiers,
@@ -103,10 +113,13 @@ export default class Mouse {
   async up(options: IMouseOptions = {}): Promise<void> {
     const { button = 'left', clickCount = 1 } = options;
     this.button = 'none';
+    this.buttons &= ~(buttonBits[button] ?? 0);
     await this.waitForInputReady();
     await this.devtoolsSession.send('Input.dispatchMouseEvent', {
       type: 'mouseReleased',
       button,
+      buttons: this.buttons,
+      force: this.buttons ? 0.5 : 0,
       x: this.position.x,
       y: this.position.y,
       modifiers: this.keyboard.modifiers,
@@ -118,13 +131,15 @@ export default class Mouse {
     const deltaX = Math.round(options.deltaX ?? 0);
     const deltaY = Math.round(options.deltaY ?? 0);
 
-    if (deltaY === 0 && deltaY === 0) return;
+    if (deltaX === 0 && deltaY === 0) return;
 
+    // a wheel event is a mouse event: it happens where the pointer is (and scrolls what is under it)
     await this.waitForInputReady();
     await this.devtoolsSession.send('Input.dispatchMouseEvent', {
       type: 'mouseWheel',
-      x: 0,
-      y: 0, // don't scroll relative to points... not included in mouse events and just confusing
+      x: this.position.x,
+      y: this.position.y,
+      buttons: this.buttons,
       deltaX,
       deltaY,
       modifiers: this.keyboard.modifiers,

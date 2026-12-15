@@ -123,17 +123,30 @@ describe('Keyboard', () => {
 
   it('should send proper codes while typing', async () => {
     await page.goto(`${server.baseUrl}/input/keyboard.html`);
+    // shifted characters hold Shift, as on a real keyboard (#53)
     await page.type('!');
     expect(await page.evaluate('getResult()')).toBe(
-      ['Keydown: ! Digit1 49 []', 'Keypress: ! Digit1 33 33 []', 'Keyup: ! Digit1 49 []'].join(
-        '\n',
-      ),
+      [
+        'Keydown: Shift ShiftLeft 16 [Shift]',
+        'Keydown: ! Digit1 49 [Shift]',
+        'Keypress: ! Digit1 33 33 [Shift]',
+        'Keyup: ! Digit1 49 [Shift]',
+        'Keyup: Shift ShiftLeft 16 []',
+      ].join('\n'),
     );
     await page.type('^');
     expect(await page.evaluate('getResult()')).toBe(
-      ['Keydown: ^ Digit6 54 []', 'Keypress: ^ Digit6 94 94 []', 'Keyup: ^ Digit6 54 []'].join(
-        '\n',
-      ),
+      [
+        'Keydown: Shift ShiftLeft 16 [Shift]',
+        'Keydown: ^ Digit6 54 [Shift]',
+        'Keypress: ^ Digit6 94 94 [Shift]',
+        'Keyup: ^ Digit6 54 [Shift]',
+        'Keyup: Shift ShiftLeft 16 []',
+      ].join('\n'),
+    );
+    await page.type('a');
+    expect(await page.evaluate('getResult()')).toBe(
+      ['Keydown: a KeyA 65 []', 'Keypress: a KeyA 97 97 []', 'Keyup: a KeyA 65 []'].join('\n'),
     );
   });
 

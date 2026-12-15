@@ -6,6 +6,8 @@ export interface IKeyboard {
   up(key: IKeyboardKey): Promise<void>;
   down(key: IKeyboardKey): Promise<void>;
   press(key: IKeyboardKey, keyupDelay?: number): Promise<void>;
+  /** Types a character as a person would, holding Shift for shifted characters. */
+  typeCharacter(char: IKeyboardKey, keyupDelay?: number): Promise<void>;
   command(command: string): Promise<void>;
   insertText(text: string): Promise<void>;
   sendCharacter(char: string): Promise<void>;
