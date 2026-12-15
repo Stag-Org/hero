@@ -1,15 +1,16 @@
 /**
  * console.memory and performance.memory as Chrome reports them (#72). console.memory is always rounded to Chrome's
  * buckets; performance.memory is precise in a process locked to one site, but a read within 50 ms of a rounded read
- * gets the rounded values from Chrome's heap size cache. Hero reads console.memory once at document start to find
- * MemoryInfo.prototype; reading performance.memory there made every later console.memory read precise.
+ * gets the rounded values from Chrome's heap size cache. Where it must patch jsHeapSizeLimit, Hero reads
+ * console.memory once at document start to find MemoryInfo.prototype (reading performance.memory there made every
+ * later console.memory read precise). Elsewhere it reads nothing, so the page's first read decides, as in Chrome.
  */
 import { Helpers, TestLogger } from '@ulixee/unblocked-agent-testing';
 import { ITestHttpServer } from '@ulixee/unblocked-agent-testing/helpers';
 import Pool from '@stag-org/unblocked-agent/lib/Pool';
 import { LoadStatus } from '@stag-org/unblocked-specification/agent/browser/Location';
 import BrowserEmulator from '../index';
-import { memorySizeBuckets, roundMemorySize } from '../lib/Devices';
+import { memorySizeBuckets, needsHeapSizeLimitPatch, roundMemorySize } from '../lib/Devices';
 
 const logger = TestLogger.forTest(module);
 let server: ITestHttpServer<any>;
@@ -18,6 +19,12 @@ let pool: Pool;
 beforeAll(async () => {
   server = await Helpers.runHttpsServer((req, res) => {
     res.writeHead(200, { 'content-type': 'text/html' });
+    if (req.url.includes('performance-first')) {
+      res.end(`<html><body><script>
+        window.memoryReads = { performance: { total: performance.memory.totalJSHeapSize } };
+      </script></body></html>`);
+      return;
+    }
     res.end(`<html><body><script>
       const read = memory => ({
         total: memory.totalJSHeapSize,
@@ -70,4 +77,20 @@ test('a page that reads console.memory first gets rounded values, as in Chrome',
   expect(reads.consoleLater.total).toBe(reads.performanceLater.total);
   const preciseLimit = reads.performanceLater.limit;
   expect(roundMemorySize(preciseLimit)).toBe(roundedLimit);
+});
+
+test('a page that reads performance.memory first gets precise values, as in Chrome', async () => {
+  const agent = pool.createAgent({ logger });
+  Helpers.needsClosing.push(agent);
+  const page = await agent.newPage();
+  await page.goto(`${server.baseUrl}/performance-first`);
+  await page.waitForLoad(LoadStatus.DomContentLoaded);
+  const reads = await page.evaluate<Record<string, Partial<IRead>>>(`window.memoryReads`);
+  const profile = agent.emulationProfile;
+  const patches = needsHeapSizeLimitPatch(
+    profile.deviceProfile.maxHeapSize,
+    Number(profile.browserEngine.fullVersion.split('.')[0]),
+  );
+  // with the patch, Hero's own read at document start makes a read in the next 50 ms rounded
+  if (!patches) expect(isRounded(reads.performance.total)).toBe(false);
 });

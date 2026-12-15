@@ -5,6 +5,8 @@ export type Args = {
   maxHeapSize: number;
   /** Chrome's MemoryInfo buckets, smallest first (lib/Devices memorySizeBuckets) */
   heapSizeBuckets: number[];
+  /** false when Chrome's own limit on this machine already rounds like the device's (lib/Devices) */
+  patchHeapSizeLimit: boolean;
   storageTib: number;
 };
 
@@ -66,10 +68,13 @@ export function main({
     // rounded to Chrome's buckets and keeps the cache for 20 minutes; performance.memory is precise in a process
     // locked to one site and refreshes the cache after 50 ms. Read console.memory, so a page that reads
     // console.memory gets rounded values as in Chrome. Reading performance.memory here made every later
-    // console.memory read precise.
+    // console.memory read precise. Either read is still seen by a page that reads performance.memory in the
+    // next 50 ms (rounded where Chrome is precise), so read nothing when Chrome's own limit already rounds
+    // like the device's.
     const memoryInfo =
-      ('memory' in console && (console as any).memory) ||
-      ('memory' in performance && (performance as any).memory);
+      args.patchHeapSizeLimit &&
+      (('memory' in console && (console as any).memory) ||
+        ('memory' in performance && (performance as any).memory));
     const memoryInfoPrototype = memoryInfo ? ObjectCached.getPrototypeOf(memoryInfo) : undefined;
     if (memoryInfoPrototype && 'jsHeapSizeLimit' in memoryInfoPrototype) {
       const buckets = args.heapSizeBuckets;

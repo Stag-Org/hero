@@ -125,13 +125,24 @@ export default class SharedCheckGenerator {
   }
 }
 
+/**
+ * For each key, the keys seen before it and after it in any of the arrays. The result doesn't depend on the order of
+ * the arrays: requests of one group (eg cross-site images over HTTP/2) arrive in a different order on each visit, and
+ * merging them in arrival order made the same set of header orders give a different check signature.
+ */
 export function extractOrderIndexMapFromArrays(arrays: string[][]): {
   [key: string]: [string[], string[]];
 } {
   const tmpIndex: { [key: string]: { prev: Set<string>; next: Set<string> } } = {};
   const finalIndex: { [key: string]: [string[], string[]] } = {};
 
-  for (const array of arrays) {
+  const sortedArrays = [...arrays].sort((a, b) => {
+    const aKey = a.join(',');
+    const bKey = b.join(',');
+    if (aKey === bKey) return 0;
+    return aKey < bKey ? -1 : 1;
+  });
+  for (const array of sortedArrays) {
     array.forEach((key, i) => {
       tmpIndex[key] = tmpIndex[key] || { prev: new Set(), next: new Set() };
       array.slice(0, i).forEach(prev => tmpIndex[key].prev.add(prev));
