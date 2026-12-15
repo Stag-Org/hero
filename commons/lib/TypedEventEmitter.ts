@@ -7,7 +7,8 @@ import IRegisteredEventListener from '../interfaces/IRegisteredEventListener';
 
 export default class TypedEventEmitter<T> extends EventEmitter implements ITypedEventEmitter<T> {
   public storeEventsWithoutListeners = false;
-  public EventTypes: T;
+  // Carries the event map type for consumers; never assigned at runtime.
+  public EventTypes!: T;
 
   public onEventListenerAdded?: <K extends keyof T & (string | symbol)>(event: K) => void;
 
@@ -32,8 +33,7 @@ export default class TypedEventEmitter<T> extends EventEmitter implements ITyped
     this.storedEventsByType.clear();
     const events = [...this.pendingWaitEventsById.values()];
     this.pendingWaitEventsById.clear();
-    while (events.length) {
-      const event = events.shift();
+    for (const event of events) {
       if (excludeEvents && excludeEvents.includes(event.event as any)) {
         this.pendingWaitEventsById.set(event.id, event);
         continue;
@@ -75,7 +75,7 @@ export default class TypedEventEmitter<T> extends EventEmitter implements ITyped
     const messageId = this.#logger?.stats?.(`waitOn:${String(eventType)}`, {
       timeoutMillis,
     });
-    const callbackFn = (result: T[K]): void => {
+    const callbackFn = (result?: T[K]): void => {
       // give the listeners a second to register
       if (!listenerFn || listenerFn.call(this, result)) {
         this.#logger?.stats?.(`waitOn.resolve:${String(eventType)}`, {
@@ -153,8 +153,12 @@ export default class TypedEventEmitter<T> extends EventEmitter implements ITyped
   ): boolean {
     const listeners = super.listenerCount(eventType);
     if (this.storeEventsWithoutListeners && !listeners) {
-      if (!this.storedEventsByType.has(eventType)) this.storedEventsByType.set(eventType, []);
-      this.storedEventsByType.get(eventType).push(event);
+      let stored = this.storedEventsByType.get(eventType);
+      if (!stored) {
+        stored = [];
+        this.storedEventsByType.set(eventType, stored);
+      }
+      stored.push(event);
       return false;
     }
     this.logEvent(eventType, event);

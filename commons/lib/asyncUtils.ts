@@ -3,8 +3,8 @@ export function debounce<T extends (...args: any[]) => void | Promise<void>>(
   wait: number,
   maxWait?: number,
 ): T {
-  let timeout: NodeJS.Timeout;
-  let lastRun: number;
+  let timeout: NodeJS.Timeout | undefined;
+  let lastRun: number | undefined;
 
   return function runLater(...args: any[]) {
     function later(): void {
@@ -13,7 +13,7 @@ export function debounce<T extends (...args: any[]) => void | Promise<void>>(
     }
     clearTimeout(timeout);
 
-    if (maxWait && Date.now() - lastRun > maxWait) {
+    if (maxWait && lastRun !== undefined && Date.now() - lastRun > maxWait) {
       void func(...args);
     } else {
       timeout = setTimeout(later, wait).unref();
@@ -42,16 +42,16 @@ export function all<T>(source: AsyncIterable<T>): Promise<T[]> {
   })();
 }
 
-export function first<T>(source: AsyncIterable<T>): Promise<T> {
+export function first<T>(source: AsyncIterable<T>): Promise<T | undefined> {
   return (async () => {
     // eslint-disable-next-line no-unreachable-loop
     for await (const entry of source) return entry;
   })();
 }
 
-export function last<T>(source: AsyncIterable<T>): Promise<T> {
+export function last<T>(source: AsyncIterable<T>): Promise<T | undefined> {
   return (async () => {
-    let item: T;
+    let item: T | undefined;
     for await (const entry of source) item = entry;
     return item;
   })();

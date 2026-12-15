@@ -28,7 +28,7 @@ export default class Queue<TResult = any> extends TypedEventEmitter<{
   public activeCount = 0;
 
   private abortPromise = new Resolvable<CanceledPromiseError>();
-  private idleTimout: NodeJS.Timeout;
+  private idleTimout?: NodeJS.Timeout;
 
   private stopDequeuing = false;
 
@@ -60,7 +60,7 @@ export default class Queue<TResult = any> extends TypedEventEmitter<{
       promise,
       cb,
       priority,
-      startStack: new Error('').stack.slice(8), // "Error: \n" is 8 chars
+      startStack: new Error('').stack?.slice(8) ?? '', // "Error: \n" is 8 chars
     };
     if (!this.queue.length || this.queue[this.queue.length - 1].priority >= priority) {
       this.queue.push(entry);
@@ -118,18 +118,20 @@ export default class Queue<TResult = any> extends TypedEventEmitter<{
     };
 
     this.on('run-completed', result => {
-      results.push(result);
+      // Queue.next() always emits the callback's result with this event.
+      results.push(result as TResult);
       resolvable.resolve();
     });
     this.on('run-error', err => {
       cleanup();
-      resolvable.reject(err);
+      resolvable.reject(err as Error);
     });
     this.on('idle', () => {
       running = false;
       resolvable.resolve();
     });
-    this.on('stopped', ({ error }) => {
+    this.on('stopped', stopped => {
+      const error = stopped?.error;
       running = false;
       if (error) resolvable.reject(error);
       else resolvable.resolve();
@@ -170,8 +172,7 @@ export default class Queue<TResult = any> extends TypedEventEmitter<{
     const next = this.queue.shift();
     if (!next) {
       if (this.activeCount === 0) {
-        this.idleTimout = setTimeout(() => this.idlePromise.resolve(), this.idletimeMillis) as any;
-        this.idleTimout.unref();
+        this.idleTimout = setTimeout(() => this.idlePromise.resolve(), this.idletimeMillis).unref();
       }
       return;
     }
@@ -193,8 +194,8 @@ export default class Queue<TResult = any> extends TypedEventEmitter<{
       next.promise.resolve(res);
       this.emit('run-completed', res);
     } catch (error) {
-      this.emit('run-error', error);
-      this.reject(next, error);
+      this.emit('run-error', error as Error);
+      this.reject(next, error as Error);
     } finally {
       this.activeCount -= 1;
     }
@@ -217,6 +218,8 @@ export default class Queue<TResult = any> extends TypedEventEmitter<{
       const entry = this.queue[i];
       if (entry.priority > priority) return i;
     }
+    // splice() treated the old implicit undefined as 0: keep inserting at the front.
+    return 0;
   }
 }
 

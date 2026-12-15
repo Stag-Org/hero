@@ -18,7 +18,7 @@ export default class Callsite {
     const capture: { stack?: ISourceCodeLocation[] } = {};
     Error.captureStackTrace(capture);
     Error.stackTraceLimit = startingTraceLimit;
-    let stack = capture.stack;
+    let stack = capture.stack ?? [];
 
     Error.prepareStackTrace = startingPrepareStack;
     let startIndex = 1;
@@ -52,9 +52,10 @@ export default class Callsite {
 
   private static customStacktrace(_: Error, callsite: NodeJS.CallSite[]): ISourceCodeLocation[] {
     return callsite.map(x => ({
-      filename: x.getFileName(),
-      line: x.getLineNumber(),
-      column: x.getColumnNumber() - 1,
+      // frames without a file name are filtered out by getSourceCodeLocation
+      filename: x.getFileName() ?? '',
+      line: x.getLineNumber() ?? 0,
+      column: (x.getColumnNumber() ?? 0) - 1,
     }));
   }
 }

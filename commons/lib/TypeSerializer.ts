@@ -67,7 +67,7 @@ export default class TypeSerializer {
     options?: { ignoreProperties?: (keyof T)[]; sortKeys?: boolean; format?: boolean },
   ): string {
     const final = TypeSerializer.replace(object, options);
-    return JSON.stringify(final, null, options?.format ? 2 : null);
+    return JSON.stringify(final, null, options?.format ? 2 : undefined);
   }
 
   public static replace<T>(
@@ -76,7 +76,7 @@ export default class TypeSerializer {
   ): unknown {
     if (object === undefined || object === null) return object;
 
-    const replaced = this.typeReplacer(null, object, { sortKeys: options?.sortKeys });
+    const replaced = this.typeReplacer('', object, { sortKeys: options?.sortKeys });
     if (replaced !== object || (typeof replaced === 'object' && '__type' in replaced)) {
       return replaced;
     }
@@ -230,7 +230,7 @@ export default class TypeSerializer {
     return uint8Array;
   }
 
-  private static reviver(stackMarker: string, key: string, entry: any): any {
+  private static reviver(stackMarker: string, _key: string | undefined, entry: any): any {
     if (!entry || !entry.__type) return entry;
 
     const { value, __type: type } = entry;
@@ -263,16 +263,14 @@ export default class TypeSerializer {
     if (type === Types.Error) {
       const { name, message, stack, ...data } = value;
       const extras = this.revive(data);
-      let Constructor = this.errorTypes && this.errorTypes.get(name);
+      // errorTypes is undefined when this class runs inside a page (it is injected as source)
+      let Constructor = this.errorTypes?.get(name);
       if (!Constructor) {
-        if (this.isNodejs) {
-          Constructor = global[name] || Error;
-        } else {
-          Constructor = globalThis[name] || Error;
-        }
+        const globalScope: Record<string, unknown> = this.isNodejs ? global : globalThis;
+        Constructor = (globalScope[name] as typeof Error | undefined) || Error;
       }
 
-      const startStack = new Error('').stack.slice(8); // "Error: \n" is 8 chars
+      const startStack = new Error('').stack?.slice(8) ?? ''; // "Error: \n" is 8 chars
 
       const e = new Constructor();
       e.message = message;

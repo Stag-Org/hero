@@ -5,16 +5,18 @@ type SqliteTypes = 'INTEGER' | 'TEXT' | 'BLOB' | 'DATETIME';
 type IRecord = (string | number | Buffer | bigint)[];
 
 export default abstract class SqliteTable<T> {
-  protected readonly insertStatement: Statement;
-  protected readonly insertByKeyStatement: Statement;
+  // Not prepared for a read-only database, which never inserts.
+  protected readonly insertStatement!: Statement;
+  protected readonly insertByKeyStatement!: Statement;
   protected defaultSortOrder?: string;
   protected insertCallbackFn?: (records: T[]) => void;
 
   protected pendingInserts: IRecord[] = [];
 
   private insertSubscriptionRecords: T[] = [];
-  private subscriptionThrottle: NodeJS.Timeout;
-  private lastSubscriptionPublishTime: number;
+  private subscriptionThrottle?: NodeJS.Timeout;
+  // Set by subscribe(), before anything is published.
+  private lastSubscriptionPublishTime!: number;
 
   protected constructor(
     readonly db: SqliteDatabase,
@@ -46,7 +48,7 @@ export default abstract class SqliteTable<T> {
   }
 
   public unsubscribe(): void {
-    this.insertCallbackFn = null;
+    this.insertCallbackFn = undefined;
   }
 
   public runPendingInserts(): void {

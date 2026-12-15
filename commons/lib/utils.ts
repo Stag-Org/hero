@@ -14,7 +14,7 @@ export function assert(value: unknown, message?: string, reject?): void {
   }
 }
 
-export function toUrl(hostOrUrlFragment: string, defaultProtocol = 'ws:'): URL {
+export function toUrl(hostOrUrlFragment: string, defaultProtocol = 'ws:'): URL | null {
   if (!hostOrUrlFragment) return null;
 
   defaultProtocol = defaultProtocol.replaceAll('/', '');
@@ -87,7 +87,8 @@ export function pickRandom<T>(array: T[]): T {
 
 const prototypeFunctionMap = new Map<any, Set<PropertyKey>>();
 export function getObjectFunctionProperties(object: any): Set<PropertyKey> {
-  if (prototypeFunctionMap.has(object)) return prototypeFunctionMap.get(object);
+  const cached = prototypeFunctionMap.get(object);
+  if (cached) return cached;
 
   const functionKeys = new Set<PropertyKey>();
   for (const key of Reflect.ownKeys(object)) {

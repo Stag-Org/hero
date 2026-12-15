@@ -18,10 +18,8 @@ class UlixeeError extends Error {
   }
 
   public toJSON(): unknown {
-    return {
-      message: this.message,
-      ...this,
-    };
+    // message is not enumerable on an Error, so copy it first; own fields win as before
+    return Object.assign({ message: this.message }, this);
   }
 
   public override toString(): string {

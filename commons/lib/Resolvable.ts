@@ -6,17 +6,19 @@ export default class Resolvable<T = any> implements IResolvablePromise<T>, Promi
   // eslint-disable-next-line no-multi-assign
   public id = (idCounter += 1);
   public isResolved = false;
-  public resolved: T;
+  // Set once the promise resolves; read it only after isResolved.
+  public resolved!: T;
   public promise: Promise<T>;
-  public readonly timeout: NodeJS.Timeout;
+  public readonly timeout?: NodeJS.Timeout;
   public readonly stack: string;
 
-  private resolveFn: (value: T | PromiseLike<T>) => void;
-  private rejectFn: (error?: Error) => void;
+  // Both are set by the Promise executor, which runs synchronously in the constructor.
+  private resolveFn!: ((value: T | PromiseLike<T>) => void) | null;
+  private rejectFn!: ((error?: Error) => void) | null;
 
   constructor(timeoutMillis?: number, timeoutMessage?: string) {
     // get parent stack
-    this.stack = new Error('').stack.slice(8);
+    this.stack = new Error('').stack?.slice(8) ?? '';
     this.promise = new Promise<T>((resolve, reject) => {
       this.resolveFn = resolve;
       this.rejectFn = reject;
@@ -32,10 +34,11 @@ export default class Resolvable<T = any> implements IResolvablePromise<T>, Promi
     this.reject = this.reject.bind(this);
   }
 
-  public resolve(value: T | PromiseLike<T>): void {
+  public resolve(value?: T | PromiseLike<T>): void {
     if (this.isResolved) return;
     clearTimeout(this.timeout);
-    this.resolveFn(value);
+    // resolve() with no value is how a Resolvable<void> resolves.
+    this.resolveFn?.(value as T | PromiseLike<T>);
     this.isResolved = true;
     this.clean();
     if (value && typeof value === 'object' && 'then' in value && typeof value.then === 'function') {
@@ -57,7 +60,7 @@ export default class Resolvable<T = any> implements IResolvablePromise<T>, Promi
       // eslint-disable-next-line promise/no-promise-in-callback
       this.promise.catch(() => null);
     }
-    this.rejectFn(error);
+    this.rejectFn?.(error);
     this.clean();
   }
 
@@ -91,7 +94,7 @@ export default class Resolvable<T = any> implements IResolvablePromise<T>, Promi
     this.rejectFn = null;
   }
 
-  private rejectWithTimeout(message: string): void {
+  private rejectWithTimeout(message?: string): void {
     const error = new TimeoutError(message);
     error.stack = `TimeoutError: ${message}\n${this.stack}`;
     this.reject(error, true);

@@ -22,7 +22,7 @@ export default class ShutdownHandler {
     runWithDisabledSignals?: boolean,
   ): void {
     this.registerSignals();
-    const callsite = new Error().stack.split(/\r?\n/).slice(2, 3).shift().trim();
+    const callsite = new Error().stack?.split(/\r?\n/)[2]?.trim() ?? '';
     this.onShutdownFns.push({ fn: onShutdownFn, callsite, runWithDisabledSignals });
   }
 
@@ -32,7 +32,7 @@ export default class ShutdownHandler {
   }
 
   public static run(): Promise<void> {
-    return this.onSignal('exit', null, true);
+    return this.onSignal('exit', undefined, true);
   }
 
   public static registerSignals(): void {
@@ -59,9 +59,9 @@ export default class ShutdownHandler {
       sessionId: null,
     });
 
-    const keepList = [];
-    while (this.onShutdownFns.length) {
-      const entry = this.onShutdownFns.shift();
+    const keepList: (typeof this.onShutdownFns)[number][] = [];
+    let entry: (typeof this.onShutdownFns)[number] | undefined;
+    while ((entry = this.onShutdownFns.shift())) {
       if (this.disableSignals && !isManual && !entry.runWithDisabledSignals) {
         keepList.push(entry);
         continue;

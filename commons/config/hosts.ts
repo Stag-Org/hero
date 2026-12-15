@@ -11,7 +11,7 @@ export default class UlixeeHostsConfig extends TypedEventEmitter<{ change: void 
   }
 
   public hostByVersion: IUlixeeHostsConfig['hostByVersion'] = {};
-  #watchHandle: Fs.FSWatcher;
+  #watchHandle?: Fs.FSWatcher;
 
   private get configPath(): string {
     return Path.join(this.directoryPath, 'hosts');
@@ -39,11 +39,11 @@ export default class UlixeeHostsConfig extends TypedEventEmitter<{ change: void 
     this.reload();
   }
 
-  public setVersionHost(version: string, host: string): void {
+  public setVersionHost(version: string, host: string | null): void {
     if (!host) {
       delete this.hostByVersion[version];
     } else {
-      let cloudModulePath: string;
+      let cloudModulePath: string | undefined;
       try {
         cloudModulePath = require.resolve('@ulixee/cloud');
       } catch (err) {
@@ -62,7 +62,7 @@ export default class UlixeeHostsConfig extends TypedEventEmitter<{ change: void 
     return Object.keys(this.hostByVersion).length > 0;
   }
 
-  public getVersionHost(version: string): string {
+  public getVersionHost(version: string): string | null {
     if (this.hostByVersion[version]) return this.hostByVersion[version].host;
     for (const [hostVersion, info] of Object.entries(this.hostByVersion)) {
       if (isSemverSatisfied(version, hostVersion)) {
@@ -72,11 +72,14 @@ export default class UlixeeHostsConfig extends TypedEventEmitter<{ change: void 
     return null;
   }
 
-  public async checkLocalVersionHost(version: string, host: string): Promise<string> {
+  public async checkLocalVersionHost(
+    version: string,
+    host: string | null,
+  ): Promise<string | null> {
     if (!host?.startsWith('localhost')) return host;
 
     if (host?.startsWith('localhost')) {
-      if (!(await isPortInUse(host.split(':').pop()))) {
+      if (!(await isPortInUse(host.slice(host.lastIndexOf(':') + 1)))) {
         this.setVersionHost(version, null);
         return null;
       }
@@ -125,5 +128,5 @@ export interface IUlixeeHostsConfig {
 export interface IUlixeeHostConfig {
   host: string;
   nodePath: string;
-  cloudModulePath: string;
+  cloudModulePath?: string;
 }

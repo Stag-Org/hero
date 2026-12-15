@@ -5,7 +5,7 @@ export default class LruCache<T> {
     this.cache = new Map();
   }
 
-  public get(key: string): T {
+  public get(key: string): T | undefined {
     const item = this.cache.get(key);
     if (item) {
       // refresh key
@@ -23,11 +23,14 @@ export default class LruCache<T> {
     // refresh key
     if (this.cache.has(key)) this.cache.delete(key);
     // evict oldest
-    else if (this.cache.size === this.max) this.cache.delete(this.first());
+    else if (this.cache.size === this.max) {
+      const oldest = this.first();
+      if (oldest !== undefined) this.cache.delete(oldest);
+    }
     this.cache.set(key, val);
   }
 
-  private first(): string {
+  private first(): string | undefined {
     return this.cache.keys().next().value;
   }
 }

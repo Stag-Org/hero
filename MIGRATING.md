@@ -533,6 +533,17 @@ folder.
   instead of emulator polyfills, so calls reach Chrome: a Linux server has no Bluetooth adapter or
   share service, so `requestDevice()` and `share()` fail as on a desktop without them. macOS
   sessions keep reporting `getAvailability()` as `true`.
+- **Stricter types in `@stag-org/commons`.** _Unreleased (#59)._ `commons` and `specification`
+  now compile with `strict: true`, so some types say what the code already returned. This only
+  matters to code compiled with `strictNullChecks`:
+  - These can return `null`: `toUrl`, `getProxyForUrl`, `SourceLoader.getSource` and
+    `getFileContents`, `UlixeeConfig.findConfigDirectory`, `UlixeeHostsConfig.getVersionHost` and
+    `checkLocalVersionHost`, `TimedCache.value` and `Timer.timeout`.
+  - These can return `undefined`: `LruCache.get`, `first` and `last` (`asyncUtils`).
+  - `IResolvablePromise`'s `promise`, `resolve` and `reject` are no longer optional.
+  - `sessionId` in log data accepts `null`.
+
+  One runtime change: a log entry whose `error` field is `null` no longer throws.
 
 ---
 

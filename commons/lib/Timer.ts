@@ -3,7 +3,8 @@ import Resolvable from './Resolvable';
 
 export default class Timer {
   public readonly [Symbol.toStringTag] = 'Timer';
-  public readonly timeout: NodeJS.Timeout;
+  // null when timeoutMillis is 0: the timer never expires
+  public readonly timeout: NodeJS.Timeout | null;
 
   private readonly time = process.hrtime();
   private timeoutMessage = 'Timeout waiting';
@@ -30,7 +31,7 @@ export default class Timer {
       const idx = this.registry.findIndex(x => x.timeout === this.timeout);
       if (idx >= 0) this.registry.splice(idx, 1);
     }
-    clearTimeout(this.timeout);
+    if (this.timeout) clearTimeout(this.timeout);
   }
 
   public throwIfExpired(message?: string): void {

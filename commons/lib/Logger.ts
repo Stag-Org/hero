@@ -20,7 +20,7 @@ declare global {
 const hasBeenLoggedSymbol = Symbol.for('UlxHasBeenLogged');
 
 global.UlxLogFilters ??= {
-  envValue: null as string,
+  envValue: null as string | null | undefined,
   active: [] as RegExp[],
   skip: [] as RegExp[],
   namespaces: { active: new Set<string>(), inactive: new Set<string>() },
@@ -81,7 +81,8 @@ class Log implements ILog {
 
     if (level === 'warn' || level === 'error') {
       printData.sessionId = entry.sessionId;
-      printData.sessionName = loggerSessionIdNames.get(entry.sessionId) ?? undefined;
+      printData.sessionName =
+        entry.sessionId != null ? loggerSessionIdNames.get(entry.sessionId) : undefined;
     }
 
     const params = Object.keys(printData).length ? [printData] : [];
@@ -98,9 +99,9 @@ class Log implements ILog {
   }
 
   private log(level: LogLevel, action: string, data?: ILogData | any): number {
-    let logData: object;
-    let sessionId: string = this.boundContext.sessionId;
-    let parentId: number;
+    let logData: Record<string, unknown> | undefined;
+    let sessionId: string | null | undefined = this.boundContext.sessionId;
+    let parentId: number | undefined;
     const mergedData = { ...data, context: this.boundContext };
     if (mergedData) {
       for (const [key, val] of Object.entries(mergedData)) {
@@ -196,7 +197,7 @@ export function translateToPrintable(
       continue;
     }
     if (key === 'error') {
-      if (typeof value === 'object') {
+      if (value && typeof value === 'object') {
         const { message, ...rest } = value as any;
         result.error = new Error(message);
         if ('stack' in value) result.error.stack = (value as any).stack;
@@ -270,7 +271,7 @@ export interface ILogEntry {
   timestamp: Date;
   action: string;
   module: string;
-  sessionId?: string;
+  sessionId?: string | null;
   parentId?: number;
   data?: any;
   level: LogLevel;
@@ -299,7 +300,7 @@ function extractPathFromModule(module: NodeModule): string {
 
 /// LOG FILTERING //////////////////////////////////////////////////////////////////////////////////////////////////////
 
-export function registerNamespaceMapping(filter: string = process.env.DEBUG): void {
+export function registerNamespaceMapping(filter: string | undefined = process.env.DEBUG): void {
   if (logFilters.envValue === filter) return;
   logFilters.envValue = filter;
 
