@@ -66,10 +66,22 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
     return [...this.extensions].sort().join('\n');
   }
 
+  /**
+   * The browser-level DevTools WebSocket URL, when Chrome was started with a debugging port
+   * (useRemoteDebuggingPort or allowExternalDriver). Chrome binds that port to 127.0.0.1.
+   */
+  public get remoteDebuggingUrl(): Promise<string> | undefined {
+    return this.process?.debuggingUrl;
+  }
+
   public launchPromise = new Resolvable<void | Error>();
   // what Chrome renders with, read after launch: eg "ANGLE (Google, Vulkan 1.3.0 (SwiftShader ...))"
   public rendering?: { renderer: string; isSoftware: boolean };
   public isLaunchStarted = false;
+  /**
+   * Another CDP client may drive this browser (#55): it is never shared with another session.
+   */
+  public readonly allowExternalDriver: boolean = false;
   private isShuttingDown: Promise<Error | void>;
   private virtualDisplay: VirtualDisplay;
   private virtualDisplayRelease: Promise<void>;
@@ -104,6 +116,10 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
     browserUserConfig.disableGpu ??= env.disableGpu;
     browserUserConfig.noChromeSandbox ??= env.noChromeSandbox;
     browserUserConfig.useRemoteDebuggingPort ??= env.useRemoteDebuggingPort;
+    if (browserUserConfig.allowExternalDriver) {
+      browserUserConfig.useRemoteDebuggingPort = true;
+      this.allowExternalDriver = true;
+    }
     // an explicit showChrome or displayMode wins over the environment's ULX_DISPLAY_MODE
     if (browserUserConfig.showChrome === undefined) {
       browserUserConfig.displayMode ??= env.displayMode;
@@ -407,7 +423,7 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
   }
 
   /**
-   * Branded Chrome ignores --load-extension since Chrome 137; DevTools' Extensions.loadUnpacked (over the pipe) is
+   * Branded Chrome ignores --load-extension since Chrome 137; DevTools' Extensions.loadUnpacked is
    * the supported route. enableInIncognito lets the extension run in the off-the-record contexts Hero gives each
    * session (Chrome 158 honours it; without it content scripts run only in the default context).
    */
@@ -580,7 +596,18 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
     if (targetInfo.type === 'page' && !isDevtoolsPanel) {
       const devtoolsSession = this.connection.getSession(sessionId);
       const context = this.getBrowserContext(targetInfo.browserContextId);
-      context?.onPageAttached(devtoolsSession, targetInfo).catch(console.error);
+      if (!context) {
+        // a tab in a context Hero didn't create (eg, opened by another CDP client): let it run
+        // instead of leaving it paused for a debugger that never comes
+        if (this.debugLog) log.stats('Releasing page in unknown context', { event, sessionId: null });
+        devtoolsSession
+          ?.send('Runtime.runIfWaitingForDebugger')
+          .catch(() => null)
+          .then(() => this.devtoolsSession.send('Target.detachFromTarget', { sessionId }))
+          .catch(() => null);
+        return;
+      }
+      context.onPageAttached(devtoolsSession, targetInfo).catch(console.error);
       return;
     }
 

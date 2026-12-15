@@ -328,6 +328,22 @@ export default class Session
     return await this.directRequests.request(url, init);
   }
 
+  /**
+   * The browser-level DevTools WebSocket URL of a session created with `allowExternalDriver` (#55),
+   * for Patchright's `chromium.connectOverCDP` or Puppeteer's `connect`. Chrome binds it to 127.0.0.1.
+   */
+  public async getCdpEndpoint(): Promise<string> {
+    if (!this.options.allowExternalDriver) {
+      throw new Error('Create the session with `allowExternalDriver: true` to get its CDP endpoint.');
+    }
+    if (this.mode === 'browserless') {
+      throw new Error('A browserless session has no browser to drive.');
+    }
+    const endpoint = await this.browserContext?.browser.remoteDebuggingUrl;
+    if (!endpoint) throw new Error("This session's browser has no debugging port.");
+    return endpoint;
+  }
+
   public async openBrowser(): Promise<void> {
     if (this.mode === 'browserless') {
       // no browser, but the same network setup: proxy exit check, timezone and locale from the exit IP
@@ -602,6 +618,8 @@ export default class Session
     options.noChromeSandbox ??= env.noChromeSandbox;
     options.disableGpu ??= env.disableGpu;
     options.disableMitm ??= env.disableMitm;
+    // another CDP client only sees Chrome's default context, so the session must live there (#55)
+    if (options.allowExternalDriver) options.disableIncognito = true;
 
     Session.events.emit('new', { session: this });
 
@@ -661,6 +679,7 @@ export default class Session
       this.newTab,
       this.getTabs,
       this.getHeroMeta,
+      this.getCdpEndpoint,
       this.request,
       this.addRemoteEventListener,
       this.removeRemoteEventListener,

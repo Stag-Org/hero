@@ -18,8 +18,13 @@ export default interface IBrowserUserConfig {
   useRemoteDebuggingPort?: boolean;
   /**
    * Absolute paths of unpacked Chrome extensions (folders with a manifest.json) to load into the browser. Sessions
-   * with extensions get a browser shared only with sessions that ask for the same extensions. Needs the DevTools
-   * pipe (not useRemoteDebuggingPort).
+   * with extensions get a browser shared only with sessions that ask for the same extensions.
    */
   extensions?: string[];
+  /**
+   * Let another CDP client (Patchright, Puppeteer) drive this session's browser through a debugging
+   * port on 127.0.0.1 (see `hero.getCdpEndpoint()`). The session gets a browser of its own and runs in
+   * Chrome's default context.
+   */
+  allowExternalDriver?: boolean;
 }
