@@ -13,6 +13,7 @@ import { ITestHttpServer } from '@ulixee/unblocked-agent-testing/helpers';
 import Pool from '@stag-org/unblocked-agent/lib/Pool';
 import { LoadStatus } from '@stag-org/unblocked-specification/agent/browser/Location';
 import BrowserEmulator, { defaultBrowserEngine as emulatorBrowserEngine } from '../index';
+import { needsHeapSizeLimitPatch } from '../lib/Devices';
 import {
   ITamperReport,
   tamperProbePageScript,
@@ -40,7 +41,7 @@ afterAll(Helpers.afterAll);
 async function probe(
   pool: Pool,
   userAgentSelector?: string,
-): Promise<{ page: ITamperReport; worker: ITamperReport }> {
+): Promise<{ page: ITamperReport; worker: ITamperReport; patchesHeapSizeLimit: boolean }> {
   const agent = pool.createAgent({
     logger,
     customEmulatorConfig: userAgentSelector ? { userAgentSelector } : undefined,
@@ -49,7 +50,17 @@ async function probe(
     const page = await agent.newPage();
     await page.goto(`${server.baseUrl}/tamper/page`);
     await page.waitForLoad(LoadStatus.DomContentLoaded);
-    return await page.evaluate(tamperProbePageScript('/tamper/worker.js'));
+    const reports = await page.evaluate<{ page: ITamperReport; worker: ITamperReport }>(
+      tamperProbePageScript('/tamper/worker.js'),
+    );
+    const profile = agent.emulationProfile;
+    const patchesHeapSizeLimit =
+      !!profile.deviceProfile &&
+      needsHeapSizeLimitPatch(
+        profile.deviceProfile.maxHeapSize,
+        Number(profile.browserEngine.fullVersion.split('.')[0]),
+      );
+    return { ...reports, patchesHeapSizeLimit };
   } finally {
     await agent.close();
   }
@@ -67,7 +78,7 @@ function summary(report: ITamperReport): string {
 const describeOnLinux = process.platform === 'linux' ? describe : describe.skip;
 
 describeOnLinux('a Chrome with no emulator', () => {
-  let reports: { page: ITamperReport; worker: ITamperReport };
+  let reports: Awaited<ReturnType<typeof probe>>;
   beforeAll(async () => {
     const pool = new Pool({ defaultBrowserEngine });
     Helpers.onClose(() => pool.close(), true);
@@ -88,7 +99,7 @@ describeOnLinux('a Chrome with no emulator', () => {
 });
 
 describeOnLinux('a session with the default emulator', () => {
-  let reports: { page: ITamperReport; worker: ITamperReport };
+  let reports: Awaited<ReturnType<typeof probe>>;
   beforeAll(async () => {
     const pool = new Pool({ plugins: [BrowserEmulator] });
     Helpers.onClose(() => pool.close(), true);
@@ -161,8 +172,8 @@ describeOnLinux('a session with the default emulator', () => {
       'GPU.prototype.getPreferredCanvasFormat',
       // emulated camera and microphone ids
       'MediaDevices.prototype.enumerateDevices',
-      // emulated memory
-      'MemoryInfo.prototype.jsHeapSizeLimit (get)',
+      // emulated memory (the heap size limit only on a machine whose own limit rounds differently)
+      ...(reports.patchesHeapSizeLimit ? ['MemoryInfo.prototype.jsHeapSizeLimit (get)'] : []),
       'Navigator.prototype.deviceMemory (get)',
       // a frame removed from its page reports the host's cores and platform (#46)
       'Navigator.prototype.hardwareConcurrency (get)',

@@ -6,6 +6,7 @@ import { LocationStatus } from '@stag-org/unblocked-specification/agent/browser/
 import * as fpscanner from 'fpscanner';
 import * as Fs from 'fs';
 import BrowserEmulator from '../index';
+import { roundMemorySize } from '../lib/Devices';
 
 const fpCollectPath = require.resolve('fpcollect/src/fpCollect.js');
 const logger = TestLogger.forTest(module);
@@ -367,7 +368,10 @@ test('should properly emulate memory', async () => {
   const chromeMajor = Number(agent.emulationProfile.userAgentOption.browserVersion.major);
   expect(chromeMajor >= 147 ? [2, 4, 8, 16, 32] : [2, 4, 8]).toContain(deviceMemory);
   expect(deviceMemory).toBe(agent.emulationProfile.deviceProfile.deviceMemory);
-  expect(heapSize).toBe(agent.emulationProfile.deviceProfile.maxHeapSize);
+  // precise (the host's own limit when it rounds the same) or rounded, as Chrome reports it (#72)
+  expect(roundMemorySize(heapSize)).toBe(
+    roundMemorySize(agent.emulationProfile.deviceProfile.maxHeapSize),
+  );
 });
 
 test('should not overflow on console.debug', async () => {

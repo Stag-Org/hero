@@ -11,6 +11,7 @@ import {
   hasConfiguration,
   isLegacyDefaultGpu,
   jsHeapSizeLimit,
+  needsHeapSizeLimitPatch,
   pickDevice,
   pickHardware,
   reportedDeviceMemory,
@@ -155,6 +156,18 @@ describe('device memory and heap limit', () => {
     for (const recorded of [1_620_000_000, 2_190_000_000, 2_330_000_000, 3_760_000_000]) {
       expect(roundMemorySize(recorded)).toBe(recorded);
     }
+  });
+
+  test('the heap limit is patched only where the machine running Chrome would round differently', () => {
+    const gib = 2 ** 30;
+    // a 16 GB machine (the OS reports a little less) and a device with 8 or 16 GB on Chrome 158
+    expect(needsHeapSizeLimitPatch(3_760_000_000, 158, 15.6 * gib)).toBe(false);
+    // a 4 GB device on that machine, or a 16 GB device on a 4 GB machine
+    expect(needsHeapSizeLimitPatch(2_172_649_472, 158, 15.6 * gib)).toBe(true);
+    expect(needsHeapSizeLimitPatch(3_760_000_000, 158, 3.8 * gib)).toBe(true);
+    // an 8 GB machine before Chrome 144 had a smaller limit
+    expect(needsHeapSizeLimitPatch(3_760_000_000, 135, 7.7 * gib)).toBe(true);
+    expect(needsHeapSizeLimitPatch(undefined, 158, 3.8 * gib)).toBe(false);
   });
 });
 

@@ -756,7 +756,9 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
 - `console.memory` is rounded as in Chrome: Hero's own read at page start used `performance.memory`,
   whose precise values Chrome then cached for later `console.memory` reads. `jsHeapSizeLimit` is
   rounded when Chrome rounds the other values, and precise (the host's own, when it rounds to the
-  emulated limit) when they are precise. _Unreleased, #72._
+  emulated limit) when they are precise. Hero reads and patches memory only when the host's heap
+  limit rounds differently from the device's (a 4 GB device, or a host with little memory), so
+  elsewhere a page's first `performance.memory` read is precise, as in Chrome. _Unreleased, #72._
 - Fewer replaced functions a page can find (94 in a page and 22 in a worker before, 36 and 19 now,
   macOS profile): Web Bluetooth and Web Share are Chrome's own (see above); the permissions policy
   lists and `viewport.segments` are no longer replaced; `Object.keys` and friends are replaced only

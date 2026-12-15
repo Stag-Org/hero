@@ -1,4 +1,5 @@
 import * as Fs from 'fs';
+import * as Os from 'os';
 import * as Path from 'path';
 import IDeviceProfile from '@stag-org/unblocked-specification/plugin/IDeviceProfile';
 import {
@@ -203,6 +204,22 @@ export function memorySizeBuckets(): number[] {
 export function roundMemorySize(size: number): number {
   const buckets = memorySizeBuckets();
   return buckets.find(bucket => size <= bucket) ?? buckets[buckets.length - 1];
+}
+
+/**
+ * Whether a session must patch MemoryInfo.prototype.jsHeapSizeLimit: only when the limit Chrome reports on this machine
+ * (from its memory, the same table as for devices) rounds to another bucket than the emulated device's limit. The patch
+ * needs a MemoryInfo object, and making one fills Chrome's per-thread heap size cache at document start (#72): a page
+ * that reads performance.memory in the next 50 ms then gets rounded values where Chrome reports precise ones.
+ */
+export function needsHeapSizeLimitPatch(
+  maxHeapSize: number,
+  chromeMajor: number,
+  hostMemoryBytes = Os.totalmem(),
+): boolean {
+  if (!maxHeapSize) return false;
+  const hostLimit = jsHeapSizeLimit(Math.round(hostMemoryBytes / 2 ** 30), chromeMajor);
+  return roundMemorySize(hostLimit) !== roundMemorySize(maxHeapSize);
 }
 
 export function getDevice(id: string): IDevice | undefined {
