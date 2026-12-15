@@ -8,17 +8,19 @@ import MirrorPage from '../lib/MirrorPage';
 export default class TimetravelTab extends TypedEventEmitter<{
   'new-tick-command': {
     commandId: number;
-    paintIndex: number;
+    // undefined before the first paint
+    paintIndex: number | undefined;
   };
   'new-paint-index': {
-    paintIndexRange: [start: number, end: number];
+    paintIndexRange: [start: number | undefined, end: number | undefined];
     documentLoadPaintIndex: number;
   };
   'new-offset': {
-    url: string;
+    // undefined until the mirror page has loaded a document
+    url: string | undefined;
     playback: 'automatic' | 'manual';
     percentOffset: number;
-    focusedRange: [start: number, end: number];
+    focusedRange: [start: number, end: number] | null;
   };
 }> {
   public latestStatusMetadata?: ITimelineMetadata;
@@ -43,7 +45,7 @@ export default class TimetravelTab extends TypedEventEmitter<{
     return this.ticks[this.currentTickIndex - 1];
   }
 
-  public get focusedPaintIndexes(): [start: number, end: number] {
+  public get focusedPaintIndexes(): [start: number | undefined, end: number | undefined] {
     if (!this.focusedTickRange) {
       return [this.currentTick?.paintEventIndex, this.currentTick?.paintEventIndex];
     }
@@ -56,13 +58,16 @@ export default class TimetravelTab extends TypedEventEmitter<{
   public currentTimelineOffsetPct = 0;
   public isPlaying = false;
   public currentTickIndex = -1;
-  public focusedOffsetRange: [start: number, end: number];
+  public focusedOffsetRange: [start: number, end: number] | null = null;
   private events = new EventSubscriber();
 
   // put in placeholder
-  private focusedTickRange: [start: number, end: number];
+  private focusedTickRange: [start: number, end: number] | null = null;
 
-  constructor(private readonly tabDetails: ITabDetails, public readonly mirrorPage: MirrorPage) {
+  constructor(
+    private readonly tabDetails: ITabDetails,
+    public readonly mirrorPage: MirrorPage,
+  ) {
     super();
     this.events.once(this.mirrorPage, 'close', () => {
       this.isPlaying = false;
@@ -127,7 +132,7 @@ export default class TimetravelTab extends TypedEventEmitter<{
     this.events.close();
   }
 
-  public setFocusedOffsetRange(offsetRange: [start: number, end: number]): void {
+  public setFocusedOffsetRange(offsetRange: [start: number, end: number] | null): void {
     if (!offsetRange) {
       this.focusedTickRange = null;
       this.focusedOffsetRange = null;
@@ -215,8 +220,11 @@ export default class TimetravelTab extends TypedEventEmitter<{
 
     await mirrorPage.load(newTick.paintEventIndex);
 
-    const mouseEvent = this.tabDetails.mouse[newTick.mouseEventIndex];
-    const scrollEvent = this.tabDetails.scroll[newTick.scrollEventIndex];
+    const { mouseEventIndex, scrollEventIndex } = newTick;
+    const mouseEvent =
+      mouseEventIndex === undefined ? undefined : this.tabDetails.mouse?.[mouseEventIndex];
+    const scrollEvent =
+      scrollEventIndex === undefined ? undefined : this.tabDetails.scroll?.[scrollEventIndex];
     const nodesToHighlight = newTick.highlightNodeIds;
 
     if (nodesToHighlight || mouseEvent || scrollEvent) {
@@ -246,8 +254,8 @@ export default class TimetravelTab extends TypedEventEmitter<{
     const timelineOffsetPercent = this.currentTimelineOffsetPct;
     if (!metadata || timelineOffsetPercent === 100) return;
 
-    let currentUrl: ITimelineMetadata['urls'][0];
-    let activeStatus: ITimelineMetadata['urls'][0]['loadStatusOffsets'][0];
+    let currentUrl: ITimelineMetadata['urls'][0] | undefined;
+    let activeStatus: ITimelineMetadata['urls'][0]['loadStatusOffsets'][0] | undefined;
     for (const url of metadata.urls) {
       if (url.offsetPercent > timelineOffsetPercent) break;
       currentUrl = url;
@@ -267,8 +275,8 @@ export default class TimetravelTab extends TypedEventEmitter<{
     await this.mirrorPage.showStatusText(text);
   }
 
-  public getPaintEventAtIndex(index: number): IPaintEvent {
-    return this.tabDetails.domRecording.paintEvents[index];
+  public getPaintEventAtIndex(index: number): IPaintEvent | undefined {
+    return this.tabDetails.domRecording?.paintEvents[index];
   }
 
   private emitOffset(): void {

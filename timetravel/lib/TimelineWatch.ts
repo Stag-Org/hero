@@ -16,9 +16,9 @@ const { log } = Log(module);
 export default class TimelineWatch extends TypedEventEmitter<{
   updated: void;
 }> {
-  private closeTimer: IResolvablePromise;
+  private closeTimer?: IResolvablePromise;
   private readonly events = new EventSubscriber();
-  private extendTimelineUntilTimestamp: number;
+  private extendTimelineUntilTimestamp?: number;
   private logger: IBoundLog;
 
   constructor(
@@ -45,9 +45,9 @@ export default class TimelineWatch extends TypedEventEmitter<{
   }
 
   private onCommandFinish(command: ICommandMeta): void {
-    if (this.timelineExtenders.extendAfterCommands) {
-      this.extendTimelineUntilTimestamp =
-        command.endDate + this.timelineExtenders.extendAfterCommands;
+    const extendAfterCommands = this.timelineExtenders?.extendAfterCommands;
+    if (extendAfterCommands && command.endDate) {
+      this.extendTimelineUntilTimestamp = command.endDate + extendAfterCommands;
     }
   }
 
@@ -56,7 +56,7 @@ export default class TimelineWatch extends TypedEventEmitter<{
 
     this.closeTimer?.resolve();
 
-    let loadPromise: Promise<any>;
+    let loadPromise: Promise<any> | undefined;
     const { extendAfterLoadStatus } = this.timelineExtenders;
     if (extendAfterLoadStatus) {
       const { status, msAfterStatus } = extendAfterLoadStatus;
@@ -80,7 +80,7 @@ export default class TimelineWatch extends TypedEventEmitter<{
     const delay = this.extendTimelineUntilTimestamp
       ? this.extendTimelineUntilTimestamp - Date.now()
       : 0;
-    let delayPromise: Promise<void>;
+    let delayPromise: Promise<void> | undefined;
     if (delay > 0) {
       this.logger.info(`Delaying session close for ${delay}ms after last command.`);
       delayPromise = new Promise<void>(resolve => setTimeout(resolve, delay));

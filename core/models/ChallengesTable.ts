@@ -26,7 +26,7 @@ export default class ChallengesTable extends SqliteTable<IChallengeRecord> {
   public insertDetected(
     tabId: number,
     challenge: { vendor: string; kind: string; url: string; frameId?: number },
-    commandId: number,
+    commandId: number | undefined,
     timestamp: number,
   ): void {
     this.queuePendingInsert([
@@ -48,8 +48,8 @@ export default class ChallengesTable extends SqliteTable<IChallengeRecord> {
   public insertResolved(
     tabId: number,
     result: IChallengeResult,
-    frameId: number,
-    commandId: number,
+    frameId: number | undefined,
+    commandId: number | undefined,
     timestamp: number,
   ): void {
     this.queuePendingInsert([

@@ -2,7 +2,7 @@ import { IFrontendDomChangeEvent } from '@stag-org/hero-interfaces/IDomChangeEve
 
 declare global {
   interface Window {
-    getNodeById(id: number): Node;
+    getNodeById(id: number): Node | null | undefined;
     DomActions: typeof DomActions;
   }
 }
@@ -37,8 +37,8 @@ class DomActions {
 
     if (this.isPreservedElement(event, isReverse)) return;
 
-    let node: Node;
-    let parentNode: Node;
+    let node: Node | undefined;
+    let parentNode: Node | null | undefined;
     try {
       parentNode = this.getNode(isReverse ? event.previousParentNodeId : event.parentNodeId);
       node = this.deserializeNode(event, parentNode as Element, isReverse);
@@ -49,7 +49,7 @@ class DomActions {
         this.setNodeAttributes(node as Element, event, isReverse);
       if (action === DomActionType.property)
         this.setNodeProperties(node as Element, event, isReverse);
-      if (action === DomActionType.text) node.textContent = event.textContent;
+      if (action === DomActionType.text) node.textContent = event.textContent ?? null;
       if (node instanceof HTMLIFrameElement || node instanceof HTMLFrameElement) {
         this.onFrameModified(node, event);
       }
@@ -59,7 +59,7 @@ class DomActions {
     }
   }
 
-  public static getNode(id: number) {
+  public static getNode(id: number | null | undefined): Node | null | undefined {
     if (id === null || id === undefined) return null;
     return NodeTracker.getWatchedNodeWithId(id, false);
   }
@@ -83,7 +83,7 @@ class DomActions {
     }
 
     if (nodeId && nodeType === document.DOCUMENT_TYPE_NODE) {
-      NodeTracker.restore(nodeId, document.doctype);
+      if (document.doctype) NodeTracker.restore(nodeId, document.doctype);
       return true;
     }
 
@@ -96,7 +96,7 @@ class DomActions {
         tagName = (existing as Element).tagName;
       }
     }
-    if (!preserveElements.has(tagName)) return false;
+    if (!tagName || !preserveElements.has(tagName)) return false;
 
     const elem = document.querySelector(tagName);
     if (!elem) {
@@ -114,7 +114,7 @@ class DomActions {
     if (action === DomActionType.removed) {
       elem.innerHTML = '';
       for (const attr of elem.attributes) {
-        elem.removeAttributeNS(attr.name, attr.namespaceURI);
+        elem.removeAttributeNS(attr.namespaceURI, attr.localName);
         elem.removeAttribute(attr.name);
       }
       debugLog('WARN: script trying to remove preserved node', event, elem);
@@ -138,7 +138,7 @@ class DomActions {
 
   private static onNodeAdded(
     node: Node,
-    parentNode: Node,
+    parentNode: Node | null | undefined,
     event: IFrontendDomChangeEvent,
     isReverse: boolean,
   ) {
@@ -174,14 +174,14 @@ class DomActions {
 
   private static onNodeRemoved(
     node: Node,
-    parentNode: Node,
+    parentNode: Node | null | undefined,
     event: IFrontendDomChangeEvent,
     isReverse: boolean,
   ) {
     if (!isReverse) this.trackPreviousState(node, event);
 
     if (!parentNode && isReverse) {
-      node.parentNode.removeChild(node);
+      node.parentNode?.removeChild(node);
       return;
     }
     if (!parentNode) {
@@ -214,7 +214,7 @@ class DomActions {
         event.frameIdPath,
         event.eventIndex,
       );
-      if (window.location.href !== href) {
+      if (href && window.location.href !== href) {
         window.location.href = href;
       }
       return;
@@ -243,15 +243,13 @@ class DomActions {
     const namespaces = data.attributeNamespaces;
 
     const loadPrevious = !usePrevious && !data.previousAttributes;
-    if (loadPrevious) data.previousAttributes ??= {};
+    const previousAttributes = loadPrevious ? (data.previousAttributes ??= {}) : undefined;
 
     for (const [name, value] of Object.entries(attributes)) {
       const ns = namespaces ? namespaces[name] : null;
       try {
-        if (loadPrevious)
-          data.previousAttributes[name] = ns
-            ? node.getAttributeNS(ns, name)
-            : node.getAttribute(name);
+        if (previousAttributes)
+          previousAttributes[name] = ns ? node.getAttributeNS(ns, name) : node.getAttribute(name);
         if (name === 'xmlns' || name.startsWith('xmlns') || node.tagName === 'HTML' || !ns) {
           if (value === null) node.removeAttribute(name);
           else node.setAttribute(name, value as any);
@@ -262,8 +260,8 @@ class DomActions {
         }
       } catch (err) {
         if (
-          !err.toString().includes('not a valid attribute name') &&
-          !err.toString().includes('qualified name')
+          !String(err).includes('not a valid attribute name') &&
+          !String(err).includes('qualified name')
         )
           throw err;
       }
@@ -311,8 +309,6 @@ class DomActions {
     parent: Element,
     isReverse: boolean,
   ): Node {
-    if (data === null) return null;
-
     let node = this.getNode(data.nodeId);
     if (node) {
       if (isReverse) return node;
@@ -326,6 +322,7 @@ class DomActions {
     if (parent && typeof parent.attachShadow === 'function' && data.nodeType === SHADOW_NODE_TYPE) {
       // NOTE: we just make all shadows open in replay
       if (isReverse) {
+        if (!parent.shadowRoot) throw new Error('No shadow root to reverse');
         node = parent.shadowRoot;
       } else {
         node = parent.attachShadow({ mode: 'open' });
@@ -335,10 +332,10 @@ class DomActions {
     }
 
     if (data.nodeType === Node.COMMENT_NODE) {
-      node = document.createComment(data.textContent);
+      node = document.createComment(data.textContent ?? '');
     } else if (data.nodeType === Node.TEXT_NODE) {
-      node = document.createTextNode(data.textContent);
-    } else if (data.nodeType === Node.ELEMENT_NODE) {
+      node = document.createTextNode(data.textContent ?? '');
+    } else if (data.nodeType === Node.ELEMENT_NODE && data.tagName) {
       if (data.namespaceUri) {
         node = document.createElementNS(data.namespaceUri, data.tagName);
       } else {

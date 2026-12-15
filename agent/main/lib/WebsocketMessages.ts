@@ -10,7 +10,7 @@ export interface IWebsocketMessage {
 }
 
 export default class WebsocketMessages extends TypedEventEmitter<{
-  new: { lastCommandId: number; message: IWebsocketMessage };
+  new: { lastCommandId: number | undefined; message: IWebsocketMessage };
 }> {
   private readonly websocketMessages: IWebsocketMessage[] = [];
   private websocketListeners: {
@@ -65,7 +65,7 @@ export default class WebsocketMessages extends TypedEventEmitter<{
       resourceId: number | undefined;
       isFromServer: boolean;
       message: string | Buffer;
-      lastCommandId: number;
+      lastCommandId: number | undefined;
       timestamp: number;
     },
     isMitmEnabled: boolean,

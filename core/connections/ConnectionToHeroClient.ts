@@ -39,13 +39,13 @@ export default class ConnectionToHeroClient
   extends TypedEventEmitter<IConnectionToClientEvents>
   implements IConnectionToClient<any, {}>, ICommandableTarget
 {
-  public disconnectPromise: Promise<void>;
+  public disconnectPromise: Promise<void> | null = null;
 
   private get autoShutdownMillis(): number {
     return this.core?.clearIdleConnectionsAfterMillis ?? 0;
   }
 
-  private autoShutdownTimer: NodeJS.Timeout;
+  private autoShutdownTimer?: NodeJS.Timeout;
   private readonly sessionIdToRemoteEvents = new Map<string, RemoteEvents>();
   // sessions this connection created or was given (with their sessionToken). Kept after they close.
   private readonly accessibleSessionIds = new Set<string>();
@@ -53,11 +53,12 @@ export default class ConnectionToHeroClient
 
   constructor(
     readonly transport: ITransport,
-    private core: HeroCore,
+    // released when the connection disconnects
+    private core: HeroCore | null,
   ) {
     super();
     transport.on('message', message => this.handleRequest(message));
-    transport.once('disconnected', error => this.disconnect(error));
+    transport.once('disconnected', error => this.disconnect(error ?? undefined));
     this.sendEvent = this.sendEvent.bind(this);
     this.checkForAutoShutdown = this.checkForAutoShutdown.bind(this);
     this.disconnectIfInactive = this.disconnectIfInactive.bind(this);
@@ -80,7 +81,8 @@ export default class ConnectionToHeroClient
 
       // make sure to get tab metadata
       data = this.serializeToMetadata(data);
-    } catch (error) {
+    } catch (thrown) {
+      const error = thrown as Error;
       const isClosing = session?.isClosing || !!this.disconnectPromise;
       // if we're closing, don't emit errors
       let shouldSkipLogging = isClosing && error instanceof CanceledPromiseError;
@@ -127,6 +129,7 @@ export default class ConnectionToHeroClient
   public async connect(
     options: { maxConcurrentClientCount?: number; version?: string } = {},
   ): Promise<{ maxConcurrency: number }> {
+    const core = this.requireCore();
     if (options.version) {
       if (!isSemverSatisfied(options.version, version)) {
         throw new Error(
@@ -136,14 +139,14 @@ export default class ConnectionToHeroClient
     }
     if (
       options.maxConcurrentClientCount &&
-      options.maxConcurrentClientCount < this.core.pool.maxConcurrentAgents
+      options.maxConcurrentClientCount < core.pool.maxConcurrentAgents
     ) {
-      this.core.pool.maxConcurrentAgents = options.maxConcurrentClientCount;
+      core.pool.maxConcurrentAgents = options.maxConcurrentClientCount;
     }
     this.disconnectPromise = null;
-    await this.core.start();
+    await core.start();
     return {
-      maxConcurrency: this.core.pool.maxConcurrentAgents,
+      maxConcurrency: core.pool.maxConcurrentAgents,
     };
   }
 
@@ -211,16 +214,17 @@ export default class ConnectionToHeroClient
     clearTimeout(this.autoShutdownTimer);
 
     const readableSessionIds: string[] = [];
-    for (const [otherSessionId, token, tokenOption] of [
+    const sessionsToOpen: [string | undefined, string | undefined, string][] = [
       [options.resumeSessionId, options.resumeSessionToken, 'resumeSessionToken'],
       [options.replaySessionId, options.replaySessionToken, 'replaySessionToken'],
-    ]) {
+    ];
+    for (const [otherSessionId, token, tokenOption] of sessionsToOpen) {
       if (!otherSessionId) continue;
       await this.assertCanOpenSession(otherSessionId, token, tokenOption, options);
       readableSessionIds.push(otherSessionId);
     }
 
-    const { session, tab } = await Session.create(options, this.core);
+    const { session, tab } = await Session.create(options, this.requireCore());
     for (const id of readableSessionIds) session.readableSessionIds.add(id);
     const sessionId = session.id;
     this.accessibleSessionIds.add(sessionId);
@@ -241,9 +245,9 @@ export default class ConnectionToHeroClient
   /////// INTERNAL FUNCTIONS /////////////////////////////////////////////////////////////////////////////
 
   private async recordCommands(
-    meta: ISessionMeta,
+    meta: ISessionMeta | undefined,
     sendTime: number,
-    recordCommands: ICoreCommandRequestPayload['recordCommands'],
+    recordCommands: NonNullable<ICoreCommandRequestPayload['recordCommands']>,
   ): Promise<void> {
     if (!recordCommands.length) return;
 
@@ -256,7 +260,7 @@ export default class ConnectionToHeroClient
         sendTime,
       }).catch(error => {
         log.warn('RecordingCommandsFailed', {
-          sessionId: meta.sessionId,
+          sessionId: meta?.sessionId ?? null,
           error,
           command,
         });
@@ -270,7 +274,7 @@ export default class ConnectionToHeroClient
     return HeroCore.allowSessionAccessFromAnyConnection || this.accessibleSessionIds.has(sessionId);
   }
 
-  private assertCanReadSession(session: Session, fromSessionId: string): void {
+  private assertCanReadSession(session: Session | undefined, fromSessionId: string): void {
     if (!fromSessionId || fromSessionId === session?.id) return;
     if (this.canAccessSession(fromSessionId)) return;
     if (session?.readableSessionIds.has(fromSessionId)) return;
@@ -281,7 +285,7 @@ export default class ConnectionToHeroClient
 
   private async assertCanOpenSession(
     sessionId: string,
-    sessionToken: string,
+    sessionToken: string | undefined,
     tokenOption: string,
     options: ISessionCreateOptions,
   ): Promise<void> {
@@ -289,7 +293,7 @@ export default class ConnectionToHeroClient
     const isMatch = await Session.isSessionToken(
       sessionId,
       sessionToken,
-      this.core,
+      this.requireCore(),
       options.sessionDbDirectory,
     );
     if (isMatch) return;
@@ -301,7 +305,7 @@ export default class ConnectionToHeroClient
   private async executeCommand(
     command: string,
     args: any[],
-    meta: ISessionMeta,
+    meta: ISessionMeta | undefined,
     commandMeta: ICommandPresetMeta,
   ): Promise<any> {
     if (meta?.sessionId && !this.canAccessSession(meta.sessionId)) {
@@ -313,13 +317,13 @@ export default class ConnectionToHeroClient
     if (readsFromSessionCommands.has(command)) {
       this.assertCanReadSession(session, args[0]);
     }
-    const tab = Session.getTab(meta);
+    const tab = meta ? Session.getTab(meta) : undefined;
     const frame = tab?.getFrameEnvironment(meta?.frameId);
-    const events = this.sessionIdToRemoteEvents.get(meta?.sessionId);
+    const events = meta ? this.sessionIdToRemoteEvents.get(meta.sessionId) : undefined;
 
     const commandRunner = new CommandRunner(command, args, {
       Session: session,
-      Events: events?.getEventTarget(meta),
+      Events: meta ? events?.getEventTarget(meta) : undefined,
       Core: this,
       Tab: tab,
       FrameEnvironment: frame,
@@ -333,7 +337,7 @@ export default class ConnectionToHeroClient
   }
 
   private disconnectIfInactive(): Promise<void> {
-    if (this.isActive() || this.autoShutdownMillis <= 0) return;
+    if (this.isActive() || this.autoShutdownMillis <= 0) return Promise.resolve();
     return this.disconnect();
   }
 
@@ -349,6 +353,11 @@ export default class ConnectionToHeroClient
       error.name === 'BrowserLaunchError' ||
       error.name === 'DependenciesMissingError'
     );
+  }
+
+  private requireCore(): HeroCore {
+    if (!this.core) throw new Error('Connection closed');
+    return this.core;
   }
 
   private serializeToMetadata(data: any): any {
@@ -371,7 +380,7 @@ export default class ConnectionToHeroClient
   private serializeError(error: Error): object {
     if (this.isLaunchError(error)) {
       const message = `Ulixee Cloud failed to launch Chrome - ${error.message}. See Cloud console logs for details.`;
-      error.stack = error.stack.replace(error.message, message);
+      error.stack = error.stack?.replace(error.message, message);
       error.message = message;
     }
     if (error instanceof Error) return error;

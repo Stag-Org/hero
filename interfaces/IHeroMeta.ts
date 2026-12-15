@@ -5,7 +5,7 @@ export default interface IHeroMeta
   userAgentString: string;
   operatingSystemName: string;
   operatingSystemVersion: string;
-  windowNavigatorPlatform: string;
+  windowNavigatorPlatform?: string;
   uaClientHintsPlatformVersion: string;
   browserName: string;
   browserFullVersion: string;

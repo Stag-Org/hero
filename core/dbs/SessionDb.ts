@@ -40,7 +40,7 @@ interface IDbOptions {
 
 export default class SessionDb {
   public get readonly(): boolean {
-    return this.db?.readonly;
+    return this.db?.readonly ?? false;
   }
 
   public get isOpen(): boolean {
@@ -49,37 +49,38 @@ export default class SessionDb {
 
   public readonly path: string;
 
-  public commands: CommandsTable;
-  public frames: FramesTable;
-  public frameNavigations: FrameNavigationsTable;
-  public sockets: SocketsTable;
-  public resources: ResourcesTable;
-  public resourceStates: ResourceStatesTable;
-  public websocketMessages: WebsocketMessagesTable;
-  public domChanges: DomChangesTable;
-  public detachedElements: DetachedElementsTable;
-  public detachedResources: DetachedResourcesTable;
-  public snippets: SnippetsTable;
-  public challenges: ChallengesTable;
-  public interactions: InteractionStepsTable;
-  public flowHandlers: FlowHandlersTable;
-  public flowCommands: FlowCommandsTable;
-  public pageLogs: PageLogsTable;
-  public sessionLogs: SessionLogsTable;
-  public session: SessionTable;
-  public mouseEvents: MouseEventsTable;
-  public focusEvents: FocusEventsTable;
-  public scrollEvents: ScrollEventsTable;
-  public storageChanges: StorageChangesTable;
-  public screenshots: ScreenshotsTable;
-  public devtoolsMessages: DevtoolsMessagesTable;
-  public awaitedEvents: AwaitedEventsTable;
-  public tabs: TabsTable;
-  public output: OutputTable;
+  // the tables are set in attach(), which the constructor calls
+  public commands!: CommandsTable;
+  public frames!: FramesTable;
+  public frameNavigations!: FrameNavigationsTable;
+  public sockets!: SocketsTable;
+  public resources!: ResourcesTable;
+  public resourceStates!: ResourceStatesTable;
+  public websocketMessages!: WebsocketMessagesTable;
+  public domChanges!: DomChangesTable;
+  public detachedElements!: DetachedElementsTable;
+  public detachedResources!: DetachedResourcesTable;
+  public snippets!: SnippetsTable;
+  public challenges!: ChallengesTable;
+  public interactions!: InteractionStepsTable;
+  public flowHandlers!: FlowHandlersTable;
+  public flowCommands!: FlowCommandsTable;
+  public pageLogs!: PageLogsTable;
+  public sessionLogs!: SessionLogsTable;
+  public session!: SessionTable;
+  public mouseEvents!: MouseEventsTable;
+  public focusEvents!: FocusEventsTable;
+  public scrollEvents!: ScrollEventsTable;
+  public storageChanges!: StorageChangesTable;
+  public screenshots!: ScreenshotsTable;
+  public devtoolsMessages!: DevtoolsMessagesTable;
+  public awaitedEvents!: AwaitedEventsTable;
+  public tabs!: TabsTable;
+  public output!: OutputTable;
   public readonly sessionId: string;
 
   private readonly batchInsert?: Transaction;
-  private readonly saveInterval: NodeJS.Timeout;
+  private readonly saveInterval?: NodeJS.Timeout;
 
   private db: SqliteDatabase | null;
   private readonly tables: SqliteTable<any>[] = [];
@@ -88,20 +89,21 @@ export default class SessionDb {
     const { readonly = false, fileMustExist = false } = dbOptions;
     this.sessionId = sessionId;
     this.path = path;
-    this.db = new Database(this.path, { readonly, fileMustExist });
+    const db = new Database(this.path, { readonly, fileMustExist });
+    this.db = db;
     if (env.enableSqliteWal && !dbOptions.readonly) {
-      this.db.unsafeMode(false);
-      this.db.pragma('journal_mode = WAL');
-      this.db.pragma('synchronous = NORMAL');
+      db.unsafeMode(false);
+      db.pragma('journal_mode = WAL');
+      db.pragma('synchronous = NORMAL');
     }
     if (!readonly) {
       this.saveInterval = setInterval(this.flush.bind(this), 5e3).unref();
     }
 
-    this.attach();
+    this.attach(db);
 
     if (!readonly) {
-      this.batchInsert = this.db.transaction(() => {
+      this.batchInsert = db.transaction(() => {
         for (const table of this.tables) {
           try {
             table.runPendingInserts();
@@ -160,8 +162,9 @@ export default class SessionDb {
   public recycle(): void {
     this.close();
 
-    this.db = new Database(this.path, { readonly: true });
-    this.attach();
+    const db = new Database(this.path, { readonly: true });
+    this.db = db;
+    this.attach(db);
   }
 
   public flush(): void {
@@ -180,34 +183,34 @@ export default class SessionDb {
     }
   }
 
-  private attach(): void {
-    this.commands = new CommandsTable(this.db);
-    this.tabs = new TabsTable(this.db);
-    this.frames = new FramesTable(this.db);
-    this.frameNavigations = new FrameNavigationsTable(this.db);
-    this.sockets = new SocketsTable(this.db);
-    this.resources = new ResourcesTable(this.db);
-    this.resourceStates = new ResourceStatesTable(this.db);
-    this.websocketMessages = new WebsocketMessagesTable(this.db);
-    this.domChanges = new DomChangesTable(this.db);
-    this.detachedElements = new DetachedElementsTable(this.db);
-    this.detachedResources = new DetachedResourcesTable(this.db);
-    this.snippets = new SnippetsTable(this.db);
-    this.challenges = new ChallengesTable(this.db);
-    this.flowHandlers = new FlowHandlersTable(this.db);
-    this.flowCommands = new FlowCommandsTable(this.db);
-    this.pageLogs = new PageLogsTable(this.db);
-    this.session = new SessionTable(this.db);
-    this.interactions = new InteractionStepsTable(this.db);
-    this.mouseEvents = new MouseEventsTable(this.db);
-    this.focusEvents = new FocusEventsTable(this.db);
-    this.scrollEvents = new ScrollEventsTable(this.db);
-    this.sessionLogs = new SessionLogsTable(this.db);
-    this.screenshots = new ScreenshotsTable(this.db);
-    this.storageChanges = new StorageChangesTable(this.db);
-    this.devtoolsMessages = new DevtoolsMessagesTable(this.db);
-    this.awaitedEvents = new AwaitedEventsTable(this.db);
-    this.output = new OutputTable(this.db);
+  private attach(db: SqliteDatabase): void {
+    this.commands = new CommandsTable(db);
+    this.tabs = new TabsTable(db);
+    this.frames = new FramesTable(db);
+    this.frameNavigations = new FrameNavigationsTable(db);
+    this.sockets = new SocketsTable(db);
+    this.resources = new ResourcesTable(db);
+    this.resourceStates = new ResourceStatesTable(db);
+    this.websocketMessages = new WebsocketMessagesTable(db);
+    this.domChanges = new DomChangesTable(db);
+    this.detachedElements = new DetachedElementsTable(db);
+    this.detachedResources = new DetachedResourcesTable(db);
+    this.snippets = new SnippetsTable(db);
+    this.challenges = new ChallengesTable(db);
+    this.flowHandlers = new FlowHandlersTable(db);
+    this.flowCommands = new FlowCommandsTable(db);
+    this.pageLogs = new PageLogsTable(db);
+    this.session = new SessionTable(db);
+    this.interactions = new InteractionStepsTable(db);
+    this.mouseEvents = new MouseEventsTable(db);
+    this.focusEvents = new FocusEventsTable(db);
+    this.scrollEvents = new ScrollEventsTable(db);
+    this.sessionLogs = new SessionLogsTable(db);
+    this.screenshots = new ScreenshotsTable(db);
+    this.storageChanges = new StorageChangesTable(db);
+    this.devtoolsMessages = new DevtoolsMessagesTable(db);
+    this.awaitedEvents = new AwaitedEventsTable(db);
+    this.output = new OutputTable(db);
 
     this.tables.push(
       this.commands,

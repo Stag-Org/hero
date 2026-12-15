@@ -11,7 +11,7 @@ const { log } = Log(module);
 
 export default class NetworkDb {
   public readonly certificates: CertificatesTable;
-  private db: SqliteDatabase;
+  private db: SqliteDatabase | null;
   private readonly batchInsert: Transaction;
   private readonly saveInterval: NodeJS.Timeout;
   private readonly tables: SqliteTable<any>[] = [];

@@ -24,7 +24,7 @@ export default class CoreEventHeap {
   private callsiteLocator: CallsiteLocator;
 
   constructor(
-    meta: ISessionMeta | null,
+    meta: ISessionMeta,
     connection: ConnectionToHeroCore,
     commandCounter: ICommandCounter,
     callsiteLocator: CallsiteLocator,
@@ -48,7 +48,7 @@ export default class CoreEventHeap {
   }
 
   public async addListener(
-    jsPath: IJsPath | null,
+    jsPath: IJsPath | null | undefined,
     type: string,
     listenerFn: (...args: any[]) => void,
     options?: any,
@@ -84,7 +84,7 @@ export default class CoreEventHeap {
   }
 
   public removeListener(
-    jsPath: IJsPath | null,
+    jsPath: IJsPath | null | undefined,
     type: string,
     listenerFn: (...args: any[]) => void,
     options?: any,
@@ -108,13 +108,19 @@ export default class CoreEventHeap {
       })
       .catch(error => {
         if (error instanceof DisconnectedError) return;
-        log.warn('removeEventListener Error: ', { error, sessionId: this.meta?.sessionId });
+        log.warn('removeEventListener Error: ', { error, sessionId: this.meta.sessionId });
       });
     this.listenerFnById.delete(listenerId);
     this.listenerIdByHandle.delete(handle);
   }
 
-  public incomingEvent(meta: ISessionMeta, listenerId: string, eventArgs: any[]): void {
+  public incomingEvent(
+    meta: ISessionMeta,
+    listenerId: string | undefined,
+    eventArgs: any[],
+  ): void {
+    // an event without a listener id has no listener to call
+    if (!listenerId) return;
     let waitForPending = Promise.resolve();
     if (!this.listenerFnById.has(listenerId)) {
       waitForPending = this.pendingRegistrations;
@@ -126,12 +132,12 @@ export default class CoreEventHeap {
         return null;
       })
       .catch(error => {
-        log.error('incomingEvent Error: ', { error, sessionId: this.meta?.sessionId });
+        log.error('incomingEvent Error: ', { error, sessionId: this.meta.sessionId });
       });
   }
 
   private generateListenerHandle(
-    jsPath: IJsPath | null,
+    jsPath: IJsPath | null | undefined,
     type: string,
     listenerFn: (...args: any[]) => void,
   ): string {
@@ -145,8 +151,8 @@ export default class CoreEventHeap {
     type: string,
     listenerFn: (...args: any[]) => void,
   ): (...args: any[]) => void {
-    if (!this.eventInterceptors.has(type)) return listenerFn;
     const interceptorFns = this.eventInterceptors.get(type);
+    if (!interceptorFns) return listenerFn;
     return (...args: any[]): void => {
       let processedArgs = args;
       for (const fn of interceptorFns) {

@@ -8,8 +8,9 @@ import TypeSerializer from '@stag-org/commons/lib/TypeSerializer';
 import IScriptInvocationMeta from '@stag-org/hero-interfaces/IScriptInvocationMeta';
 
 export default class SessionTable extends SqliteTable<ISessionRecord> {
-  private id: string;
-  private heroMeta: IHeroMeta;
+  // set by insert(), or read back from the record by getHeroMeta()
+  private id?: string;
+  private heroMeta: IHeroMeta | null = null;
 
   constructor(db: SqliteDatabase) {
     super(
@@ -53,6 +54,8 @@ export default class SessionTable extends SqliteTable<ISessionRecord> {
 
   public getHeroMeta(): IHeroMeta {
     if (this.heroMeta) return this.heroMeta;
+    const record = this.get();
+    if (!record) throw new Error('This session database has no session record');
     const {
       id: sessionId,
       proxyIp,
@@ -71,7 +74,7 @@ export default class SessionTable extends SqliteTable<ISessionRecord> {
       browserFullVersion,
       renderingEngine,
       renderingEngineVersion,
-    } = this.get();
+    } = record;
 
     this.id ??= sessionId;
     this.heroMeta = <IHeroMeta>{
@@ -101,8 +104,8 @@ export default class SessionTable extends SqliteTable<ISessionRecord> {
   public insert(
     configuration: IHeroMeta,
     startDate: number,
-    scriptInvocationMeta: IScriptInvocationMeta,
-    deviceProfile: IDeviceProfile,
+    scriptInvocationMeta: IScriptInvocationMeta | undefined,
+    deviceProfile: IDeviceProfile | undefined,
     createSessionOptions: Omit<ISessionCreateOptions, keyof IHeroMeta>,
     sessionTokenHash?: string,
   ): void {
@@ -168,14 +171,28 @@ export default class SessionTable extends SqliteTable<ISessionRecord> {
     if (this.insertCallbackFn) this.insertCallbackFn([]);
   }
 
-  public get(): ISessionRecord {
-    const record = this.db.prepare(`select * from ${this.tableName}`).get() as ISessionRecord;
-    if (!record) return null;
-    record.createSessionOptions = TypeSerializer.parse(record.createSessionOptions as string);
-    record.viewport = JSON.parse((record.viewport as any) ?? 'undefined');
-    record.deviceProfile = TypeSerializer.parse((record.deviceProfile as any) ?? 'undefined');
-    record.scriptExecArgv = JSON.parse((record.scriptExecArgv as any) ?? '[]');
-    return record;
+  public get(): ISessionRecord | null {
+    // the JSON columns come back as strings and are parsed in place below
+    const row = this.db.prepare(`select * from ${this.tableName}`).get() as
+      | (Omit<
+          ISessionRecord,
+          'createSessionOptions' | 'viewport' | 'deviceProfile' | 'scriptExecArgv'
+        > & {
+          createSessionOptions: string;
+          viewport: string | null;
+          deviceProfile: string | null;
+          scriptExecArgv: string | null;
+        })
+      | undefined;
+    if (!row) return null;
+    // JSON.parse('undefined') throws, so an empty column stays undefined
+    return {
+      ...row,
+      createSessionOptions: TypeSerializer.parse(row.createSessionOptions),
+      viewport: row.viewport ? JSON.parse(row.viewport) : undefined,
+      deviceProfile: row.deviceProfile ? TypeSerializer.parse(row.deviceProfile) : undefined,
+      scriptExecArgv: JSON.parse(row.scriptExecArgv ?? '[]'),
+    };
   }
 }
 
@@ -202,12 +219,12 @@ export interface ISessionRecord {
   userAgentString: string;
   windowNavigatorPlatform: string;
   uaClientHintsPlatformVersion: string;
-  viewport: IViewport;
+  viewport?: IViewport;
   timezoneId: string;
   locale: string;
   publicIp?: string;
   proxyIp?: string;
-  deviceProfile: IDeviceProfile;
+  deviceProfile?: IDeviceProfile;
   createSessionOptions: ISessionCreateOptions;
   sessionTokenHash?: string;
 }

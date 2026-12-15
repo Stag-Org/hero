@@ -86,7 +86,7 @@ export default async function startHttpServer(
       }
       await transport.handleRequest(req, res, body);
     } catch (error) {
-      if (!res.headersSent) res.writeHead(500).end(String(error?.message ?? error));
+      if (!res.headersSent) res.writeHead(500).end(String((error as Error)?.message ?? error));
     }
   });
 

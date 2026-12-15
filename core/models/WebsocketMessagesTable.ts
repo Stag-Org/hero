@@ -34,7 +34,7 @@ export default class WebsocketMessagesTable extends SqliteTable<IWebsocketMessag
     });
   }
 
-  public insert(lastCommandId: number, resourceMessage: IWebsocketMessage): void {
+  public insert(lastCommandId: number | undefined, resourceMessage: IWebsocketMessage): void {
     return this.queuePendingInsert([
       resourceMessage.messageId,
       resourceMessage.resourceId,

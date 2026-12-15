@@ -2,8 +2,9 @@ import ISourceCodeLocation from '@stag-org/commons/interfaces/ISourceCodeLocatio
 
 export default interface ICommandMeta {
   id: number;
-  tabId: number;
-  frameId: number;
+  // unset for session commands
+  tabId?: number;
+  frameId?: number;
   name: string;
   retryNumber: number;
   args?: any;

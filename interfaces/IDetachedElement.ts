@@ -4,14 +4,15 @@ export default interface IDetachedElement {
   id?: number;
   name: string;
   frameId: number;
-  frameNavigationId: number;
+  /** missing until the frame has made an http navigation */
+  frameNavigationId?: number;
   tabId: number;
   commandId: number;
   timestamp: number;
   domChangesTimestamp: number;
   nodePointerId: number;
   nodeType: string;
-  nodePreview: string;
+  nodePreview?: string;
   nodePath: string | IJsPath;
   documentUrl: string;
   outerHTML?: string;

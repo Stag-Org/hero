@@ -18,8 +18,9 @@ async function run(fn: () => Promise<string | CallToolResult>): Promise<CallTool
     const result = await fn();
     return typeof result === 'string' ? text(result) : result;
   } catch (error) {
+    const thrown = error as Error | undefined;
     const message =
-      error instanceof ToolError ? error.message : `${error?.name ?? 'Error'}: ${error?.message}`;
+      error instanceof ToolError ? error.message : `${thrown?.name ?? 'Error'}: ${thrown?.message}`;
     return { ...text(message), isError: true };
   }
 }

@@ -27,18 +27,19 @@ export default class DomStateHandler {
     [id: string]: IRawCommand;
   } = {};
 
-  #waitingForResult: Resolvable<boolean>;
+  #waitingForResult: Resolvable<boolean> | null = null;
   #commandIdCounter = 0;
-  #onMatchFn: (error: Error, didMatch?: boolean) => any;
+  // set by register() before the state listener can fire
+  #onMatchFn!: (error: Error | undefined, didMatch?: boolean) => any;
   #isSubscribed = false;
   #onlyRunCallbackOnMatch = false;
   #retryNumber = 0;
-  #flowCommandId: number;
-  #flowHandlerId: number;
+  #flowCommandId?: number;
+  #flowHandlerId?: number;
 
   constructor(
     readonly domState: IDomState,
-    readonly name: string,
+    readonly name: string | undefined,
     coreTab: CoreTab,
     callsitePath: ISourceCodeLocation[],
     scope?: {
@@ -51,7 +52,7 @@ export default class DomStateHandler {
     bindFunctions(this);
     if (scope?.flowCommand) {
       this.#flowCommandId = scope.flowCommand.id;
-      this.#retryNumber = scope.flowCommand.retryNumber;
+      this.#retryNumber = scope.flowCommand.retryNumber ?? 0;
     }
     this.#flowHandlerId = scope?.flowHandlerId;
   }
@@ -62,7 +63,7 @@ export default class DomStateHandler {
   }
 
   async register(
-    onMatchFn: (error: Error, didMatch?: boolean) => any,
+    onMatchFn: (error: Error | undefined, didMatch?: boolean) => any,
     onlyRunCallbackOnMatch = false,
   ): Promise<void> {
     // first do a dry run of the assertions to gather all our raw commands to subscribe to
@@ -91,7 +92,7 @@ export default class DomStateHandler {
     this.#isSubscribed = true;
   }
 
-  async clear(result: boolean, error?: Error): Promise<void> {
+  async clear(result: boolean | undefined, error?: Error): Promise<void> {
     if (!this.#isSubscribed) return;
     this.#isSubscribed = false;
     await this.#coreTab.removeEventListener(
@@ -116,29 +117,32 @@ export default class DomStateHandler {
     return await this.waitFor(30e3, true);
   }
 
+  /** Resolves false when core disconnects while waiting. */
   async waitFor(timeoutMs = 30e3, once = false): Promise<boolean> {
     const timer = new Timer(timeoutMs ?? 30e3);
-    let waitError: Error;
-    let success: boolean;
+    let waitError: Error | undefined;
+    let success: boolean | undefined;
 
     try {
-      this.#waitingForResult = new Resolvable<boolean>();
+      const waitingForResult = new Resolvable<boolean>();
+      this.#waitingForResult = waitingForResult;
       await this.register((error, result) => {
-        if (error) this.#waitingForResult.reject(error);
-        else if (result || once) this.#waitingForResult.resolve(result);
+        if (error) waitingForResult.reject(error);
+        else if (result || once) waitingForResult.resolve(!!result);
       });
 
       success = await timer.waitForPromise(
-        this.#waitingForResult.promise,
+        waitingForResult.promise,
         'Timeout waiting for DomState',
       );
       return success;
     } catch (error) {
       timer.clear();
       if (!(error instanceof DisconnectedError)) {
-        waitError = error;
+        waitError = error as Error;
         throw error;
       }
+      return false;
     } finally {
       this.#waitingForResult = null;
       await this.clear(success, waitError);
@@ -146,14 +150,14 @@ export default class DomStateHandler {
   }
 
   private async onStateChanged(stateResult: IDomStateResult): Promise<void> {
-    let didResolve: boolean;
-    let error: Error;
+    let didResolve: boolean | undefined;
+    let error: Error | undefined;
     try {
       // intercept commands with "pushed" state when commands "run"
       didResolve = await this.#coreTab.commandQueue.intercept(
         (meta: ISessionMeta, command, ...args) => {
           const id = this.getCommandId(meta.frameId, command, args);
-          return stateResult[id];
+          return id ? stateResult[id] : undefined;
         },
         async () => {
           const assertionSets = await this.createAssertionSets();
@@ -166,7 +170,7 @@ export default class DomStateHandler {
         },
       );
     } catch (err) {
-      error = err;
+      error = err as Error;
     }
 
     if (didResolve === false && this.#onlyRunCallbackOnMatch) return;
@@ -196,7 +200,8 @@ export default class DomStateHandler {
 
       return assertion === stateResult;
     } catch (err) {
-      if (NullPropertyAccessRegex.test(err) || NullPropertyAccessRegexNode16.test(err)) {
+      const message = String(err);
+      if (NullPropertyAccessRegex.test(message) || NullPropertyAccessRegexNode16.test(message)) {
         return false;
       }
       throw err;
@@ -261,7 +266,11 @@ export default class DomStateHandler {
     }
   }
 
-  private getCommandId(frameId: number, command: string, args: any[]): string {
+  private getCommandId(
+    frameId: number | undefined,
+    command: string,
+    args: any[],
+  ): string | undefined {
     const key = JSON.stringify([frameId ?? null, command, args]);
     return this.#idBySerializedCommand.get(key);
   }

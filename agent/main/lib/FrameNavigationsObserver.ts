@@ -223,8 +223,11 @@ export default class FrameNavigationsObserver {
   ): INavigation | null {
     let previousLoadedNavigation: INavigation | undefined;
     for (const history of this.navigations.history) {
-      // (no command id: nothing matches, as `n >= undefined` is false)
-      const isMatch = sinceCommandId !== undefined && history.startCommandId >= sinceCommandId;
+      // (no command id on either side: nothing matches, as `n >= undefined` is false)
+      const isMatch =
+        sinceCommandId !== undefined &&
+        history.startCommandId !== undefined &&
+        history.startCommandId >= sinceCommandId;
       const hasResponse =
         (history.statusChanges.has(LoadStatus.HttpResponded) ||
           history.statusChanges.has(LoadStatus.DomContentLoaded) ||
@@ -255,7 +258,8 @@ export default class FrameNavigationsObserver {
           // Don't accept adding a slash as a page change
           const isInPageUrlAdjust =
             history.navigationReason === 'inPage' &&
-            (history.finalUrl ?? '').replace(previousLoadedNavigation.finalUrl ?? '', '').length <= 1;
+            (history.finalUrl ?? '').replace(previousLoadedNavigation.finalUrl ?? '', '').length <=
+              1;
 
           if (!isInPageUrlAdjust) isTriggered = true;
         }

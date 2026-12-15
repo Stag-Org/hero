@@ -19,11 +19,11 @@ export default class ConnectionFactory {
       return options;
     }
 
-    let connection: ConnectionToHeroCore;
+    let connection: ConnectionToHeroCore | undefined;
     if (options.host) {
       const host = Promise.resolve(options.host).then(ConnectionToHeroCore.resolveHost);
       const transport = new WsTransportToCore(host, { authToken: options.authToken });
-      connection = new ConnectionToHeroCore(transport, null, callsiteLocator);
+      connection = new ConnectionToHeroCore(transport, undefined, callsiteLocator);
     } else {
       const host = UlixeeHostsConfig.global.getVersionHost(version);
 

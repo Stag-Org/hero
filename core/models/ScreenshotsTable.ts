@@ -67,10 +67,12 @@ export default class ScreenshotsTable extends SqliteTable<IScreenshot> {
 
   private trackScreenshotTime(tabId: number, timestamp: number): void {
     this.hasLoadedCounts = true;
-    if (!this.screenshotTimesByTabId.has(tabId)) {
-      this.screenshotTimesByTabId.set(tabId, []);
+    let times = this.screenshotTimesByTabId.get(tabId);
+    if (!times) {
+      times = [];
+      this.screenshotTimesByTabId.set(tabId, times);
     }
-    this.screenshotTimesByTabId.get(tabId).push(timestamp);
+    times.push(timestamp);
   }
 
   public static isBlankImage(imageBase64: string): boolean {

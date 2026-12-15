@@ -98,7 +98,8 @@ export default class HeroCore extends TypedEventEmitter<THeroCoreEvents & { clos
   private static isShuttingDown: Promise<any>;
 
   public get defaultUnblockedPlugins(): IUnblockedPluginClass[] {
-    if (this.pool) return this.pool.plugins;
+    // bindFunctions reads this getter in the constructor, before the pool exists
+    return this.pool?.plugins ?? [];
   }
 
   public set defaultUnblockedPlugins(value) {
@@ -106,7 +107,8 @@ export default class HeroCore extends TypedEventEmitter<THeroCoreEvents & { clos
   }
 
   public get dataDir(): string {
-    return this.options.dataDir;
+    // the constructor always sets it
+    return this.options.dataDir!;
   }
 
   public sessionRegistry: ISessionRegistry;
@@ -117,13 +119,13 @@ export default class HeroCore extends TypedEventEmitter<THeroCoreEvents & { clos
   public readonly pool: Pool;
   public id: number;
 
-  public isClosing: Promise<void>;
+  public isClosing: Promise<void> | null = null;
   public clearIdleConnectionsAfterMillis = -1;
 
-  private isStarting: Promise<void>;
+  private isStarting: Promise<void> | null = null;
 
   private networkDb: NetworkDb;
-  private utilityBrowserContext: Promise<BrowserContext>;
+  private utilityBrowserContext: Promise<BrowserContext> | null = null;
 
   constructor(readonly options: ICoreConfigureOptions = {}) {
     super();
@@ -131,11 +133,10 @@ export default class HeroCore extends TypedEventEmitter<THeroCoreEvents & { clos
     this.id = HeroCore.idCounter++;
     HeroCore.instances.push(this);
 
-    options.dataDir ??= HeroCore.dataDir;
-
-    if (!Path.isAbsolute(options.dataDir)) {
-      options.dataDir = Path.join(process.cwd(), options.dataDir);
-    }
+    const dataDir = options.dataDir ?? HeroCore.dataDir;
+    if (!dataDir)
+      throw new Error('Hero Core needs a dataDir: set options.dataDir or ULX_DATA_DIR.');
+    options.dataDir = Path.isAbsolute(dataDir) ? dataDir : Path.join(process.cwd(), dataDir);
 
     options.disableSessionPersistence ??= Env.disableSessionPersistence;
 
@@ -279,7 +280,7 @@ export default class HeroCore extends TypedEventEmitter<THeroCoreEvents & { clos
 
       isClosing.resolve();
     } catch (error) {
-      isClosing.reject(error);
+      isClosing.reject(error as Error);
     } finally {
       this.emit('close');
       log.info('Core.shutdownComplete', {

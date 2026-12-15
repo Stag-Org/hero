@@ -25,7 +25,8 @@ export default class DetachedElements {
   }
 
   async getRawDetails(name: string): Promise<IDetachedElement[]> {
-    if (this.#detachedElementsByName.has(name)) return this.#detachedElementsByName.get(name);
+    const cached = this.#detachedElementsByName.get(name);
+    if (cached) return cached;
     const [coreSession, sessionId] = await Promise.all([
       this.#coreSessionPromise,
       this.#sessionIdPromise,
@@ -35,11 +36,11 @@ export default class DetachedElements {
     return elements;
   }
 
-  getRawDetailsByElement(element: Element): IDetachedElement {
+  getRawDetailsByElement(element: Element): IDetachedElement | undefined {
     return this.#rawDetailsByElement.get(element);
   }
 
-  async get(name: string): Promise<Element> {
+  async get(name: string): Promise<Element | null> {
     const detachedElements = await this.getRawDetails(name);
     if (detachedElements.length === 0) return null;
     const element = DetachedElement.load(detachedElements[0].outerHTML);

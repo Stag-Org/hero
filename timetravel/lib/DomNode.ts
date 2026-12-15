@@ -3,18 +3,20 @@ import { IDomChangeRecord } from '@stag-org/hero-core/models/DomChangesTable';
 import { INodesById } from './DomRebuilder';
 
 export default class DomNode {
-  #textContent: string;
+  #textContent?: string;
   #isConnectedToHierarchy = false;
 
-  parentNodeId: number;
-  previousSiblingId: number;
+  // each is set by the first change that carries it
+  parentNodeId?: number;
+  previousSiblingId?: number;
   childNodeIds: number[] = [];
-  tagName: string;
-  classes: Set<string>;
-  id: string;
-  attributes: { [name: string]: string } = {};
+  tagName?: string;
+  classes?: Set<string>;
+  id?: string | null;
+  // null: the attribute was removed
+  attributes: { [name: string]: string | null } = {};
   properties: { [name: string]: string } = {};
-  nodeType: NodeType;
+  nodeType?: NodeType;
   changes: IDomChangeRecord[] = [];
 
   get isConnected(): boolean {
@@ -25,11 +27,12 @@ export default class DomNode {
     return this.parentNode.isConnected;
   }
 
-  get parentNode(): DomNode {
+  get parentNode(): DomNode | undefined {
+    if (this.parentNodeId === undefined) return undefined;
     return this.nodesById[this.parentNodeId];
   }
 
-  get parentElement(): DomNode {
+  get parentElement(): DomNode | null {
     let element = this.parentNode;
     while (element) {
       if (element.nodeType === NodeType.Element) return element;
@@ -38,7 +41,7 @@ export default class DomNode {
     return null;
   }
 
-  get textContent(): string {
+  get textContent(): string | undefined {
     if (this.nodeType === NodeType.Element) {
       return this.children.map(x => x.textContent).join('\n');
     }
@@ -49,7 +52,10 @@ export default class DomNode {
     return this.childNodeIds.map(x => this.nodesById[x]).filter(Boolean);
   }
 
-  constructor(private nodesById: INodesById, readonly nodeId: number) {}
+  constructor(
+    private nodesById: INodesById,
+    readonly nodeId: number,
+  ) {}
 
   apply(change: IDomChangeRecord): void {
     this.changes.push(change);
@@ -80,19 +86,23 @@ export default class DomNode {
       this.previousSiblingId = change.previousSiblingId;
     }
 
+    const parentNode = this.parentNode;
     if (change.action === DomActionType.removed) {
-      const prevIndex = this.parentNode.childNodeIds.indexOf(this.nodeId);
-      if (prevIndex !== -1) {
-        this.parentNode.childNodeIds.splice(prevIndex, 1);
+      const prevIndex = parentNode?.childNodeIds.indexOf(this.nodeId) ?? -1;
+      if (parentNode && prevIndex !== -1) {
+        parentNode.childNodeIds.splice(prevIndex, 1);
       }
       this.#isConnectedToHierarchy = false;
     }
 
     if (change.action === DomActionType.added) {
       this.#isConnectedToHierarchy = true;
-      if (this.parentNodeId) {
-        const prevIndex = this.parentNode.childNodeIds.indexOf(change.previousSiblingId) + 1;
-        this.parentNode.childNodeIds.splice(prevIndex, 0, this.nodeId);
+      if (this.parentNodeId && parentNode) {
+        const siblingIndex =
+          change.previousSiblingId === undefined
+            ? -1
+            : parentNode.childNodeIds.indexOf(change.previousSiblingId);
+        parentNode.childNodeIds.splice(siblingIndex + 1, 0, this.nodeId);
       }
     }
   }

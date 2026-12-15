@@ -35,20 +35,20 @@ export default class InteractionStepsTable extends SqliteTable<IInteractionStepR
   public insert(
     tabId: number,
     frameId: number,
-    commandId: number,
+    commandId: number | undefined,
     step: IInteractionStep,
     startTimestamp: number,
     endTimestamp: number,
   ): void {
-    const isMouseXY = step.mousePosition && isMousePositionXY(step.mousePosition);
+    const mouseXY = isMousePositionXY(step.mousePosition) ? step.mousePosition : null;
     super.queuePendingInsert([
       tabId,
       frameId,
       commandId,
       step.command,
-      isMouseXY ? (step.mousePosition[0] as number) : null,
-      isMouseXY ? (step.mousePosition[1] as number) : null,
-      !isMouseXY ? JSON.stringify(step.mousePosition) : null,
+      mouseXY ? mouseXY[0] : null,
+      mouseXY ? mouseXY[1] : null,
+      !mouseXY ? JSON.stringify(step.mousePosition) : null,
       step.mouseButton,
       step.simulateOptionClickOnNodeId,
       step.keyboardCommands ? JSON.stringify(step.keyboardCommands) : null,

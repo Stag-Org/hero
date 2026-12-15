@@ -25,8 +25,9 @@ export default class CertificatesTable extends SqliteTable<ICertificateRecord> {
     this.queuePendingInsert([host, key, pem, expireDate]);
   }
 
-  public get(host: string): ICertificateRecord {
-    if (this.pemByHost.has(host)) return this.pemByHost.get(host);
+  public get(host: string): ICertificateRecord | null {
+    const cached = this.pemByHost.get(host);
+    if (cached) return cached;
 
     const record = this.getQuery.get(host) as ICertificateRecord;
     if (!record) {

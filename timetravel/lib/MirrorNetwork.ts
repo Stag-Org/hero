@@ -10,7 +10,7 @@ import IHttpHeaders from '@stag-org/unblocked-specification/agent/net/IHttpHeade
 import Fetch = Protocol.Fetch;
 
 interface ISessionResourceDetails {
-  body: Buffer;
+  body: Buffer | null | undefined;
   headers: IHttpHeaders;
   statusCode: number;
 }
@@ -30,14 +30,12 @@ export default class MirrorNetwork {
   public headersFilter: (string | RegExp)[];
   public ignoreJavascriptRequests: boolean;
   public useResourcesOnce: boolean;
-  public resourceFilter: { hasResponse?: boolean; isGetOrDocument?: boolean };
+  public resourceFilter: { hasResponse?: boolean; isGetOrDocument?: boolean } = {};
 
   public waitForPendingResources = new Set<Promise<any>>();
 
-  private readonly doctypesByUrl: { [url: string]: string } = {};
-  private loadResourceDetails: (
-    id: number,
-  ) => Promise<ISessionResourceDetails> | ISessionResourceDetails;
+  private readonly doctypesByUrl: { [url: string]: string | null } = {};
+  private loadResourceDetails: IMirrorNetworkConfig['loadResourceDetails'] | null;
 
   constructor(config: IMirrorNetworkConfig) {
     this.headersFilter = config.headersFilter ?? [];
@@ -47,7 +45,7 @@ export default class MirrorNetwork {
     bindFunctions(this);
   }
 
-  public registerDoctype(url: string, doctype: string): void {
+  public registerDoctype(url: string, doctype: string | null): void {
     this.doctypesByUrl[url] = doctype;
   }
 
@@ -67,7 +65,10 @@ export default class MirrorNetwork {
         responseCode: 200,
         responseHeaders: [
           { name: 'Content-Type', value: 'text/html; charset=utf-8' },
-          { name: 'Content-Security-Policy', value: "script-src 'nonce-hero-timetravel'; connect-src 'self'" },
+          {
+            name: 'Content-Security-Policy',
+            value: "script-src 'nonce-hero-timetravel'; connect-src 'self'",
+          },
           { name: 'Access-Control-Allow-Origin', value: '*' },
         ],
         body: Buffer.from(`${doctype}<html><head></head><body></body></html>`).toString('base64'),
@@ -110,6 +111,7 @@ export default class MirrorNetwork {
       };
     }
 
+    if (!this.loadResourceDetails) throw new Error('This MirrorNetwork is closed.');
     const resource = await this.loadResourceDetails(match.id);
     const { headers, contentEncoding, isJavascript } = this.getMockHeaders(resource);
     if (this.ignoreJavascriptRequests && isJavascript) {
@@ -139,12 +141,20 @@ export default class MirrorNetwork {
     };
   }
 
-  public addRequestedResource(resource: IResourceSummary): void {
+  public addRequestedResource(
+    resource: Omit<IResourceSummary, 'id' | 'frameId' | 'tabId' | 'type'> &
+      Partial<Pick<IResourceSummary, 'id' | 'frameId' | 'tabId' | 'type'>>,
+  ): void {
     const key = `${resource.method}_${resource.url}`;
     if (this.resourceLookup[key]?.length) return;
 
-    (resource as any).responsePromise = new Resolvable();
-    this.resourceLookup[key] = [resource];
+    // A placeholder until the response arrives: it has no response (hasResponse is false), so
+    // readers wait for responsePromise and use the real resource it resolves with.
+    const placeholder = resource as IResourceSummary & {
+      responsePromise?: Resolvable<IResourceSummary>;
+    };
+    placeholder.responsePromise = new Resolvable();
+    this.resourceLookup[key] = [placeholder];
   }
 
   public addResource(resource: IResourceSummary): void {
@@ -169,7 +179,7 @@ export default class MirrorNetwork {
         x => !!x.responsePromise && !x.responsePromise.isResolved,
       );
       if (pendingResolutionIdx >= 0) {
-        this.resourceLookup[key][pendingResolutionIdx].responsePromise.resolve(resource);
+        this.resourceLookup[key][pendingResolutionIdx].responsePromise?.resolve(resource);
         this.resourceLookup[key][pendingResolutionIdx] = resource;
       } else {
         this.resourceLookup[key].push(resource);
@@ -201,12 +211,12 @@ export default class MirrorNetwork {
   private getMockHeaders(resource: ISessionResourceDetails): {
     isJavascript: boolean;
     hasChunkedTransfer: boolean;
-    contentEncoding: string;
+    contentEncoding: string | undefined;
     headers: { name: string; value: string }[];
   } {
     const headers: { name: string; value: string }[] = [];
     let isJavascript = false;
-    let contentEncoding: string;
+    let contentEncoding: string | undefined;
     let hasChunkedTransfer = false;
 
     for (const [key, header] of Object.entries(resource.headers)) {
@@ -265,11 +275,12 @@ export default class MirrorNetwork {
     return network;
   }
 
-  public static loadResourceFromDb(
-    db: SessionDb,
-    resourceId: number,
-  ): { statusCode: number; headers: Record<string, string | string[]>; body: Buffer } {
+  public static loadResourceFromDb(db: SessionDb, resourceId: number): ISessionResourceDetails {
     const resource = db.resources.getResponse(resourceId);
+    // sqlite gives null for a missing status
+    if (resource?.statusCode == null) {
+      throw new Error(`The session has no stored response for resource ${resourceId}.`);
+    }
     const headers = JSON.parse(resource.responseHeaders ?? '{}');
     return {
       statusCode: resource.statusCode,

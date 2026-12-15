@@ -39,7 +39,8 @@ export interface IOnClientCommandMeta {
 export function CorePluginClassDecorator(staticClass: ICorePluginClass): void {}
 
 export interface ISessionSummary {
-  id: string;
+  /** null when the plugins run without a session (for example in Time Travel) */
+  id: string | null;
   options?: ISessionCreateOptions;
   /**
    * Challenge pages the session ran into and how they ended, with the identity and proxy it used: the most direct

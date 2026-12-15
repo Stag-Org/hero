@@ -31,7 +31,7 @@ export default class DomChangesTable extends SqliteTable<IDomChangeRecord> {
   public insert(
     tabId: number,
     frameId: number,
-    documentNavigationId: number,
+    documentNavigationId: number | undefined,
     commandId: number,
     change: IDomChangeEvent,
   ): IDomChangeRecord {
@@ -98,7 +98,8 @@ export default class DomChangesTable extends SqliteTable<IDomChangeRecord> {
       `select * from ${this.tableName} where frameId =? and commandId > ?`,
     );
 
-    return query.all(frameId, afterCommandId ?? 0).map(DomChangesTable.inflateRecord);
+    const rows = query.all(frameId, afterCommandId ?? 0) as IDomChangeRecord[];
+    return rows.map(DomChangesTable.inflateRecord);
   }
 
   public getChangesSinceNavigation(navigationId: number): IDomChangeRecord[] {
@@ -106,7 +107,8 @@ export default class DomChangesTable extends SqliteTable<IDomChangeRecord> {
       `select * from ${this.tableName} where documentNavigationId >= ?`,
     );
 
-    return query.all(navigationId).map(DomChangesTable.inflateRecord);
+    const rows = query.all(navigationId) as IDomChangeRecord[];
+    return rows.map(DomChangesTable.inflateRecord);
   }
 
   public static inflateRecord(record: IDomChangeRecord): IDomChangeRecord {
@@ -138,13 +140,13 @@ export default class DomChangesTable extends SqliteTable<IDomChangeRecord> {
 
       if (change.action === DomActionType.newDocument) {
         const isMainframe = mainFrameIds.has(frameId);
-        let doctype = null;
+        let doctype: string | null = null;
         // can get iframes and other things before the doctype comes through
         for (let x = 1; x <= 100; x += 1) {
           const next = domChangeRecords[i + x];
           if (!next) break;
           if (next.nodeType === 10 && next.frameId === frameId) {
-            doctype = next.textContent;
+            doctype = next.textContent ?? null;
             break;
           }
         }
@@ -155,7 +157,8 @@ export default class DomChangesTable extends SqliteTable<IDomChangeRecord> {
           paintEventsByTimestamp = {};
         }
         documents.push({
-          url: change.textContent,
+          // a new document's textContent is its url
+          url: change.textContent ?? '',
           paintEventIndex: paintEventsByTimestamp[timestamp]
             ? paintEvents.indexOf(paintEventsByTimestamp[timestamp])
             : paintEvents.length,
@@ -203,7 +206,7 @@ export interface IPaintEvent {
 
 export interface IDomRecording {
   paintEvents: IPaintEvent[];
-  domNodePathByFrameId: Record<number, string>;
+  domNodePathByFrameId?: Record<number, string>;
   mainFrameIds: Set<number>;
   documents: IDocument[];
 }
@@ -214,25 +217,27 @@ export interface IDocument {
   paintEventIndex: number;
   frameId: number;
   url: string;
-  doctype: string;
+  doctype: string | null;
 }
 
 export interface IDomChangeRecord {
   commandId: number;
   tabId: number;
   frameId: number;
-  documentNavigationId: number;
+  documentNavigationId?: number;
   nodeId: number;
   timestamp: number;
   eventIndex: number;
   action: DomActionType;
-  nodeType: number;
-  tagName: string;
-  namespaceUri: string;
-  textContent: string;
-  previousSiblingId: number;
-  parentNodeId: number;
-  attributes: Record<string, string> | undefined;
+  // the node fields a change has (see INodeData)
+  nodeType?: number;
+  tagName?: string;
+  namespaceUri?: string;
+  textContent?: string;
+  previousSiblingId?: number;
+  parentNodeId?: number;
+  /** null: the attribute was removed */
+  attributes: Record<string, string | null> | undefined;
   attributeNamespaces: Record<string, string> | undefined;
   properties: Record<string, any> | undefined;
 }

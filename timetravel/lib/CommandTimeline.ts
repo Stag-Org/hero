@@ -9,25 +9,25 @@ import Session from '@stag-org/hero-core/lib/Session';
 import SessionDb from '@stag-org/hero-core/dbs/SessionDb';
 
 export default class CommandTimeline<T extends ICommandMeta = ICommandMeta> {
-  public readonly startTime: number;
-  public readonly endTime: number;
+  /** undefined when the timeline has no commands */
+  public readonly startTime: number | undefined;
+  public readonly endTime: number | undefined;
   public readonly runtimeMs: number = 0;
   public readonly commands: (T & ICommandTimelineOffset)[] = [];
   public readonly navigationsById = new Map<number, INavigation>();
   public readonly loadedNavigations = new Set<INavigation>();
-  public readonly firstCompletedNavigation: INavigation;
+  public readonly firstCompletedNavigation: INavigation | undefined;
 
   private readonly allNavigationsById = new Map<number, INavigation>();
 
   constructor(commands: T[], allNavigations: INavigation[]) {
+    let firstCompletedNavigation: INavigation | undefined;
+    let firstCompletedTime = Infinity;
     for (const navigation of allNavigations) {
-      if (
-        navigation.statusChanges.has(LoadStatus.DomContentLoaded) &&
-        (!this.firstCompletedNavigation ||
-          navigation.statusChanges.get(LoadStatus.DomContentLoaded) <
-            this.firstCompletedNavigation.statusChanges.get(LoadStatus.DomContentLoaded))
-      ) {
-        this.firstCompletedNavigation = navigation;
+      const domContentLoadedTime = navigation.statusChanges.get(LoadStatus.DomContentLoaded);
+      if (domContentLoadedTime !== undefined && domContentLoadedTime < firstCompletedTime) {
+        firstCompletedNavigation = navigation;
+        firstCompletedTime = domContentLoadedTime;
       }
       if (
         navigation.statusChanges.has(LoadStatus.DomContentLoaded) ||
@@ -38,6 +38,7 @@ export default class CommandTimeline<T extends ICommandMeta = ICommandMeta> {
       }
       this.allNavigationsById.set(navigation.id, navigation);
     }
+    this.firstCompletedNavigation = firstCompletedNavigation;
 
     const timelineStart = this.firstCompletedNavigation?.statusChanges.get(
       LoadStatus.HttpRequested,
@@ -58,6 +59,8 @@ export default class CommandTimeline<T extends ICommandMeta = ICommandMeta> {
       if (!endDate && Date.now() - command.startTime < 10 * 60e3) {
         endDate = Date.now();
       }
+      // an older command that never finished counts as instant
+      endDate ??= command.startTime;
 
       if (timelineStart) {
         // if command ends before timeline start, don't include it
@@ -70,12 +73,14 @@ export default class CommandTimeline<T extends ICommandMeta = ICommandMeta> {
 
       const prev = this.commands[this.commands.length - 1];
       if (prev) {
-        if (command.startTime < prev.endDate) command.startTime = prev.endDate;
+        // a command still running when the timeline was made ends where its runtime ends
+        const prevEndDate = prev.endDate ?? prev.startTime + prev.runtimeMs;
+        if (command.startTime < prevEndDate) command.startTime = prevEndDate;
         // if this ended before previous ended, need to skip it (probably in parallel)
-        if (endDate < prev.endDate) {
+        if (endDate < prevEndDate) {
           continue;
         }
-        command.commandGapMs = Math.max(command.startTime - prev.endDate, 0);
+        command.commandGapMs = Math.max(command.startTime - prevEndDate, 0);
       }
 
       // don't set a negative runtime
@@ -99,11 +104,12 @@ export default class CommandTimeline<T extends ICommandMeta = ICommandMeta> {
 
   public getTimestampForOffset(percentOffset: number): number {
     const millis = Math.round(100 * this.runtimeMs * (percentOffset / 100)) / 100;
-    return this.startTime + millis;
+    return (this.startTime ?? 0) + millis;
   }
 
   public getTimelineOffsetForTimestamp(timestamp: number): number {
-    if (!timestamp || timestamp > this.endTime) return -1;
+    if (!timestamp || this.startTime === undefined || this.endTime === undefined) return -1;
+    if (timestamp > this.endTime) return -1;
 
     const runtimeMillis = timestamp - this.startTime;
     return this.getTimelineOffsetForRuntimeMillis(runtimeMillis);
@@ -123,7 +129,7 @@ export default class CommandTimeline<T extends ICommandMeta = ICommandMeta> {
           relativeStartMs: x.relativeStartMs,
           commandGapMs: x.commandGapMs,
           runtimeMs: x.runtimeMs,
-          callsite: x.callsite.map(site => SourceMapSupport.getOriginalSourcePosition(site)),
+          callsite: x.callsite?.map(site => SourceMapSupport.getOriginalSourcePosition(site)),
         };
       }),
     };
@@ -133,7 +139,7 @@ export default class CommandTimeline<T extends ICommandMeta = ICommandMeta> {
     return roundFloor((100 * timelineOffsetMs) / this.runtimeMs);
   }
 
-  private addNavigation(id: number): void {
+  private addNavigation(id: number | undefined): void {
     if (id !== undefined && id !== null && !this.navigationsById.has(id)) {
       const nav = this.allNavigationsById.get(id);
       if (nav) this.navigationsById.set(nav.id, nav);

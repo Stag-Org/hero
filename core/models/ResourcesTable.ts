@@ -1,5 +1,6 @@
 import IResourceMeta from '@stag-org/unblocked-specification/agent/net/IResourceMeta';
 import { Database as SqliteDatabase } from 'better-sqlite3';
+import IResourceResponse from '@stag-org/unblocked-specification/agent/net/IResourceResponse';
 import IResourceType from '@stag-org/unblocked-specification/agent/net/IResourceType';
 import SqliteTable from '@stag-org/commons/lib/SqliteTable';
 import IResourceSummary from '@stag-org/hero-interfaces/IResourceSummary';
@@ -56,10 +57,10 @@ export default class ResourcesTable extends SqliteTable<IResourcesRecord> {
     );
   }
 
-  public updateReceivedTime(id: number, timestamp: number): void {
+  public updateReceivedTime(id: number, timestamp: number | undefined): void {
     const pendingInserts = this.findPendingInserts(x => x[0] === id);
     if (pendingInserts.length) {
-      const pending = pendingInserts.pop();
+      const pending = pendingInserts[pendingInserts.length - 1];
       const index = this.columns.findIndex(x => x[0] === 'browserLoadedTimestamp');
       pending[index] = timestamp;
       return;
@@ -69,10 +70,10 @@ export default class ResourcesTable extends SqliteTable<IResourcesRecord> {
       .run(timestamp, id);
   }
 
-  public updateSeenAtCommandId(id: number, seenAtCommandId: number): void {
+  public updateSeenAtCommandId(id: number, seenAtCommandId: number | undefined): void {
     this.db
       .prepare(`update ${this.tableName} set seenAtCommandId=? where id=?`)
-      .run(id, seenAtCommandId);
+      .run(seenAtCommandId, id);
   }
 
   public updateBrowserRequestId(
@@ -81,7 +82,7 @@ export default class ResourcesTable extends SqliteTable<IResourcesRecord> {
   ): void {
     const pendingInserts = this.findPendingInserts(x => x[0] === id);
     if (pendingInserts.length) {
-      const pending = pendingInserts.pop();
+      const pending = pendingInserts[pendingInserts.length - 1];
       pending[1] = data.browserRequestId;
       pending[2] = data.tabId;
       return;
@@ -91,9 +92,9 @@ export default class ResourcesTable extends SqliteTable<IResourcesRecord> {
       .run(data.tabId, data.browserRequestId, id);
   }
 
-  public get(id: number): IResourcesRecord {
+  public get(id: number): IResourcesRecord | undefined {
     const pending = this.findPendingRecords(x => x[0] === id);
-    if (pending.length) return pending.pop();
+    if (pending.length) return pending[pending.length - 1];
 
     return <IResourcesRecord>this.db.prepare(`select * from ${this.tableName} where id=?`).get(id);
   }
@@ -226,6 +227,8 @@ export default class ResourcesTable extends SqliteTable<IResourcesRecord> {
     error?: Error,
   ): void {
     const existingDbRecord = this.get(resourceId);
+    if (!existingDbRecord) throw new Error(`Resource ${resourceId} was not found to merge into`);
+    const newResponse = newResourceDetails.response;
 
     existingDbRecord.type ??= newResourceDetails.type;
     existingResource.type ??= newResourceDetails.type;
@@ -233,26 +236,26 @@ export default class ResourcesTable extends SqliteTable<IResourcesRecord> {
     existingDbRecord.browserBlockedReason = resourceFailedEvent.browserBlockedReason;
     existingDbRecord.browserCanceled = resourceFailedEvent.browserCanceled;
     existingDbRecord.redirectedToUrl ??= resourceFailedEvent.redirectedToUrl;
-    existingDbRecord.statusCode ??= newResourceDetails.response.statusCode;
-    existingDbRecord.statusMessage ??= newResourceDetails.response.statusMessage;
-    existingDbRecord.browserLoadFailure = newResourceDetails.response.browserLoadFailure;
-    existingDbRecord.browserLoadedTimestamp ??= newResourceDetails.response.timestamp;
+    existingDbRecord.statusCode ??= newResponse?.statusCode;
+    existingDbRecord.statusMessage ??= newResponse?.statusMessage;
+    existingDbRecord.browserLoadFailure = newResponse?.browserLoadFailure;
+    existingDbRecord.browserLoadedTimestamp ??= newResponse?.timestamp;
     existingDbRecord.frameId ??= newResourceDetails.frameId;
 
-    if (!existingResource.response) {
-      existingResource.response = newResourceDetails.response ?? ({} as any);
-    }
+    // a resource that failed before its response is given an empty one to record the failure on
+    const existingResponse = (existingResource.response ??=
+      newResponse ?? ({} as IResourceResponse));
 
-    if (newResourceDetails.response.headers) {
-      const responseHeaders = JSON.stringify(newResourceDetails.response.headers);
-      if (responseHeaders.length > existingDbRecord.responseHeaders?.length) {
+    if (newResponse?.headers) {
+      const responseHeaders = JSON.stringify(newResponse.headers);
+      if (responseHeaders.length > (existingDbRecord.responseHeaders?.length ?? 0)) {
         existingDbRecord.responseHeaders = responseHeaders;
-        existingResource.response.headers = newResourceDetails.response.headers;
+        existingResponse.headers = newResponse.headers;
       }
     }
     if (resourceFailedEvent.responseOriginalHeaders) {
       const responseHeaders = JSON.stringify(resourceFailedEvent.responseOriginalHeaders);
-      if (responseHeaders.length > existingDbRecord.responseOriginalHeaders?.length) {
+      if (responseHeaders.length > (existingDbRecord.responseOriginalHeaders?.length ?? 0)) {
         existingDbRecord.responseOriginalHeaders = responseHeaders;
       }
     }
@@ -260,22 +263,23 @@ export default class ResourcesTable extends SqliteTable<IResourcesRecord> {
       existingDbRecord.httpError = ResourcesTable.getErrorString(error);
     }
 
-    existingResource.response.browserLoadFailure = newResourceDetails.response?.browserLoadFailure;
+    existingResponse.browserLoadFailure = newResponse?.browserLoadFailure;
 
     this.save(existingDbRecord);
   }
 
   public insert(
-    tabId: number,
-    meta: IResourceMeta,
-    postData: Buffer,
-    body: Buffer,
+    // null when the proxy sees the request before the browser reports it
+    tabId: number | null | undefined,
+    meta: IResourceMetaToInsert,
+    postData: Buffer | undefined,
+    body: Buffer | null | undefined,
     extras: IResourceProcessingDetails,
     error?: Error,
   ): void {
     const errorString = ResourcesTable.getErrorString(error);
 
-    let contentEncoding: string;
+    let contentEncoding: string | undefined;
     if (meta.response && meta.response.headers) {
       contentEncoding = <string>(
         (meta.response.headers['Content-Encoding'] ?? meta.response.headers['content-encoding'])
@@ -339,7 +343,7 @@ export default class ResourcesTable extends SqliteTable<IResourcesRecord> {
         )`,
       )
       .all(tabId, startTime, endTime, startTime, endTime)
-      .map(ResourcesTable.toResourceSummary);
+      .map(x => ResourcesTable.toResourceSummary(x as IResourceSummaryRecord));
   }
 
   public filter(filters: { hasResponse?: boolean; isGetOrDocument?: boolean }): IResourceSummary[] {
@@ -348,12 +352,12 @@ export default class ResourcesTable extends SqliteTable<IResourcesRecord> {
     const whereClause = hasResponse
       ? ' where (responseData is not null or redirectedToUrl is not null)'
       : '';
-    const records: Partial<IResourcesRecord>[] = this.db
+    const records = this.db
       .prepare(
         `select frameId, requestUrl, responseUrl, statusCode, requestMethod, id, tabId, type, redirectedToUrl, responseHeaders 
 from ${this.tableName}${whereClause}`,
       )
-      .all();
+      .all() as IResourceSummaryRecord[];
 
     return records
       .filter(resource => {
@@ -376,7 +380,7 @@ from ${this.tableName}${whereClause}`,
   ): Pick<
     IResourcesRecord,
     'responseEncoding' | 'responseHeaders' | 'statusCode' | 'responseData'
-  > {
+  > | null {
     const record = <
       Pick<IResourcesRecord, 'responseEncoding' | 'responseHeaders' | 'statusCode' | 'responseData'>
     >this.db
@@ -404,15 +408,22 @@ from ${this.tableName}${whereClause}`,
     return record?.requestPostData ? Buffer.from(record.requestPostData) : null;
   }
 
-  public async getResourceBodyById(resourceId: number, decompress = true): Promise<Buffer> {
+  public async getResourceBodyById(
+    resourceId: number,
+    decompress = true,
+  ): Promise<Buffer | null | undefined> {
     const pendingRecords = this.findPendingRecords(x => x[0] === resourceId);
 
     let record = pendingRecords.find(x => !!x.responseData);
 
     if (!record) {
-      record = <any>this.db
-        .prepare(`select responseData, responseEncoding from ${this.tableName} where id=? limit 1`)
-        .get(resourceId);
+      record = <IResourcesRecord | undefined>(
+        this.db
+          .prepare(
+            `select responseData, responseEncoding from ${this.tableName} where id=? limit 1`,
+          )
+          .get(resourceId)
+      );
     }
     if (!record) return null;
 
@@ -421,7 +432,7 @@ from ${this.tableName}${whereClause}`,
     return await decompressBuffer(responseData, responseEncoding);
   }
 
-  public static toResourceSummary(record: IResourcesRecord): IResourceSummary {
+  public static toResourceSummary(record: IResourceSummaryRecord): IResourceSummary {
     const headers =
       (typeof record.responseHeaders === 'string'
         ? JSON.parse(record.responseHeaders ?? '{}')
@@ -442,22 +453,22 @@ from ${this.tableName}${whereClause}`,
     };
   }
 
-  public static getErrorString(error: Error | string): string {
-    if (error) {
-      if (typeof error === 'string') return error;
-      return JSON.stringify({
-        name: error.name,
-        stack: error.stack,
-        message: error.message,
-        ...error,
-      });
-    }
+  public static getErrorString(error: Error | string | undefined): string | undefined {
+    if (!error) return undefined;
+    if (typeof error === 'string') return error;
+    // name, stack and message are read explicitly: they are usually not own enumerable properties
+    return JSON.stringify({
+      ...error,
+      name: error.name,
+      stack: error.stack,
+      message: error.message,
+    });
   }
 }
 
 export interface IResourcesRecord {
   id: number;
-  devtoolsRequestId: string;
+  devtoolsRequestId?: string;
   tabId: number;
   frameId: number;
   socketId: number;
@@ -472,13 +483,13 @@ export interface IResourcesRecord {
   requestTimestamp: number;
   requestPostData?: string;
   redirectedToUrl?: string;
-  statusCode: number;
-  statusMessage: string;
-  responseUrl: string;
-  responseHeaders: string;
+  statusCode?: number;
+  statusMessage?: string;
+  responseUrl?: string;
+  responseHeaders?: string;
   responseTrailers?: string;
-  responseTimestamp: number;
-  responseEncoding: string;
+  responseTimestamp?: number;
+  responseEncoding?: string;
   responseData?: Buffer;
   responseDataBytes?: number;
   dnsResolvedIp?: string;
@@ -487,7 +498,7 @@ export interface IResourcesRecord {
   isHttp2Push: boolean;
   requestOriginalHeaders: string;
   responseOriginalHeaders: string;
-  httpError: string;
+  httpError?: string;
 
   browserLoadedTimestamp?: number;
   browserServedFromCache?: 'service-worker' | 'disk' | 'prefetch' | 'memory';
@@ -497,3 +508,26 @@ export interface IResourcesRecord {
   documentUrl: string;
   blockedBy?: string;
 }
+
+/** The columns that the resource summary queries select. */
+export type IResourceSummaryRecord = Pick<
+  IResourcesRecord,
+  | 'id'
+  | 'frameId'
+  | 'tabId'
+  | 'requestUrl'
+  | 'requestMethod'
+  | 'type'
+  | 'statusCode'
+  | 'redirectedToUrl'
+  | 'responseHeaders'
+  | 'browserLoadedTimestamp'
+  | 'responseTimestamp'
+>;
+
+/** Resources Core requests itself (hero.request) have no tab, frame or document. */
+export type IResourceMetaToInsert = Omit<
+  IResourceMeta,
+  'tabId' | 'frameId' | 'documentUrl' | 'type'
+> &
+  Partial<Pick<IResourceMeta, 'tabId' | 'frameId' | 'documentUrl' | 'type'>>;

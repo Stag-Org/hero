@@ -68,12 +68,12 @@ export default class InjectedScripts {
     page: IPage,
     showInteractions = false,
     devtoolsSession?: IDevtoolsSession,
-  ): Promise<any> {
+  ): Promise<unknown> {
     if (devtoolsSession) {
-      if (devtoolsSession[installedSymbol]) return;
+      if (devtoolsSession[installedSymbol]) return Promise.resolve();
       devtoolsSession[installedSymbol] = true;
     } else if (page[installedSymbol]) {
-      return;
+      return Promise.resolve();
     }
     page[installedSymbol] = true;
 
@@ -85,7 +85,7 @@ export default class InjectedScripts {
         devtoolsSession,
       ),
       showInteractions
-        ? page.addNewDocumentScript(showInteractionScript, true, null, devtoolsSession)
+        ? page.addNewDocumentScript(showInteractionScript, true, undefined, devtoolsSession)
         : null,
     ]);
   }

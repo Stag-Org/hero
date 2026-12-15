@@ -34,7 +34,7 @@ export default class RemoteEventTarget {
     const result = await this.target.addRemoteEventListener(
       type,
       this.emitCoreEvent.bind(this, type),
-      jsPath,
+      jsPath ?? undefined,
       options,
     );
     this.listeners.add(result.listenerId);

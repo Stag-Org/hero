@@ -7,7 +7,8 @@ import BaseIpcHandler from './BaseIpcHandler';
 const { log } = Log(module);
 
 export interface ICertificateStore {
-  get(host: string): { key: Buffer; pem: Buffer };
+  // null when the store has no certificate for the host (or it expires soon)
+  get(host: string): { key: Buffer; pem: Buffer } | null;
   save(certificate: { key: Buffer; pem: Buffer; expireDate: number; host: string }): void;
 }
 

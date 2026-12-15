@@ -13,7 +13,7 @@ const { log } = Log(module);
 
 export default class UserProfile {
   public static async export(session: Session): Promise<IUserProfile> {
-    const cookies = await session.browserContext.getCookies();
+    const cookies = await session.requireBrowserContext().getCookies();
 
     const exportedStorage: IDomStorage = { ...(session.options.userProfile?.storage ?? {}) };
     for (const tab of session.tabsById.values()) {
@@ -25,7 +25,7 @@ export default class UserProfile {
         databaseNames,
         frame,
       } of await page.domStorageTracker.getStorageByOrigin()) {
-        const originStorage = {
+        const originStorage: IDomStorageForOrigin = {
           ...storageForOrigin,
           indexedDB: storageForOrigin.indexedDB.map(x => ({
             ...x,
@@ -63,7 +63,7 @@ export default class UserProfile {
       locale: session.emulationProfile.locale,
       timezoneId: session.emulationProfile.timezoneId,
       userAgent: session.emulationProfile.userAgentOption,
-      userAgentString: session.emulationProfile.userAgentOption.string,
+      userAgentString: session.emulationProfile.userAgentOption?.string,
       deviceProfile: session.emulationProfile.deviceProfile,
     };
   }
@@ -72,7 +72,8 @@ export default class UserProfile {
     const { userProfile } = session;
     assert(userProfile, 'UserProfile exists');
 
-    const { storage, cookies } = userProfile;
+    // checked by the assert above
+    const { storage, cookies } = userProfile!;
     const origins = Object.keys(storage ?? {});
 
     const hasStorage = storage && origins.length;
@@ -81,7 +82,7 @@ export default class UserProfile {
     }
 
     if (cookies && cookies.length) {
-      await session.browserContext.addCookies(cookies, origins);
+      await session.requireBrowserContext().addCookies(cookies, origins);
     }
     return this;
   }
@@ -90,7 +91,7 @@ export default class UserProfile {
     const { userProfile } = session;
     const domStorage: IDomStorage = {};
     const origins: string[] = [];
-    for (const [origin, storage] of Object.entries(userProfile.storage)) {
+    for (const [origin, storage] of Object.entries(userProfile?.storage ?? {})) {
       if (
         storage.indexedDB.length === 0 &&
         storage.sessionStorage.length === 0 &&
@@ -109,7 +110,7 @@ export default class UserProfile {
       sessionId,
       storageDomains: origins?.length,
     });
-    const browserContext = session.browserContext;
+    const browserContext = session.requireBrowserContext();
     try {
       browserContext.resources.isCollecting = false;
       page.storeEventsWithoutListeners = false;
@@ -179,7 +180,7 @@ ${script}
       page.mainFrame.navigations.reset();
 
       // clear out frame state
-      await page.networkManager.setNetworkInterceptor(null, false);
+      await page.networkManager.setNetworkInterceptor(undefined, false);
       await page.networkManager.initialize();
       await page.navigate('about:blank');
       await page.mainFrame.waitForLifecycleEvent('load');
@@ -195,10 +196,11 @@ ${script}
       log.stats('UserProfile.installedStorage', { sessionId, parentLogId });
     }
 
-    session.browserContext.domStorage = {};
+    const restoredStorage: IDomStorage = {};
+    browserContext.domStorage = restoredStorage;
 
     for (const [origin, originStorage] of Object.entries(domStorage)) {
-      session.browserContext.domStorage[origin] = {
+      restoredStorage[origin] = {
         indexedDB: originStorage.indexedDB.map(x => ({
           ...x,
           data: { ...x.data },

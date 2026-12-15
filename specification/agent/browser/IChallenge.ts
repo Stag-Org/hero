@@ -4,13 +4,14 @@ import IHttpHeaders from '../net/IHttpHeaders';
  * What a challenge detector sees: a tab's main document response and its frames.
  */
 export interface IChallengeDetectionInput {
+  /** null until the tab has loaded a main document */
   document: {
     url: string;
     statusCode: number;
     headers: IHttpHeaders;
     /** The start of the response body (at most 64 KB), decoded as text. Empty if unknown. */
     body: string;
-  };
+  } | null;
   frames: {
     frameId: number;
     parentFrameId?: number;

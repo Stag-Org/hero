@@ -11,7 +11,7 @@ export default class CommandsTable extends SqliteTable<ICommandMeta> {
     return this.history[this.history.length - 1];
   }
 
-  public get lastId(): number {
+  public get lastId(): number | undefined {
     return this.last?.id;
   }
 

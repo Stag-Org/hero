@@ -298,7 +298,7 @@ export default class ProxyPool extends EventEmitter implements IProxyProvider {
       );
     }
 
-    let lease: IProxyLease;
+    let lease: IProxyLease | null;
     try {
       lease = this.#tryAcquire(options);
     } catch (error) {
@@ -323,10 +323,10 @@ export default class ProxyPool extends EventEmitter implements IProxyProvider {
         );
         pending.timer.unref?.();
       }
-      if (options.signal) {
-        pending.onAbort = () =>
-          fail(options.signal.reason ?? new Error('The operation was aborted'));
-        options.signal.addEventListener('abort', pending.onAbort, { once: true });
+      const signal = options.signal;
+      if (signal) {
+        pending.onAbort = () => fail(signal.reason ?? new Error('The operation was aborted'));
+        signal.addEventListener('abort', pending.onAbort, { once: true });
       }
       this.#pending.push(pending);
     });
@@ -534,12 +534,12 @@ export default class ProxyPool extends EventEmitter implements IProxyProvider {
 
   #servePending(): void {
     for (const pending of [...this.#pending]) {
-      let lease: IProxyLease;
+      let lease: IProxyLease | null;
       try {
         lease = this.#tryAcquire(pending.options);
       } catch (error) {
         this.#removePending(pending);
-        pending.reject(error);
+        pending.reject(error as Error);
         continue;
       }
       if (!lease) continue;

@@ -92,7 +92,10 @@ import CallsiteLocator from './CallsiteLocator';
 
 const { version } = require('../package.json');
 
-export type ISessionOptions = ISessionCreateOptions & Pick<IHeroCreateOptions, 'connectionToCore'>;
+export type ISessionOptions = ISessionCreateOptions &
+  Pick<IHeroCreateOptions, 'connectionToCore'> &
+  // set by the Hero constructor
+  Required<Pick<ISessionCreateOptions, 'scriptInvocationMeta' | 'dependencyMap' | 'corePluginPaths'>>;
 
 interface ISharedInternalProperties {
   clientPlugins: IClientPlugin[];
@@ -116,16 +119,18 @@ export default class Hero extends AwaitedEventTarget<IHeroEvents> {
   readonly #connectionToCore: ConnectionToHeroCore;
   readonly #didAutoCreateConnection: boolean = false;
   #didInitializeClientPlugins = false;
-  #coreSessionPromise: Promise<CoreSession | Error>;
-  #tabs: Tab[];
-  #activeTab: Tab;
-  #isClosingPromise: Promise<void>;
+  // created on the first command; null when core disconnected while creating it
+  #coreSessionPromise?: Promise<CoreSession | Error | null>;
+  // both set together with #coreSessionPromise, in #getCoreSessionOrReject
+  #tabs!: Tab[];
+  #activeTab!: Tab;
+  #isClosingPromise?: Promise<void>;
 
-  #upstreamProxyRequest: IHeroProxyPoolOptions;
-  #upstreamProxyLease: HeroProxyLease;
+  #upstreamProxyRequest?: IHeroProxyPoolOptions;
+  #upstreamProxyLease?: HeroProxyLease;
 
-  #detachedElements: DetachedElements;
-  #detachedResources: DetachedResources;
+  #detachedElements?: DetachedElements;
+  #detachedResources?: DetachedResources;
   #directEventEmitter = new EventEmitter();
   #callsiteLocator: CallsiteLocator;
 
@@ -238,7 +243,7 @@ export default class Hero extends AwaitedEventTarget<IHeroEvents> {
     return coreSession.then(x => x.sessionToken);
   }
 
-  public get sessionName(): Promise<string> {
+  public get sessionName(): Promise<string | undefined> {
     return Promise.resolve(this.#options.sessionName);
   }
 
@@ -251,7 +256,7 @@ export default class Hero extends AwaitedEventTarget<IHeroEvents> {
     const coreTab = getCoreTab(this.activeTab);
     return coreTab.then(async tab => {
       const profile = await tab.exportUserProfile();
-      return profile.storage;
+      return profile.storage ?? {};
     });
   }
 
@@ -271,7 +276,7 @@ export default class Hero extends AwaitedEventTarget<IHeroEvents> {
     return this.#getCoreSessionOrReject().then(() => this.#upstreamProxyLease ?? null);
   }
 
-  public get coreHost(): Promise<string> {
+  public get coreHost(): Promise<string | undefined> {
     return Promise.resolve(this.#connectionToCore?.transport.host);
   }
 
@@ -378,7 +383,7 @@ export default class Hero extends AwaitedEventTarget<IHeroEvents> {
   public async findResource(
     filter: IResourceFilterProperties,
     options?: { sinceCommandId: number },
-  ): Promise<Resource> {
+  ): Promise<Resource | null> {
     return await this.activeTab.findResource(filter, options);
   }
 
@@ -389,7 +394,7 @@ export default class Hero extends AwaitedEventTarget<IHeroEvents> {
     return await this.activeTab.findResources(filter, options);
   }
 
-  public async getSnippet<T = any>(key: string): Promise<T> {
+  public async getSnippet<T = any>(key: string): Promise<T | null> {
     const coreSession = await this.#getCoreSessionOrReject();
     const sessionId = this.#options.replaySessionId ?? (await this.sessionId);
     const snippets = await coreSession.getSnippets(sessionId, key);
@@ -607,7 +612,7 @@ export default class Hero extends AwaitedEventTarget<IHeroEvents> {
   public waitForResource(
     filter: IWaitForResourceFilter,
     options?: IWaitForResourceOptions,
-  ): Promise<Resource | WebsocketResource> {
+  ): Promise<Resource | WebsocketResource | null> {
     return this.activeTab.waitForResource(filter, options);
   }
 
@@ -702,7 +707,7 @@ export default class Hero extends AwaitedEventTarget<IHeroEvents> {
   ): Promise<void> {
     if (eventType === 'connected') {
       this.#directEventEmitter.on(eventType, listenerFn);
-      return;
+      return Promise.resolve();
     }
     return super.on(eventType, listenerFn, options);
   }
@@ -714,7 +719,7 @@ export default class Hero extends AwaitedEventTarget<IHeroEvents> {
   ): Promise<void> {
     if (eventType === 'connected') {
       this.#directEventEmitter.once(eventType, listenerFn);
-      return;
+      return Promise.resolve();
     }
     return super.once(eventType, listenerFn, options);
   }
@@ -725,7 +730,7 @@ export default class Hero extends AwaitedEventTarget<IHeroEvents> {
   ): Promise<void> {
     if (eventType === 'connected') {
       this.#directEventEmitter.off(eventType, listenerFn);
-      return;
+      return Promise.resolve();
     }
     return super.off(eventType, listenerFn);
   }
@@ -776,7 +781,10 @@ export default class Hero extends AwaitedEventTarget<IHeroEvents> {
 
     return this.#coreSessionPromise.then(coreSession => {
       if (coreSession instanceof CoreSession) return coreSession;
-      if (coreSession === null) return null;
+      // core disconnected before the session was created
+      if (coreSession === null) {
+        throw new CanceledPromiseError('No connection to Hero Core established.');
+      }
       throw coreSession;
     });
   }
@@ -798,8 +806,10 @@ export default class Hero extends AwaitedEventTarget<IHeroEvents> {
   }
 
   async #sendToActiveTab(toPluginId: string, ...args: any[]): Promise<any> {
-    const coreSession = (await this.#coreSessionPromise) as CoreSession;
-    const coreTab = coreSession.tabsById.get(await this.#activeTab.tabId);
+    const coreSession = await this.#getCoreSessionOrReject();
+    const tabId = await this.#activeTab.tabId;
+    const coreTab = coreSession.tabsById.get(tabId);
+    if (!coreTab) throw new Error(`Tab ${tabId} is not open in this session`);
     return coreTab.commandQueue.run('Tab.runPluginCommand', toPluginId, args);
   }
 
@@ -822,7 +832,7 @@ addGlobalInstance(Hero);
 
 async function getCoreFrameForInteractions(
   interactions: IInteractions,
-): Promise<CoreFrameEnvironment> {
+): Promise<CoreFrameEnvironment | undefined> {
   for (const interaction of interactions) {
     if (typeof interaction !== 'object') continue;
     for (const element of Object.values(interaction)) {

@@ -23,7 +23,8 @@ export interface INodeData {
   namespaceUri?: string;
   previousSiblingId?: number;
   parentNodeId?: number;
-  attributes?: { [key: string]: string };
+  /** null: the attribute was removed */
+  attributes?: { [key: string]: string | null };
   attributeNamespaces?: { [key: string]: string };
   properties?: { [key: string]: string | boolean | number | string[] };
 }
@@ -33,10 +34,12 @@ export interface IFrontendDomChangeEvent extends Omit<INodeData, 'id'> {
   eventIndex: number;
   action: DomActionType;
   previousLocation?: string;
-  previousPreviousSiblingId?: number;
-  previousParentNodeId?: number;
+  // null: the node had no previous sibling (or parent) before the change
+  previousPreviousSiblingId?: number | null;
+  previousParentNodeId?: number | null;
   previousTextContent?: string;
-  previousAttributes?: { [key: string]: string };
+  // null: the attribute wasn't set before the change
+  previousAttributes?: { [key: string]: string | null };
   previousProperties?: { [key: string]: string | boolean | number | string[] };
   frameIdPath?: string;
   frameId?: number;

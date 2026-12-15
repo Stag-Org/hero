@@ -4,7 +4,7 @@ import addGlobalInstance from '@stag-org/commons/lib/addGlobalInstance';
 
 export default class DisconnectedFromCoreError extends DisconnectedError {
   public override code = 'DisconnectedFromCore';
-  constructor(readonly coreHost: string) {
+  constructor(readonly coreHost: string | undefined) {
     super(`This Hero has been disconnected from Core (coreHost: ${coreHost})`);
     this.name = 'DisconnectedFromCore';
   }

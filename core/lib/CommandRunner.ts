@@ -4,7 +4,11 @@ export default class CommandRunner {
   public runFn: () => Promise<any>;
   public shouldRecord = true;
 
-  constructor(command: string, args: any[], targets: { [targetName: string]: ICommandableTarget }) {
+  constructor(
+    command: string,
+    args: any[],
+    targets: { [targetName: string]: ICommandableTarget | null | undefined },
+  ) {
     const [targetName, method] = command.split('.');
 
     if (!targets[targetName]) {
@@ -16,10 +20,6 @@ export default class CommandRunner {
       throw new Error(`Target for command not available (${targetName}:${method})`);
     }
 
-    if (!targets[targetName].isAllowedCommand(method)) {
-      throw new Error(`Command not allowed (${command}) on ${targetName}`);
-    }
-
     const target = targets[targetName];
     if (!target) {
       throw new SessionClosedOrMissingError(
@@ -27,6 +27,10 @@ export default class CommandRunner {
           targetName[0].toLowerCase() + targetName.slice(1)
         } that is closed or invalid.`,
       );
+    }
+
+    if (!target.isAllowedCommand(method)) {
+      throw new Error(`Command not allowed (${command}) on ${targetName}`);
     }
 
     this.runFn = async () => {

@@ -4,7 +4,7 @@ import { promisify } from 'util';
 import { getPublicSuffix } from 'tough-cookie';
 import TimeoutError from '@stag-org/commons/interfaces/TimeoutError';
 import IHttpHeaders from '@stag-org/unblocked-specification/agent/net/IHttpHeaders';
-import IResourceMeta from '@stag-org/unblocked-specification/agent/net/IResourceMeta';
+import { IResourceMetaToInsert } from '../models/ResourcesTable';
 import OriginType from '@stag-org/unblocked-specification/agent/net/OriginType';
 import DirectHttpRequest, {
   IDirectHttpResponse,
@@ -30,7 +30,7 @@ const redirectStatuses = new Set([301, 302, 303, 307, 308]);
  * decoding the body. Each request is recorded as a session resource.
  */
 export default class DirectRequests {
-  private cookieStore: IDirectRequestCookieStore;
+  private cookieStore?: IDirectRequestCookieStore;
 
   constructor(private readonly session: Session) {}
 
@@ -110,21 +110,26 @@ export default class DirectRequests {
       try {
         response = await direct.send();
       } catch (error) {
-        this.record(direct.context, undefined, error, startTime);
+        this.record(direct.context, undefined, error as Error, startTime);
         throw error;
       }
       const { context } = response;
+      const { status } = context;
+      const responseHeaders = context.responseHeaders ?? {};
+      if (status === undefined) {
+        throw new Error(`No response status for ${method} ${currentUrl.href}`);
+      }
 
-      const setCookies = getHeaderValues(context.responseHeaders, 'set-cookie');
+      const setCookies = getHeaderValues(responseHeaders, 'set-cookie');
       if (setCookies.length) {
         await this.cookies.storeSetCookies(currentUrl, setCookies, sameSiteContext);
       }
-      const resourceId = this.record(context, response.body, undefined, startTime);
+      this.record(context, response.body, undefined, startTime);
 
       const location = context.redirectedToUrl;
       if (
         init.redirect !== 'manual' &&
-        redirectStatuses.has(context.status) &&
+        redirectStatuses.has(status) &&
         location &&
         hop < maxRedirects
       ) {
@@ -132,8 +137,8 @@ export default class DirectRequests {
         const nextUrl = new URL(location);
         // like fetch: 303, and 301/302 for a POST, continue as a GET without a body
         if (
-          (context.status === 303 && method !== 'HEAD') ||
-          ((context.status === 301 || context.status === 302) && method === 'POST')
+          (status === 303 && method !== 'HEAD') ||
+          ((status === 301 || status === 302) && method === 'POST')
         ) {
           method = 'GET';
           body = undefined;
@@ -149,7 +154,7 @@ export default class DirectRequests {
         continue;
       }
       if (
-        redirectStatuses.has(context.status) &&
+        redirectStatuses.has(status) &&
         location &&
         hop >= maxRedirects &&
         init.redirect !== 'manual'
@@ -160,14 +165,14 @@ export default class DirectRequests {
       }
 
       return {
-        id: resourceId,
+        id: context.id,
         requestedUrl: requestedUrl.href,
         url: currentUrl.href,
         redirectChain,
-        status: context.status,
+        status,
         statusText: context.statusMessage ?? '',
-        headers: context.responseHeaders,
-        body: await decodeBody(response.body, context.responseHeaders),
+        headers: responseHeaders,
+        body: await decodeBody(response.body, responseHeaders),
         protocol: context.isServerHttp2 ? 'h2' : 'http/1.1',
         remoteAddress: context.remoteAddress,
       };
@@ -183,11 +188,11 @@ export default class DirectRequests {
     mode: 'navigate' | 'fetch';
     method: string;
     url: URL;
-    referrer: URL;
-    initiatorOrigin: string;
+    referrer: URL | null;
+    initiatorOrigin: string | null;
     fetchSite: string;
     cookie: string;
-    body: Buffer;
+    body: Buffer | undefined;
     userHeaders: Record<string, string>;
   }): IHttpHeaders {
     const { mode, method, url, referrer, initiatorOrigin, fetchSite, cookie, body } = options;
@@ -201,7 +206,9 @@ export default class DirectRequests {
     };
     if (hasBody) headers['Content-Length'] = String(body?.length ?? 0);
     if (mode === 'navigate') headers['Upgrade-Insecure-Requests'] = '1';
-    headers['User-Agent'] = profile.userAgentOption.string;
+    const userAgent = profile.userAgentOption?.string;
+    if (!userAgent) throw new Error('The session has no user agent to send.');
+    headers['User-Agent'] = userAgent;
     if (hasBody) {
       headers['Content-Type'] =
         userHeaders['content-type'] ?? (body?.length ? 'text/plain;charset=UTF-8' : undefined);
@@ -251,15 +258,15 @@ export default class DirectRequests {
   }
 
   private record(
-    context: IDirectHttpResponse['context'],
-    body: Buffer,
-    error: Error,
+    context: IDirectHttpResponse['context'] | undefined,
+    body: Buffer | undefined,
+    error: Error | undefined,
     startTime: number,
-  ): number {
+  ): void {
     const session = this.session;
-    if (!session.db || !context) return context?.id;
+    if (!session.db || !context) return;
     const event = MitmRequestContext.toEmittedResource(context);
-    const meta: IResourceMeta = {
+    const meta: IResourceMetaToInsert = {
       id: context.id,
       tabId: undefined,
       frameId: undefined,
@@ -289,12 +296,11 @@ export default class DirectRequests {
       event as any,
       error,
     );
-    return context.id;
   }
 }
 
 /** Accept-Language as Chrome writes it for a language list: "de-DE,fr" -> "de-DE,fr;q=0.9". */
-export function getAcceptLanguage(locale: string): string {
+export function getAcceptLanguage(locale: string | undefined): string {
   const languages = (locale || 'en-US')
     .split(',')
     .map(x => x.split(';')[0].trim())
@@ -315,8 +321,8 @@ export function getFetchSite(
   initiatorOrigin: string | null,
   urlChain: URL[],
 ): 'none' | 'same-origin' | 'same-site' | 'cross-site' {
-  // a navigation the user started (typed url) stays "none" through redirects
-  if (!initiatorOrigin && mode === 'navigate') return 'none';
+  // a navigation the user started (typed url) stays "none" through redirects. A fetch always has an initiator.
+  if (!initiatorOrigin) return 'none';
   const initiator = new URL(initiatorOrigin);
   let value: 'same-origin' | 'same-site' | 'cross-site' = 'same-origin';
   for (const url of urlChain) {

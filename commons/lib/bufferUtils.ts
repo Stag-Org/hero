@@ -59,7 +59,18 @@ export function decodeBuffer(encoded: string, expectedPrefix: string): Buffer {
   return Buffer.from(bech32m.fromWords(words));
 }
 
-export function decompressBuffer(buffer: Buffer, encoding: string): Promise<Buffer> {
+export function decompressBuffer(
+  buffer: Buffer,
+  encoding: string | null | undefined,
+): Promise<Buffer>;
+export function decompressBuffer(
+  buffer: Buffer | null | undefined,
+  encoding: string | null | undefined,
+): Promise<Buffer | null | undefined>;
+export function decompressBuffer(
+  buffer: Buffer | null | undefined,
+  encoding: string | null | undefined,
+): Promise<Buffer | null | undefined> {
   if (!buffer || !encoding) return Promise.resolve(buffer);
 
   if (encoding === 'gzip' || encoding === 'x-gzip') {

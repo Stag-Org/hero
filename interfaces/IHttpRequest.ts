@@ -43,5 +43,6 @@ export interface IHttpResponse {
   body: Buffer;
   /** http/1.1 or h2 */
   protocol: string;
-  remoteAddress: string;
+  /** The server's address, when the connection reported one. */
+  remoteAddress?: string;
 }

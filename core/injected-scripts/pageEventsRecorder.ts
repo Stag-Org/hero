@@ -65,7 +65,7 @@ let lastUploadDate: number;
 
 function upload(records: PageRecorderResultSet) {
   try {
-    if (!records.some(x => x.length)) {
+    if (!records.some(x => x?.length)) {
       return;
     }
 
@@ -95,9 +95,9 @@ class PageEventsRecorder {
   private readonly loadEvents: ILoadEvent[] = [];
   private readonly doNotTrackElementsById = new Map<number, Element>();
 
-  private nodeIdToParentNodeId: { [nodeId: number]: number } = {};
+  private nodeIdToParentNodeId: { [nodeId: number]: number | undefined } = {};
   private location = window.self.location.href;
-  private uploadOnDelay: number;
+  private uploadOnDelay?: number;
 
   private isListeningForInteractionEvents = false;
 
@@ -119,7 +119,8 @@ class PageEventsRecorder {
       };
       const stamp = Date.now();
       this.pushChange(DomActionType.newDocument, newDocument, stamp);
-      this.pushChange(DomActionType.added, this.serializeNode(document), stamp);
+      const documentSerial = this.serializeNode(document);
+      if (documentSerial) this.pushChange(DomActionType.added, documentSerial, stamp);
       this.serializeDocument(stamp);
       this.uploadChanges();
     }
@@ -158,7 +159,7 @@ class PageEventsRecorder {
 
   public doNotTrackElement(element: Element): void {
     const nodeId = NodeTracker.track(element);
-    this.doNotTrackElementsById.set(nodeId, element);
+    if (nodeId !== undefined) this.doNotTrackElementsById.set(nodeId, element);
   }
 
   public extractChanges(): PageRecorderResultSet {
@@ -346,15 +347,16 @@ class PageEventsRecorder {
           propertyMap.set(propertyName, newPropValue);
         }
       }
-      if (properties) {
-        const nodeId = NodeTracker.getNodeId(input);
+      const nodeId = NodeTracker.getNodeId(input);
+      if (properties && nodeId !== undefined) {
         this.pushChange(DomActionType.property, { id: nodeId, properties }, changeUnixTime);
       }
     }
   }
 
-  private stylesheetRules(element: HTMLStyleElement): string[] {
-    const result = [];
+  /** null when the rules can't be read (a cross-origin stylesheet) */
+  private stylesheetRules(element: HTMLStyleElement): string[] | null {
+    const result: string[] = [];
     // don't record the text content of scripts
     if (!element || !element.sheet) return result;
     if (!(element.sheet instanceof CSSStyleSheet)) return [];
@@ -370,12 +372,12 @@ class PageEventsRecorder {
     }
   }
 
-  private trackStylesheet(element: HTMLStyleElement): string[] | undefined {
+  private trackStylesheet(element: HTMLStyleElement): string[] | null | undefined {
     if (!element || this.stylesheets.has(element)) return;
     if (!element.sheet || !(element.sheet instanceof CSSStyleSheet)) return;
 
     const storeStartingStyle = !!(element.textContent ?? '').trim();
-    let startingStyle = [];
+    let startingStyle: string[] | null = [];
     if (storeStartingStyle) {
       startingStyle = this.stylesheetRules(element);
     }
@@ -389,6 +391,8 @@ class PageEventsRecorder {
       const nodeId = NodeTracker.getNodeId(style);
       if (!style.sheet || !style.isConnected) continue;
       const newPropValue = this.stylesheetRules(style);
+      // rules that can no longer be read, or a stylesheet no longer tracked, have nothing to record
+      if (newPropValue === null || nodeId === undefined) continue;
       if (newPropValue.toString() !== current.toString()) {
         this.pushChange(
           DomActionType.property,
@@ -454,8 +458,8 @@ class PageEventsRecorder {
           );
           isFirstAdded = false;
           // if we get a re-order of nodes, sometimes we'll remove nodes, and add them again
-          if (addedNodeMap.has(node) && !removedNodes.has(node)) {
-            const existing = addedNodeMap.get(node);
+          const existing = addedNodeMap.get(node);
+          if (existing && !removedNodes.has(node)) {
             if (
               existing.previousSiblingId === serial.previousSiblingId &&
               existing.parentNodeId === serial.parentNodeId
@@ -473,8 +477,9 @@ class PageEventsRecorder {
         if (!NodeTracker.has(target)) {
           this.serializeNodeToRoot(target, stamp, addedNodeMap);
         }
+        const attributeName = mutation.attributeName;
         let serial = addedNodeMap.get(target) || this.serializeNode(target);
-        if (!serial) continue;
+        if (!serial || !attributeName) continue;
 
         let shouldPushChange = !addedNodeMap.has(target);
 
@@ -486,13 +491,13 @@ class PageEventsRecorder {
         }
 
         serial.attributes ??= {};
-        serial.attributes[mutation.attributeName] = (target as Element).getAttributeNS(
+        serial.attributes[attributeName] = (target as Element).getAttributeNS(
           mutation.attributeNamespace,
-          mutation.attributeName,
+          attributeName,
         );
         if (mutation.attributeNamespace && mutation.attributeNamespace !== '') {
           serial.attributeNamespaces ??= {};
-          serial.attributeNamespaces[mutation.attributeName] = mutation.attributeNamespace;
+          serial.attributeNamespaces[attributeName] = mutation.attributeNamespace;
         }
 
         if (shouldPushChange) {
@@ -503,7 +508,7 @@ class PageEventsRecorder {
       if (type === MutationRecordType.characterData) {
         const serial = this.serializeNode(target);
         if (!serial) continue;
-        serial.textContent = target.textContent;
+        serial.textContent = target.textContent ?? undefined;
         this.pushChange(DomActionType.text, serial, stamp);
       }
     }
@@ -548,7 +553,8 @@ class PageEventsRecorder {
     const parentId = NodeTracker.getNodeId(node);
     for (const child of node.childNodes) {
       const nodeId = NodeTracker.getNodeId(child);
-      const hasChangedParent = parentId !== this.nodeIdToParentNodeId[nodeId];
+      const knownParentId = nodeId !== undefined ? this.nodeIdToParentNodeId[nodeId] : undefined;
+      const hasChangedParent = parentId !== knownParentId;
 
       if (!NodeTracker.has(child) || hasChangedParent) {
         const serial = this.serializeNode(child);
@@ -592,7 +598,7 @@ class PageEventsRecorder {
     });
   }
 
-  private serializeNode(node: Node): INodeData {
+  private serializeNode(node: Node | null): INodeData | undefined {
     if (node === null) {
       return undefined;
     }
@@ -604,7 +610,8 @@ class PageEventsRecorder {
 
     const data: INodeData = {
       nodeType: node.nodeType,
-      id: NodeTracker.track(node),
+      // track always gives a (non-null) node an id
+      id: NodeTracker.track(node)!,
     };
 
     if (node instanceof ShadowRoot) {
@@ -615,7 +622,7 @@ class PageEventsRecorder {
     switch (data.nodeType) {
       case Node.COMMENT_NODE:
       case Node.TEXT_NODE:
-        data.textContent = node.textContent;
+        data.textContent = node.textContent ?? undefined;
         break;
 
       case Node.DOCUMENT_TYPE_NODE:
@@ -641,24 +648,26 @@ class PageEventsRecorder {
           }
         }
 
-        let propertyChecks: Map<string, string | boolean>;
+        let propertyChecks: Map<string, string | boolean> | undefined;
+        let properties: NonNullable<INodeData['properties']> | undefined;
         for (const prop of propertiesToCheck) {
           if (prop in element) {
             // don't store LI value as a property
             if (prop === 'value' && data.tagName === 'LI') continue;
-            if (!propertyChecks) {
+            if (!propertyChecks || !properties) {
               propertyChecks = new Map();
-              data.properties = {};
+              properties = {};
+              data.properties = properties;
               this.propertyTrackingElements.set(node, propertyChecks);
             }
             propertyChecks.set(prop, element[prop]);
-            data.properties[prop] = element[prop];
+            properties[prop] = element[prop];
           }
         }
 
         if (data.tagName === 'STYLE') {
           this.trackStylesheet(element as HTMLStyleElement);
-          data.textContent = element.textContent;
+          data.textContent = element.textContent ?? undefined;
         }
 
         if (!this.isListeningForInteractionEvents && !hiddenTags.has(data.tagName)) {
@@ -675,14 +684,16 @@ class PageEventsRecorder {
     if (action === DomActionType.added) {
       this.nodeIdToParentNodeId[serial.id] = serial.parentNodeId;
 
-      if (this.doNotTrackElementsById.has(serial.previousSiblingId)) {
+      const previousSiblingId = serial.previousSiblingId;
+      if (previousSiblingId !== undefined && this.doNotTrackElementsById.has(previousSiblingId)) {
         // get previous node that's tracked
-        let previousNode: ChildNode = this.doNotTrackElementsById.get(serial.previousSiblingId);
-        let nodeId = serial.previousSiblingId;
+        let previousNode: ChildNode | null | undefined =
+          this.doNotTrackElementsById.get(previousSiblingId);
+        let nodeId: number | undefined;
         do {
-          previousNode = previousNode.previousSibling;
+          previousNode = previousNode?.previousSibling;
           nodeId = NodeTracker.getNodeId(previousNode);
-        } while (previousNode && this.doNotTrackElementsById.has(nodeId));
+        } while (previousNode && nodeId !== undefined && this.doNotTrackElementsById.has(nodeId));
         serial.previousSiblingId = nodeId;
       }
     }

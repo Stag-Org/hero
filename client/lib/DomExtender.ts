@@ -1,5 +1,11 @@
 import StateMachine from '@stag-org/awaited-dom/base/StateMachine';
-import { ISuperElement, ISuperNode, ISuperHTMLElement, ISuperNodeList, ISuperHTMLCollection } from '@stag-org/awaited-dom/base/interfaces/super';
+import {
+  ISuperElement,
+  ISuperNode,
+  ISuperHTMLElement,
+  ISuperNodeList,
+  ISuperHTMLCollection,
+} from '@stag-org/awaited-dom/base/interfaces/super';
 import SuperElement from '@stag-org/awaited-dom/impl/super-klasses/SuperElement';
 import SuperNode from '@stag-org/awaited-dom/impl/super-klasses/SuperNode';
 import SuperHTMLElement from '@stag-org/awaited-dom/impl/super-klasses/SuperHTMLElement';
@@ -18,7 +24,13 @@ import XPathResult from '@stag-org/awaited-dom/impl/official-klasses/XPathResult
 import { createSuperDocument, createSuperNode } from '@stag-org/awaited-dom/impl/create';
 import { KeyboardShortcuts } from '@stag-org/unblocked-specification/agent/interact/IKeyboardShortcuts';
 import SuperDocument from '@stag-org/awaited-dom/impl/super-klasses/SuperDocument';
-import { IElement, IHTMLCollection, IHTMLElement, INode, INodeList } from '@stag-org/awaited-dom/base/interfaces/official';
+import {
+  IElement,
+  IHTMLCollection,
+  IHTMLElement,
+  INode,
+  INodeList,
+} from '@stag-org/awaited-dom/base/interfaces/official';
 import { ITypeInteraction } from '../interfaces/IInteractions';
 import CoreFrameEnvironment from './CoreFrameEnvironment';
 import IAwaitedOptions from '../interfaces/IAwaitedOptions';
@@ -40,10 +52,11 @@ interface IBaseExtendNode {
   $clearInputText(): Promise<void>;
   $click(verification?: IElementInteractVerification): Promise<void>;
   $type(...typeInteractions: ITypeInteraction[]): Promise<void>;
-  $waitForExists(options?: { timeoutMs?: number }): Promise<ISuperElement>;
-  $waitForClickable(options?: { timeoutMs?: number }): Promise<ISuperElement>;
-  $waitForHidden(options?: { timeoutMs?: number }): Promise<ISuperElement>;
-  $waitForVisible(options?: { timeoutMs?: number }): Promise<ISuperElement>;
+  // null when the element is gone once the wait ends
+  $waitForExists(options?: { timeoutMs?: number }): Promise<ISuperElement | null>;
+  $waitForClickable(options?: { timeoutMs?: number }): Promise<ISuperElement | null>;
+  $waitForHidden(options?: { timeoutMs?: number }): Promise<ISuperElement | null>;
+  $waitForVisible(options?: { timeoutMs?: number }): Promise<ISuperElement | null>;
   $xpathSelector(selector: string): ISuperNode;
   $detach(): Promise<globalThis.Element>;
   $addToDetachedElements(name: string): Promise<void>;
@@ -80,11 +93,14 @@ type INodeExtensionFns = Omit<
   '$isClickable' | '$isVisible' | '$exists' | '$hasFocus' | '$contentDocument'
 >;
 const NodeExtensionFns: INodeExtensionFns = {
-  async $click(verification: IElementInteractVerification = 'elementAtPath'): Promise<void> {
+  async $click(
+    this: ISuperElement,
+    verification: IElementInteractVerification = 'elementAtPath',
+  ): Promise<void> {
     const coreFrame = await getCoreFrame(this);
     await Interactor.run(coreFrame, [{ click: { element: this, verification } }]);
   },
-  async $type(...typeInteractions: ITypeInteraction[]): Promise<void> {
+  async $type(this: ISuperElement, ...typeInteractions: ITypeInteraction[]): Promise<void> {
     const coreFrame = await getCoreFrame(this);
     await this.focus();
     await Interactor.run(
@@ -92,7 +108,10 @@ const NodeExtensionFns: INodeExtensionFns = {
       typeInteractions.map(t => ({ type: t })),
     );
   },
-  async $waitForVisible(options?: { timeoutMs?: number }): Promise<ISuperElement> {
+  async $waitForVisible(
+    this: ISuperElement,
+    options?: { timeoutMs?: number },
+  ): Promise<ISuperElement | null> {
     const { awaitedOptions } = awaitedPathState.getState(this);
     const coreFrame = await awaitedOptions.coreFrame;
 
@@ -101,7 +120,10 @@ const NodeExtensionFns: INodeExtensionFns = {
       ...options,
     });
   },
-  async $waitForClickable(options?: { timeoutMs?: number }): Promise<ISuperElement> {
+  async $waitForClickable(
+    this: ISuperElement,
+    options?: { timeoutMs?: number },
+  ): Promise<ISuperElement | null> {
     const { awaitedOptions } = awaitedPathState.getState(this);
     const coreFrame = await awaitedOptions.coreFrame;
 
@@ -110,13 +132,19 @@ const NodeExtensionFns: INodeExtensionFns = {
       ...options,
     });
   },
-  async $waitForExists(options?: { timeoutMs?: number }): Promise<ISuperElement> {
+  async $waitForExists(
+    this: ISuperElement,
+    options?: { timeoutMs?: number },
+  ): Promise<ISuperElement | null> {
     const { awaitedOptions } = awaitedPathState.getState(this);
     const coreFrame = await awaitedOptions.coreFrame;
 
     return await coreFrame.waitForElement(this, options);
   },
-  async $waitForHidden(options?: { timeoutMs?: number }): Promise<ISuperElement> {
+  async $waitForHidden(
+    this: ISuperElement,
+    options?: { timeoutMs?: number },
+  ): Promise<ISuperElement | null> {
     const { awaitedOptions } = awaitedPathState.getState(this);
     const coreFrame = await awaitedOptions.coreFrame;
     return await coreFrame.waitForElement(this, {
@@ -124,7 +152,7 @@ const NodeExtensionFns: INodeExtensionFns = {
       ...options,
     });
   },
-  async $clearInputText(): Promise<void> {
+  async $clearInputText(this: ISuperElement): Promise<void> {
     const { awaitedOptions } = awaitedPathState.getState(this);
     const coreFrame = await awaitedOptions.coreFrame;
     const callsitePath = coreFrame.coreTab.coreSession.callsiteLocator.getCurrent();
@@ -142,7 +170,7 @@ const NodeExtensionFns: INodeExtensionFns = {
       callsitePath,
     );
   },
-  $xpathSelector(selector: string, orderedNodeResults = false): ISuperNode {
+  $xpathSelector(this: ISuperElement, selector: string, orderedNodeResults = false): ISuperNode {
     const { awaitedOptions, awaitedPath } = awaitedPathState.getState(this);
     const newPath = new AwaitedPath(
       null,
@@ -160,13 +188,18 @@ const NodeExtensionFns: INodeExtensionFns = {
     );
     return createSuperNode(newPath, awaitedOptions);
   },
-  async $detach(): Promise<globalThis.Element> {
+  async $detach(this: ISuperElement): Promise<globalThis.Element> {
     const { awaitedPath, awaitedOptions } = awaitedPathState.getState(this);
     const coreFrame = await awaitedOptions.coreFrame;
-    const detachedElementsRaw = await coreFrame.detachElement(undefined, awaitedPath.toJSON(), true, false);
+    const detachedElementsRaw = await coreFrame.detachElement(
+      undefined,
+      awaitedPath.toJSON(),
+      true,
+      false,
+    );
     return DetachedElement.load(detachedElementsRaw[0].outerHTML);
   },
-  async $addToDetachedElements(name: string): Promise<void> {
+  async $addToDetachedElements(this: ISuperElement, name: string): Promise<void> {
     const { awaitedPath, awaitedOptions } = awaitedPathState.getState(this);
     const coreFrame = await awaitedOptions.coreFrame;
     await coreFrame.detachElement(name, awaitedPath.toJSON(), false, true);
@@ -175,26 +208,26 @@ const NodeExtensionFns: INodeExtensionFns = {
 
 type INodeExtensionGetters = { [name: string]: () => any };
 const NodeExtensionGetters: INodeExtensionGetters = {
-  async $isClickable(): Promise<boolean> {
+  async $isClickable(this: ISuperElement): Promise<boolean> {
     const coreFrame = await getCoreFrame(this);
     const visibility = await coreFrame.getComputedVisibility(this);
     return visibility.isClickable;
   },
-  async $exists(): Promise<boolean> {
+  async $exists(this: ISuperElement): Promise<boolean> {
     const coreFrame = await getCoreFrame(this);
     const visibility = await coreFrame.getComputedVisibility(this);
-    return visibility.nodeExists;
+    return !!visibility.nodeExists;
   },
-  async $isVisible(): Promise<boolean> {
+  async $isVisible(this: ISuperElement): Promise<boolean> {
     const coreFrame = await getCoreFrame(this);
     const visibility = await coreFrame.getComputedVisibility(this);
     return visibility.isVisible;
   },
-  async $hasFocus(): Promise<boolean> {
+  async $hasFocus(this: ISuperElement): Promise<boolean> {
     const coreFrame = await getCoreFrame(this);
     return coreFrame.isFocused(this);
   },
-  $contentDocument(): SuperDocument {
+  $contentDocument(this: ISuperElement): SuperDocument {
     const { awaitedPath, awaitedOptions } = awaitedPathState.getState(this);
     const frameJsPath = awaitedPath.toJSON();
     const frameAwaitedPath = new AwaitedPath(null, 'document');
@@ -203,13 +236,19 @@ const NodeExtensionGetters: INodeExtensionGetters = {
         .then(x => {
           return Promise.all([x.coreTab, x.getChildFrameEnvironment(frameJsPath)]);
         })
-        .then(([coreTab, frameMeta]) => coreTab.getCoreFrameForMeta(frameMeta)),
+        .then(([coreTab, frameMeta]) => {
+          if (!frameMeta) throw new Error('This element has no frame document.');
+          return coreTab.getCoreFrameForMeta(frameMeta);
+        }),
     }) as SuperDocument;
   },
 };
 
 const NodeListExtensionFns: IBaseExtendNodeList = {
-  async $map<T = any>(iteratorFn: (node: ISuperNode, index: number) => Promise<T>): Promise<T[]> {
+  async $map<T = any>(
+    this: ISuperNodeList,
+    iteratorFn: (node: ISuperNode, index: number) => Promise<T>,
+  ): Promise<T[]> {
     let i = 0;
     const newArray: T[] = [];
     const nodes = await this;
@@ -220,6 +259,7 @@ const NodeListExtensionFns: IBaseExtendNodeList = {
     return newArray;
   },
   async $reduce<T = any>(
+    this: ISuperNodeList,
     iteratorFn: (initial: T, node: ISuperNode) => Promise<T>,
     initial: T,
   ): Promise<T> {
@@ -229,20 +269,28 @@ const NodeListExtensionFns: IBaseExtendNodeList = {
     }
     return initial;
   },
-  async $detach(): Promise<globalThis.Element[]> {
+  async $detach(this: ISuperNodeList): Promise<globalThis.Element[]> {
     const { awaitedPath, awaitedOptions } = awaitedPathState.getState(this);
     const coreFrame = await awaitedOptions.coreFrame;
-    const detachedElementsRaw = await coreFrame.detachElement(undefined, awaitedPath.toJSON(), true, false);
+    const detachedElementsRaw = await coreFrame.detachElement(
+      undefined,
+      awaitedPath.toJSON(),
+      true,
+      false,
+    );
     return detachedElementsRaw.map(x => DetachedElement.load(x.outerHTML));
   },
-  async $addToDetachedElements(name: string): Promise<void> {
+  async $addToDetachedElements(this: ISuperNodeList, name?: string): Promise<void> {
     const { awaitedPath, awaitedOptions } = awaitedPathState.getState(this);
     const coreFrame = await awaitedOptions.coreFrame;
     await coreFrame.detachElement(name, awaitedPath.toJSON(), false, true);
   },
 };
 
-export function extendNodes<IFunctions, IGetters>(functions: IFunctions, getters?: IGetters): void {
+export function extendNodes<IFunctions extends object, IGetters extends INodeExtensionGetters>(
+  functions: IFunctions,
+  getters?: IGetters,
+): void {
   for (const Item of [SuperElement, SuperNode, SuperHTMLElement, Element, Node, HTMLElement]) {
     for (const [key, value] of Object.entries(functions)) {
       void Object.defineProperty(Item.prototype, key, {
@@ -252,7 +300,7 @@ export function extendNodes<IFunctions, IGetters>(functions: IFunctions, getters
         value,
       });
     }
-    for (const [key, get] of Object.entries(getters)) {
+    for (const [key, get] of Object.entries(getters ?? {})) {
       void Object.defineProperty(Item.prototype, key, {
         enumerable: false,
         configurable: false,
@@ -289,7 +337,17 @@ export function isDomExtensionClass(instance: any): boolean {
   return false;
 }
 
-export type IDomExtensionClass = ISuperElement | ISuperNode | ISuperHTMLElement | IElement | INode | IHTMLElement | ISuperNodeList | ISuperHTMLCollection | INodeList | IHTMLCollection;
+export type IDomExtensionClass =
+  | ISuperElement
+  | ISuperNode
+  | ISuperHTMLElement
+  | IElement
+  | INode
+  | IHTMLElement
+  | ISuperNodeList
+  | ISuperHTMLCollection
+  | INodeList
+  | IHTMLCollection;
 
 async function getCoreFrame(element: ISuperElement): Promise<CoreFrameEnvironment> {
   const { awaitedOptions } = awaitedPathState.getState(element);

@@ -1,7 +1,7 @@
 import IGotoOptions from '@stag-org/hero-interfaces/IGotoOptions';
 import { IChallengeResult } from '@stag-org/unblocked-specification/agent/browser/IChallenge';
 import IDetachedResource from '@stag-org/hero-interfaces/IDetachedResource';
-import ISessionMeta from '@stag-org/hero-interfaces/ISessionMeta';
+import ISessionMeta, { ITabSessionMeta } from '@stag-org/hero-interfaces/ISessionMeta';
 import { IJsPath } from '@stag-org/js-path';
 import IWaitForResourceOptions from '@stag-org/hero-interfaces/IWaitForResourceOptions';
 import IResourceMeta from '@stag-org/unblocked-specification/agent/net/IResourceMeta';
@@ -42,18 +42,19 @@ export default class CoreTab implements IJsPathEventTarget {
   public eventHeap: CoreEventHeap;
   public readonly coreSession: CoreSession;
   public get mainFrameEnvironment(): CoreFrameEnvironment {
-    return this.frameEnvironmentsById.get(this.mainFrameId);
+    // created in the constructor and never removed
+    return this.frameEnvironmentsById.get(this.mainFrameId)!;
   }
 
   public frameEnvironmentsById = new Map<number, CoreFrameEnvironment>();
-  protected readonly meta: ISessionMeta & { sessionName: string };
+  protected readonly meta: ISessionMeta & { sessionName?: string; tabId: number };
   private readonly flowCommands = new FlowCommands(this);
   private readonly flowHandlers: IFlowHandler[] = [];
   private readonly connection: ConnectionToHeroCore;
   private readonly mainFrameId: number;
 
   constructor(
-    meta: ISessionMeta & { sessionName: string },
+    meta: ITabSessionMeta & { sessionName?: string },
     connection: ConnectionToHeroCore,
     coreSession: CoreSession,
   ) {
@@ -81,7 +82,7 @@ export default class CoreTab implements IJsPathEventTarget {
       coreSession as ICommandCounter,
       coreSession.callsiteLocator,
     );
-    this.frameEnvironmentsById.set(frameId, new CoreFrameEnvironment(this, meta, null));
+    this.frameEnvironmentsById.set(frameId, new CoreFrameEnvironment(this, meta));
 
     const resolvedThis = Promise.resolve(this);
     this.eventHeap.registerEventInterceptors({
@@ -95,18 +96,19 @@ export default class CoreTab implements IJsPathEventTarget {
     options: Pick<IWaitForOptions, 'timeoutMs'> = { timeoutMs: 30e3 },
     sourceCode?: { callstack: string; callsitePath: ISourceCodeLocation[] },
   ): Promise<void> {
-    const callstack = sourceCode?.callstack ?? new Error().stack.slice(8);
+    const callstack = sourceCode?.callstack ?? new Error().stack!.slice(8);
     const callsitePath = sourceCode?.callsitePath ?? this.coreSession.callsiteLocator.getCurrent();
     if (typeof state === 'function') {
       state = { all: state };
     }
-    const handler = new DomStateHandler(state, null, this, callsitePath, {
+    const handler = new DomStateHandler(state, undefined, this, callsitePath, {
       flowCommand: this.flowCommands.runningFlowCommand,
     });
     try {
       await handler.waitFor(options.timeoutMs);
-    } catch (error) {
-      if (!error.stack.includes(callstack)) error.stack += `\n${callstack}`;
+    } catch (thrown) {
+      const error = thrown as Error;
+      if (!error.stack?.includes(callstack)) error.stack += `\n${callstack}`;
       this.commandQueue.decorateErrorStack(error, callsitePath);
       if (!(error instanceof TimeoutError)) throw error;
 
@@ -137,7 +139,7 @@ export default class CoreTab implements IJsPathEventTarget {
     if (typeof state === 'function') {
       state = { all: state };
     }
-    const handler = new DomStateHandler(state, null, this, callsitePath);
+    const handler = new DomStateHandler(state, undefined, this, callsitePath);
     return await handler.check();
   }
 
@@ -157,21 +159,22 @@ export default class CoreTab implements IJsPathEventTarget {
 
   public async runFlowCommand<T>(
     commandFn: () => Promise<T>,
-    exitState: IDomState | DomState | IDomStateAllFn,
+    exitState: IDomState | DomState | IDomStateAllFn | undefined,
     callsitePath: ISourceCodeLocation[],
     options?: IFlowCommandOptions,
   ): Promise<T> {
     if (typeof exitState === 'function') {
       exitState = { all: exitState };
     }
-    const startStack = new Error('').stack.slice(8);
+    const startStack = new Error('').stack!.slice(8);
     const flowCommand = await this.flowCommands.create(commandFn, exitState, callsitePath, options);
 
     try {
       return await flowCommand.run();
-    } catch (error) {
+    } catch (thrown) {
+      const error = thrown as Error;
       const startingTrace = `${'------FLOW COMMAND'.padEnd(50, '-')}\n${startStack}`;
-      if (!error.stack.includes(startStack.split(/\r?\n/g).pop())) {
+      if (!error.stack?.includes(startStack.split(/\r?\n/g).pop() ?? '')) {
         this.commandQueue.appendTrace(error, startingTrace);
       }
       throw error;
@@ -201,7 +204,7 @@ export default class CoreTab implements IJsPathEventTarget {
       this.flowHandlers.map(async flowHandler => {
         const handler = new DomStateHandler(
           flowHandler.state,
-          null,
+          undefined,
           this,
           flowHandler.callsitePath,
           { flowHandlerId: flowHandler.id },
@@ -211,7 +214,7 @@ export default class CoreTab implements IJsPathEventTarget {
             matchingStates.push(flowHandler);
           }
         } catch (err) {
-          await flowHandler.handlerFn(err);
+          await flowHandler.handlerFn(err as Error);
         }
       }),
     );
@@ -237,15 +240,13 @@ export default class CoreTab implements IJsPathEventTarget {
   }
 
   public getCoreFrameForMeta(frameMeta: IFrameMeta): CoreFrameEnvironment {
-    if (!this.frameEnvironmentsById.has(frameMeta.id)) {
-      const meta = { ...this.meta };
-      meta.frameId = frameMeta.id;
-      this.frameEnvironmentsById.set(
-        frameMeta.id,
-        new CoreFrameEnvironment(this, meta, frameMeta.parentFrameId),
-      );
+    let frameEnvironment = this.frameEnvironmentsById.get(frameMeta.id);
+    if (!frameEnvironment) {
+      const meta = { ...this.meta, frameId: frameMeta.id };
+      frameEnvironment = new CoreFrameEnvironment(this, meta, frameMeta.parentFrameId);
+      this.frameEnvironmentsById.set(frameMeta.id, frameEnvironment);
     }
-    return this.frameEnvironmentsById.get(frameMeta.id);
+    return frameEnvironment;
   }
 
   public async getResourceProperty<T = any>(id: number, propertyPath: string): Promise<T> {
@@ -256,11 +257,11 @@ export default class CoreTab implements IJsPathEventTarget {
     await this.commandQueue.run('Tab.configure', options);
   }
 
-  public async detachResource(name: string, resourceId: number): Promise<IDetachedResource> {
+  public async detachResource(name: string | undefined, resourceId: number): Promise<IDetachedResource> {
     return await this.commandQueue.run('Tab.detachResource', name, resourceId, Date.now());
   }
 
-  public async goto(href: string, options: IGotoOptions): Promise<IResourceMeta> {
+  public async goto(href: string, options?: IGotoOptions): Promise<IResourceMeta> {
     return await this.commandQueue.run('Tab.goto', href, options);
   }
 
@@ -272,11 +273,11 @@ export default class CoreTab implements IJsPathEventTarget {
     return await this.commandQueue.run('Tab.getChallenges');
   }
 
-  public async goBack(options: { timeoutMs?: number }): Promise<string> {
+  public async goBack(options?: { timeoutMs?: number }): Promise<string> {
     return await this.commandQueue.run('Tab.goBack', options);
   }
 
-  public async goForward(options: { timeoutMs?: number }): Promise<string> {
+  public async goForward(options?: { timeoutMs?: number }): Promise<string> {
     return await this.commandQueue.run('Tab.goForward', options);
   }
 
@@ -294,7 +295,7 @@ export default class CoreTab implements IJsPathEventTarget {
     return await this.commandQueue.run('Tab.findResources', filter, options);
   }
 
-  public async reload(options: { timeoutMs?: number }): Promise<IResourceMeta> {
+  public async reload(options?: { timeoutMs?: number }): Promise<IResourceMeta> {
     return await this.commandQueue.run('Tab.reload', options);
   }
 
@@ -302,11 +303,11 @@ export default class CoreTab implements IJsPathEventTarget {
     return await this.commandQueue.run('Session.exportUserProfile');
   }
 
-  public async takeScreenshot(options: IScreenshotOptions): Promise<Buffer> {
+  public async takeScreenshot(options?: IScreenshotOptions): Promise<Buffer> {
     return await this.commandQueue.run('Tab.takeScreenshot', options);
   }
 
-  public async waitForFileChooser(options: IWaitForOptions): Promise<IFileChooserPrompt> {
+  public async waitForFileChooser(options?: IWaitForOptions): Promise<IFileChooserPrompt> {
     return await this.commandQueue.run('Tab.waitForFileChooser', options);
   }
 
@@ -321,10 +322,9 @@ export default class CoreTab implements IJsPathEventTarget {
     await this.commandQueue.run('Tab.waitForMillis', millis);
   }
 
-  public async waitForNewTab(opts: IWaitForOptions): Promise<CoreTab> {
-    const sessionMeta = await this.commandQueue.run<ISessionMeta>('Tab.waitForNewTab', opts);
-    const session = this.connection.getSession(sessionMeta.sessionId);
-    return session.addTab(sessionMeta);
+  public async waitForNewTab(opts?: IWaitForOptions): Promise<CoreTab> {
+    const sessionMeta = await this.commandQueue.run<ITabSessionMeta>('Tab.waitForNewTab', opts);
+    return this.coreSession.addTab(sessionMeta);
   }
 
   public async focusTab(): Promise<void> {
@@ -336,7 +336,7 @@ export default class CoreTab implements IJsPathEventTarget {
   }
 
   public async addEventListener(
-    jsPath: IJsPath | null,
+    jsPath: IJsPath | null | undefined,
     eventType: string,
     listenerFn: (...args: any[]) => void,
     options?: any,
@@ -350,7 +350,7 @@ export default class CoreTab implements IJsPathEventTarget {
   }
 
   public async removeEventListener(
-    jsPath: IJsPath | null,
+    jsPath: IJsPath | null | undefined,
     eventType: string,
     listenerFn: (...args: any[]) => void,
     options?: any,

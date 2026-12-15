@@ -36,9 +36,9 @@ export default class CorePlugins implements ICorePlugins {
   private instanceById: { [id: string]: ICorePlugin } = {};
   private readonly logger: IBoundLog;
   private agent: Agent;
-  private getSessionSummary: IOptionsCreate['getSessionSummary'];
+  private getSessionSummary: () => ISessionSummary;
   private pluginConfigs: PluginConfigs;
-  private readonly dataDir: string;
+  private readonly dataDir: string | undefined;
 
   constructor(
     agent: Agent,
@@ -50,12 +50,7 @@ export default class CorePlugins implements ICorePlugins {
     this.dataDir = options.dataDir;
     this.agent = agent;
 
-    if (getSessionSummary) this.getSessionSummary = getSessionSummary;
-    else
-      this.getSessionSummary = () => ({
-        id: null,
-        options: {},
-      });
+    this.getSessionSummary = getSessionSummary ?? emptySessionSummary;
 
     this.logger = agent.logger.createChild(module);
 
@@ -63,7 +58,7 @@ export default class CorePlugins implements ICorePlugins {
       const config = this.pluginConfigs[plugin.id];
       // true shortcircuits and skips shouldActivate check, we also skip running the shouldActivate function.
       const shouldActivate = (): boolean | undefined =>
-        plugin.shouldActivate?.(agent.emulationProfile, getSessionSummary(), config);
+        plugin.shouldActivate?.(agent.emulationProfile, this.getSessionSummary(), config);
       if (config !== true && (config === false || shouldActivate() === false)) {
         continue;
       }
@@ -84,9 +79,10 @@ export default class CorePlugins implements ICorePlugins {
   }
 
   public cleanup(): void {
-    this.getSessionSummary = () => null;
+    this.getSessionSummary = emptySessionSummary;
     this.instanceById = {};
-    this.agent = null;
+    // release the agent; nothing reads it after cleanup
+    this.agent = null as unknown as Agent;
   }
 
   public configure(options: IEmulationProfile): void {
@@ -116,7 +112,7 @@ export default class CorePlugins implements ICorePlugins {
   public use(CorePlugin: ICorePluginClass): void {
     if (this.instanceById[CorePlugin.id]) return;
 
-    const config = this.pluginConfigs[CorePlugin.id];;
+    const config = this.pluginConfigs[CorePlugin.id];
     const corePlugin = new CorePlugin({
       emulationProfile: this.agent.emulationProfile,
       logger: this.logger,
@@ -184,4 +180,8 @@ export default class CorePlugins implements ICorePlugins {
       Plugins.forEach(Plugin => this.use(Plugin));
     }
   }
+}
+
+function emptySessionSummary(): ISessionSummary {
+  return { id: null, options: {} };
 }

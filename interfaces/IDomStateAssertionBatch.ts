@@ -15,7 +15,8 @@ export interface IAssertionAndResult {
   type: 'resource' | 'xpath' | 'jspath' | 'url' | 'storage';
   args: any[];
   comparison: '===' | '!==' | '>=' | '>' | '<' | '<=' | '!!';
-  result: number | string | boolean;
+  // null for a '!!' (exists) comparison
+  result: number | string | boolean | null;
 }
 
 export interface IAssertionCounts {

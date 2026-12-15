@@ -65,20 +65,21 @@ export default class SocketsTable extends SqliteTable<ISocketRecord> {
   }
 }
 
+// most fields are set only once that step of the connection happens
 export interface ISocketRecord {
   id: number;
-  localAddress: string;
-  remoteAddress: string;
-  dnsResolvedIp: string;
-  alpn: string;
-  serverName: string;
+  localAddress?: string;
+  remoteAddress?: string;
+  dnsResolvedIp?: string;
+  alpn?: string;
+  serverName?: string;
   createTime: Date;
-  dnsLookupTime: Date;
-  ipcConnectionTime: Date;
-  connectTime: Date;
-  bytesRead: number;
-  bytesWritten: number;
-  errorTime: Date;
-  closeTime: Date;
+  dnsLookupTime?: Date;
+  ipcConnectionTime?: Date;
+  connectTime?: Date;
+  bytesRead?: number;
+  bytesWritten?: number;
+  errorTime?: Date;
+  closeTime?: Date;
   connectError?: string;
 }

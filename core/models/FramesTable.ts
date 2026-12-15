@@ -3,7 +3,9 @@ import SqliteTable from '@stag-org/commons/lib/SqliteTable';
 
 export default class FramesTable extends SqliteTable<IFrameRecord> {
   public frameDomNodePathsById: { [frameId: number]: string } = {};
-  public framesById: { [frameId: number]: { parentId: number; domNodeId: number } } = {};
+  public framesById: {
+    [frameId: number]: { parentId: number | undefined; domNodeId: number | undefined };
+  } = {};
 
   #mainFrameIds = new Set<number>();
   #tabIdByFrameId = new Map<number, number>();
@@ -49,7 +51,8 @@ export default class FramesTable extends SqliteTable<IFrameRecord> {
       this.all();
     }
     if (tabId) {
-      return this.#mainFrameIdByTabId.get(tabId);
+      // a tab with no recorded frames has no main frames
+      return this.#mainFrameIdByTabId.get(tabId) ?? new Set();
     }
     return this.#mainFrameIds;
   }
@@ -66,14 +69,16 @@ export default class FramesTable extends SqliteTable<IFrameRecord> {
     if (!frame.parentId) {
       this.frameDomNodePathsById[frame.id] = 'main';
       this.#mainFrameIds.add(frame.id);
-      if (!this.#mainFrameIdByTabId.has(frame.tabId)) {
-        this.#mainFrameIdByTabId.set(frame.tabId, new Set());
+      let tabMainFrameIds = this.#mainFrameIdByTabId.get(frame.tabId);
+      if (!tabMainFrameIds) {
+        tabMainFrameIds = new Set();
+        this.#mainFrameIdByTabId.set(frame.tabId, tabMainFrameIds);
       }
-      this.#mainFrameIdByTabId.get(frame.tabId).add(frame.id);
+      tabMainFrameIds.add(frame.id);
     }
     this.#tabIdByFrameId.set(frame.id, frame.tabId);
     if (frame.domNodeId) {
-      const parentPath = this.frameDomNodePathsById[frame.parentId];
+      const parentPath = frame.parentId ? this.frameDomNodePathsById[frame.parentId] : undefined;
       this.frameDomNodePathsById[frame.id] = `${parentPath ?? ''}_${frame.domNodeId}`;
     }
     this.framesById[frame.id] = { parentId: frame.parentId, domNodeId: frame.domNodeId };
@@ -85,7 +90,7 @@ export interface IFrameRecord {
   tabId: number;
   parentId?: number; // if null, top level frame
   domNodeId?: number;
-  startCommandId: number;
+  startCommandId: number | undefined; // undefined if created before the first command
   name?: string;
   securityOrigin?: string;
   devtoolsFrameId: string;

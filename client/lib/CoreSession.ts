@@ -1,5 +1,5 @@
 import { EventEmitter } from 'events';
-import ISessionMeta from '@stag-org/hero-interfaces/ISessionMeta';
+import ISessionMeta, { ITabSessionMeta } from '@stag-org/hero-interfaces/ISessionMeta';
 import { IJsPath } from '@stag-org/js-path';
 import { loggerSessionIdNames } from '@stag-org/commons/lib/Logger';
 import IHeroMeta from '@stag-org/hero-interfaces/IHeroMeta';
@@ -17,7 +17,6 @@ import IJsPathEventTarget from '../interfaces/IJsPathEventTarget';
 import ConnectionToHeroCore from '../connections/ConnectionToHeroCore';
 import ICommandCounter from '../interfaces/ICommandCounter';
 import ICoreSession, { IOutputChangeToRecord } from '../interfaces/ICoreSession';
-import Hero from './Hero';
 import CallsiteLocator from './CallsiteLocator';
 import CoreKeepAlivePrompt from './CoreKeepAlivePrompt';
 
@@ -29,12 +28,11 @@ export default class CoreSession
   public sessionId: string;
   // needed by another connection to resume this session or read its data
   public sessionToken: string;
-  public sessionName: string;
+  public sessionName?: string;
   public commandQueue: CoreCommandQueue;
   public eventHeap: CoreEventHeap;
   public emitter = new EventEmitter();
   public readonly mode: ISessionCreateOptions['mode'];
-  public readonly hero: Hero;
   public callsiteLocator: CallsiteLocator;
 
   public get lastCommandId(): number {
@@ -54,12 +52,12 @@ export default class CoreSession
 
   private readonly connectionToCore: ConnectionToHeroCore;
   private commandId = 0;
-  private keepAlivePrompt: CoreKeepAlivePrompt;
+  private keepAlivePrompt: CoreKeepAlivePrompt | null = null;
   private isClosing = false;
-  private closingPromise: Promise<{ didKeepAlive: boolean; message?: string }>;
+  private closingPromise: Promise<{ didKeepAlive: boolean; message?: string }> | null = null;
 
   constructor(
-    sessionMeta: ISessionMeta & { sessionToken?: string },
+    sessionMeta: ITabSessionMeta & { sessionToken: string },
     connectionToCore: ConnectionToHeroCore,
     options: ISessionCreateOptions,
     callsiteLocator: CallsiteLocator,
@@ -76,7 +74,7 @@ export default class CoreSession
       sessionId,
     };
     this.connectionToCore = connectionToCore;
-    loggerSessionIdNames.set(sessionId, sessionName);
+    if (sessionName) loggerSessionIdNames.set(sessionId, sessionName);
     this.commandQueue = new CoreCommandQueue(
       { sessionId, sessionName },
       connectionToCore,
@@ -95,7 +93,7 @@ export default class CoreSession
 
   public onEvent(
     meta: ISessionMeta,
-    listenerId: string,
+    listenerId: string | undefined,
     eventData: any,
     lastCommandId?: number,
   ): void {
@@ -124,26 +122,29 @@ export default class CoreSession
   }
 
   public async newTab(): Promise<CoreTab> {
-    const meta = await this.commandQueue.run<ISessionMeta>('Session.newTab');
+    const meta = await this.commandQueue.run<ITabSessionMeta>('Session.newTab');
     return this.addTab(meta);
   }
 
   public async getTabs(): Promise<CoreTab[]> {
-    const tabSessionMetas = await this.commandQueue.run<ISessionMeta[]>('Session.getTabs');
+    const tabSessionMetas = await this.commandQueue.run<ITabSessionMeta[]>('Session.getTabs');
     for (const tabMeta of tabSessionMetas) {
       this.addTab(tabMeta);
     }
     return [...this.tabsById.values()];
   }
 
-  public addTab(tabMeta: ISessionMeta): CoreTab {
-    if (!this.tabsById.has(tabMeta.tabId)) {
-      this.tabsById.set(
-        tabMeta.tabId,
-        new CoreTab({ ...tabMeta, sessionName: this.sessionName }, this.connectionToCore, this),
+  public addTab(tabMeta: ITabSessionMeta): CoreTab {
+    let coreTab = this.tabsById.get(tabMeta.tabId);
+    if (!coreTab) {
+      coreTab = new CoreTab(
+        { ...tabMeta, sessionName: this.sessionName },
+        this.connectionToCore,
+        this,
       );
+      this.tabsById.set(tabMeta.tabId, coreTab);
     }
-    return this.tabsById.get(tabMeta.tabId);
+    return coreTab;
   }
 
   public removeTab(tab: CoreTab): void {
@@ -197,7 +198,10 @@ export default class CoreSession
         this.isClosing = false;
         const didClose = new Promise(resolve => this.addEventListener(null, 'close', resolve));
         await this.watchRelaunchLogs();
-        this.keepAlivePrompt = new CoreKeepAlivePrompt(result.message, this.close.bind(this, true));
+        this.keepAlivePrompt = new CoreKeepAlivePrompt(
+          result.message ?? '',
+          this.close.bind(this, true),
+        );
         await didClose;
       }
     } finally {
@@ -207,7 +211,7 @@ export default class CoreSession
   }
 
   public async addEventListener(
-    jsPath: IJsPath | null,
+    jsPath: IJsPath | null | undefined,
     eventType: string,
     listenerFn: (...args: any[]) => void,
     options?,
@@ -220,7 +224,7 @@ export default class CoreSession
   }
 
   public async removeEventListener(
-    jsPath: IJsPath | null,
+    jsPath: IJsPath | null | undefined,
     eventType: string,
     listenerFn: (...args: any[]) => void,
   ): Promise<void> {

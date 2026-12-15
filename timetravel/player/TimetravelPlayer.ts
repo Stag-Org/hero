@@ -9,36 +9,39 @@ import { ITabDetails } from './TimetravelTicks';
 export default class TimetravelPlayer extends TypedEventEmitter<{
   'new-tick-command': {
     commandId: number;
-    paintIndex: number;
+    paintIndex: number | undefined;
   };
   'new-paint-index': {
     tabId: number;
-    paintIndexRange: [start: number, end: number];
+    paintIndexRange: [start: number | undefined, end: number | undefined];
     documentLoadPaintIndex: number;
   };
   'new-offset': {
     tabId: number;
-    url: string;
+    url: string | undefined;
     playback: 'automatic' | 'manual';
     percentOffset: number;
-    focusedRange: [start: number, end: number];
+    focusedRange: [start: number, end: number] | null;
   };
 }> {
   public shouldReloadTicks = false;
-  public activeTabId: number;
+  public activeTabId?: number;
   private tabsById = new Map<number, TimetravelTab>();
-  private loadedPromise: Resolvable<void>;
+  private loadedPromise: Resolvable<void> | null = null;
   private events = new EventSubscriber();
 
-  constructor(readonly sessionDb: SessionDb, readonly context: IMirrorPageContext) {
+  constructor(
+    readonly sessionDb: SessionDb,
+    readonly context: IMirrorPageContext,
+  ) {
     super();
   }
 
-  public async loadTab(tabId?: number): Promise<TimetravelTab> {
+  public async loadTab(tabId?: number): Promise<TimetravelTab | undefined> {
     await this.load();
     tabId ??= this.activeTabId ?? [...this.tabsById.keys()][0];
     if (tabId) this.activeTabId = tabId;
-    return this.tabsById.get(tabId);
+    return tabId === undefined ? undefined : this.tabsById.get(tabId);
   }
 
   public async close(): Promise<void> {
@@ -47,7 +50,7 @@ export default class TimetravelPlayer extends TypedEventEmitter<{
     for (const tab of this.tabsById.values()) {
       await tab.close();
     }
-    this.activeTabId = null;
+    this.activeTabId = undefined;
     this.tabsById.clear();
   }
 

@@ -22,10 +22,8 @@ export default class DomStateAssertions {
     sessionId: string,
     frameId: number,
     query: string,
-  ): IAssertionAndResult {
-    if (!this.assertsBySessionId[sessionId]) return;
-    const frameAssertions = this.assertsBySessionId[sessionId][frameId];
-    if (frameAssertions) return frameAssertions[query];
+  ): IAssertionAndResult | undefined {
+    return this.assertsBySessionId[sessionId]?.[frameId]?.[query];
   }
 
   public clearSessionAssertions(sessionId: string): void {
@@ -46,7 +44,7 @@ export default class DomStateAssertions {
 
   public getCommonSessionAssertions(
     sessionIds: string[],
-    startingAssertions: IFrameAssertions,
+    startingAssertions: IFrameAssertions | undefined,
   ): IFrameAssertions {
     // clone starting point
     let state = clone(startingAssertions);
@@ -98,7 +96,7 @@ export default class DomStateAssertions {
   }
 
   public static countAssertions(asserts: IFrameAssertions): IAssertionCounts {
-    const result: IAssertionCounts = { total: 0, dom: 0, resources: 0, urls: 0, storage: 0 };
+    const result = { total: 0, dom: 0, resources: 0, urls: 0, storage: 0 };
     if (!asserts) return result;
 
     for (const assertionsWithResults of Object.values(asserts)) {

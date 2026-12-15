@@ -103,7 +103,7 @@ export default class DomRebuilder {
         nodeCounts.byClass[className]?.delete(node);
       }
     }
-    nodeCounts.byId[node.id]?.delete(node);
+    if (node.id) nodeCounts.byId[node.id]?.delete(node);
     for (const child of node.children) {
       this.clearHierarchyStats(frameId, child);
     }

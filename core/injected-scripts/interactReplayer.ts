@@ -17,7 +17,7 @@ declare global {
       scrollEvent?: IFrontendScrollEvent,
     );
     setInteractionDisplay(trackMouse: boolean, hideMouse: boolean, hideOverlays: boolean);
-    getNodeById(id: number): Node;
+    getNodeById(id: number): Node | null | undefined;
   }
 }
 
@@ -115,7 +115,8 @@ function delegateInteractToSubframe(event: { frameIdPath: string }, action: stri
 
   const childId = childPath.shift();
 
-  const frame = window.getNodeById(childId) as HTMLIFrameElement;
+  const frame =
+    childId !== undefined ? (window.getNodeById(childId) as HTMLIFrameElement) : undefined;
 
   const allFrames = document.querySelectorAll('iframe,frame');
   for (const other of allFrames) {
@@ -181,6 +182,10 @@ function highlightNodes(nodes: IHighlightedNodes) {
         continue;
       }
       const element = node.nodeType === node.TEXT_NODE ? node.parentElement : (node as Element);
+      if (!element) {
+        hoverNode.remove();
+        continue;
+      }
       const bounds = element.getBoundingClientRect();
       bounds.x += window.scrollX;
       bounds.y += window.scrollY;
@@ -206,7 +211,7 @@ function highlightNodes(nodes: IHighlightedNodes) {
 
 /////// MOUSE EVENTS ///////////////////////////////////////////////////////////////////////////////////////////////////
 
-let lastMouseEvent: IFrontendMouseEvent;
+let lastMouseEvent: IFrontendMouseEvent | null = null;
 let mouse: HTMLElement;
 
 const elementAbsolutes = new Map<HTMLElement, { top: number; left: number }>();
@@ -231,7 +236,9 @@ function updateMouse(mouseEvent: IFrontendMouseEvent) {
 
   lastMouseEvent = mouseEvent;
   if (mouseEvent.pageX !== undefined) {
-    const targetNode = window.getNodeById(mouseEvent.targetNodeId) as HTMLElement;
+    const targetNode = mouseEvent.targetNodeId
+      ? (window.getNodeById(mouseEvent.targetNodeId) as HTMLElement)
+      : null;
 
     let pageY = mouseEvent.pageY;
 
@@ -272,16 +279,19 @@ function updateMouse(mouseEvent: IFrontendMouseEvent) {
   }
 }
 
-function getElementAbsolutePosition(element: HTMLElement) {
+function getElementAbsolutePosition(element: HTMLElement): { top: number; left: number } {
   if (!(element instanceof Element)) return { top: 0, left: 0 };
   const offsetElement = getOffsetElement(element);
-  if (!elementAbsolutes.has(offsetElement)) {
+  let position = elementAbsolutes.get(offsetElement);
+  if (!position) {
     const rect = offsetElement.getBoundingClientRect();
-    const absoluteX = Math.round(rect.left + window.scrollX);
-    const absoluteY = Math.round(rect.top + window.scrollY);
-    elementAbsolutes.set(offsetElement, { top: absoluteY, left: absoluteX });
+    position = {
+      top: Math.round(rect.top + window.scrollY),
+      left: Math.round(rect.left + window.scrollX),
+    };
+    elementAbsolutes.set(offsetElement, position);
   }
-  return elementAbsolutes.get(offsetElement);
+  return position;
 }
 
 function getOffsetElement(element: HTMLElement) {

@@ -131,7 +131,7 @@ export default class FrameEnvironment {
   }
 
   public get parentFrameId(): Promise<number | null> {
-    return this.#coreFramePromise.then(x => x.parentFrameId);
+    return this.#coreFramePromise.then(x => x.parentFrameId ?? null);
   }
 
   public get cookieStorage(): CookieStorage {
@@ -284,7 +284,7 @@ export default class FrameEnvironment {
 
 export function getCoreFrameEnvironmentForPosition(
   mousePosition: IMousePositionXY | ISuperElement,
-): Promise<CoreFrameEnvironment> {
+): Promise<CoreFrameEnvironment> | undefined {
   const state = awaitedPathState.getState(mousePosition);
   if (!state) return;
   return state?.awaitedOptions?.coreFrame;

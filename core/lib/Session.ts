@@ -77,14 +77,14 @@ export default class Session
   private static readonly byId: { [id: string]: Session } = {};
 
   public readonly id: string;
-  public readonly baseDir: string;
-  public plugins: CorePlugins;
+  // set by activateAgent, which the constructor calls
+  public plugins!: CorePlugins;
 
-  public get browserEngine(): IBrowserEngine {
+  public get browserEngine(): IBrowserEngine | undefined {
     return this.emulationProfile.browserEngine;
   }
 
-  public get userProfile(): IUserProfile {
+  public get userProfile(): IUserProfile | undefined {
     return this.options.userProfile;
   }
 
@@ -92,13 +92,13 @@ export default class Session
     return this.options.mode;
   }
 
-  public get viewport(): IViewport {
+  public get viewport(): IViewport | undefined {
     return this.emulationProfile.viewport;
   }
 
   public readonly createdTime: number;
 
-  public bypassResourceRegistrationForHost: URL;
+  public bypassResourceRegistrationForHost?: URL;
 
   public get mitmRequestSession(): RequestSession {
     return this.agent.mitmRequestSession;
@@ -108,11 +108,11 @@ export default class Session
   public commands: Commands;
   public db: SessionDb;
   public get resources(): Resources {
-    return this.browserContext.resources;
+    return this.requireBrowserContext().resources;
   }
 
   public get websocketMessages(): WebsocketMessages {
-    return this.browserContext.websocketMessages;
+    return this.requireBrowserContext().websocketMessages;
   }
 
   public tabsById = new Map<number, Tab>();
@@ -132,7 +132,8 @@ export default class Session
     'rerun-kept-alive': void;
   }>();
 
-  public agent: Agent;
+  // set by activateAgent, which the constructor calls
+  public agent!: Agent;
 
   /**
    * Returned only to the connection that creates this session. Another connection must present it to resume this
@@ -145,8 +146,9 @@ export default class Session
 
   protected readonly logger: IBoundLog;
   protected hasLoadedUserProfile = false;
-  protected directRequests: DirectRequests;
-  protected commandRecorder: CommandRecorder;
+  protected directRequests?: DirectRequests;
+  // set by activateAgent, which the constructor calls
+  protected commandRecorder!: CommandRecorder;
   protected _isClosing = false;
   protected isResettingState = false;
   protected readonly logSubscriptionId: number;
@@ -197,7 +199,7 @@ export default class Session
     this.commands = new Commands(this.db);
 
     this.logger = log.createChild(module, { sessionId: this.id });
-    loggerSessionIdNames.set(this.id, options.sessionName);
+    if (options.sessionName) loggerSessionIdNames.set(this.id, options.sessionName);
     this.logSubscriptionId = LogEvents.subscribe(this.recordLog.bind(this));
 
     this.activateAgent(options);
@@ -206,7 +208,7 @@ export default class Session
   public getSummary(): ISessionSummary {
     const results = [...this.tabsById.values()].flatMap(tab => tab.challenges?.results ?? []);
     const count = (outcome: string): number => results.filter(x => x.outcome === outcome).length;
-    let upstreamProxy: string;
+    let upstreamProxy: string | undefined;
     if (this.options.upstreamProxyUrl) {
       try {
         const url = new URL(this.options.upstreamProxyUrl);
@@ -238,11 +240,11 @@ export default class Session
     return method !== 'resumeCommands';
   }
 
-  public getTab(id: number): Tab {
+  public getTab(id: number): Tab | undefined {
     return this.tabsById.get(id);
   }
 
-  public newTab(): Promise<Tab> {
+  public newTab(): Promise<Tab | null> {
     return this.createTab();
   }
 
@@ -260,7 +262,8 @@ export default class Session
   }
 
   public setSnippet(key: string, value: any, timestamp: number): Promise<void> {
-    const asset = this.db.snippets.insert(key, value, timestamp, this.commands.lastId);
+    // setSnippet runs as a command, so there is a last command id
+    const asset = this.db.snippets.insert(key, value, timestamp, this.commands.lastId!);
     this.emit('collected-asset', { type: 'snippet', asset });
     return Promise.resolve();
   }
@@ -334,7 +337,9 @@ export default class Session
    */
   public async getCdpEndpoint(): Promise<string> {
     if (!this.options.allowExternalDriver) {
-      throw new Error('Create the session with `allowExternalDriver: true` to get its CDP endpoint.');
+      throw new Error(
+        'Create the session with `allowExternalDriver: true` to get its CDP endpoint.',
+      );
     }
     if (this.mode === 'browserless') {
       throw new Error('A browserless session has no browser to drive.');
@@ -351,10 +356,10 @@ export default class Session
       return;
     }
     const agent = this.agent;
-    await agent.open();
-    this.browserContext = agent.browserContext;
+    const browserContext = await agent.open();
+    this.browserContext = browserContext;
     this.events.on(
-      agent.browserContext.devtoolsSessionLogger,
+      browserContext.devtoolsSessionLogger!,
       'devtools-message',
       this.onDevtoolsMessage.bind(this),
       true,
@@ -366,11 +371,13 @@ export default class Session
     agent.plugins.hook({
       onNewPage: page => InjectedScripts.install(page, this.options.showChromeInteractions),
       onNewFrameProcess: frame =>
-        InjectedScripts.install(
-          frame.page,
-          this.options.showChromeInteractions,
-          frame.devtoolsSession,
-        ),
+        frame.page
+          ? InjectedScripts.install(
+              frame.page,
+              this.options.showChromeInteractions,
+              frame.devtoolsSession,
+            )
+          : Promise.resolve(),
     });
 
     const requestSession = agent.mitmRequestSession;
@@ -379,7 +386,7 @@ export default class Session
     this.events.on(requestSession, 'socket-close', this.onSocketClose.bind(this));
     this.events.on(requestSession, 'socket-connect', this.onSocketConnect.bind(this));
 
-    const resources = this.browserContext.resources;
+    const resources = browserContext.resources;
     this.events.on(resources, 'change', this.onResource.bind(this));
     this.events.on(resources, 'cookie-change', this.onCookieChange.bind(this));
     this.events.on(resources, 'merge', this.onResourceNeedsMerge.bind(this));
@@ -399,14 +406,16 @@ export default class Session
     return UserProfile.export(this);
   }
 
-  public async createTab(): Promise<Tab> {
+  /** Resolves null in browserless mode, which has no browser to open a tab in. */
+  public async createTab(): Promise<Tab | null> {
     if (this.mode === 'browserless') return null;
+    const browserContext = this.requireBrowserContext();
 
     let page: Page;
 
     // if first tab, install session storage
     if (!this.hasLoadedUserProfile && this.userProfile?.storage) {
-      page = await this.browserContext.newPage({
+      page = await browserContext.newPage({
         groupName: 'session',
         runPageScripts: false,
         enableDomStorageTracker: false,
@@ -414,7 +423,7 @@ export default class Session
       await UserProfile.installStorage(this, page);
       this.hasLoadedUserProfile = true;
     } else {
-      page = await this.browserContext.newPage({
+      page = await browserContext.newPage({
         groupName: 'session',
       });
     }
@@ -429,7 +438,7 @@ export default class Session
     return tab;
   }
 
-  public getLastActiveTab(): Tab {
+  public getLastActiveTab(): Tab | null {
     if (!this.commands) return null;
     for (let idx = this.commands.history.length - 1; idx >= 0; idx -= 1) {
       const command = this.commands.history[idx];
@@ -490,7 +499,10 @@ export default class Session
     }
   }
 
-  public async close(force = false): Promise<{ didKeepAlive: boolean; message?: string }> {
+  /** Resolves undefined when the session is already closing. */
+  public async close(
+    force = false,
+  ): Promise<{ didKeepAlive: boolean; message?: string } | undefined> {
     // if this session is set to keep alive and core isn't closing
     if (
       !force &&
@@ -517,7 +529,7 @@ export default class Session
       parentLogId: start,
     });
 
-    const closedEvent = { waitForPromise: null };
+    const closedEvent: { waitForPromise?: Promise<any> } = {};
     try {
       this.emit('closed', closedEvent);
       await closedEvent.waitForPromise;
@@ -567,6 +579,7 @@ export default class Session
 
   public removeRemoteEventListener(listenerId: string): Promise<any> {
     const details = this.commands.getRemoteEventListener(listenerId);
+    if (!details) return Promise.resolve();
     this.awaitedEventEmitter.off(details.type as any, details.listenFn);
     return Promise.resolve();
   }
@@ -587,6 +600,18 @@ export default class Session
   public resumeCommands(): Promise<void> {
     this.commands.resume();
     return Promise.resolve();
+  }
+
+  /** The session's browser context. Throws for a browserless session or one whose browser is not open. */
+  public requireBrowserContext(): BrowserContext {
+    if (!this.browserContext) {
+      throw new Error(
+        this.mode === 'browserless'
+          ? 'A browserless session has no browser.'
+          : "This session's browser is not open.",
+      );
+    }
+    return this.browserContext;
   }
 
   protected assignId(sessionId?: string): string {
@@ -667,7 +692,7 @@ export default class Session
     // should come after plugins can initiate
     this.recordSession(providedOptions);
 
-    this.commandRecorder = new CommandRecorder(this, this, null, null, [
+    this.commandRecorder = new CommandRecorder(this, this, undefined, undefined, [
       this.setSnippet,
       this.getSnippets,
       this.getDetachedElements,
@@ -689,16 +714,17 @@ export default class Session
   }
 
   private async willClose(): Promise<void> {
-    const willCloseEvent = { waitForPromise: null };
+    const willCloseEvent: { waitForPromise?: Promise<any> } = {};
     this.emit('will-close', willCloseEvent);
     await willCloseEvent.waitForPromise;
   }
 
   private async keepAlive(): Promise<{ didKeepAlive: boolean; message?: string }> {
     await this.willClose();
-    const result = { didKeepAlive: false, message: null };
-    result.message = `This session has the "sessionKeepAlive" variable active. Your Chrome session will remain open until you terminate this Hero instance.`;
-    result.didKeepAlive = true;
+    const result = {
+      didKeepAlive: true,
+      message: `This session has the "sessionKeepAlive" variable active. Your Chrome session will remain open until you terminate this Hero instance.`,
+    };
     for (const tab of this.tabsById.values()) {
       await tab.flushDomChanges();
     }
@@ -718,12 +744,13 @@ export default class Session
   }
 
   private cleanup(): void {
-    this.agent = null;
-    this.commandRecorder = null;
-    this.browserContext = null;
-    this.plugins = null;
-    this.commands = null;
-    this.core = null;
+    // release what the closed session holds; nothing reads these after close
+    this.agent = null as unknown as Agent;
+    this.commandRecorder = null as unknown as CommandRecorder;
+    this.browserContext = undefined;
+    this.plugins = null as unknown as CorePlugins;
+    this.commands = null as unknown as Commands;
+    this.core = null as unknown as Core;
   }
 
   private onResource(event: BrowserContext['resources']['EventTypes']['change']): void {
@@ -737,7 +764,8 @@ export default class Session
     );
     // don't broadcast intercepted resources
     if (event.type === 'mitm-response' && !event.requestProcessingDetails.wasIntercepted) {
-      this.tabsById.get(event.tabId)?.emit('resource', event.resource);
+      const tab = event.tabId ? this.tabsById.get(event.tabId) : undefined;
+      tab?.emit('resource', event.resource);
     }
   }
 
@@ -786,33 +814,20 @@ export default class Session
   }
 
   private onResourceStates(event: IResourceStateChangeEvent): void {
-    if (!this.browserContext.resources.isCollecting) return;
+    if (!this.browserContext?.resources.isCollecting) return;
     this.db.resourceStates.insert(event.context.id, event.context.stateChanges);
   }
 
   private onSocketClose(event: ISocketEvent): void {
-    if (!this.browserContext.resources.isCollecting) return;
-    this.db.sockets.insert({
-      id: event.socket.id,
-      localAddress: event.socket.localAddress,
-      remoteAddress: event.socket.remoteAddress,
-      dnsResolvedIp: event.socket.dnsResolvedIp,
-      alpn: event.socket.alpn,
-      serverName: event.socket.serverName,
-      createTime: event.socket.createTime,
-      dnsLookupTime: event.socket.dnsLookupTime,
-      ipcConnectionTime: event.socket.ipcConnectionTime,
-      connectTime: event.socket.connectTime,
-      bytesRead: event.socket.socket?.bytesRead,
-      bytesWritten: event.socket.socket?.bytesWritten,
-      errorTime: event.socket.errorTime,
-      closeTime: event.socket.closeTime,
-      connectError: event.socket.connectError,
-    });
+    this.recordSocket(event);
   }
 
   private onSocketConnect(event: ISocketEvent): void {
-    if (!this.browserContext.resources.isCollecting) return;
+    this.recordSocket(event);
+  }
+
+  private recordSocket(event: ISocketEvent): void {
+    if (!this.browserContext?.resources.isCollecting) return;
     this.db.sockets.insert({
       id: event.socket.id,
       localAddress: event.socket.localAddress,
@@ -835,7 +850,7 @@ export default class Session
   private async onNewTab(
     parentTab: Tab,
     page: Page,
-    openParams: { url: string; windowName: string } | null,
+    openParams: { url: string; windowName: string } | undefined,
   ): Promise<Tab> {
     const tab = Tab.create(this, page, parentTab?.id, openParams);
     this.recordTab(tab, parentTab.id);
@@ -883,6 +898,12 @@ export default class Session
     const { viewport, locale, timezoneId, geolocation, windowNavigatorPlatform } =
       this.emulationProfile;
 
+    const userAgentOption = this.emulationProfile.userAgentOption;
+    const browserEngine = this.browserEngine;
+    // the emulator plugins choose both before the session is recorded
+    if (!userAgentOption || !browserEngine) {
+      throw new Error('This session has no user agent option or browser engine');
+    }
     const {
       string: userAgentString,
       operatingSystemCleanName: operatingSystemName,
@@ -890,7 +911,7 @@ export default class Session
       uaClientHintsPlatformVersion,
       browserVersion,
       browserName,
-    } = this.emulationProfile.userAgentOption ?? {};
+    } = userAgentOption;
 
     const browserFullVersion = [
       browserVersion.major,
@@ -924,8 +945,8 @@ export default class Session
       operatingSystemVersion,
       browserName,
       browserFullVersion,
-      renderingEngine: this.browserEngine.name,
-      renderingEngineVersion: this.browserEngine.fullVersion,
+      renderingEngine: browserEngine.name,
+      renderingEngineVersion: browserEngine.fullVersion,
     };
   }
 
@@ -949,7 +970,7 @@ export default class Session
     );
   }
 
-  private getCustomSessionPath(sessionId: string): string {
+  private getCustomSessionPath(sessionId: string): string | undefined {
     return this.options.sessionDbDirectory
       ? Path.join(this.options.sessionDbDirectory, `${sessionId}.db`)
       : undefined;
@@ -961,7 +982,7 @@ export default class Session
     core: Core,
   ): Promise<ISessionCreateOptions> {
     // if session not active, re-create
-    let db: SessionDb;
+    let db: SessionDb | undefined;
     try {
       db = await core.sessionRegistry.get(resumeSessionId);
     } catch (err) {
@@ -983,6 +1004,9 @@ ${data}`,
     }
 
     const record = db.session.get();
+    if (!record) {
+      throw new Error(`The stored Hero session "${resumeSessionId}" has no session record.`);
+    }
     if (record.createSessionOptions) {
       const { upstreamProxyUrl } = options;
       Object.assign(options, record.createSessionOptions);
@@ -1004,9 +1028,9 @@ ${data}`,
   public static async create(
     options: ISessionCreateOptions,
     core: Core,
-  ): Promise<{ session: Session; tab: Tab; isSessionResume: boolean }> {
-    let session: Session;
-    let tab: Tab;
+  ): Promise<{ session: Session; tab: Tab | null; isSessionResume: boolean }> {
+    let session: Session | undefined;
+    let tab: Tab | null = null;
     let isSessionResume = false;
 
     // tokens are checked by the connection before a session is created. Never store or log them.
@@ -1068,7 +1092,7 @@ ${data}`,
    */
   public static async isSessionToken(
     sessionId: string,
-    sessionToken: string,
+    sessionToken: string | undefined,
     core: Core,
     sessionDbDirectory?: string,
   ): Promise<boolean> {
@@ -1076,7 +1100,7 @@ ${data}`,
     if (live) return isSessionTokenMatch(sessionToken, live.sessionTokenHash);
     if (!sessionToken) return false;
 
-    let customPath: string;
+    let customPath: string | undefined;
     if (sessionDbDirectory) {
       customPath = Path.join(core.resolveSessionDbDirectory(sessionDbDirectory), `${sessionId}.db`);
     }
@@ -1088,15 +1112,15 @@ ${data}`,
     }
   }
 
-  public static get(sessionId: string): Session {
-    if (!sessionId) return null;
+  public static get(sessionId: string | undefined): Session | undefined {
+    if (!sessionId) return undefined;
     return this.byId[sessionId];
   }
 
   public static getTab(meta: ISessionMeta): Tab | undefined {
     if (!meta) return undefined;
     const session = this.get(meta.sessionId);
-    if (!session) return undefined;
+    if (!session || meta.tabId === undefined) return undefined;
     return session.tabsById.get(meta.tabId);
   }
 
