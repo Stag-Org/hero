@@ -2,7 +2,7 @@ import HeroCore from '@stag-org/hero-core';
 import { Helpers, Hero } from '@ulixee/hero-testing';
 import env from '@stag-org/unblocked-agent-mitm/env';
 
-let envAllowInsecure: boolean;
+let envAllowInsecure: boolean | undefined;
 beforeAll(async () => {
   // The test suite accepts invalid certificates (see jest.setupPerTest.js). These tests check the real default.
   envAllowInsecure = env.allowInsecure;

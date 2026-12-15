@@ -13,9 +13,7 @@ describe('Fetch tests', () => {
     const hero = new Hero();
     Helpers.needsClosing.push(hero);
 
-    await expect(hero.fetch('https://ulixee.org')).rejects.toThrow(
-      'need to use a "goto"',
-    );
+    await expect(hero.fetch('https://ulixee.org')).rejects.toThrow('need to use a "goto"');
   });
 
   it('should be able to run a fetch from the browser', async () => {
@@ -33,7 +31,7 @@ describe('Fetch tests', () => {
   });
 
   it('should be able to do an http post', async () => {
-    let posted: string;
+    let posted: string | undefined;
     koaServer.post('/post', async ctx => {
       let body = '';
       for await (const chunk of ctx.req) {
@@ -62,7 +60,7 @@ describe('Fetch tests', () => {
   });
 
   it('should be able to create a request object', async () => {
-    let header1: string;
+    let header1: string | undefined;
     koaServer.get('/request', ctx => {
       header1 = ctx.headers.header1 as string;
 

@@ -96,8 +96,8 @@ describe('basic Full Client tests', () => {
     {
       expect(await cookieStorage.length).toBe(1);
       const cookie = await cookieStorage.getItem('Cookie1');
-      expect(cookie.expires).toBe(undefined);
-      expect(cookie.httpOnly).toBe(true);
+      expect(cookie!.expires).toBe(undefined);
+      expect(cookie!.httpOnly).toBe(true);
       // httponly not in doc
       const documentCookies = await hero.getJsValue('document.cookie');
       expect(documentCookies).toBe('');
@@ -108,8 +108,8 @@ describe('basic Full Client tests', () => {
       await cookieStorage.setItem('Cookie2', 'test2', { expires });
       expect(await cookieStorage.length).toBe(2);
       const cookie = await cookieStorage.getItem('Cookie2');
-      expect(cookie.expires).toBe(expires.toISOString());
-      expect(cookie.httpOnly).toBe(false);
+      expect(cookie!.expires).toBe(expires.toISOString());
+      expect(cookie!.httpOnly).toBe(false);
 
       const documentCookies = await hero.getJsValue('document.cookie');
       expect(documentCookies).toBe('Cookie2=test2');
@@ -131,7 +131,7 @@ describe('basic Full Client tests', () => {
     Helpers.needsClosing.push(hero);
 
     const session = Session.get(await hero.sessionId);
-    session.agent.mitmRequestSession.interceptorHandlers.push({
+    session!.agent.mitmRequestSession.interceptorHandlers.push({
       urls: ['https://ulixee.org'],
       handlerFn(url, type, request, response) {
         response.setHeader('Set-Cookie', [
@@ -154,11 +154,11 @@ describe('basic Full Client tests', () => {
     {
       expect(await cookieStorage.length).toBe(2);
       const cookie = await cookieStorage.getItem('CookieMain');
-      expect(cookie.expires).toBe(undefined);
-      expect(cookie.httpOnly).toBe(true);
+      expect(cookie!.expires).toBe(undefined);
+      expect(cookie!.httpOnly).toBe(true);
       const cookieSub = await cookieStorage.getItem('CookieSub');
-      expect(cookieSub.expires).toBe(undefined);
-      expect(cookieSub.domain).toBe('.ulixee.org');
+      expect(cookieSub!.expires).toBe(undefined);
+      expect(cookieSub!.domain).toBe('.ulixee.org');
       // httponly not in doc
       const documentCookies = await hero.getJsValue('document.cookie');
       expect(documentCookies).toBe('CookieSub=sub');
@@ -243,7 +243,7 @@ describe('basic Full Client tests', () => {
       ctx.body = { test: true };
     });
 
-    const resultOrder = [];
+    const resultOrder: number[] = [];
     await Promise.all(
       new Array(10).fill(0).map(async (_, i) => {
         const hero = new Hero({

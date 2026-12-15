@@ -40,7 +40,9 @@ function openRawSocket(
 
 describe('CoreServer', () => {
   it('requires an authToken of at least 16 characters', () => {
-    expect(() => new CoreServer(core, { authToken: undefined })).toThrow('needs an authToken');
+    expect(() => new CoreServer(core, { authToken: undefined as unknown as string })).toThrow(
+      'needs an authToken',
+    );
     expect(() => new CoreServer(core, { authToken: 'short' })).toThrow('needs an authToken');
   });
 

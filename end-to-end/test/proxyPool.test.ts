@@ -72,9 +72,13 @@ describe('ProxyPool with Hero', () => {
       try {
         await hero.goto(`${koaServer.baseUrl}/pool`, { timeoutMs: 20e3 });
         expect(await hero.document.body.textContent).toBe('through the pool');
-        results.push({ proxy: lease.name, ok: true });
+        results.push({ proxy: lease!.name, ok: true });
       } catch (error) {
-        results.push({ proxy: lease.name, ok: false, code: error.code });
+        results.push({
+          proxy: lease!.name,
+          ok: false,
+          code: (error as NodeJS.ErrnoException).code,
+        });
       }
       await hero.close();
     }

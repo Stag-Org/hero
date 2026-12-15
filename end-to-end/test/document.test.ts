@@ -484,7 +484,7 @@ describe('basic Document tests', () => {
     const outerH1 = await hero.document.querySelector('h1').textContent;
     expect(outerH1).toBe('Iframe Page');
 
-    let innerFrame: FrameEnvironment;
+    let innerFrame: FrameEnvironment | undefined;
     for (const frame of await hero.activeTab.frameEnvironments) {
       await frame.waitForLoad(LocationStatus.DomContentLoaded);
       const url = await frame.url;
@@ -494,7 +494,7 @@ describe('basic Document tests', () => {
       }
     }
 
-    const innerH1 = await innerFrame.document.querySelector('h1').textContent;
+    const innerH1 = await innerFrame!.document.querySelector('h1').textContent;
     expect(innerH1).toBe('Subframe Page');
 
     await hero.close();
@@ -528,17 +528,17 @@ describe('basic Document tests', () => {
     const frame2Env = await hero.activeTab.getFrameEnvironment(frameElement2);
 
     expect(frame2Env).toBeTruthy();
-    await frame2Env.waitForLoad(LocationStatus.AllContentLoaded);
-    await expect(frame2Env.document.querySelector('h1').textContent).resolves.toBe(
+    await frame2Env!.waitForLoad(LocationStatus.AllContentLoaded);
+    await expect(frame2Env!.document.querySelector('h1').textContent).resolves.toBe(
       'Subframe Page 2',
     );
 
-    const nestedFrameElement = frame2Env.document.querySelector('iframe');
-    const nestedFrameEnv = await frame2Env.getFrameEnvironment(nestedFrameElement);
+    const nestedFrameElement = frame2Env!.document.querySelector('iframe');
+    const nestedFrameEnv = await frame2Env!.getFrameEnvironment(nestedFrameElement);
     expect(nestedFrameEnv).toBeTruthy();
 
-    await nestedFrameEnv.waitForLoad(LocationStatus.AllContentLoaded);
-    await expect(nestedFrameEnv.document.body.innerHTML).resolves.toBe('<h1>Subframe Page 1</h1>');
+    await nestedFrameEnv!.waitForLoad(LocationStatus.AllContentLoaded);
+    await expect(nestedFrameEnv!.document.body.innerHTML).resolves.toBe('<h1>Subframe Page 1</h1>');
 
     await hero.close();
   }, 130e3);

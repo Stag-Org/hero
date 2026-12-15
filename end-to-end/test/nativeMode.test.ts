@@ -33,8 +33,8 @@ async function openSession(
 
 function emulatorScriptsSent(sessionId: string): number {
   const session = Session.get(sessionId);
-  session.db.flush();
-  return session.db.devtoolsMessages.all().filter(
+  session!.db.flush();
+  return session!.db.devtoolsMessages.all().filter(
     x =>
       x.send &&
       x.method === 'Page.addScriptToEvaluateOnNewDocument' &&

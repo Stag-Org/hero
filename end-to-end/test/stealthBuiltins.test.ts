@@ -42,7 +42,7 @@ interface IBuiltinChecks {
 
 // runs in the page: every check is plain page code, as a site would write it
 function pageScript(): void {
-  const descriptorsAtStart = new Map<string, PropertyDescriptor>();
+  const descriptorsAtStart = new Map<string, PropertyDescriptor | undefined>();
   const watchedPrototypes: Record<string, any> = {
     'Event.prototype': Event.prototype,
     'NetworkInformation.prototype': (self as any).NetworkInformation?.prototype,
@@ -92,7 +92,7 @@ function pageScript(): void {
       for (const key of Reflect.ownKeys(object)) {
         const descriptor = Object.getOwnPropertyDescriptor(object, key);
         for (const kind of ['value', 'get', 'set'] as const) {
-          const fn = descriptor[kind];
+          const fn = descriptor![kind];
           if (typeof fn === 'function' && !isNative(fn)) {
             found.push(`${path}.${String(key)}${kind === 'value' ? '' : ` (${kind})`}`);
           }
@@ -150,9 +150,9 @@ function pageScript(): void {
         const after = Object.getOwnPropertyDescriptor(prototype, key);
         if (
           !before ||
-          before.value !== after.value ||
-          before.get !== after.get ||
-          before.set !== after.set
+          before.value !== after!.value ||
+          before.get !== after!.get ||
+          before.set !== after!.set
         ) {
           redefinedAfterStart.push(path);
         }
@@ -168,8 +168,8 @@ function pageScript(): void {
     const gettersWithoutBrandCheck = getters
       .filter(([, prototype, key]) => {
         if (!prototype) return false;
-        const getter = Object.getOwnPropertyDescriptor(prototype, key).get;
-        return !throwsIllegalInvocation(() => getter.call(prototype));
+        const getter = Object.getOwnPropertyDescriptor(prototype, key)!.get;
+        return !throwsIllegalInvocation(() => getter!.call(prototype));
       })
       .map(([name, , key]) => `${name}.${key}`);
 
@@ -179,7 +179,7 @@ function pageScript(): void {
         new (SharedWorker as any)();
         emptySharedWorker = 'created';
       } catch (error) {
-        emptySharedWorker = `${error.name}: ${error.message}`;
+        emptySharedWorker = `${(error as Error).name}: ${(error as Error).message}`;
       }
     }
 
@@ -203,7 +203,7 @@ function pageScript(): void {
         PeerConnection.stopDiagnosticLogging();
         stopDiagnosticLogging = 'ok';
       } catch (error) {
-        stopDiagnosticLogging = `${error.name}: ${error.message}`;
+        stopDiagnosticLogging = `${(error as Error).name}: ${(error as Error).message}`;
       }
     }
 
@@ -218,7 +218,7 @@ function pageScript(): void {
       collect(error);
     }
     try {
-      Object.getOwnPropertyDescriptor(Navigator.prototype, 'hardwareConcurrency').get.call({});
+      Object.getOwnPropertyDescriptor(Navigator.prototype, 'hardwareConcurrency')!.get!.call({});
     } catch (error) {
       collect(error);
     }
@@ -262,7 +262,7 @@ function pageScript(): void {
 
   addEventListener('load', async () => {
     const result = await run();
-    document.querySelector('#out').textContent = JSON.stringify(result);
+    document.querySelector('#out')!.textContent = JSON.stringify(result);
   });
 }
 

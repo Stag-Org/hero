@@ -75,13 +75,13 @@ describe('basic waitForLocation change detections', () => {
     Helpers.needsClosing.push(hero);
     await hero.goto(`${koaServer.baseUrl}/page1`);
     await hero.waitForPaintingStable();
-    const startlink = await hero.document.querySelector('a').$waitForVisible();
+    const startlink = (await hero.document.querySelector('a').$waitForVisible())!;
     await hero.interact({ click: startlink });
     await hero.waitForLocation('change');
     await hero.waitForPaintingStable();
     expect(await hero.url).toBe(`${koaServer.baseUrl}/page3`);
 
-    const nextlink = await hero.document.querySelector('a').$waitForVisible();
+    const nextlink = (await hero.document.querySelector('a').$waitForVisible())!;
     await hero.interact({ click: nextlink });
     await hero.waitForLocation('change');
     await hero.waitForPaintingStable();
@@ -116,13 +116,13 @@ describe('basic waitForLocation change detections', () => {
     await hero.goto(startUrl);
     const firstUrl = await hero.url;
     await hero.waitForPaintingStable();
-    const readyLink = await hero.document.querySelector('a').$waitForVisible();
+    const readyLink = (await hero.document.querySelector('a').$waitForVisible())!;
     await hero.interact({ click: readyLink });
     await hero.waitForLocation('change');
     const secondUrl = await hero.url;
     await hero.waitForPaintingStable();
 
-    const readyLink2 = await hero.document.querySelector('a').$waitForVisible();
+    const readyLink2 = (await hero.document.querySelector('a').$waitForVisible())!;
     await hero.interact({ click: readyLink2 });
     await hero.waitForLocation('change');
     await hero.waitForPaintingStable();
@@ -200,9 +200,7 @@ describe('basic waitForLocation change detections', () => {
     await hero.waitForPaintingStable();
     expect(await hero.url).toBe(`${koaServer.baseUrl}/loaded2`);
 
-    await expect(hero.waitForLocation('change', { timeoutMs: 500 })).rejects.toThrow(
-      'Timeout',
-    );
+    await expect(hero.waitForLocation('change', { timeoutMs: 500 })).rejects.toThrow('Timeout');
     await hero.close();
   });
 

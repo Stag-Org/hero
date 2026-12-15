@@ -72,11 +72,11 @@ describeWithXvfb('displayMode virtual', () => {
 
     // the DOM recording (what replay plays back) has the element the page added after load
     const session = Session.get(sessionId);
-    const browser = session.browserContext.browser;
+    const browser = session!.browserContext!.browser;
     expect(browser.engine.isVirtualDisplay).toBe(true);
-    await session.getTab(await hero.activeTab.tabId).flushDomChanges();
-    session.db.flush();
-    const recording = session.db.domChanges.all();
+    await session!.getTab(await hero.activeTab.tabId)!.flushDomChanges();
+    session!.db.flush();
+    const recording = session!.db.domChanges.all();
     expect(
       recording.some(x => x.attributes?.id === 'later' || x.textContent === 'added after load'),
     ).toBe(true);

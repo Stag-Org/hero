@@ -67,7 +67,7 @@ describe('basic DomExtender tests', () => {
     const hero = new Hero();
     Helpers.needsClosing.push(hero);
     const session = Session.get(await hero.sessionId);
-    session.agent.mitmRequestSession.interceptorHandlers.push({
+    session!.agent.mitmRequestSession.interceptorHandlers.push({
       // the whole origin, so the proxy doesn't connect to the real site to see if it speaks HTTP/2 (#119)
       urls: ['https://ulixee.org/*'],
       handlerFn(url, type, request, response) {

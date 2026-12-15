@@ -129,12 +129,12 @@ function processTreeRss(): number {
     const [pid, ppid, rss] = line.trim().split(/\s+/).map(Number);
     rssByPid.set(pid, rss);
     if (!children.has(ppid)) children.set(ppid, []);
-    children.get(ppid).push({ pid, rss });
+    children.get(ppid)!.push({ pid, rss });
   }
   let total = 0;
   const queue = [process.pid];
   while (queue.length) {
-    const pid = queue.pop();
+    const pid = queue.pop()!;
     total += rssByPid.get(pid) ?? 0;
     for (const child of children.get(pid) ?? []) queue.push(child.pid);
   }

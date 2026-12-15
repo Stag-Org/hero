@@ -48,7 +48,7 @@ interface ISnapshots {
 let snapshots: ISnapshots;
 let lazyFrameRequested = false;
 let devtoolsCommands: {
-  method: string;
+  method?: string;
   isBrowserSession: boolean;
   workerNumber?: number;
   params?: string;
@@ -71,7 +71,7 @@ async function readState(hero: Hero): Promise<ILeakProbeState> {
   // the page saves its state every 100 ms, so it can be empty right after a fast load
   let text = '';
   for (let i = 0; i < 50 && !text; i += 1) {
-    text = await hero.document.querySelector('#out').textContent;
+    text = (await hero.document.querySelector('#out').textContent) ?? '';
     if (!text) await settle(100);
   }
   return JSON.parse(text);
@@ -89,10 +89,10 @@ describeOnLinux('Stealth Score: automation leaks a page can observe', () => {
       ctx.type = 'text/javascript';
       ctx.body = mixedContentScript;
     });
-    const mixedContentScriptUrl = `http://${mixedContentHost}:${httpServer.server.address()['port']}/mixed-content.js`;
+    const mixedContentScriptUrl = `http://${mixedContentHost}:${(httpServer.server.address() as { port: number }).port}/mixed-content.js`;
 
     const httpsServer = await Helpers.runHttpsServer((req, res) => {
-      const url = new URL(req.url, 'https://localhost');
+      const url = new URL(req.url ?? '/', 'https://localhost');
       const send = (type: string, body: string): void => {
         res.writeHead(200, { 'content-type': type });
         res.end(body);
@@ -141,7 +141,7 @@ describeOnLinux('Stealth Score: automation leaks a page can observe', () => {
     const childFrame = await hero.activeTab.getFrameEnvironment(
       hero.document.querySelector('#child'),
     );
-    await childFrame.getJsValue('location.href', { world: 'main' });
+    await childFrame!.getJsValue('location.href', { world: 'main' });
     await settle();
     const afterChildFrameEvaluation = await readState(hero);
 
@@ -162,9 +162,9 @@ describeOnLinux('Stealth Score: automation leaks a page can observe', () => {
     };
 
     const session = Session.get(sessionId);
-    browserMajorVersion = session.browserContext.browser.majorVersion;
-    session.db.flush();
-    devtoolsCommands = session.db.devtoolsMessages
+    browserMajorVersion = session!.browserContext!.browser.majorVersion;
+    session!.db.flush();
+    devtoolsCommands = session!.db.devtoolsMessages
       .all()
       .filter(x => x.send && x.method)
       .map(x => ({
@@ -251,7 +251,7 @@ describeOnLinux('Stealth Score: automation leaks a page can observe', () => {
       const dataPath = Path.join(
         __dirname,
         '../../browser-emulator-builder/data',
-        `as-${defaultBrowserEngine.id}`,
+        `as-${defaultBrowserEngine!.id}`,
         `as-${operatingSystemId}`,
         'window-chrome.json',
       );
@@ -287,9 +287,9 @@ describeOnLinux('Stealth Score: automation leaks a page can observe', () => {
       // Hero moved the mouse to click #open-popup. Windows: a side frame, also at the bottom; macOS: none
       const read = snapshots.afterPopupEvaluation.mouseOffsets;
       expect(read).toBeTruthy();
-      const sideFrame = Math.floor((read.outerWidth - read.innerWidth) / 2);
-      expect(read.eventX).toBe(read.screenX + sideFrame);
-      expect(read.eventY).toBe(read.screenY + read.outerHeight - read.innerHeight - sideFrame);
+      const sideFrame = Math.floor((read!.outerWidth - read!.innerWidth) / 2);
+      expect(read!.eventX).toBe(read!.screenX + sideFrame);
+      expect(read!.eventY).toBe(read!.screenY + read!.outerHeight - read!.innerHeight - sideFrame);
     });
 
     test('no media device has a fake device label', () => {
@@ -321,7 +321,7 @@ describeOnLinux('Stealth Score: automation leaks a page can observe', () => {
 
     test('no Debugger command is sent to a worker', () => {
       const debuggerCommands = devtoolsCommands.filter(
-        x => x.workerNumber && x.method.startsWith('Debugger.'),
+        x => x.workerNumber && x.method!.startsWith('Debugger.'),
       );
       if (browserMajorVersion >= 158) {
         expect(debuggerCommands).toEqual([]);

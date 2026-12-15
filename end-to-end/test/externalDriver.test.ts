@@ -60,7 +60,7 @@ async function readProbes(page: PwPage): Promise<ILeakProbeState> {
   // locator reads run in Patchright's utility world, so they don't disturb the probes
   let text = '';
   for (let i = 0; i < 50 && !text; i += 1) {
-    text = await page.locator('#out').textContent();
+    text = (await page.locator('#out').textContent()) ?? '';
     if (!text) await new Promise(resolve => setTimeout(resolve, 100));
   }
   return JSON.parse(text);
@@ -68,10 +68,10 @@ async function readProbes(page: PwPage): Promise<ILeakProbeState> {
 
 beforeAll(async () => {
   httpsServer = await Helpers.runHttpsServer((req, res) => {
-    const url = new URL(req.url, 'https://localhost');
+    const url = new URL(req.url ?? '/', 'https://localhost');
     requests.push({
       path: url.pathname,
-      userAgent: req.headers['user-agent'],
+      userAgent: req.headers['user-agent'] ?? '',
       platformHint: req.headers['sec-ch-ua-platform'] as string,
     });
     const send = (type: string, body: string): void => {
@@ -110,7 +110,12 @@ describe('allowExternalDriver', () => {
       .map((x: any) => x.address as string);
     for (const address of otherAddresses) {
       const reached = await new Promise<boolean>(resolve => {
-        const request = http.get({ host: address, port: endpoint.port, path: '/json/version', timeout: 2e3 });
+        const request = http.get({
+          host: address,
+          port: endpoint.port,
+          path: '/json/version',
+          timeout: 2e3,
+        });
         request.once('response', () => resolve(true));
         request.once('error', () => resolve(false));
         request.once('timeout', () => {
@@ -134,10 +139,10 @@ describe('allowExternalDriver', () => {
     const plainSession = Session.get(await plain.sessionId);
     await external.getCdpEndpoint();
     await plain.goto(`${httpsServer.baseUrl}/page-plain`);
-    expect(externalSession.browserContext.browser.id).not.toBe(
-      plainSession.browserContext.browser.id,
+    expect(externalSession!.browserContext!.browser.id).not.toBe(
+      plainSession!.browserContext!.browser.id,
     );
-    expect(plainSession.browserContext.browser.remoteDebuggingUrl).toBeUndefined();
+    expect(plainSession!.browserContext!.browser.remoteDebuggingUrl).toBeUndefined();
   });
 
   it("opens Patchright's pages with the session's identity and network", async () => {
@@ -164,18 +169,20 @@ describe('allowExternalDriver', () => {
     expect(await page.textContent('h1')).toBe('/page-patchright');
 
     // Patchright evaluates in an isolated world by default; identity values live in the main world
-    const identity = await page.evaluate(readIdentity, undefined, { isolatedContext: false } as any);
+    const identity = await page.evaluate(readIdentity, undefined, {
+      isolatedContext: false,
+    } as any);
     expect(identity).toEqual(heroIdentity);
     expect(identity.webdriver).toBe(false);
 
     const request = requests.find(x => x.path === '/page-patchright');
-    expect(request.userAgent).toBe(heroIdentity.userAgent);
-    expect(request.platformHint).toBe('"Windows"');
+    expect(request!.userAgent).toBe(heroIdentity.userAgent);
+    expect(request!.platformHint).toBe('"Windows"');
 
     // the request went through the session's MITM proxy, so it has Hero's TLS and HTTP/2 fingerprint
     const session = Session.get(await hero.sessionId);
-    session.db.flush();
-    const allUrls = session.db.resources.all().map(x => x.requestUrl);
+    session!.db.flush();
+    const allUrls = session!.db.resources.all().map(x => x.requestUrl);
     expect(allUrls.some(x => x.endsWith('/page-patchright'))).toBe(true);
 
     // Hero sees the page as a new tab and can keep working next to Patchright
@@ -194,7 +201,9 @@ describe('allowExternalDriver', () => {
     await page.goto(`${httpsServer.baseUrl}/page-other-context`, { timeout: 10e3 });
     expect(await page.textContent('h1')).toBe('/page-other-context');
     // Hero prepares every page of its browser; the context only keeps its own cookies and storage
-    const identity = await page.evaluate(readIdentity, undefined, { isolatedContext: false } as any);
+    const identity = await page.evaluate(readIdentity, undefined, {
+      isolatedContext: false,
+    } as any);
     expect(identity.platform).toBe('Win32');
   });
 
@@ -205,7 +214,7 @@ describe('allowExternalDriver', () => {
     Helpers.needsClosing.push(hero);
     await hero.goto(`${httpsServer.baseUrl}/page-incognito`);
     const session = Session.get(await hero.sessionId);
-    const endpoint = await session.browserContext.browser.remoteDebuggingUrl;
+    const endpoint = (await session!.browserContext!.browser.remoteDebuggingUrl)!;
     const browser = await chromium.connectOverCDP(endpoint);
     Helpers.onClose(() => browser.close().catch(() => null));
     const page = await browser.contexts()[0].newPage();
