@@ -28,7 +28,7 @@ export default class DevtoolsMessagesTable extends SqliteTable<IDevtoolsMessageR
   }
 
   public insert(event: DevtoolsSessionLogger['EventTypes']['devtools-message']): void {
-    if (filteredEventMethods.has(event.method)) return;
+    if (event.method && filteredEventMethods.has(event.method)) return;
     const params = event.params;
     const frameId = event.frameId;
     const requestId = event.requestId;
@@ -75,12 +75,14 @@ export default class DevtoolsMessagesTable extends SqliteTable<IDevtoolsMessageR
 class IdAssigner {
   private counter = 0;
   private devtoolIdToNumeric = new Map<string, number>();
-  get(id: string): number {
+  get(id: string | undefined): number | undefined {
     if (!id) return undefined;
-    if (!this.devtoolIdToNumeric.has(id)) {
-      this.devtoolIdToNumeric.set(id, (this.counter += 1));
+    let numericId = this.devtoolIdToNumeric.get(id);
+    if (numericId === undefined) {
+      numericId = this.counter += 1;
+      this.devtoolIdToNumeric.set(id, numericId);
     }
-    return this.devtoolIdToNumeric.get(id);
+    return numericId;
   }
 }
 

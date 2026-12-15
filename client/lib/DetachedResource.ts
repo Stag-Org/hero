@@ -4,19 +4,20 @@ import IWebsocketMessage from '@stag-org/hero-interfaces/IWebsocketMessage';
 import IDetachedResourceDetails from '../interfaces/IDetachedResourceDetails';
 
 export default class DetachedResource implements IDetachedResourceDetails {
-  public documentUrl: string;
-  public frameId: number;
-  public id: number;
-  public isRedirect: boolean;
-  public blockedBy: string;
-  public receivedAtCommandId: number;
-  public seenAtCommandId: number;
-  public tabId: number;
-  public type: IResourceType;
-  public url: string;
-  public messages: IWebsocketMessage[];
+  // the fields below are copied from the resource meta by Object.assign in the constructor
+  public documentUrl!: string;
+  public frameId!: number;
+  public id!: number;
+  public isRedirect?: boolean;
+  public blockedBy?: string;
+  public receivedAtCommandId?: number;
+  public seenAtCommandId?: number;
+  public tabId!: number;
+  public type!: IResourceType;
+  public url!: string;
+  public messages?: IWebsocketMessage[];
 
-  public get buffer(): Buffer {
+  public get buffer(): Buffer | null | undefined {
     return this.response.buffer;
   }
 
@@ -25,7 +26,7 @@ export default class DetachedResource implements IDetachedResourceDetails {
     return null;
   }
 
-  public get text(): string {
+  public get text(): string | undefined {
     return this.buffer?.toString();
   }
 
@@ -39,9 +40,10 @@ export default class DetachedResource implements IDetachedResourceDetails {
     const resource = detachedResource.resource;
     this.messages = detachedResource.websocketMessages;
     Object.assign(this, resource);
-    this.response = (resource.response as any) ?? {};
+    this.response = (resource.response ?? {}) as IDetachedResourceDetails['response'];
 
-    Object.defineProperties(resource.response, {
+    // on this.response: a resource without a response used to throw here
+    Object.defineProperties(this.response, {
       json: { get: () => this.json, enumerable: true },
       text: { get: () => this.text, enumerable: true },
     });

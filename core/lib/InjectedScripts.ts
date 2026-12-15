@@ -68,7 +68,7 @@ export default class InjectedScripts {
     page: IPage,
     showInteractions = false,
     devtoolsSession?: IDevtoolsSession,
-  ): Promise<any> {
+  ): Promise<unknown> | undefined {
     if (devtoolsSession) {
       if (devtoolsSession[installedSymbol]) return;
       devtoolsSession[installedSymbol] = true;
@@ -85,7 +85,7 @@ export default class InjectedScripts {
         devtoolsSession,
       ),
       showInteractions
-        ? page.addNewDocumentScript(showInteractionScript, true, null, devtoolsSession)
+        ? page.addNewDocumentScript(showInteractionScript, true, undefined, devtoolsSession)
         : null,
     ]);
   }

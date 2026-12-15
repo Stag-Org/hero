@@ -50,16 +50,17 @@ export default class Resource {
     this.response = createResourceResponse(coreTabPromise, resourceMeta);
   }
 
-  public get buffer(): Promise<Buffer> {
+  public get buffer(): Promise<Buffer | null> {
     return this.response.buffer;
   }
 
-  public get text(): Promise<string> {
-    return this.buffer.then(x => x.toString());
+  public get text(): Promise<string | undefined> {
+    return this.buffer.then(x => x?.toString());
   }
 
   public get json(): Promise<any> {
-    return this.text.then(JSON.parse);
+    // JSON.parse throws for a missing body, as before
+    return this.text.then(text => JSON.parse(text ?? ''));
   }
 
   public async $detach(): Promise<DetachedResource> {
@@ -77,8 +78,8 @@ export default class Resource {
   public static async findLatest(
     tab: Tab,
     filter: IResourceFilterProperties,
-    options: { sinceCommandId: number },
-  ): Promise<Resource> {
+    options?: { sinceCommandId: number },
+  ): Promise<Resource | null> {
     const coreTab = await getCoreTab(tab);
     const resourceMeta = await coreTab.findResource(filter, options);
     if (resourceMeta) {
@@ -90,7 +91,7 @@ export default class Resource {
   public static async findAll(
     tab: Tab,
     filter: IResourceFilterProperties,
-    options: { sinceCommandId: number },
+    options?: { sinceCommandId: number },
   ): Promise<Resource[]> {
     const coreTab = await getCoreTab(tab);
     const resourceMetas = await coreTab.findResources(filter, options);
@@ -105,8 +106,8 @@ export default class Resource {
   public static async waitForOne(
     tab: Tab,
     filter: IWaitForResourceFilter,
-    options: IWaitForResourceOptions,
-  ): Promise<Resource> {
+    options?: IWaitForResourceOptions,
+  ): Promise<Resource | null> {
     const allFilters = {
       ...filter,
       async filterFn(resource, done) {
@@ -130,7 +131,7 @@ export default class Resource {
   public static async waitForMany(
     tab: Tab,
     filter: IWaitForResourcesFilter,
-    options: IWaitForResourceOptions,
+    options?: IWaitForResourceOptions,
   ): Promise<Resource[]> {
     const coreTab = await getCoreTab(tab);
     const resources: Resource[] = [];
@@ -138,7 +139,7 @@ export default class Resource {
     const idsSeen = new Set<number>();
 
     const timer = new Timer(options?.timeoutMs ?? 30e3);
-    const startStack = new Error('').stack.slice(8); // "Error: \n" is 8 chars
+    const startStack = new Error('').stack!.slice(8); // "Error: \n" is 8 chars
     const resourceFilter = { url: filter.url, type: filter.type };
     const resourceOptions: IWaitForResourceOptions = {
       sinceCommandId: options?.sinceCommandId,
@@ -184,8 +185,8 @@ export default class Resource {
             return resources;
           }
         }
-        coreTab.commandQueue.appendTrace(err, startStack);
-        coreTab.commandQueue.decorateErrorStack(err);
+        coreTab.commandQueue.appendTrace(err as Error, startStack);
+        coreTab.commandQueue.decorateErrorStack(err as Error);
         throw err;
       }
 

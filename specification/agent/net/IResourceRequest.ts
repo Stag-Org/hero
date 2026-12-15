@@ -6,5 +6,5 @@ export default interface IResourceRequest {
   headers: IHttpHeaders;
   trailers?: IHttpHeaders;
   method: string;
-  postData?: Buffer;
+  postData?: Buffer | null;
 }

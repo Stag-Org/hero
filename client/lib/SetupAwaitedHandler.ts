@@ -41,7 +41,7 @@ async function getProperty<T, TClass>(
   const finalPath = awaitedPath.addProperty(instance as any, name);
 
   const result = await execJsPath<T>(coreFrame, awaitedOptions, finalPath.toJSON());
-  return cleanResult(stateHandler, instance, result, new Error().stack);
+  return cleanResult(stateHandler, instance, result, new Error().stack ?? '');
 }
 
 async function setProperty<T, TClass>(
@@ -64,18 +64,18 @@ async function runMethod<T, TClass>(
   const finalPath = awaitedPath.addMethod(instance as any, name, ...args);
 
   const result = await execJsPath<T>(coreFrame, awaitedOptions, finalPath.toJSON());
-  return cleanResult(stateHandler, instance, result, new Error().stack);
+  return cleanResult(stateHandler, instance, result, new Error().stack ?? '');
 }
 
 async function createNodePointer<TClass>(
   stateHandler: IStateHandler<TClass>,
   instance: TClass,
-): Promise<INodePointer> {
+): Promise<INodePointer | undefined> {
   const { awaitedPath, coreFrame, awaitedOptions } = await getAwaitedState(stateHandler, instance);
   const finalPath = awaitedPath.addMethod(instance as any, getNodePointerFnName);
 
   const result = await execJsPath<null>(coreFrame, awaitedOptions, finalPath.toJSON());
-  return result?.nodePointer;
+  return result?.nodePointer ?? undefined;
 }
 
 function runStatic<T, TClass>(
@@ -166,7 +166,8 @@ export function cleanResult<T, TClass>(
   result: IExecJsPathResult<T>,
   startStack: string,
 ): T {
-  if (!result) return null;
+  // awaited-dom resolves a missing result as null, whatever DOM type T is declared as
+  if (!result) return null as T;
 
   if (result.nodePointer) {
     stateHandler.setState(instance, {

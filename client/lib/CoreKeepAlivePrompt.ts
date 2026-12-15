@@ -4,12 +4,13 @@ import * as readline from 'readline';
 import { ReadLine } from 'readline';
 
 export default class CoreKeepAlivePrompt {
-  public readonly message: string;
-  private cliPrompt: ReadLine;
+  // not set when ULX_CLI_NOPROMPT turns the prompt off
+  public readonly message?: string;
+  private cliPrompt: ReadLine | null = null;
 
   constructor(message: string, private onQuit: () => Promise<any>) {
     this.close = this.close.bind(this);
-    if (/yes|1|true/i.test(process.env.ULX_CLI_NOPROMPT)) return;
+    if (/yes|1|true/i.test(process.env.ULX_CLI_NOPROMPT ?? '')) return;
 
     this.message = `\n\n${message}\n\nPress Q or kill the CLI to exit and close Chrome:\n\n`;
 

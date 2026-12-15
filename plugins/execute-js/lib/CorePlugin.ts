@@ -21,11 +21,16 @@ export default class ExecuteJsCorePlugin extends CorePlugin {
         isolateFromWebPageEnvironment: world !== 'main',
         includeCommandLineAPI: true,
       });
-    } catch (error) {
-      if (world !== 'main' && /ReferenceError/.test(`${error?.message}\n${error?.stack}`)) {
+    } catch (thrown) {
+      const error = thrown as Error | undefined;
+      if (
+        error &&
+        world !== 'main' &&
+        /ReferenceError/.test(`${error.message}\n${error.stack}`)
+      ) {
         error.message = `${error.message} (${mainWorldHint})`;
       }
-      throw error;
+      throw thrown;
     }
 
     if ((result as any)?.error) {

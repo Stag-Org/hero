@@ -113,7 +113,8 @@ export default class Tab extends AwaitedEventTarget<IEventType> {
   }
 
   public get lastCommandId(): Promise<number> {
-    return this.#coreTabOrReject.then(x => x.commandQueue.lastCommandId);
+    // a tab's queue always has the session's command counter
+    return this.#coreTabOrReject.then(x => x.commandQueue.lastCommandId ?? 0);
   }
 
   public get url(): Promise<string> {
@@ -165,7 +166,7 @@ export default class Tab extends AwaitedEventTarget<IEventType> {
   public findResource(
     filter: IResourceFilterProperties,
     options?: { sinceCommandId: number },
-  ): Promise<Resource> {
+  ): Promise<Resource | null> {
     return Resource.findLatest(this, filter, options);
   }
 
@@ -272,6 +273,7 @@ export default class Tab extends AwaitedEventTarget<IEventType> {
     const coreTab = await this.#coreTabPromise;
     const prompt = await coreTab.waitForFileChooser(options);
     const coreFrame = coreTab.frameEnvironmentsById.get(prompt.frameId);
+    if (!coreFrame) throw new Error(`The file chooser opened in an unknown frame (${prompt.frameId})`);
     return new FileChooser(Promise.resolve(coreFrame), prompt);
   }
 
@@ -287,7 +289,7 @@ export default class Tab extends AwaitedEventTarget<IEventType> {
     state: IDomState | DomState | IDomStateAllFn,
     options: Pick<IWaitForOptions, 'timeoutMs'> = { timeoutMs: 30e3 },
   ): Promise<void> {
-    const callstack = new Error().stack.slice(8);
+    const callstack = new Error().stack!.slice(8);
     const callsitePath = this.#callsiteLocator.getCurrent();
     const coreTab = await this.#coreTabPromise;
     return await coreTab.waitForState(state, options, { callstack, callsitePath });
@@ -327,8 +329,8 @@ export default class Tab extends AwaitedEventTarget<IEventType> {
 
     const coreTab = await this.#coreTabPromise;
 
-    let exitState: IDomState | IDomStateAllFn;
-    let options: IFlowCommandOptions;
+    let exitState: IDomState | IDomStateAllFn | undefined;
+    let options: IFlowCommandOptions | undefined;
     if (optionsOrExitState) {
       if (typeof optionsOrExitState === 'function') exitState = { all: optionsOrExitState };
       else {
@@ -347,7 +349,7 @@ export default class Tab extends AwaitedEventTarget<IEventType> {
   public waitForResource(
     filter: IWaitForResourceFilter,
     options?: IWaitForResourceOptions,
-  ): Promise<Resource | WebsocketResource> {
+  ): Promise<Resource | WebsocketResource | null> {
     return Resource.waitForOne(this, filter, options);
   }
 
@@ -361,7 +363,7 @@ export default class Tab extends AwaitedEventTarget<IEventType> {
   public async waitForElement(
     element: ISuperElement,
     options?: IWaitForElementOptions,
-  ): Promise<ISuperElement> {
+  ): Promise<ISuperElement | null> {
     return await this.mainFrameEnvironment.waitForElement(element, options);
   }
 

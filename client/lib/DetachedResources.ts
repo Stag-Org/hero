@@ -19,7 +19,7 @@ export default class DetachedResources {
     );
   }
 
-  async get(name: string): Promise<DetachedResource> {
+  async get(name: string): Promise<DetachedResource | null> {
     const [coreSession, sessionId] = await Promise.all([
       this.#coreSessionPromise,
       this.#sessionIdPromise,

@@ -20,6 +20,7 @@ export default class HeroReplay extends TypedEventEmitter<{ connected: void }> {
   constructor(initializeOptions: IHeroReplayCreateOptions) {
     super();
     if ('hero' in initializeOptions) {
+      if (!initializeOptions.hero) throw new Error('HeroReplay was given an empty "hero" option');
       this.#hero = initializeOptions.hero;
     } else {
       this.#hero = new Hero(initializeOptions as IHeroCreateOptions);
@@ -39,7 +40,7 @@ export default class HeroReplay extends TypedEventEmitter<{ connected: void }> {
     return this.#hero.detachedResources;
   }
 
-  public getSnippet<T = any>(key: string): Promise<T> {
+  public getSnippet<T = any>(key: string): Promise<T | null> {
     return this.#hero.getSnippet<T>(key);
   }
 

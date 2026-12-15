@@ -17,7 +17,8 @@ export default class SnippetsTable extends SqliteTable<IDataSnippet> {
     return this.db
       .prepare(`select * from ${this.tableName} where name=:name`)
       .all({ name })
-      .map((x: IDataSnippet) => {
+      .map(row => {
+        const x = row as IDataSnippet;
         return {
           ...x,
           value: TypeSerializer.parse(x.value),

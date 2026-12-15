@@ -15,7 +15,8 @@ export default class CoreCommandQueue {
   public static maxCommandRetries = 3;
 
   public mode: ISessionCreateOptions['mode'];
-  public get lastCommandId(): number {
+  // undefined for the connection's own queue, which has no command counter
+  public get lastCommandId(): number | undefined {
     return this.commandCounter?.lastCommandId;
   }
 
@@ -23,7 +24,7 @@ export default class CoreCommandQueue {
     return this.internalState.lastCommand;
   }
 
-  public get commandMetadata(): Record<string, any> {
+  public get commandMetadata(): Record<string, any> | undefined {
     return this.internalState.commandMetadata;
   }
 
@@ -35,7 +36,7 @@ export default class CoreCommandQueue {
     this.internalState.retryingCommand = commandMeta;
   }
 
-  public get nextCommandId(): number {
+  public get nextCommandId(): number | undefined {
     return this.commandCounter?.nextCommandId;
   }
 
@@ -49,7 +50,7 @@ export default class CoreCommandQueue {
 
   private readonly internalState: {
     queue: Queue;
-    commandsToRecord: ICoreCommandRequestPayload['recordCommands'];
+    commandsToRecord: NonNullable<ICoreCommandRequestPayload['recordCommands']>;
     interceptFn?: (meta: ISessionMeta, command: string, ...args: any[]) => any;
     interceptQueue?: Queue;
     lastCommand?: Pick<
@@ -66,11 +67,12 @@ export default class CoreCommandQueue {
     shouldRetryCommands: boolean;
   };
 
-  private readonly commandCounter?: ICommandCounter;
+  private readonly commandCounter: ICommandCounter | null;
   private readonly sessionMarker: string = '';
-  private readonly meta: ISessionMeta;
+  // undefined for the connection's own queue
+  private readonly meta?: ISessionMeta;
   private readonly connection: ConnectionToHeroCore;
-  private flushOnTimeout: NodeJS.Timeout;
+  private flushOnTimeout?: NodeJS.Timeout;
   private flushes: Promise<any>[] = [];
   private callsiteLocator: CallsiteLocator;
 
@@ -79,9 +81,9 @@ export default class CoreCommandQueue {
   }
 
   constructor(
-    meta: (ISessionMeta & { sessionName: string }) | null,
+    meta: (ISessionMeta & { sessionName?: string }) | null,
     connection: ConnectionToHeroCore,
-    commandCounter: ICommandCounter,
+    commandCounter: ICommandCounter | null,
     callsiteLocator: CallsiteLocator,
     internalState?: CoreCommandQueue['internalState'],
   ) {
@@ -149,7 +151,7 @@ export default class CoreCommandQueue {
 
   public async flush(): Promise<void> {
     clearTimeout(this.flushOnTimeout);
-    this.flushOnTimeout = null;
+    this.flushOnTimeout = undefined;
     if (!this.internalState.commandsToRecord.length) return;
     const recordCommands = [...this.internalState.commandsToRecord];
     this.internalState.commandsToRecord.length = 0;
@@ -185,7 +187,7 @@ export default class CoreCommandQueue {
 
   public run<T>(command: string, ...args: any[]): Promise<T> {
     clearTimeout(this.flushOnTimeout);
-    this.flushOnTimeout = null;
+    this.flushOnTimeout = undefined;
 
     if (this.connection.disconnectAction) {
       throw new DisconnectedError(this.connection.transport.host);
@@ -197,7 +199,8 @@ export default class CoreCommandQueue {
     }
 
     if (this.internalState.interceptFn) {
-      const result = this.internalState.interceptFn(this.meta, command, ...args);
+      // intercepting is only done on tab and frame queues, which have a meta
+      const result = this.internalState.interceptFn(this.meta!, command, ...args);
       if (result && result instanceof Error) {
         result.stack += `${this.sessionMarker}`;
         throw result;
@@ -255,7 +258,7 @@ export default class CoreCommandQueue {
     this.internalQueue.stop(cancelError);
   }
 
-  public createSharedQueue(meta: ISessionMeta & { sessionName: string }): CoreCommandQueue {
+  public createSharedQueue(meta: ISessionMeta & { sessionName?: string }): CoreCommandQueue {
     return new CoreCommandQueue(
       meta,
       this.connection,
@@ -267,7 +270,7 @@ export default class CoreCommandQueue {
 
   public appendTrace(error: Error, startingTrace: string): void {
     const marker = this.sessionMarker;
-    const sessionLineDivider = error.stack.split(marker);
+    const sessionLineDivider = (error.stack ?? '').split(marker);
     if (sessionLineDivider.length > 1) {
       error.stack = `${sessionLineDivider[0].trimEnd()}\n${startingTrace}${marker}`;
     } else {
@@ -276,6 +279,7 @@ export default class CoreCommandQueue {
   }
 
   public decorateErrorStack(error: Error, callsite?: ISourceCodeLocation[]): void {
+    error.stack ??= '';
     if (!error.stack.includes(this.sessionMarker)) {
       error.stack += `${this.sessionMarker}`;
     }
@@ -312,7 +316,8 @@ export default class CoreCommandQueue {
     payload: Omit<ICoreCommandRequestPayload, 'meta' | 'messageId' | 'sendTime'>,
   ): Promise<T> {
     if (this.connection.disconnectAction) {
-      return Promise.resolve(null);
+      // commands sent while disconnecting resolve with null instead of failing
+      return Promise.resolve(null as T);
     }
 
     return await this.connection.sendRequest({
@@ -328,27 +333,26 @@ export default class CoreCommandQueue {
     // perform retries out of the "queue" so we don't get stuck
     let lastError = error;
     for (let retryNumber = 1; retryNumber < CoreCommandQueue.maxCommandRetries; retryNumber += 1) {
-      const shouldRetry = await this.shouldRetryCommand(
-        this.internalState.retryingCommand,
-        lastError,
-      );
-      if (!shouldRetry) break;
+      const retryingCommand = this.internalState.retryingCommand;
+      const shouldRetry = await this.shouldRetryCommand(retryingCommand, lastError);
+      if (!shouldRetry || !retryingCommand?.command) break;
 
       try {
         return await this.sendRequest<T>({
-          ...this.internalState.retryingCommand,
+          ...retryingCommand,
+          command: retryingCommand.command,
           retryNumber,
         });
       } catch (nestedError) {
-        lastError = nestedError;
+        lastError = nestedError as Error;
       }
     }
     throw lastError;
   }
 
   private async shouldRetryCommand(
-    command?: CoreCommandQueue['internalState']['lastCommand'],
-    error?: Error,
+    command: CoreCommandQueue['internalState']['lastCommand'],
+    error: Error,
   ): Promise<boolean> {
     for (const handler of this.internalState.commandRetryHandlerFns) {
       this.internalState.isCheckingForRetry = true;

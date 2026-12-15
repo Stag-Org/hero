@@ -61,7 +61,7 @@ export default class SessionLogsTable extends SqliteTable<ISessionLogRecord> {
           return value;
         })
       : null;
-    if (data === '{}') data = undefined;
+    if (data === '{}') data = null;
 
     return this.queuePendingInsert([
       log.id,

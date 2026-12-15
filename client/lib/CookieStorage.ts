@@ -31,7 +31,7 @@ export default class CookieStorage {
     }
   }
 
-  public async getItem(key: string): Promise<ICookie> {
+  public async getItem(key: string): Promise<ICookie | undefined> {
     const cookies = await this.getItems();
     return cookies?.find(x => x.name === key);
   }

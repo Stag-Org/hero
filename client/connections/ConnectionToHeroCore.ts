@@ -64,7 +64,7 @@ export default class ConnectionToHeroCore extends ConnectionToCore<any, {}> {
   public async createSession(
     options: ISessionCreateOptions,
     callsiteLocator: CallsiteLocator,
-  ): Promise<CoreSession> {
+  ): Promise<CoreSession | null> {
     try {
       return await this.coreSessions.create(options, callsiteLocator);
     } catch (error) {
@@ -73,7 +73,7 @@ export default class ConnectionToHeroCore extends ConnectionToCore<any, {}> {
     }
   }
 
-  public getSession(sessionId: string): CoreSession {
+  public getSession(sessionId: string): CoreSession | undefined {
     return this.coreSessions.get(sessionId);
   }
 
@@ -145,7 +145,7 @@ export default class ConnectionToHeroCore extends ConnectionToCore<any, {}> {
 
   protected override onEvent(payload: ICoreListenerPayload): void {
     const { meta, listenerId, data, lastCommandId } = payload;
-    const session = this.getSession(meta.sessionId);
+    const session = meta?.sessionId ? this.getSession(meta.sessionId) : undefined;
     session?.onEvent(meta, listenerId, data, lastCommandId);
     this.emit('event', { event: payload });
   }

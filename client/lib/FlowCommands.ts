@@ -7,7 +7,7 @@ import FlowCommand from './FlowCommand';
 export default class FlowCommands {
   private readonly flowCommands: FlowCommand<any>[] = [];
 
-  public get runningFlowCommand(): FlowCommand {
+  public get runningFlowCommand(): FlowCommand | undefined {
     return this.flowCommands.find(x => x.isRunning);
   }
 
@@ -19,14 +19,14 @@ export default class FlowCommands {
 
   public async create<T>(
     commandFn: () => Promise<T>,
-    exitState: IDomState,
+    exitState: IDomState | undefined,
     callsitePath: ISourceCodeLocation[],
-    options: IFlowCommandOptions,
+    options?: IFlowCommandOptions,
   ): Promise<FlowCommand<T>> {
     const id = this.flowCommands.length + 1;
     const parentFlow = this.runningFlowCommand;
 
-    let flowCommand: FlowCommand<T>;
+    let flowCommand: FlowCommand<T> | undefined;
     if (parentFlow && parentFlow.retryNumber > 0) {
       const callsiteJson = JSON.stringify(callsitePath);
       flowCommand = this.flowCommands.find(

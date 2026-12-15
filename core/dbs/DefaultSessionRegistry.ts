@@ -59,10 +59,8 @@ export default class DefaultSessionRegistry implements ISessionRegistry {
       return this.get(sessionId, customPath);
     }
 
-    if (entry) {
-      entry.connections += 1;
-      return entry.db;
-    }
+    entry.connections += 1;
+    return entry.db;
   }
 
   public async close(sessionId: string, isDeleteRequested: boolean): Promise<void> {

@@ -57,7 +57,7 @@ export type IMouseButton = keyof typeof MouseButton;
 
 export type IMousePositionXY = [number, number];
 
-export function isMousePositionXY(mousePosition: any): boolean {
+export function isMousePositionXY(mousePosition: unknown): mousePosition is IMousePositionXY {
   return (
     Array.isArray(mousePosition) &&
     mousePosition.length === 2 &&

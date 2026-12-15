@@ -2,7 +2,8 @@
 import type { Database as SqliteDatabase, Statement } from 'better-sqlite3';
 
 type SqliteTypes = 'INTEGER' | 'TEXT' | 'BLOB' | 'DATETIME';
-type IRecord = (string | number | Buffer | bigint)[];
+// a column value; null and undefined are stored as NULL
+type IRecord = (string | number | Buffer | bigint | null | undefined)[];
 
 export default abstract class SqliteTable<T> {
   // Not prepared for a read-only database, which never inserts.

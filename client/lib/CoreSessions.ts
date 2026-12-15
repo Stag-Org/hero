@@ -1,5 +1,5 @@
 import Queue from '@stag-org/commons/lib/Queue';
-import ISessionMeta from '@stag-org/hero-interfaces/ISessionMeta';
+import { ITabSessionMeta } from '@stag-org/hero-interfaces/ISessionMeta';
 import ISessionCreateOptions from '@stag-org/hero-interfaces/ISessionCreateOptions';
 import Resolvable from '@stag-org/commons/lib/Resolvable';
 import ConnectionToHeroCore from '../connections/ConnectionToHeroCore';
@@ -13,7 +13,7 @@ export default class CoreSessions {
 
   private readonly sessionsById = new Map<string, CoreSession>();
   private readonly queue: Queue;
-  private readonly sessionTimeoutMillis: number;
+  private readonly sessionTimeoutMillis?: number;
 
   constructor(
     readonly connection: ConnectionToHeroCore,
@@ -34,7 +34,7 @@ export default class CoreSessions {
       .run<void>(
         async () => {
           const sessionMeta = await this.connection.commandQueue.run<
-            ISessionMeta & { sessionToken: string }
+            ITabSessionMeta & { sessionToken: string }
           >(
             'Core.createSession',
             options,
@@ -67,7 +67,7 @@ export default class CoreSessions {
     return this.queue.canRunMoreConcurrently();
   }
 
-  public get(sessionId: string): CoreSession | null {
+  public get(sessionId: string): CoreSession | undefined {
     return this.sessionsById.get(sessionId);
   }
 

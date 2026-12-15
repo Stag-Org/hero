@@ -3,7 +3,7 @@ import {
   IInteractionGroups,
   isMousePositionXY,
 } from '@stag-org/unblocked-specification/agent/interact/IInteractions';
-import ISessionMeta from '@stag-org/hero-interfaces/ISessionMeta';
+import { ITabSessionMeta } from '@stag-org/hero-interfaces/ISessionMeta';
 import {
   ILoadStatus,
   ILocationTrigger,
@@ -46,12 +46,12 @@ export default class CoreFrameEnvironment {
   public frameId: number;
   public sessionId: string;
   public commandQueue: CoreCommandQueue;
-  public parentFrameId: number;
+  public parentFrameId?: number;
   public coreTab: CoreTab;
 
   constructor(
     coreTab: CoreTab,
-    meta: ISessionMeta & { sessionName: string },
+    meta: ITabSessionMeta & { sessionName?: string },
     parentFrameId?: number,
   ) {
     const { tabId, sessionId, frameId, sessionName } = meta;
@@ -96,7 +96,7 @@ export default class CoreFrameEnvironment {
   }
 
   public async detachElement(
-    name: string,
+    name: string | undefined,
     jsPath: IJsPath,
     waitForElement = false,
     saveToDb = true,
@@ -146,7 +146,7 @@ export default class CoreFrameEnvironment {
     return await AwaitedHandler.runMethod(awaitedPathState, element, isFocusedFnName, []);
   }
 
-  public async getNodePointer(node: INodeIsolate): Promise<INodePointer> {
+  public async getNodePointer(node: INodeIsolate): Promise<INodePointer | undefined> {
     return await AwaitedHandler.createNodePointer(awaitedPathState, node);
   }
 
@@ -175,8 +175,8 @@ export default class CoreFrameEnvironment {
 
   public async waitForElement(
     element: ISuperElement,
-    options: IWaitForElementOptions,
-  ): Promise<ISuperElement> {
+    options?: IWaitForElementOptions,
+  ): Promise<ISuperElement | null> {
     if (!element) throw new Error('Element being waited for is null');
     const { waitForVisible, waitForHidden, waitForClickable, timeoutMs } = options ?? {};
     try {
@@ -200,7 +200,7 @@ export default class CoreFrameEnvironment {
         else state = 'exist';
         const message = error.message;
         error.message = `Timeout waiting for element to ${state}`;
-        error.stack = error.stack.replace(message, error.message);
+        error.stack = error.stack?.replace(message, error.message);
         throw error;
       }
       throw error;
@@ -218,13 +218,13 @@ export default class CoreFrameEnvironment {
     );
   }
 
-  public async waitForLoad(status: ILoadStatus, opts: IWaitForOptions): Promise<void> {
+  public async waitForLoad(status: ILoadStatus, opts?: IWaitForOptions): Promise<void> {
     await this.commandQueue.run('FrameEnvironment.waitForLoad', status, opts);
   }
 
   public async waitForLocation(
     trigger: ILocationTrigger,
-    opts: IWaitForOptions,
+    opts?: IWaitForOptions,
   ): Promise<IResourceMeta> {
     return await this.commandQueue.run('FrameEnvironment.waitForLocation', trigger, opts);
   }

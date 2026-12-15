@@ -52,7 +52,7 @@ export default class Interactor {
 }
 
 function convertToInteractionGroups(interactions: IInteractions): IInteractionGroups {
-  let lastPosition: ICoreMousePosition = [0, 0];
+  let lastPosition: ICoreMousePosition | undefined = [0, 0];
   const interactionGroups: IInteractionGroups = [];
   interactions.forEach(interaction => {
     if (typeof interaction === 'string') {
@@ -75,7 +75,7 @@ function convertToCoreMousePosition(
     return { mousePosition: mousePosition as IMousePositionXY };
   }
 
-  let verification: IElementInteractVerification;
+  let verification: IElementInteractVerification | undefined;
   let element: ISuperElement;
   if (isAwaitedNode((mousePosition as ISuperElementWithVerification).element)) {
     mousePosition = mousePosition as ISuperElementWithVerification;

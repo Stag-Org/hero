@@ -4,24 +4,29 @@ import IHttpResourceLoadDetails from '@stag-org/unblocked-specification/agent/ne
 import IResourceMeta from '@stag-org/unblocked-specification/agent/net/IResourceMeta';
 import CoreTab from './CoreTab';
 
+// the fields are undefined (or null) when the resource got no response
 export default class ResourceResponse {
-  public readonly url: string;
-  public readonly timestamp: Date;
-  public readonly headers: IHttpHeaders;
+  public readonly url?: string;
+  public readonly timestamp?: Date | null;
+  public readonly headers?: IHttpHeaders;
   public readonly trailers?: IHttpHeaders;
   public readonly browserServedFromCache?: IHttpResourceLoadDetails['browserServedFromCache'];
   public readonly browserLoadFailure?: string;
-  public readonly browserLoadedTime?: Date;
-  public readonly remoteAddress: string;
-  public readonly statusCode: number;
+  public readonly browserLoadedTime?: Date | null;
+  public readonly remoteAddress?: string | null;
+  public readonly statusCode?: number;
   public readonly statusMessage?: string;
   public readonly bodyBytes?: number;
 
   #coreTab: Promise<CoreTab>;
-  #resourceId?: number;
-  #response: IResourceResponse;
+  #resourceId: number;
+  #response?: IResourceResponse;
 
-  constructor(coreTab: Promise<CoreTab>, response: IResourceResponse, resourceId: number) {
+  constructor(
+    coreTab: Promise<CoreTab>,
+    response: IResourceResponse | undefined,
+    resourceId: number,
+  ) {
     this.#coreTab = coreTab;
     this.#response = response;
     this.#resourceId = resourceId;
@@ -42,24 +47,25 @@ export default class ResourceResponse {
     }
   }
 
-  public get buffer(): Promise<Buffer> {
+  public get buffer(): Promise<Buffer | null> {
     if (this.#response?.buffer) return Promise.resolve(this.#response.buffer);
     const id = this.#resourceId;
     return this.#coreTab.then(x => x.getResourceProperty(id, `response.buffer`));
   }
 
-  public get text(): Promise<string> {
+  public get text(): Promise<string | undefined> {
     return this.buffer.then(x => x?.toString());
   }
 
   public get json(): Promise<any> {
-    return this.text.then(JSON.parse);
+    // JSON.parse throws for a missing body, as before
+    return this.text.then(text => JSON.parse(text ?? ''));
   }
 }
 
 export function createResourceResponse(
   coreTab: Promise<CoreTab>,
-  resourceMeta?: IResourceMeta,
+  resourceMeta: IResourceMeta,
 ): ResourceResponse {
   return new ResourceResponse(coreTab, resourceMeta.response, resourceMeta.id);
 }

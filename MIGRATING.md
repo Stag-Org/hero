@@ -537,9 +537,10 @@ folder.
   instead of emulator polyfills, so calls reach Chrome: a Linux server has no Bluetooth adapter or
   share service, so `requestDevice()` and `share()` fail as on a desktop without them. macOS
   sessions keep reporting `getAvailability()` as `true`.
-- **Stricter types in `@stag-org/commons`, `@stag-org/net`, the MITM proxy and the agent.**
-  _Unreleased (#59)._ `commons`, `specification`, `net`, `js-path`, `agent/mitm-socket`,
-  `agent/mitm`, `agent/main`, the default human emulator and the ad blocker now compile with
+- **Stricter types in `@stag-org/commons`, `@stag-org/net`, the MITM proxy, the agent and the
+  client.** _Unreleased (#59)._ `commons`, `specification`, `net`, `js-path`, `agent/mitm-socket`,
+  `agent/mitm`, `agent/main`, `interfaces`, `client`, `plugin-utils`, the default human emulator,
+  the default browser emulator, `real-user-agents`, `execute-js` and the ad blocker now compile with
   `strict: true`, so some types say what the code already returned. This only matters to code
   compiled with `strictNullChecks`:
 
@@ -587,6 +588,17 @@ folder.
     installed, `buildUserAgentData` and `findWithSelector` can return `null`, and
     `MmdbGeoIpResolver` takes a `null` city database path. In `@stag-org/real-user-agents`:
     `RealUserAgents.findById` can return `undefined` and `findClosestVersionMatch` `null`.
+  - In the client (`@stag-org/hero`): `findResource` and `waitForResource` can resolve `null`, and
+    so can `Tab.waitForElement`, the `$waitFor*` element extensions, `getSnippet`,
+    `DetachedElements.get` and `DetachedResources.get`; `sessionName` and `coreHost` can be
+    `undefined`, and so can `CookieStorage.getItem`; `Resource.buffer` and `text`, and the fields of
+    `ResourceResponse` and `ResourceRequest`, are optional for a resource without a response (or
+    request details). `CoreSession.hero` is removed (it was never set). In the specification:
+    `IResourceResponse`'s `url`, `timestamp` and `statusCode` are optional and `remoteAddress` and
+    `buffer` can be `null`, `IResourceRequest.postData` can be `null`, `IResourceSummary.statusCode`
+    is optional, `isMousePositionXY` is a type guard, and `ISessionMeta` has a new `ITabSessionMeta`
+    (both ids set). `@stag-org/awaited-dom`'s `createNodePointer` can resolve `undefined`, and
+    `decompressBuffer` (commons) accepts a `null` or `undefined` buffer and encoding.
 
   Runtime changes: a log entry whose `error` field is `null` no longer throws; `WsTransportToCore`
   given an empty host fails with "No host given for the connection to Core" instead of a
@@ -616,7 +628,18 @@ folder.
   back to the window framing instead of `NaN`; a user agent string without a browser version parses
   as version 1.0 instead of throwing; and the unused `lib/plugins/FirstPartyCookiesPlugin` (Safari
   cookie rules, never registered) is removed. `RealUserAgents.extractMetaFromUserAgentId` throws a
-  clear error for a string that is not a user agent id.
+  clear error for a string that is not a user agent id. In the client: when Core disconnects while a
+  session is being created, Hero's commands reject with "No connection to Hero Core established."
+  (they failed with a `TypeError` on `null`); a FlowCommand that is still not complete after
+  `maxRetries` now throws, as documented (it resolved `undefined`); `hero.on`, `once` and `off` for
+  `'connected'` return a resolved promise instead of `undefined`; a detached resource without a
+  response no longer throws while it is built; `$exists` resolves `false` instead of `undefined`;
+  and a detached element without HTML, a file chooser in an unknown frame, an empty `hero` given to
+  `HeroReplay` and a plugin command for a tab that is not open fail with a clear error. In Core's
+  session database: `ResourcesTable.updateSeenAtCommandId` wrote its two values to each other's
+  columns (nothing called it yet), a session record with an empty viewport or device profile no
+  longer throws when read, and `FramesTable.mainFrameIds` returns an empty set for an unknown tab
+  instead of `undefined`.
 
 ---
 

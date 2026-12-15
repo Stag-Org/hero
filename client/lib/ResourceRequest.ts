@@ -3,15 +3,16 @@ import IResourceRequest from '@stag-org/unblocked-specification/agent/net/IResou
 import IResourceMeta from '@stag-org/unblocked-specification/agent/net/IResourceMeta';
 import CoreTab from './CoreTab';
 
+// the fields are undefined when the resource has no request details
 export default class ResourceRequest {
-  public readonly url: string;
-  public readonly timestamp: Date;
-  public readonly headers: IHttpHeaders;
+  public readonly url?: string;
+  public readonly timestamp?: Date | null;
+  public readonly headers?: IHttpHeaders;
   public readonly trailers?: IHttpHeaders;
-  public readonly method: string;
+  public readonly method?: string;
 
   #request: IResourceRequest;
-  #resourceId?: number;
+  #resourceId: number;
   #coreTab: Promise<CoreTab>;
 
   constructor(coreTab: Promise<CoreTab>, request: IResourceRequest, resourceId: number) {
@@ -26,7 +27,7 @@ export default class ResourceRequest {
     }
   }
 
-  public get postData(): Promise<Buffer> {
+  public get postData(): Promise<Buffer | null> {
     if (this.#request?.postData) return Promise.resolve(this.#request.postData);
     const id = this.#resourceId;
     return this.#coreTab.then(x => x.getResourceProperty(id, `request.postData`));

@@ -6,7 +6,7 @@ export default interface IResourceSummary {
   id: number;
   tabId: number;
   frameId: number;
-  statusCode: number;
+  statusCode?: number;
   type: IResourceType;
   redirectedToUrl?: string;
   timestamp?: number;
