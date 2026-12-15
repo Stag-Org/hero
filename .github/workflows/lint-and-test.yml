@@ -173,6 +173,11 @@ jobs:
         if: ${{ matrix.os == 'ubuntu-22.04' && matrix.node-version == 26 }}
         run: NODE_OPTIONS=--max-old-space-size=4096 yarn lint
 
+      - name: Check the README support matrix (#60)
+        # README.md's support matrix is generated from package.json, this workflow and the emulator data
+        if: ${{ matrix.os == 'ubuntu-22.04' && matrix.node-version == 26 }}
+        run: node scripts/support-matrix.js --check
+
       - name: Run tests
         if: ${{ !(inputs.worker_stress_rounds > 0) }}
         run: yarn jest --testTimeout=60000 --maxWorkers=1 --forceExit

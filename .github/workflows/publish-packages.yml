@@ -11,6 +11,12 @@ on:
         description: 'Tag to publish, for example v2.0.0-alpha.36'
         required: true
         type: string
+  # the Release workflow calls it after creating the release
+  workflow_call:
+    inputs:
+      ref:
+        required: true
+        type: string
 
 jobs:
   publish:

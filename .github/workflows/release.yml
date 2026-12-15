@@ -1,0 +1,173 @@
+name: Release
+
+# One run makes a release from main (issue #60; RELEASING.md): checks, the Go connect binaries, the tag, the GitHub
+# release with the version's CHANGELOG.md section as its notes, then the @stag-org packages.
+#
+# Before running it, merge the release pull request (versions bumped, CHANGELOG.md entry, MIGRATING.md items moved
+# from Unreleased) and wait for its Test Matrix run on main to pass. The version comes from lerna.json.
+# Leave "dry_run" on to run every check and build the binaries without tagging or publishing anything.
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Check and build only: no tag, release or packages'
+        type: boolean
+        default: true
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Check main is ready to release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      packages: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      sha: ${{ steps.version.outputs.sha }}
+    steps:
+      - name: Only from main
+        if: ${{ github.ref != 'refs/heads/main' }}
+        run: |
+          echo "::error::Releases are made from main only (this run is on ${{ github.ref }})"
+          exit 1
+
+      - uses: actions/checkout@v4
+
+      - id: version
+        name: Read the version
+        run: |
+          version=$(node -p "require('./lerna.json').version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "sha=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+          echo "Releasing v$version from $GITHUB_SHA"
+
+      - name: Every package has the version
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          bad=0
+          for manifest in $(git ls-files '*package.json' | grep -v node_modules); do
+            read -r name version private <<<"$(node -p "const p=require('./$manifest'); [p.name, p.version, !!p.private].join(' ')")"
+            if [[ "$name" == @stag-org/* ]] && [ "$private" != "true" ] && [ "$version" != "$VERSION" ]; then
+              echo "::error file=$manifest::$name is $version, not $VERSION"
+              bad=1
+            fi
+          done
+          exit $bad
+
+      - name: The version is new
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" >/dev/null; then
+            echo "::error::Tag v$VERSION already exists: bump the version first"
+            exit 1
+          fi
+          echo "//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}" >> ~/.npmrc
+          if npm view "@stag-org/hero@$VERSION" version --registry https://npm.pkg.github.com >/dev/null 2>&1; then
+            echo "::error::@stag-org/hero@$VERSION is already published"
+            exit 1
+          fi
+
+      - name: CHANGELOG.md has the version
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          node -e '
+            const text = require("fs").readFileSync("CHANGELOG.md", "utf8");
+            const start = text.indexOf("# [" + process.env.VERSION + "]");
+            if (start === -1) { console.error("::error::CHANGELOG.md has no entry for " + process.env.VERSION); process.exit(1); }
+            const next = text.indexOf("\n# [", start + 1);
+            const section = text.slice(text.indexOf("\n", start) + 1, next === -1 ? undefined : next).trim();
+            require("fs").writeFileSync("release-notes.md", section + "\n");
+          '
+          cat release-notes.md
+
+      - name: MIGRATING.md has nothing Unreleased
+        run: |
+          if grep -nE '_Unreleased' MIGRATING.md; then
+            echo "::error::MIGRATING.md still tags items Unreleased: tag them with this release"
+            exit 1
+          fi
+
+      - name: The Test Matrix passed on this commit
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          conclusion=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/lint-and-test.yml/runs?head_sha=$GITHUB_SHA&event=push&per_page=1" \
+            --jq '.workflow_runs[0].conclusion // "none"')
+          if [ "$conclusion" != "success" ]; then
+            echo "::error::The Test Matrix run for $GITHUB_SHA on main is '$conclusion', not success"
+            exit 1
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-notes
+          path: release-notes.md
+
+  release:
+    name: ${{ inputs.dry_run && 'Build' || 'Tag and release' }} v${{ needs.check.outputs.version }}
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-notes
+          path: ${{ runner.temp }}
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: agent/mitm-socket/go/go.mod
+
+      - name: Create the tag
+        # GoReleaser reads the version from the tag. A tag pushed with this workflow's token does not start the
+        # "New Version" workflow, so the release is made once, here.
+        run: |
+          git tag "v$VERSION" "${{ needs.check.outputs.sha }}"
+          if [ "${{ inputs.dry_run }}" != "true" ]; then
+            git push origin "refs/tags/v$VERSION"
+          fi
+
+      - name: Build the connect binaries and create the release
+        uses: goreleaser/goreleaser-action@v6
+        with:
+          version: '~> v2'
+          args: >-
+            release --clean --skip=validate --release-notes ${{ runner.temp }}/release-notes.md
+            ${{ inputs.dry_run && '--skip=publish' || '' }}
+          workdir: ${{ github.workspace }}/agent/mitm-socket
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: List the binaries
+        run: ls -la agent/mitm-socket/dist/*.gz agent/mitm-socket/dist/connect.checksum
+
+  publish:
+    name: Publish packages
+    needs: [check, release]
+    if: ${{ !inputs.dry_run }}
+    uses: ./.github/workflows/publish-packages.yml
+    with:
+      ref: v${{ needs.check.outputs.version }}
+    secrets: inherit
+    permissions:
+      contents: read
+      packages: write
