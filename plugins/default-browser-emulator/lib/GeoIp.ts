@@ -37,15 +37,15 @@ export interface IGeoIpResolver {
 export class MmdbGeoIpResolver implements IGeoIpResolver {
   public static refreshCheckIntervalMs = 5 * 60e3;
 
-  private readonly cityDatabase: MmdbFile<CityResponse>;
-  private readonly asnDatabase: MmdbFile<AsnResponse>;
+  private readonly cityDatabase?: MmdbFile<CityResponse>;
+  private readonly asnDatabase?: MmdbFile<AsnResponse>;
 
   /**
    * @param databasePath path of a city database (may be null when only an ASN database is given)
    * @param options.asnDatabasePath path of an ASN database
    */
   constructor(
-    readonly databasePath: string,
+    readonly databasePath: string | null | undefined,
     options: { asnDatabasePath?: string } = {},
   ) {
     if (databasePath) this.cityDatabase = new MmdbFile(databasePath);
@@ -58,7 +58,7 @@ export class MmdbGeoIpResolver implements IGeoIpResolver {
     const mapped = address?.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/i);
     if (mapped) address = mapped[1];
 
-    if (!isIP(address)) return null;
+    if (!address || !isIP(address)) return null;
 
     const [record, asnRecord] = await Promise.all([
       this.cityDatabase?.get(address),
@@ -82,23 +82,25 @@ export class MmdbGeoIpResolver implements IGeoIpResolver {
 }
 
 class MmdbFile<T extends Response> {
-  private reader: Reader<T>;
-  private loadedMtimeMs: number;
+  private reader?: Reader<T>;
+  private loadedMtimeMs?: number;
   private lastCheckedAt = 0;
-  private loading: Promise<void>;
+  private loading?: Promise<void>;
 
   constructor(readonly path: string) {}
 
   public async get(address: string): Promise<T | null> {
-    await this.load();
+    const reader = await this.load();
     // an IPv4-only database has no place to look up an IPv6 address
-    if (isIP(address) === 6 && this.reader.metadata.ipVersion === 4) return null;
-    return this.reader.get(address);
+    if (isIP(address) === 6 && reader.metadata.ipVersion === 4) return null;
+    return reader.get(address);
   }
 
-  private async load(): Promise<void> {
+  private async load(): Promise<Reader<T>> {
     const now = Date.now();
-    if (this.reader && now - this.lastCheckedAt < MmdbGeoIpResolver.refreshCheckIntervalMs) return;
+    if (this.reader && now - this.lastCheckedAt < MmdbGeoIpResolver.refreshCheckIntervalMs) {
+      return this.reader;
+    }
 
     this.loading ??= (async () => {
       try {
@@ -112,10 +114,13 @@ class MmdbFile<T extends Response> {
         if (!this.reader) throw error;
       } finally {
         this.lastCheckedAt = Date.now();
-        this.loading = null;
+        this.loading = undefined;
       }
     })();
     await this.loading;
+    // the first load throws instead of leaving no reader
+    if (!this.reader) throw new Error(`Could not load ${this.path}`);
+    return this.reader;
   }
 }
 
@@ -130,7 +135,7 @@ export function getDefaultGeoIpResolver(): IGeoIpResolver | null {
   return new MmdbGeoIpResolver(databasePath, { asnDatabasePath });
 }
 
-export function isValidTimezoneId(timezoneId: string): boolean {
+export function isValidTimezoneId(timezoneId: string | undefined): timezoneId is string {
   if (!timezoneId || typeof timezoneId !== 'string') return false;
   try {
     new Intl.DateTimeFormat('en-US', { timeZone: timezoneId }).format();

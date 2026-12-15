@@ -33,12 +33,14 @@ export default async function lookupPublicIp(
   const requestOptions: http.RequestOptions = {
     method: 'GET',
   };
-  let socketWrapper: IHttpSocketWrapper;
+  // hostname, not host: host includes the port of a lookup service url that has one
+  const hostname = parseLookupServiceUrl.hostname;
+  if (!hostname) throw new Error(`Not an IP lookup service URL: ${ipLookupServiceUrl}`);
+  let socketWrapper: IHttpSocketWrapper | undefined;
   const socketOptions = {
-    // hostname, not host: host includes the port of a lookup service url that has one
-    host: parseLookupServiceUrl.hostname,
+    host: hostname,
     port: String(port),
-    servername: parseLookupServiceUrl.hostname,
+    servername: hostname,
     keepAlive: false,
     isSsl: ipLookupServiceUrl.startsWith('https'),
     proxyUrl,
@@ -50,7 +52,8 @@ export default async function lookupPublicIp(
       sharedSession = new MitmSocketSession(log, {
         rejectUnauthorized: false,
       });
-      ShutdownHandler.register(() => sharedSession.close());
+      const session = sharedSession;
+      ShutdownHandler.register(() => session.close());
     }
     socketWrapper = new MitmSocket(`session${ipLookupServiceUrl}`, log, socketOptions);
   }
@@ -60,23 +63,27 @@ export default async function lookupPublicIp(
   }
 
   if (socketWrapper?.isHttp2()) {
+    const wrapper = socketWrapper;
+    const socket = requireSocket(wrapper);
     const h2Client = http2.connect(`https://${parseLookupServiceUrl.host}`, {
-      createConnection: () => socketWrapper.socket,
+      createConnection: () => socket,
     });
     try {
-      const ip = await http2Get(parseLookupServiceUrl.path, h2Client);
+      const ip = await http2Get(parseLookupServiceUrl.path ?? '/', h2Client);
       if (!proxyUrl && !agent) cachedMachineIp = ip;
       return ip;
     } finally {
       h2Client.close();
-      socketWrapper?.close();
+      wrapper.close();
     }
   }
 
   try {
     if (socketWrapper) {
-      requestOptions.createConnection = () => socketWrapper.socket;
-      requestOptions.agent = null;
+      const socket = requireSocket(socketWrapper);
+      requestOptions.createConnection = () => socket;
+      // no agent: the request uses createConnection (null and undefined do the same here)
+      requestOptions.agent = undefined;
     }
 
     const ip = await httpGet(ipLookupServiceUrl, requestOptions);
@@ -92,7 +99,8 @@ export function httpGet(requestUrl: string, requestOptions: RequestOptions): Pro
 
   return new Promise<string>((resolve, reject) => {
     const request = httpModule.request(requestUrl, requestOptions, async res => {
-      if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+      const statusCode = res.statusCode ?? 0;
+      if (statusCode >= 300 && statusCode < 400 && res.headers.location) {
         resolve(httpGet(res.headers.location, requestOptions));
         return;
       }
@@ -123,13 +131,20 @@ export async function http2Get(path: string, h2Client: http2.ClientHttp2Session)
 
 const parsedLookupServicesByUrl = new Map<string, RequestOptions>();
 function parse(requestUrl: string): RequestOptions {
-  if (!parsedLookupServicesByUrl.has(requestUrl)) {
-    const options = url.parse(requestUrl);
-    options.port ||= requestUrl.startsWith('https') ? '443' : '80';
-
+  let options: RequestOptions | undefined = parsedLookupServicesByUrl.get(requestUrl);
+  if (!options) {
+    const parsed = url.parse(requestUrl);
+    parsed.port ||= requestUrl.startsWith('https') ? '443' : '80';
+    options = parsed;
     parsedLookupServicesByUrl.set(requestUrl, options);
   }
-  return parsedLookupServicesByUrl.get(requestUrl);
+  return options;
+}
+
+function requireSocket(wrapper: IHttpSocketWrapper): NonNullable<IHttpSocketWrapper['socket']> {
+  // a socket made without a connection (a proxy and no agent) has none, and the request would hang
+  if (!wrapper.socket) throw new Error('The IP lookup socket is not connected');
+  return wrapper.socket;
 }
 
 export const IpLookupServices = {

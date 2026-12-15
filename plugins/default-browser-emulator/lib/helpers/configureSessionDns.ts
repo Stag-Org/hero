@@ -1,9 +1,9 @@
 import IDnsSettings from '@stag-org/unblocked-specification/agent/net/IDnsSettings';
-import IEmulationProfile from '@stag-org/unblocked-specification/plugin/IEmulationProfile';
+import IResolvedEmulationProfile from '../IResolvedEmulationProfile';
 
 export default function configureSessionDns(
-  emulationProfile: IEmulationProfile,
+  emulationProfile: IResolvedEmulationProfile,
   settings: IDnsSettings,
 ): void {
-  settings.dnsOverTlsConnection = null;
+  settings.dnsOverTlsConnection = undefined;
 }

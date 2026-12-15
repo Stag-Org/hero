@@ -1,5 +1,5 @@
 import IDevtoolsSession from '@stag-org/unblocked-specification/agent/browser/IDevtoolsSession';
-import IEmulationProfile from '@stag-org/unblocked-specification/plugin/IEmulationProfile';
+import IResolvedEmulationProfile from '../IResolvedEmulationProfile';
 
 /**
  * Device values Chrome sets itself over the DevTools protocol, so no page script replaces a getter for them (#46).
@@ -54,7 +54,9 @@ export default async function setNativeDeviceOverrides(
   await Promise.all(promises);
 }
 
-export function canDevtoolsOverrideNetworkState(emulationProfile: IEmulationProfile): boolean {
+export function canDevtoolsOverrideNetworkState(
+  emulationProfile: IResolvedEmulationProfile,
+): boolean {
   const major = Number.parseInt(emulationProfile.browserEngine?.fullVersion?.split('.')[0], 10);
   return !Number.isFinite(major) || major >= 142;
 }

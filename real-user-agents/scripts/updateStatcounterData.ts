@@ -21,7 +21,7 @@ export default async function updateStatcounterData(): Promise<void> {
   for (const stat of stats) {
     const filePath = getDataFilePath(`external-raw/statcounter/${stat}.json`);
     const data = await readFileAsJson<IStatcounterMarketshare>(filePath);
-    if (moment().isSame(moment(data.lastModified), 'month')) {
+    if (data && moment().isSame(moment(data.lastModified), 'month')) {
       console.log(`Data still current for ${stat}`);
       continue;
     }

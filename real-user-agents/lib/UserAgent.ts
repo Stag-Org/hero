@@ -14,7 +14,7 @@ export default class UserAgent implements IUserAgent {
   public operatingSystemId: string;
   public operatingSystemVersion: IOperatingSystemVersion;
   public browserId: string;
-  public browserBaseVersion: [major: number, minor: number, patch: number, patch?: number];
+  public browserBaseVersion: [major: number, minor: number, build?: number, patch?: number];
   public marketshare: number;
   public stablePatchVersions: number[];
   public allPatchVersions: number[];
@@ -55,7 +55,7 @@ export default class UserAgent implements IUserAgent {
 
   public static parse(
     object: { pattern: string },
-    patchVersion: number | string,
+    patchVersion: number | string | undefined,
     osVersion: string,
   ): string {
     let pattern = object.pattern.replace('$patch$', String(patchVersion));

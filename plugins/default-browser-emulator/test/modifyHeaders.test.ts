@@ -1,5 +1,5 @@
 import IHttpResourceLoadDetails from '@stag-org/unblocked-specification/agent/net/IHttpResourceLoadDetails';
-import IEmulationProfile from '@stag-org/unblocked-specification/plugin/IEmulationProfile';
+import IResolvedEmulationProfile from '../lib/IResolvedEmulationProfile';
 import DataLoader from '../lib/DataLoader';
 import BrowserEngineOptions from '../lib/BrowserEngineOptions';
 import UserAgentOptions from '../lib/UserAgentOptions';
@@ -22,7 +22,7 @@ const userAgentOption = selectUserAgentOption(
 );
 const data = dataLoader.as(userAgentOption);
 const userAgentData = buildUserAgentData(userAgentOption, data);
-const emulationProfile = { userAgentOption, locale: 'en-US' } as IEmulationProfile;
+const emulationProfile = { userAgentOption, locale: 'en-US' } as IResolvedEmulationProfile;
 
 const clientHints = {
   'sec-ch-ua': '"Chromium";v="158"',

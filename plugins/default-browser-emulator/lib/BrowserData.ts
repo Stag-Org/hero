@@ -24,7 +24,7 @@ export default class BrowserData implements IBrowserData {
   private readonly dataLoader: DataLoader;
   private readonly baseDataDir: string;
   private readonly osDataDir: string;
-  private domPolyfillFilename: string;
+  private domPolyfillFilename?: string;
 
   constructor(dataLoader: DataLoader, userAgentOption: IUserAgentOption) {
     const browserId = createBrowserId(userAgentOption);
@@ -66,7 +66,7 @@ export default class BrowserData implements IBrowserData {
     return loadData(`${this.osDataDir}/codecs.json`);
   }
 
-  public get userAgentHints(): IDataUserAgentHints {
+  public get userAgentHints(): IDataUserAgentHints | undefined {
     const path = `${this.osDataDir}/user-agent-hints.json`;
     if (!Fs.existsSync(path)) return undefined;
     return loadData(path);
@@ -84,7 +84,7 @@ export default class BrowserData implements IBrowserData {
     return loadData(`${this.osDataDir}/http2-session.json`);
   }
 
-  public get windowChrome(): IDataWindowChrome {
+  public get windowChrome(): IDataWindowChrome | undefined {
     try {
       return loadData(`${this.osDataDir}/window-chrome.json`);
     } catch (e) {
@@ -100,7 +100,7 @@ export default class BrowserData implements IBrowserData {
     return loadData(`${this.osDataDir}/window-navigator.json`);
   }
 
-  public get domPolyfill(): IDataDomPolyfill {
+  public get domPolyfill(): IDataDomPolyfill | undefined {
     try {
       this.domPolyfillFilename ??= extractPolyfillFilename(this.osDataDir);
       return loadData(`${this.osDataDir}/${this.domPolyfillFilename}`);
@@ -169,7 +169,7 @@ function getOperatingSystemParts(userAgentOption: IUserAgentOption): {
     [major, minor] = convertMacOsVersionString([major, minor].filter(x => x).join('.')).split('.');
   }
   if (name.startsWith('win') && version.minor === '0') {
-    minor = null;
+    minor = '';
   }
   const finalVersion = [major, minor].filter(x => x).join('-');
   return { name, version: finalVersion };

@@ -61,7 +61,7 @@ export default async function importMacOsVersions(): Promise<void> {
     return results;
   })()`);
     const filePath = getDataFilePath('os-mappings/darwinToMacOsVersionMap.json');
-    const existing = await readFileAsJson<{ [osId: string]: string }>(filePath);
+    const existing = (await readFileAsJson<{ [osId: string]: string }>(filePath)) ?? {};
     for (const { darwinVersion, macOsVersion } of versions) {
       existing[darwinVersion] = macOsVersion;
     }

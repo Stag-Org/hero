@@ -7,12 +7,15 @@ import INewDocumentInjectedScript from '../interfaces/INewDocumentInjectedScript
 export default async function setPageDomOverrides(
   domOverrides: DomOverridesBuilder,
   data: IBrowserData,
-  pageOrFrame: IPage,
+  // a frame's page, which is set for every frame Hero tracks
+  pageOrFrame: IPage | undefined,
   devtoolsSession?: IDevtoolsSession,
 ): Promise<void> {
-  if (!domOverrides.hasScripts('page')) return;
+  if (!pageOrFrame || !domOverrides.hasScripts('page')) return;
   const script = domOverrides.build('page');
-  const callbacks: { [name: string]: INewDocumentInjectedScript['callback']['fn'] } = {};
+  const callbacks: {
+    [name: string]: NonNullable<INewDocumentInjectedScript['callback']>['fn'];
+  } = {};
   for (const { name, fn } of script.callbacks) {
     callbacks[name] = fn;
   }

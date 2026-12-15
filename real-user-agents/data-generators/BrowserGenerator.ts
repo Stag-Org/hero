@@ -26,7 +26,7 @@ export default class BrowserGenerator {
       } catch (err) {
         console.warn(
           '%s. Update descriptions at "%s" and release dates at "%s"',
-          err.message,
+          (err as Error).message,
           `data/manual/browserDescriptions.json`,
           `data/manual/browserReleaseDates.json`,
         );

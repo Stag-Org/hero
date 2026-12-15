@@ -5,7 +5,7 @@ import { defaultBrowserEngine } from '../../index';
 export default function selectBrowserEngineOption(
   browserEngineId: string,
   browserEngineOptions: IDataBrowserEngineOptions,
-): IBrowserEngineOption {
+): IBrowserEngineOption | undefined {
   const browserEngineOption = browserEngineOptions.find(x => x.id === browserEngineId);
-  return browserEngineOption ?? browserEngineOptions.find(x => x.id === defaultBrowserEngine.id);
+  return browserEngineOption ?? browserEngineOptions.find(x => x.id === defaultBrowserEngine?.id);
 }

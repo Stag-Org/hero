@@ -13,7 +13,7 @@ import IUserAgentData from '../../interfaces/IUserAgentData';
 export default function buildUserAgentData(
   userAgentOption: IUserAgentOption,
   data: Pick<IBrowserData, 'windowNavigator' | 'userAgentHints'>,
-): IUserAgentData {
+): IUserAgentData | null {
   const navigatorUaData = data.windowNavigator.navigator.userAgentData;
   if (!navigatorUaData) return null;
 
@@ -74,7 +74,10 @@ export function isPlaceholderBrand(brand: string): boolean {
  * (https://learn.microsoft.com/en-us/microsoft-edge/web-platform/how-to-detect-win11: Windows 10 releases
  * report 1.0.0 to 10.0.0, Windows 11 13.0.0 and above).
  */
-export function isRealPlatformVersion(userAgentOption: IUserAgentOption, version: string): boolean {
+export function isRealPlatformVersion(
+  userAgentOption: IUserAgentOption,
+  version: string | undefined,
+): version is string {
   if (!version || !/^\d+\.\d+\.\d+$/.test(version)) return false;
   if (userAgentOption.operatingSystemCleanName === 'windows') {
     const major = Number(version.split('.')[0]);
@@ -92,7 +95,7 @@ export function isRealPlatformVersion(userAgentOption: IUserAgentOption, version
  */
 export function choosePlatformVersion(
   userAgentOption: IUserAgentOption,
-  userAgentHints: IDataUserAgentHints,
+  userAgentHints: IDataUserAgentHints | undefined,
 ): string {
   const collected = userAgentHints?.jsHighEntropyHints?.platformVersion;
   const own = userAgentOption.uaClientHintsPlatformVersion;

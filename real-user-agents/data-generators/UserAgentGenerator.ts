@@ -52,8 +52,8 @@ export default class UserAgentGenerator {
 
         const regexp = /Chrome\/([0-9]+.[0-9]+.[0-9]+.([0-9]+))/;
         const userAgentMatches = userAgentString.match(regexp);
-        const fullUa = userAgentMatches[1];
-        const buildVersion = userAgentMatches[2];
+        const fullUa = userAgentMatches?.[1];
+        const buildVersion = userAgentMatches?.[2];
         if (buildVersion && buildVersion !== '0') {
           const buildNumber = Number(buildVersion);
           if (!stablePatchVersions.includes(buildNumber)) stablePatchVersions.push(buildNumber);

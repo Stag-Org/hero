@@ -48,8 +48,10 @@ export default async function update(): Promise<void> {
   process.exit();
 }
 
-function readStatcounterData(path: string): Promise<IStatcounterMarketshare> {
-  return readFileAsJson<IStatcounterMarketshare>(getDataFilePath(path));
+async function readStatcounterData(path: string): Promise<IStatcounterMarketshare> {
+  const data = await readFileAsJson<IStatcounterMarketshare>(getDataFilePath(path));
+  if (!data) throw new Error(`Missing statcounter data: ${path}`);
+  return data;
 }
 
 function saveMarketshare(marketshare: any): Promise<void> {

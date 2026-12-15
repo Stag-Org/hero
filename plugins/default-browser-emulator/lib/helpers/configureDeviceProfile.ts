@@ -61,7 +61,7 @@ export default function configureDeviceProfile(
   }
 
   const device = session ? chooseDevice(deviceProfile, session) : undefined;
-  if (!device) {
+  if (!device || !session) {
     if (session) {
       // the host's GPU shows through. Better than one that can't exist on this operating system.
       session.logger?.warn('DeviceProfile.noDeviceForOperatingSystem', {
@@ -115,7 +115,10 @@ function chooseDevice(deviceProfile: IDeviceProfile, session: IDeviceSession): I
 /**
  * No catalog device fits (eg, a Linux user agent): pairs of cores and memory that real machines have.
  */
-function configureWithoutDevice(deviceProfile: IDeviceProfile, chromeMajor: number): void {
+function configureWithoutDevice(
+  deviceProfile: IDeviceProfile,
+  chromeMajor: number | undefined,
+): void {
   const [cores, memoryGb] = pickRandom([
     [4, 8],
     [8, 8],

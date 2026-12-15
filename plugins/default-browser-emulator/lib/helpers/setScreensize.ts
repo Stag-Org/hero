@@ -3,10 +3,10 @@ import IDevtoolsSession, {
 } from '@stag-org/unblocked-specification/agent/browser/IDevtoolsSession';
 import { IPage } from '@stag-org/unblocked-specification/agent/browser/IPage';
 import IViewport from '@stag-org/unblocked-specification/agent/browser/IViewport';
-import IEmulationProfile from '@stag-org/unblocked-specification/plugin/IEmulationProfile';
+import IResolvedEmulationProfile from '../IResolvedEmulationProfile';
 
 export default async function setScreensize(
-  emulationProfile: IEmulationProfile,
+  emulationProfile: IResolvedEmulationProfile,
   page: IPage,
   devtools: IDevtoolsSession,
 ): Promise<void> {

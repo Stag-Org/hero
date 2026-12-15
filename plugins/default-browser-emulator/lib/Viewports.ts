@@ -37,7 +37,7 @@ export default class Viewports {
    * less the browser's own frame (tabs, toolbar and borders) of the emulated operating system.
    */
   static getDefault(
-    screen: IScreenSize,
+    screen: IScreenSize | undefined,
     windowFraming: IDataWindowFraming,
     random = Math.random,
   ): IViewport {
@@ -82,7 +82,7 @@ export default class Viewports {
    * A default viewport saved before sessions had a screen per device: the window didn't fit the
    * screen, and every session had the same 1440 by 900 screen.
    */
-  static isLegacyDefault(viewport: IViewport): boolean {
+  static isLegacyDefault(viewport: IViewport | undefined): boolean {
     return !!viewport?.isDefault && viewport.windowWidth === undefined;
   }
 }

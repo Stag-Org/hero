@@ -39,7 +39,7 @@ function runsOsVersion(
   item: Pick<IDevice, 'minOsVersion' | 'maxOsVersion'>,
   version: number | undefined,
 ): boolean {
-  if (!Number.isFinite(version)) return true;
+  if (version === undefined || !Number.isFinite(version)) return true;
   if (item.minOsVersion !== undefined && version < item.minOsVersion) return false;
   if (item.maxOsVersion !== undefined && version > item.maxOsVersion) return false;
   return true;
@@ -146,7 +146,7 @@ export function hasConfiguration(
  * Device Memory API limits", https://groups.google.com/a/chromium.org/g/blink-dev/c/vXtAmrVZeDk). Chrome
  * 158 measured: 16 on a 16 GB machine. The catalog only has sizes that are powers of 2.
  */
-export function reportedDeviceMemory(memoryGb: number, chromeMajor: number): number {
+export function reportedDeviceMemory(memoryGb: number, chromeMajor: number | undefined): number {
   const steps = !chromeMajor || chromeMajor >= 147 ? [2, 4, 8, 16, 32] : [0.25, 0.5, 1, 2, 4, 8];
   let reported = steps[0];
   for (const step of steps) if (memoryGb >= step) reported = step;
@@ -159,7 +159,7 @@ export function reportedDeviceMemory(memoryGb: number, chromeMajor: number): num
  * 2190000000 on Chrome 130 to 132, 2330000000 on 133 to 143 and 3760000000 on 158; 16 GB machines
  * 3760000000 on 130 to 158. Chrome 144 to 157 weren't measured. 4 GB and less keep Hero's earlier values.
  */
-export function jsHeapSizeLimit(memoryGb: number, chromeMajor: number): number {
+export function jsHeapSizeLimit(memoryGb: number, chromeMajor: number | undefined): number {
   const major = chromeMajor || Infinity;
   if (memoryGb >= 16) return 3_760_000_000;
   if (memoryGb >= 8) {
