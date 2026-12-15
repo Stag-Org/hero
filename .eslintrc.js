@@ -1,4 +1,4 @@
-const { monorepo } = require('@ulixee/repo-tools/eslint');
+const { monorepo } = require('./tools/repo-tools/eslint');
 
 module.exports = monorepo(__dirname);
 

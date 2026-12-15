@@ -1,5 +1,5 @@
 {
-  "extends": "@ulixee/repo-tools/tsconfig.json",
+  "extends": "./tools/repo-tools/tsconfig.json",
   "compilerOptions": {
     "rootDir": ".",
     "outDir": "./build",
