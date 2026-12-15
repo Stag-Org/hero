@@ -50,6 +50,7 @@ export default class ResourcesTable extends SqliteTable<IResourcesRecord> {
         ['browserBlockedReason', 'TEXT'],
         ['browserCanceled', 'INTEGER'],
         ['documentUrl', 'TEXT'],
+        ['blockedBy', 'TEXT'],
       ],
       true,
     );
@@ -213,6 +214,7 @@ export default class ResourcesTable extends SqliteTable<IResourcesRecord> {
       record.browserBlockedReason,
       record.browserCanceled ? 1 : 0,
       record.documentUrl,
+      record.blockedBy,
     ]);
   }
 
@@ -318,6 +320,7 @@ export default class ResourcesTable extends SqliteTable<IResourcesRecord> {
       extras.browserBlockedReason,
       extras.browserCanceled ? 1 : 0,
       meta.documentUrl,
+      extras.blockedBy,
     ]);
   }
 
@@ -492,4 +495,5 @@ export interface IResourcesRecord {
   browserBlockedReason?: string;
   browserCanceled?: boolean;
   documentUrl: string;
+  blockedBy?: string;
 }

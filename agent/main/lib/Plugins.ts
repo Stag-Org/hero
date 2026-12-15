@@ -25,6 +25,10 @@ import IDevtoolsSession from '@stag-org/unblocked-specification/agent/browser/ID
 import { IHooksProvider } from '@stag-org/unblocked-specification/agent/hooks/IHooks';
 import { IFrame } from '@stag-org/unblocked-specification/agent/browser/IFrame';
 import IResourceType from '@stag-org/unblocked-specification/agent/net/IResourceType';
+import {
+  IInterceptDecision,
+  IInterceptRequestDetails,
+} from '@stag-org/unblocked-specification/agent/hooks/INetworkHooks';
 import ChromeEngine from './ChromeEngine';
 import Interactor from './Interactor';
 import { IncomingMessage, ServerResponse } from 'http';
@@ -232,9 +236,14 @@ export default class Plugins implements IUnblockedPlugins {
     await Promise.all(this.hooksByName.onHttp2SessionConnect.map(fn => fn(resource, settings)));
   }
 
-  public async shouldInterceptRequest(url: URL, resourceTypeIfKnown?: IResourceType): Promise<boolean> {
+  public async shouldInterceptRequest(
+    url: URL,
+    resourceTypeIfKnown?: IResourceType,
+    request?: IInterceptRequestDetails,
+  ): Promise<boolean | IInterceptDecision> {
     for (const hook of this.hooksByName.shouldInterceptRequest) {
-      if (await hook(url, resourceTypeIfKnown)) return true;
+      const decision = await hook(url, resourceTypeIfKnown, request);
+      if (decision) return decision;
     }
     return false;
   }

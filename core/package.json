@@ -34,6 +34,7 @@
   "dependencies": {
     "@ulixee/awaited-dom": "1.4.2",
     "@stag-org/commons": "2.0.0-alpha.37",
+    "@stag-org/ad-blocker-plugin": "2.0.0-alpha.37",
     "@stag-org/default-browser-emulator": "2.0.0-alpha.37",
     "@stag-org/default-human-emulator": "2.0.0-alpha.37",
     "@stag-org/hero-interfaces": "2.0.0-alpha.37",

@@ -15,6 +15,10 @@ import {
   IBrowserContextHooks,
   INetworkHooks,
 } from '@stag-org/unblocked-specification/agent/hooks/IHooks';
+import {
+  IInterceptDecision,
+  IInterceptRequestDetails,
+} from '@stag-org/unblocked-specification/agent/hooks/INetworkHooks';
 import { IPage } from '@stag-org/unblocked-specification/agent/browser/IPage';
 import EventSubscriber from '@stag-org/commons/lib/EventSubscriber';
 import { IBoundLog } from '@stag-org/commons/interfaces/ILog';
@@ -190,11 +194,14 @@ export default class RequestSession
     });
   }
 
-  public async willInterceptRequest(url: URL, resourceType?: IResourceType): Promise<boolean> {
+  public async willInterceptRequest(
+    url: URL,
+    resourceType?: IResourceType,
+    request?: IInterceptRequestDetails,
+  ): Promise<boolean | IInterceptDecision> {
     for (const hook of this.hooks) {
-      if (await hook.shouldInterceptRequest?.(url, resourceType)){
-         return true;
-      };
+      const decision = await hook.shouldInterceptRequest?.(url, resourceType, request);
+      if (decision) return decision;
     }
 
     for (const handler of this.interceptorHandlers) {
@@ -328,6 +335,7 @@ export interface IRequestSessionResponseEvent extends IRequestSessionRequestEven
   executionMillis: number;
   browserBlockedReason?: string;
   browserCanceled?: boolean;
+  blockedBy?: string;
 }
 
 export interface IRequestSessionRequestEvent {

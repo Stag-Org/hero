@@ -17,6 +17,7 @@ interface IOptionsCreate {
   corePluginPaths?: string[];
   getSessionSummary?: () => ISessionSummary;
   pluginConfigs?: PluginConfigs;
+  dataDir?: string;
 }
 
 interface IDependencyMap {
@@ -37,6 +38,7 @@ export default class CorePlugins implements ICorePlugins {
   private agent: Agent;
   private getSessionSummary: IOptionsCreate['getSessionSummary'];
   private pluginConfigs: PluginConfigs;
+  private readonly dataDir: string;
 
   constructor(
     agent: Agent,
@@ -45,6 +47,7 @@ export default class CorePlugins implements ICorePlugins {
   ) {
     const { dependencyMap, corePluginPaths, getSessionSummary } = options;
     this.pluginConfigs = options.pluginConfigs ?? {};
+    this.dataDir = options.dataDir;
     this.agent = agent;
 
     if (getSessionSummary) this.getSessionSummary = getSessionSummary;
@@ -120,6 +123,7 @@ export default class CorePlugins implements ICorePlugins {
       corePlugins: this,
       sessionSummary: this.sessionSummary,
       customConfig: typeof config === 'boolean' ? undefined : config,
+      dataDir: this.dataDir,
     });
     this.instances.push(corePlugin);
     this.instanceById[corePlugin.id] = corePlugin;

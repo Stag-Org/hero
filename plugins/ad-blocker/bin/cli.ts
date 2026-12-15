@@ -1,0 +1,42 @@
+#!/usr/bin/env node
+import { parseEnvPath } from '@stag-org/commons/lib/envUtils';
+import { defaultLists, knownLists, updateLists } from '../lib/FilterLists';
+
+const usage = `Usage: hero-ad-blocker update [--data-dir <dir>] [list ...]
+
+Downloads filter lists for Hero's blockAds option into <dir>/ad-blocker and compiles them.
+Run it where Core runs, again whenever you want newer lists (or set ULX_AD_BLOCK_REFRESH_HOURS).
+
+  list        ${Object.keys(knownLists).join(', ')}, or the URL of a list in EasyList syntax.
+              Default: ${defaultLists.join(' ')}. Run it once for each set of lists sessions use.
+  --data-dir  Core's data directory. Default: ULX_DATA_DIR, or <tmp>/.ulixee (Core's default).`;
+
+async function main(argv: string[]): Promise<void> {
+  const [command, ...rest] = argv;
+  if (command !== 'update') {
+    // eslint-disable-next-line no-console
+    console.log(usage);
+    process.exitCode = command && !['help', '--help', '-h'].includes(command) ? 1 : 0;
+    return;
+  }
+  let dataDir = parseEnvPath(process.env.ULX_DATA_DIR ?? '<TMP>/.ulixee');
+  const lists: string[] = [];
+  for (let i = 0; i < rest.length; i += 1) {
+    if (rest[i] === '--data-dir') dataDir = parseEnvPath(rest[(i += 1)]);
+    else if (rest[i].startsWith('--data-dir=')) dataDir = parseEnvPath(rest[i].split('=')[1]);
+    else lists.push(rest[i]);
+  }
+  const result = await updateLists(dataDir, lists.length ? lists : defaultLists);
+  // eslint-disable-next-line no-console
+  console.log(
+    `Compiled ${result.networkFilters} network filters from ${Object.keys(result.lists).join(
+      ', ',
+    )} into ${result.engineFile}`,
+  );
+}
+
+main(process.argv.slice(2)).catch(error => {
+  // eslint-disable-next-line no-console
+  console.error(error.message ?? error);
+  process.exitCode = 1;
+});

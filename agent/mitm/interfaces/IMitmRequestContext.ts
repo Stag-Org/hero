@@ -12,6 +12,8 @@ export default interface IMitmRequestContext extends IHttpResourceLoadDetails {
   clientToProxyRequest: http.IncomingMessage | http2.Http2ServerRequest;
   cacheHandler: CacheHandler;
   didInterceptResource: boolean;
+  /** Why a network hook blocked the request (eg, the filter-list rule that matched). */
+  blockedBy?: string;
   proxyToClientResponse?: http.ServerResponse | http2.Http2ServerResponse;
   proxyToServerRequest?: http.ClientRequest | http2.ClientHttp2Stream;
   serverToProxyResponse?: http.IncomingMessage | http2.ClientHttp2Stream;
