@@ -8,6 +8,7 @@ import IHttpHeaders from '@stag-org/unblocked-specification/agent/net/IHttpHeade
 import ITcpSettings from '@stag-org/unblocked-specification/agent/net/ITcpSettings';
 import ITlsSettings from '@stag-org/unblocked-specification/agent/net/ITlsSettings';
 import Resolvable from '@stag-org/commons/lib/Resolvable';
+import { CanceledPromiseError } from '@stag-org/commons/interfaces/IPendingWaitEvent';
 import { IBoundLog } from '@stag-org/commons/interfaces/ILog';
 import IHttp2ConnectSettings from '@stag-org/unblocked-specification/agent/net/IHttp2ConnectSettings';
 import IHttpSocketConnectOptions from '@stag-org/unblocked-specification/agent/net/IHttpSocketConnectOptions';
@@ -25,7 +26,8 @@ import env from '../env';
 export default class MitmRequestAgent {
   public static defaultMaxConnectionsPerOrigin = 6;
   public socketSession: MitmSocketSession;
-  private session: RequestSession;
+  private readonly session: RequestSession;
+  private isClosed = false;
   private readonly maxConnectionsPerOrigin: number;
   private readonly events = new EventSubscriber();
   private readonly socketPoolByOrigin = new Map<string, SocketPool>();
@@ -82,13 +84,13 @@ export default class MitmRequestAgent {
 
     await this.assignSocket(ctx, requestSettings as any);
 
-    ctx.cacheHandler.onRequest();
+    ctx.cacheHandler?.onRequest();
 
     ctx.setState(ResourceState.BeforeSendRequest);
 
     if (ctx.isServerHttp2) {
       // NOTE: must come after connect to know if http2
-      for (const hook of ctx.requestSession.hooks) {
+      for (const hook of this.session.hooks) {
         await hook.beforeHttpRequest?.(ctx);
       }
       HeadersHandler.prepareRequestHeadersForHttp2(ctx);
@@ -104,7 +106,7 @@ export default class MitmRequestAgent {
       ctx.requestHeaders.Host = ctx.url.host;
     }
     HeadersHandler.cleanProxyHeaders(ctx);
-    for (const hook of ctx.requestSession.hooks) {
+    for (const hook of this.session.hooks) {
       await hook.beforeHttpRequest?.(ctx);
     }
 
@@ -125,6 +127,7 @@ export default class MitmRequestAgent {
       }
     }
     const socket = ctx.proxyToServerMitmSocket;
+    if (!socket) return;
 
     if (!socket.isReusable() || isCloseRequested) {
       return socket.close();
@@ -133,14 +136,14 @@ export default class MitmRequestAgent {
     socket.isReused = true;
 
     const pool = this.getSocketPoolByOrigin(ctx.url.origin);
-    pool?.freeSocket(ctx.proxyToServerMitmSocket);
+    pool.freeSocket(socket);
   }
 
   public close(): void {
-    if (!this.socketSession) return;
+    if (this.isClosed) return;
+    this.isClosed = true;
     try {
       this.socketSession.close();
-      this.socketSession = null;
     } catch (err) {
       // don't need to log closing sessions
     }
@@ -150,7 +153,6 @@ export default class MitmRequestAgent {
     this.socketPoolByOrigin.clear();
     this.socketPoolByResolvedHost.clear();
     this.events.close('error');
-    this.session = null;
   }
 
   public async isHostAlpnH2(hostname: string, port: string): Promise<boolean> {
@@ -164,6 +166,7 @@ export default class MitmRequestAgent {
     options: IHttpSocketConnectOptions,
     timeoutMillis = 10e3,
   ): Promise<MitmSocket> {
+    if (this.isClosed) throw new CanceledPromiseError('The request session closed');
     const session = this.session;
 
     const dnsLookupTime = new Date();
@@ -179,7 +182,7 @@ export default class MitmRequestAgent {
       keylogPath: env.sslKeylogFile,
       debug: options.debug ?? env.isDebug,
     });
-    mitmSocket.dnsResolvedIp = ipIfNeeded;
+    mitmSocket.dnsResolvedIp = ipIfNeeded ?? undefined;
     mitmSocket.dnsLookupTime = dnsLookupTime;
     this.events.on(mitmSocket, 'connect', () =>
       session.emit('socket-connect', { socket: mitmSocket }),
@@ -192,8 +195,8 @@ export default class MitmRequestAgent {
     await mitmSocket.connect(this.socketSession, timeoutMillis);
 
     if (options.isWebsocket) {
-      mitmSocket.socket.setNoDelay(true);
-      mitmSocket.socket.setTimeout(0);
+      mitmSocket.socket?.setNoDelay(true);
+      mitmSocket.socket?.setTimeout(0);
     }
     return mitmSocket;
   }
@@ -233,20 +236,18 @@ export default class MitmRequestAgent {
   }
 
   private getSocketPoolByOrigin(origin: string): SocketPool {
-    let lookup = origin.split('://').pop();
+    let lookup = origin.split('://').pop() ?? origin;
     if (!lookup.includes(':') && origin.includes('://')) {
       const isSecure = origin.startsWith('wss://') || origin.startsWith('https://');
       if (isSecure) lookup += ':443';
       else lookup += ':80';
     }
-    if (!this.socketPoolByOrigin.has(lookup)) {
-      this.socketPoolByOrigin.set(
-        lookup,
-        new SocketPool(lookup, this.maxConnectionsPerOrigin, this.session),
-      );
+    let pool = this.socketPoolByOrigin.get(lookup);
+    if (!pool) {
+      pool = new SocketPool(lookup, this.maxConnectionsPerOrigin, this.session);
+      this.socketPoolByOrigin.set(lookup, pool);
     }
-
-    return this.socketPoolByOrigin.get(lookup);
+    return pool;
   }
 
   private async http1Request(
@@ -258,11 +259,14 @@ export default class MitmRequestAgent {
 
     let didHaveFlushErrors = false;
 
-    ctx.proxyToServerMitmSocket.receivedEOF = false;
+    const mitmSocket = ctx.proxyToServerMitmSocket;
+    if (!mitmSocket) throw new Error('No socket assigned to the request');
+    mitmSocket.receivedEOF = false;
     const request = httpModule.request({
       ...requestSettings,
-      createConnection: () => ctx.proxyToServerMitmSocket.socket,
-      agent: null,
+      createConnection: () => mitmSocket.socket,
+      // no agent: the request uses the socket from createConnection
+      agent: undefined,
     });
 
     this.events.on(request, 'error', error => {
@@ -278,8 +282,8 @@ export default class MitmRequestAgent {
       }
     });
 
-    let responseCallbackArgs: any[];
-    let upgradeCallbackArgs: any[];
+    let responseCallbackArgs: any[] | null = null;
+    let upgradeCallbackArgs: any[] | null = null;
     request.once('response', (...args: any[]) => {
       responseCallbackArgs = args;
     });
@@ -316,17 +320,16 @@ export default class MitmRequestAgent {
     };
 
     // if re-using, we need to make sure the connection can still be written to by probing it
-    if (ctx.proxyToServerMitmSocket.isReused) {
+    if (mitmSocket.isReused) {
       if (!request.headersSent) request.flushHeaders();
       // give this 100 ms to flush (go is on a wait timer right now)
       await new Promise(resolve => setTimeout(resolve, 100));
       if (
         didHaveFlushErrors ||
-        ctx.proxyToServerMitmSocket.isClosing ||
-        ctx.proxyToServerMitmSocket.receivedEOF
+        mitmSocket.isClosing ||
+        mitmSocket.receivedEOF
       ) {
-        const socket = ctx.proxyToServerMitmSocket;
-        socket.close();
+        mitmSocket.close();
         await this.assignSocket(ctx, requestSettings as any);
         return this.http1Request(ctx, requestSettings);
       }
@@ -375,16 +378,20 @@ export default class MitmRequestAgent {
       settings: clientToProxyH2Session?.remoteSettings,
       localWindowSize: clientToProxyH2Session?.state.localWindowSize,
     };
-    for (const hook of ctx.requestSession.hooks) {
+    for (const hook of this.session.hooks) {
       await hook.onHttp2SessionConnect?.(ctx, settings);
     }
+
+    const mitmSocket = ctx.proxyToServerMitmSocket;
+    const socket = mitmSocket?.socket;
+    if (!mitmSocket || !socket) throw new Error('No socket assigned to the request');
 
     const connectPromise = new Resolvable<void>();
     const proxyToServerH2Client = http2.connect(
       origin,
       {
         settings: settings.settings,
-        createConnection: () => ctx.proxyToServerMitmSocket.socket,
+        createConnection: () => socket,
       },
       async remoteSession => {
         if ('setLocalWindowSize' in remoteSession && settings.localWindowSize) {
@@ -421,7 +428,6 @@ export default class MitmRequestAgent {
         });
       }
     });
-    const mitmSocket = ctx.proxyToServerMitmSocket;
     this.events.on(proxyToServerH2Client, 'origin', origins => {
       for (const svcOrigin of origins) {
         let svcHostname: string;
@@ -433,7 +439,7 @@ export default class MitmRequestAgent {
         if (!this.canShareConnection(mitmSocket, svcHostname)) continue;
         this.getSocketPoolByOrigin(svcOrigin).registerHttp2Session(
           proxyToServerH2Client,
-          ctx.proxyToServerMitmSocket,
+          mitmSocket,
           binding,
         );
       }
@@ -441,7 +447,7 @@ export default class MitmRequestAgent {
 
     originSocketPool.registerHttp2Session(
       proxyToServerH2Client,
-      ctx.proxyToServerMitmSocket,
+      mitmSocket,
       binding,
     );
 

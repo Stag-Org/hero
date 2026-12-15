@@ -9,7 +9,7 @@ import RequestSession from '../handlers/RequestSession';
 import Http2SessionBinding from './Http2SessionBinding';
 
 export default class SocketPool {
-  public alpn: string;
+  public alpn?: string;
   public isClosing = false;
   private readonly events = new EventSubscriber();
   private all = new Set<MitmSocket>();
@@ -71,8 +71,10 @@ export default class SocketPool {
 
       if (this.free.size) {
         const first = this.free.values().next().value;
-        this.free.delete(first);
-        if (first) return first;
+        if (first) {
+          this.free.delete(first);
+          return first;
+        }
       }
 
       const mitmSocket = await createSocket();

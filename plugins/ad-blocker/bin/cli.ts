@@ -19,11 +19,14 @@ async function main(argv: string[]): Promise<void> {
     process.exitCode = command && !['help', '--help', '-h'].includes(command) ? 1 : 0;
     return;
   }
-  let dataDir = parseEnvPath(process.env.ULX_DATA_DIR ?? '<TMP>/.ulixee');
+  // a non-empty path always parses
+  let dataDir = parseEnvPath(process.env.ULX_DATA_DIR ?? '<TMP>/.ulixee') as string;
   const lists: string[] = [];
   for (let i = 0; i < rest.length; i += 1) {
-    if (rest[i] === '--data-dir') dataDir = parseEnvPath(rest[(i += 1)]);
-    else if (rest[i].startsWith('--data-dir=')) dataDir = parseEnvPath(rest[i].split('=')[1]);
+    if (rest[i] === '--data-dir') dataDir = parseEnvPath(rest[(i += 1)]) ?? dataDir;
+    else if (rest[i].startsWith('--data-dir=')) {
+      dataDir = parseEnvPath(rest[i].split('=')[1]) ?? dataDir;
+    }
     else lists.push(rest[i]);
   }
   const result = await updateLists(dataDir, lists.length ? lists : defaultLists);

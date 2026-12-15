@@ -25,7 +25,7 @@ const emptyResponse = `<html lang="en"><body></body></html>`;
  * This module is heavily inspired by 'https://github.com/joeferner/node-http-mitm-proxy'
  */
 export default class MitmProxy {
-  public get port(): number {
+  public get port(): number | undefined {
     return this.httpPort;
   }
 
@@ -92,7 +92,7 @@ export default class MitmProxy {
     this.isClosing = true;
 
     const startLogId = log.info('MitmProxy.Closing', {
-      sessionId: this.isolatedProxyForSessionId,
+      sessionId: this.isolatedProxyForSessionId ?? null,
     });
     const errors: Error[] = [];
 
@@ -100,7 +100,7 @@ export default class MitmProxy {
       try {
         session.close();
       } catch (err) {
-        errors.push(err);
+        errors.push(err as Error);
       }
     }
     this.sessionById = {};
@@ -112,7 +112,7 @@ export default class MitmProxy {
     try {
       this.httpServer.unref().close();
     } catch (err) {
-      errors.push(err);
+      errors.push(err as Error);
     }
 
     for (const session of this.http2Sessions) {
@@ -120,7 +120,7 @@ export default class MitmProxy {
         session.socket?.unref()?.destroy();
         session.destroy();
       } catch (err) {
-        errors.push(err);
+        errors.push(err as Error);
       }
     }
 
@@ -128,17 +128,17 @@ export default class MitmProxy {
       this.http2Sessions.clear();
       this.http2Server.unref().close();
     } catch (err) {
-      errors.push(err);
+      errors.push(err as Error);
     }
     try {
       this.httpsServer.unref().close();
     } catch (err) {
-      errors.push(err);
+      errors.push(err as Error);
     }
     this.events.close('error');
 
     log.stats('MitmProxy.Closed', {
-      sessionId: this.isolatedProxyForSessionId,
+      sessionId: this.isolatedProxyForSessionId ?? null,
       parentLogId: startLogId,
       closeErrors: errors,
     });
@@ -193,7 +193,9 @@ export default class MitmProxy {
       clientToProxyRequest.socket.remotePort,
     );
     if (!sessionId) {
-      return RequestSession.sendNeedsAuth(proxyToClientResponse.socket);
+      const socket = proxyToClientResponse.socket;
+      if (socket) RequestSession.sendNeedsAuth(socket);
+      return;
     }
 
     const requestSession = this.sessionById[sessionId];
@@ -285,7 +287,7 @@ export default class MitmProxy {
         clientToProxyRequest,
       });
     } catch (error) {
-      this.onClientError(false, error, socket);
+      this.onClientError(false, error as Error, socket);
     }
   }
 
@@ -324,7 +326,7 @@ export default class MitmProxy {
     if (MitmProxy.isTlsByte(head)) {
       proxyToProxyPort = this.httpsPort;
       // URL is in the form 'hostname:port'
-      const [hostname, port] = request.url.split(':', 2);
+      const [hostname, port] = (request.url as string).split(':', 2);
 
       try {
         const [isHttp2] = await Promise.all([
@@ -336,13 +338,21 @@ export default class MitmProxy {
         }
       } catch (error) {
         if (!(error instanceof CanceledPromiseError)) {
-          this.onConnectError(request.url, 'ClientToProxy.GenerateCertError', error);
+          this.onConnectError(request.url, 'ClientToProxy.GenerateCertError', error as Error);
         }
         return this.tryCloseConnectSocket(socket);
       }
     }
 
-    if (!proxyToProxyPort && this.isClosing) return;
+    if (!proxyToProxyPort) {
+      if (this.isClosing) return;
+      this.onConnectError(
+        request.url,
+        'ClientToProxy.HttpConnectError',
+        new Error('The proxy is not listening'),
+      );
+      return this.tryCloseConnectSocket(socket);
+    }
 
     try {
       const connectedPromise = createPromise();
@@ -376,7 +386,7 @@ export default class MitmProxy {
     } catch (error) {
       if (this.isClosing) return;
       if (!(error instanceof CanceledPromiseError)) {
-        this.onConnectError(request.url, 'ClientToProxy.HttpConnectError', error);
+        this.onConnectError(request.url, 'ClientToProxy.HttpConnectError', error as Error);
       }
       this.tryCloseConnectSocket(socket);
     }
@@ -390,6 +400,7 @@ export default class MitmProxy {
   private async isHttp2(sessionId: string, hostname: string, port: string): Promise<boolean> {
     try {
       const requestSession = this.sessionById[sessionId];
+      if (!requestSession) return false;
       if (
         requestSession.bypassAllWithEmptyResponse ||
         await requestSession.willInterceptRequest(new URL(`https://${hostname}:${port}`)) ||
@@ -417,7 +428,7 @@ export default class MitmProxy {
   private onGenericHttpError(isHttp2: boolean, error: Error): void {
     const logLevel = this.isClosing ? 'stats' : 'error';
     log[logLevel](`Mitm.Http${isHttp2 ? '2' : ''}ServerError`, {
-      sessionId: this.isolatedProxyForSessionId,
+      sessionId: this.isolatedProxyForSessionId ?? null,
       error,
     });
   }
@@ -435,7 +446,7 @@ export default class MitmProxy {
     }
     const kind = isHttp2 ? 'Http2.SessionError' : 'Http.ClientError';
     log.error(`Mitm.${kind}`, {
-      sessionId: this.isolatedProxyForSessionId,
+      sessionId: this.isolatedProxyForSessionId ?? null,
       error,
       socketAddress: socket.address(),
     });
@@ -447,34 +458,34 @@ export default class MitmProxy {
     }
   }
 
-  private onConnectError(hostname: string, errorKind: string, error: Error): void {
+  private onConnectError(hostname: string | undefined, errorKind: string, error: Error): void {
     const errorCodes = [(error as any).errno, (error as any).code];
     if (errorCodes.includes('ECONNRESET')) {
       log.info(`Got ECONNRESET on Proxy Connect, ignoring.`, {
-        sessionId: this.isolatedProxyForSessionId,
+        sessionId: this.isolatedProxyForSessionId ?? null,
         hostname,
       });
     } else if (errorCodes.includes('ECONNABORTED')) {
       log.info(`Got ECONNABORTED on Proxy Connect, ignoring.`, {
-        sessionId: this.isolatedProxyForSessionId,
+        sessionId: this.isolatedProxyForSessionId ?? null,
         hostname,
       });
     } else if (errorCodes.includes('ERR_STREAM_UNSHIFT_AFTER_END_EVENT')) {
       log.info(`Got ERR_STREAM_UNSHIFT_AFTER_END_EVENT on Proxy Connect, ignoring.`, {
-        sessionId: this.isolatedProxyForSessionId,
+        sessionId: this.isolatedProxyForSessionId ?? null,
         hostname,
         errorKind,
       });
     } else if (errorCodes.includes('EPIPE')) {
       log.info(`Got EPIPE on Proxy Connect, ignoring.`, {
-        sessionId: this.isolatedProxyForSessionId,
+        sessionId: this.isolatedProxyForSessionId ?? null,
         hostname,
         errorKind,
       });
     } else {
       const logLevel = this.isClosing ? 'stats' : 'error';
       log[logLevel]('MitmConnectError', {
-        sessionId: this.isolatedProxyForSessionId,
+        sessionId: this.isolatedProxyForSessionId ?? null,
         errorKind,
         error,
         errorCodes,
@@ -485,15 +496,16 @@ export default class MitmProxy {
 
   private async addSecureContext(hostname: string): Promise<void> {
     if (this.isClosing) return;
-    if (hostname.includes(':')) hostname = hostname.split(':').shift();
+    if (hostname.includes(':')) hostname = hostname.split(':')[0];
 
     this.secureContexts[hostname] ??= this.certificateGenerator
       .getCertificate(hostname)
       .then(cert => {
         // eslint-disable-next-line promise/always-return
-        if (!cert.cert) return null;
-        this.http2Server.addContext(hostname, cert);
-        this.httpsServer.addContext(hostname, cert);
+        if (!cert.cert || !cert.key) return;
+        const context = { cert: cert.cert, key: cert.key };
+        this.http2Server.addContext(hostname, context);
+        this.httpsServer.addContext(hostname, context);
       });
 
     try {
@@ -508,13 +520,13 @@ export default class MitmProxy {
 
   private readSessionId(
     requestHeaders: { [key: string]: string | string[] | undefined },
-    remotePort: number,
-  ): string {
+    remotePort: number | undefined,
+  ): string | undefined {
     if (this.isolatedProxyForSessionId) return this.isolatedProxyForSessionId;
 
     const authHeader = requestHeaders['proxy-authorization'] as string;
     if (!authHeader) {
-      return this.sessionIdByPort[remotePort];
+      return remotePort === undefined ? undefined : this.sessionIdByPort[remotePort];
     }
 
     const [, sessionId] = Buffer.from(authHeader.split(' ')[1], 'base64').toString().split(':');
@@ -523,9 +535,12 @@ export default class MitmProxy {
 
   private registerProxySession(loopbackProxySocket: net.Socket, sessionId: string): void {
     // local port is the side that originates from our http server
+    const localPort = loopbackProxySocket.localPort;
+    // a connected socket always has one
+    if (localPort === undefined) return;
     this.portsBySessionId[sessionId] ??= new Set();
-    this.portsBySessionId[sessionId].add(loopbackProxySocket.localPort);
-    this.sessionIdByPort[loopbackProxySocket.localPort] = sessionId;
+    this.portsBySessionId[sessionId].add(localPort);
+    this.sessionIdByPort[localPort] = sessionId;
   }
 
   public static createCertificateGenerator(

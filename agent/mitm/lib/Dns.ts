@@ -9,10 +9,10 @@ import RequestSession from '../handlers/RequestSession';
 
 export class Dns {
   public static dnsEntries = new Map<string, IResolvablePromise<IDnsEntry>>();
-  public socket: DnsOverTlsSocket;
+  public socket: DnsOverTlsSocket | null = null;
   private readonly dnsSettings: IDnsSettings = {};
 
-  constructor(private requestSession?: RequestSession) {
+  constructor(private requestSession?: RequestSession | null) {
     if (requestSession) {
       for (const hook of requestSession.hooks) {
         hook.onDnsConfiguration?.(this.dnsSettings);
@@ -20,9 +20,10 @@ export class Dns {
     }
   }
 
-  public async lookupIp(host: string, retries = 3): Promise<string> {
+  /** Returns null when every cached record has expired. */
+  public async lookupIp(host: string, retries = 3): Promise<string | null> {
     // if this is an upstream proxy requesting upstream lookup, don't resolve dns
-    if (this.requestSession.upstreamProxyUrl && !this.requestSession.upstreamProxyUseSystemDns)
+    if (this.requestSession?.upstreamProxyUrl && !this.requestSession.upstreamProxyUseSystemDns)
       return host;
     if (host === 'localhost' || net.isIP(host)) return host;
 
@@ -37,7 +38,7 @@ export class Dns {
     }
 
     // if not found in cache, perform dns lookup
-    let lookupError: Error;
+    let lookupError: Error | undefined;
     try {
       if (this.dnsSettings.dnsOverTlsConnection) {
         const dnsEntry = await this.lookupDnsEntry(host);
@@ -45,7 +46,7 @@ export class Dns {
         if (ip) return ip;
       }
     } catch (error) {
-      lookupError = error;
+      lookupError = error as Error;
     }
 
     // try to resolve using system interface
@@ -53,8 +54,8 @@ export class Dns {
       const dnsEntry = await this.systemLookup(host);
       return this.nextIp(dnsEntry);
     } catch (error) {
-      // don't throw error, throw original error
-      throw lookupError;
+      // throw the DNS-over-TLS error if there was one (else this one)
+      throw lookupError ?? error;
     }
   }
 
@@ -76,7 +77,7 @@ export class Dns {
   ): Promise<void> {
     try {
       Dns.dnsEntries.set(host, dnsEntry);
-      const lookupAddresses = await dns.lookup(host.split(':').shift(), {
+      const lookupAddresses = await dns.lookup(host.split(':')[0], {
         all: true,
         family: 4,
       });
@@ -99,25 +100,28 @@ export class Dns {
 
     this.socket ??= new DnsOverTlsSocket(
       this.dnsSettings,
-      this.requestSession,
+      // DNS-over-TLS settings come from the session's hooks, so the session is set here
+      this.requestSession as RequestSession,
       () => (this.socket = null),
     );
+    const socket = this.socket;
 
     const dnsEntry = createPromise<IDnsEntry>(10e3);
 
     // don't wait for promise... allow timeout
-    void this.doLookupDnsOverTls(host, dnsEntry).then(() => null);
+    void this.doLookupDnsOverTls(socket, host, dnsEntry).then(() => null);
 
     return await dnsEntry.promise;
   }
 
   private async doLookupDnsOverTls(
+    socket: DnsOverTlsSocket,
     host: string,
     dnsEntry: IResolvablePromise<IDnsEntry>,
   ): Promise<void> {
     try {
       Dns.dnsEntries.set(host, dnsEntry);
-      const response = await this.socket.lookupARecords(host);
+      const response = await socket.lookupARecords(host);
       const entry = <IDnsEntry>{
         aRecords: response.answers
           .filter(x => x.type === 'A') // gives non-query records sometimes
@@ -133,7 +137,7 @@ export class Dns {
     }
   }
 
-  private nextIp(dnsEntry: IDnsEntry): string {
+  private nextIp(dnsEntry: IDnsEntry): string | null {
     // implement rotating
     for (let i = 0; i < dnsEntry.aRecords.length; i += 1) {
       const record = dnsEntry.aRecords[i];
@@ -147,7 +151,7 @@ export class Dns {
     return null;
   }
 
-  private async getNextCachedARecord(name: string): Promise<string> {
+  private async getNextCachedARecord(name: string): Promise<string | null> {
     const cached = await Dns.dnsEntries.get(name)?.promise;
     if (cached?.aRecords?.length) {
       return this.nextIp(cached);

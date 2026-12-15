@@ -533,9 +533,9 @@ folder.
   instead of emulator polyfills, so calls reach Chrome: a Linux server has no Bluetooth adapter or
   share service, so `requestDevice()` and `share()` fail as on a desktop without them. macOS
   sessions keep reporting `getAvailability()` as `true`.
-- **Stricter types in `@stag-org/commons`, `@stag-org/net` and the MITM socket.** _Unreleased (#59)._
-  `commons`, `specification`, `net`, `js-path`, `agent/mitm-socket` and the default human emulator
-  now compile with `strict: true`, so some types say what the code already returned. This only
+- **Stricter types in `@stag-org/commons`, `@stag-org/net` and the MITM proxy.** _Unreleased (#59)._
+  `commons`, `specification`, `net`, `js-path`, `agent/mitm-socket`, `agent/mitm`, the default
+  human emulator and the ad blocker now compile with `strict: true`, so some types say what the code already returned. This only
   matters to code compiled with `strictNullChecks`:
   - These can return `null`: `toUrl`, `getProxyForUrl`, `SourceLoader.getSource` and
     `getFileContents`, `UlixeeConfig.findConfigDirectory`, `UlixeeHostsConfig.getVersionHost` and
@@ -551,13 +551,27 @@ folder.
     `closeTime` timestamps are optional, since each is set only once that step happens.
   - `CertificateGenerator.getCertificate` (and `ICertificateGenerator`) returns `null` `cert` and
     `key` when the generator closes first.
+  - Network hooks: `handleInterceptedRequest` can get an `undefined` resource type (a request
+    blocked before its type was known), and `IHttp2ConnectSettings.settings` and
+    `localWindowSize` are optional (a request Hero sends itself has no browser connection).
+  - In `agent/mitm`: `IMitmRequestContext.clientToProxyRequest` and `cacheHandler` can be `null`;
+    handlers take the new `IMitmRequestStart`; `Dns.lookupIp` and `RequestSession.lookupDns` can
+    resolve `null` (every cached record expired); `MitmProxy.port` can be `undefined` before it
+    listens. `CorePlugin.browserEngine` (plugin-utils) is optional, as in `IEmulationProfile`.
+  - The `parseEnv*` helpers in `commons/lib/envUtils` accept `undefined`.
 
   Runtime changes: a log entry whose `error` field is `null` no longer throws; `WsTransportToCore`
   given an empty host fails with "No host given for the connection to Core" instead of a
   `TypeError`; `getCertificate` returns null `cert` and `key` instead of throwing a `TypeError`
   when the generator closes while making a certificate; a MITM socket whose connect process exits
-  before `connect()` no longer throws a `TypeError`; and the default human emulator rejects a
+  before `connect()` no longer throws a `TypeError`; the default human emulator rejects a
   `move` or `scroll` step without a `mousePosition` with a clear error instead of a `TypeError`.
+  In the MITM proxy: work still running for a request that already ended stops with "Request is
+  no longer active" instead of a `TypeError`, and cleanup sets the context's request objects to
+  `undefined` (was `null`); a failed system DNS lookup with no DNS-over-TLS error before it
+  throws its own error (it threw `undefined`); a request agent that has closed refuses new
+  connections with a `CanceledPromiseError`; and a WebSocket upgrade answered after its request
+  closed is logged and its sockets closed, instead of an unhandled rejection.
 
 ---
 

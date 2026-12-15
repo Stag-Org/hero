@@ -1,0 +1,7 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": { "strict": true, "noEmit": true, "composite": false, "incremental": false },
+  "references": [],
+  "include": ["./**/*.ts"],
+  "exclude": ["**/node_modules", "test", "**/test/**"]
+}

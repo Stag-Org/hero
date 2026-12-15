@@ -7,7 +7,8 @@ export default class Http2SessionBinding {
   private logger: IBoundLog;
 
   constructor(
-    readonly clientSession: Http2Session,
+    // undefined for a request Hero sends itself (no browser connection)
+    readonly clientSession: Http2Session | undefined,
     readonly serverSession: Http2Session,
     readonly events: IEventSubscriber,
     logger: IBoundLog,

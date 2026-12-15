@@ -8,17 +8,16 @@ import MitmRequestContext from '../lib/MitmRequestContext';
 import InterceptorHandler from './InterceptorHandler';
 import HeadersHandler from './HeadersHandler';
 import ResourceState from '../interfaces/ResourceState';
+import IHttpHeaders from '@stag-org/unblocked-specification/agent/net/IHttpHeaders';
 import RequestSession from './RequestSession';
 
 const { log } = Log(module);
 
 export default class Http2PushPromiseHandler {
   private readonly context: IMitmRequestContext;
-  private onResponseHeadersPromise: Promise<void>;
+  private onResponseHeadersPromise?: Promise<void>;
   private logger: IBoundLog;
-  private get session(): RequestSession {
-    return this.context.requestSession;
-  }
+  private readonly session: RequestSession;
 
   constructor(
     readonly parentContext: IMitmRequestContext,
@@ -28,6 +27,8 @@ export default class Http2PushPromiseHandler {
     rawHeaders: string[],
   ) {
     const session = parentContext.requestSession;
+    if (!session) throw new Error('Http2 push received after its request closed');
+    this.session = session;
     const sessionId = session.sessionId;
     this.logger = session.logger.createChild(module);
     log.info('Http2Client.pushReceived', { sessionId, requestHeaders, flags });
@@ -93,13 +94,13 @@ export default class Http2PushPromiseHandler {
   }
 
   private async onClientPushPromiseCreated(
-    createPushStreamError: Error,
+    createPushStreamError: Error | null,
     proxyToClientPushStream: ServerHttp2Stream,
   ): Promise<void> {
     this.context.setState(ResourceState.ProxyToClientPushResponse);
     const serverToProxyPushStream = this.context.serverToProxyResponse as ClientHttp2Stream;
     const cache = this.context.cacheHandler;
-    const session = this.context.requestSession;
+    const session = this.session;
     const events = this.context.events;
 
     if (createPushStreamError) {
@@ -108,6 +109,8 @@ export default class Http2PushPromiseHandler {
       });
       return;
     }
+    // createFromHttp2Push always makes one
+    if (!cache) return;
 
     events.on(proxyToClientPushStream, 'error', pushError => {
       this.logger.warn('Http2.ClientToProxy.PushStreamError', {
@@ -119,7 +122,7 @@ export default class Http2PushPromiseHandler {
       if (!proxyToClientPushStream.destroyed) proxyToClientPushStream.additionalHeaders(additional);
     });
 
-    let trailers: http2.IncomingHttpHeaders;
+    let trailers: http2.IncomingHttpHeaders | undefined;
     events.once(serverToProxyPushStream, 'trailers', trailerHeaders => {
       trailers = trailerHeaders;
     });
@@ -143,7 +146,8 @@ export default class Http2PushPromiseHandler {
       } else {
         proxyToClientPushStream.respond(this.context.responseHeaders, { waitForTrailers: true });
         events.on(proxyToClientPushStream, 'wantTrailers', (): void => {
-          this.context.responseTrailers = trailers;
+          // node leaves no header undefined in a received header map
+          this.context.responseTrailers = trailers as IHttpHeaders | undefined;
           if (trailers) proxyToClientPushStream.sendTrailers(this.context.responseTrailers ?? {});
           else proxyToClientPushStream.close();
         });
@@ -166,7 +170,7 @@ export default class Http2PushPromiseHandler {
       await this.context.browserHasRequested;
       session.emit('response', MitmRequestContext.toEmittedResource(this.context));
     } catch (writeError) {
-      this.onHttp2PushError('Http2PushProxyToClient.UnhandledError', writeError);
+      this.onHttp2PushError('Http2PushProxyToClient.UnhandledError', writeError as Error);
       if (!proxyToClientPushStream.destroyed) proxyToClientPushStream.destroy();
     } finally {
       this.cleanupEventListeners();

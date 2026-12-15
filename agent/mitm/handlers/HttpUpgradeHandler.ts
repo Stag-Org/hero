@@ -3,14 +3,14 @@ import * as http from 'http';
 import Log, { hasBeenLoggedSymbol } from '@stag-org/commons/lib/Logger';
 import MitmRequestContext from '../lib/MitmRequestContext';
 import BaseHttpHandler from './BaseHttpHandler';
-import IMitmRequestContext from '../interfaces/IMitmRequestContext';
+import { IMitmRequestStart } from '../interfaces/IMitmRequestContext';
 import ResourceState from '../interfaces/ResourceState';
 
 const { log } = Log(module);
 
 export default class HttpUpgradeHandler extends BaseHttpHandler {
   constructor(
-    request: Pick<IMitmRequestContext, 'requestSession' | 'isSSL' | 'clientToProxyRequest'>,
+    request: Omit<IMitmRequestStart, 'proxyToClientResponse'>,
     readonly clientSocket: net.Socket,
     readonly clientHead: Buffer,
   ) {
@@ -38,7 +38,7 @@ export default class HttpUpgradeHandler extends BaseHttpHandler {
       );
       proxyToServerRequest.end();
     } catch (err) {
-      this.onError('ClientToProxy.UpgradeHandlerError', err);
+      this.onError('ClientToProxy.UpgradeHandlerError', err as Error);
     }
   }
 
@@ -47,10 +47,10 @@ export default class HttpUpgradeHandler extends BaseHttpHandler {
     const context = this.context;
     const url = context.url.href;
     const session = context.requestSession;
-    const sessionId = session.sessionId;
+    const sessionId = session?.sessionId ?? null;
     context.setState(ResourceState.Error);
 
-    session.emit('http-error', { request: MitmRequestContext.toEmittedResource(context), error });
+    session?.emit('http-error', { request: MitmRequestContext.toEmittedResource(context), error });
 
     if (!error[hasBeenLoggedSymbol]) {
       log.info(`MitmWebSocketUpgrade.${errorType}`, {
@@ -76,6 +76,11 @@ export default class HttpUpgradeHandler extends BaseHttpHandler {
     const clientSocket = this.clientSocket;
 
     const { proxyToServerMitmSocket, requestSession, events } = this.context;
+    if (!proxyToServerMitmSocket || !requestSession) {
+      serverSocket.destroy();
+      this.onError('ServerToProxy.UpgradeAfterClose', new Error('Upgrade response after the request closed'));
+      return;
+    }
 
     events.on(clientSocket, 'end', () => proxyToServerMitmSocket.close());
     events.on(serverSocket, 'end', () => proxyToServerMitmSocket.close());
@@ -138,12 +143,12 @@ export default class HttpUpgradeHandler extends BaseHttpHandler {
     if (this.clientHead.length > 0) clientSocket.unshift(this.clientHead);
 
     const formattedResponse = MitmRequestContext.toEmittedResource(this.context);
-    this.context.requestSession.emit('response', formattedResponse);
+    this.context.requestSession?.emit('response', formattedResponse);
     // don't log close since this stays open...
   }
 
   public static async onUpgrade(
-    request: Pick<IMitmRequestContext, 'requestSession' | 'isSSL' | 'clientToProxyRequest'> & {
+    request: Omit<IMitmRequestStart, 'proxyToClientResponse'> & {
       socket: net.Socket;
       head: Buffer;
     },

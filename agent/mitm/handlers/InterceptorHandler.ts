@@ -28,11 +28,12 @@ export default class InterceptorHandler {
 
     if (ctx.proxyToClientResponse) {
       if (
-        await requestSession.didHandleInterceptResponse(
+        ctx.clientToProxyRequest &&
+        (await requestSession.didHandleInterceptResponse(
           ctx,
           ctx.clientToProxyRequest,
           ctx.proxyToClientResponse,
-        )
+        ))
       ) {
         ctx.responseHeaders ??= ctx.proxyToClientResponse.getHeaders() as any;
         ctx.responseTime ??= Date.now();

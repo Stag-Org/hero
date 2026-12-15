@@ -74,7 +74,7 @@ export default class DirectHttpRequest {
   }
 
   public async send(): Promise<IDirectHttpResponse> {
-    let timeout: NodeJS.Timeout;
+    let timeout: NodeJS.Timeout | undefined;
     const timeoutPromise = new Promise<never>((_resolve, reject) => {
       timeout = setTimeout(
         () =>
@@ -138,9 +138,11 @@ export default class DirectHttpRequest {
           reject(new Error(`HTTP/2 stream closed before a response (code ${stream.rstCode})`)),
         );
       }
-      ctx.events.once(ctx.proxyToServerMitmSocket, 'close', () =>
-        reject(new Error('Socket closed before a response was received')),
-      );
+      if (ctx.proxyToServerMitmSocket) {
+        ctx.events.once(ctx.proxyToServerMitmSocket, 'close', () =>
+          reject(new Error('Socket closed before a response was received')),
+        );
+      }
     });
     // don't leave an unhandled rejection if writing the body fails first
     responsePromise.catch(() => null);
@@ -200,7 +202,7 @@ export default class DirectHttpRequest {
       ctx.responseOriginalHeaders = parseRawHeaders(rawHeaders ?? []);
     }
     ctx.originalStatus = ctx.status;
-    ctx.statusMessage ??= http.STATUS_CODES[ctx.status];
+    if (ctx.status !== undefined) ctx.statusMessage ??= http.STATUS_CODES[ctx.status];
     ctx.responseHeaders = HeadersHandler.cleanResponseHeaders(ctx, ctx.responseOriginalHeaders);
     ctx.responseUrl = ctx.url.href;
     // NOTE: unlike browser requests, don't track redirects in the request session (it would make the browser's
@@ -212,11 +214,13 @@ export default class DirectHttpRequest {
   private async readResponseBody(): Promise<Buffer> {
     const ctx = this.context;
     const response = ctx.serverToProxyResponse;
+    if (!response) throw new Error('No response to read');
     ctx.setState(ResourceState.WriteProxyToClientResponseBody);
 
     if (!(response instanceof http.IncomingMessage)) {
       ctx.events.once(response, 'trailers', (headers: http2.IncomingHttpHeaders) => {
-        ctx.responseTrailers = { ...headers };
+        // node leaves no header undefined in a received header map
+        ctx.responseTrailers = { ...headers } as IHttpHeaders;
       });
     }
 
@@ -224,7 +228,8 @@ export default class DirectHttpRequest {
     ctx.responseBodyStream = response;
     await this.requestSession.willSendHttpResponseBody(ctx);
     const chunks: Buffer[] = [];
-    for await (const chunk of ctx.responseBodyStream) {
+    // a hook can replace the body stream
+    for await (const chunk of ctx.responseBodyStream ?? response) {
       const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
       ctx.responseBodySize += buffer.length;
       chunks.push(buffer);

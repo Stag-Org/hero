@@ -2,7 +2,7 @@ import Log from '@stag-org/commons/lib/Logger';
 import * as http from 'http';
 import * as http2 from 'http2';
 import { ClientHttp2Stream } from 'http2';
-import IMitmRequestContext from '../interfaces/IMitmRequestContext';
+import IMitmRequestContext, { IMitmRequestStart } from '../interfaces/IMitmRequestContext';
 import InterceptorHandler from './InterceptorHandler';
 import HeadersHandler from './HeadersHandler';
 import MitmRequestContext from '../lib/MitmRequestContext';
@@ -17,28 +17,30 @@ export default abstract class BaseHttpHandler {
   protected abstract onError(kind: string, error: Error);
 
   protected constructor(
-    request: Pick<
-      IMitmRequestContext,
-      'requestSession' | 'isSSL' | 'clientToProxyRequest' | 'proxyToClientResponse'
-    >,
+    request: IMitmRequestStart,
     isUpgrade: boolean,
-    responseCache: HttpResponseCache,
+    responseCache: HttpResponseCache | null,
   ) {
     this.context = MitmRequestContext.create({ ...request, isUpgrade }, responseCache);
   }
 
+  /** Resolves undefined when the request was intercepted, the session closed, or the request failed. */
   protected async createProxyToServerRequest(): Promise<
-    http.ClientRequest | http2.ClientHttp2Stream
+    http.ClientRequest | http2.ClientHttp2Stream | undefined
   > {
     const context = this.context;
     const session = context.requestSession;
+    if (!session) return;
 
     try {
       // track request
       session.lookupSourceRedirect(this.context);
       session.emit('request', MitmRequestContext.toEmittedResource(this.context));
 
-      if (session.isClosing) return context.setState(ResourceState.SessionClosed);
+      if (session.isClosing) {
+        context.setState(ResourceState.SessionClosed);
+        return;
+      }
 
       // need to determine resource type before blocking
       await HeadersHandler.determineResourceType(context);
@@ -52,11 +54,14 @@ export default abstract class BaseHttpHandler {
         await context.browserHasRequested;
         session.emit('response', MitmRequestContext.toEmittedResource(this.context));
         // already wrote reply
-        return null;
+        return;
       }
 
       // do one more check on the session before doing a connect
-      if (session.isClosing) return context.setState(ResourceState.SessionClosed);
+      if (session.isClosing) {
+        context.setState(ResourceState.SessionClosed);
+        return;
+      }
 
       const request = await session.requestAgent.request(context);
       this.context.proxyToServerRequest = request;
@@ -68,30 +73,42 @@ export default abstract class BaseHttpHandler {
 
       if (this.context.isServerHttp2) {
         const h2Request = request as ClientHttp2Stream;
-        this.bindHttp2ErrorListeners('ProxyToH2Server', h2Request, h2Request.session);
+        this.bindHttp2ErrorListeners('ProxyToH2Server', h2Request, h2Request.session ?? null);
       }
 
       return this.context.proxyToServerRequest;
     } catch (err) {
-      this.onError('ProxyToServer.RequestHandlerError', err);
+      this.onError('ProxyToServer.RequestHandlerError', err as Error);
     }
+  }
+
+  /**
+   * Reads a request object from the context. cleanup() clears them, so work that is still running for a request
+   * that already ended stops here (as a TypeError used to stop it).
+   */
+  protected live<K extends keyof IMitmRequestContext>(key: K): NonNullable<IMitmRequestContext[K]> {
+    const value = this.context[key];
+    if (value === null || value === undefined) {
+      throw new Error(`Request is no longer active (no ${String(key)})`);
+    }
+    return value as NonNullable<IMitmRequestContext[K]>;
   }
 
   protected cleanup(): void {
     this.context.events.close('error');
-    this.context.proxyToServerRequest = null;
+    this.context.proxyToServerRequest = undefined;
     this.context.clientToProxyRequest = null;
-    this.context.requestSession = null;
-    this.context.proxyToClientResponse = null;
-    this.context.proxyToServerMitmSocket = null;
+    this.context.requestSession = undefined;
+    this.context.proxyToClientResponse = undefined;
+    this.context.proxyToServerMitmSocket = undefined;
     this.context.cacheHandler = null;
-    this.context.browserHasRequested = null;
+    this.context.browserHasRequested = undefined;
   }
 
   protected bindHttp2ErrorListeners(
     source: string,
     stream: http2.Http2Stream,
-    session: http2.Http2Session,
+    session: http2.Http2Session | null,
   ): void {
     const events = this.context.events;
     if (!stream.listenerCount('error')) {
