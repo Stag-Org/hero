@@ -35,8 +35,8 @@ describe('Core events tests', () => {
     const events = connection.sessionIdToRemoteEvents
       .get(meta.sessionId)
       .getEventTarget({ sessionId: meta.sessionId });
-    await events.addEventListener(null, 'close');
-    await Session.get(meta.sessionId).close();
+    await events!.addEventListener(null, 'close');
+    await Session.get(meta.sessionId)!.close();
 
     expect(onEventFn.mock.calls).toHaveLength(1);
   });
@@ -50,18 +50,18 @@ describe('Core events tests', () => {
       tabId: meta.tabId,
       sessionId: meta.sessionId,
     });
-    await events.addEventListener(null, 'resource');
+    await events!.addEventListener(null, 'resource');
 
     koaServer.get('/page1', ctx => (ctx.body = '<body><img src="/resource.png"></body>'));
     koaServer.get('/page2', ctx => (ctx.body = '<body><img src="/resource.png"></body>'));
 
     const tab = Session.getTab(meta);
-    Helpers.needsClosing.push(tab.session);
-    await tab.goto(`${koaServer.baseUrl}/page1`);
-    await tab.waitForLoad(LocationStatus.PaintingStable);
+    Helpers.needsClosing.push(tab!.session);
+    await tab!.goto(`${koaServer.baseUrl}/page1`);
+    await tab!.waitForLoad(LocationStatus.PaintingStable);
 
-    await tab.goto(`${koaServer.baseUrl}/page2`);
-    await tab.waitForLoad(LocationStatus.PaintingStable);
+    await tab!.goto(`${koaServer.baseUrl}/page2`);
+    await tab!.waitForLoad(LocationStatus.PaintingStable);
 
     // TODO: this should really be 2; it's emitting base document as an resource
     expect(
@@ -79,20 +79,20 @@ describe('Core events tests', () => {
       sessionId: meta.sessionId,
     });
 
-    const { listenerId } = await events.addEventListener(null, 'resource');
+    const { listenerId } = await events!.addEventListener(null, 'resource');
 
     koaServer.get('/page1', ctx => (ctx.body = '<body><img src="/resource.png"></body>'));
     koaServer.get('/page2', ctx => (ctx.body = '<body><img src="/resource.png"></body>'));
 
     const tab = Session.getTab(meta);
-    Helpers.needsClosing.push(tab.session);
-    await tab.goto(`${koaServer.baseUrl}/page1`);
-    await tab.waitForLoad(LocationStatus.AllContentLoaded);
+    Helpers.needsClosing.push(tab!.session);
+    await tab!.goto(`${koaServer.baseUrl}/page1`);
+    await tab!.waitForLoad(LocationStatus.AllContentLoaded);
 
-    await events.removeEventListener(listenerId);
+    await events!.removeEventListener(listenerId);
 
-    await tab.goto(`${koaServer.baseUrl}/page2`);
-    await tab.waitForLoad(LocationStatus.PaintingStable);
+    await tab!.goto(`${koaServer.baseUrl}/page2`);
+    await tab!.waitForLoad(LocationStatus.PaintingStable);
 
     // TODO: this should really be 1; it's emitting base document as an resource
     expect(onEventFn.mock.calls).toHaveLength(2);

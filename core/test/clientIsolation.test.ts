@@ -71,7 +71,7 @@ describe('session database directory', () => {
       { sessionDbDirectory: 'custom-sessions', sessionPersistence: false },
       core,
     );
-    Helpers.needsClosing.push(session);
+    Helpers.needsClosing.push(session!);
     expect(session.db.path).toBe(Path.join(core.dataDir, 'custom-sessions', `${session.id}.db`));
     expect(Fs.existsSync(session.db.path)).toBe(true);
   });
@@ -98,7 +98,7 @@ describe('session database directory', () => {
         { sessionDbDirectory: outside, sessionPersistence: false },
         core,
       );
-      Helpers.needsClosing.push(session);
+      Helpers.needsClosing.push(session!);
       expect(session.db.path).toBe(Path.join(outside, `${session.id}.db`));
     } finally {
       Core.allowSessionDbDirectoryOutsideDataDir = false;
@@ -121,7 +121,7 @@ describe('session ownership', () => {
     sessionId: string,
   ): Promise<any> {
     // eslint-disable-next-line @typescript-eslint/dot-notation
-    return connection['executeCommand'](command, args, { sessionId }, null);
+    return connection['executeCommand'](command, args, { sessionId }, null as any);
   }
 
   it('returns a session token only to the connection that creates the session', async () => {
@@ -130,10 +130,10 @@ describe('session ownership', () => {
     expect(meta.sessionToken).toMatch(/^[\w-]{32}$/);
 
     const session = Session.get(meta.sessionId);
-    Helpers.needsClosing.push(session);
-    const record = session.db.session.get();
-    expect(record.sessionTokenHash).toBe(session.sessionTokenHash);
-    expect(record.sessionTokenHash).not.toContain(meta.sessionToken);
+    Helpers.needsClosing.push(session!);
+    const record = session!.db.session.get();
+    expect(record!.sessionTokenHash).toBe(session!.sessionTokenHash);
+    expect(record!.sessionTokenHash).not.toContain(meta.sessionToken);
     expect(JSON.stringify(record)).not.toContain(meta.sessionToken);
   });
 
@@ -141,7 +141,7 @@ describe('session ownership', () => {
     const connectionA = await connect();
     const connectionB = await connect();
     const meta = await connectionA.createSession({ sessionPersistence: false });
-    Helpers.needsClosing.push(Session.get(meta.sessionId));
+    Helpers.needsClosing.push(Session.get(meta.sessionId)!);
 
     await expect(
       sendCommand(connectionA, 'Session.getTabs', [], meta.sessionId),
@@ -155,7 +155,7 @@ describe('session ownership', () => {
     const connectionA = await connect();
     const connectionB = await connect();
     const meta = await connectionA.createSession({ sessionPersistence: false });
-    Helpers.needsClosing.push(Session.get(meta.sessionId));
+    Helpers.needsClosing.push(Session.get(meta.sessionId)!);
 
     await expect(connectionB.createSession({ resumeSessionId: meta.sessionId })).rejects.toThrow(
       'was created by another connection',
@@ -173,7 +173,7 @@ describe('session ownership', () => {
       sendCommand(connectionB, 'Session.getTabs', [], meta.sessionId),
     ).resolves.toBeTruthy();
     // the token is never stored with the session options
-    expect(JSON.stringify(Session.get(meta.sessionId).options)).not.toContain(meta.sessionToken);
+    expect(JSON.stringify(Session.get(meta.sessionId)!.options)).not.toContain(meta.sessionToken);
   });
 
   it("refuses to read another connection's session data without its token", async () => {
@@ -181,18 +181,18 @@ describe('session ownership', () => {
     const connectionB = await connect();
     const metaA = await connectionA.createSession();
     const sessionA = Session.get(metaA.sessionId);
-    await sessionA.setSnippet('secret', 'from A', Date.now());
-    await sessionA.close(true);
+    await sessionA!.setSnippet('secret', 'from A', Date.now());
+    await sessionA!.close(true);
 
     const metaB = await connectionB.createSession({ sessionPersistence: false });
-    Helpers.needsClosing.push(Session.get(metaB.sessionId));
+    Helpers.needsClosing.push(Session.get(metaB.sessionId)!);
     await expect(
       sendCommand(connectionB, 'Session.getSnippets', [metaA.sessionId, 'secret'], metaB.sessionId),
     ).rejects.toThrow('cannot read session');
 
     // the connection that created it can still read it after it closed
     const metaA2 = await connectionA.createSession({ sessionPersistence: false });
-    Helpers.needsClosing.push(Session.get(metaA2.sessionId));
+    Helpers.needsClosing.push(Session.get(metaA2.sessionId)!);
     const snippets = await sendCommand(
       connectionA,
       'Session.getSnippets',
@@ -207,7 +207,7 @@ describe('session ownership', () => {
       replaySessionId: metaA.sessionId,
       replaySessionToken: metaA.sessionToken,
     });
-    Helpers.needsClosing.push(Session.get(metaB2.sessionId));
+    Helpers.needsClosing.push(Session.get(metaB2.sessionId)!);
     const replayed = await sendCommand(
       connectionB,
       'Session.getSnippets',
@@ -221,7 +221,7 @@ describe('session ownership', () => {
     const connectionA = await connect();
     const connectionB = await connect();
     const meta = await connectionA.createSession({ sessionPersistence: false });
-    Helpers.needsClosing.push(Session.get(meta.sessionId));
+    Helpers.needsClosing.push(Session.get(meta.sessionId)!);
     Core.allowSessionAccessFromAnyConnection = true;
     try {
       await expect(
@@ -253,12 +253,12 @@ describe('secrets', () => {
       },
       core,
     );
-    Helpers.needsClosing.push(session);
+    Helpers.needsClosing.push(session!);
     // the session itself still uses the full url
     expect(session.options.upstreamProxyUrl).toBe('http://user:proxy-password-123@127.0.0.1:9');
 
     const record = session.db.session.get();
-    expect(record.createSessionOptions.upstreamProxyUrl).toBe('http://user:redacted@127.0.0.1:9');
+    expect(record!.createSessionOptions.upstreamProxyUrl).toBe('http://user:redacted@127.0.0.1:9');
     expect(JSON.stringify(record)).not.toContain('proxy-password-123');
     const meta = await session.getHeroMeta();
     expect(meta.upstreamProxyUrl).toBe('http://user:redacted@127.0.0.1:9');

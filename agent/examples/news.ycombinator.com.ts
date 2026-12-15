@@ -73,7 +73,7 @@ async function run() {
     stories.push(record);
   }
   console.log('-- READ stories ---------------');
-  const output = [];
+  const output: IRecord[] = [];
 
   for (const story of stories) {
     await wait(200);

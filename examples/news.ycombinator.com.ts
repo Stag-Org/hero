@@ -26,7 +26,7 @@ async function run() {
     const titleElem = await story.querySelector('a.storylink');
 
     record.score = parseInt(
-      await extraElem.querySelector('.score').textContent.catch(() => '0'),
+      (await extraElem.querySelector('.score').textContent.catch(() => '0')) ?? '0',
       10,
     );
     record.id = await story.getAttribute('id');
@@ -37,10 +37,10 @@ async function run() {
 
     const links = [...(await extraElem.querySelectorAll('.subtext > a'))];
     const commentsLink = links[links.length - 1];
-    const commentText = await commentsLink.textContent;
-    record.commentCount = commentText.includes('comment')
-      ? parseInt(commentText.trim().match(/(\d+)\s/)[0], 10)
-      : 0;
+    const commentText = (await commentsLink.textContent) ?? '';
+    const commentCount = commentText.trim().match(/(\d+)\s/);
+    record.commentCount =
+      commentText.includes('comment') && commentCount ? parseInt(commentCount[0], 10) : 0;
 
     lastStory = commentsLink;
     record.url = await titleElem.getAttribute('href');

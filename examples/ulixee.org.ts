@@ -12,7 +12,7 @@ import Hero from '@stag-org/hero';
     await hero.goto(href);
     await hero.waitForPaintingStable();
     console.log('Page Loaded', href);
-    cost = await hero.document.querySelector('.cost .large-text').textContent;
+    cost = (await hero.document.querySelector('.cost .large-text').textContent) ?? '';
     console.log('Cost of %s is %s', name, cost);
     await hero.close();
   }

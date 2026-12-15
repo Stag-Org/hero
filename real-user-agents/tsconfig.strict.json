@@ -3,5 +3,5 @@
   "compilerOptions": { "strict": true, "noEmit": true, "composite": false, "incremental": false },
   "references": [{ "path": "../awaited-dom/tsconfig.json" }],
   "include": ["./**/*.ts"],
-  "exclude": ["**/node_modules", "test", "**/test/**"]
+  "exclude": ["**/node_modules"]
 }

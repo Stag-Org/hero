@@ -57,7 +57,7 @@ describe('basic Core tests', () => {
     Session.events.on('new', newSession);
     Session.events.on('closed', closedSession);
     const { session } = await Session.create({}, core);
-    Helpers.needsClosing.push(session);
+    Helpers.needsClosing.push(session!);
     expect(newSession).toHaveBeenCalledTimes(1);
     expect(newSession.mock.calls[0]).toBeTruthy();
     await session.close();

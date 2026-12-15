@@ -32,8 +32,8 @@ afterEach(async () => {
 async function createTab(): Promise<{ session: Session; tab: ReturnType<typeof Session.getTab> }> {
   const meta = await connection.createSession();
   const session = Session.get(meta.sessionId);
-  Helpers.needsClosing.push(session);
-  return { session, tab: Session.getTab(meta) };
+  Helpers.needsClosing.push(session!);
+  return { session: session!, tab: Session.getTab(meta)! };
 }
 
 const interstitialHtml = `<html><head><title>Just a moment...</title>
@@ -42,7 +42,7 @@ const interstitialHtml = `<html><head><title>Just a moment...</title>
 
 async function runInterstitialServer(clearsAfterMs: number | null) {
   return await Helpers.runHttpsServer((req, res) => {
-    if (req.url.startsWith('/cdn-cgi/challenge-platform/')) {
+    if (req.url!.startsWith('/cdn-cgi/challenge-platform/')) {
       res.setHeader('content-type', 'application/javascript');
       if (clearsAfterMs === null) return res.end('');
       return res.end(
@@ -68,12 +68,12 @@ describe('interstitial', () => {
     const server = await runInterstitialServer(800);
     const { tab, session } = await createTab();
 
-    const resource = await tab.goto(`${server.baseUrl}/protected`, { handleChallenges: true });
-    expect(resource.response.statusCode).toBe(200);
-    await tab.waitForLoad('DomContentLoaded');
-    expect(await tab.mainFrameEnvironment.frame.evaluate('document.title')).toBe('Real page');
+    const resource = await tab!.goto(`${server.baseUrl}/protected`, { handleChallenges: true });
+    expect(resource!.response!.statusCode).toBe(200);
+    await tab!.waitForLoad('DomContentLoaded');
+    expect(await tab!.mainFrameEnvironment.frame.evaluate('document.title')).toBe('Real page');
 
-    const results = await tab.getChallenges();
+    const results = await tab!.getChallenges();
     expect(results).toHaveLength(1);
     expect(results[0]).toMatchObject({
       vendor: 'cloudflare',
@@ -91,17 +91,17 @@ describe('interstitial', () => {
 
     const summary = session.getSummary().challenges;
     expect(summary).toMatchObject({ total: 1, passed: 1, failed: 0, timeout: 0 });
-    expect(summary.userAgentString).toContain('Chrome/');
+    expect(summary!.userAgentString).toContain('Chrome/');
   });
 
   test('an interstitial that does not clear reports a timeout, without retrying', async () => {
     const server = await runInterstitialServer(null);
     const { tab } = await createTab();
     const detected: any[] = [];
-    tab.on('challenge', x => detected.push(x));
+    tab!.on('challenge', x => detected.push(x));
 
-    await tab.goto(`${server.baseUrl}/protected`);
-    const result = await tab.waitForChallenge({ timeoutMs: 2e3 });
+    await tab!.goto(`${server.baseUrl}/protected`);
+    const result = await tab!.waitForChallenge({ timeoutMs: 2e3 });
     expect(result).toMatchObject({ outcome: 'timeout', kind: 'interstitial', didClick: false });
     expect(detected).toHaveLength(1);
   });
@@ -109,9 +109,9 @@ describe('interstitial', () => {
   test('a page without a challenge resolves with null', async () => {
     const server = await Helpers.runHttpsServer((req, res) => res.end('<html>plain</html>'));
     const { tab } = await createTab();
-    await tab.goto(server.url, { handleChallenges: true });
-    expect(await tab.waitForChallenge({ timeoutMs: 1e3 })).toBe(null);
-    expect(await tab.getChallenges()).toHaveLength(0);
+    await tab!.goto(server.url, { handleChallenges: true });
+    expect(await tab!.waitForChallenge({ timeoutMs: 1e3 })).toBe(null);
+    expect(await tab!.getChallenges()).toHaveLength(0);
   });
 });
 
@@ -119,8 +119,8 @@ describe('widget', () => {
   async function runWidgetServers(solves: boolean) {
     const state = { clicks: 0, trustedClicks: 0, mouseMoves: 0 };
     const widget = await Helpers.runHttpsServer(async (req, res) => {
-      if (req.url.startsWith('/clicked')) {
-        const params = new URL(req.url, 'https://x').searchParams;
+      if (req.url!.startsWith('/clicked')) {
+        const params = new URL(req.url!, 'https://x').searchParams;
         state.clicks += 1;
         if (params.get('trusted') === 'true') state.trustedClicks += 1;
         state.mouseMoves = Number(params.get('moves'));
@@ -158,10 +158,10 @@ describe('widget', () => {
   test('clicks the checkbox in a closed shadow root once, with human input', async () => {
     const { state, page } = await runWidgetServers(true);
     const { tab } = await createTab();
-    await tab.goto(`${page.baseUrl}/form`);
-    await tab.waitForLoad('DomContentLoaded');
+    await tab!.goto(`${page.baseUrl}/form`);
+    await tab!.waitForLoad('DomContentLoaded');
 
-    const result = await tab.waitForChallenge({ timeoutMs: 20e3 });
+    const result = await tab!.waitForChallenge({ timeoutMs: 20e3 });
     expect(result).toMatchObject({
       vendor: 'cloudflare',
       kind: 'widget',
@@ -174,17 +174,17 @@ describe('widget', () => {
     // the human emulator moves the mouse there first, along a path that can enter the widget's frame only
     // at its last point (the mouse starts at the page's top left corner, next to the frame)
     expect(state.mouseMoves).toBeGreaterThanOrEqual(1);
-    const pageMoves = await tab.getJsValue<number>('window.pageMoves', { world: 'main' });
+    const pageMoves = await tab!.getJsValue<number>('window.pageMoves', { world: 'main' });
     expect(pageMoves + state.mouseMoves).toBeGreaterThan(1);
   });
 
   test('a widget that does not clear after the click reports failed and is not clicked again', async () => {
     const { state, page } = await runWidgetServers(false);
     const { tab } = await createTab();
-    await tab.goto(`${page.baseUrl}/form`);
-    await tab.waitForLoad('DomContentLoaded');
+    await tab!.goto(`${page.baseUrl}/form`);
+    await tab!.waitForLoad('DomContentLoaded');
 
-    const result = await tab.waitForChallenge({ timeoutMs: 5e3 });
+    const result = await tab!.waitForChallenge({ timeoutMs: 5e3 });
     expect(result).toMatchObject({ kind: 'widget', outcome: 'failed', didClick: true });
     expect(state.clicks).toBe(1);
   });
@@ -207,8 +207,8 @@ test('custom detectors and an onChallenge handler can be registered', async () =
   Core.onChallenge = handler;
 
   const { tab } = await createTab();
-  await tab.goto(server.url);
-  const result = await tab.waitForChallenge({ timeoutMs: 5e3 });
+  await tab!.goto(server.url);
+  const result = await tab!.waitForChallenge({ timeoutMs: 5e3 });
   expect(handler).toHaveBeenCalledTimes(1);
   expect((handler.mock.calls[0] as any[])[0]).toMatchObject({
     vendor: 'test-vendor',

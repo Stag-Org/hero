@@ -28,36 +28,36 @@ describe('UserProfile cookie tests', () => {
   it('should be able to save and restore cookies', async () => {
     const meta = await connection.createSession();
     const tab = Session.getTab(meta);
-    Helpers.needsClosing.push(tab.session);
+    Helpers.needsClosing.push(tab!.session);
 
     koaServer.get('/cookie', ctx => {
       ctx.cookies.set('cookietest', 'Is Set');
       ctx.body = `<body><h1>cookie page</h1></body>`;
     });
 
-    let cookie = 'not set';
+    let cookie: string | undefined = 'not set';
     koaServer.get('/cookie2', ctx => {
       cookie = ctx.cookies.get('cookietest');
       ctx.body = `<body><h1>cookie page 2</h1></body>`;
     });
 
-    await tab.goto(`${koaServer.baseUrl}/cookie`);
-    await tab.waitForLoad('PaintingStable');
+    await tab!.goto(`${koaServer.baseUrl}/cookie`);
+    await tab!.waitForLoad('PaintingStable');
 
-    const profile = await tab.session.exportUserProfile();
+    const profile = await tab!.session.exportUserProfile();
     expect(profile.cookies).toHaveLength(1);
-    expect(profile.cookies[0].name).toBe('cookietest');
-    expect(profile.cookies[0].value).toBe('Is Set');
+    expect(profile.cookies![0].name).toBe('cookietest');
+    expect(profile.cookies![0].value).toBe('Is Set');
 
     // try loading an empty session now to confirm cookies are gone without reloading
     const meta2 = await connection.createSession();
     const tab2 = Session.getTab(meta2);
-    Helpers.needsClosing.push(tab2.session);
-    const core2Cookies = await tab2.session.exportUserProfile();
+    Helpers.needsClosing.push(tab2!.session);
+    const core2Cookies = await tab2!.session.exportUserProfile();
     expect(core2Cookies.cookies).toHaveLength(0);
 
-    await tab2.goto(`${koaServer.baseUrl}/cookie2`);
-    await tab2.waitForLoad('PaintingStable');
+    await tab2!.goto(`${koaServer.baseUrl}/cookie2`);
+    await tab2!.waitForLoad('PaintingStable');
     expect(cookie).not.toBeTruthy();
 
     expect(profile.userAgentString).toBeTruthy();
@@ -66,15 +66,15 @@ describe('UserProfile cookie tests', () => {
       userProfile: profile,
     });
     const tab3 = Session.getTab(meta3);
-    Helpers.needsClosing.push(tab3.session);
-    const cookiesBefore = await tab3.session.exportUserProfile();
+    Helpers.needsClosing.push(tab3!.session);
+    const cookiesBefore = await tab3!.session.exportUserProfile();
     expect(cookiesBefore.cookies).toHaveLength(1);
     expect(cookiesBefore.userAgentString).toBe(profile.userAgentString);
-    expect((await tab3.session.getHeroMeta()).userAgentString).toBe(profile.userAgentString);
+    expect((await tab3!.session.getHeroMeta()).userAgentString).toBe(profile.userAgentString);
     expect(cookiesBefore.deviceProfile).toEqual(profile.deviceProfile);
 
-    await tab3.goto(`${koaServer.baseUrl}/cookie2`);
-    await tab3.waitForLoad('PaintingStable');
+    await tab3!.goto(`${koaServer.baseUrl}/cookie2`);
+    await tab3!.waitForLoad('PaintingStable');
     expect(cookie).toBe('Is Set');
   }, 20e3);
 
@@ -83,8 +83,8 @@ describe('UserProfile cookie tests', () => {
     {
       const meta = await connection.createSession();
       const tab = Session.getTab(meta);
-      const session = tab.session;
-      Helpers.needsClosing.push(session);
+      const session = tab!.session;
+      Helpers.needsClosing.push(session!);
       session.mitmRequestSession.interceptorHandlers.push({
         urls: ['https://ulixee.org/*'],
         types: [],
@@ -102,16 +102,16 @@ describe('UserProfile cookie tests', () => {
         ctx.body = `<body><h1>cross cookies page</h1><iframe src="https://ulixee.org/cookie"/></body>`;
       });
 
-      await tab.goto(`${koaServer.baseUrl}/cross-cookie`);
-      await tab.waitForLoad('PaintingStable');
-      await tab.page.frames[1].waitForLifecycleEvent('load');
+      await tab!.goto(`${koaServer.baseUrl}/cross-cookie`);
+      await tab!.waitForLoad('PaintingStable');
+      await tab!.page.frames[1].waitForLifecycleEvent('load');
 
-      profile = await tab.session.exportUserProfile();
+      profile = await tab!.session.exportUserProfile();
       expect(profile.cookies).toHaveLength(3);
-      expect(profile.cookies[0].name).toBe('cookietest');
-      expect(profile.cookies[0].value).toBe('mainsite');
-      expect(profile.cookies[1].name).toBe('cross1');
-      expect(profile.cookies[1].value).toBe('1');
+      expect(profile.cookies![0].name).toBe('cookietest');
+      expect(profile.cookies![0].value).toBe('mainsite');
+      expect(profile.cookies![1].name).toBe('cross1');
+      expect(profile.cookies![1].value).toBe('1');
       await session.close();
     }
     {
@@ -119,8 +119,8 @@ describe('UserProfile cookie tests', () => {
         userProfile: profile,
       });
       const tab = Session.getTab(meta);
-      const session = tab.session;
-      Helpers.needsClosing.push(session);
+      const session = tab!.session;
+      Helpers.needsClosing.push(session!);
 
       const dlfCookies = createPromise<string>();
       const sameCookies = createPromise<string>();
@@ -138,8 +138,8 @@ describe('UserProfile cookie tests', () => {
         sameCookies.resolve(ctx.cookies.get('cookietest'));
         ctx.body = `<body><h1>cross cookies page</h1><iframe src="https://ulixee.org/cookie2"/></body>`;
       });
-      await tab.goto(`${koaServer.baseUrl}/cross-cookie2`);
-      await tab.waitForLoad('PaintingStable');
+      await tab!.goto(`${koaServer.baseUrl}/cross-cookie2`);
+      await tab!.waitForLoad('PaintingStable');
 
       await expect(dlfCookies).resolves.toBe('cross1=1; cross2=2');
       await expect(sameCookies).resolves.toBe('mainsite');
@@ -152,7 +152,7 @@ describe('UserProfile Dom storage tests', () => {
   it('should be able to save and restore local/session storage', async () => {
     const meta = await connection.createSession();
     const tab = Session.getTab(meta);
-    Helpers.needsClosing.push(tab.session);
+    Helpers.needsClosing.push(tab!.session);
 
     koaServer.get('/local', ctx => {
       ctx.body = `<body>
@@ -189,38 +189,38 @@ document.querySelector('#session').innerHTML = [session1,session2,session3].join
 </body>`;
     });
 
-    await tab.goto(`${koaServer.baseUrl}/local`);
-    await tab.waitForLoad('PaintingStable');
+    await tab!.goto(`${koaServer.baseUrl}/local`);
+    await tab!.waitForLoad('PaintingStable');
 
-    const profile = await tab.session.exportUserProfile();
+    const profile = await tab!.session.exportUserProfile();
     expect(profile.cookies).toHaveLength(0);
-    expect(profile.storage[koaServer.baseUrl]?.localStorage).toHaveLength(2);
-    expect(profile.storage[koaServer.baseUrl]?.sessionStorage).toHaveLength(2);
+    expect(profile.storage![koaServer.baseUrl]?.localStorage).toHaveLength(2);
+    expect(profile.storage![koaServer.baseUrl]?.sessionStorage).toHaveLength(2);
 
     const meta2 = await connection.createSession({
       userProfile: profile,
     });
     const tab2 = Session.getTab(meta2);
-    Helpers.needsClosing.push(tab2.session);
+    Helpers.needsClosing.push(tab2!.session);
 
-    await tab2.goto(`${koaServer.baseUrl}/localrestore`);
-    await tab2.waitForLoad('PaintingStable');
+    await tab2!.goto(`${koaServer.baseUrl}/localrestore`);
+    await tab2!.waitForLoad('PaintingStable');
 
-    const localContent = await tab2.execJsPath([
+    const localContent = await tab2!.execJsPath([
       'document',
       ['querySelector', '#local'],
       'textContent',
     ]);
     expect(localContent.value).toBe('value1,,value3');
-    const sessionContent = await tab2.execJsPath([
+    const sessionContent = await tab2!.execJsPath([
       'document',
       ['querySelector', '#session'],
       'textContent',
     ]);
     expect(sessionContent.value).toBe('value1,value2,');
 
-    await tab.close();
-    await tab2.close();
+    await tab!.close();
+    await tab2!.close();
   });
 
   it('should be able to restore storage for a large number of sites', async () => {
@@ -251,12 +251,12 @@ document.querySelector('#session').innerHTML = [session1,session2,session3].join
       },
     });
     const tab = Session.getTab(meta);
-    Helpers.needsClosing.push(tab.session);
+    Helpers.needsClosing.push(tab!.session);
 
-    await tab.goto(`${koaServer.baseUrl}`);
-    await tab.waitForLoad('PaintingStable');
-    await expect(tab.getJsValue('localStorage.getItem("test")')).resolves.toBe('1');
-    await expect(tab.getJsValue('sessionStorage.getItem("test")')).resolves.toBe('2');
+    await tab!.goto(`${koaServer.baseUrl}`);
+    await tab!.waitForLoad('PaintingStable');
+    await expect(tab!.getJsValue('localStorage.getItem("test")')).resolves.toBe('1');
+    await expect(tab!.getJsValue('sessionStorage.getItem("test")')).resolves.toBe('2');
   }, 30e3);
 
   it('should be able to restore storage with the man-in-the-middle disabled', async () => {
@@ -285,12 +285,12 @@ document.querySelector('#session').innerHTML = [session1,session2,session3].join
       },
     });
     const tab = Session.getTab(meta);
-    Helpers.needsClosing.push(tab.session);
+    Helpers.needsClosing.push(tab!.session);
 
-    await tab.goto(`${koaServer.baseUrl}`);
-    await tab.waitForLoad('PaintingStable');
-    await expect(tab.getJsValue('localStorage.getItem("test")')).resolves.toBe('1');
-    await expect(tab.getJsValue('sessionStorage.getItem("test")')).resolves.toBe('2');
+    await tab!.goto(`${koaServer.baseUrl}`);
+    await tab!.waitForLoad('PaintingStable');
+    await expect(tab!.getJsValue('localStorage.getItem("test")')).resolves.toBe('1');
+    await expect(tab!.getJsValue('sessionStorage.getItem("test")')).resolves.toBe('2');
   }, 30e3);
 
   it("should keep profile information for sites that aren't loaded in a session", async () => {
@@ -321,7 +321,7 @@ document.querySelector('#session').innerHTML = [session1,session2,session3].join
       },
     });
     const tab = Session.getTab(meta);
-    Helpers.needsClosing.push(tab.session);
+    Helpers.needsClosing.push(tab!.session);
 
     koaServer.get('/unloaded', ctx => {
       ctx.body = `<body>
@@ -332,21 +332,21 @@ localStorage.setItem('Test1', 'value1');
 </body>`;
     });
 
-    await tab.goto(`${koaServer.baseUrl}/unloaded`);
-    await tab.waitForLoad('PaintingStable');
+    await tab!.goto(`${koaServer.baseUrl}/unloaded`);
+    await tab!.waitForLoad('PaintingStable');
 
-    const profile = await tab.session.exportUserProfile();
+    const profile = await tab!.session.exportUserProfile();
     expect(profile.cookies).toHaveLength(0);
-    expect(profile.storage[koaServer.baseUrl]?.localStorage).toHaveLength(2);
-    expect(profile.storage[koaServer.baseUrl]?.localStorage.find(x => x[0] === 'Test1')).toEqual([
+    expect(profile.storage![koaServer.baseUrl]?.localStorage).toHaveLength(2);
+    expect(profile.storage![koaServer.baseUrl]?.localStorage.find(x => x[0] === 'Test1')).toEqual([
       'Test1',
       'value1',
     ]);
-    expect(profile.storage['https://previousSite.test'].localStorage).toEqual([
+    expect(profile.storage!['https://previousSite.test'].localStorage).toEqual([
       ['test', 'site1.test'],
     ]);
-    expect(profile.storage['https://site2.test'].localStorage).toEqual([['test2', 'site2.test']]);
-    await tab.close();
+    expect(profile.storage!['https://site2.test'].localStorage).toEqual([['test2', 'site2.test']]);
+    await tab!.close();
   });
 
   it('should not make requests to end sites during profile "install"', async () => {
@@ -391,7 +391,7 @@ localStorage.setItem('Test1', 'value1');
       },
     });
     const tab = Session.getTab(meta);
-    Helpers.needsClosing.push(tab.session);
+    Helpers.needsClosing.push(tab!.session);
 
     koaServer.get('/local-change-pre', ctx => {
       ctx.body = `<body>
@@ -412,30 +412,30 @@ document.querySelector('#local').innerHTML = localStorage.getItem('test');
 </body>`;
     });
 
-    await tab.goto(`${koaServer.baseUrl}/local-change-pre`);
-    await tab.waitForLoad('PaintingStable');
+    await tab!.goto(`${koaServer.baseUrl}/local-change-pre`);
+    await tab!.waitForLoad('PaintingStable');
 
-    const profile = await tab.session.exportUserProfile();
-    expect(profile.storage[koaServer.baseUrl]?.localStorage).toHaveLength(1);
-    expect(profile.storage[koaServer.baseUrl]?.localStorage[0][1]).toBe('changed');
+    const profile = await tab!.session.exportUserProfile();
+    expect(profile.storage![koaServer.baseUrl]?.localStorage).toHaveLength(1);
+    expect(profile.storage![koaServer.baseUrl]?.localStorage[0][1]).toBe('changed');
 
-    await tab.interact([
+    await tab!.interact([
       {
         command: InteractionCommand.click,
         mousePosition: ['window', 'document', ['querySelector', 'a']],
       },
     ]);
-    await tab.waitForLocation('change');
-    await tab.waitForLoad(LoadStatus.DomContentLoaded);
+    await tab!.waitForLocation('change');
+    await tab!.waitForLoad(LoadStatus.DomContentLoaded);
 
-    const localContent = await tab.execJsPath([
+    const localContent = await tab!.execJsPath([
       'document',
       ['querySelector', '#local'],
       'textContent',
     ]);
     expect(localContent.value).toBe('changed');
 
-    await tab.close();
+    await tab!.close();
   });
 
   // NOTE: Chrome 120 no longer supports localstorage set from a frame
@@ -446,8 +446,8 @@ document.querySelector('#local').innerHTML = localStorage.getItem('test');
     {
       const meta = await connection.createSession();
       const tab = Session.getTab(meta);
-      const session = tab.session;
-      Helpers.needsClosing.push(session);
+      const session = tab!.session;
+      Helpers.needsClosing.push(session!);
       session.mitmRequestSession.interceptorHandlers.push({
         urls: ['https://ulixee.test/*'],
         types: [],
@@ -462,10 +462,10 @@ localStorage.setItem('cross', '1');
         },
       });
 
-      await tab.goto(`https://ulixee.test/`);
-      await tab.waitForLoad('AllContentLoaded');
-      profile = await tab.session.exportUserProfile();
-      expect(profile.storage['https://ulixee.test']?.localStorage).toHaveLength(1);
+      await tab!.goto(`https://ulixee.test/`);
+      await tab!.waitForLoad('AllContentLoaded');
+      profile = await tab!.session.exportUserProfile();
+      expect(profile.storage!['https://ulixee.test']?.localStorage).toHaveLength(1);
       await session.close();
     }
     {
@@ -473,8 +473,8 @@ localStorage.setItem('cross', '1');
         userProfile: profile,
       });
       const tab = Session.getTab(meta);
-      const session = tab.session;
-      Helpers.needsClosing.push(session);
+      const session = tab!.session;
+      Helpers.needsClosing.push(session!);
 
       session.mitmRequestSession.interceptorHandlers.push({
         urls: ['https://ulixee.test/*'],
@@ -491,9 +491,9 @@ localStorage.setItem('cross', '1');
           return true;
         },
       });
-      await tab.goto(`https://ulixee.test/`);
-      await tab.waitForLoad('DomContentLoaded');
-      const localContent = await tab.execJsPath([
+      await tab!.goto(`https://ulixee.test/`);
+      await tab!.waitForLoad('DomContentLoaded');
+      const localContent = await tab!.execJsPath([
         'document',
         ['querySelector', '#cross'],
         'textContent',
@@ -523,18 +523,18 @@ describe('UserProfile IndexedDb tests', () => {
     {
       const meta = await connection.createSession();
       const tab = Session.getTab(meta);
-      Helpers.needsClosing.push(tab.session);
-      await tab.goto(`${koaServer.baseUrl}/dbfail`);
-      await tab.waitForLoad('PaintingStable');
+      Helpers.needsClosing.push(tab!.session);
+      await tab!.goto(`${koaServer.baseUrl}/dbfail`);
+      await tab!.waitForLoad('PaintingStable');
       await Helpers.waitForElement(
         ['document', ['querySelector', 'body.ready']],
-        tab.mainFrameEnvironment,
+        tab!.mainFrameEnvironment,
       );
 
-      const profile = await tab.session.exportUserProfile();
+      const profile = await tab!.session.exportUserProfile();
       expect(profile).toBeTruthy();
-      expect(profile.storage[koaServer.baseUrl]).toBeTruthy();
-      expect(profile.storage[koaServer.baseUrl].indexedDB).toHaveLength(0);
+      expect(profile.storage![koaServer.baseUrl]).toBeTruthy();
+      expect(profile.storage![koaServer.baseUrl].indexedDB).toHaveLength(0);
     }
   });
 
@@ -628,17 +628,17 @@ describe('UserProfile IndexedDb tests', () => {
     {
       const meta = await connection.createSession();
       const tab = Session.getTab(meta);
-      Helpers.needsClosing.push(tab.session);
-      await tab.goto(`${koaServer.baseUrl}/db`);
-      await tab.waitForLoad('PaintingStable');
+      Helpers.needsClosing.push(tab!.session);
+      await tab!.goto(`${koaServer.baseUrl}/db`);
+      await tab!.waitForLoad('PaintingStable');
       await Helpers.waitForElement(
         ['document', ['querySelector', 'body.ready']],
-        tab.mainFrameEnvironment,
+        tab!.mainFrameEnvironment,
       );
 
-      profile = await tab.session.exportUserProfile();
-      expect(profile.storage[koaServer.baseUrl]?.indexedDB).toHaveLength(1);
-      const db = profile.storage[koaServer.baseUrl]?.indexedDB[0];
+      profile = await tab!.session.exportUserProfile();
+      expect(profile.storage![koaServer.baseUrl]?.indexedDB).toHaveLength(1);
+      const db = profile.storage![koaServer.baseUrl]?.indexedDB[0];
       expect(db.name).toBe('db1');
       expect(db.version).toBe(1);
       expect(db.objectStores).toHaveLength(2);
@@ -649,24 +649,24 @@ describe('UserProfile IndexedDb tests', () => {
       expect(db.objectStores[1].name).toBe('store2');
       expect(db.objectStores[1].keyPath).not.toBeTruthy();
 
-      expect(db.data.store1).toHaveLength(2);
-      expect(db.data.store2).toHaveLength(1);
+      expect(db.data!.store1).toHaveLength(2);
+      expect(db.data!.store2).toHaveLength(1);
     }
     {
       const meta = await connection.createSession({
         userProfile: profile,
       });
       const tab = Session.getTab(meta);
-      Helpers.needsClosing.push(tab.session);
+      Helpers.needsClosing.push(tab!.session);
 
-      await tab.goto(`${koaServer.baseUrl}/dbrestore`);
-      await tab.waitForLoad('PaintingStable');
+      await tab!.goto(`${koaServer.baseUrl}/dbrestore`);
+      await tab!.waitForLoad('PaintingStable');
       await Helpers.waitForElement(
         ['document', ['querySelector', 'body.ready']],
-        tab.mainFrameEnvironment,
+        tab!.mainFrameEnvironment,
       );
 
-      const recordsJson = await tab.execJsPath<string>([
+      const recordsJson = await tab!.execJsPath<string>([
         'document',
         ['querySelector', '#records'],
         'textContent',
@@ -675,7 +675,7 @@ describe('UserProfile IndexedDb tests', () => {
 
       expect(records).toHaveLength(2);
       expect(records[0].child.name).toBe('Richard');
-      const indexLookupJson = await tab.execJsPath<string>([
+      const indexLookupJson = await tab!.execJsPath<string>([
         'document',
         ['querySelector', '#richard'],
         'textContent',
@@ -683,7 +683,7 @@ describe('UserProfile IndexedDb tests', () => {
       const indexLookup = JSON.parse(indexLookupJson.value);
       expect(indexLookup.id).toBe(1);
 
-      const typePreservation = await tab.execJsPath([
+      const typePreservation = await tab!.execJsPath([
         'document',
         ['querySelector', '#date-type'],
         'textContent',

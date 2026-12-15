@@ -30,15 +30,15 @@ it('can operate when unsafe eval not on', async () => {
   const inputUrl = `${koaServer.baseUrl}/unsafe`;
   const meta = await connectionToClient.createSession();
   const session = Session.get(meta.sessionId);
-  const tab = session.getTab(meta.tabId);
+  const tab = session!.getTab(meta.tabId!);
 
-  await tab.goto(inputUrl);
-  await tab.waitForLoad(LoadStatus.DomContentLoaded);
-  const input = await tab.execJsPath(['document', ['querySelector', 'input'], 'value']);
+  await tab!.goto(inputUrl);
+  await tab!.waitForLoad(LoadStatus.DomContentLoaded);
+  const input = await tab!.execJsPath(['document', ['querySelector', 'input'], 'value']);
   expect(input.value).toBe('');
-  const x = await tab.execJsPath(['document', ['querySelector', 'body'], 'scrollTop']);
+  const x = await tab!.execJsPath(['document', ['querySelector', 'body'], 'scrollTop']);
   expect(x.value).toBe(0);
-  await session.close();
+  await session!.close();
 });
 
 it('should be able to get window variables', async () => {
@@ -58,16 +58,16 @@ it('should be able to get window variables', async () => {
 
   const meta = await connectionToClient.createSession();
   const session = Session.get(meta.sessionId);
-  const tab = session.getTab(meta.tabId);
-  await tab.goto(`${koaServer.baseUrl}/vars`);
-  await tab.waitForLoad('DomContentLoaded');
+  const tab = session!.getTab(meta.tabId!);
+  await tab!.goto(`${koaServer.baseUrl}/vars`);
+  await tab!.waitForLoad('DomContentLoaded');
 
-  const pageClicks = await tab.getJsValue('pageClicks', { world: 'main' });
+  const pageClicks = await tab!.getJsValue('pageClicks', { world: 'main' });
   expect(pageClicks).toStrictEqual([1, 2, 3]);
 
-  await tab.getJsValue(`add('item4')`, { world: 'main' });
-  const pageClicks2 = await tab.getJsValue('pageClicks', { world: 'main' });
+  await tab!.getJsValue(`add('item4')`, { world: 'main' });
+  const pageClicks2 = await tab!.getJsValue('pageClicks', { world: 'main' });
 
   expect(pageClicks2).toStrictEqual([1, 2, 3, 'item4']);
-  await session.close();
+  await session!.close();
 });
