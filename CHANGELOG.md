@@ -46,6 +46,28 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 * **core:** `CoreServer` serves a Core over WebSockets, requires a shared `authToken` from every client, refuses web page origins that are not allowed and limits message size. The client sends the token with `connectionToCore: { host, authToken }`. See [Running Core for More Than One Client](docs/advanced-concepts/multiple-clients.md).
 * **core:** the password in an `upstreamProxyUrl` is no longer stored in session databases or written to logs. A resumed session uses the `upstreamProxyUrl` passed again by the client.
 
+# [2.0.0-alpha.35](https://github.com/Stag-Org/hero/compare/9f89f92...v2.0.0-alpha.35) (2026-12-11)
+
+The fork's first release of its own code. Written after the fact from [MIGRATING.md](MIGRATING.md) (#60).
+
+### BREAKING CHANGES
+
+* **all:** the 17 published packages are `@stag-org/*` instead of `@ulixee/*`, published to GitHub Packages (`https://npm.pkg.github.com`) and internal to the Stag-Org organization: installing them needs a token with `read:packages`. See [MIGRATING.md](MIGRATING.md#1-packages-are-stag-org-on-github-packages).
+* **all:** Node.js 20 or newer (`better-sqlite3` 12). CI tests Node 26.
+* **agent:** Chrome comes from Stag-Org's own packages (`@stag-org/chrome-N-0`, built from the private `Stag-Org/chrome-versions` repository), and the default Chrome is 143.
+* **agent:** on macOS, Hero's downloaded Chrome gets its own bundle ID and is re-signed ad hoc before its first launch, so Google's updater can't replace it with the Mac's Google Chrome.
+* **mitm-socket:** the Go `connect` binary is downloaded from Stag-Org/hero's releases (`ULX_MITM_SOCKET_RELEASES_URL` to use a mirror), and built with Go 1.27+ when no release is reachable.
+
+### Features
+
+* **mitm-socket:** sessions emulating Chrome 144 or newer send Chrome 155's TLS ClientHello (uTLS `HelloChrome_155`); Chrome 133 to 143 keep `HelloChrome_133`. (#6, PR 10)
+
+### Bug Fixes
+
+* **mitm:** a DNS-over-TLS connection closed with a query pending no longer loops until the heap is full, and a browser reset on a CONNECT or WebSocket upgrade socket no longer becomes an uncaught `ECONNRESET`.
+* **agent:** Chrome is launched once more if it crashes from a signal during startup.
+* **tests:** many intermittent failures traced to their root cause and fixed (workers, popups, ICE gathering, parallel connections, out-of-process iframes). (PR 12)
+
 # [2.0.0-alpha.34](https://github.com/ulixee/hero/compare/v2.0.0-alpha.33...v2.0.0-alpha.34) (2025-09-08)
 
 ### Bug Fixes
