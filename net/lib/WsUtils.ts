@@ -2,7 +2,7 @@ import WebSocket = require('ws');
 
 const CLOSE_UNEXPECTED_ERROR = 1011;
 
-export function isWsOpen(ws: WebSocket): boolean {
+export function isWsOpen(ws: WebSocket | null | undefined): ws is WebSocket {
   if (!ws) return false;
   return ws.readyState === WebSocket.OPEN;
 }
@@ -18,7 +18,10 @@ export async function wsSend(ws: WebSocket, json: string): Promise<void> {
   });
 }
 
-export function sendWsCloseUnexpectedError(ws: WebSocket, message: string): void {
+export function sendWsCloseUnexpectedError(
+  ws: WebSocket | null | undefined,
+  message: string,
+): void {
   if (isWsOpen(ws)) {
     ws.close(CLOSE_UNEXPECTED_ERROR, JSON.stringify({ message }));
   }

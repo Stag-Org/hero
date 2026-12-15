@@ -14,7 +14,8 @@ export default class WsTransportToCore
   extends TypedEventEmitter<ITransportEvents>
   implements ITransport
 {
-  public host: string;
+  // set once the host (or the promise for it) resolves
+  public host?: string;
 
   public get isConnected(): boolean {
     return this.connectPromise?.isResolved === true && isWsOpen(this.webSocket);
@@ -22,8 +23,8 @@ export default class WsTransportToCore
 
   public isDisconnecting = false;
 
-  private connectPromise: IResolvablePromise<void>;
-  private webSocket: WebSocket;
+  private connectPromise?: IResolvablePromise<void> | null;
+  private webSocket?: WebSocket | null;
   private events = new EventSubscriber();
   private readonly hostPromise: Promise<void>;
 
@@ -50,7 +51,8 @@ export default class WsTransportToCore
     const message = TypeSerializer.stringify(payload);
     try {
       await wsSend(this.webSocket, message);
-    } catch (error) {
+    } catch (err) {
+      const error = err as Error;
       if (!isWsOpen(this.webSocket)) {
         this.disconnect();
       }
@@ -87,7 +89,8 @@ export default class WsTransportToCore
       await this.hostPromise;
       const connectPromise = new Resolvable<void>();
       this.connectPromise = connectPromise;
-      const webSocket = new WebSocket(this.host, {
+      // hostPromise resolved, so setHost has set the host (or thrown)
+      const webSocket = new WebSocket(this.host as string, {
         followRedirects: false,
         handshakeTimeout: timeoutMs,
         headers: this.options.authToken
@@ -129,6 +132,7 @@ export default class WsTransportToCore
 
   private setHost(host: string): void {
     const url = toUrl(host);
+    if (!url) throw new Error('No host given for the connection to Core');
     this.host = url.href;
   }
 }

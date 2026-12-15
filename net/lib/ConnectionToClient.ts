@@ -18,7 +18,7 @@ export default class ConnectionToClient<
   extends TypedEventEmitter<IConnectionToClientEvents>
   implements IConnectionToClient<IClientApiHandlers, IEventSpec>
 {
-  public disconnectPromise: Promise<void>;
+  public disconnectPromise?: Promise<void>;
   public handlerMetadata?: IHandlerMetadata;
 
   private events = new EventSubscriber();
@@ -72,7 +72,8 @@ export default class ConnectionToClient<
       if (!handler) throw new Error(`Unknown api requested: ${String(command)}`);
       this.emit('request', { request: apiRequest });
       data = await handler(...args);
-    } catch (error) {
+    } catch (err) {
+      const error = err as Error;
       error.stack ??= error.message;
       log.error(`Error running api`, { error, sessionId: args[0]?.heroSessionId });
       data = error;

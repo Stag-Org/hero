@@ -11,7 +11,7 @@ import ICoreRequestPayload from '../interfaces/ICoreRequestPayload';
 const { log } = Logger(module);
 
 export default class ApiRegistry<IHandlerMetadata = any> {
-  public apiHandlerMetadataFn: (
+  public apiHandlerMetadataFn?: (
     apiRequest: ICoreRequestPayload<any, any>,
     logger: IBoundLog,
     remoteId: string,

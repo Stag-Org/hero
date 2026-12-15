@@ -36,7 +36,7 @@ export default class HttpTransportToClient
       res.end(TypeSerializer.stringify(message));
     } catch (err) {
       res.writeHead(500);
-      res.end(err.toString());
+      res.end(String(err));
     }
     this.emit('disconnected');
     return Promise.resolve();
@@ -47,7 +47,8 @@ export default class HttpTransportToClient
     dontEmit = false,
   ): Promise<ICoreRequestPayload<any, any>> {
     const req = this.request;
-    const url = new URL(req.url, 'http://localhost/');
+    // a request received by an http server always has a url
+    const url = new URL(req.url as string, 'http://localhost/');
 
     let size = 0;
     const body: Buffer[] = [];

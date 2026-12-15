@@ -1,9 +1,9 @@
 import addGlobalInstance from '@stag-org/commons/lib/addGlobalInstance';
 
 export default class RemoteError extends Error {
-  private readonly type: string;
-  private readonly code: string;
-  private readonly description: string;
+  private readonly type?: string;
+  private readonly code?: string;
+  private readonly description?: string;
   private readonly data: object;
 
   constructor(
