@@ -9,6 +9,7 @@ import IResourceType from '@stag-org/unblocked-specification/agent/net/IResource
 import OriginType from '@stag-org/unblocked-specification/agent/net/OriginType';
 import RequestSession from '../handlers/RequestSession';
 import HeadersHandler from '../handlers/HeadersHandler';
+import InterceptorHandler from '../handlers/InterceptorHandler';
 import IMitmRequestContext from '../interfaces/IMitmRequestContext';
 import ResourceState from '../interfaces/ResourceState';
 import MitmRequestContext from './MitmRequestContext';
@@ -104,12 +105,19 @@ export default class DirectHttpRequest {
     if (session.isClosing) throw new CanceledPromiseError('The session is closing');
 
     ctx.setState(ResourceState.InterceptHandler);
-    if (await session.willInterceptRequest(ctx.url, ctx.resourceType)) {
+    const decision = await session.willInterceptRequest(
+      ctx.url,
+      ctx.resourceType,
+      InterceptorHandler.getRequestDetails(ctx),
+    );
+    if (decision) {
       ctx.didInterceptResource = true;
+      if (typeof decision === 'object') ctx.blockedBy = decision.blockedBy;
       ctx.setState(ResourceState.Intercepted);
-      throw new Error(
-        `The session blocks this url (blockedUrlPatterns/blockedResourceTypes): ${ctx.url.href}`,
-      );
+      const reason = ctx.blockedBy
+        ? `(${ctx.blockedBy})`
+        : '(blockedResourceUrls/blockedResourceTypes)';
+      throw new Error(`The session blocks this url ${reason}: ${ctx.url.href}`);
     }
 
     const request = await session.requestAgent.request(ctx);

@@ -22,6 +22,8 @@ export default class Resource {
   public readonly type: IResourceType;
   public readonly documentUrl: string;
   public readonly isRedirect?: boolean;
+  /** Set when the session blocked this request, eg the ad-blocking rule that matched (see `blockAds`). */
+  public readonly blockedBy?: string;
   public readonly request: ResourceRequest;
   public readonly response: ResourceResponse;
 
@@ -43,6 +45,7 @@ export default class Resource {
     this.documentUrl = resourceMeta.documentUrl;
     this.type = resourceMeta.type;
     this.isRedirect = resourceMeta.isRedirect ?? false;
+    this.blockedBy = resourceMeta.blockedBy;
     this.request = createResourceRequest(coreTabPromise, resourceMeta);
     this.response = createResourceResponse(coreTabPromise, resourceMeta);
   }

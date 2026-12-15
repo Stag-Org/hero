@@ -9,5 +9,7 @@ export default interface ICorePluginCreateOptions<C extends object = any> {
   corePlugins: ICorePlugins;
   sessionSummary: ISessionSummary;
   logger: IBoundLog;
-  customConfig?: PluginCustomConfig<C>
+  customConfig?: PluginCustomConfig<C>;
+  /** Core's data directory, for plugins that keep files (eg, downloaded filter lists). */
+  dataDir?: string;
 }

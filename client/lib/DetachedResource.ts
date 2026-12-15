@@ -8,6 +8,7 @@ export default class DetachedResource implements IDetachedResourceDetails {
   public frameId: number;
   public id: number;
   public isRedirect: boolean;
+  public blockedBy: string;
   public receivedAtCommandId: number;
   public seenAtCommandId: number;
   public tabId: number;

@@ -13,4 +13,5 @@ export default interface IResourceProcessingDetails {
   isHttp2Push: boolean;
   browserBlockedReason?: string;
   browserCanceled?: boolean;
+  blockedBy?: string;
 }

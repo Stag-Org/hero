@@ -4,6 +4,7 @@ import IUserProfile from './IUserProfile';
 import ISessionOptions from './ISessionOptions';
 import IScriptInvocationMeta from './IScriptInvocationMeta';
 import IJsWorld from './IJsWorld';
+import IBlockAdsOptions from './IBlockAdsOptions';
 
 export default interface ISessionCreateOptions extends ISessionOptions, IEmulationOptions {
   sessionId?: string;
@@ -35,6 +36,12 @@ export default interface ISessionCreateOptions extends ISessionOptions, IEmulati
    * can't observe. `main` restores the earlier behaviour.
    */
   defaultJsWorld?: IJsWorld;
+  /**
+   * Block ad and tracker requests with filter lists (EasyList syntax), before they reach the network. Off by
+   * default. A blocked request fails as it would with a browser content blocker. Needs the lists downloaded where
+   * Core runs: `npx hero-ad-blocker update`.
+   */
+  blockAds?: boolean | IBlockAdsOptions;
   // Config use to configure all unblocked, and hero core plugins
   pluginConfigs?: PluginConfigs;
   unblockedPlugins?: IUnblockedPluginClass[];
