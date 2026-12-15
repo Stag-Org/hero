@@ -134,7 +134,10 @@ describe('basic Screen emulation tests', () => {
   });
 });
 
-describe('mouse events', () => {
+// Hero moves Chrome's real window only on Linux (realWindowPosition)
+const describeOnLinux = process.platform === 'linux' ? describe : describe.skip;
+
+describeOnLinux('mouse events', () => {
   // a mouse event's screenX/Y less its clientX/Y is where the page's content area is on the screen (#107)
   async function readMouseOffsets(userAgentSelector: string): Promise<{
     eventX: number;

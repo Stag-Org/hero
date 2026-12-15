@@ -38,7 +38,7 @@ export default async function setScreensize(
       height: windowHeight,
       windowState: 'normal',
     };
-    const position = realWindowPosition(viewport, emulationProfile.browserEngine.isHeaded);
+    const position = realWindowPosition(viewport);
     if (position) Object.assign(bounds, position);
     promises.push(
       page.devtoolsSession.send('Browser.getWindowForTarget').then(({ windowId }) => {
@@ -77,18 +77,18 @@ export const chromeContentInset = { left: 0, top: 87 };
  * also at the bottom, on macOS none. So the content area starts at screenX + side frame and at
  * screenY + (outerHeight - innerHeight) - side frame.
  *
- * Only where Hero owns the window: headless, or headed on Linux (Hero's virtual display). A headed window on a
- * Windows or macOS desktop keeps its place, and its own frame.
+ * Only on Linux, headless or headed (Hero's virtual display), where Chrome puts the content area at a fixed inset from
+ * the window's bounds (measured on Chrome 158). Headless Chrome on Windows adds the system's invisible window border
+ * too, and a headed window on a Windows or macOS desktop is the user's: those keep their place.
  */
 export function realWindowPosition(
   viewport: Pick<
     IViewport,
     'positionX' | 'positionY' | 'windowWidth' | 'windowHeight' | 'width' | 'height'
   >,
-  isHeaded: boolean,
   platform: string = process.platform,
 ): { left: number; top: number } | null {
-  if (isHeaded && platform !== 'linux') return null;
+  if (platform !== 'linux') return null;
   const { positionX, positionY, windowWidth, windowHeight, width, height } = viewport;
   if (positionX === undefined || positionY === undefined || !windowWidth || !windowHeight) {
     return null;
