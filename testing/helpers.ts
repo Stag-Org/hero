@@ -123,7 +123,7 @@ export async function runHttpsServer(
     },
     close(): Promise<void> {
       if (httpServer.isClosing) {
-        return null;
+        return Promise.resolve();
       }
       httpServer.isClosing = true;
       return destroyServer();
@@ -152,11 +152,11 @@ export async function runHttpServer(
   const server = http.createServer().unref();
   const destroyServer = destroyServerFn(server);
   server.on('request', async (request, response) => {
-    if (onRequest) onRequest(request.url, request.method, request.headers);
+    if (onRequest) onRequest(request.url ?? '/', request.method ?? 'GET', request.headers);
     if (addToResponse) addToResponse(response);
 
     let pageBody = 'Hello';
-    const requestUrl = Url.parse(request.url);
+    const requestUrl = Url.parse(request.url ?? '/');
     if (requestUrl.pathname === '/') {
       return response.end(`<html><head></head><body>Hello world</body></html>`);
     }
@@ -200,7 +200,7 @@ export async function runHttpServer(
     },
     close() {
       if (httpServer.isClosing) {
-        return null;
+        return Promise.resolve();
       }
       httpServer.isClosing = true;
       return destroyServer();
@@ -243,7 +243,7 @@ export async function runHttp2Server(
     },
     close() {
       if (httpServer.isClosing) {
-        return null;
+        return Promise.resolve();
       }
       httpServer.isClosing = true;
       for (const session of sessions) {
@@ -266,8 +266,8 @@ export async function runHttp2Server(
 let domListenerId = 1;
 export async function waitForElement(jsPath: IJsPath, frame: FrameEnvironment): Promise<void> {
   const listener = frame.tab.addDomStateListener(`${(domListenerId += 1)}`, {
-    url: null,
-    name: null,
+    url: undefined,
+    name: undefined,
     callsite: `callsite:${domListenerId}`,
     commands: {
       visibility: [
@@ -361,6 +361,7 @@ export async function createSession(
   Helpers.onClose(() => connection.disconnect());
   const meta = await connection.createSession(options);
   const tab = Session.getTab(meta);
+  if (!tab) throw new Error(`Tab ${meta.tabId} was not found after creating the session.`);
   Helpers.needsClosing.push(tab.session);
 
   return { tab, session: tab.session };

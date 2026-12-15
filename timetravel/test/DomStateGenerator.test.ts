@@ -55,8 +55,8 @@ describe('domStateGenerator', () => {
     const state = domStateGenerator;
     expect(state).toBeTruthy();
     expect(state.sessionsById.size).toBe(3);
-    expect(Object.keys(state.assertsByFrameId)).toHaveLength(1);
-    const asserts = Object.values(state.assertsByFrameId[1]);
+    expect(Object.keys(state.assertsByFrameId!)).toHaveLength(1);
+    const asserts = Object.values(state.assertsByFrameId![1]);
     // Chrome requests /favicon.ico after load, so a 'resource' assert (args[0] is an object) can
     // legitimately land in the range. Only the xpath asserts say whether pre-range DOM leaked in.
     const xpathAsserts = asserts.filter(x => x.type === 'xpath');
@@ -68,7 +68,7 @@ describe('domStateGenerator', () => {
       }),
     ).toHaveLength(0);
 
-    expect(asserts.find(x => x.args[0] === 'count(/HTML/BODY/UL/LI)').result).toBe(3);
+    expect(asserts.find(x => x.args[0] === 'count(/HTML/BODY/UL/LI)')!.result).toBe(3);
   }, 20e3);
 
   test('can find removed elements', async () => {
@@ -110,7 +110,7 @@ describe('domStateGenerator', () => {
 
     await domStateGenerator.evaluate();
 
-    const states1 = domStateGenerator.assertsByFrameId[1];
+    const states1 = domStateGenerator.assertsByFrameId![1];
 
     const liKey = DomStateAssertions.generateKey('xpath', ['count(/HTML/BODY/UL/LI)']);
 
@@ -152,7 +152,7 @@ describe('domStateGenerator', () => {
 
     await domStateGenerator.evaluate();
 
-    const asserts = domStateGenerator.assertsByFrameId[1];
+    const asserts = domStateGenerator.assertsByFrameId![1];
 
     const sliderKey50 = DomStateAssertions.generateKey('xpath', [
       'count(/HTML/BODY/DIV[@class="slider"][@style="width: 50%;"])',
@@ -218,7 +218,7 @@ describe('domStateGenerator', () => {
 
     await domStateGenerator.evaluate();
 
-    const asserts = domStateGenerator.assertsByFrameId[1];
+    const asserts = domStateGenerator.assertsByFrameId![1];
     expect(
       Object.values(asserts).filter(
         x => x.args?.length && x.args[0].type === 'cookie' && x.result === 'cookieValue',
@@ -257,18 +257,18 @@ describe('domStateGenerator', () => {
       await tab.waitForLocation('change');
 
       await tab.waitForLoad(LoadStatus.HttpResponded);
-      const startTime = tab.navigations.top.statusChanges.get('HttpResponded');
+      const startTime = tab.navigations.top!.statusChanges.get('HttpResponded');
       await tab.waitForLoad(LoadStatus.PaintingStable);
 
       await session.close();
-      domStateGenerator.addSession(session.db, tab.id, [startTime, Date.now()]);
+      domStateGenerator.addSession(session.db, tab.id, [startTime!, Date.now()]);
     }
 
     await Promise.all([run(), run(), run(), run()]);
 
     await domStateGenerator.evaluate();
 
-    const asserts = domStateGenerator.assertsByFrameId[1];
+    const asserts = domStateGenerator.assertsByFrameId![1];
     const h1Key = DomStateAssertions.generateKey('xpath', ['string(/HTML/BODY/H1)']);
     expect(asserts[h1Key]).toBeTruthy();
     expect(asserts[h1Key].result).toBe('Page 1');
@@ -323,7 +323,7 @@ describe('domStateGenerator', () => {
 
     await domStateGenerator.evaluate();
 
-    const states1 = domStateGenerator.assertsByFrameId[1];
+    const states1 = domStateGenerator.assertsByFrameId![1];
 
     expect(Object.values(states1).filter(x => x.type === 'resource')).toHaveLength(1);
   }, 20e3);

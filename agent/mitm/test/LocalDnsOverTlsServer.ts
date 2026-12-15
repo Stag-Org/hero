@@ -15,12 +15,12 @@ import * as tls from 'tls';
  * - names starting with "end-always.": every query ends the connection
  */
 export default class LocalDnsOverTlsServer {
-  public port: number;
+  public port!: number; // set by start()
   public readonly connections: tls.TLSSocket[] = [];
   public readonly queriesByName = new Map<string, number>();
 
   private readonly tcpConnections: net.Socket[] = [];
-  private server: tls.Server;
+  private server!: tls.Server; // set by start()
 
   public onQuery: (name: string) => void = () => null;
 
@@ -56,7 +56,7 @@ export default class LocalDnsOverTlsServer {
         this.queriesByName.set(name, count);
         this.onQuery(name);
         if (name.startsWith('reset-once.') && count === 1) {
-          this.tcpConnections.find(x => x.remotePort === socket.remotePort).resetAndDestroy();
+          this.tcpConnections.find(x => x.remotePort === socket.remotePort)?.resetAndDestroy();
           return;
         }
         if (name.startsWith('end-always.')) {

@@ -98,7 +98,7 @@ test('it should run function in iframe', async () => {
   await hero.goto(`${koaServer.baseUrl}/iframe-host`);
   await hero.waitForPaintingStable();
 
-  const iframe = await hero.getFrameEnvironment(hero.document.querySelector('iframe'));
+  const iframe = (await hero.getFrameEnvironment(hero.document.querySelector('iframe')))!;
   await iframe.waitForLoad(LocationStatus.DomContentLoaded);
 
   await expect(
@@ -150,7 +150,7 @@ test('it runs in the isolated world by default, out of sight of the page', async
   // same DOM, own globals
   await expect(
     hero.executeJs(() => {
-      return JSON.stringify([document.querySelector('#target').textContent]);
+      return JSON.stringify([document.querySelector('#target')!.textContent]);
     }),
   ).resolves.toBe('["from the DOM"]');
   await expect(hero.getJsValue('window.stringifyCalls', { world: 'main' })).resolves.toBe(0);

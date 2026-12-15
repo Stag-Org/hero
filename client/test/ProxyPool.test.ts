@@ -159,7 +159,7 @@ describe('concurrency', () => {
     const pool = createPool({ proxies: [urls[0]], maxSessionsPerProxy: 2 });
     const one = await pool.acquire();
     await pool.acquire();
-    let third: IProxyLease;
+    let third: IProxyLease | undefined;
     const waiting = pool.acquire().then(x => (third = x));
     await new Promise(setImmediate);
     expect(third).toBeUndefined();
@@ -167,7 +167,7 @@ describe('concurrency', () => {
     one.release();
     one.release(); // a second release changes nothing
     await waiting;
-    expect(third.name).toBe(urls[0]);
+    expect(third!.name).toBe(urls[0]);
     expect(pool.stats()[0].activeSessions).toBe(2);
   });
 
@@ -204,7 +204,7 @@ describe('concurrency', () => {
 
 describe('health', () => {
   function track(pool: ProxyPool): { retired: IProxyPoolEvents['retired'][]; restored: string[] } {
-    const events = { retired: [], restored: [] };
+    const events: ReturnType<typeof track> = { retired: [], restored: [] };
     pool.on('retired', x => events.retired.push(x));
     pool.on('restored', x => events.restored.push(x.proxy));
     return events;
@@ -322,7 +322,7 @@ describe('exit checks', () => {
     });
     const first = await pool.acquire({ tags: { country: 'US' } });
     expect(first.exitCheck).toEqual({ countryCode: 'US', rejectHostingNetwork: true });
-    first.exitVerified();
+    first.exitVerified!();
     const second = await pool.acquire({ tags: { country: 'US' } });
     expect(second.exitCheck).toBeUndefined();
 
@@ -339,7 +339,7 @@ describe('exit checks', () => {
   it('can check every session', async () => {
     const pool = createPool({ proxies: tagged, verifyExit: 'every-session' });
     const first = await pool.acquire({ tags: { country: 'US' } });
-    first.exitVerified();
+    first.exitVerified!();
     const second = await pool.acquire({ tags: { country: 'US' } });
     expect(second.exitCheck).toEqual({ countryCode: 'US', rejectHostingNetwork: true });
   });

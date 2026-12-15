@@ -8,7 +8,7 @@ import DomChangesTable from '@stag-org/hero-core/models/DomChangesTable';
 import { inspect } from 'util';
 import MirrorContext from '../lib/MirrorContext';
 import MirrorPage from '../lib/MirrorPage';
-import MirrorNetwork from '../lib/MirrorNetwork';
+import MirrorNetwork, { ISessionResourceDetails } from '../lib/MirrorNetwork';
 
 inspect.defaultOptions.depth = 5;
 let koaServer: ITestKoaServer;
@@ -57,7 +57,7 @@ describe('MirrorPage tests', () => {
 </body>`;
     });
     const meta = await connectionToClient.createSession();
-    const tab = Session.getTab(meta);
+    const tab = Session.getTab(meta)!;
     Helpers.needsClosing.push(tab.session);
     tab.session.options.showChromeInteractions = true;
     await InjectedScripts.installInteractionScript(tab.page);
@@ -179,7 +179,7 @@ describe('MirrorPage tests', () => {
 </html>`;
     });
     const meta = await connectionToClient.createSession();
-    const tab = Session.getTab(meta);
+    const tab = Session.getTab(meta)!;
     Helpers.needsClosing.push(tab.session);
     await tab.goto(`${koaServer.baseUrl}/dr-tab1`);
     await tab.waitForLoad('DomContentLoaded');
@@ -235,7 +235,7 @@ describe('MirrorPage tests', () => {
 </body>`;
     });
     const meta = await connectionToClient.createSession();
-    const tab = Session.getTab(meta);
+    const tab = Session.getTab(meta)!;
     Helpers.needsClosing.push(tab.session);
     await tab.goto(`${koaServer.baseUrl}/data-attr`);
     await tab.waitForLoad('DomContentLoaded');
@@ -275,7 +275,7 @@ async function createMirrorPage(tab: Tab, isDebug = false): Promise<MirrorPage> 
   );
 
   const mirrorPage = new MirrorPage(
-    new MirrorNetwork({ loadResourceDetails: () => null }),
+    new MirrorNetwork({ loadResourceDetails: () => null as unknown as ISessionResourceDetails }),
     domRecording,
     false,
     isDebug,

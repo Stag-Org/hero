@@ -179,7 +179,7 @@ it('finds source maps with charset specified', () => {
     // eslint-disable-next-line import/no-dynamic-require
     require(file).test();
   } catch (e) {
-    const stack = e.stack.split(/\r\n|\n/);
+    const stack = (e as Error).stack!.split(/\r\n|\n/);
     expect(stack[0]).toBe('Error: test');
     expect(stack[1]).toMatch(
       /^ {4}at Object\.<anonymous>\.exports\.test \((?:.*[/\\])?line1\.js:1001:101\)$/,
@@ -209,7 +209,7 @@ it('allows code/comments after sourceMappingURL', () => {
     // eslint-disable-next-line import/no-dynamic-require
     require(file).test();
   } catch (e) {
-    const stack = e.stack.split(/\r\n|\n/);
+    const stack = (e as Error).stack!.split(/\r\n|\n/);
     expect(stack[0]).toBe('Error: test');
     expect(stack[1]).toMatch(
       /^ {4}at Object\.<anonymous>\.exports\.test \((?:.*[/\\])?line1\.js:1001:101\)$/,
@@ -274,12 +274,12 @@ function createStackTraces(
       '\n',
     )}};//@ sourceMappingURL=.generated-${counter}.js.map`,
   );
-  const response = { full: null, inline: null };
+  const response = { full: [] as string[], inline: [] as string[] };
   try {
     // eslint-disable-next-line import/no-dynamic-require
     require(`./.generated-${counter}`).test();
   } catch (e) {
-    response.full = e.stack.split(/\r\n|\n/);
+    response.full = (e as Error).stack!.split(/\r\n|\n/);
   }
 
   fs.unlinkSync(`${__dirname}/.generated-${counter}.js`);
@@ -297,7 +297,7 @@ function createStackTraces(
     // eslint-disable-next-line import/no-dynamic-require
     require(`./.generated-${counter}-inline`).test();
   } catch (e) {
-    response.inline = e.stack.split(/\r\n|\n/);
+    response.inline = (e as Error).stack!.split(/\r\n|\n/);
   }
   fs.unlinkSync(`${__dirname}/.generated-${counter}-inline.js`);
 

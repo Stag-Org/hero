@@ -42,8 +42,8 @@ test('should create up to a max number of secure connections per origin', async 
   const remotePorts: number[] = [];
   MitmRequestAgent.defaultMaxConnectionsPerOrigin = 2;
   const server = await runHttpsServer((req, res) => {
-    remotePorts.push(req.connection.remotePort);
-    res.socket.setKeepAlive(true);
+    remotePorts.push(req.connection!.remotePort!);
+    res.socket!.setKeepAlive(true);
     res.end('I am here');
   });
   const mitmServer = await startMitmServer();
@@ -54,7 +54,7 @@ test('should create up to a max number of secure connections per origin', async 
   const connectionsByOrigin = session.requestAgent.socketPoolByOrigin;
 
   const proxyCredentials = session.getProxyCredentials();
-  const promises = [];
+  const promises: Promise<void>[] = [];
   for (let i = 0; i < 10; i += 1) {
     // eslint-disable-next-line jest/valid-expect-in-promise
     const p = Helpers.httpGet(
@@ -84,7 +84,7 @@ test('should create new connections as needed when no keepalive', async () => {
   const remotePorts: number[] = [];
   MitmRequestAgent.defaultMaxConnectionsPerOrigin = 1;
   const server = await runHttpsServer((req, res) => {
-    remotePorts.push(req.connection.remotePort);
+    remotePorts.push(req.connection!.remotePort!);
     res.end('here 2');
   });
   const mitmServer = await startMitmServer();
@@ -95,7 +95,7 @@ test('should create new connections as needed when no keepalive', async () => {
   const connectionsByOrigin = session.requestAgent.socketPoolByOrigin;
 
   const proxyCredentials = session.getProxyCredentials();
-  const promises = [];
+  const promises: Promise<void>[] = [];
   for (let i = 0; i < 4; i += 1) {
     // eslint-disable-next-line jest/valid-expect-in-promise
     const p = Helpers.httpGet(
@@ -125,13 +125,13 @@ test('should create new connections as needed when no keepalive', async () => {
 
 test('should be able to handle a reused socket that closes on server', async () => {
   MitmRequestAgent.defaultMaxConnectionsPerOrigin = 1;
-  let serverSocket: net.Socket;
+  let serverSocket: net.Socket | undefined;
   const sockets = new Set<net.Socket>();
   const server = await Helpers.runHttpsServer(async (req, res) => {
     res.writeHead(200, { Connection: 'keep-alive' });
     res.end('Looks good');
-    serverSocket = res.socket;
-    sockets.add(res.socket);
+    serverSocket = res.socket!;
+    sockets.add(res.socket!);
   });
   const mitmServer = await startMitmServer();
 
@@ -139,7 +139,7 @@ test('should be able to handle a reused socket that closes on server', async () 
   const proxyCredentials = session.getProxyCredentials();
 
   {
-    let headers: IncomingHttpHeaders;
+    let headers: IncomingHttpHeaders | undefined;
     const response = await Helpers.httpRequest(
       server.baseUrl,
       'GET',
@@ -152,7 +152,7 @@ test('should be able to handle a reused socket that closes on server', async () 
         headers = res.headers;
       },
     );
-    expect(headers.connection).toBe('keep-alive');
+    expect(headers!.connection).toBe('keep-alive');
     expect(response).toBe('Looks good');
   }
 
@@ -161,9 +161,9 @@ test('should be able to handle a reused socket that closes on server', async () 
 
   const httpRequestSpy = jest.spyOn<any, any>(session.requestAgent, 'http1Request');
   httpRequestSpy.mockImplementationOnce(async (ctx, settings) => {
-    serverSocket.destroy();
+    serverSocket?.destroy();
     await new Promise(setImmediate);
-    return await originalFn(ctx as any, settings);
+    return await originalFn(ctx as any, settings as any);
   });
 
   {
@@ -186,7 +186,7 @@ test('should be able to handle a reused socket that closes on server', async () 
     request.end();
     const response = await responseP;
     expect(response.headers.connection).toBe('keep-alive');
-    const body = [];
+    const body: string[] = [];
     for await (const chunk of response) {
       body.push(chunk.toString());
     }

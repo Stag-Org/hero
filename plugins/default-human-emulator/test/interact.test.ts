@@ -1,5 +1,8 @@
 import { BrowserUtils, Helpers, TestLogger } from '@ulixee/unblocked-agent-testing';
-import { InteractionCommand } from '@stag-org/unblocked-specification/agent/interact/IInteractions';
+import {
+  IInteractionStep,
+  InteractionCommand,
+} from '@stag-org/unblocked-specification/agent/interact/IInteractions';
 import IViewport from '@stag-org/unblocked-specification/agent/browser/IViewport';
 import { getLogo, ITestKoaServer } from '@ulixee/unblocked-agent-testing/helpers';
 import {
@@ -90,7 +93,7 @@ describe('basic interaction tests', () => {
     ]);
 
     expect(spy).toHaveBeenCalledTimes(1);
-    const interactGroups = spy.mock.calls[0][0];
+    const interactGroups = spy.mock.calls[0][0] as IInteractionStep[][];
     expect(interactGroups).toHaveLength(1);
     expect(interactGroups[0]).toHaveLength(2);
     expect(interactGroups[0][0].command).toBe('scroll');
@@ -493,7 +496,7 @@ describe('basic interaction tests', () => {
       page.interact([
         {
           command: InteractionCommand.click,
-          mousePosition: [ul.nodePointer.id, ['querySelector', '.class1']],
+          mousePosition: [ul.nodePointer!.id, ['querySelector', '.class1']],
           verification: 'exactElement',
         },
       ]),
@@ -505,7 +508,7 @@ describe('basic interaction tests', () => {
       page.interact([
         {
           command: InteractionCommand.click,
-          mousePosition: [ul.nodePointer.id, ['querySelector', '.class1']],
+          mousePosition: [ul.nodePointer!.id, ['querySelector', '.class1']],
           verification: 'elementAtPath',
         },
       ]),
@@ -556,7 +559,7 @@ describe('basic interaction tests', () => {
       page.interact([
         {
           command: InteractionCommand.click,
-          mousePosition: [ul.nodePointer.id],
+          mousePosition: [ul.nodePointer!.id],
           verification: 'none',
         },
       ]),

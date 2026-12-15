@@ -7,7 +7,7 @@ import MockConnectionToCore from './_MockConnectionToCore';
 
 let payloadHandler: (
   payload: ICoreCommandRequestPayload,
-) => Omit<ICoreResponsePayload<any, any>, 'responseId'> = () => null;
+) => Omit<ICoreResponsePayload<any, any>, 'responseId'> | undefined = () => undefined;
 
 function createConnection() {
   return new MockConnectionToCore(payload => {
@@ -130,7 +130,7 @@ describe('waitForResource', () => {
     const resource = await hero.waitForResource({
       filterFn: x => x.url === '/test1.js',
     });
-    expect(resource.url).toBe('/test1.js');
+    expect(resource!.url).toBe('/test1.js');
 
     await hero.close();
   });

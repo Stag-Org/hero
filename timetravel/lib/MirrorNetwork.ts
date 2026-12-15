@@ -9,7 +9,7 @@ import { CanceledPromiseError } from '@stag-org/commons/interfaces/IPendingWaitE
 import IHttpHeaders from '@stag-org/unblocked-specification/agent/net/IHttpHeaders';
 import Fetch = Protocol.Fetch;
 
-interface ISessionResourceDetails {
+export interface ISessionResourceDetails {
   body: Buffer | null | undefined;
   headers: IHttpHeaders;
   statusCode: number;
