@@ -22,8 +22,10 @@ export async function attachFrame(
           await new Promise(x => (frame.onload = x));
         })()`);
   const { frame } = await frameCreatedPromise;
-  if (pageOrFrame instanceof Page) return pageOrFrame.frames.find(x => x.id === frame.id);
-  return pageOrFrame.childFrames.find(x => x.id === frame.id);
+  const frames = pageOrFrame instanceof Page ? pageOrFrame.frames : pageOrFrame.childFrames;
+  const attached = frames.find(x => x.id === frame.id);
+  if (!attached) throw new Error(`Frame ${frame.id} was created but is not in the frame list.`);
+  return attached;
 }
 
 export async function setContent(page: Page, content: string) {
@@ -57,8 +59,12 @@ export async function navigateFrame(
   }
 }
 
-export async function waitForVisible(frame: Frame, selector: string, timeoutMs = 10e3): Promise<INodeVisibility> {
-  let visibility: INodeVisibility;
+export async function waitForVisible(
+  frame: Frame,
+  selector: string,
+  timeoutMs = 10e3,
+): Promise<INodeVisibility> {
+  let visibility: INodeVisibility | undefined;
   await wait(
     async () => {
       visibility = await frame.jsPath.getNodeVisibility(['document', ['querySelector', selector]]);
@@ -68,13 +74,21 @@ export async function waitForVisible(frame: Frame, selector: string, timeoutMs =
     },
     { loopDelayMs: 100, timeoutMs },
   );
-  return visibility;
+  // wait() runs the callback at least once, so visibility is set
+  return visibility!;
 }
 
-export async function waitForExists(frame: Frame, selector: string, timeoutMs = 10e3): Promise<void> {
+export async function waitForExists(
+  frame: Frame,
+  selector: string,
+  timeoutMs = 10e3,
+): Promise<void> {
   await wait(
     async () => {
-      const visibility = await frame.jsPath.getNodeVisibility(['document', ['querySelector', selector]]);
+      const visibility = await frame.jsPath.getNodeVisibility([
+        'document',
+        ['querySelector', selector],
+      ]);
       if (visibility.nodeExists) {
         return true;
       }
@@ -84,7 +98,7 @@ export async function waitForExists(frame: Frame, selector: string, timeoutMs = 
 }
 
 function wait(
-  callbackFn: () => Promise<boolean>,
+  callbackFn: () => Promise<boolean | undefined>,
   options: { timeoutMs?: number; loopDelayMs?: number } = {},
 ): Promise<boolean> {
   options.timeoutMs ??= 30e3;

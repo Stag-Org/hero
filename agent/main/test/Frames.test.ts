@@ -56,7 +56,7 @@ describe('Frames', () => {
       await page.goto(server.emptyPage);
       await page.waitForLoad('AllContentLoaded');
       const mainFrame = page.mainFrame;
-    
+
       const spy = jest.spyOn<any, any>(mainFrame, 'waitForContextId');
       await mainFrame.evaluate('window.location.href');
       expect(spy).toHaveBeenCalledTimes(0);
@@ -198,7 +198,7 @@ describe('Frames', () => {
         await new Promise(x => (frame.onload = x));
       })()`);
       const { frame: created } = await framePromise;
-      const frame = page.frames.find(x => x.id === created.id);
+      const frame = page.frames.find(x => x.id === created.id)!;
       await expectMainWorld(frame, 'from srcdoc');
       expect(sentMethods).not.toContain('Runtime.enable');
     });
@@ -253,9 +253,9 @@ describe('Frames', () => {
         `${server.baseUrl}/frames/two-frames.html`,
       ]);
 
-      const secondParent = secondChildren.find(x => x.url.includes('two-frames'));
+      const secondParent = secondChildren.find(x => x.url!.includes('two-frames'));
 
-      const thirdTier = page.frames.filter(x => x.parentId === secondParent.id);
+      const thirdTier = page.frames.filter(x => x.parentId === secondParent!.id);
       expect(thirdTier).toHaveLength(2);
       await thirdTier[0].waitForNavigationLoader();
       expect(thirdTier[0].url).toMatch('frame.html');
@@ -267,7 +267,7 @@ describe('Frames', () => {
       await page.goto(server.emptyPage);
 
       // validate framenavigated events
-      const navigatedFrames = [];
+      const navigatedFrames: { frame: { url?: string } }[] = [];
       page.on('frame-created', ({ frame }) => {
         frame.on('frame-navigated', () => {
           navigatedFrames.push({ frame });
@@ -300,7 +300,7 @@ describe('Frames', () => {
     });
 
     it('should detach child frames on navigation', async () => {
-      let navigatedFrames = [];
+      let navigatedFrames: unknown[] = [];
       page.mainFrame.on('frame-navigated', ev => navigatedFrames.push(ev));
       page.on('frame-created', ({ frame }) => {
         frame.on('frame-navigated', () => {
@@ -322,7 +322,7 @@ describe('Frames', () => {
     });
 
     it('should support framesets', async () => {
-      let navigatedFrames = [];
+      let navigatedFrames: unknown[] = [];
       page.mainFrame.on('frame-navigated', ev => navigatedFrames.push(ev));
       page.on('frame-created', ({ frame }) => {
         frame.on('frame-navigated', () => {
@@ -487,7 +487,7 @@ describe('Frames', () => {
     });
 
     it('should await navigation when assigning location twice', async () => {
-      const messages = [];
+      const messages: string[] = [];
       server.setRoute('/empty.html?cancel', async (req, res) => {
         res.end('done');
       });
@@ -530,10 +530,10 @@ describe('Frames', () => {
 `,
       );
       const frame = page.frames.find(x => x.name === 'target');
-      const nav = frame.waitOn('frame-navigated');
+      const nav = frame!.waitOn('frame-navigated');
       await page.click('a');
       await nav;
-      expect(frame.url).toBe(server.emptyPage);
+      expect(frame!.url).toBe(server.emptyPage);
     });
 
     it('should be able to navigate directly following click', async () => {
@@ -628,7 +628,7 @@ describe('Frames', () => {
       await Promise.all(page.frames.map(x => x.waitForLoad({ loadStatus: 'DomContentLoaded' })));
       const innerFrame = page.frames.find(x => x.url === 'http://framesy.org/page');
 
-      const innerH1 = await innerFrame.jsPath.exec([
+      const innerH1 = await innerFrame!.jsPath.exec([
         'window',
         'document',
         ['querySelector', 'h1'],
@@ -674,5 +674,4 @@ describe('Frames', () => {
       }),
     ).resolves.toBeUndefined();
   });
-
 });

@@ -62,7 +62,7 @@ test('should send a Host header to secure http1 Chrome requests', async () => {
 test('should send preflight requests', async () => {
   const corsPromise = new Promise<boolean>(resolve => {
     koa.options('/preflightPost', ctx => {
-      ctx.response.set('Access-Control-Allow-Origin', ctx.headers.origin);
+      ctx.response.set('Access-Control-Allow-Origin', ctx.headers.origin ?? '*');
       ctx.response.set('Access-Control-Allow-Methods', 'POST, GET, OPTIONS');
       ctx.response.set('Access-Control-Allow-Headers', 'X-PINGOTHER, Content-Type');
       ctx.body = '';
@@ -354,7 +354,7 @@ test('should be able to intercept http requests and responses', async () => {
     async beforeHttpRequestBody(request: IHttpResourceLoadDetails): Promise<any> {
       if (request.url.pathname === '/intercept-post') {
         // drain first
-        for await (const _ of request.requestPostDataStream) {
+        for await (const _ of request.requestPostDataStream!) {
         }
         // send body. NOTE: we had to change out the content length before the body step
         request.requestPostDataStream = Readable.from(Buffer.from('Intercept request'));
@@ -362,12 +362,12 @@ test('should be able to intercept http requests and responses', async () => {
     },
     async beforeHttpResponse(response: IHttpResourceLoadDetails): Promise<any> {
       if (response.url.pathname === '/intercept-post') {
-        response.responseHeaders['Content-Length'] = 'Intercepted'.length.toString();
+        response.responseHeaders!['Content-Length'] = 'Intercepted'.length.toString();
       }
     },
     async beforeHttpResponseBody(response: IHttpResourceLoadDetails): Promise<any> {
       if (response.url.pathname === '/intercept-post') {
-        for await (const _ of response.responseBodyStream) {
+        for await (const _ of response.responseBodyStream!) {
         }
         response.responseBodyStream = Readable.from(Buffer.from('Intercepted'));
       }
@@ -465,8 +465,8 @@ test('should be able to implement a cache using plugin hooks', async () => {
     },
     async beforeHttpResponseBody(response: IHttpResourceLoadDetails): Promise<any> {
       if (response.method === 'GET') {
-        const chunks = [];
-        for await (const chunk of response.responseBodyStream) {
+        const chunks: Buffer[] = [];
+        for await (const chunk of response.responseBodyStream!) {
           chunks.push(chunk);
         }
         const buffer = Buffer.concat(chunks);

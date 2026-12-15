@@ -98,8 +98,8 @@ describe('Pool tests', () => {
     const nextAgent = pool.createAgent({ logger: TestLogger.forTest(module) });
     expect(pool.activeAgentsCount).toBe(4);
     const toClose = agents.shift();
-    const closeBrowserId = toClose.browserContext.browserId;
-    await toClose.close();
+    const closeBrowserId = toClose!.browserContext!.browserId;
+    await toClose!.close();
     expect(pool.activeAgentsCount).toBe(3);
 
     expect(Object.keys(browserIdByAgentId).length).toBe(3);
@@ -254,16 +254,16 @@ describe('Pool tests', () => {
       static id = 'TestPlugin';
       static shouldActivate(profile: IEmulationProfile): boolean {
         profile.upstreamProxyUrl = upstreamProxyUrl;
-        profile.options.disableMitm = true;
+        profile.options!.disableMitm = true;
         return true;
       }
     }
 
     const agent = pool.createAgent({ logger: TestLogger.forTest(module), plugins: [TestPlugin] });
     Helpers.needsClosing.push(agent);
-    expect(agent.plugins.profile.options.disableMitm).toBe(true);
+    expect(agent.plugins.profile.options!.disableMitm).toBe(true);
     const page = await agent.newPage();
-    expect(agent.browserContext.proxy.address).toBe(proxyServer.baseUrl);
+    expect(agent.browserContext!.proxy!.address).toBe(proxyServer.baseUrl);
 
     await page.goto(httpsServer.baseUrl).catch(console.error);
 

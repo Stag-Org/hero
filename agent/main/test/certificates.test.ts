@@ -13,7 +13,7 @@ import { Pool } from '../index';
 
 let koa: ITestKoaServer;
 let pool: Pool;
-let envAllowInsecure: boolean;
+let envAllowInsecure: boolean | undefined;
 // a certificate authority that no root store trusts
 let untrustedCa: ReturnType<typeof MitmProxy.createCertificateGenerator>;
 
@@ -47,6 +47,7 @@ async function runServerWithCertificateFor(
   handler: RequestListener = (req, res) => res.end('<html><body>Loaded</body></html>'),
 ): Promise<ITestHttpServer<https.Server>> {
   const { cert, key } = await untrustedCa.getCertificate(certificateHost);
+  if (!cert || !key) throw new Error(`No certificate was made for ${certificateHost}.`);
   const server = https.createServer({ cert, key }, handler).listen(0).unref();
   await new Promise(resolve => server.once('listening', resolve));
   const port = (server.address() as AddressInfo).port;
@@ -154,7 +155,7 @@ fetch('${server.baseUrl}/fetch', { mode: 'no-cors' }).then(
     Helpers.needsClosing.push(agent);
     const page = await agent.newPage();
     const resource = await page.goto(server.url);
-    expect(resource.response.statusCode).toBe(200);
+    expect(resource!.response!.statusCode).toBe(200);
     await page.waitForLoad(LocationStatus.DomContentLoaded);
     expect(await page.evaluate('document.body.textContent')).toBe('Loaded');
   });
@@ -167,7 +168,7 @@ fetch('${server.baseUrl}/fetch', { mode: 'no-cors' }).then(
       Helpers.needsClosing.push(agent);
       const page = await agent.newPage();
       const resource = await page.goto(server.url);
-      expect(resource.response.statusCode).toBe(200);
+      expect(resource!.response!.statusCode).toBe(200);
 
       const error = (await gotoError(server.url, {
         allowInsecureCertificates: false,

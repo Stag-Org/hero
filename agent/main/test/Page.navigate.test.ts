@@ -8,7 +8,7 @@ describe('Page.navigate', () => {
   let page: Page;
   let browser: Browser;
   let context: BrowserContext;
-  const needsClosing = [];
+  const needsClosing: { close(): Promise<void> }[] = [];
 
   beforeAll(async () => {
     server = await TestServer.create(0);
@@ -87,10 +87,10 @@ describe('Page.navigate', () => {
         res.statusCode = 204;
         res.end();
       });
-      let error = null;
+      let error: Error | null = null;
       await page.goto(server.emptyPage).catch(e => (error = e));
       expect(error).not.toBe(null);
-      expect(error.message).toContain('net::ERR_ABORTED');
+      expect(error!.message).toContain('net::ERR_ABORTED');
     });
 
     it('should work when page calls history API in beforeunload', async () => {
@@ -111,15 +111,15 @@ describe('Page.navigate', () => {
     });
 
     it('should fail when navigating to bad url', async () => {
-      let error = null;
+      let error: Error | null = null;
       await page.goto('asdfasdf').catch(e => (error = e));
-      expect(error.message).toContain('Cannot navigate to an invalid URL');
+      expect(error!.message).toContain('Cannot navigate to an invalid URL');
     });
 
     it('should fail when main resources failed to load', async () => {
-      let error = null;
+      let error: Error | null = null;
       await page.goto('http://localhost:44123/non-existing-url').catch(e => (error = e));
-      expect(error.message).toContain('net::ERR_CONNECTION_REFUSED');
+      expect(error!.message).toContain('net::ERR_CONNECTION_REFUSED');
     });
 
     it('should fail when replaced by another navigation', async () => {

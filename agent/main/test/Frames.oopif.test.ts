@@ -43,7 +43,7 @@ describe('Frames Out of Process', () => {
   it('should treat OOP iframes and normal iframes the same', async () => {
     await page.goto(server.emptyPage);
     const framePromise = page.waitOn('frame-navigated', ({ frame }) => {
-      return frame.url.endsWith('/empty.html');
+      return frame.url!.endsWith('/empty.html');
     });
     await attachFrame(page, 'frame1', server.emptyPage);
     await attachFrame(page, 'frame2', `${server.crossProcessBaseUrl}/empty.html`);
@@ -159,12 +159,14 @@ describe('Frames Out of Process', () => {
   it('finds an oop iframe main world without enabling Runtime (#38)', async () => {
     const send = DevtoolsSession.prototype.send;
     const sentMethods: string[] = [];
-    const sendSpy = jest
-      .spyOn(DevtoolsSession.prototype, 'send')
-      .mockImplementation(function (this: DevtoolsSession, method: any, ...args: any[]) {
-        sentMethods.push(method);
-        return (send as any).call(this, method, ...args);
-      });
+    const sendSpy = jest.spyOn(DevtoolsSession.prototype, 'send').mockImplementation(function (
+      this: DevtoolsSession,
+      method: any,
+      ...args: any[]
+    ) {
+      sentMethods.push(method);
+      return (send as any).call(this, method, ...args);
+    });
     try {
       await page.goto(server.emptyPage);
       const framePromise = page.waitOn('frame-created');
@@ -212,7 +214,7 @@ describe('Frames Out of Process', () => {
   it('should report oopif frames', async () => {
     context.targetsById.clear();
     const frame = page.waitOn('frame-navigated', event => {
-      return event.frame.url.endsWith('/oopif.html');
+      return event.frame.url!.endsWith('/oopif.html');
     });
     await page.goto(`${server.baseUrl}/dynamic-oopif.html`);
     await frame;
@@ -224,7 +226,7 @@ describe('Frames Out of Process', () => {
     context.targetsById.clear();
     await page.goto(`http://mainframe:${server.port}/main-frame.html`);
     const { frame: frame2 } = await page.waitOn('frame-navigated', x => {
-      return x.frame.url.endsWith('inner-frame2.html');
+      return x.frame.url!.endsWith('inner-frame2.html');
     });
     expect([...context.targetsById.values()].filter(x => x.type === 'iframe')).toHaveLength(2);
     expect(
@@ -240,7 +242,7 @@ describe('Frames Out of Process', () => {
 
   it('should support frames within OOP iframes', async () => {
     const oopIframePromise = page.waitOn('frame-navigated', ({ frame }) => {
-      return frame.url.endsWith('/oopif.html');
+      return frame.url!.endsWith('/oopif.html');
     });
     await page.goto(`${server.baseUrl}/dynamic-oopif.html`);
     const { frame: oopIframe } = await oopIframePromise;
@@ -279,7 +281,7 @@ describe('Frames Out of Process', () => {
     const visibility = await waitForVisible(frame as any, '#test-button');
     const containerOffset = await frame.getContainerOffset();
     const result = visibility.boundingClientRect;
-    expect(result.x + containerOffset.x).toBeGreaterThan(150); // padding + margin + border left
-    expect(result.y + containerOffset.y).toBeGreaterThan(150); // padding + margin + border top
+    expect(result!.x + containerOffset.x).toBeGreaterThan(150); // padding + margin + border left
+    expect(result!.y + containerOffset.y).toBeGreaterThan(150); // padding + margin + border top
   });
 });

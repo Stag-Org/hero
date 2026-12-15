@@ -21,7 +21,7 @@ describeWithXvfb('virtual display', () => {
   it('runs headed Chrome on one shared Xvfb display and stops it with the last browser', async () => {
     const browsers = [1, 2].map(() => {
       // spread: a plain engine object, so each Browser keeps its own launch arguments
-      const browser = new Browser({ ...BrowserUtils.defaultBrowserEngine }, null, {
+      const browser = new Browser({ ...BrowserUtils.defaultBrowserEngine }, undefined, {
         displayMode: 'virtual',
       });
       Helpers.needsClosing.push(browser);
@@ -68,7 +68,7 @@ describeWithXvfb('virtual display', () => {
   });
 
   it('leaves headless browsers headless', () => {
-    const headless = new Browser({ ...BrowserUtils.defaultBrowserEngine }, null, {
+    const headless = new Browser({ ...BrowserUtils.defaultBrowserEngine }, undefined, {
       displayMode: 'headless',
     });
     Helpers.needsClosing.push(headless);
@@ -97,7 +97,7 @@ describe('virtual display requirements', () => {
   it('rejects an unknown display mode', () => {
     expect(
       () =>
-        new Browser({ ...BrowserUtils.defaultBrowserEngine }, null, {
+        new Browser({ ...BrowserUtils.defaultBrowserEngine }, undefined, {
           displayMode: 'offscreen' as any,
         }),
     ).toThrow('displayMode must be one of headless, headed, virtual');

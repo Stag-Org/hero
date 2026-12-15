@@ -30,19 +30,20 @@ const fulfillSymbol = Symbol('fulfill callback');
 const rejectSymbol = Symbol('reject callback');
 
 export class TestServer {
-  public baseUrl: string;
-  public crossProcessBaseUrl: string;
+  // baseUrl, crossProcessBaseUrl and port are set by start()
+  public baseUrl!: string;
+  public crossProcessBaseUrl!: string;
   public get emptyPage() {
     return this.url('empty.html');
   }
 
-  public port: number;
+  public port!: number;
 
   private readonly server: http.Server | https.Server;
   private readonly dirPath = Path.resolve(__dirname, '../assets');
   private startTime: Date;
   private sockets = new Set<Socket>();
-  private cachedPathPrefix: string;
+  private cachedPathPrefix: string | null;
   private routes = new Map<string, http.RequestListener>();
   private auths = new Map<string, { username: string; password: string }>();
   private csp = new Map<string, string>();
@@ -144,10 +145,10 @@ export class TestServer {
       if ((error as any).code === 'ECONNRESET') response.end();
       else throw error;
     });
-    const pathName = url.parse(request.url).path;
+    const pathName = url.parse(request.url ?? '/').path ?? '/';
     log.stats(`OnRequest: ${request.method} ${pathName}`);
-    if (this.auths.has(pathName)) {
-      const auth = this.auths.get(pathName);
+    const auth = this.auths.get(pathName);
+    if (auth) {
       const credentials = Buffer.from(
         (request.headers.authorization || '').split(' ')[1] || '',
         'base64',
@@ -159,8 +160,9 @@ export class TestServer {
       }
     }
     // Notify request subscriber.
-    if (this.requestSubscribers.has(pathName)) {
-      this.requestSubscribers.get(pathName)[fulfillSymbol].call(null, request);
+    const subscriber = this.requestSubscribers.get(pathName);
+    if (subscriber) {
+      subscriber[fulfillSymbol].call(null, request);
       this.requestSubscribers.delete(pathName);
     }
     response.cork();
@@ -173,7 +175,7 @@ export class TestServer {
   }
 
   serveFile(request: http.IncomingMessage, response: http.ServerResponse, filePath?: string) {
-    let pathName = url.parse(request.url).path;
+    let pathName = url.parse(request.url ?? '/').path ?? '/';
     if (!filePath) {
       if (pathName === '/') pathName = '/index.html';
       filePath = Path.join(this.dirPath, pathName.substring(1));
@@ -190,8 +192,8 @@ export class TestServer {
     } else {
       response.setHeader('Cache-Control', 'no-cache, no-store');
     }
-    if (this.csp.has(pathName))
-      response.setHeader('Content-Security-Policy', this.csp.get(pathName));
+    const csp = this.csp.get(pathName);
+    if (csp !== undefined) response.setHeader('Content-Security-Policy', csp);
 
     if (!fs.existsSync(filePath)) {
       response.statusCode = 404;

@@ -37,6 +37,7 @@ test('each plugin should be given a chance to pre-configure the profile', () => 
     static shouldActivate(profile: IEmulationProfile): boolean {
       plugin3Activate();
       if (profile.timezoneId === 'tz2') return false;
+      return true;
     }
   }
 
@@ -78,7 +79,11 @@ test('should only allow take the last implementation of playInteractions', async
   }
 
   const plugins = new Plugins({}, [Plugins1, Plugins2], {});
-  await plugins.playInteractions([], jest.fn(), null);
+  await plugins.playInteractions(
+    [],
+    jest.fn(),
+    null as unknown as Parameters<typeof plugins.playInteractions>[2],
+  );
   expect(play1Fn).not.toHaveBeenCalled();
   expect(play2Fn).toHaveBeenCalledTimes(1);
 });
@@ -86,7 +91,7 @@ test('should only allow take the last implementation of playInteractions', async
 test("plugin implementations should be called in the order they're installed", async () => {
   const newPage1Fn = jest.fn();
 
-  const callOrder = [];
+  const callOrder: jest.Mock[] = [];
   @UnblockedPluginClassDecorator
   class Plugins1 {
     static id = 'Plugins1';
@@ -142,7 +147,8 @@ test('should pass config to correct plugin', async () => {
   });
 });
 
-test('should disable plugin if config = false', async () => {  @UnblockedPluginClassDecorator
+test('should disable plugin if config = false', async () => {
+  @UnblockedPluginClassDecorator
   class Plugins1 {
     static id = 'Plugins1';
   }
@@ -159,10 +165,10 @@ test('should disable plugin if config = false', async () => {  @UnblockedPluginC
   expect(plugins.instances).toHaveLength(1);
 });
 
-test('should skip shouldEnabled if config = true', async () => {  
+test('should skip shouldEnabled if config = true', async () => {
   const shouldActivate1 = jest.fn();
   const shouldActivate2 = jest.fn();
-  
+
   @UnblockedPluginClassDecorator
   class Plugins1 {
     static id = 'Plugins1';

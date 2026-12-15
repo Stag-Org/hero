@@ -82,7 +82,7 @@ describe.each([
 
   it('times out a goto', async () => {
     const startingUrl = `${koaServer.baseUrl}/timeout`;
-    let timeoutResolve = () => null;
+    let timeoutResolve: () => void = () => null;
     koaServer.get('/timeout', async ctx => {
       await new Promise<void>(resolve => {
         timeoutResolve = resolve;
@@ -216,16 +216,16 @@ describe.each([
       'document',
       ['querySelector', '#testFrame'],
     ]);
-    expect(frameElem.nodePointer.type).toBe('HTMLIFrameElement');
+    expect(frameElem.nodePointer!.type).toBe('HTMLIFrameElement');
 
     for (const frame of page.frames) {
       const frameNodePointerId = await frame.getFrameElementNodePointerId();
-      if (frameNodePointerId === frameElem.nodePointer.id) {
+      if (frameNodePointerId === frameElem.nodePointer!.id) {
         const top = await frame.jsPath.getNodePointer([
           'document',
           ['getElementById', 'changeTopDocument'],
         ]);
-        expect(top.nodePointer.type).toBe('HTMLAnchorElement');
+        expect(top.nodePointer!.type).toBe('HTMLAnchorElement');
         return;
       }
     }
@@ -254,11 +254,11 @@ describe.each([
 
     const reloadResource = await page.reload();
     const navigation = await page.waitForLoad(LocationStatus.PaintingStable);
-    expect(navigation.navigationReason).toBe('reload');
+    expect(navigation!.navigationReason).toBe('reload');
     const text2 = await page.execJsPath(['document', 'body', 'textContent']);
     expect(text2.value).toBe('Second Load');
-    expect(reloadResource.id).not.toBe(gotoResource.id);
-    expect(reloadResource.url).toBe(gotoResource.url);
+    expect(reloadResource!.id).not.toBe(gotoResource!.id);
+    expect(reloadResource!.url).toBe(gotoResource!.url);
 
     await page.waitForLoad(LocationStatus.PaintingStable);
   });
@@ -283,18 +283,18 @@ describe.each([
     expect(pages.currentUrl).toBe(`${koaServer.baseUrl}/backAndForth`);
 
     await page.goBack();
-    expect(pages.top.navigationReason).toBe('goBack');
-    expect(pages.top.statusChanges.has('ContentPaint')).toBe(true);
+    expect(pages.top!.navigationReason).toBe('goBack');
+    expect(pages.top!.statusChanges.has('ContentPaint')).toBe(true);
     expect(pages.history).toHaveLength(3);
     expect(pages.currentUrl).toBe(`${koaServer.baseUrl}/`);
 
     await page.goForward();
-    expect(pages.top.navigationReason).toBe('goForward');
-    expect(pages.top.statusChanges.has('ContentPaint')).toBe(true);
+    expect(pages.top!.navigationReason).toBe('goForward');
+    expect(pages.top!.statusChanges.has('ContentPaint')).toBe(true);
     expect(pages.history).toHaveLength(4);
     expect(
-      pages.top.statusChanges.has(LoadStatus.AllContentLoaded) ||
-        pages.top.statusChanges.has(ContentPaint),
+      pages.top!.statusChanges.has(LoadStatus.AllContentLoaded) ||
+        pages.top!.statusChanges.has(ContentPaint),
     ).toBe(true);
     expect(pages.currentUrl).toBe(`${koaServer.baseUrl}/backAndForth`);
   });
@@ -311,7 +311,7 @@ describe.each([
     await page.goto(startingUrl);
     const result = await page.mainFrame.waitForLocation(LocationTrigger.change);
 
-    expect(result.finalUrl).toBe(navigateToUrl);
+    expect(result!.finalUrl).toBe(navigateToUrl);
   });
 
   it('handles submitting a form', async () => {
@@ -335,7 +335,7 @@ describe.each([
 
     const result = await page.mainFrame.waitForLocation(LocationTrigger.change);
 
-    const currentUrl = result.finalUrl;
+    const currentUrl = result!.finalUrl;
 
     expect(currentUrl).toBe(navigateToUrl);
   }, 60e3);
@@ -439,9 +439,9 @@ describe.each([
     expect(page.mainFrame.url).toBe(navigateToUrl);
     await expect(page.goBack()).resolves.toBeTruthy();
     expect(page.mainFrame.url).toBe(startingUrl);
-    expect(page.mainFrame.navigations.top.navigationReason).toBe('goBack');
+    expect(page.mainFrame.navigations.top!.navigationReason).toBe('goBack');
     expect(page.mainFrame.navigations.history).toHaveLength(3);
-    expect(page.mainFrame.navigations.top.statusChanges.has('DomContentLoaded')).toBe(true);
+    expect(page.mainFrame.navigations.top!.statusChanges.has('DomContentLoaded')).toBe(true);
   });
 
   it('handles an in-page navigation change that happens before page load', async () => {
@@ -478,7 +478,7 @@ setTimeout(function() {
     ]);
 
     const currentUrl = page.mainFrame.url;
-    expect(currentUrl).toBe(pages.top.finalUrl);
+    expect(currentUrl).toBe(pages.top!.finalUrl);
   });
 
   it('handles in-page history change that happens before page load', async () => {
@@ -507,8 +507,8 @@ history.pushState({}, '', '/inpagenav/1');
   it.todo('handles going to about:blank');
 
   it('can wait for another page', async () => {
-    let userAgentString1: string;
-    let userAgentString2: string;
+    let userAgentString1: string | undefined;
+    let userAgentString2: string | undefined;
     koaServer.get('/newPageTest', ctx => {
       userAgentString1 = ctx.get('user-agent');
       ctx.body = `<body>
@@ -669,8 +669,8 @@ perfObserver.observe({ type: 'largest-contentful-paint', buffered: true });
     });
     const { page } = await createAgent(enableMitm);
     const resource = await page.goto(startingUrl);
-    expect(resource.request.url).toBe(`${koaServer.baseUrl}/after-redirect`);
-    expect(resource.isRedirect).toBe(false);
+    expect(resource!.request.url).toBe(`${koaServer.baseUrl}/after-redirect`);
+    expect(resource!.isRedirect).toBe(false);
   });
 });
 
@@ -693,14 +693,14 @@ describe.each([
     const { page } = await createAgent(enableMitm);
     const resource = await page.goto(startingUrl);
     await expect(page.waitForLoad(LocationStatus.PaintingStable)).resolves.toBeTruthy();
-    expect(resource.request.url).toBe(`${koaServer.baseUrl}/post-stable-redirect`);
-    expect(resource.isRedirect).toBe(false);
+    expect(resource!.request.url).toBe(`${koaServer.baseUrl}/post-stable-redirect`);
+    expect(resource!.isRedirect).toBe(false);
   });
 
   it('should trigger a painting stable on a page that never triggers load', async () => {
     const { page } = await createAgent(enableMitm);
 
-    let completeLongScript: () => void;
+    let completeLongScript: (() => void) | undefined;
     koaServer.get('/long-script.js', async ctx => {
       await new Promise<void>(resolve => {
         completeLongScript = resolve;
@@ -726,10 +726,10 @@ describe.each([
     expect(page.mainFrame.navigations.hasLoadStatus(LoadStatus.PaintingStable)).toBe(true);
     expect(page.mainFrame.navigations.hasLoadStatus(LoadStatus.AllContentLoaded)).not.toBe(true);
     if (completeLongScript) completeLongScript();
-    expect(page.mainFrame.navigations.top.statusChanges.has(LoadStatus.AllContentLoaded)).toBe(
+    expect(page.mainFrame.navigations.top!.statusChanges.has(LoadStatus.AllContentLoaded)).toBe(
       false,
     );
-    expect(page.mainFrame.navigations.top.statusChanges.has('ContentPaint')).toBe(true);
+    expect(page.mainFrame.navigations.top!.statusChanges.has('ContentPaint')).toBe(true);
   });
 
   it('should trigger painting stable once a single page app is loaded', async () => {
@@ -739,7 +739,7 @@ describe.each([
       const filename = ctx.params.filename;
       if (filename === 'data.json') {
         await new Promise(resolve => setTimeout(resolve, 100));
-        const records = [];
+        const records: { name: string; power: number }[] = [];
         for (let i = 0; i < 200; i += 1) {
           records.push(
             { name: 'Chuck Norris', power: 10e3 },

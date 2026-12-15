@@ -167,8 +167,8 @@ customElements.define('x-inner', class extends HTMLElement {
     await page.goto(`${server.baseUrl}/parent.html`);
     await page.waitForLoad('AllContentLoaded');
     const frame = page.frames.find(x => x.parentId);
-    await frame.waitForLoad({ loadStatus: 'DomContentLoaded' });
-    const heading = await frame.jsPath.exec<string>([
+    await frame!.waitForLoad({ loadStatus: 'DomContentLoaded' });
+    const heading = await frame!.jsPath.exec<string>([
       'document',
       ['querySelector', '#outer'],
       'shadowRoot',
