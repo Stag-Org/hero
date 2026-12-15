@@ -663,6 +663,15 @@ does with a browser content blocker, and the resource records the rule in `block
 also receives the request's method and headers, and may return `{ blockedBy, failRequest }` instead
 of `true`.
 
+### MCP server and page-to-Markdown for AI agents
+
+_Unreleased (#57)._ New package `@stag-org/hero-mcp`: `npx hero-mcp` serves Hero's browsing tools
+(`navigate`, `snapshot`, `read_markdown`, `click`, `type`, `select`, `scroll`, `wait_for`,
+`screenshot`, tabs, cookies) to MCP clients over stdio, or over Streamable HTTP with a required
+token. Snapshots give each control a `ref` (Hero's node id) and Markdown is converted in Node from
+the page as read in the isolated world. The operator sets proxy, identity, domain rules and a page
+budget; the model can't. See [mcp/README.md](mcp/README.md).
+
 ### Headed Chrome on a virtual display
 
 _Since 2.0.0-alpha.37 (#54)._ `displayMode: 'headless' | 'headed' | 'virtual'` (or

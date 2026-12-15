@@ -1,0 +1,398 @@
+import Hero, {
+  ConnectionToHeroCore,
+  IHeroCreateOptions,
+  ISuperElement,
+  KeyboardKey,
+  Tab,
+} from '@stag-org/hero';
+import TransportBridge from '@stag-org/net/lib/TransportBridge';
+import type HeroCore from '@stag-org/hero-core';
+import { InternalPropertiesSymbol } from '@stag-org/hero/lib/internal';
+import AwaitedPath from '@ulixee/awaited-dom/base/AwaitedPath';
+import { createSuperElement } from '@ulixee/awaited-dom/impl/create';
+import { ISnapshotResult, snapshotScript } from './snapshotScript';
+import { IPageHtml, pageHtmlScript, pageToMarkdown } from './markdown';
+
+export interface IHeroMcpOptions {
+  /** Options for the Hero session (proxy, locale, user profile, connectionToCore...). Set by the operator only. */
+  heroOptions?: IHeroCreateOptions;
+  /**
+   * Creates the session. Defaults to `new Hero(heroOptions)`, connected to a Core started in this process unless
+   * heroOptions has a connectionToCore.
+   */
+  createHero?: (options: IHeroCreateOptions) => Hero;
+  /** Hosts the agent may open. A host matches itself and its subdomains. Empty: any host not denied. */
+  allowDomains?: string[];
+  /** Hosts the agent may never open, also when a page navigates there. */
+  denyDomains?: string[];
+  /** Pages (top-level documents) one session may load. Default: no limit. */
+  maxPages?: number;
+  /** Characters a snapshot may return. Default 15000. */
+  maxSnapshotChars?: number;
+  /** Characters read_markdown may return. Default 40000. */
+  maxMarkdownChars?: number;
+  /** Adds an `evaluate` tool that runs JavaScript in Hero's isolated world. Off by default. */
+  allowJavaScript?: boolean;
+  /** Milliseconds to wait for a navigation. Default 30000. */
+  timeoutMs?: number;
+}
+
+export class ToolError extends Error {}
+
+let localCore: HeroCore;
+
+/** A connection to a Hero Core in this process, started on first use (when no connectionToCore is set). */
+function connectToLocalCore(): ConnectionToHeroCore {
+  if (!localCore) {
+    // eslint-disable-next-line global-require
+    const Core: typeof HeroCore = require('@stag-org/hero-core').default;
+    localCore = new Core();
+  }
+  const bridge = new TransportBridge();
+  localCore.addConnection(bridge.transportToClient);
+  return new ConnectionToHeroCore(bridge.transportToCore);
+}
+
+/** One Hero session driven by one MCP session. Created when the first tool needs a browser. */
+export default class HeroMcpSession {
+  public pagesLoaded = 0;
+  private hero: Hero;
+  private heroPromise: Promise<Hero>;
+  private readonly timeoutMs: number;
+
+  constructor(readonly options: IHeroMcpOptions = {}) {
+    this.timeoutMs = options.timeoutMs ?? 30e3;
+  }
+
+  public async getHero(): Promise<Hero> {
+    if (this.hero) return this.hero;
+    this.heroPromise ??= (async () => {
+      const heroOptions = { ...(this.options.heroOptions ?? {}) };
+      let hero: Hero;
+      if (this.options.createHero) {
+        hero = this.options.createHero(heroOptions);
+      } else {
+        heroOptions.connectionToCore ??= connectToLocalCore();
+        hero = new Hero(heroOptions);
+      }
+      await hero.sessionId;
+      this.hero = hero;
+      return hero;
+    })();
+    try {
+      return await this.heroPromise;
+    } catch (error) {
+      this.heroPromise = null;
+      throw error;
+    }
+  }
+
+  public async close(): Promise<void> {
+    const hero = this.hero;
+    this.hero = null;
+    this.heroPromise = null;
+    this.pagesLoaded = 0;
+    await hero?.close();
+  }
+
+  // NAVIGATION ///////////////////////////////////////////////////////////////////////////////////
+
+  public async navigate(url: string): Promise<string> {
+    let parsed: URL;
+    try {
+      parsed = new URL(url);
+    } catch {
+      throw new ToolError(`"${url}" is not an absolute URL.`);
+    }
+    if (!['http:', 'https:'].includes(parsed.protocol)) {
+      throw new ToolError('Only http and https URLs can be opened.');
+    }
+    this.assertDomainAllowed(parsed.href);
+    this.assertPageBudget();
+    const hero = await this.getHero();
+    this.pagesLoaded += 1;
+    await hero.goto(parsed.href, { timeoutMs: this.timeoutMs });
+    await this.waitForPage(hero.activeTab);
+    return await this.describePage(hero.activeTab);
+  }
+
+  public async back(): Promise<string> {
+    const hero = await this.getHero();
+    await hero.goBack({ timeoutMs: this.timeoutMs });
+    await this.waitForPage(hero.activeTab);
+    return await this.describePage(hero.activeTab);
+  }
+
+  // READING //////////////////////////////////////////////////////////////////////////////////////
+
+  public async snapshot(ref?: number): Promise<string> {
+    const tab = await this.getTab();
+    const result = await tab.getJsValue<ISnapshotResult>(
+      `${snapshotScript}(${JSON.stringify({
+        ref,
+        maxChars: this.options.maxSnapshotChars ?? 15e3,
+      })})`,
+    );
+    if (result.error) throw new ToolError(result.error);
+    const header = `Page: ${result.title || '(no title)'} (${result.url})\n${result.refs} elements with a ref${
+      result.truncated ? '; shortened to fit the size limit' : ''
+    }.`;
+    return `${header}\n\n${result.outline}`;
+  }
+
+  public async readMarkdown(fullPage = false): Promise<string> {
+    const tab = await this.getTab();
+    const page = await tab.getJsValue<IPageHtml>(`${pageHtmlScript}(${!fullPage})`);
+    const markdown = pageToMarkdown(page, this.options.maxMarkdownChars ?? 40e3);
+    return `Source: ${page.url}\n\n${markdown}`;
+  }
+
+  public async screenshot(): Promise<Buffer> {
+    const tab = await this.getTab();
+    return await tab.takeScreenshot({ format: 'png' });
+  }
+
+  public async evaluate(expression: string): Promise<string> {
+    if (!this.options.allowJavaScript) throw new ToolError('Running JavaScript is turned off.');
+    const tab = await this.getTab();
+    const value = await tab.getJsValue(expression);
+    return typeof value === 'string' ? value : JSON.stringify(value, null, 2);
+  }
+
+  // ACTIONS //////////////////////////////////////////////////////////////////////////////////////
+
+  public async click(ref: number): Promise<string> {
+    return await this.act(async (hero, element) => {
+      await hero.click(element);
+    }, ref);
+  }
+
+  public async type(ref: number, text: string, submit = false, clear = true): Promise<string> {
+    return await this.act(async (hero, element) => {
+      await hero.click(element);
+      if (clear) {
+        await hero.interact({ keyShortcut: 'selectAll' }, { keyPress: KeyboardKey.Backspace });
+      }
+      await hero.type(text);
+      if (submit) await hero.interact({ keyPress: KeyboardKey.Enter });
+    }, ref);
+  }
+
+  public async select(ref: number, value: string): Promise<string> {
+    return await this.act(async (hero, element, tab) => {
+      const choice = await tab.getJsValue<{ from: number; to: number; error?: string }>(
+        `(() => {
+          const el = NodeTracker.getWatchedNodeWithId(${ref}, false);
+          if (!el || el.tagName !== 'SELECT') return { error: 'ref ${ref} is not a select element' };
+          const wanted = ${JSON.stringify(value)};
+          const options = [...el.options];
+          const to = options.findIndex(x => x.value === wanted || x.text.trim() === wanted);
+          if (to < 0) return { error: 'No option ' + JSON.stringify(wanted) + '. Options: ' + options.map(x => x.text.trim()).join(' | ') };
+          return { from: el.selectedIndex, to };
+        })()`,
+      );
+      if (choice.error) throw new ToolError(choice.error);
+      // keyboard on the focused, closed select: the page sees trusted key events and a change event
+      await element.focus();
+      const key = choice.to > choice.from ? KeyboardKey.ArrowDown : KeyboardKey.ArrowUp;
+      for (let i = 0; i < Math.abs(choice.to - choice.from); i += 1) {
+        await hero.interact({ keyPress: key });
+      }
+    }, ref);
+  }
+
+  public async scroll(direction: 'up' | 'down' = 'down', ref?: number): Promise<string> {
+    if (ref) {
+      return await this.act(async (hero, element) => {
+        await hero.scrollTo(element);
+      }, ref);
+    }
+    const tab = await this.getTab();
+    const { y, height } = await tab.getJsValue<{ y: number; height: number }>(
+      '({ y: window.scrollY, height: window.innerHeight })',
+    );
+    const target = Math.max(0, y + (direction === 'down' ? 1 : -1) * Math.round(height * 0.8));
+    const hero = await this.getHero();
+    await hero.interact({ scroll: [0, target] });
+    return await this.describePage(tab);
+  }
+
+  public async waitFor(
+    condition: { text?: string; ref?: number; navigation?: boolean },
+    timeoutMs = 10e3,
+  ): Promise<string> {
+    const tab = await this.getTab();
+    if (condition.navigation) {
+      await tab.waitForLocation('change', { timeoutMs });
+      this.pagesLoaded += 1;
+      await this.waitForPage(tab);
+      await this.checkLocation(tab);
+      return await this.describePage(tab);
+    }
+    const check = condition.text
+      ? `document.body ? document.body.innerText.includes(${JSON.stringify(condition.text)}) : false`
+      : `(() => { const el = NodeTracker.getWatchedNodeWithId(${Number(
+          condition.ref,
+        )}, false); return !!el && el.isConnected; })()`;
+    const started = Date.now();
+    while (Date.now() - started < timeoutMs) {
+      if (await tab.getJsValue<boolean>(check)) return `Found after ${Date.now() - started} ms.`;
+      await tab.waitForMillis(250);
+    }
+    throw new ToolError(`Not found within ${timeoutMs} ms.`);
+  }
+
+  // TABS AND COOKIES /////////////////////////////////////////////////////////////////////////////
+
+  public async listTabs(): Promise<string> {
+    const hero = await this.getHero();
+    const tabs = await hero.tabs;
+    const activeId = await hero.activeTab.tabId;
+    const lines = [];
+    for (let i = 0; i < tabs.length; i += 1) {
+      const marker = (await tabs[i].tabId) === activeId ? ' (active)' : '';
+      lines.push(`${i}: ${await tabs[i].url}${marker}`);
+    }
+    return lines.join('\n');
+  }
+
+  public async switchTab(index: number): Promise<string> {
+    const hero = await this.getHero();
+    const tabs = await hero.tabs;
+    const tab = tabs[index];
+    if (!tab) throw new ToolError(`There is no tab ${index}. ${tabs.length} tabs are open.`);
+    this.assertDomainAllowed(await tab.url);
+    await hero.focusTab(tab);
+    return await this.describePage(tab);
+  }
+
+  public async getCookies(): Promise<string> {
+    const tab = await this.getTab();
+    const cookies = await tab.cookieStorage.getItems();
+    return JSON.stringify(
+      cookies.map(x => ({ name: x.name, value: x.value, domain: x.domain, path: x.path })),
+      null,
+      2,
+    );
+  }
+
+  // HELPERS //////////////////////////////////////////////////////////////////////////////////////
+
+  public isDomainAllowed(url: string): boolean {
+    let host: string;
+    try {
+      const parsed = new URL(url);
+      if (!['http:', 'https:'].includes(parsed.protocol)) return true;
+      host = parsed.hostname.toLowerCase();
+    } catch {
+      return true;
+    }
+    const matches = (pattern: string): boolean => {
+      const domain = pattern.toLowerCase().replace(/^\*?\./, '');
+      return host === domain || host.endsWith(`.${domain}`);
+    };
+    if (this.options.denyDomains?.some(matches)) return false;
+    if (this.options.allowDomains?.length && !this.options.allowDomains.some(matches)) return false;
+    return true;
+  }
+
+  private assertDomainAllowed(url: string): void {
+    if (!this.isDomainAllowed(url)) {
+      throw new ToolError(`${new URL(url).hostname} is not allowed by this server's domain rules.`);
+    }
+  }
+
+  private assertPageBudget(): void {
+    const max = this.options.maxPages;
+    if (max !== undefined && this.pagesLoaded >= max) {
+      throw new ToolError(`This session has used its budget of ${max} pages.`);
+    }
+  }
+
+  private async getTab(): Promise<Tab> {
+    const hero = await this.getHero();
+    return hero.activeTab;
+  }
+
+  private async getElement(tab: Tab, ref: number): Promise<ISuperElement> {
+    const exists = await tab.getJsValue<boolean>(
+      `(() => { const el = NodeTracker.getWatchedNodeWithId(${Number(
+        ref,
+      )}, false); return !!el && el.isConnected; })()`,
+    );
+    if (!exists) {
+      throw new ToolError(`ref ${ref} is not on this page. Take a new snapshot.`);
+    }
+    const coreFrame = tab.mainFrameEnvironment[InternalPropertiesSymbol].coreFramePromise;
+    return createSuperElement(new AwaitedPath(null).withNodeId(null, ref), { coreFrame });
+  }
+
+  /** Runs an action on a ref, then follows a navigation or new tab it caused, applying the domain rules. */
+  private async act(
+    action: (hero: Hero, element: ISuperElement, tab: Tab) => Promise<void>,
+    ref: number,
+  ): Promise<string> {
+    const hero = await this.getHero();
+    const tab = hero.activeTab;
+    const element = await this.getElement(tab, Number(ref));
+    const urlBefore = withoutHash(await tab.url);
+    const tabsBefore = (await hero.tabs).length;
+
+    await action(hero, element, tab);
+    // give a click time to start a navigation
+    await tab.waitForMillis(300);
+
+    const notes: string[] = [];
+    const tabs = await hero.tabs;
+    if (tabs.length > tabsBefore) {
+      const newTab = tabs[tabs.length - 1];
+      await newTab.waitForPaintingStable({ timeoutMs: this.timeoutMs }).catch(() => null);
+      const newUrl = await newTab.url;
+      if (!this.isDomainAllowed(newUrl)) {
+        await newTab.close();
+        notes.push(`A new tab to ${newUrl} was closed: not allowed by the domain rules.`);
+      } else {
+        notes.push(
+          `It opened a new tab (${tabs.length - 1}): ${newUrl}. Use switch_tab to read it.`,
+        );
+      }
+    }
+
+    if (withoutHash(await tab.url) !== urlBefore) {
+      this.pagesLoaded += 1;
+      await this.waitForPage(tab);
+      await this.checkLocation(tab);
+    }
+    return [`Done. ${await this.describePage(tab)}`, ...notes].join('\n');
+  }
+
+  /** After a navigation the agent didn't ask for by URL: go back if it broke a rule. */
+  private async checkLocation(tab: Tab): Promise<void> {
+    const url = await tab.url;
+    const max = this.options.maxPages;
+    if (!this.isDomainAllowed(url)) {
+      await tab.goBack({ timeoutMs: this.timeoutMs }).catch(() => null);
+      throw new ToolError(
+        `The page went to ${new URL(url).hostname}, which this server's domain rules don't allow, so it went back.`,
+      );
+    }
+    if (max !== undefined && this.pagesLoaded > max) {
+      this.pagesLoaded = max;
+      await tab.goBack({ timeoutMs: this.timeoutMs }).catch(() => null);
+      throw new ToolError(`This session has used its budget of ${max} pages, so it went back.`);
+    }
+  }
+
+  private async waitForPage(tab: Tab): Promise<void> {
+    await tab.waitForPaintingStable({ timeoutMs: this.timeoutMs }).catch(() => null);
+  }
+
+  private async describePage(tab: Tab): Promise<string> {
+    const [url, title] = await Promise.all([tab.url, tab.document.title]);
+    return `Page: ${title || '(no title)'} (${url})`;
+  }
+}
+
+function withoutHash(url: string): string {
+  return url.split('#')[0];
+}

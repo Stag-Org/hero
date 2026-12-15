@@ -1,0 +1,128 @@
+import TurndownService = require('turndown');
+import { gfm } from 'turndown-plugin-gfm';
+
+export interface IPageHtml {
+  url: string;
+  title: string;
+  html: string;
+  /** Which element the main content came from, when mainOnly found one. */
+  source: string;
+}
+
+/**
+ * Runs in Hero's isolated world. Serialises the rendered page (or its main content) to a small HTML string: only
+ * visible elements, a few attributes, absolute links. Nothing runs in the page's own JavaScript world, and the
+ * conversion to Markdown happens in Node.
+ */
+export const pageHtmlScript = `(function heroMcpPageHtml(mainOnly) {
+  const skipTags = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'HEAD', 'META', 'LINK', 'IFRAME',
+    'OBJECT', 'EMBED', 'CANVAS', 'VIDEO', 'AUDIO', 'INPUT', 'SELECT', 'TEXTAREA', 'BUTTON', 'DIALOG']);
+  const chromeTags = new Set(['NAV', 'FOOTER', 'ASIDE']);
+  const chromeRoles = new Set(['navigation', 'contentinfo', 'complementary', 'banner', 'search']);
+  const voidTags = new Set(['BR', 'HR', 'IMG']);
+  const keepAttributes = ['title', 'alt', 'colspan', 'rowspan', 'start', 'lang'];
+  const escapeText = text => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const escapeAttr = text => escapeText(text).replace(/"/g, '&quot;');
+
+  function isVisible(el) {
+    if (el.getAttribute('aria-hidden') === 'true' || el.hidden) return false;
+    if (typeof el.checkVisibility === 'function') {
+      return el.checkVisibility({ visibilityProperty: true });
+    }
+    return getComputedStyle(el).display !== 'none';
+  }
+
+  function serialize(node, out, skipChrome) {
+    for (const child of node.childNodes) {
+      if (child.nodeType === Node.TEXT_NODE) {
+        out.push(escapeText(child.textContent));
+        continue;
+      }
+      if (child.nodeType !== Node.ELEMENT_NODE) continue;
+      const el = child;
+      const tag = el.tagName;
+      if (skipTags.has(tag) || el.namespaceURI !== 'http://www.w3.org/1999/xhtml') continue;
+      if (skipChrome && (chromeTags.has(tag) || chromeRoles.has(el.getAttribute('role')))) continue;
+      if (!isVisible(el)) continue;
+      const name = tag.toLowerCase();
+      let attrs = '';
+      for (const attr of keepAttributes) {
+        const value = el.getAttribute(attr);
+        if (value) attrs += ' ' + attr + '="' + escapeAttr(value) + '"';
+      }
+      if (tag === 'A' && el.href && !el.getAttribute('href').startsWith('javascript:')) {
+        attrs += ' href="' + escapeAttr(el.href) + '"';
+      }
+      if (tag === 'IMG') {
+        const src = el.currentSrc || el.src;
+        if (!src || src.startsWith('data:')) continue;
+        attrs += ' src="' + escapeAttr(src) + '"';
+      }
+      out.push('<' + name + attrs + '>');
+      if (voidTags.has(tag)) continue;
+      serialize(el, out, skipChrome);
+      if (el.shadowRoot) serialize(el.shadowRoot, out, skipChrome);
+      out.push('</' + name + '>');
+    }
+  }
+
+  let root = document.body || document.documentElement;
+  let source = 'body';
+  if (mainOnly) {
+    const textLength = el => (el.innerText || '').length;
+    const candidates = [...document.querySelectorAll('main, [role="main"], article')].filter(isVisible);
+    const best = candidates.sort((a, b) => textLength(b) - textLength(a))[0];
+    // a main element with most of the page's text; else the body without navigation, header and footer
+    if (best && textLength(best) > 0.3 * textLength(root)) {
+      root = best;
+      source = best.tagName.toLowerCase() + (best.id ? '#' + best.id : '');
+    }
+  }
+  const out = [];
+  if (root) serialize(root, out, mainOnly);
+  return { url: location.href, title: document.title, html: out.join(''), source };
+})`;
+
+let turndown: TurndownService;
+
+export function htmlToMarkdown(html: string): string {
+  if (!turndown) {
+    turndown = new TurndownService({
+      headingStyle: 'atx',
+      codeBlockStyle: 'fenced',
+      bulletListMarker: '-',
+      emDelimiter: '_',
+    });
+    turndown.use(gfm);
+    // "- item" rather than turndown's "-   item": fewer tokens, same Markdown
+    turndown.addRule('listItem', {
+      filter: 'li',
+      replacement(content, node: any, options) {
+        const parent = node.parentNode;
+        let prefix = `${options.bulletListMarker} `;
+        if (parent?.nodeName === 'OL') {
+          const start = Number(parent.getAttribute('start') || 1);
+          prefix = `${start + Array.prototype.indexOf.call(parent.children, node)}. `;
+        }
+        const body = content
+          .replace(/^\n+/, '')
+          .replace(/\n+$/, '\n')
+          .replace(/\n/gm, `\n${' '.repeat(prefix.length)}`);
+        return prefix + body + (node.nextSibling && !/\n$/.test(body) ? '\n' : '');
+      },
+    });
+  }
+  return turndown
+    .turndown(html)
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+export function pageToMarkdown(page: IPageHtml, maxChars: number): string {
+  let markdown = htmlToMarkdown(page.html);
+  if (page.title && !markdown.startsWith('# ')) markdown = `# ${page.title}\n\n${markdown}`;
+  if (markdown.length > maxChars) {
+    markdown = `${markdown.slice(0, maxChars)}\n\n… (cut at ${maxChars} characters)`;
+  }
+  return markdown;
+}
