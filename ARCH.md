@@ -278,6 +278,32 @@ flowchart LR
 - `end-to-end/`: end-to-end tests, including the automation-leak probes.
 - `docs/`: user documentation. `MIGRATING.md`, `CHANGELOG.md` and `SECURITY.md` sit at the root.
 
+## The product and the research tools
+
+The repository holds two halves in one workspace (#59):
+
+- **The product**, what users install: `client`, `core`, `agent/*`, `plugins/*`, `commons`, `net`,
+  `specification`, `interfaces`, `js-path`, `timetravel`, `plugin-utils`, `playground`, `mcp`, and
+  the library part of `real-user-agents` (`index.ts`, `lib/`, `data/`, `interfaces/`).
+- **The research tools**, which make the data the product ships: `double-agent/*`,
+  `double-agent-stacks`, `browser-profiler/*`, `browser-emulator-builder`, and the import scripts
+  of `real-user-agents` (`scripts/`, `data-generators/`, which use BrowserStack and Selenium as
+  devDependencies only).
+
+The product depends on the research half only through data:
+
+- `plugins/default-browser-emulator` reads the emulator data from `browser-emulator-builder/data`
+  (the `unblocked-emulator-data` submodule), through `paths.json` (rewritten for `build/` and
+  `build-dist/`).
+- `plugins/default-browser-emulator` imports the `@stag-org/real-user-agents` library and its
+  JSON data. The library's runtime dependencies are `commons`, `specification`, `compare-versions`
+  and `ua-parser-js`, all on the product side.
+
+ESLint enforces this: product files may not import `@double-agent/*`, the profiler, the emulator
+builder, `double-agent-stacks` or the `real-user-agents` scripts (the `no-restricted-imports`
+override in `.eslintrc.js`). `stealth-score` and the tests are not product code and may use
+DoubleAgent.
+
 ## Tests and checks
 
 - **Test Matrix** (`lint-and-test.yml`): lint, build and the Jest suites on Linux and Windows for
