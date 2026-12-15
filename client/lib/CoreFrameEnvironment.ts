@@ -9,11 +9,11 @@ import {
   ILocationTrigger,
 } from '@stag-org/unblocked-specification/agent/browser/Location';
 import { IJsPath, INodePointer, INodeVisibility } from '@stag-org/js-path';
-import AwaitedPath from '@ulixee/awaited-dom/base/AwaitedPath';
+import AwaitedPath from '@stag-org/awaited-dom/base/AwaitedPath';
 import { ICookie } from '@stag-org/unblocked-specification/agent/net/ICookie';
 import IWaitForElementOptions from '@stag-org/hero-interfaces/IWaitForElementOptions';
 import IExecJsPathResult from '@stag-org/unblocked-specification/agent/browser/IExecJsPathResult';
-import { IRequestInit } from '@ulixee/awaited-dom/base/interfaces/official';
+import { IRequestInit } from '@stag-org/awaited-dom/base/interfaces/official';
 import ISetCookieOptions from '@stag-org/hero-interfaces/ISetCookieOptions';
 import {
   getComputedVisibilityFnName,
@@ -22,9 +22,9 @@ import {
 import IWaitForOptions from '@stag-org/hero-interfaces/IWaitForOptions';
 import IFrameMeta from '@stag-org/hero-interfaces/IFrameMeta';
 import IResourceMeta from '@stag-org/unblocked-specification/agent/net/IResourceMeta';
-import StateMachine from '@ulixee/awaited-dom/base/StateMachine';
-import { IElementIsolate, INodeIsolate } from '@ulixee/awaited-dom/base/interfaces/isolate';
-import { ISuperElement } from '@ulixee/awaited-dom/base/interfaces/super';
+import StateMachine from '@stag-org/awaited-dom/base/StateMachine';
+import { IElementIsolate, INodeIsolate } from '@stag-org/awaited-dom/base/interfaces/isolate';
+import { ISuperElement } from '@stag-org/awaited-dom/base/interfaces/super';
 import TimeoutError from '@stag-org/commons/interfaces/TimeoutError';
 import IDetachedElement from '@stag-org/hero-interfaces/IDetachedElement';
 import IAwaitedOptions from '../interfaces/IAwaitedOptions';

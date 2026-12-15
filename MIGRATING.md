@@ -77,9 +77,13 @@ organization.
 | `@ulixee/js-path`                     | `@stag-org/js-path`                     |
 | `@ulixee/commons`                     | `@stag-org/commons`                     |
 | `@ulixee/net`                         | `@stag-org/net`                         |
+| `@ulixee/awaited-dom`                 | `@stag-org/awaited-dom`                 |
 
-Packages Hero only depends on keep Ulixee's name and come from npmjs.com, such as
-`@ulixee/awaited-dom`. `@ulixee/cloud` is a separate Ulixee project that this fork does not publish.
+`@ulixee/awaited-dom` (the AwaitedDOM types and classes that `hero.document` and query results
+use) is `@stag-org/awaited-dom` since Unreleased (#130): change imports such as
+`@ulixee/awaited-dom/base/interfaces/super` to `@stag-org/awaited-dom/base/interfaces/super`. Hero no
+longer installs any `@ulixee/*` package. `@ulixee/cloud` is a separate Ulixee project that this fork
+does not publish.
 
 Before:
 

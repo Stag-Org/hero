@@ -8,6 +8,12 @@
   "references": [
     {
       "path": "plugins/default-browser-emulator/injected-scripts/tsconfig.dist.json"
+    },
+    {
+      "path": "js-path/tsconfig.dist.json"
+    },
+    {
+      "path": "awaited-dom/tsconfig.dist.json"
     }
   ],
   "include": ["**/*.ts", "**/*.js", "**/*.json", ".eslintrc.js"],
@@ -19,6 +25,8 @@
     "build",
     "build-dist",
     "v26",
+    "js-path",
+    "awaited-dom",
     "examples/*.js",
     "browser-emulator-builder/data",
     "double-agent/probe-data",

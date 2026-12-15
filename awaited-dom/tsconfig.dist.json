@@ -1,0 +1,14 @@
+{
+  "extends": "../tsconfig.dist.json",
+  "compilerOptions": {
+    "composite": true,
+    "strict": true,
+    "noImplicitAny": true,
+    "strictPropertyInitialization": false,
+    "noImplicitOverride": false,
+    "lib": ["ES2021"]
+  },
+  "references": [{ "path": "../js-path/tsconfig.dist.json" }],
+  "include": ["base/**/*.ts", "impl/**/*.ts", "docs.json"],
+  "exclude": ["**/tsconfig*.json", "**/node_modules"]
+}

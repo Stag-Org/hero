@@ -8,8 +8,8 @@ import Hero, {
 import TransportBridge from '@stag-org/net/lib/TransportBridge';
 import type HeroCore from '@stag-org/hero-core';
 import { InternalPropertiesSymbol } from '@stag-org/hero/lib/internal';
-import AwaitedPath from '@ulixee/awaited-dom/base/AwaitedPath';
-import { createSuperElement } from '@ulixee/awaited-dom/impl/create';
+import AwaitedPath from '@stag-org/awaited-dom/base/AwaitedPath';
+import { createSuperElement } from '@stag-org/awaited-dom/impl/create';
 import { ISnapshotResult, snapshotScript } from './snapshotScript';
 import { IPageHtml, pageHtmlScript, pageToMarkdown } from './markdown';
 

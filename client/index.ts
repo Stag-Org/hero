@@ -10,7 +10,7 @@ import type {
   ISuperText,
   ISuperStyleSheet,
   ISuperHTMLElement,
-} from '@ulixee/awaited-dom/base/interfaces/super';
+} from '@stag-org/awaited-dom/base/interfaces/super';
 import IUserProfile from '@stag-org/hero-interfaces/IUserProfile';
 import {
   IElement,
@@ -18,7 +18,7 @@ import {
   IHTMLElement,
   INode,
   INodeList,
-} from '@ulixee/awaited-dom/base/interfaces/official';
+} from '@stag-org/awaited-dom/base/interfaces/official';
 import { BlockedResourceType } from '@stag-org/hero-interfaces/ITabOptions';
 import { KeyboardKey } from '@stag-org/unblocked-specification/agent/interact/IKeyboardLayoutUS';
 import IResourceType, { ResourceType } from '@stag-org/unblocked-specification/agent/net/IResourceType';

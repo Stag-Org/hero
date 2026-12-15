@@ -1,4 +1,4 @@
-import AwaitedPath from '@ulixee/awaited-dom/base/AwaitedPath';
+import AwaitedPath from '@stag-org/awaited-dom/base/AwaitedPath';
 import IResourceMeta from '@stag-org/unblocked-specification/agent/net/IResourceMeta';
 import IResourceType from '@stag-org/unblocked-specification/agent/net/IResourceType';
 import IWebsocketMessage from '@stag-org/hero-interfaces/IWebsocketMessage';

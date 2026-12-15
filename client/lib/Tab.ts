@@ -1,25 +1,25 @@
 import { IJsWorldOptions } from '@stag-org/hero-interfaces/IJsWorld';
 import IGotoOptions from '@stag-org/hero-interfaces/IGotoOptions';
 import { IChallengeResult } from '@stag-org/unblocked-specification/agent/browser/IChallenge';
-import StateMachine from '@ulixee/awaited-dom/base/StateMachine';
+import StateMachine from '@stag-org/awaited-dom/base/StateMachine';
 import {
   ISuperElement,
   ISuperNode,
   ISuperNodeList,
-} from '@ulixee/awaited-dom/base/interfaces/super';
-import { IRequestInit } from '@ulixee/awaited-dom/base/interfaces/official';
-import SuperDocument from '@ulixee/awaited-dom/impl/super-klasses/SuperDocument';
-import Storage from '@ulixee/awaited-dom/impl/official-klasses/Storage';
+} from '@stag-org/awaited-dom/base/interfaces/super';
+import { IRequestInit } from '@stag-org/awaited-dom/base/interfaces/official';
+import SuperDocument from '@stag-org/awaited-dom/impl/super-klasses/SuperDocument';
+import Storage from '@stag-org/awaited-dom/impl/official-klasses/Storage';
 import addGlobalInstance from '@stag-org/commons/lib/addGlobalInstance';
-import CSSStyleDeclaration from '@ulixee/awaited-dom/impl/official-klasses/CSSStyleDeclaration';
-import Request from '@ulixee/awaited-dom/impl/official-klasses/Request';
+import CSSStyleDeclaration from '@stag-org/awaited-dom/impl/official-klasses/CSSStyleDeclaration';
+import Request from '@stag-org/awaited-dom/impl/official-klasses/Request';
 import {
   ILoadStatus,
   ILocationTrigger,
 } from '@stag-org/unblocked-specification/agent/browser/Location';
 import IWaitForResourceOptions from '@stag-org/hero-interfaces/IWaitForResourceOptions';
 import IWaitForElementOptions from '@stag-org/hero-interfaces/IWaitForElementOptions';
-import Response from '@ulixee/awaited-dom/impl/official-klasses/Response';
+import Response from '@stag-org/awaited-dom/impl/official-klasses/Response';
 import IWaitForOptions from '@stag-org/hero-interfaces/IWaitForOptions';
 import {
   IElementIsolate,
@@ -27,9 +27,9 @@ import {
   IHTMLIFrameElementIsolate,
   IHTMLObjectElementIsolate,
   INodeIsolate,
-} from '@ulixee/awaited-dom/base/interfaces/isolate';
+} from '@stag-org/awaited-dom/base/interfaces/isolate';
 import IScreenshotOptions from '@stag-org/unblocked-specification/agent/browser/IScreenshotOptions';
-import AwaitedPath from '@ulixee/awaited-dom/base/AwaitedPath';
+import AwaitedPath from '@stag-org/awaited-dom/base/AwaitedPath';
 import { INodeVisibility } from '@stag-org/js-path';
 import IResourceFilterProperties from '@stag-org/hero-interfaces/IResourceFilterProperties';
 import IDomState, { IDomStateAllFn } from '@stag-org/hero-interfaces/IDomState';

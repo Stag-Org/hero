@@ -3,7 +3,7 @@ import Callsite from '@stag-org/commons/lib/Callsite';
 import * as Path from 'path';
 
 const AwaitedDomPath = require
-  .resolve('@ulixee/awaited-dom/package.json')
+  .resolve('@stag-org/awaited-dom/package.json')
   .replace('package.json', '');
 const HeroLibPath = require.resolve('./Hero').replace(/\/Hero\.(?:ts|js)/, '');
 

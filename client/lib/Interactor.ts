@@ -10,9 +10,9 @@ import {
   isMousePositionXY,
   MouseButton,
 } from '@stag-org/unblocked-specification/agent/interact/IInteractions';
-import StateMachine from '@ulixee/awaited-dom/base/StateMachine';
-import { ISuperElement, ISuperNode } from '@ulixee/awaited-dom/base/interfaces/super';
-import AwaitedPath from '@ulixee/awaited-dom/base/AwaitedPath';
+import StateMachine from '@stag-org/awaited-dom/base/StateMachine';
+import { ISuperElement, ISuperNode } from '@stag-org/awaited-dom/base/interfaces/super';
+import AwaitedPath from '@stag-org/awaited-dom/base/AwaitedPath';
 import { IKeyboardKeyCode } from '@stag-org/unblocked-specification/agent/interact/IKeyboardLayoutUS';
 import { IKeyboardShortcut } from '@stag-org/unblocked-specification/agent/interact/IKeyboardShortcuts';
 import IInteractions, {
