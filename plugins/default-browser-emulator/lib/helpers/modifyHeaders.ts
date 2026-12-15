@@ -4,6 +4,7 @@ import IHttpResourceLoadDetails from '@stag-org/unblocked-specification/agent/ne
 import IEmulationProfile from '@stag-org/unblocked-specification/plugin/IEmulationProfile';
 import IBrowserData, { IDataHeaderOrder, IDataHeaders } from '../../interfaces/IBrowserData';
 import IUserAgentData from '../../interfaces/IUserAgentData';
+import { isNativeEmulation } from './nativeEmulation';
 
 export default function modifyHeaders(
   emulationProfile: IEmulationProfile,
@@ -15,6 +16,8 @@ export default function modifyHeaders(
   const _locale = emulationProfile.locale;
   const defaultOrder = getResourceHeaderDefaults(emulationProfile, data.headers, resource);
   const headers = resource.requestHeaders;
+  // native mode (#45): Chrome's own values (its user agent and client hints are this machine's), in Chrome's order
+  const isNative = isNativeEmulation(emulationProfile);
 
   // if no default order, at least ensure connection and user-agent
   if (!defaultOrder) {
@@ -24,6 +27,10 @@ export default function modifyHeaders(
       const lower = toLowerCase(header);
       if (lower === 'connection') hasKeepAlive = true;
 
+      if (isNative) {
+        newHeaders[header] = value;
+        continue;
+      }
       if (lower === 'user-agent') {
         newHeaders[header] = userAgentString;
       } else {
@@ -61,7 +68,9 @@ export default function modifyHeaders(
 
     // Overwrite was here to fix wrong behaviour in chrome headless mode, but this appears to have been
     // fixed for a while, and was actually causing issues. (https://github.com/ulixee/unblocked/issues/57)
-    if (lowerName === 'accept-language') {
+    if (isNative) {
+      // keep Chrome's value
+    } else if (lowerName === 'accept-language') {
       // value = `${locale};q=0.9`;
       // if header is an Sec- header, trust Chrome
     } else if (deviceHintHeaderValue(lowerName, emulationProfile) !== undefined) {
@@ -114,9 +123,10 @@ export default function modifyHeaders(
     }
 
     // Client hints missing from the collected order still need the session's values.
-    const clientHint =
-      clientHintHeaderValue(lowerHeader, userAgentData) ??
-      deviceHintHeaderValue(lowerHeader, emulationProfile);
+    const clientHint = isNative
+      ? undefined
+      : (clientHintHeaderValue(lowerHeader, userAgentData) ??
+        deviceHintHeaderValue(lowerHeader, emulationProfile));
     headerList.splice(insertAt, 0, [header, clientHint ?? headers[header]]);
   }
 

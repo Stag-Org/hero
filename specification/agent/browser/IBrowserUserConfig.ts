@@ -10,6 +10,12 @@ export default interface IBrowserUserConfig {
    * - virtual: headed Chrome on an Xvfb display that Hero starts and stops (Linux; needs Xvfb).
    */
   displayMode?: 'headless' | 'headed' | 'virtual';
+  /**
+   * - device (default): emulate a Windows or macOS device chosen by the user agent selector.
+   * - native: be the machine Hero runs on, with the Chrome that runs: no injected scripts and no device overrides
+   *   (headless Chrome's "HeadlessChrome" token is still replaced). Also set by ULX_EMULATION=native.
+   */
+  emulation?: 'device' | 'native';
   showDevtools?: boolean;
   disableGpu?: boolean;
   disableIncognito?: boolean;

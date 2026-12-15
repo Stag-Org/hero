@@ -331,6 +331,8 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
 
   public isEqualEngine(engine: IBrowserEngine): boolean {
     if (this.engine.executablePath !== engine.executablePath) return false;
+    // eg, a native-mode session's Chrome has fewer flags than an emulating one's
+    if (this.engine.launchArguments.length !== engine.launchArguments.length) return false;
     // TODO order can mess this up, but sorting this can also alter it?
     for (let i = 0; i < engine.launchArguments.length; i += 1) {
       const launchArg = engine.launchArguments[i];

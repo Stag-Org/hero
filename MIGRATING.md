@@ -686,6 +686,16 @@ session's browser through DevTools (`Extensions.loadUnpacked`), since Chrome 137
 `HeroCore.allowExtensionsOutsideDataDir = true`. Sessions with different extensions never share a
 browser. See [Unpacked Extensions](docs/overview/configuration.md#extensions).
 
+### Native mode: the machine Hero runs on
+
+_Unreleased (#45)._ `emulation: 'native'` (or `ULX_EMULATION=native`) makes a session claim to be
+the machine Hero runs on, with the Chrome that runs: no injected scripts and no device overrides, so
+user agent, client hints, platform, cores, memory, screen and GPU are Chrome's own in pages, frames
+and workers. Headless Chrome's `HeadlessChrome` token is replaced, with this machine's client hints.
+Network behaviour follows the running Chrome (Linux uses its Chrome version's Windows data, which
+has the same header order and HTTP/2 settings). Emulation stays the default. See
+[Native Mode](docs/advanced-concepts/native-mode.md).
+
 ### Drive a session's browser with Patchright or Puppeteer
 
 _Unreleased (#55)._ `allowExternalDriver: true` gives the session a browser of its own, in Chrome's

@@ -32,6 +32,7 @@ export function configureBrowserLaunchArgs(
     showChrome?: boolean;
     disableGpu?: boolean;
     showDevtools?: boolean;
+    emulation?: 'device' | 'native';
   },
 ): void {
   engine.launchArguments.push(
@@ -44,7 +45,7 @@ export function configureBrowserLaunchArgs(
     '--disable-features=DialMediaRouteProvider', // don't lookup local area casting options)
     '--disable-features=OptimizationHints', // Disable the Chrome Optimization Guide and networking with its service API
     '--disable-features=AutofillServerCommunication', //  Disables autofill server communication
-    '--disable-features=AimEnabled',  // Disable ai search assist eligibility (this causes unexpected internal network traffic otherwise: "https://www.google.com/async/folae?async=_fmt:pb")
+    '--disable-features=AimEnabled', // Disable ai search assist eligibility (this causes unexpected internal network traffic otherwise: "https://www.google.com/async/folae?async=_fmt:pb")
 
     '--disable-blink-features=AutomationControlled',
     '--disable-hang-monitor',
@@ -71,7 +72,11 @@ export function configureBrowserLaunchArgs(
   );
 
   // Web APIs Chrome ships on Windows and macOS but flags off on Linux, so pages get Chrome's own (#98)
-  if (shouldEnableLinuxFlaggedFeatures()) {
+  // (not in native mode: a Linux machine's Chrome has them off)
+  if (
+    shouldEnableLinuxFlaggedFeatures() &&
+    (options.emulation ?? process.env.ULX_EMULATION) !== 'native'
+  ) {
     engine.launchArguments.push(linuxFlaggedFeaturesLaunchArg());
   }
 
