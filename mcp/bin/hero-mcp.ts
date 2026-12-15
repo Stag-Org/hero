@@ -21,8 +21,10 @@ async function main(argv: string[]): Promise<void> {
     const [name, inline] = argv[i].split('=');
     const next = argv[i + 1];
     if (inline !== undefined) args.set(name, inline);
-    else if (next && !next.startsWith('--')) args.set(name, (i += 1) && next);
-    else args.set(name, true);
+    else if (next && !next.startsWith('--')) {
+      args.set(name, next);
+      i += 1;
+    } else args.set(name, true);
   }
   if (args.has('--help') || args.has('-h')) {
     process.stderr.write(`${usage}\n`);
@@ -39,7 +41,8 @@ async function main(argv: string[]): Promise<void> {
   if (args.has('--http')) {
     const { url } = await startHttpServer({
       ...options,
-      token: process.env.HERO_MCP_TOKEN,
+      // startHttpServer refuses a missing or short token
+      token: process.env.HERO_MCP_TOKEN ?? '',
       port: args.has('--port') ? Number(args.get('--port')) : 8931,
       host: args.has('--host') ? String(args.get('--host')) : '127.0.0.1',
     });

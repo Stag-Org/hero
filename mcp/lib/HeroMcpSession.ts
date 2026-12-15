@@ -56,8 +56,8 @@ function connectToLocalCore(): ConnectionToHeroCore {
 /** One Hero session driven by one MCP session. Created when the first tool needs a browser. */
 export default class HeroMcpSession {
   public pagesLoaded = 0;
-  private hero: Hero;
-  private heroPromise: Promise<Hero>;
+  private hero: Hero | null = null;
+  private heroPromise: Promise<Hero> | null = null;
   private readonly timeoutMs: number;
 
   constructor(readonly options: IHeroMcpOptions = {}) {
@@ -248,7 +248,7 @@ export default class HeroMcpSession {
     const hero = await this.getHero();
     const tabs = await hero.tabs;
     const activeId = await hero.activeTab.tabId;
-    const lines = [];
+    const lines: string[] = [];
     for (let i = 0; i < tabs.length; i += 1) {
       const marker = (await tabs[i].tabId) === activeId ? ' (active)' : '';
       lines.push(`${i}: ${await tabs[i].url}${marker}`);

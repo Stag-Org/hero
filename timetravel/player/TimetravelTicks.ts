@@ -15,7 +15,8 @@ export default class TimetravelTicks {
     return Object.values(this.tabsById);
   }
 
-  public timeline: CommandTimeline;
+  // set by load()
+  public timeline!: CommandTimeline;
   private tabsById: { [tabId: number]: ITabDetails } = {};
 
   constructor(
@@ -183,7 +184,8 @@ export default class TimetravelTicks {
         switch (tick.eventType) {
           case 'command':
             const command = commandHighlightsById.get(tick.commandId);
-            if (command) {
+            // a command that returned nodes ran in a frame
+            if (command?.resultNodeIds && command.frameId !== undefined) {
               lastEvents.highlightNodeIds = {
                 nodeIds: command.resultNodeIds,
                 frameId: command.frameId,
@@ -192,7 +194,8 @@ export default class TimetravelTicks {
             break;
           case 'focus':
             lastEvents.focusEventIndex = tick.eventTypeIndex;
-            const focusEvent = focus[tick.eventTypeIndex];
+            const focusEvent = focus?.[tick.eventTypeIndex];
+            if (!focusEvent) break;
             if (focusEvent.event === 0 && focusEvent.targetNodeId) {
               lastEvents.highlightNodeIds = {
                 nodeIds: [focusEvent.targetNodeId],
@@ -211,7 +214,8 @@ export default class TimetravelTicks {
             break;
           case 'mouse':
             lastEvents.mouseEventIndex = tick.eventTypeIndex;
-            const mouseEvent = mouse[tick.eventTypeIndex];
+            const mouseEvent = mouse?.[tick.eventTypeIndex];
+            if (!mouseEvent) break;
             if (mouseEvent.event === 1 && mouseEvent.targetNodeId) {
               lastEvents.highlightNodeIds = {
                 nodeIds: [mouseEvent.targetNodeId],

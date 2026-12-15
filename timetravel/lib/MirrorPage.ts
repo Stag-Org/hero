@@ -291,9 +291,9 @@ export default class MirrorPage extends TypedEventEmitter<{
   }
 
   public async showInteractions(
-    highlightNodeIds: { frameId: number; nodeIds: number[] },
-    mouse: IMouseEventRecord,
-    scroll: IScrollRecord,
+    highlightNodeIds: { frameId: number; nodeIds: number[] } | undefined,
+    mouse: IMouseEventRecord | undefined,
+    scroll: IScrollRecord | undefined,
   ): Promise<void> {
     if (!this.showChromeInteractions) return;
     const args = [highlightNodeIds, mouse, scroll].map(x => {

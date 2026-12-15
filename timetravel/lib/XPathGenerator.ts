@@ -10,8 +10,10 @@ export default class XPathGenerator {
       const includeIndices = !path && includeLastTagIndex;
       path = this.getNodeRelativePath(domNode, includeIndices) + path;
 
-      domNode = domNode.parentNode;
-    } while (domNode && domNode.tagName);
+      const parentNode = domNode.parentNode;
+      if (!parentNode) break;
+      domNode = parentNode;
+    } while (domNode.tagName);
     return path;
   }
 

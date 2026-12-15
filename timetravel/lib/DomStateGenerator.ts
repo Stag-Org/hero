@@ -28,19 +28,23 @@ import XPathGenerator from './XPathGenerator';
 const { log } = Log(module);
 
 export default class DomStateGenerator {
-  public browserContext: Promise<BrowserContext>;
+  public browserContext: Promise<BrowserContext> | null = null;
   public sessionsById = new Map<string, IDomStateSession>();
   public sessionAssertions = new DomStateAssertions();
 
   public assertsByFrameId?: IFrameAssertions;
   public startingAssertsByFrameId?: IFrameAssertions;
 
-  private pendingEvaluate: Resolvable<void>;
+  private pendingEvaluate: Resolvable<void> | null = null;
   private isEvaluating = false;
 
   private sessionRegistry: ISessionRegistry;
 
-  constructor(readonly id: string, private core: Core, private emulateSessionId?: string) {
+  constructor(
+    readonly id: string,
+    private core: Core,
+    private emulateSessionId?: string,
+  ) {
     this.sessionRegistry = core.sessionRegistry;
   }
 
@@ -73,9 +77,10 @@ export default class DomStateGenerator {
       await context.close();
     }
     for (const session of this.sessionsById.values()) {
-      session.mirrorPage = null;
+      session.mirrorPage = undefined;
     }
-    this.core = null;
+    // release Core; nothing uses this generator after close
+    this.core = null as unknown as Core;
   }
 
   public async import(savedState: IDomStateGeneratorAssertionBatch): Promise<void> {
@@ -94,7 +99,7 @@ export default class DomStateGenerator {
     }
     for (const session of savedState.sessions) {
       const sessionId = session.sessionId;
-      const db = await this.sessionRegistry.retain(sessionId).catch(() => null as SessionDb);
+      const db = await this.sessionRegistry.retain(sessionId).catch(() => null);
 
       this.sessionsById.set(sessionId, {
         ...session,
@@ -106,10 +111,11 @@ export default class DomStateGenerator {
   }
 
   public export(minValidAssertionPercent = 80): IDomStateGeneratorAssertionBatch {
-    const exported = <IDomStateGeneratorAssertionBatch>{
+    const exported: IDomStateGeneratorAssertionBatch = {
       id: this.id,
       sessions: [],
       assertions: [],
+      minValidAssertions: 0,
     };
     for (const session of this.sessionsById.values()) {
       exported.sessions.push({
@@ -120,7 +126,7 @@ export default class DomStateGenerator {
         tabId: session.tabId,
       });
     }
-    for (const [frameId, assertions] of Object.entries(this.assertsByFrameId)) {
+    for (const [frameId, assertions] of Object.entries(this.assertsByFrameId ?? {})) {
       for (const assertion of Object.values(assertions)) {
         exported.assertions.push([
           Number(frameId),
@@ -139,12 +145,18 @@ export default class DomStateGenerator {
     });
 
     const stringifyCache = new Map<any, string>();
+    const stringify = (args: unknown): string => {
+      let json = stringifyCache.get(args);
+      if (json === undefined) {
+        json = JSON.stringify(args);
+        stringifyCache.set(args, json);
+      }
+      return json;
+    };
     exported.assertions.sort((a, b) => {
       if (a[0] !== b[0]) return a[0] - b[0];
       if (a[1] !== b[1]) return a[1].localeCompare(b[1]);
-      if (!stringifyCache.has(a[2])) stringifyCache.set(a[2], JSON.stringify(a[2]));
-      if (!stringifyCache.has(b[2])) stringifyCache.set(b[2], JSON.stringify(b[2]));
-      return stringifyCache.get(a[2]).localeCompare(stringifyCache.get(b[2]));
+      return stringify(a[2]).localeCompare(stringify(b[2]));
     });
 
     exported.minValidAssertions = Math.round(
@@ -237,7 +249,8 @@ export default class DomStateGenerator {
       this.processResources(resources, sessionId);
 
       const storage = db.storageChanges.withTimeInRange(tabId, start, end);
-      this.processStorageChanges(storage, sessionId, session.mainFrameIds.values().next().value);
+      const mainFrameId = session.mainFrameIds.values().next().value;
+      if (mainFrameId !== undefined) this.processStorageChanges(storage, sessionId, mainFrameId);
     }
 
     await this.checkResultsInPage();
@@ -260,7 +273,7 @@ export default class DomStateGenerator {
         continue;
       }
 
-      await this.createMirrorPageIfNeeded(session);
+      await this.createMirrorPageIfNeeded(session, session.domRecording);
       // create at "loaded" state
       const mirrorPage = session.mirrorPage;
       if (!mirrorPage) continue;
@@ -273,7 +286,7 @@ export default class DomStateGenerator {
       )) {
         const xpathAsserts = Object.values(assertions).filter(x => x.type === 'xpath');
         const queries = xpathAsserts.map(x => x.args[0]);
-        const refreshedResults = await mirrorPage.page.evaluate(
+        const refreshedResults = await mirrorPage.page.evaluate<(string | number | boolean)[]>(
           XPathGenerator.createEvaluateExpression(queries),
         );
         for (let i = 0; i < xpathAsserts.length; i += 1) {
@@ -296,21 +309,26 @@ export default class DomStateGenerator {
     this.browserContext = null;
   }
 
-  private async createMirrorPageIfNeeded(session: IDomStateSession): Promise<void> {
+  private async createMirrorPageIfNeeded(
+    session: IDomStateSession,
+    domRecording: IDomRecording,
+  ): Promise<void> {
     if (session.mirrorPage?.isReady) {
-      await session.mirrorPage.replaceDomRecording(session.domRecording);
+      await session.mirrorPage.replaceDomRecording(domRecording);
       await session.mirrorPage.isReady;
       if (session.mirrorPage.page) return;
     }
 
-    const networkInterceptor = MirrorNetwork.createFromSessionDb(await session.db, session.tabId, {
+    const db = await session.db;
+    if (!db) return;
+    const networkInterceptor = MirrorNetwork.createFromSessionDb(db, session.tabId, {
       hasResponse: true,
       isGetOrDocument: true,
       ignoreJavascriptRequests: true,
       useResourcesOnce: true,
     });
 
-    session.mirrorPage = new MirrorPage(networkInterceptor, session.domRecording, false);
+    session.mirrorPage = new MirrorPage(networkInterceptor, domRecording, false);
 
     const fromSessionId = this.emulateSessionId ?? session.sessionId;
     this.browserContext ??= MirrorContext.createFromSessionDb(fromSessionId, this.core, false)
@@ -320,17 +338,17 @@ export default class DomStateGenerator {
     const context = await this.browserContext;
     if (context instanceof Error) throw context;
 
-    const sessionRecord = (await session.db).session.get();
+    const sessionRecord = db.session.get();
     await session.mirrorPage?.openInContext(
       context,
       session.sessionId,
-      sessionRecord.viewport,
+      sessionRecord?.viewport,
       page => {
         return page.devtoolsSession
           .send('Emulation.setLocaleOverride', {
             // the session locale is an Accept-Language list (eg "en-US,en"); Chrome 158+ rejects a
             // list here ("Invalid locale name"), so pass only the first tag
-            locale: sessionRecord.locale?.split(',')[0].split(';')[0].trim() || undefined,
+            locale: sessionRecord?.locale?.split(',')[0].split(';')[0].trim() || undefined,
           })
           .catch(error => {
             // All pages in the same renderer share locale. All such pages belong to the same
@@ -402,14 +420,17 @@ export default class DomStateGenerator {
     changes: IDomChangeRecord[],
   ): void {
     const sessionId = session.sessionId;
+    const mainFrameIds = session.mainFrameIds;
+    if (!mainFrameIds) return;
 
     for (const change of changes) {
-      const { frameId, nodeId, action, nodeType } = change;
+      const { frameId, nodeId, action, nodeType, textContent } = change;
       // TODO: don't know how to get to subframes quite yet...
-      if (!session.mainFrameIds.has(Number(frameId))) continue;
+      if (!mainFrameIds.has(Number(frameId))) continue;
 
       if (change.action === DomActionType.location || change.action === DomActionType.newDocument) {
-        this.recordUrl(sessionId, change.frameId, change.textContent);
+        // the change's text is the url
+        if (textContent) this.recordUrl(sessionId, change.frameId, textContent);
         continue;
       }
 
@@ -457,21 +478,23 @@ export default class DomStateGenerator {
         isTextnode &&
         (isAdded || isRemoved) &&
         // don't compare long strings
-        change.textContent?.length < 30
+        textContent !== undefined &&
+        textContent.length < 30
       ) {
         const containingElement = domNode.parentElement;
-        if (containingElement && containingElement.children.length === 1) {
+        const containingTagName = containingElement?.tagName;
+        if (containingElement && containingTagName && containingElement.children.length === 1) {
           this.recordXpath(
             sessionId,
             frameId,
             xpathGenerator.textContent(xpathGenerator.getTagPath(containingElement)),
-            change.textContent,
+            textContent,
           );
           // count total nodes with this text
           this.recordXpath(
             sessionId,
             frameId,
-            xpathGenerator.countTagsWithText(containingElement.tagName, change.textContent),
+            xpathGenerator.countTagsWithText(containingTagName, textContent),
             1,
           );
         }
@@ -502,12 +525,16 @@ export default class DomStateGenerator {
     });
   }
 
-  private async findLastNavigation(session: IDomStateSession): Promise<IFrameNavigationRecord> {
-    let lastNavigation: IFrameNavigationRecord;
-    const { tabId, db, loadingRange, sessionId } = session;
+  private async findLastNavigation(
+    session: IDomStateSession,
+  ): Promise<IFrameNavigationRecord | undefined> {
+    let lastNavigation: IFrameNavigationRecord | undefined;
+    const { tabId, db: dbPromise, loadingRange, sessionId } = session;
     const [, endTime] = loadingRange;
 
-    const { frameNavigations } = await db;
+    const db = await dbPromise;
+    if (!db) return undefined;
+    const { frameNavigations } = db;
 
     // going in descending order
     for (const nav of frameNavigations.getMostRecentTabNavigations(tabId, session.mainFrameIds)) {
@@ -521,7 +548,7 @@ export default class DomStateGenerator {
     if (!lastNavigation) {
       log.error('No navigation found for session during page state generation', {
         sessionId,
-        mainFrameIds: [...session.mainFrameIds],
+        mainFrameIds: [...(session.mainFrameIds ?? [])],
         loadingRange,
         tabId,
       });
@@ -535,20 +562,22 @@ export interface IDomStateGeneratorAssertionBatch extends IDomStateAssertionBatc
     sessionId: string;
     dbLocation: string; // could be on another machine
     tabId: number;
-    timelineRange: [start: number, end: number];
+    timelineRange?: [start: number, end: number];
     loadingRange: [start: number, end: number];
   }[];
 }
 
 export interface IDomStateSession {
-  db: Promise<SessionDb>;
+  // resolves null when the session database can't be opened
+  db: Promise<SessionDb | null>;
   dbLocation: string;
   sessionId: string;
   needsProcessing: boolean;
-  mainFrameIds: Set<number>;
+  // undefined when an imported session's database couldn't be opened
+  mainFrameIds: Set<number> | undefined;
   domRecording?: IDomRecording;
   mirrorPage?: MirrorPage;
   tabId: number;
-  timelineRange: [start: number, end: number];
+  timelineRange?: [start: number, end: number];
   loadingRange: [start: number, end: number];
 }

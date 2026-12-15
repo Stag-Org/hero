@@ -537,10 +537,10 @@ folder.
   instead of emulator polyfills, so calls reach Chrome: a Linux server has no Bluetooth adapter or
   share service, so `requestDevice()` and `share()` fail as on a desktop without them. macOS
   sessions keep reporting `getAvailability()` as `true`.
-- **Stricter types in `@stag-org/commons`, `@stag-org/net`, the MITM proxy, the agent, the client
-  and Core.** _Unreleased (#59)._ `commons`, `specification`, `net`, `js-path`, `agent/mitm-socket`,
-  `agent/mitm`, `agent/main`, `interfaces`, `client`, `plugin-utils`, `core` (with Time Travel's
-  `MirrorPage` and `MirrorNetwork`), the default human emulator, the default browser emulator,
+- **Stricter types in `@stag-org/commons`, `@stag-org/net`, the MITM proxy, the agent, the client,
+  Core and Time Travel.** _Unreleased (#59)._ `commons`, `specification`, `net`, `js-path`,
+  `agent/mitm-socket`, `agent/mitm`, `agent/main`, `interfaces`, `client`, `plugin-utils`, `core`,
+  `timetravel`, the MCP server (`mcp`), the default human emulator, the default browser emulator,
   `real-user-agents`, `execute-js` and the ad blocker now compile with `strict: true`, so some types
   say what the code already returned. This only matters to code compiled with `strictNullChecks`:
 
@@ -614,6 +614,11 @@ folder.
     (the attribute was removed); and `IChallengeDetectionInput.document` can be `null`. Time
     Travel's `MirrorPage.load` resolves the callback's value only when given one, and
     `getNodeOuterHtml` can return a `null` html and an `undefined` url.
+  - In Time Travel (`@stag-org/hero-timetravel`): `CommandTimeline.startTime` and `endTime` can be
+    `undefined` (no commands), `TimetravelPlayer.loadTab` can resolve `undefined`, the player's
+    event payloads allow an `undefined` paint index, range and url, `IAssertionAndResult.result` can
+    be `null`, and `IFrontendDomChangeEvent`'s `previousPreviousSiblingId`, `previousParentNodeId`
+    and `previousAttributes` values can be `null`.
 
   Runtime changes: a log entry whose `error` field is `null` no longer throws; `WsTransportToCore`
   given an empty host fails with "No host given for the connection to Core" instead of a
@@ -667,7 +672,12 @@ folder.
   document (it resolved `undefined`); the page recorder skips a stylesheet whose rules can no longer
   be read (it threw); Time Travel's mirror page leaves the device scale factor as it is when the
   viewport has none (Chrome refused the command without it); and a detached element keeps its
-  document url when the mirror page's frame has none.
+  document url when the mirror page's frame has none. In Time Travel: a timeline watch without
+  extenders no longer throws when a command finishes; a command recorded without an end time counts
+  as instant (its runtime was `NaN`); replaying the removal of a namespaced attribute passes the
+  namespace and name in the right order (they were swapped, so the attribute stayed); and
+  `MirrorNetwork` used after `close()` fails with "This MirrorNetwork is closed." instead of a
+  `TypeError`.
 
 ---
 

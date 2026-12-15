@@ -122,7 +122,7 @@ class DomReplayer {
   }
 
   private delegateToChildFrame(event: IFrontendDomChangeEvent, isReverse: boolean) {
-    const nodeId = event.frameIdPath
+    const nodeId = (event.frameIdPath ?? '')
       .replace(window.selfFrameIdPath, '') // replace current path
       .split('_') // get nodeIds
       .filter(Boolean)

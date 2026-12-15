@@ -17,7 +17,7 @@ declare global {
       scrollEvent?: IFrontendScrollEvent,
     );
     setInteractionDisplay(trackMouse: boolean, hideMouse: boolean, hideOverlays: boolean);
-    getNodeById(id: number): Node;
+    getNodeById(id: number): Node | null | undefined;
   }
 }
 
