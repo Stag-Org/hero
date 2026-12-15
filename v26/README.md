@@ -106,8 +106,7 @@ whatever isn't on the registry yet; that wasn't used.
 
 To use them in another project, add `@stag-org:registry=https://npm.pkg.github.com` and a token with
 `read:packages` to its `.npmrc`, then `npm install @stag-org/hero-playground` (or `@stag-org/hero` +
-`@stag-org/hero-core`). They already carry Chrome 143's emulation data, so they don't need
-`npm-postinstall/`'s patch. npm 11.20 warns that `better-sqlite3`, `@stag-org/unblocked-agent-mitm-socket` and
+`@stag-org/hero-core`). They already carry Chrome 143's emulation data. npm 11.20 warns that `better-sqlite3`, `@stag-org/unblocked-agent-mitm-socket` and
 `@ulixee/chrome-143-0` have install scripts not yet in an `allowScripts` list; it still runs them, but approving
 them (`npm install-scripts approve <pkg>`) keeps that working if npm starts enforcing it.
 
@@ -191,13 +190,11 @@ node v26/coherence.cjs --raw                          # the same page in unmodif
 node v26/coherence.cjs https://example.com --os windows-11 --proxy http://user:pass@proxy:8080
 ```
 
-### Using the npm-published packages instead (`npm-postinstall/`)
+### Ulixee's npm release (`npm-postinstall/`, removed)
 
-The npm release (`2.0.0-alpha.34`, Sept 2025) predates all of this. `npm-postinstall/` is an example project that
-uses it on Node 26 with Chrome 143: it overrides `better-sqlite3` to `^12.10.0` and runs
-`scripts/patch-hero-chrome.cjs` after every install. That script downloads Ulixee's emulation data and
-user-agent lists from GitHub (pinned to the 2026-05-16 commits), puts them where the installed packages read
-them, and fails the install if Hero couldn't use Chrome 143.
+`npm-postinstall/` was an example project that ran Ulixee's npm release (`2.0.0-alpha.34`, Sept 2025) on
+Node 26 with Chrome 143, by patching its emulation data after every install. It was removed on 2026-12-15:
+the fork doesn't install `@ulixee/*` packages (#128). The "npm `alpha.34`" rows below are from it.
 
 ## Results (2026-12-03, macOS on Apple silicon, Node 26.13.0)
 
