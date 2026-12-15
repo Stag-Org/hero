@@ -105,7 +105,9 @@ export default class HttpTransportToCore
     const request = httpModule.request(url, options, async res => {
       this.pendingRequestsToPromise.delete(request);
 
-      if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+      // a response to a client request always has a status code
+      const statusCode = res.statusCode as number;
+      if (statusCode >= 300 && statusCode < 400 && res.headers.location) {
         const redirectUrl = new URL(res.headers.location, url);
         return resolvable.resolve(this.request(redirectUrl, payload, options));
       }
@@ -117,7 +119,7 @@ export default class HttpTransportToCore
       }
       resolvable.resolve({
         body: Buffer.concat(body).toString(),
-        statusCode: res.statusCode,
+        statusCode,
         headers: res.headers,
       });
     });

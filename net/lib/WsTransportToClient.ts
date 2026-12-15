@@ -16,7 +16,7 @@ export default class WsTransportToClient
   public isConnected = true;
   private events = new EventSubscriber();
   private readonly keepAlive: NodeJS.Timeout;
-  private lastActivity: number | null;
+  private lastActivity: number;
 
   constructor(
     private webSocket: WebSocket,
@@ -39,7 +39,8 @@ export default class WsTransportToClient
     try {
       await wsSend(this.webSocket, message);
       this.lastActivity = Date.now();
-    } catch (error) {
+    } catch (err) {
+      const error = err as Error;
       if (!isWsOpen(this.webSocket)) {
         this.onDisconnect(error);
       }
@@ -69,7 +70,7 @@ export default class WsTransportToClient
     this.lastActivity = Date.now();
   }
 
-  private onDisconnect(error: Error): void {
+  private onDisconnect(error?: Error | null): void {
     this.isConnected = false;
     clearInterval(this.keepAlive);
     this.emit('disconnected', error);

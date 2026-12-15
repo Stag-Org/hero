@@ -533,8 +533,8 @@ folder.
   instead of emulator polyfills, so calls reach Chrome: a Linux server has no Bluetooth adapter or
   share service, so `requestDevice()` and `share()` fail as on a desktop without them. macOS
   sessions keep reporting `getAvailability()` as `true`.
-- **Stricter types in `@stag-org/commons`.** _Unreleased (#59)._ `commons` and `specification`
-  now compile with `strict: true`, so some types say what the code already returned. This only
+- **Stricter types in `@stag-org/commons` and `@stag-org/net`.** _Unreleased (#59)._ `commons`,
+  `specification` and `net` now compile with `strict: true`, so some types say what the code already returned. This only
   matters to code compiled with `strictNullChecks`:
   - These can return `null`: `toUrl`, `getProxyForUrl`, `SourceLoader.getSource` and
     `getFileContents`, `UlixeeConfig.findConfigDirectory`, `UlixeeHostsConfig.getVersionHost` and
@@ -542,8 +542,13 @@ folder.
   - These can return `undefined`: `LruCache.get`, `first` and `last` (`asyncUtils`).
   - `IResolvablePromise`'s `promise`, `resolve` and `reject` are no longer optional.
   - `sessionId` in log data accepts `null`.
+  - In `net`: `ConnectionToCore.sendRequest` can resolve `undefined` (a request cancelled by a
+    disconnect), `connectAction`, `disconnectAction`, `DisconnectedError.host`,
+    `WsTransportToCore.host` and `IConnectionToClient.disconnectPromise` can be unset.
 
-  One runtime change: a log entry whose `error` field is `null` no longer throws.
+  Two runtime changes: a log entry whose `error` field is `null` no longer throws, and
+  `WsTransportToCore` given an empty host fails with "No host given for the connection to Core"
+  instead of a `TypeError`.
 
 ---
 

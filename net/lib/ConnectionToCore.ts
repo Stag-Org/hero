@@ -25,7 +25,7 @@ export interface IConnectionToCoreEvents<IEventSpec> {
 
 export interface IConnectAction {
   isCallingHook?: boolean;
-  hookMessageId?: string;
+  hookMessageId?: string | null;
   startTime: IUnixTime;
   isAutomatic: boolean;
   resolvable: IResolvablePromise<void>;
@@ -37,8 +37,8 @@ export default class ConnectionToCore<
   TEventSpec,
 > extends TypedEventEmitter<IConnectionToCoreEvents<TEventSpec>> {
   public static MinimumAutoReconnectMillis = 1000;
-  public connectAction: IConnectAction;
-  public disconnectAction: IConnectAction;
+  public connectAction?: IConnectAction | null;
+  public disconnectAction?: IConnectAction | null;
   public autoReconnect = true;
 
   public hooks: {
@@ -80,7 +80,7 @@ export default class ConnectionToCore<
     if (shouldAutoReconnect !== undefined) this.autoReconnect = shouldAutoReconnect;
 
     const connectAction: IConnectAction = {
-      isAutomatic: isAutoConnect,
+      isAutomatic: isAutoConnect ?? false,
       startTime: Date.now(),
       resolvable: new Resolvable(),
     };
@@ -144,7 +144,7 @@ export default class ConnectionToCore<
       startTime?: IUnixTime;
     },
     timeoutMs?: number,
-  ): Promise<ICoreResponsePayload<TCoreApiHandlers, T>['data']> {
+  ): Promise<ICoreResponsePayload<TCoreApiHandlers, T>['data'] | undefined> {
     const activeConnectHook = this.connectAction?.isCallingHook && this.connectAction;
     const activeDisconnectHook = this.disconnectAction?.isCallingHook && this.disconnectAction;
     // if we are not connected, try to connect (except during a disconnect)

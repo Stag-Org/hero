@@ -29,8 +29,8 @@ export default class PendingMessages<IPayload> {
 
     this.pendingRequestsById.delete(id);
 
-    if (!error.stack.includes(this.marker)) {
-      error.stack += `${this.marker}${entry.stack}`;
+    if (!error.stack?.includes(this.marker)) {
+      error.stack = `${error.stack ?? ''}${this.marker}${entry.stack}`;
     }
     entry.reject(error);
   }
@@ -41,7 +41,7 @@ export default class PendingMessages<IPayload> {
   }
 
   public create(
-    timeoutMs: number,
+    timeoutMs?: number,
     dontCancelId = false,
   ): { id: string; promise: Promise<IPayload> } {
     const resolvablePromise = createPromise<IPayload>(timeoutMs);
