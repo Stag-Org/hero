@@ -1,0 +1,24 @@
+{
+  "name": "@double-agent/http-referrers",
+  "version": "1.0.0",
+  "description": "Referrer headers indicate browser came from a legitimate source",
+  "homepage": "https://ulixee.org",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Stag-Org/hero.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Stag-Org/hero/issues"
+  },
+  "license": "MIT",
+  "author": "Data Liberation Foundation",
+  "engines": {
+    "node": ">=20"
+  },
+  "main": "index.js",
+  "private": true,
+  "checkCategories": [
+    "Referrers"
+  ],
+  "scripts": {}
+}
