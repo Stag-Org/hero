@@ -3,6 +3,10 @@ import IBrowserData from '../interfaces/IBrowserData';
 import IUserAgentData from '../interfaces/IUserAgentData';
 import DomOverridesBuilder from './DomOverridesBuilder';
 import { canDevtoolsOverrideNetworkState } from './helpers/setNativeDeviceOverrides';
+import {
+  shouldEnableLinuxFlaggedFeatures,
+  splitPolyfillForNativeFeatures,
+} from './helpers/linuxFlaggedFeatures';
 import IBrowserEmulatorConfig, { InjectedScript } from '../interfaces/IBrowserEmulatorConfig';
 
 export default function loadDomOverrides(
@@ -24,7 +28,13 @@ export default function loadDomOverrides(
     return x;
   });
 
-  const domPolyfill = data.domPolyfill;
+  let domPolyfill = data.domPolyfill;
+  // On Linux, Chrome runs with Web Bluetooth and Web Share turned on (#98): they're Chrome's own, not polyfills
+  if (domPolyfill && shouldEnableLinuxFlaggedFeatures()) {
+    const split = splitPolyfillForNativeFeatures(domPolyfill);
+    domPolyfill = split.polyfill;
+    domOverrides.addOverrideAndUseConfig(InjectedScript.NATIVE_FEATURES, split.nativeFeatures);
+  }
 
   const consolePluginUsed = !!config[InjectedScript.CONSOLE];
   domOverrides.addOverrideAndUseConfig(
@@ -93,7 +103,11 @@ export default function loadDomOverrides(
   });
 
   domOverrides.addOverrideAndUseConfig(InjectedScript.POLYFILL_MODIFY, {
-    itemsToModify: domPolyfill?.modify ?? [],
+    // viewport.segments describe the page's own viewport, which Chrome reports from the emulated window: the
+    // recorded value is the profiling machine's window size, wrong for any other window (#98)
+    itemsToModify: (domPolyfill?.modify ?? []).filter(
+      x => !String(x.propertyName).includes('.viewport.segments.'),
+    ),
   });
 
   domOverrides.addOverrideAndUseConfig(InjectedScript.POLYFILL_REMOVE, {

@@ -1,5 +1,9 @@
 import IBrowserEngine from '@stag-org/unblocked-specification/agent/browser/IBrowserEngine';
 import { defaultScreen } from '../Viewports';
+import {
+  linuxFlaggedFeaturesLaunchArg,
+  shouldEnableLinuxFlaggedFeatures,
+} from './linuxFlaggedFeatures';
 
 /**
  * Flags Hero no longer passes because a page can measure what they change (#39). A real person's Chrome starts with
@@ -65,6 +69,11 @@ export function configureBrowserLaunchArgs(
     '--force-webrtc-ip-handling-policy=default_public_interface_only',
     '--no-startup-window',
   );
+
+  // Web APIs Chrome ships on Windows and macOS but flags off on Linux, so pages get Chrome's own (#98)
+  if (shouldEnableLinuxFlaggedFeatures()) {
+    engine.launchArguments.push(linuxFlaggedFeaturesLaunchArg());
+  }
 
   // headed: a window on the current display; virtual: headed on Hero's Xvfb display, which nobody watches
   const isHeaded = engine.isHeaded ?? options.showChrome === true;

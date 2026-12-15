@@ -74,36 +74,33 @@ export default class BrowserProcess extends TypedEventEmitter<{ close: void }> {
       launchArguments.unshift(executablePath);
     }
 
-    // Combine all features
-    const disabledFeatures = new Set<string>();
-    const enabledFeatures = new Set<string>();
+    // Combine all features: Chrome reads only the last of each of these switches
+    const listPrefixes = [
+      '--disable-features=',
+      '--enable-features=',
+      '--disable-blink-features=',
+      '--enable-blink-features=',
+    ];
+    const listsByPrefix = new Map<string, Set<string>>();
     const otherArgs = [];
 
-    const disablePrefix = '--disable-features=';
-    const enablePrefix = '--enable-features=';
-
     for (const arg of launchArguments) {
-      if (arg.startsWith(disablePrefix)) {
-        const features = arg.substring(disablePrefix.length).split(',');
-        features.forEach(feature => feature.trim() && disabledFeatures.add(feature.trim()));
-      } else if (arg.startsWith(enablePrefix)) {
-        const features = arg.substring(enablePrefix.length).split(',');
-        features.forEach(feature => feature.trim() && enabledFeatures.add(feature.trim()));
-      } else {
+      const prefix = listPrefixes.find(x => arg.startsWith(x));
+      if (!prefix) {
         otherArgs.push(arg);
+        continue;
+      }
+      if (!listsByPrefix.has(prefix)) listsByPrefix.set(prefix, new Set());
+      const list = listsByPrefix.get(prefix);
+      for (const feature of arg.substring(prefix.length).split(',')) {
+        if (feature.trim()) list.add(feature.trim());
       }
     }
 
     const result = [...otherArgs];
-
-    if (disabledFeatures.size > 0) {
-      const combinedDisabled = Array.from(disabledFeatures).join(',');
-      result.push(`${disablePrefix}${combinedDisabled}`);
-    }
-
-    if (enabledFeatures.size > 0) {
-      const combinedEnabled = Array.from(enabledFeatures).join(',');
-      result.push(`${enablePrefix}${combinedEnabled}`);
+    for (const prefix of listPrefixes) {
+      const list = listsByPrefix.get(prefix);
+      if (list?.size) result.push(`${prefix}${[...list].join(',')}`);
     }
 
     const child = childProcess.spawn(spawnFile, result, {

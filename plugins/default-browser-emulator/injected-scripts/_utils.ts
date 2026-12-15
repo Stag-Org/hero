@@ -190,6 +190,45 @@ function internalModifyDescriptor<T, K extends keyof T>(
   return newDescriptor;
 }
 
+/**
+ * A function for a polyfill, shaped like Chrome's: a method or accessor (so no `prototype` and no constructor) with
+ * the property's name. It is a JavaScript function like the replacements of Chrome's functions, not a Proxy: an
+ * object whose prototype is a Proxy names its stack frames "Object.x" instead of "Function.x", which CreepJS checks
+ * with `Object.create(fn).toString()`, and a Proxy needs its own handling of prototype cycles (#98).
+ */
+function createPolyfillFunction(
+  path: string,
+  kind: 'get' | 'set' | 'value',
+  impl: (thisArg: any, argArray: any[]) => any,
+): any {
+  const name = path.split('.').at(-1) ?? '';
+  if (kind === 'get') {
+    return ObjectCached.getOwnPropertyDescriptor(
+      {
+        get [name]() {
+          return impl(this, []);
+        },
+      },
+      name,
+    )!.get!;
+  }
+  if (kind === 'set') {
+    return ObjectCached.getOwnPropertyDescriptor(
+      {
+        set [name](value: any) {
+          impl(this, [value]);
+        },
+      },
+      name,
+    )!.set!;
+  }
+  return {
+    [name](...argArray: any[]) {
+      return impl(this, argArray);
+    },
+  }[name];
+}
+
 export function replaceFunction<T, K extends keyof T>(
   obj: T,
   key: K,
@@ -585,48 +624,56 @@ const reordersByObject = new WeakMap<
   { propertyName: string; prevProperty: string; throughProperty: string }[]
 >();
 
-replaceFunction(Object, 'getOwnPropertyDescriptors', (target, thisArg, argArray) => {
-  const descriptors = ReflectCached.apply(target, thisArg, argArray) as ReturnType<
-    ObjectConstructor['getOwnPropertyDescriptors']
-  >;
-  const reorders = reordersByObject.get(thisArg) ?? reordersByObject.get(argArray.at(0));
-  if (reorders) {
-    const keys = ObjectCached.keys(descriptors);
-    for (const { propertyName, prevProperty, throughProperty } of reorders) {
-      adjustKeyOrder(keys, propertyName, prevProperty, throughProperty);
+// Object.keys, getOwnPropertyNames and getOwnPropertyDescriptors are replaced only once a reorder needs them: a
+// replaced function is visible to a page (#98), and most sessions have no reorders since Chrome has the Linux-only
+// missing APIs natively (lib/helpers/linuxFlaggedFeatures).
+let hasReplacedKeyListings = false;
+function replaceKeyListings(): void {
+  if (hasReplacedKeyListings) return;
+  hasReplacedKeyListings = true;
+  replaceFunction(Object, 'getOwnPropertyDescriptors', (target, thisArg, argArray) => {
+    const descriptors = ReflectCached.apply(target, thisArg, argArray) as ReturnType<
+      ObjectConstructor['getOwnPropertyDescriptors']
+    >;
+    const reorders = reordersByObject.get(thisArg) ?? reordersByObject.get(argArray.at(0));
+    if (reorders) {
+      const keys = ObjectCached.keys(descriptors);
+      for (const { propertyName, prevProperty, throughProperty } of reorders) {
+        adjustKeyOrder(keys, propertyName, prevProperty, throughProperty);
+      }
+      const finalDescriptors = {};
+      for (const key of keys) {
+        finalDescriptors[key] = descriptors[key];
+      }
+      return finalDescriptors;
     }
-    const finalDescriptors = {};
-    for (const key of keys) {
-      finalDescriptors[key] = descriptors[key];
+    return descriptors;
+  });
+
+  replaceFunction(Object, 'getOwnPropertyNames', (target, thisArg, argArray) => {
+    const keys = ReflectCached.apply(target, thisArg!, argArray!);
+
+    const reorders = reordersByObject.get(thisArg) ?? reordersByObject.get(argArray.at(0));
+    if (reorders) {
+      for (const { propertyName, prevProperty, throughProperty } of reorders) {
+        adjustKeyOrder(keys, propertyName, prevProperty, throughProperty);
+      }
     }
-    return finalDescriptors;
-  }
-  return descriptors;
-});
+    return keys;
+  });
 
-replaceFunction(Object, 'getOwnPropertyNames', (target, thisArg, argArray) => {
-  const keys = ReflectCached.apply(target, thisArg!, argArray!);
+  replaceFunction(Object, 'keys', (target, thisArg, argArray) => {
+    const keys = ReflectCached.apply(target, thisArg!, argArray!);
 
-  const reorders = reordersByObject.get(thisArg) ?? reordersByObject.get(argArray.at(0));
-  if (reorders) {
-    for (const { propertyName, prevProperty, throughProperty } of reorders) {
-      adjustKeyOrder(keys, propertyName, prevProperty, throughProperty);
+    const reorders = reordersByObject.get(thisArg) ?? reordersByObject.get(argArray.at(0));
+    if (reorders) {
+      for (const { propertyName, prevProperty, throughProperty } of reorders) {
+        adjustKeyOrder(keys, propertyName, prevProperty, throughProperty);
+      }
     }
-  }
-  return keys;
-});
-
-replaceFunction(Object, 'keys', (target, thisArg, argArray) => {
-  const keys = ReflectCached.apply(target, thisArg!, argArray!);
-
-  const reorders = reordersByObject.get(thisArg) ?? reordersByObject.get(argArray.at(0));
-  if (reorders) {
-    for (const { propertyName, prevProperty, throughProperty } of reorders) {
-      adjustKeyOrder(keys, propertyName, prevProperty, throughProperty);
-    }
-  }
-  return keys;
-});
+    return keys;
+  });
+}
 
 function reorderNonConfigurableDescriptors(
   objectPath,
@@ -634,6 +681,7 @@ function reorderNonConfigurableDescriptors(
   prevProperty,
   throughProperty,
 ) {
+  replaceKeyListings();
   const objectAtPath = getObjectAtPath(objectPath);
   if (!reordersByObject.has(objectAtPath)) reordersByObject.set(objectAtPath, []);
   const reorders = reordersByObject.get(objectAtPath)!;
@@ -750,12 +798,10 @@ function buildDescriptor(entry: IDescriptor, path: string): PropertyDescriptor {
   if (flags.includes('e')) attrs.enumerable = true;
 
   if (entry._$get) {
-    attrs.get = new Proxy(Function.prototype.call.bind({}), {
-      apply() {
-        if (entry._$accessException) throw createError(entry._$accessException);
-        if (entry._$value) return entry._$value;
-        if (entry['_$$value()']) return entry['_$$value()']();
-      },
+    attrs.get = createPolyfillFunction(path, 'get', () => {
+      if (entry._$accessException) throw createError(entry._$accessException);
+      if (entry._$value) return entry._$value;
+      if (entry['_$$value()']) return entry['_$$value()']();
     });
     overriddenFns.set(attrs.get!, entry._$get);
     toOriginalFn.set(attrs.get!, entry._$get);
@@ -766,9 +812,7 @@ function buildDescriptor(entry: IDescriptor, path: string): PropertyDescriptor {
   }
 
   if (entry._$set) {
-    attrs.set = new Proxy(Function.prototype.call.bind({}), {
-      apply() {},
-    });
+    attrs.set = createPolyfillFunction(path, 'set', () => undefined);
     overriddenFns.set(attrs.set!, entry._$set);
     toOriginalFn.set(attrs.set!, entry._$set);
   }
@@ -799,15 +843,12 @@ function buildDescriptor(entry: IDescriptor, path: string): PropertyDescriptor {
         .filter(key => !key.includes('new()'))
         .forEach(key => OtherInvocationsTracker.addOtherInvocation(path, key, entry[key]));
 
-      // use function call just to get a function that doesn't create prototypes on new
-      // bind to an empty object so we don't modify the original
-      attrs.value = new Proxy(Function.prototype.call.bind({}), {
-        apply(_target, thisArg) {
-          const invocation =
-            OtherInvocationsTracker.getOtherInvocation(path, thisArg)?.invocation ??
-            entry._$invocation;
-          return invocationReturnOrThrow(invocation, entry._$isAsync);
-        },
+      // a method: no prototype, not a constructor
+      attrs.value = createPolyfillFunction(path, 'value', thisArg => {
+        const invocation =
+          OtherInvocationsTracker.getOtherInvocation(path, thisArg)?.invocation ??
+          entry._$invocation;
+        return invocationReturnOrThrow(invocation, entry._$isAsync);
       });
     }
     if (entry._$invocation !== undefined) {

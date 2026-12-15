@@ -101,13 +101,21 @@ export function main({
     });
   }
 
-  if (args.pdfViewerEnabled && 'pdfViewerEnabled' in self.navigator) {
-    replaceGetter(self.navigator, 'pdfViewerEnabled', () => args.pdfViewerEnabled, {
-      onlyForInstance: true,
+  // only where Chrome reports something else: a replaced getter is visible to a page (#98)
+  if (
+    args.pdfViewerEnabled &&
+    'pdfViewerEnabled' in self.navigator &&
+    self.navigator.pdfViewerEnabled !== args.pdfViewerEnabled
+  ) {
+    replaceGetter(self.navigator, 'pdfViewerEnabled', (target, thisArg, argArray) => {
+      ReflectCached.apply(target, thisArg, argArray);
+      return args.pdfViewerEnabled;
     });
   }
 
-  replaceGetter(self.navigator, 'platform', () => args.platform, {
-    onlyForInstance: true,
+  // any navigator of the session, also one from another frame (#98); Chrome's getter checks the receiver first
+  replaceGetter(self.navigator, 'platform', (target, thisArg, argArray) => {
+    ReflectCached.apply(target, thisArg, argArray);
+    return args.platform;
   });
 }

@@ -15,23 +15,25 @@ export function main({
     self.location.protocol === 'https:' ||
     'deviceMemory' in navigator
   ) {
-    replaceGetter(self.navigator, 'deviceMemory' as keyof Navigator, () => args.memory, {
-      onlyForInstance: true,
-    });
+    // Every navigator of the session reports the same device, also one from another frame (#98). Chrome's getter
+    // runs first, so a call on anything that isn't a navigator throws its own error.
+    replaceGetter(
+      self.navigator,
+      'deviceMemory' as keyof Navigator,
+      (target, thisArg, argArray) => {
+        ReflectCached.apply(target, thisArg, argArray);
+        return args.memory;
+      },
+    );
   }
 
   if ('WorkerGlobalScope' in self || self.location.protocol === 'https:') {
     if ('storage' in navigator && navigator.storage && args.storageTib) {
-      replaceFunction(
-        self.navigator.storage,
-        'estimate',
-        async (target, thisArg, argArray) => {
-          const result = (await ReflectCached.apply(target, thisArg, argArray)) as any;
-          result.quota = Math.round(args.storageTib * 1024 * 1024 * 1024 * 1024 * 0.5);
-          return result;
-        },
-        { onlyForInstance: true },
-      );
+      replaceFunction(self.navigator.storage, 'estimate', async (target, thisArg, argArray) => {
+        const result = (await ReflectCached.apply(target, thisArg, argArray)) as any;
+        result.quota = Math.round(args.storageTib * 1024 * 1024 * 1024 * 1024 * 0.5);
+        return result;
+      });
     }
 
     if (
@@ -52,7 +54,6 @@ export function main({
             },
           ]);
         },
-        { onlyForInstance: true },
       );
     }
     // performance.memory and console.memory are MemoryInfo objects. Patch MemoryInfo.prototype once: patching
