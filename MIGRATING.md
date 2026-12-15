@@ -788,6 +788,11 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
   Stag-Org's forks of Ulixee's data repositories, and the DoubleAgent server is configurable.
 - **Releases**: pushing a `v*` tag builds the MITM socket binaries, and the "Publish Packages"
   workflow publishes all `@stag-org` packages from a tag.
+- **Tests don't need the public internet** (#119): the suite uses local servers only (a local
+  DNS-over-TLS resolver for the DNS tests, reserved `.test` names for made-up sites). Interop checks
+  against real services (public resolvers, Google's servers, IP lookup services) are written with
+  `networkTest` from `@ulixee/unblocked-agent-testing` and run only when `HERO_NETWORK_TESTS=1`: the
+  weekly Test Matrix run sets it, or check "Also run the tests that need the public internet".
 
 ---
 

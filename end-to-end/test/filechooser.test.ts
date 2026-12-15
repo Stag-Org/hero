@@ -68,12 +68,13 @@ describe('Filechooser tests', () => {
       userProfile: {
         cookies: [],
         storage: {
-          'https://domain1.com': {
+          // reserved .test names (RFC 2606): the proxy can't reach a real site while it installs the profile (#119)
+          'https://domain1.test': {
             indexedDB: [],
             localStorage: [],
             sessionStorage: [['2', '1']],
           },
-          'https://domain2.com': {
+          'https://domain2.test': {
             indexedDB: [],
             localStorage: [],
             sessionStorage: [['1', '2']],

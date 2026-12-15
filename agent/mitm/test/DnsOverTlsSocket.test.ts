@@ -1,68 +1,15 @@
 import { Helpers, TestLogger } from '@ulixee/unblocked-agent-testing';
-import * as dnsPacket from 'dns-packet';
-import * as net from 'net';
-import * as tls from 'tls';
 import RequestSession from '../handlers/RequestSession';
 import DnsOverTlsSocket from '../lib/DnsOverTlsSocket';
+import LocalDnsOverTlsServer from './LocalDnsOverTlsServer';
 
-// A local DNS-over-TLS resolver, so these tests don't depend on public resolvers.
-// It answers every query, except names starting with "never." and the first query for names
-// starting with "unanswered-once.". For the first query of a name starting with "reset-once." it
-// resets the TCP connection, and for every query of a name starting with "end-always." it ends it.
-let server: tls.Server;
-let port: number;
-const connections: tls.TLSSocket[] = [];
-const tcpConnections: net.Socket[] = [];
-const queriesByName = new Map<string, number>();
-let onQuery: (name: string) => void = () => null;
-
+// A local DNS-over-TLS resolver, so these tests don't depend on public resolvers (see LocalDnsOverTlsServer
+// for the names it treats specially).
+let server: LocalDnsOverTlsServer;
 let requestSession: RequestSession;
 
 beforeAll(async () => {
-  server = tls.createServer(Helpers.sslCerts(), socket => {
-    connections.push(socket);
-    socket.on('error', () => null);
-    let buffer = Buffer.alloc(0);
-    socket.on('data', data => {
-      buffer = Buffer.concat([buffer, data]);
-      while (buffer.byteLength > 2) {
-        const length = buffer.readUInt16BE(0);
-        if (buffer.byteLength < length + 2) break;
-        const query = dnsPacket.streamDecode(buffer.subarray(0, length + 2));
-        buffer = buffer.subarray(length + 2);
-        const name = query.questions[0].name;
-        queriesByName.set(name, (queriesByName.get(name) ?? 0) + 1);
-        onQuery(name);
-        if (name.startsWith('reset-once.') && queriesByName.get(name) === 1) {
-          tcpConnections.find(x => x.remotePort === socket.remotePort).resetAndDestroy();
-          return;
-        }
-        if (name.startsWith('end-always.')) {
-          socket.end();
-          return;
-        }
-        if (name.startsWith('never.')) continue;
-        if (name.startsWith('unanswered-once.') && queriesByName.get(name) === 1) continue;
-        socket.write(
-          dnsPacket.streamEncode({
-            id: query.id,
-            type: 'response',
-            flags: dnsPacket.RECURSION_DESIRED,
-            questions: query.questions,
-            answers: [{ type: 'A', name, ttl: 60, data: '127.0.0.1' }],
-          }),
-        );
-      }
-    });
-  });
-  server.on('connection', tcpConnection => tcpConnections.push(tcpConnection));
-  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
-  port = (server.address() as net.AddressInfo).port;
-  Helpers.onClose(() => {
-    for (const connection of connections) connection.destroy();
-    return new Promise(resolve => server.close(resolve));
-  }, true);
-
+  server = await LocalDnsOverTlsServer.start();
   requestSession = new RequestSession('DnsOverTlsSocket.test', {}, TestLogger.forTest(module));
   Helpers.onClose(() => requestSession.close(), true);
 });
@@ -71,7 +18,7 @@ afterAll(Helpers.afterAll);
 
 function createDnsSocket(): DnsOverTlsSocket {
   const socket = new DnsOverTlsSocket(
-    { dnsOverTlsConnection: { host: '127.0.0.1', port, servername: 'localhost' } },
+    { dnsOverTlsConnection: server.dnsOverTlsConnection },
     requestSession,
   );
   Helpers.onClose(() => socket.close());
@@ -89,14 +36,22 @@ test('should look up a record', async () => {
   expect(pendingQueries(socket)).toBe(0);
 });
 
+test('should reuse its connection for later lookups', async () => {
+  const socket = createDnsSocket();
+  const connectionsBefore = server.connections.length;
+  expect((await socket.lookupARecords('first-of-two.test')).answers).toHaveLength(1);
+  expect((await socket.lookupARecords('second-of-two.test')).answers).toHaveLength(1);
+  expect(server.connections.length - connectionsBefore).toBe(1);
+});
+
 test('should look up several records at once on one connection', async () => {
   const socket = createDnsSocket();
-  const connectionsBefore = connections.length;
+  const connectionsBefore = server.connections.length;
   const names = ['parallel-1.test', 'parallel-2.test', 'parallel-3.test'];
   const responses = await Promise.all(names.map(name => socket.lookupARecords(name)));
   // each answer is matched to its own query by id
   expect(responses.map(x => x.answers[0].name)).toEqual(names);
-  expect(connections.length - connectionsBefore).toBe(1);
+  expect(server.connections.length - connectionsBefore).toBe(1);
   expect(pendingQueries(socket)).toBe(0);
 });
 
@@ -105,19 +60,19 @@ test('should re-send unanswered queries once when the resolver closes the connec
   await socket.lookupARecords('first.test');
 
   const sentQuery = new Promise<void>(resolve => {
-    onQuery = name => {
+    server.onQuery = name => {
       if (name === 'unanswered-once.test') resolve();
     };
   });
   const lookup = socket.lookupARecords('unanswered-once.test');
   await sentQuery;
-  onQuery = () => null;
+  server.onQuery = () => null;
   // the resolver ends the connection while the query is in flight (eof), so it's sent again
-  for (const connection of connections) connection.end();
+  for (const connection of server.connections) connection.end();
 
   const response = await lookup;
   expect(response.answers).toHaveLength(1);
-  expect(queriesByName.get('unanswered-once.test')).toBe(2);
+  expect(server.queriesByName.get('unanswered-once.test')).toBe(2);
   expect(pendingQueries(socket)).toBe(0);
 });
 
@@ -141,7 +96,7 @@ test('should re-send unanswered queries once when the resolver resets the connec
   // the connection breaks without an orderly end, so it closes without an eof
   const response = await socket.lookupARecords('reset-once.test');
   expect(response.answers).toHaveLength(1);
-  expect(queriesByName.get('reset-once.test')).toBe(2);
+  expect(server.queriesByName.get('reset-once.test')).toBe(2);
   expect(pendingQueries(socket)).toBe(0);
   expect(socket.isActive).toBe(true);
 });
@@ -151,7 +106,7 @@ test('should give up on a query when the resolver closes the connection again', 
   await socket.lookupARecords('before-end.test');
 
   await expect(socket.lookupARecords('end-always.test')).rejects.toThrow('closed twice');
-  expect(queriesByName.get('end-always.test')).toBe(2);
+  expect(server.queriesByName.get('end-always.test')).toBe(2);
   expect(pendingQueries(socket)).toBe(0);
 });
 

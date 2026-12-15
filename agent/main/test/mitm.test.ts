@@ -79,7 +79,8 @@ test('should send preflight requests', async () => {
   const agent = pool.createAgent({ logger: TestLogger.forTest(module) });
   Helpers.needsClosing.push(agent);
   agent.mitmRequestSession.interceptorHandlers.push({
-    urls: ['https://ulixee.org/postback'],
+    // the whole origin, so the proxy doesn't connect to the real site to see if it speaks HTTP/2 (#119)
+    urls: ['https://ulixee.org/*'],
     handlerFn(url, type, request, response) {
       response.end(`<html lang="en">
 <body>
@@ -309,11 +310,8 @@ test('should proxy iframe requests', async () => {
   const page = await agent.newPage();
 
   agent.mitmRequestSession.interceptorHandlers.push({
-    urls: [
-      'https://ulixee.org/iframe',
-      'https://ulixee.org/test.css',
-      'https://ulixee.org/dlfSite.png',
-    ],
+    // the whole origin, so the proxy doesn't connect to the real site to see if it speaks HTTP/2 (#119)
+    urls: ['https://ulixee.org/*'],
     handlerFn(url, type, request, response) {
       response.end(`<html lang="en">
 <head><link rel="stylesheet" type="text/css" href="/test.css"/></head>

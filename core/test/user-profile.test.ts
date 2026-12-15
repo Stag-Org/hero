@@ -232,7 +232,8 @@ document.querySelector('#session').innerHTML = [session1,session2,session3].join
       },
     };
     for (let i = 0; i < 100; i += 1) {
-      storage[`https://${i === 1 ? 'D' : 'd'}omain${i}.com`] = {
+      // reserved .test names (RFC 2606): the proxy can't reach a real site while it installs the profile (#119)
+      storage[`https://${i === 1 ? 'D' : 'd'}omain${i}.test`] = {
         indexedDB: [],
         localStorage: [
           ['1', '2'],
@@ -265,7 +266,7 @@ document.querySelector('#session').innerHTML = [session1,session2,session3].join
         localStorage: [['test', '1']],
         sessionStorage: [['test', '2']],
       },
-      [`https://domain.com`]: {
+      [`https://domain.test`]: {
         indexedDB: [],
         localStorage: [
           ['1', '2'],
@@ -305,14 +306,15 @@ document.querySelector('#session').innerHTML = [session1,session2,session3].join
             ],
             sessionStorage: [],
           },
-          'https://previousSite.org': {
+          // reserved .test names (RFC 2606): the proxy can't reach a real site while it installs the profile
+          'https://previousSite.test': {
             indexedDB: [],
-            localStorage: [['test', 'site1.org']],
+            localStorage: [['test', 'site1.test']],
             sessionStorage: [],
           },
-          'https://site2.org': {
+          'https://site2.test': {
             indexedDB: [],
-            localStorage: [['test2', 'site2.org']],
+            localStorage: [['test2', 'site2.test']],
             sessionStorage: [],
           },
         },
@@ -340,10 +342,10 @@ localStorage.setItem('Test1', 'value1');
       'Test1',
       'value1',
     ]);
-    expect(profile.storage['https://previousSite.org'].localStorage).toEqual([
-      ['test', 'site1.org'],
+    expect(profile.storage['https://previousSite.test'].localStorage).toEqual([
+      ['test', 'site1.test'],
     ]);
-    expect(profile.storage['https://site2.org'].localStorage).toEqual([['test2', 'site2.org']]);
+    expect(profile.storage['https://site2.test'].localStorage).toEqual([['test2', 'site2.test']]);
     await tab.close();
   });
 
@@ -353,14 +355,15 @@ localStorage.setItem('Test1', 'value1');
       userProfile: {
         cookies: [],
         storage: {
-          'https://site1.org': {
+          // reserved .test names (RFC 2606), so no real site is reachable either way
+          'https://site1.test': {
             indexedDB: [],
-            localStorage: [['test', 'site1.org']],
+            localStorage: [['test', 'site1.test']],
             sessionStorage: [],
           },
-          'https://SITE2.org': {
+          'https://SITE2.test': {
             indexedDB: [],
-            localStorage: [['test2', 'site2.org']],
+            localStorage: [['test2', 'site2.test']],
             sessionStorage: [],
           },
         },
@@ -371,7 +374,7 @@ localStorage.setItem('Test1', 'value1');
     // the profile's sites must not be contacted. Other requests (one showed up on Windows with
     // Chrome 158, URL not yet known) are printed so they can be traced
     if (urls.length) console.log('Requests during profile install: %s', urls.join(', '));
-    expect(urls.filter(url => /site1\.org|site2\.org/i.test(url))).toEqual([]);
+    expect(urls.filter(url => /site1\.test|site2\.test/i.test(url))).toEqual([]);
   });
 
   it('should not override changed variables on a second page load in a domain', async () => {
@@ -437,6 +440,8 @@ document.querySelector('#local').innerHTML = localStorage.getItem('test');
 
   // NOTE: Chrome 120 no longer supports localstorage set from a frame
   it('should store cross domain domStorage items', async () => {
+    // a reserved .test name (RFC 2606): the second session installs this origin's storage, and the proxy
+    // can't reach a real site while it does (#119)
     let profile: IUserProfile;
     {
       const meta = await connection.createSession();
@@ -444,7 +449,7 @@ document.querySelector('#local').innerHTML = localStorage.getItem('test');
       const session = tab.session;
       Helpers.needsClosing.push(session);
       session.mitmRequestSession.interceptorHandlers.push({
-        urls: ['https://ulixee.org/*'],
+        urls: ['https://ulixee.test/*'],
         types: [],
         handlerFn(url: URL, type: IResourceType, request, response) {
           response.end(`<html><body><p>frame body</p>
@@ -457,10 +462,10 @@ localStorage.setItem('cross', '1');
         },
       });
 
-      await tab.goto(`https://ulixee.org/`);
+      await tab.goto(`https://ulixee.test/`);
       await tab.waitForLoad('AllContentLoaded');
       profile = await tab.session.exportUserProfile();
-      expect(profile.storage['https://ulixee.org']?.localStorage).toHaveLength(1);
+      expect(profile.storage['https://ulixee.test']?.localStorage).toHaveLength(1);
       await session.close();
     }
     {
@@ -472,7 +477,7 @@ localStorage.setItem('cross', '1');
       Helpers.needsClosing.push(session);
 
       session.mitmRequestSession.interceptorHandlers.push({
-        urls: ['https://ulixee.org/*'],
+        urls: ['https://ulixee.test/*'],
         types: [],
         handlerFn(url: URL, type: IResourceType, request, response) {
           response.end(`<html>
@@ -486,7 +491,7 @@ localStorage.setItem('cross', '1');
           return true;
         },
       });
-      await tab.goto(`https://ulixee.org/`);
+      await tab.goto(`https://ulixee.test/`);
       await tab.waitForLoad('DomContentLoaded');
       const localContent = await tab.execJsPath([
         'document',

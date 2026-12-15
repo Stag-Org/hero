@@ -65,7 +65,14 @@ module.exports.overrides.push(
     rules: {
       'jest/no-standalone-expect': [
         'error',
-        { additionalTestBlockFunctions: ['testIfNotOnGithubWindows', 'testIfNotOnGithubMac'] },
+        {
+          additionalTestBlockFunctions: [
+            'testIfNotOnGithubWindows',
+            'testIfNotOnGithubMac',
+            'networkTest',
+            'networkTest.each',
+          ],
+        },
       ],
     },
   },
