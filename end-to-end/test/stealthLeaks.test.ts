@@ -283,6 +283,15 @@ describeOnLinux('Stealth Score: automation leaks a page can observe', () => {
       expect(snapshots.afterLoad.scrollbarWidth).toBeGreaterThan(0);
     });
 
+    test("mouse events report the emulated window's place on the screen (#107)", () => {
+      // Hero moved the mouse to click #open-popup. Windows: a side frame, also at the bottom; macOS: none
+      const read = snapshots.afterPopupEvaluation.mouseOffsets;
+      expect(read).toBeTruthy();
+      const sideFrame = Math.floor((read.outerWidth - read.innerWidth) / 2);
+      expect(read.eventX).toBe(read.screenX + sideFrame);
+      expect(read.eventY).toBe(read.screenY + read.outerHeight - read.innerHeight - sideFrame);
+    });
+
     test('no media device has a fake device label', () => {
       expect(snapshots.afterLoad.mediaDeviceLabels.filter(label => /fake/i.test(label))).toEqual(
         [],

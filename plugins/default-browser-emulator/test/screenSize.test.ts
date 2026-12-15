@@ -133,3 +133,54 @@ describe('basic Screen emulation tests', () => {
     expect(await page.evaluate(`matchMedia('(any-pointer: fine)').matches`)).toBe(true);
   });
 });
+
+describe('mouse events', () => {
+  // a mouse event's screenX/Y less its clientX/Y is where the page's content area is on the screen (#107)
+  async function readMouseOffsets(userAgentSelector: string): Promise<{
+    eventX: number;
+    eventY: number;
+    screenX: number;
+    screenY: number;
+    outerWidth: number;
+    innerWidth: number;
+    outerHeight: number;
+    innerHeight: number;
+  }> {
+    const agent = pool.createAgent({ logger, customEmulatorConfig: { userAgentSelector } });
+    Helpers.needsClosing.push(agent);
+    const page = await agent.newPage();
+    await page.goto(`${koaServer.baseUrl}`);
+    await page.evaluate(`(() => {
+      window.mouseOffsets = new Promise(resolve => {
+        document.addEventListener('mousemove', event => resolve({
+          eventX: event.screenX - event.clientX,
+          eventY: event.screenY - event.clientY,
+          screenX, screenY, outerWidth, innerWidth, outerHeight, innerHeight,
+        }), { once: true });
+      });
+    })()`);
+    await page.devtoolsSession.send('Input.dispatchMouseEvent', {
+      type: 'mouseMoved',
+      x: 50,
+      y: 60,
+    });
+    return await page.evaluate('window.mouseOffsets');
+  }
+
+  it.each([
+    ['Windows', '~ windows = 11'],
+    ['macOS', '~ mac = 15'],
+  ])('report the emulated window position for a %s profile', async (_name, selector) => {
+    const offsets: string[] = [];
+    for (let i = 0; i < 3; i += 1) {
+      const read = await readMouseOffsets(selector);
+      // Windows: a side frame, also at the bottom; macOS: none
+      const sideFrame = Math.floor((read.outerWidth - read.innerWidth) / 2);
+      expect(read.eventX).toBe(read.screenX + sideFrame);
+      expect(read.eventY).toBe(read.screenY + read.outerHeight - read.innerHeight - sideFrame);
+      offsets.push(`${read.eventX},${read.eventY}`);
+    }
+    // each session's window has its own place
+    expect(new Set(offsets).size).toBeGreaterThan(1);
+  });
+});
