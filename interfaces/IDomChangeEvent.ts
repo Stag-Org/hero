@@ -23,7 +23,8 @@ export interface INodeData {
   namespaceUri?: string;
   previousSiblingId?: number;
   parentNodeId?: number;
-  attributes?: { [key: string]: string };
+  /** null: the attribute was removed */
+  attributes?: { [key: string]: string | null };
   attributeNamespaces?: { [key: string]: string };
   properties?: { [key: string]: string | boolean | number | string[] };
 }

@@ -57,7 +57,7 @@ export default class ResourcesTable extends SqliteTable<IResourcesRecord> {
     );
   }
 
-  public updateReceivedTime(id: number, timestamp: number): void {
+  public updateReceivedTime(id: number, timestamp: number | undefined): void {
     const pendingInserts = this.findPendingInserts(x => x[0] === id);
     if (pendingInserts.length) {
       const pending = pendingInserts[pendingInserts.length - 1];
@@ -70,7 +70,7 @@ export default class ResourcesTable extends SqliteTable<IResourcesRecord> {
       .run(timestamp, id);
   }
 
-  public updateSeenAtCommandId(id: number, seenAtCommandId: number): void {
+  public updateSeenAtCommandId(id: number, seenAtCommandId: number | undefined): void {
     this.db
       .prepare(`update ${this.tableName} set seenAtCommandId=? where id=?`)
       .run(seenAtCommandId, id);
@@ -269,10 +269,11 @@ export default class ResourcesTable extends SqliteTable<IResourcesRecord> {
   }
 
   public insert(
-    tabId: number,
-    meta: IResourceMeta,
-    postData: Buffer,
-    body: Buffer,
+    // null when the proxy sees the request before the browser reports it
+    tabId: number | null | undefined,
+    meta: IResourceMetaToInsert,
+    postData: Buffer | undefined,
+    body: Buffer | null | undefined,
     extras: IResourceProcessingDetails,
     error?: Error,
   ): void {
@@ -416,9 +417,13 @@ from ${this.tableName}${whereClause}`,
     let record = pendingRecords.find(x => !!x.responseData);
 
     if (!record) {
-      record = <IResourcesRecord | undefined>this.db
-        .prepare(`select responseData, responseEncoding from ${this.tableName} where id=? limit 1`)
-        .get(resourceId);
+      record = <IResourcesRecord | undefined>(
+        this.db
+          .prepare(
+            `select responseData, responseEncoding from ${this.tableName} where id=? limit 1`,
+          )
+          .get(resourceId)
+      );
     }
     if (!record) return null;
 
@@ -519,3 +524,10 @@ export type IResourceSummaryRecord = Pick<
   | 'browserLoadedTimestamp'
   | 'responseTimestamp'
 >;
+
+/** Resources Core requests itself (hero.request) have no tab, frame or document. */
+export type IResourceMetaToInsert = Omit<
+  IResourceMeta,
+  'tabId' | 'frameId' | 'documentUrl' | 'type'
+> &
+  Partial<Pick<IResourceMeta, 'tabId' | 'frameId' | 'documentUrl' | 'type'>>;

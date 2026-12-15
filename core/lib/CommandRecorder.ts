@@ -12,14 +12,19 @@ export default class CommandRecorder {
   private readonly fnMap = new Map<string, AsyncFunc>();
   private logger: IBoundLog;
   private isClosed = false;
+  // both null after cleanup
+  private owner: ICommandableTarget | null;
+  private session: Session | null;
 
   constructor(
-    private owner: ICommandableTarget,
-    private session: Session,
-    readonly tabId: number,
-    readonly frameId: number,
+    owner: ICommandableTarget,
+    session: Session,
+    readonly tabId: number | undefined,
+    readonly frameId: number | undefined,
     fns: AsyncFunc[],
   ) {
+    this.owner = owner;
+    this.session = session;
     for (const fn of fns) {
       // used for bypassing recording
       owner[`___${fn.name}`] = fn.bind(owner);
@@ -41,14 +46,15 @@ export default class CommandRecorder {
     this.fnMap.clear();
   }
 
-  private async runCommandFn<T>(functionName: string, ...args: any[]): Promise<T> {
+  // resolves undefined once the recorder is cleaned up
+  private async runCommandFn<T>(functionName: string, ...args: any[]): Promise<T | undefined> {
     if (this.isClosed) return;
     const commandFn = this.fnMap.get(functionName);
     if (!this.fnNames.has(functionName) || !commandFn)
       throw new Error(`Unsupported function requested ${functionName}`);
 
     const { session, owner } = this;
-    if (session === null) return;
+    if (session === null || owner === null) return;
     const commands = session.commands;
     // retrieve before any async loop deferrals
     const meta = commands.presetMeta;
@@ -65,9 +71,9 @@ export default class CommandRecorder {
       tabId = args[0].id;
     }
 
-    const tab = session.getTab(tabId);
+    const tab = tabId ? session.getTab(tabId) : undefined;
     const frame =
-      tab?.getFrameEnvironment(frameId) ?? this.session.getLastActiveTab()?.mainFrameEnvironment;
+      tab?.getFrameEnvironment(frameId) ?? session.getLastActiveTab()?.mainFrameEnvironment;
 
     const commandMeta = commands.create(
       tabId,
@@ -83,14 +89,15 @@ export default class CommandRecorder {
 
     const id = this.logger.info('Command.run', commandMeta);
 
-    let result: T;
+    let result: T | Error | undefined;
     try {
       commands.onStart(commandMeta, Date.now());
 
-      result = await commandFn.call(owner, ...args);
-      return result;
+      const value: T = await commandFn.call(owner, ...args);
+      result = value;
+      return value;
     } catch (err) {
-      result = err;
+      result = err as Error;
       throw err;
     } finally {
       const mainFrame = frame ?? (tab ?? session.getLastActiveTab())?.mainFrameEnvironment;

@@ -24,7 +24,7 @@ export function redactSessionOptions<T extends { upstreamProxyUrl?: string }>(op
   return { ...options, upstreamProxyUrl: redactUrlPassword(options.upstreamProxyUrl) };
 }
 
-export function isRedactedUrl(url: string): boolean {
+export function isRedactedUrl(url: string | undefined): boolean {
   if (typeof url !== 'string') return false;
   try {
     return new URL(url).password === redactedPassword;

@@ -11,7 +11,7 @@ export default interface IConnectionToClient<
 > extends ITypedEventEmitter<IConnectionToClientEvents> {
   apiHandlers?: IClientApiSpec;
   transport: ITransport;
-  disconnectPromise?: Promise<void>;
+  disconnectPromise?: Promise<void> | null;
   disconnect(error?: Error): Promise<void>;
   sendEvent<T extends keyof IEventSpec>(event: ICoreEventPayload<IEventSpec, T>): void;
 }

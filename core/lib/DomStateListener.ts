@@ -30,15 +30,15 @@ type IBatchAssertCommandArgs = [
   domStateIdJsPath: IJsPath,
   assertions: IDomStateAssertionBatch['assertions'],
   minValidAssertions: number,
-  name: string,
+  name: string | undefined,
 ];
 
 export default class DomStateListener extends TypedEventEmitter<IDomStateEvents> {
   public readonly id: string = 'default';
-  public readonly name: string;
-  public readonly url: string | RegExp;
+  public readonly name: string | undefined;
+  public readonly url: string | RegExp | undefined;
   public readonly startTime: number;
-  public readonly startingCommandId: number;
+  public readonly startingCommandId: number | undefined;
   public readonly commandStartTime: number;
 
   public get hasCommands(): boolean {
@@ -82,7 +82,9 @@ export default class DomStateListener extends TypedEventEmitter<IDomStateEvents>
     // make sure to clear out any meta
     commands.presetMeta = null;
     this.startingCommandId = commands.lastId;
-    this.commandStartTime = commands.last.runStartDate;
+    const lastCommand = commands.last;
+    if (!lastCommand) throw new Error('A DomState listener can only start inside a command.');
+    this.commandStartTime = lastCommand.runStartDate;
 
     const previousCommand = commands.history[commands.history.length - 2];
     // go one ms after the previous command
@@ -107,12 +109,13 @@ export default class DomStateListener extends TypedEventEmitter<IDomStateEvents>
   public async runBatchAssert(batchId: string): Promise<boolean> {
     const failCounts = {
       url: 0,
-      resource: [],
+      resource: [] as unknown[],
       dom: 0,
       storage: 0,
     };
-    const { domAssertionsByFrameId, assertions, totalAssertions, minValidAssertions } =
-      this.batchAssertionsById.get(batchId);
+    const batch = this.batchAssertionsById.get(batchId);
+    if (!batch) throw new Error(`No assertion batch was loaded with the id ${batchId}.`);
+    const { domAssertionsByFrameId, assertions, totalAssertions, minValidAssertions } = batch;
     for (const assertion of assertions) {
       const [frameId, assertType, args, comparison, result] = assertion;
       if (assertType === 'url') {
@@ -138,6 +141,11 @@ export default class DomStateListener extends TypedEventEmitter<IDomStateEvents>
 
     for (const [frameId, frameAssertions] of domAssertionsByFrameId) {
       const frame = this.tab.frameEnvironmentsById.get(frameId);
+      if (!frame) {
+        // the frame is gone, so none of its assertions can pass
+        failCounts.dom += frameAssertions.length;
+        continue;
+      }
       const failedDomAssertions = await frame.runDomAssertions(batchId, frameAssertions);
       failCounts.dom += failedDomAssertions;
     }
@@ -158,7 +166,7 @@ export default class DomStateListener extends TypedEventEmitter<IDomStateEvents>
   public addAssertionBatch(batch: IDomStateAssertionBatch): string {
     let batchId = batch.id;
     for (const id of this.batchAssertionsById.keys()) {
-      if (id.endsWith(`${batch.id  }.json`)) {
+      if (id.endsWith(`${batch.id}.json`)) {
         batchId = id;
         break;
       }
@@ -171,22 +179,25 @@ export default class DomStateListener extends TypedEventEmitter<IDomStateEvents>
       this.name,
     ];
     this.trackCommand(batchId, this.tab.mainFrameId, 'Tab.assert', args);
-    this.batchAssertionsById.set(batchId, {
+    const entry: IBatchAssertion = {
       assertions: [],
       domAssertionsByFrameId: new Map(),
       totalAssertions: batch.assertions.length,
       minValidAssertions: batch.minValidAssertions ?? batch.assertions.length,
-    });
-
-    const entry = this.batchAssertionsById.get(batchId);
+    };
+    this.batchAssertionsById.set(batchId, entry);
 
     const { domAssertionsByFrameId } = entry;
     let domAssertionCount = 0;
     for (const assertion of batch.assertions) {
       const [frameId, type] = assertion;
       if (type === 'xpath' || type === 'jspath') {
-        if (!domAssertionsByFrameId.has(frameId)) domAssertionsByFrameId.set(frameId, []);
-        domAssertionsByFrameId.get(frameId).push(assertion);
+        let frameAssertions = domAssertionsByFrameId.get(frameId);
+        if (!frameAssertions) {
+          frameAssertions = [];
+          domAssertionsByFrameId.set(frameId, frameAssertions);
+        }
+        frameAssertions.push(assertion);
         domAssertionCount += 1;
       } else {
         // make a copy
@@ -220,6 +231,7 @@ export default class DomStateListener extends TypedEventEmitter<IDomStateEvents>
 
   private trackCommand(id: string, frameId: number, command: string, args: any[]): void {
     const frame = this.tab.getFrameEnvironment(frameId);
+    if (!frame) throw new Error(`The frame (${frameId}) for this DomState is closed or invalid.`);
 
     const commandRunner = new CommandRunner(command, args, {
       FrameEnvironment: frame,

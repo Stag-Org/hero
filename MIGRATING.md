@@ -537,12 +537,12 @@ folder.
   instead of emulator polyfills, so calls reach Chrome: a Linux server has no Bluetooth adapter or
   share service, so `requestDevice()` and `share()` fail as on a desktop without them. macOS
   sessions keep reporting `getAvailability()` as `true`.
-- **Stricter types in `@stag-org/commons`, `@stag-org/net`, the MITM proxy, the agent and the
-  client.** _Unreleased (#59)._ `commons`, `specification`, `net`, `js-path`, `agent/mitm-socket`,
-  `agent/mitm`, `agent/main`, `interfaces`, `client`, `plugin-utils`, the default human emulator,
-  the default browser emulator, `real-user-agents`, `execute-js` and the ad blocker now compile with
-  `strict: true`, so some types say what the code already returned. This only matters to code
-  compiled with `strictNullChecks`:
+- **Stricter types in `@stag-org/commons`, `@stag-org/net`, the MITM proxy, the agent, the client
+  and Core.** _Unreleased (#59)._ `commons`, `specification`, `net`, `js-path`, `agent/mitm-socket`,
+  `agent/mitm`, `agent/main`, `interfaces`, `client`, `plugin-utils`, `core` (with Time Travel's
+  `MirrorPage` and `MirrorNetwork`), the default human emulator, the default browser emulator,
+  `real-user-agents`, `execute-js` and the ad blocker now compile with `strict: true`, so some types
+  say what the code already returned. This only matters to code compiled with `strictNullChecks`:
 
   - These can return `null`: `toUrl`, `getProxyForUrl`, `SourceLoader.getSource` and
     `getFileContents`, `UlixeeConfig.findConfigDirectory`, `UlixeeHostsConfig.getVersionHost` and
@@ -599,6 +599,21 @@ folder.
     is optional, `isMousePositionXY` is a type guard, and `ISessionMeta` has a new `ITabSessionMeta`
     (both ids set). `@stag-org/awaited-dom`'s `createNodePointer` can resolve `undefined`, and
     `decompressBuffer` (commons) accepts a `null` or `undefined` buffer and encoding.
+  - In Core (`@stag-org/hero-core`): `Session.getTab`, `Tab.getFrameEnvironment` and
+    `RemoteEvents.getEventTarget` can return `undefined`, and `Session.createTab`, `newTab` and
+    `getLastActiveTab` `null`; `Session.browserEngine`, `userProfile` and `viewport` can be
+    `undefined`, and the new `Session.requireBrowserContext()` throws for a session without an open
+    browser; `HeroCore.isClosing`, `ConnectionToHeroClient.disconnectPromise` and
+    `CoreServer.address` can be `null`; `Commands.lastId`, `ICommandMarker.lastId`,
+    `FrameEnvironment.parentId`, `domNodeId` and `createdAtCommandId` can be `undefined`;
+    `Tab.goto`, `reload`, `goBack`, `goForward` and `waitForLoad` and `FrameEnvironment.waitForLoad`
+    can resolve `undefined`, and `getChildFrameEnvironment` `null`; `ISessionSummary.id` can be
+    `null` (plugins run without a session); `IFrameMeta.parentFrameId`,
+    `IDetachedElement.frameNavigationId` and `nodePreview`, `IHttpResponse.remoteAddress` and
+    `ICommandMeta.tabId` and `frameId` are optional; an `INodeData.attributes` value can be `null`
+    (the attribute was removed); and `IChallengeDetectionInput.document` can be `null`. Time
+    Travel's `MirrorPage.load` resolves the callback's value only when given one, and
+    `getNodeOuterHtml` can return a `null` html and an `undefined` url.
 
   Runtime changes: a log entry whose `error` field is `null` no longer throws; `WsTransportToCore`
   given an empty host fails with "No host given for the connection to Core" instead of a
@@ -639,7 +654,20 @@ folder.
   session database: `ResourcesTable.updateSeenAtCommandId` wrote its two values to each other's
   columns (nothing called it yet), a session record with an empty viewport or device profile no
   longer throws when read, and `FramesTable.mainFrameIds` returns an empty set for an unknown tab
-  instead of `undefined`.
+  instead of `undefined`. In Core: `Commands.resume` no longer throws when commands were not paused;
+  an event listener command for a frame that is gone fails with "Target for command not available"
+  (or resolves, for `removeEventListener`) instead of a `TypeError`; a plugin's `shouldActivate`
+  gets an empty session summary when Core was given none (it called an `undefined` function), and
+  `sessionSummary` after cleanup is that empty summary instead of `null`; `waitForLocation` with no
+  matching resource, `detachElement` for a missing element, `hero.request` for a session without a
+  user agent or a response without a status, a DomState listener started outside a command and
+  `HeroCore` without a data directory (no `dataDir` option and no `ULX_DATA_DIR`) fail with a clear
+  error instead of a `TypeError`; DomState assertions for a frame that is gone count as failed
+  instead of throwing; `FrameEnvironment.getUrl` resolves `about:blank` before the frame's first
+  document (it resolved `undefined`); the page recorder skips a stylesheet whose rules can no longer
+  be read (it threw); Time Travel's mirror page leaves the device scale factor as it is when the
+  viewport has none (Chrome refused the command without it); and a detached element keeps its
+  document url when the mirror page's frame has none.
 
 ---
 

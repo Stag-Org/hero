@@ -22,7 +22,7 @@ class DomAssertions {
     expectedResult: any,
   ): { isValid: boolean; failedResult?: any } {
     const result = document.evaluate(xpath, document);
-    let value = null;
+    let value: boolean | number | string | null = null;
     if (result.resultType === XPathResult.BOOLEAN_TYPE) {
       value = result.booleanValue;
     } else if (result.resultType === XPathResult.NUMBER_TYPE) {
@@ -89,7 +89,7 @@ class DomAssertions {
           results[i] = 'ERROR: Invalid assertion';
         }
       } catch (err) {
-        results[i] = `${err.name}: ${String(err)}`;
+        results[i] = `${(err as Error).name}: ${String(err)}`;
       }
     }
     await Promise.all(promises);

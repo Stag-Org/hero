@@ -36,7 +36,8 @@ export default class Commands
     return this.db.commands.last;
   }
 
-  public get lastId(): number {
+  // undefined before the first command
+  public get lastId(): number | undefined {
     return this.last?.id;
   }
 
@@ -47,11 +48,11 @@ export default class Commands
   public requiresScriptRestart = false;
 
   // holder - will be cleared out to work around async
-  public presetMeta: ICommandPresetMeta;
+  public presetMeta: ICommandPresetMeta | null = null;
 
   private listenersById = new Map<string, IRemoteListenerDetails>();
   private listenerIdCounter = 0;
-  private commandLockPromise: Resolvable<void>;
+  private commandLockPromise: Resolvable<void> | null = null;
   private defaultWaitForLocationCommandId = 0;
 
   constructor(readonly db: SessionDb) {
@@ -62,10 +63,11 @@ export default class Commands
     if (marker === 'waitForLocation') {
       return this.defaultWaitForLocationCommandId;
     }
+    throw new Error(`Unknown command marker: ${marker}`);
   }
 
   public waitForCommandLock(): Promise<void> {
-    return this.commandLockPromise?.promise;
+    return this.commandLockPromise?.promise ?? Promise.resolve();
   }
 
   public pause(): void {
@@ -76,18 +78,19 @@ export default class Commands
   }
 
   public resume(): void {
-    this.commandLockPromise.resolve();
+    // resuming when not paused does nothing (it threw a TypeError)
+    this.commandLockPromise?.resolve();
     this.commandLockPromise = null;
     this.emit('resume');
   }
 
   public create(
-    tabId: number,
-    frameId: number,
-    startNavigationId: number,
+    tabId: number | undefined,
+    frameId: number | undefined,
+    startNavigationId: number | undefined,
     commandName: string,
     args: any[],
-    presetCommandMeta: ICommandPresetMeta,
+    presetCommandMeta: ICommandPresetMeta | null,
   ): ICommandMeta {
     const commandMeta = {
       id: this.history.length + 1,
@@ -113,7 +116,7 @@ export default class Commands
       commandMeta.clientSendDate = sendTime;
       commandMeta.clientStartDate = startTime;
       commandMeta.callsite = callsite;
-      commandMeta.retryNumber = retryNumber;
+      commandMeta.retryNumber = retryNumber ?? 0;
       commandMeta.activeFlowHandlerId = activeFlowHandlerId;
       commandMeta.flowCommandId = flowCommandId;
     }
@@ -141,7 +144,11 @@ export default class Commands
     }
   }
 
-  public onFinished(commandMeta: ICommandMeta, result: any, endNavigationId: number): void {
+  public onFinished(
+    commandMeta: ICommandMeta,
+    result: any,
+    endNavigationId: number | undefined,
+  ): void {
     commandMeta.endDate = Date.now();
     commandMeta.result = result;
     commandMeta.endNavigationId = endNavigationId;
@@ -151,7 +158,7 @@ export default class Commands
 
   public getCommandForTimestamp(lastCommand: ICommandMeta, timestamp: number): ICommandMeta {
     let command = lastCommand;
-    if (command.runStartDate <= timestamp && command.endDate > timestamp) {
+    if (command.runStartDate <= timestamp && (command.endDate ?? 0) > timestamp) {
       return command;
     }
 
@@ -180,15 +187,15 @@ export default class Commands
     return details;
   }
 
-  public getRemoteEventListener(listenerId: string): IRemoteListenerDetails {
+  public getRemoteEventListener(listenerId: string): IRemoteListenerDetails | undefined {
     return this.listenersById.get(listenerId);
   }
 
   private onRemoteEvent(
     listenerId: string,
     listenFn: IRemoteEmitFn,
-    tabId: number,
-    frameId: number,
+    tabId: number | undefined,
+    frameId: number | undefined,
     ...eventArgs: any[]
   ): void {
     listenFn(listenerId, ...eventArgs);

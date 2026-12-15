@@ -15,7 +15,7 @@ export default class HttpResponse implements IHttpResponse {
   public readonly headers: IHttpHeaders;
   public readonly body: Buffer;
   public readonly protocol: string;
-  public readonly remoteAddress: string;
+  public readonly remoteAddress: string | undefined;
 
   public get ok(): boolean {
     return this.status >= 200 && this.status < 300;

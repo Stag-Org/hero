@@ -31,7 +31,7 @@ export default class DomChangesTable extends SqliteTable<IDomChangeRecord> {
   public insert(
     tabId: number,
     frameId: number,
-    documentNavigationId: number,
+    documentNavigationId: number | undefined,
     commandId: number,
     change: IDomChangeEvent,
   ): IDomChangeRecord {
@@ -236,7 +236,8 @@ export interface IDomChangeRecord {
   textContent?: string;
   previousSiblingId?: number;
   parentNodeId?: number;
-  attributes: Record<string, string> | undefined;
+  /** null: the attribute was removed */
+  attributes: Record<string, string | null> | undefined;
   attributeNamespaces: Record<string, string> | undefined;
   properties: Record<string, any> | undefined;
 }

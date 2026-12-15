@@ -90,7 +90,7 @@ export interface IFrameRecord {
   tabId: number;
   parentId?: number; // if null, top level frame
   domNodeId?: number;
-  startCommandId: number;
+  startCommandId: number | undefined; // undefined if created before the first command
   name?: string;
   securityOrigin?: string;
   devtoolsFrameId: string;

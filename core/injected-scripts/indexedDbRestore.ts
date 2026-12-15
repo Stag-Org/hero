@@ -18,6 +18,8 @@ async function restoreIndexedDb(restoreDBs: IIndexedDB[]): Promise<void> {
             });
 
             for (const restoreIndex of objectStoreToRestore.indexes) {
+              // an index always has a key path
+              if (restoreIndex.keyPath === null) continue;
               objectStore.createIndex(restoreIndex.name, restoreIndex.keyPath, {
                 multiEntry: restoreIndex.multiEntry,
                 unique: restoreIndex.unique,
@@ -42,7 +44,7 @@ async function restoreIndexedDb(restoreDBs: IIndexedDB[]): Promise<void> {
 
 async function restoreData(db: IDBDatabase, restoreDB: IIndexedDB) {
   for (const objectStoreToRestore of restoreDB.objectStores) {
-    const data = restoreDB.data[objectStoreToRestore.name];
+    const data = restoreDB.data?.[objectStoreToRestore.name];
     if (!data || !data.length) continue;
     const insertStore = db
       .transaction(objectStoreToRestore.name, 'readwrite')

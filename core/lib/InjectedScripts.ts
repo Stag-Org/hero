@@ -68,12 +68,12 @@ export default class InjectedScripts {
     page: IPage,
     showInteractions = false,
     devtoolsSession?: IDevtoolsSession,
-  ): Promise<unknown> | undefined {
+  ): Promise<unknown> {
     if (devtoolsSession) {
-      if (devtoolsSession[installedSymbol]) return;
+      if (devtoolsSession[installedSymbol]) return Promise.resolve();
       devtoolsSession[installedSymbol] = true;
     } else if (page[installedSymbol]) {
-      return;
+      return Promise.resolve();
     }
     page[installedSymbol] = true;
 

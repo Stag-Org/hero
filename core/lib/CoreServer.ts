@@ -34,8 +34,9 @@ export interface ICoreServerOptions {
 export default class CoreServer {
   public static minAuthTokenLength = 16;
 
-  public get address(): string {
-    const address = this.httpServer.address() as AddressInfo;
+  /** null until the server listens */
+  public get address(): string | null {
+    const address = this.httpServer.address() as AddressInfo | null;
     if (!address) return null;
     const host = address.family === 'IPv6' ? `[${address.address}]` : address.address;
     return `${host}:${address.port}`;
@@ -92,7 +93,8 @@ export default class CoreServer {
         resolve();
       });
     });
-    return this.address;
+    // listening, so the server has an address
+    return this.address!;
   }
 
   public async close(): Promise<void> {

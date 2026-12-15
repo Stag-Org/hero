@@ -3,7 +3,7 @@ import {} from '@stag-org/unblocked-specification/agent/browser/IWindowOffset';
 
 interface IStaticNodeTracker {
   has(node: Node): boolean;
-  getNodeId(node: Node): number | undefined;
+  getNodeId(node: Node | null | undefined): number | undefined;
   getWatchedNodeWithId(id: number, throwIfNotFound?: boolean): Node | undefined;
   watchNode(node: Node): number | undefined;
   track(node: Node): number | undefined;
@@ -29,7 +29,7 @@ class NodeTracker {
     return !!node[this.nodeIdSymbol];
   }
 
-  public static getNodeId(node: Node): number | undefined {
+  public static getNodeId(node: Node | null | undefined): number | undefined {
     if (!node) return undefined;
     return node[this.nodeIdSymbol] ?? undefined;
   }

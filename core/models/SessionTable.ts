@@ -104,8 +104,8 @@ export default class SessionTable extends SqliteTable<ISessionRecord> {
   public insert(
     configuration: IHeroMeta,
     startDate: number,
-    scriptInvocationMeta: IScriptInvocationMeta,
-    deviceProfile: IDeviceProfile,
+    scriptInvocationMeta: IScriptInvocationMeta | undefined,
+    deviceProfile: IDeviceProfile | undefined,
     createSessionOptions: Omit<ISessionCreateOptions, keyof IHeroMeta>,
     sessionTokenHash?: string,
   ): void {
@@ -174,7 +174,10 @@ export default class SessionTable extends SqliteTable<ISessionRecord> {
   public get(): ISessionRecord | null {
     // the JSON columns come back as strings and are parsed in place below
     const row = this.db.prepare(`select * from ${this.tableName}`).get() as
-      | (Omit<ISessionRecord, 'createSessionOptions' | 'viewport' | 'deviceProfile' | 'scriptExecArgv'> & {
+      | (Omit<
+          ISessionRecord,
+          'createSessionOptions' | 'viewport' | 'deviceProfile' | 'scriptExecArgv'
+        > & {
           createSessionOptions: string;
           viewport: string | null;
           deviceProfile: string | null;

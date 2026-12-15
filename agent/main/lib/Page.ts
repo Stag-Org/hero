@@ -117,7 +117,7 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
     return [...this.workersById.values()];
   }
 
-  public get lastActivityId(): number {
+  public get lastActivityId(): number | undefined {
     return this.browserContext.commandMarker.lastId;
   }
 
@@ -272,10 +272,7 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
     return this.mainFrame.evaluate<T>(expression, options);
   }
 
-  async navigate(
-    url: string,
-    options: { referrer?: string } = {},
-  ): Promise<{ loaderId?: string }> {
+  async navigate(url: string, options: { referrer?: string } = {}): Promise<{ loaderId?: string }> {
     const startTime = Date.now();
     const navigationResponse = await this.devtoolsSession.send('Page.navigate', {
       url,
@@ -594,10 +591,7 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
             // page), and the page stays open. Close the target instead; it reports back as
             // Target.targetDestroyed, which closes this Page.
             await this.closeTargetFromBrowser();
-          } else if (
-            message.includes('Target closed') ||
-            err instanceof CanceledPromiseError
-          ) {
+          } else if (message.includes('Target closed') || err instanceof CanceledPromiseError) {
             this.didClose();
           } else {
             throw err;

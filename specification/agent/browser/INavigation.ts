@@ -15,7 +15,8 @@ export default interface INavigation {
   // unset for a navigation Chrome has not given a loader yet
   loaderId?: string;
   navigationError?: Error;
-  startCommandId: number;
+  // undefined for a navigation before the first command
+  startCommandId: number | undefined;
   requestedUrl: string;
   initiatedTime: number;
   navigationReason?: NavigationReason;

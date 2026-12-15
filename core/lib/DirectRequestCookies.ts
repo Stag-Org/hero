@@ -67,9 +67,9 @@ export class BrowserCookieStore implements IDirectRequestCookieStore {
           name: cookie.key,
           value: cookie.value,
           // a host-only cookie is set by url without a domain
-          domain: cookie.hostOnly ? undefined : cookie.domain,
+          domain: cookie.hostOnly ? undefined : (cookie.domain ?? undefined),
           url: `${url.protocol}//${url.host}${cookie.path ?? '/'}`,
-          path: cookie.path,
+          path: cookie.path ?? undefined,
           secure: cookie.secure,
           httpOnly: cookie.httpOnly,
           sameSite,
@@ -128,7 +128,7 @@ export class MemoryCookieStore implements IDirectRequestCookieStore {
     const now = Date.now();
     return serialized.cookies
       .map(x => Cookie.fromJSON(x))
-      .filter(x => x && (x.expiryTime() ?? Infinity) > now)
+      .filter((x): x is Cookie => !!x && (x.expiryTime() ?? Infinity) > now)
       .map(cookie => {
         const expiryTime = cookie.expiryTime();
         return <ICookie>{
@@ -203,7 +203,7 @@ function toToughCookie(cookie: ICookie, creation: Date): Cookie {
   });
 }
 
-function toChromeSameSite(sameSite: string): ICookie['sameSite'] | undefined {
+function toChromeSameSite(sameSite: string | undefined): ICookie['sameSite'] | undefined {
   switch (sameSite?.toLowerCase()) {
     case 'strict':
       return 'Strict';

@@ -7,29 +7,38 @@ import RemoteEventTarget from './RemoteEventTarget';
 export default class RemoteEvents {
   private remoteTargets = new Map<IRemoteEventListener, RemoteEventTarget>();
 
-  constructor(private session: Session, readonly onCoreEvent: (event: ICoreEventPayload) => void) {
+  constructor(
+    private session: Session,
+    readonly onCoreEvent: (event: ICoreEventPayload) => void,
+  ) {
     this.close = this.close.bind(this);
     session.once('closing', this.close);
   }
 
   public close(): void {
     this.session.off('closing', this.close);
-    this.session = null;
+    // release the session; nothing reads it after close
+    this.session = null as unknown as Session;
     for (const target of this.remoteTargets.values()) {
       target.close();
     }
     this.remoteTargets.clear();
   }
 
-  public getEventTarget(meta: ISessionMeta): RemoteEventTarget {
+  /**
+   * Returns undefined when meta names a frame that is gone (closed tab or frame).
+   */
+  public getEventTarget(meta: ISessionMeta): RemoteEventTarget | undefined {
     const session = this.session;
     let target: IRemoteEventListener = session;
 
-    const tab = session.getTab(meta.tabId);
+    const tab = meta.tabId !== undefined ? session.getTab(meta.tabId) : undefined;
     if (tab) target = tab;
 
     if (meta.frameId) {
-      target = tab?.getFrameEnvironment(meta.frameId);
+      const frame = tab?.getFrameEnvironment(meta.frameId);
+      if (!frame) return undefined;
+      target = frame;
     }
 
     if (!this.remoteTargets.has(target)) {

@@ -73,7 +73,7 @@ export default class CoreFrameEnvironment {
     return await this.commandQueue.run('FrameEnvironment.meta');
   }
 
-  public async getChildFrameEnvironment(jsPath: IJsPath): Promise<IFrameMeta> {
+  public async getChildFrameEnvironment(jsPath: IJsPath): Promise<IFrameMeta | null> {
     return await this.commandQueue.run('FrameEnvironment.getChildFrameEnvironment', jsPath);
   }
 

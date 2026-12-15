@@ -13,7 +13,6 @@ import DomChangesTable, {
 } from '@stag-org/hero-core/models/DomChangesTable';
 import Log from '@stag-org/commons/lib/Logger';
 import * as fs from 'fs';
-import { IFrontendDomChangeEvent } from '@stag-org/hero-interfaces/IDomChangeEvent';
 import { Tab } from '@stag-org/hero-core';
 import { IFrame } from '@stag-org/unblocked-specification/agent/browser/IFrame';
 import Queue from '@stag-org/commons/lib/Queue';
@@ -30,7 +29,8 @@ const installedScriptsSymbol = Symbol.for('MirrorPageScripts');
 export default class MirrorPage extends TypedEventEmitter<{
   close: void;
   open: void;
-  goto: { url: string; loaderId: string };
+  // no loaderId for an in-page navigation
+  goto: { url: string; loaderId?: string };
   paint: { paintIndex: number };
 }> {
   public static newPageOptions = {
@@ -39,8 +39,9 @@ export default class MirrorPage extends TypedEventEmitter<{
     installJsPathIntoDefaultContext: true,
   };
 
-  public page: Page;
-  public isReady: Promise<void>;
+  // set by attachToPage (or openInContext) before use; released on close
+  public page!: Page;
+  public isReady: Promise<void> | null = null;
   public get pageId(): string {
     return this.page?.id;
   }
@@ -53,17 +54,18 @@ export default class MirrorPage extends TypedEventEmitter<{
     return !!this.subscribeToTab;
   }
 
-  public domRecording: IDomRecording;
+  // set in the constructor (setDomRecording); released when a subscribed tab closes with cleanup
+  public domRecording!: IDomRecording;
 
   private events = new EventSubscriber();
   private createdPage = false;
-  private sessionId: string;
+  private sessionId?: string;
   private pendingDomChanges: IDomChangeRecord[] = [];
-  private loadedDocument: IDocument;
+  private loadedDocument: IDocument | null = null;
   private paintEventByTimestamp: { [timestamp: number]: IPaintEvent } = {};
   private isLoadedDocumentDirty = false;
-  private subscribeToTab: Tab;
-  private loadQueue = new Queue(null, 1);
+  private subscribeToTab: Tab | null = null;
+  private loadQueue = new Queue(undefined, 1);
   private logger: IBoundLog;
   private loadedPaintIndex = -1;
 
@@ -86,7 +88,7 @@ export default class MirrorPage extends TypedEventEmitter<{
   public async attachToPage(page: Page, sessionId: string, setReady = true): Promise<void> {
     this.page = page;
     this.logger = log.createChild(module, { sessionId });
-    let readyResolvable: Resolvable<void>;
+    let readyResolvable: Resolvable<void> | undefined;
     if (setReady) {
       readyResolvable = new Resolvable<void>();
       this.isReady = readyResolvable.promise;
@@ -102,7 +104,7 @@ export default class MirrorPage extends TypedEventEmitter<{
         });
       }
 
-      const promises: Promise<any>[] = [
+      const promises: (Promise<any> | null)[] = [
         page.setNetworkRequestInterceptor(this.network.mirrorNetworkRequests),
       ];
 
@@ -125,7 +127,7 @@ export default class MirrorPage extends TypedEventEmitter<{
       await Promise.all(promises);
     } catch (error) {
       this.logger.error('ERROR creating mirror page', { error });
-      readyResolvable.reject(error);
+      readyResolvable?.reject(error as Error);
     } finally {
       if (readyResolvable) readyResolvable.resolve();
     }
@@ -153,12 +155,13 @@ export default class MirrorPage extends TypedEventEmitter<{
         await this.page.devtoolsSession.send('Emulation.setDeviceMetricsOverride', {
           height: viewport.height,
           width: viewport.width,
-          deviceScaleFactor: viewport.deviceScaleFactor,
+          // 0 leaves the device scale factor as it is
+          deviceScaleFactor: viewport.deviceScaleFactor ?? 0,
           mobile: false,
         });
       }
     } catch (error) {
-      ready.reject(error);
+      ready.reject(error as Error);
     } finally {
       ready.resolve();
       this.emit('open');
@@ -194,7 +197,8 @@ export default class MirrorPage extends TypedEventEmitter<{
       this.events.off(onPageEvents);
       this.subscribeToTab = null;
       if (cleanupOnTabClose) {
-        this.domRecording = null;
+        // release the recording; this MirrorPage isn't used after its tab closes
+        this.domRecording = null as unknown as IDomRecording;
         this.loadedPaintIndex = -1;
         this.pendingDomChanges.length = 0;
         this.loadedDocument = null;
@@ -209,14 +213,20 @@ export default class MirrorPage extends TypedEventEmitter<{
     this.subscribeToTab = tab;
   }
 
-  public async load<T = void>(
+  public async load(newPaintIndex?: number, overlayLabel?: string): Promise<void>;
+  public async load<T>(
+    newPaintIndex: number | undefined,
+    overlayLabel: string | undefined,
+    afterLoadedCb: () => Promise<T>,
+  ): Promise<T>;
+  public async load<T>(
     newPaintIndex?: number,
     overlayLabel?: string,
     afterLoadedCb?: () => Promise<T>,
-  ): Promise<T> {
+  ): Promise<T | undefined> {
     await this.isReady;
     // only allow 1 load at a time
-    return await this.loadQueue.run<T>(async () => {
+    return await this.loadQueue.run<T | undefined>(async () => {
       if (this.subscribeToTab && !newPaintIndex) {
         await this.subscribeToTab.flushDomChanges();
       }
@@ -276,6 +286,7 @@ export default class MirrorPage extends TypedEventEmitter<{
         }
       }
       if (afterLoadedCb) return await afterLoadedCb();
+      return undefined;
     });
   }
 
@@ -309,7 +320,8 @@ export default class MirrorPage extends TypedEventEmitter<{
 
     this.createdPage = false;
     this.subscribeToTab = null;
-    this.page = null;
+    // release the page; nothing reads it after close
+    this.page = null as unknown as Page;
     this.loadedDocument = null;
     this.network.close();
     this.events.close();
@@ -320,11 +332,13 @@ export default class MirrorPage extends TypedEventEmitter<{
     paintIndex: number,
     nodeId: number,
     frameElementNodePointerId?: number,
-  ): Promise<{ html: string; url: string }> {
-    return await this.load(paintIndex, null, async () => {
+  ): Promise<{ html: string | null; url: string | undefined }> {
+    return await this.load(paintIndex, undefined, async () => {
       const frame = await this.getFrameWithDomNodeId(frameElementNodePointerId);
+      if (!frame)
+        throw new Error(`No frame was found for the frame element (${frameElementNodePointerId}).`);
       const url = frame.url;
-      const html = await frame.evaluate<string>(
+      const html = await frame.evaluate<string | null>(
         `(() => {
      const node = NodeTracker.getWatchedNodeWithId(${nodeId});
      if (node) return node.outerHTML;
@@ -353,7 +367,9 @@ export default class MirrorPage extends TypedEventEmitter<{
     };
   }
 
-  private async getFrameWithDomNodeId(frameDomNodeId: number): Promise<IFrame> {
+  private async getFrameWithDomNodeId(
+    frameDomNodeId: number | undefined,
+  ): Promise<IFrame | undefined> {
     if (!frameDomNodeId) return this.page.mainFrame;
     for (const frame of this.page.frames) {
       // don't check main frame
@@ -371,9 +387,10 @@ export default class MirrorPage extends TypedEventEmitter<{
         // just keep looking?
       }
     }
+    return undefined;
   }
 
-  private getActiveDocument(newPaintIndex: number): IDocument {
+  private getActiveDocument(newPaintIndex: number): IDocument | undefined {
     let activeDocumentTimestamp = Date.now();
     if (newPaintIndex < 0) {
       if (this.domRecording.documents.length) {
@@ -382,7 +399,7 @@ export default class MirrorPage extends TypedEventEmitter<{
     } else {
       activeDocumentTimestamp = this.domRecording.paintEvents[newPaintIndex].timestamp;
     }
-    let loadingDocument: IDocument;
+    let loadingDocument: IDocument | undefined;
     for (const document of this.domRecording.documents) {
       if (!document.isMainframe) continue;
       if (document.paintStartTimestamp <= activeDocumentTimestamp) {
@@ -414,9 +431,10 @@ export default class MirrorPage extends TypedEventEmitter<{
       this.domRecording.domNodePathByFrameId,
     );
 
-    const nextDocument = this.loadedDocument
+    const loadedDocument = this.loadedDocument;
+    const nextDocument = loadedDocument
       ? this.domRecording.documents.find(
-          x => x.isMainframe && x.paintStartTimestamp > this.loadedDocument.paintStartTimestamp,
+          x => x.isMainframe && x.paintStartTimestamp > loadedDocument.paintStartTimestamp,
         )
       : null;
 
@@ -425,7 +443,7 @@ export default class MirrorPage extends TypedEventEmitter<{
     for (const paint of domRecording.paintEvents) {
       const existing = this.paintEventByTimestamp[paint.timestamp];
 
-      if (this.loadedDocument && paint.timestamp > this.loadedDocument.paintStartTimestamp) {
+      if (loadedDocument && paint.timestamp > loadedDocument.paintStartTimestamp) {
         if (!nextDocument || paint.timestamp < nextDocument.paintStartTimestamp) {
           this.isLoadedDocumentDirty = true;
         }
@@ -474,10 +492,12 @@ export default class MirrorPage extends TypedEventEmitter<{
     });
   }
 
-  private applyFrameNodePath<T extends { frameId: number }>(item: T): T & { frameIdPath: string } {
+  private applyFrameNodePath<T extends { frameId: number }>(
+    item: T | undefined,
+  ): (T & { frameIdPath: string | undefined }) | undefined {
     if (!item) return undefined;
-    const result = item as T & { frameIdPath: string };
-    result.frameIdPath = this.domRecording.domNodePathByFrameId[item.frameId];
+    const result = item as T & { frameIdPath: string | undefined };
+    result.frameIdPath = this.domRecording.domNodePathByFrameId?.[item.frameId];
     return result;
   }
 
@@ -522,10 +542,11 @@ export default class MirrorPage extends TypedEventEmitter<{
     const tagNamesById: { [tagId: number]: string } = {};
     let tagCounter = 0;
 
-    const events: IFrontendDomChangeEvent[][] = [];
+    // one list of rows (column values, in the order of columns) per paint event
+    const events: unknown[][] = [];
     const { paintEvents, domNodePathByFrameId } = this.domRecording;
     for (let idx = 0; idx < paintEvents.length; idx += 1) {
-      const changes = [];
+      const changes: unknown[] = [];
       events.push(changes);
 
       const paintEvent = paintEvents[idx];

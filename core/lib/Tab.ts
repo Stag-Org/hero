@@ -42,6 +42,7 @@ import {
 } from '@stag-org/unblocked-specification/agent/browser/Location';
 import { IInteractionGroups } from '@stag-org/unblocked-specification/agent/interact/IInteractions';
 import IResourceMeta from '@stag-org/unblocked-specification/agent/net/IResourceMeta';
+import IResourceResponse from '@stag-org/unblocked-specification/agent/net/IResourceResponse';
 import { IRemoteEmitFn, IRemoteEventListener } from '../interfaces/IRemoteEventListener';
 import { IDomChangeRecord } from '../models/DomChangesTable';
 import { IFocusRecord } from '../models/FocusEventsTable';
@@ -85,15 +86,17 @@ export default class Tab
   protected readonly logger: IBoundLog;
   private readonly mirrorNetwork: MirrorNetwork;
 
-  private detachedElementsPendingHTML = new Set<Resolvable<IDetachedElement>>();
+  // resolves null when the element's HTML could not be collected
+  private detachedElementsPendingHTML = new Set<Resolvable<IDetachedElement | null>>();
 
   private events = new EventSubscriber();
-  private commandRecorder: CommandRecorder;
-  private readonly createdAtCommandId: number;
+  // null once the tab closes
+  private commandRecorder: CommandRecorder | null;
+  private readonly createdAtCommandId: number | undefined;
   private waitTimeouts: { timeout: NodeJS.Timeout; reject: (reason?: any) => void }[] = [];
-  private lastFileChooserEvent: {
+  private lastFileChooserEvent?: {
     event: IPageEvents['filechooser'];
-    atCommandId: number;
+    atCommandId: number | undefined;
   };
 
   private readonly domStateListenersByJsPathId: {
@@ -130,7 +133,8 @@ export default class Tab
   }
 
   public get mainFrameEnvironment(): FrameEnvironment {
-    return this.frameEnvironmentsByDevtoolsId.get(this.page.mainFrame.id);
+    // the constructor creates the main frame's environment
+    return this.frameEnvironmentsByDevtoolsId.get(this.page.mainFrame.id)!;
   }
 
   private constructor(session: Session, page: Page, parentTabId?: number) {
@@ -205,13 +209,13 @@ export default class Tab
     return mirrorPage;
   }
 
-  public getFrameEnvironment(frameId?: number): FrameEnvironment {
+  public getFrameEnvironment(frameId?: number): FrameEnvironment | undefined {
     return frameId ? this.frameEnvironmentsById.get(frameId) : this.mainFrameEnvironment;
   }
 
   public isAllowedCommand(method: string): boolean {
     return (
-      this.commandRecorder.fnNames.has(method) ||
+      !!this.commandRecorder?.fnNames.has(method) ||
       method === 'close' ||
       method === 'getResourceProperty'
     );
@@ -227,33 +231,34 @@ export default class Tab
       mitmSession.interceptorHandlers.push({ types: [] });
       interceptor = mitmSession.interceptorHandlers[mitmSession.interceptorHandlers.length - 1];
     }
+    const types = (interceptor.types ??= []);
     let enableJs = true;
 
     if (blockedResourceTypes.includes('None')) {
-      interceptor.types.length = 0;
+      types.length = 0;
     } else if (blockedResourceTypes.includes('All')) {
-      interceptor.types.push('Image', 'Stylesheet', 'Script', 'Font', 'Ico', 'Media');
+      types.push('Image', 'Stylesheet', 'Script', 'Font', 'Ico', 'Media');
       enableJs = false;
     } else if (blockedResourceTypes.includes('BlockAssets')) {
-      interceptor.types.push('Image', 'Stylesheet', 'Script');
+      types.push('Image', 'Stylesheet', 'Script');
     } else {
       if (blockedResourceTypes.includes('BlockImages')) {
-        interceptor.types.push('Image');
+        types.push('Image');
       }
       if (blockedResourceTypes.includes('BlockCssResources')) {
-        interceptor.types.push('Stylesheet');
+        types.push('Stylesheet');
       }
       if (blockedResourceTypes.includes('BlockFonts')) {
-        interceptor.types.push('Font');
+        types.push('Font');
       }
       if (blockedResourceTypes.includes('BlockIcons')) {
-        interceptor.types.push('Ico');
+        types.push('Ico');
       }
       if (blockedResourceTypes.includes('BlockMedia')) {
-        interceptor.types.push('Media');
+        types.push('Media');
       }
       if (blockedResourceTypes.includes('BlockJsResources')) {
-        interceptor.types.push('Script');
+        types.push('Script');
       }
       if (blockedResourceTypes.includes('JsRuntime')) {
         enableJs = false;
@@ -320,16 +325,18 @@ export default class Tab
     try {
       this.mirrorNetwork?.close();
       await this.mirrorPage?.close();
-    } catch (error) {
-      if (!error.message.includes('Target closed') && !(error instanceof CanceledPromiseError)) {
+    } catch (thrown) {
+      const error = thrown as Error;
+      if (!error.message?.includes('Target closed') && !(error instanceof CanceledPromiseError)) {
         errors.push(error);
       }
     }
 
     try {
       await this.page.domStorageTracker.finalFlush(5e3);
-    } catch (error) {
-      if (!error.message.includes('Target closed') && !(error instanceof CanceledPromiseError)) {
+    } catch (thrown) {
+      const error = thrown as Error;
+      if (!error.message?.includes('Target closed') && !(error instanceof CanceledPromiseError)) {
         errors.push(error);
       }
     }
@@ -341,8 +348,9 @@ export default class Tab
         frame.close();
       }
       this.cancelPendingEvents(cancelMessage);
-    } catch (error) {
-      if (!error.message.includes('Target closed') && !(error instanceof CanceledPromiseError)) {
+    } catch (thrown) {
+      const error = thrown as Error;
+      if (!error.message?.includes('Target closed') && !(error instanceof CanceledPromiseError)) {
         errors.push(error);
       }
     }
@@ -351,18 +359,20 @@ export default class Tab
       this.page.off('close', this.close);
       // run this one individually
       await this.page.close();
-    } catch (error) {
-      if (!error.message.includes('Target closed') && !(error instanceof CanceledPromiseError)) {
+    } catch (thrown) {
+      const error = thrown as Error;
+      if (!error.message?.includes('Target closed') && !(error instanceof CanceledPromiseError)) {
         errors.push(error);
       }
     }
     this.events.close();
-    this.commandRecorder.cleanup();
+    this.commandRecorder?.cleanup();
     this.commandRecorder = null;
     this.emit('close');
     // clean up listener memory
     this.removeAllListeners();
-    this.session = null;
+    // release the session; nothing reads it after close
+    this.session = null as unknown as Session;
     this.frameEnvironmentsById.clear();
     this.frameEnvironmentsByDevtoolsId.clear();
 
@@ -396,26 +406,21 @@ export default class Tab
   ): Promise<IDetachedResource> {
     const resource = this.session.resources.get(resourceId);
     if (!resource) throw new Error('Unknown resource collected');
-    this.session.db.detachedResources.insert(
-      this.id,
-      resourceId,
-      name,
-      timestamp,
-      this.session.commands.lastId,
-    );
+    // detachResource runs as a command, so there is a last command id
+    const commandId = this.session.commands.lastId!;
+    this.session.db.detachedResources.insert(this.id, resourceId, name, timestamp, commandId);
 
     const detachedResource: IDetachedResource = {
       name,
-      commandId: this.session.commands.lastId,
+      commandId,
       timestamp,
       resource: resource as any,
       websocketMessages: [],
     };
 
-    resource.response.buffer = await this.session.db.resources.getResourceBodyById(
-      resourceId,
-      true,
-    );
+    // a resource that got no response is detached with an empty one
+    const response = (resource.response ??= {} as IResourceResponse);
+    response.buffer = await this.session.db.resources.getResourceBodyById(resourceId, true);
 
     if (resource.type === 'Websocket') {
       detachedResource.websocketMessages = this.session.websocketMessages.getMessages(resourceId);
@@ -427,7 +432,7 @@ export default class Tab
   public async getResourceProperty(
     resourceId: number,
     propertyPath: 'response.buffer' | 'messages' | 'request.postData',
-  ): Promise<Buffer | IWebsocketMessage[]> {
+  ): Promise<Buffer | IWebsocketMessage[] | null | undefined> {
     if (propertyPath === 'response.buffer') {
       return await this.session.db.resources.getResourceBodyById(resourceId, true);
     }
@@ -437,12 +442,13 @@ export default class Tab
     if (propertyPath === 'messages') {
       return this.session.websocketMessages.getMessages(resourceId);
     }
+    return undefined;
   }
 
   public findResource(
     filter: IResourceFilterProperties,
     options?: { sinceCommandId: number },
-  ): Promise<IResourceMeta> {
+  ): Promise<IResourceMeta | null> {
     // escape query string ? so it can run as regex
     if (typeof filter.url === 'string') {
       filter.url = stringToRegex(filter.url);
@@ -511,7 +517,10 @@ export default class Tab
     return this.mainFrameEnvironment.getUrl();
   }
 
-  public waitForLoad(status: ILoadStatus, options?: IWaitForOptions): Promise<INavigation> {
+  public waitForLoad(
+    status: ILoadStatus,
+    options?: IWaitForOptions,
+  ): Promise<INavigation | undefined> {
     return this.mainFrameEnvironment.waitForLoad(status, options);
   }
 
@@ -537,9 +546,9 @@ export default class Tab
       referrer?: string;
       handleChallenges?: boolean | IWaitForChallengeOptions;
     },
-  ): Promise<IResourceMeta> {
+  ): Promise<IResourceMeta | undefined> {
     const resource = await this.page.goto(url, options);
-    if (!options?.handleChallenges) return resource;
+    if (!resource || !options?.handleChallenges) return resource;
 
     // a challenge page answers first: wait it out, and resolve with the page behind it
     const challengeOptions = options.handleChallenges === true ? {} : options.handleChallenges;
@@ -566,15 +575,15 @@ export default class Tab
     return Promise.resolve([...this.challenges.results]);
   }
 
-  public async goBack(options?: { timeoutMs?: number }): Promise<string> {
+  public async goBack(options?: { timeoutMs?: number }): Promise<string | undefined> {
     return await this.page.goBack(options);
   }
 
-  public async goForward(options?: { timeoutMs?: number }): Promise<string> {
+  public async goForward(options?: { timeoutMs?: number }): Promise<string | undefined> {
     return await this.page.goForward(options);
   }
 
-  public async reload(options?: { timeoutMs?: number }): Promise<IResourceMeta> {
+  public async reload(options?: { timeoutMs?: number }): Promise<IResourceMeta | undefined> {
     return await this.page.reload(options);
   }
 
@@ -589,7 +598,8 @@ export default class Tab
   public onResource(x: ITabEventParams['resource']): void {
     if (!x) return;
 
-    x.response ??= {} as any;
+    // a resource without a response is summarized with an empty one
+    const response = (x.response ??= {} as IResourceResponse);
 
     const resourceSummary: IResourceSummary = {
       id: x.id,
@@ -598,12 +608,12 @@ export default class Tab
       url: x.url,
       method: x.request.method,
       type: x.type,
-      statusCode: x.response.statusCode,
-      redirectedToUrl: x.isRedirect ? x.response.url : null,
-      timestamp: x.response.timestamp,
-      hasResponse: x.response.headers && Object.keys(x.response.headers).length > 0,
-      contentType: x.response.headers
-        ? ((x.response.headers['content-type'] ?? x.response.headers['Content-Type']) as string)
+      statusCode: response.statusCode,
+      redirectedToUrl: x.isRedirect ? response.url : undefined,
+      timestamp: response.timestamp,
+      hasResponse: !!response.headers && Object.keys(response.headers).length > 0,
+      contentType: response.headers
+        ? ((response.headers['content-type'] ?? response.headers['Content-Type']) as string)
         : '',
     };
 
@@ -613,8 +623,8 @@ export default class Tab
   public onElementRequested(
     detachedElement: IDetachedElement,
     saveToDb = true,
-  ): Promise<IDetachedElement> {
-    const resolvable = new Resolvable<IDetachedElement>();
+  ): Promise<IDetachedElement | null> {
+    const resolvable = new Resolvable<IDetachedElement | null>();
     const resolveExisting = Promise.all(this.detachedElementsPendingHTML);
     this.detachedElementsPendingHTML.add(resolvable);
 
@@ -648,14 +658,14 @@ export default class Tab
         this.sessionId,
         this.session.viewport,
       );
-      const frameDomNodeId = this.frameEnvironmentsById.get(detachedElement.frameId).domNodeId;
+      const frameDomNodeId = this.frameEnvironmentsById.get(detachedElement.frameId)?.domNodeId;
       const outerHtml = await this.mirrorPage.getNodeOuterHtml(
         paintIndex,
         detachedElement.nodePointerId,
         frameDomNodeId,
       );
-      detachedElement.documentUrl = outerHtml.url;
-      detachedElement.outerHTML = outerHtml.html;
+      detachedElement.documentUrl = outerHtml.url ?? detachedElement.documentUrl;
+      detachedElement.outerHTML = outerHtml.html ?? undefined;
       this.session.db.detachedElements.updateHtml(detachedElement);
       this.session.emit('collected-asset', { type: 'element', asset: detachedElement });
     } catch (error) {
@@ -678,16 +688,21 @@ export default class Tab
 
   public async waitForNewTab(options: IWaitForOptions = {}): Promise<Tab> {
     // last command is the one running right now
-    const startCommandId = Number.isInteger(options.sinceCommandId)
-      ? options.sinceCommandId
-      : this.lastCommandId - 1;
-    let newTab: Tab;
+    const startCommandId =
+      options.sinceCommandId !== undefined && Number.isInteger(options.sinceCommandId)
+        ? options.sinceCommandId
+        : (this.lastCommandId ?? 0) - 1;
+    let newTab: Tab | undefined;
     const startTime = new Date();
     let timeoutMs = options?.timeoutMs ?? 30e3;
 
     if (startCommandId >= 0) {
       for (const tab of this.session.tabsById.values()) {
-        if (tab.parentTabId === this.id && tab.createdAtCommandId >= startCommandId) {
+        if (
+          tab.parentTabId === this.id &&
+          tab.createdAtCommandId !== undefined &&
+          tab.createdAtCommandId >= startCommandId
+        ) {
           newTab = tab;
           break;
         }
@@ -700,7 +715,9 @@ export default class Tab
     if (newTab.url === 'about:blank' || !newTab.url) {
       const millis = Date.now() - startTime.getTime();
       timeoutMs -= millis;
-      await newTab.navigations.waitOn('navigation-requested', null, timeoutMs).catch(() => null);
+      await newTab.navigations
+        .waitOn('navigation-requested', undefined, timeoutMs)
+        .catch(() => null);
     }
 
     const timeoutMsElapsed = Date.now() - startTime.getTime();
@@ -718,7 +735,7 @@ export default class Tab
     const timer = new Timer(options?.timeoutMs ?? 60e3, this.waitTimeouts);
     const resourcesById: Record<number, IResourceMeta> = {};
     const promise = createPromise();
-    let sinceCommandId = -1;
+    let sinceCommandId: number | undefined = -1;
     if (options?.sinceCommandId !== undefined && Number.isInteger(options.sinceCommandId)) {
       sinceCommandId = options.sinceCommandId;
     } else {
@@ -761,25 +778,26 @@ export default class Tab
   }
 
   public async waitForFileChooser(options?: IWaitForOptions): Promise<IFileChooserPrompt> {
-    let startCommandId =
+    let startCommandId: number | undefined =
       options?.sinceCommandId && Number.isInteger(options.sinceCommandId)
         ? options.sinceCommandId
-        : null;
+        : undefined;
 
     if (!startCommandId && this.session.commands.length >= 2) {
       startCommandId = this.session.commands.history[this.session.commands.length - 2]?.id;
     }
 
-    let event: IPageEvents['filechooser'];
+    let event: IPageEvents['filechooser'] | undefined;
     if (this.lastFileChooserEvent) {
       const { atCommandId } = this.lastFileChooserEvent;
-      if (atCommandId >= startCommandId) {
+      // (no start command: any recorded chooser counts, as `n >= null` compared with 0)
+      if (atCommandId !== undefined && atCommandId >= (startCommandId ?? 0)) {
         event = this.lastFileChooserEvent.event;
       }
     }
 
     if (!event) {
-      event = await this.page.waitOn('filechooser', null, options?.timeoutMs ?? 30e3);
+      event = await this.page.waitOn('filechooser', undefined, options?.timeoutMs ?? 30e3);
     }
 
     return event.prompt;
@@ -877,7 +895,7 @@ export default class Tab
     const listener = this.session.commands.observeRemoteEvents(type, emitFn, jsPath, this.id);
 
     if (type === 'message') {
-      const [domain, resourceId] = jsPath;
+      const [domain, resourceId] = jsPath ?? [];
       if (domain !== 'resources') {
         throw new Error(`Unknown "message" type requested in JsPath - ${domain}`);
       }
@@ -897,6 +915,7 @@ export default class Tab
 
   public removeRemoteEventListener(listenerId: string, options?: any): Promise<any> {
     const listener = this.session.commands.getRemoteEventListener(listenerId);
+    if (!listener) return Promise.resolve();
     const { listenFn, type, jsPath } = listener;
     if (jsPath) {
       if (type === 'message') {
@@ -971,7 +990,8 @@ export default class Tab
   private onPageCallback(event: IPageEvents['page-callback-triggered']): void {
     if (event.name === InjectedScripts.PageEventsCallbackName) {
       const { frameId, payload } = event;
-      if (!frameId || !this.frameEnvironmentsById.has(frameId)) {
+      const frameEnvironment = frameId ? this.frameEnvironmentsById.get(frameId) : undefined;
+      if (!frameEnvironment) {
         log.warn('DomRecorder.bindingCalledBeforeExecutionTracked', {
           sessionId: this.sessionId,
           payload,
@@ -979,7 +999,7 @@ export default class Tab
         return;
       }
 
-      this.frameEnvironmentsById.get(frameId).onPageRecorderEvents(JSON.parse(payload));
+      frameEnvironment.onPageRecorderEvents(JSON.parse(payload));
     }
   }
 
@@ -1051,12 +1071,14 @@ export default class Tab
   }
 
   private onStorageUpdated(event: Page['EventTypes']['dom-storage-updated']): void {
-    this.session.db.storageChanges.insert(this.id, null, event);
+    this.session.db.storageChanges.insert(this.id, undefined, event);
   }
 
   private onFrameCreated(event: IPageEvents['frame-created']): void {
     if (this.frameEnvironmentsByDevtoolsId.has(event.frame.id)) return;
+    // the frames manager adds the frame before it emits frame-created
     const pageFrame = this.page.framesManager.framesById.get(event.frame.id);
+    if (!pageFrame) throw new Error(`Frame ${event.frame.id} was created but is not tracked.`);
     const frame = new FrameEnvironment(this, pageFrame);
     this.frameEnvironmentsByDevtoolsId.set(frame.devtoolsFrameId, frame);
     this.frameEnvironmentsById.set(frame.id, frame);

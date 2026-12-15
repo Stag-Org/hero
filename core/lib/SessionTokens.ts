@@ -12,7 +12,7 @@ export function hashSessionToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
 }
 
-export function isSessionTokenMatch(token: unknown, expectedHash: string): boolean {
+export function isSessionTokenMatch(token: unknown, expectedHash: string | undefined): boolean {
   if (typeof token !== 'string' || !token || typeof expectedHash !== 'string' || !expectedHash) {
     return false;
   }

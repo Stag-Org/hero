@@ -35,7 +35,7 @@ export default class InteractionStepsTable extends SqliteTable<IInteractionStepR
   public insert(
     tabId: number,
     frameId: number,
-    commandId: number,
+    commandId: number | undefined,
     step: IInteractionStep,
     startTimestamp: number,
     endTimestamp: number,

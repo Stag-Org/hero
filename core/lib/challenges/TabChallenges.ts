@@ -51,9 +51,9 @@ export default class TabChallenges {
   public active: IActiveChallenge | null = null;
   public readonly results: IChallengeResult[] = [];
 
-  private lastMainDocument: IResourceMeta;
+  private lastMainDocument?: IResourceMeta;
   private readonly logger: IBoundLog;
-  private isWaiting: Promise<IChallengeResult | null>;
+  private isWaiting: Promise<IChallengeResult | null> | null = null;
 
   constructor(
     private readonly tab: Tab,
@@ -64,7 +64,7 @@ export default class TabChallenges {
     this.logger = logger.createChild(module);
   }
 
-  public get lastDocument(): IResourceMeta {
+  public get lastDocument(): IResourceMeta | undefined {
     return this.lastMainDocument;
   }
 
@@ -90,7 +90,7 @@ export default class TabChallenges {
     if (this.tab.isClosing) return null;
     const input = await this.getDetectionInput();
     for (const detector of this.getDetectors()) {
-      let detected: IDetectedChallenge;
+      let detected: IDetectedChallenge | null;
       try {
         detected = detector.detect(input);
       } catch (error) {
@@ -242,7 +242,10 @@ export default class TabChallenges {
       ...Object.values(challengeSignals).flatMap(x => x.widgetResponseSelectors),
     ];
     const frames = [this.tab.mainFrameEnvironment];
-    const widgetFrame = this.tab.frameEnvironmentsById.get(challenge.frameId);
+    const widgetFrame =
+      challenge.frameId !== undefined
+        ? this.tab.frameEnvironmentsById.get(challenge.frameId)
+        : undefined;
     if (widgetFrame?.parentFrame && widgetFrame.parentFrame !== frames[0]) {
       frames.push(widgetFrame.parentFrame);
     }
@@ -271,6 +274,7 @@ export default class TabChallenges {
    * Hero touching the page, and the click goes to the checkbox's position on screen.
    */
   private async clickWidget(challenge: IActiveChallenge): Promise<boolean> {
+    if (challenge.frameId === undefined) return false;
     const frameEnvironment = this.tab.frameEnvironmentsById.get(challenge.frameId);
     if (!frameEnvironment?.isAttached) return false;
     const frame = frameEnvironment.frame;
@@ -326,15 +330,18 @@ export default class TabChallenges {
       if (!frame.isAttached) continue;
       frames.push({ frameId: frame.id, parentFrameId: frame.parentId, url: frame.url });
     }
+    // onResource only keeps documents that have a response status
+    const response = document?.response;
     return {
-      document: document
-        ? {
-            url: document.url,
-            statusCode: document.response.statusCode,
-            headers: document.response.headers ?? {},
-            body,
-          }
-        : null,
+      document:
+        document && response?.statusCode
+          ? {
+              url: document.url,
+              statusCode: response.statusCode,
+              headers: response.headers ?? {},
+              body,
+            }
+          : null,
       frames,
     };
   }
@@ -363,8 +370,7 @@ async function findCheckbox(frame: Frame): Promise<number | undefined> {
       pierce: true,
     });
     const queue = [node];
-    while (queue.length) {
-      const next = queue.shift();
+    for (let next = queue.shift(); next; next = queue.shift()) {
       if (
         next.nodeName === 'INPUT' &&
         /^checkbox$/i.test(getAttribute(next.attributes, 'type') ?? '')

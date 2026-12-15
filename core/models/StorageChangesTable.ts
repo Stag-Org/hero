@@ -25,9 +25,15 @@ export default class StorageChangesTable extends SqliteTable<IStorageChangesEntr
   }
 
   public insert(
-    tabId: number,
-    frameId: number,
-    entry: IDomStorageEvents['dom-storage-updated'] & { type: IStorageChangesEntry['type'] },
+    // a cookie change can come from a request the browser has not tied to a tab yet
+    tabId: number | null | undefined,
+    frameId: number | undefined,
+    // a removed cookie has no key, and a cookie change may have no time
+    entry: Omit<IDomStorageEvents['dom-storage-updated'], 'key' | 'timestamp'> & {
+      key?: string;
+      timestamp?: number;
+      type: IStorageChangesEntry['type'];
+    },
   ): void {
     this.queuePendingInsert([
       tabId,
@@ -61,17 +67,21 @@ export default class StorageChangesTable extends SqliteTable<IStorageChangesEntr
     startTime: number,
     endTime: number,
   ): IStorageChangesEntry[] {
-    return <any[]>this.db
-      .prepare(
-        `select * from ${this.tableName} where tabId = ? and timestamp >= ? and timestamp <= ?`,
-      )
-      .all(tabId, startTime, endTime);
+    return <any[]>(
+      this.db
+        .prepare(
+          `select * from ${this.tableName} where tabId = ? and timestamp >= ? and timestamp <= ?`,
+        )
+        .all(tabId, startTime, endTime)
+    );
   }
 
   public getChangesByTabIdAndTime(): { tabId: number; timestamp: number; count: number }[] {
     if (!this.hasLoadedCounts) {
       this.hasLoadedCounts = true;
-      const timestamps = <any[]>this.db.prepare(`select timestamp, tabId from ${this.tableName}`).all();
+      const timestamps = <any[]>(
+        this.db.prepare(`select timestamp, tabId from ${this.tableName}`).all()
+      );
       for (const { timestamp, tabId } of timestamps) {
         this.trackChangeTime(tabId, timestamp);
       }
@@ -81,8 +91,10 @@ export default class StorageChangesTable extends SqliteTable<IStorageChangesEntr
     return times;
   }
 
-  private trackChangeTime(tabId: number, timestamp: number): void {
+  private trackChangeTime(tabId: number | null | undefined, timestamp: number | undefined): void {
     this.hasLoadedCounts = true;
+    // a change with no tab or time can't be placed on a tab's timeline
+    if (typeof tabId !== 'number' || typeof timestamp !== 'number') return;
     const key = `${tabId}_${timestamp}`;
     this.changesByTabIdAndTime[key] ??= { tabId, timestamp, count: 0 };
     this.changesByTabIdAndTime[key].count += 1;

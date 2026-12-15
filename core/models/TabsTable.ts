@@ -21,7 +21,7 @@ export default class TabsTable extends SqliteTable<ITabsRecord> {
     tabId: number,
     pageId: string,
     devtoolsSessionId: string,
-    viewPort: IViewport,
+    viewPort: IViewport | undefined,
     parentTabId?: number,
   ): void {
     return this.queuePendingInsert([
@@ -29,10 +29,10 @@ export default class TabsTable extends SqliteTable<ITabsRecord> {
       parentTabId,
       pageId,
       devtoolsSessionId,
-      viewPort.width,
-      viewPort.height,
-      viewPort.positionX,
-      viewPort.positionY,
+      viewPort?.width,
+      viewPort?.height,
+      viewPort?.positionX,
+      viewPort?.positionY,
       Date.now(),
     ]);
   }

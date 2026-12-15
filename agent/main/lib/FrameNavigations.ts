@@ -35,7 +35,7 @@ export default class FrameNavigations
   }
 
   public history: INavigation[] = [];
-  public initiatedUserAction?: { startCommandId: number; reason: NavigationReason };
+  public initiatedUserAction?: { startCommandId: number | undefined; reason: NavigationReason };
 
   public logger: IBoundLog;
 
@@ -121,7 +121,7 @@ export default class FrameNavigations
   public onNavigationRequested(
     reason: NavigationReason | undefined,
     url: string,
-    commandId: number,
+    commandId: number | undefined,
     loaderId: string | undefined,
     browserRequestId?: string,
   ): INavigation | undefined {
@@ -240,7 +240,7 @@ export default class FrameNavigations
 
   public onHttpRequested(
     url: string,
-    lastCommandId: number,
+    lastCommandId: number | undefined,
     redirectedFromUrl: string,
     browserRequestId: string,
     loaderId: string | undefined,

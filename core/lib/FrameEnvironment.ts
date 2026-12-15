@@ -56,13 +56,13 @@ export default class FrameEnvironment
     return this.frame.id;
   }
 
-  public get parentId(): number {
+  public get parentId(): number | undefined {
     return this.parentFrame?.id;
   }
 
   public get parentFrame(): FrameEnvironment | null {
     if (this.frame.parentId) {
-      return this.tab.frameEnvironmentsByDevtoolsId.get(this.frame.parentId);
+      return this.tab.frameEnvironmentsByDevtoolsId.get(this.frame.parentId) ?? null;
     }
     return null;
   }
@@ -95,10 +95,11 @@ export default class FrameEnvironment
 
   public readonly tab: Tab;
   public readonly createdTime: Date;
-  public readonly createdAtCommandId: number;
+  public readonly createdAtCommandId: number | undefined;
   public frame: Frame;
   public isReady: Promise<Error | void>;
-  public domNodeId: number;
+  /** The frame element's node id in the parent frame (child frames only, once found). */
+  public domNodeId: number | undefined;
 
   protected readonly logger: IBoundLog;
 
@@ -107,7 +108,7 @@ export default class FrameEnvironment
   private isClosing = false;
   private readonly commandRecorder: CommandRecorder;
   private readonly filePathsToClean: string[] = [];
-  private lastDomChangeDocumentNavigationId: number;
+  private lastDomChangeDocumentNavigationId: number | undefined;
   private lastDomChangeTimestamp = 0;
   private isTrackingMouse = false;
 
@@ -183,8 +184,9 @@ export default class FrameEnvironment
       }
       this.events.close();
       this.commandRecorder.cleanup();
-    } catch (error) {
-      if (!error.message.includes('Target closed') && !(error instanceof CanceledPromiseError)) {
+    } catch (thrown) {
+      const error = thrown as Error;
+      if (!error.message?.includes('Target closed') && !(error instanceof CanceledPromiseError)) {
         this.logger.error('FrameEnvironment.ClosingError', { error, parentLogId });
       }
     }
@@ -259,7 +261,7 @@ export default class FrameEnvironment
       }
       return value;
     } catch (error) {
-      if (isolateFromWebPageEnvironment) addMainWorldHint(error);
+      if (isolateFromWebPageEnvironment) addMainWorldHint(error as Error);
       throw error;
     }
   }
@@ -280,9 +282,11 @@ export default class FrameEnvironment
     saveToDb = true,
   ): Promise<IDetachedElement[]> {
     const { nodePointer } = await this.frame.jsPath.getNodePointer(jsPath);
+    if (!nodePointer) throw new Error('The element to detach was not found.');
     await this.flushPageEventsRecorder();
     const navigation = this.navigations.lastHttpNavigationRequest;
-    const commandId = this.session.commands.lastId;
+    // detachElement runs inside a command, so a command id exists
+    const commandId = this.session.commands.lastId!;
     const domChangesTimestamp = this.lastDomChangeTimestamp;
 
     const elements: IDetachedElement[] = [];
@@ -297,7 +301,7 @@ export default class FrameEnvironment
           tabId: this.tab.id,
           nodeType: item.type,
           nodePreview: item.preview,
-          frameNavigationId: navigation.id,
+          frameNavigationId: navigation?.id,
           commandId,
           domChangesTimestamp,
           timestamp,
@@ -313,7 +317,7 @@ export default class FrameEnvironment
         tabId: this.tab.id,
         nodeType: nodePointer.type,
         nodePreview: nodePointer.preview,
-        frameNavigationId: navigation.id,
+        frameNavigationId: navigation?.id,
         commandId,
         domChangesTimestamp,
         timestamp,
@@ -361,7 +365,8 @@ export default class FrameEnvironment
   }
 
   public getUrl(): Promise<string> {
-    return Promise.resolve(this.navigations.currentUrl || this.frame.url);
+    // a frame has no url until Chrome reports its first document, which is about:blank
+    return Promise.resolve(this.navigations.currentUrl || this.frame.url || 'about:blank');
   }
 
   public isPaintingStable(): Promise<boolean> {
@@ -378,9 +383,9 @@ export default class FrameEnvironment
 
   public async getCookies(): Promise<ICookie[]> {
     await this.frame.waitForLoad();
-    return await this.session.browserContext.getCookies(
-      new URL(this.frame.securityOrigin ?? this.frame.url),
-    );
+    return await this.session
+      .requireBrowserContext()
+      .getCookies(new URL(this.frame.securityOrigin ?? this.frame.url));
   }
 
   public async setCookie(
@@ -399,7 +404,7 @@ b) Use the UserProfile feature to set cookies for 1 or more domains before they'
 
     await this.frame.waitForLoad();
     const url = this.navigations.currentUrl;
-    await this.session.browserContext.addCookies([
+    await this.session.requireBrowserContext().addCookies([
       {
         name,
         value,
@@ -414,7 +419,7 @@ b) Use the UserProfile feature to set cookies for 1 or more domains before they'
     const cookies = await this.getCookies();
     for (const cookie of cookies) {
       if (name === cookie.name) {
-        await this.session.browserContext.addCookies([
+        await this.session.requireBrowserContext().addCookies([
           {
             name,
             value: '',
@@ -426,7 +431,7 @@ b) Use the UserProfile feature to set cookies for 1 or more domains before they'
         return true;
       }
     }
-    await this.session.browserContext.addCookies([
+    await this.session.requireBrowserContext().addCookies([
       {
         name,
         value: '',
@@ -438,7 +443,7 @@ b) Use the UserProfile feature to set cookies for 1 or more domains before they'
     return true;
   }
 
-  public async getChildFrameEnvironment(jsPath: IJsPath): Promise<IFrameMeta> {
+  public async getChildFrameEnvironment(jsPath: IJsPath): Promise<IFrameMeta | null> {
     await this.frame.waitForLoad();
     const nodeId = await this.frame.jsPath.getNodePointerId(jsPath);
     if (!nodeId) return null;
@@ -451,6 +456,7 @@ b) Use the UserProfile feature to set cookies for 1 or more domains before they'
         return frame.toJSON();
       }
     }
+    return null;
   }
 
   public async runDomAssertions(
@@ -495,7 +501,7 @@ b) Use the UserProfile feature to set cookies for 1 or more domains before they'
   public async waitForLoad(
     status: ILoadStatus,
     options: IWaitForOptions = {},
-  ): Promise<INavigation> {
+  ): Promise<INavigation | undefined> {
     await this.isReady;
     return this.frame.waitForLoad({ loadStatus: status, ...options });
   }
@@ -505,8 +511,12 @@ b) Use the UserProfile feature to set cookies for 1 or more domains before they'
     options?: IWaitForOptions,
   ): Promise<IResourceMeta> {
     const location = await this.frame.waitForLocation(trigger, options);
+    if (!location) throw new Error(`No navigation was found for the location change (${trigger}).`);
     const resourceId = location.resourceId ?? (await location.resourceIdResolvable.promise);
-    return this.session.resources.get(resourceId);
+    const resource = this.session.resources.get(resourceId);
+    if (!resource)
+      throw new Error(`The resource (${resourceId}) of this location change was not found.`);
+    return resource;
   }
 
   public async flushPageEventsRecorder(): Promise<void> {
@@ -530,7 +540,8 @@ b) Use the UserProfile feature to set cookies for 1 or more domains before they'
       this.flushPageEventsRecorderResolvers.get(id)?.resolve();
       this.flushPageEventsRecorderResolvers.delete(id);
     }
-    const hasRecords = results.some(x => x.length > 0);
+    // a flush id (the last entry) counts too, so a flush always reports back
+    const hasRecords = results.some(x => !!x && x.length > 0);
     if (!hasRecords) return false;
 
     const commands = this.session.commands;
@@ -556,9 +567,12 @@ b) Use the UserProfile feature to set cookies for 1 or more domains before they'
     }
 
     let lastCommand = commands.last;
-    if (!lastCommand) return; // nothing to store yet
+    if (!lastCommand) return false; // nothing to store yet
 
-    let documentNavigation = this.navigations.get(this.lastDomChangeDocumentNavigationId);
+    let documentNavigation: INavigation | undefined =
+      this.lastDomChangeDocumentNavigationId !== undefined
+        ? this.navigations.get(this.lastDomChangeDocumentNavigationId)
+        : undefined;
     const db = this.session.db;
 
     const records: ITabEventParams['page-events']['records'] = {
@@ -685,6 +699,7 @@ b) Use the UserProfile feature to set cookies for 1 or more domains before they'
 
   public removeRemoteEventListener(listenerId: string): Promise<any> {
     const details = this.session.commands.getRemoteEventListener(listenerId);
+    if (!details) return Promise.resolve();
     this.off(details.type as any, details.listenFn);
     return Promise.resolve();
   }

@@ -5,7 +5,9 @@ function dumpStorage(storage: Storage) {
   const store: [string, string][] = [];
   for (let i = 0; i < storage.length; i += 1) {
     const key = storage.key(i);
-    store.push([key, storage.getItem(key)]);
+    const value = key === null ? null : storage.getItem(key);
+    // skip an entry removed while reading
+    if (key !== null && value !== null) store.push([key, value]);
   }
   return store;
 }
@@ -29,11 +31,12 @@ async function exportIndexedDbs(dbNames: string[]) {
       // eslint-disable-next-line promise/param-names
       const rejectPromise = new Promise<IIndexedDB>((_, reject) => (transaction.onerror = reject));
 
+      const data: NonNullable<IIndexedDB['data']> = {};
       const db: IIndexedDB = {
         name,
         version: idbDatabase.version,
         objectStores: [],
-        data: {},
+        data,
       };
 
       for (const objectStoreName of objectStoreNames) {
@@ -53,7 +56,7 @@ async function exportIndexedDbs(dbNames: string[]) {
           autoIncrement: store.autoIncrement,
         });
 
-        db.data[objectStoreName] = await readStoreData(store);
+        data[objectStoreName] = await readStoreData(store);
       }
       return Promise.race([db, rejectPromise]);
     }),
@@ -69,7 +72,10 @@ async function readStoreData(store: IDBObjectStore) {
       if (cursor) {
         const key = store.keyPath === null ? cursor.key : undefined;
         let value = cursor.value;
-        if (typeof value === 'object' && !('toJSON' in value && typeof value.toJSON === 'function')) {
+        if (
+          typeof value === 'object' &&
+          !('toJSON' in value && typeof value.toJSON === 'function')
+        ) {
           value = { ...value };
         }
         data.push(TypeSerializer.stringify({ key, value }));
