@@ -14,7 +14,7 @@ import {
 import { URL } from 'url';
 import * as Fs from 'fs';
 import IExecJsPathResult from '@stag-org/unblocked-specification/agent/browser/IExecJsPathResult';
-import { IRequestInit } from '@ulixee/awaited-dom/base/interfaces/official';
+import { IRequestInit } from '@stag-org/awaited-dom/base/interfaces/official';
 import { IFrameEvents } from '@stag-org/unblocked-specification/agent/browser/IFrame';
 import { CanceledPromiseError } from '@stag-org/commons/interfaces/IPendingWaitEvent';
 import ISetCookieOptions from '@stag-org/hero-interfaces/ISetCookieOptions';

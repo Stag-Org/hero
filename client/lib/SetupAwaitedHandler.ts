@@ -1,11 +1,11 @@
-import AwaitedHandler, { NotImplementedError } from '@ulixee/awaited-dom/base/AwaitedHandler';
+import AwaitedHandler, { NotImplementedError } from '@stag-org/awaited-dom/base/AwaitedHandler';
 import { IJsPath , INodePointer } from '@stag-org/js-path';
-import AwaitedPath from '@ulixee/awaited-dom/base/AwaitedPath';
-import Constructable from '@ulixee/awaited-dom/base/Constructable';
+import AwaitedPath from '@stag-org/awaited-dom/base/AwaitedPath';
+import Constructable from '@stag-org/awaited-dom/base/Constructable';
 import IExecJsPathResult from '@stag-org/unblocked-specification/agent/browser/IExecJsPathResult';
 import { getNodePointerFnName } from '@stag-org/unblocked-specification/agent/browser/IJsPathFunctions';
-import StateMachine from '@ulixee/awaited-dom/base/StateMachine';
-import NodeFactory from '@ulixee/awaited-dom/base/NodeFactory';
+import StateMachine from '@stag-org/awaited-dom/base/StateMachine';
+import NodeFactory from '@stag-org/awaited-dom/base/NodeFactory';
 import IAwaitedOptions from '../interfaces/IAwaitedOptions';
 import CoreFrameEnvironment from './CoreFrameEnvironment';
 

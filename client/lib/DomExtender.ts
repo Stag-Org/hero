@@ -1,24 +1,24 @@
-import StateMachine from '@ulixee/awaited-dom/base/StateMachine';
-import { ISuperElement, ISuperNode, ISuperHTMLElement, ISuperNodeList, ISuperHTMLCollection } from '@ulixee/awaited-dom/base/interfaces/super';
-import SuperElement from '@ulixee/awaited-dom/impl/super-klasses/SuperElement';
-import SuperNode from '@ulixee/awaited-dom/impl/super-klasses/SuperNode';
-import SuperHTMLElement from '@ulixee/awaited-dom/impl/super-klasses/SuperHTMLElement';
-import Element from '@ulixee/awaited-dom/impl/official-klasses/Element';
-import Node from '@ulixee/awaited-dom/impl/official-klasses/Node';
-import NodeList from '@ulixee/awaited-dom/impl/official-klasses/NodeList';
-import HTMLCollection from '@ulixee/awaited-dom/impl/official-klasses/HTMLCollection';
-import HTMLElement from '@ulixee/awaited-dom/impl/official-klasses/HTMLElement';
-import AwaitedPath from '@ulixee/awaited-dom/base/AwaitedPath';
+import StateMachine from '@stag-org/awaited-dom/base/StateMachine';
+import { ISuperElement, ISuperNode, ISuperHTMLElement, ISuperNodeList, ISuperHTMLCollection } from '@stag-org/awaited-dom/base/interfaces/super';
+import SuperElement from '@stag-org/awaited-dom/impl/super-klasses/SuperElement';
+import SuperNode from '@stag-org/awaited-dom/impl/super-klasses/SuperNode';
+import SuperHTMLElement from '@stag-org/awaited-dom/impl/super-klasses/SuperHTMLElement';
+import Element from '@stag-org/awaited-dom/impl/official-klasses/Element';
+import Node from '@stag-org/awaited-dom/impl/official-klasses/Node';
+import NodeList from '@stag-org/awaited-dom/impl/official-klasses/NodeList';
+import HTMLCollection from '@stag-org/awaited-dom/impl/official-klasses/HTMLCollection';
+import HTMLElement from '@stag-org/awaited-dom/impl/official-klasses/HTMLElement';
+import AwaitedPath from '@stag-org/awaited-dom/base/AwaitedPath';
 import { INodePointer } from '@stag-org/js-path';
 import { IElementInteractVerification } from '@stag-org/unblocked-specification/agent/interact/IInteractions';
-import SuperNodeList from '@ulixee/awaited-dom/impl/super-klasses/SuperNodeList';
-import SuperHTMLCollection from '@ulixee/awaited-dom/impl/super-klasses/SuperHTMLCollection';
+import SuperNodeList from '@stag-org/awaited-dom/impl/super-klasses/SuperNodeList';
+import SuperHTMLCollection from '@stag-org/awaited-dom/impl/super-klasses/SuperHTMLCollection';
 import { KeyboardKey } from '@stag-org/unblocked-specification/agent/interact/IKeyboardLayoutUS';
-import XPathResult from '@ulixee/awaited-dom/impl/official-klasses/XPathResult';
-import { createSuperDocument, createSuperNode } from '@ulixee/awaited-dom/impl/create';
+import XPathResult from '@stag-org/awaited-dom/impl/official-klasses/XPathResult';
+import { createSuperDocument, createSuperNode } from '@stag-org/awaited-dom/impl/create';
 import { KeyboardShortcuts } from '@stag-org/unblocked-specification/agent/interact/IKeyboardShortcuts';
-import SuperDocument from '@ulixee/awaited-dom/impl/super-klasses/SuperDocument';
-import { IElement, IHTMLCollection, IHTMLElement, INode, INodeList } from '@ulixee/awaited-dom/base/interfaces/official';
+import SuperDocument from '@stag-org/awaited-dom/impl/super-klasses/SuperDocument';
+import { IElement, IHTMLCollection, IHTMLElement, INode, INodeList } from '@stag-org/awaited-dom/base/interfaces/official';
 import { ITypeInteraction } from '../interfaces/IInteractions';
 import CoreFrameEnvironment from './CoreFrameEnvironment';
 import IAwaitedOptions from '../interfaces/IAwaitedOptions';
@@ -59,7 +59,7 @@ interface IBaseExtendNodeList {
   $addToDetachedElements(name?: string): Promise<void>;
 }
 
-declare module '@ulixee/awaited-dom/base/interfaces/super' {
+declare module '@stag-org/awaited-dom/base/interfaces/super' {
   interface ISuperElement extends IBaseExtendNode {}
   interface ISuperNode extends IBaseExtendNode {}
   interface ISuperHTMLElement extends IBaseExtendNode {}
@@ -67,7 +67,7 @@ declare module '@ulixee/awaited-dom/base/interfaces/super' {
   interface ISuperHTMLCollection extends IBaseExtendNodeList {}
 }
 
-declare module '@ulixee/awaited-dom/base/interfaces/official' {
+declare module '@stag-org/awaited-dom/base/interfaces/official' {
   interface IElement extends IBaseExtendNode {}
   interface INode extends IBaseExtendNode {}
   interface IHTMLElement extends IBaseExtendNode {}

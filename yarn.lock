@@ -2047,18 +2047,6 @@
     "@typescript-eslint/types" "8.8.0"
     eslint-visitor-keys "^3.4.3"
 
-"@ulixee/awaited-dom@1.4.2":
-  version "1.4.2"
-  resolved "https://registry.npmjs.org/@ulixee/awaited-dom/-/awaited-dom-1.4.2.tgz"
-  integrity sha512-o32b+rBzB+6qPVzLK7wB0+TcPJ0BqM81zGmZ+dCCxDMGHo030ip0bW7TBf212YvCIEFDWJNIhrLTZ8SYZd1Dkw==
-  dependencies:
-    "@ulixee/js-path" "^2.0.0-alpha.18"
-
-"@ulixee/js-path@^2.0.0-alpha.18":
-  version "2.0.0-alpha.34"
-  resolved "https://registry.yarnpkg.com/@ulixee/js-path/-/js-path-2.0.0-alpha.34.tgz#6c0ab5d0eb5e9d312b525fbc124bb01a9cb943b2"
-  integrity sha512-Q/JHg9LW2uSV7J1eoEta8XUlyntv26ZOE6fBkyhQ2GO+IR1rzRv10qmy8k02q8eKRgtNdvPGPEm8iO2A/nz08g==
-
 "@ungap/structured-clone@^1.2.0":
   version "1.2.0"
   resolved "https://registry.yarnpkg.com/@ungap/structured-clone/-/structured-clone-1.2.0.tgz#756641adb587851b5ccb3e095daf27ae581c8406"

@@ -170,7 +170,7 @@ flowchart TB
    bot detectors and DoubleAgent on loopback, and fails only where Hero does worse than plain
    Chrome. A new Chrome becomes the default after it passes.
 5. **Release.** Pushing a `v<version>` tag runs `New Version`, which builds the Go connect binaries
-   into a GitHub release. The `Publish Packages` workflow, run with that tag, publishes the 17
+   into a GitHub release. The `Publish Packages` workflow, run with that tag, publishes the
    `@stag-org/*` packages to GitHub Packages. The `Rsync` workflow deploys the DoubleAgent server
    code.
 

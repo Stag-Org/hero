@@ -3,8 +3,8 @@ import { XPathResult } from '@stag-org/hero-interfaces/AwaitedDom';
 import { ITestKoaServer } from '@ulixee/hero-testing/helpers';
 import { FrameEnvironment, LocationStatus } from '@stag-org/hero';
 import Dialog from '@stag-org/hero/lib/Dialog';
-import HTMLIFrameElement from '@ulixee/awaited-dom/impl/official-klasses/HTMLIFrameElement';
-import HTMLHeadingElement from '@ulixee/awaited-dom/impl/official-klasses/HTMLHeadingElement';
+import HTMLIFrameElement from '@stag-org/awaited-dom/impl/official-klasses/HTMLIFrameElement';
+import HTMLHeadingElement from '@stag-org/awaited-dom/impl/official-klasses/HTMLHeadingElement';
 
 let koaServer: ITestKoaServer;
 beforeAll(async () => {

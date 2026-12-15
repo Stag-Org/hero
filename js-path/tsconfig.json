@@ -1,0 +1,8 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "composite": true
+  },
+  "include": ["*.ts", "interfaces/*.ts"],
+  "exclude": ["**/tsconfig*.json", "**/node_modules", "test"]
+}

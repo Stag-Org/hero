@@ -2,24 +2,24 @@ import { IJsWorldOptions } from '@stag-org/hero-interfaces/IJsWorld';
 import { BlockedResourceType } from '@stag-org/hero-interfaces/ITabOptions';
 import { bindFunctions } from '@stag-org/commons/lib/utils';
 import ISessionCreateOptions from '@stag-org/hero-interfaces/ISessionCreateOptions';
-import SuperDocument from '@ulixee/awaited-dom/impl/super-klasses/SuperDocument';
+import SuperDocument from '@stag-org/awaited-dom/impl/super-klasses/SuperDocument';
 import IDomStorage from '@stag-org/unblocked-specification/agent/browser/IDomStorage';
 import IUserProfile from '@stag-org/hero-interfaces/IUserProfile';
-import { IRequestInit } from '@ulixee/awaited-dom/base/interfaces/official';
+import { IRequestInit } from '@stag-org/awaited-dom/base/interfaces/official';
 import addGlobalInstance from '@stag-org/commons/lib/addGlobalInstance';
-import Response from '@ulixee/awaited-dom/impl/official-klasses/Response';
+import Response from '@stag-org/awaited-dom/impl/official-klasses/Response';
 import {
   ISuperElement,
   ISuperNode,
   ISuperNodeList,
-} from '@ulixee/awaited-dom/base/interfaces/super';
+} from '@stag-org/awaited-dom/base/interfaces/super';
 import IWaitForResourceOptions from '@stag-org/hero-interfaces/IWaitForResourceOptions';
 import IWaitForElementOptions from '@stag-org/hero-interfaces/IWaitForElementOptions';
 import {
   ILoadStatus,
   ILocationTrigger,
 } from '@stag-org/unblocked-specification/agent/browser/Location';
-import Request from '@ulixee/awaited-dom/impl/official-klasses/Request';
+import Request from '@stag-org/awaited-dom/impl/official-klasses/Request';
 import IWaitForOptions from '@stag-org/hero-interfaces/IWaitForOptions';
 import {
   IElementIsolate,
@@ -27,8 +27,8 @@ import {
   IHTMLIFrameElementIsolate,
   IHTMLObjectElementIsolate,
   INodeIsolate,
-} from '@ulixee/awaited-dom/base/interfaces/isolate';
-import CSSStyleDeclaration from '@ulixee/awaited-dom/impl/official-klasses/CSSStyleDeclaration';
+} from '@stag-org/awaited-dom/base/interfaces/isolate';
+import CSSStyleDeclaration from '@stag-org/awaited-dom/impl/official-klasses/CSSStyleDeclaration';
 import IHeroMeta from '@stag-org/hero-interfaces/IHeroMeta';
 import IScreenshotOptions from '@stag-org/unblocked-specification/agent/browser/IScreenshotOptions';
 import { INodeVisibility } from '@stag-org/js-path';

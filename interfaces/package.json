@@ -3,7 +3,7 @@
   "version": "2.0.0-alpha.37",
   "description": "Core interfaces used by Hero",
   "dependencies": {
-    "@ulixee/awaited-dom": "1.4.2",
+    "@stag-org/awaited-dom": "2.0.0-alpha.37",
     "@stag-org/commons": "2.0.0-alpha.37",
     "@stag-org/js-path": "2.0.0-alpha.37",
     "@stag-org/unblocked-specification": "2.0.0-alpha.37",
