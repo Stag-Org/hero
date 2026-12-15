@@ -635,6 +635,7 @@ export default class Session
         dependencyMap: options.dependencyMap,
         getSessionSummary: this.getSummary.bind(this),
         pluginConfigs: options.pluginConfigs,
+        dataDir: this.core.dataDir,
       },
       this.core.corePluginsById,
     );

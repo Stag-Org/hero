@@ -78,6 +78,61 @@ example.com
 *example.com
 ```
 
+### Block Ads <div class="specs"><i>Connection</i><i>Hero</i></div> {#block-ads}
+
+`blockAds` blocks ad, tracker and analytics requests with filter lists in EasyList syntax, before they
+reach the network. It is off by default. Blocked requests never reach the website or your upstream
+proxy, so pages load faster, metered proxies cost less and session databases are smaller.
+
+```js
+const hero = new Hero({ blockAds: true }); // EasyList and EasyPrivacy
+
+const hero2 = new Hero({
+  blockAds: {
+    lists: ['easylist', 'https://example.com/my-filters.txt'],
+    allow: ['cdn.example.com/player.js', /\/consent\//], // never blocked
+  },
+});
+```
+
+**Download the lists first.** Hero ships no filter lists (they are large, change daily and carry their
+own licences), and a session never downloads them. Run this where Core runs, before the first session
+that blocks ads:
+
+```bash
+npx hero-ad-blocker update                       # EasyList and EasyPrivacy
+npx hero-ad-blocker update easylist https://example.com/my-filters.txt
+npx hero-ad-blocker update --data-dir /var/hero  # if Core's dataDir is not ULX_DATA_DIR
+```
+
+The command saves the lists in `<dataDir>/ad-blocker` and compiles them. Run it once for each set of
+`lists` your sessions use, and again whenever you want newer lists. Set
+`ULX_AD_BLOCK_REFRESH_HOURS` (or `AdBlockerCorePlugin.refreshHours`) to have Core download them again
+in the background when they are older than that; it is off by default, so Core makes no requests of
+its own. A session that sets `blockAds` when its lists are missing fails to start, with the command
+to run.
+
+**What is matched.** Network rules only: host and path patterns, `$third-party`, `$domain`, resource
+types and `@@` exceptions. The first party is the page the request came from, taken from its
+`Referer`, `Origin` and `Sec-Fetch-Site` headers. Element-hiding (cosmetic) rules and scriptlets are
+not applied. The page itself is never blocked, and neither are documents loaded over plain `http:`
+(Chrome sends them without the headers that tell a page from an iframe).
+
+**What gets recorded.** A blocked resource keeps `resource.blockedBy`, the list line that matched, so
+you can see why something is missing.
+
+**What a page can notice.** A blocked request fails the way it does in a browser with a content
+blocker: the connection closes (or the HTTP/2 stream is reset) without a response, so a `<script>` or
+`<img>` fires `onerror` and `fetch` rejects. Many real visitors run a content blocker, so this alone is
+ordinary, and some sites check for it (an "ad blocker detected" wall). Leave `blockAds` off where a
+site treats blocked ads differently, or `allow` the script it checks. Unlike
+[`blockedResourceUrls`](#blocked-urls), which answers with an empty `200`, nothing here pretends a
+resource loaded.
+
+The blocking runs in Core's MITM proxy, so it covers requests from workers and
+[`hero.request`](../advanced-concepts/http-requests.md) too, and it needs the MITM (it does nothing with
+`disableMitm`).
+
 ### Intercepted Resources
 
 This allows you to intercept resources and modify them before they are loaded. This is useful for modifying the response of a request.

@@ -12,6 +12,8 @@ export default interface IResourceMeta {
   type: IResourceType;
   documentUrl: string;
   isRedirect?: boolean;
+  /** Set when a network hook blocked the request, eg the ad-blocking filter-list rule that matched. */
+  blockedBy?: string;
   receivedAtCommandId?: number;
   seenAtCommandId?: number;
 }

@@ -22,7 +22,7 @@ commit.
 - **`2.0.0-alpha.37`** (2026-12-15): JavaScript runs in the isolated world by default, fewer launch
   flags, device screens, `hero.request`, challenge pages, languages from IP, virtual display mode,
   HTTP/2 priority like Chrome, stealth fixes.
-- **Unreleased**: on `main`, not in a release yet.
+- **Unreleased**: on `main`, not yet in a release.
 
 Issue and pull request numbers (#n) refer to
 [Stag-Org/hero](https://github.com/Stag-Org/hero/issues).
@@ -658,6 +658,16 @@ _Since 2.0.0-alpha.36 (#18 to #23), screens since 2.0.0-alpha.37._
   `devices/capture-device.html` reads a real machine's values for adding devices.
 - A coherence test checks that the page, an iframe, a worker and the request headers report the same
   device (#19). `v26/coherence.cjs` prints the same table for any URL.
+
+### Ad and tracker blocking
+
+_Unreleased (#58)._ `blockAds: true` (or `{ lists, allow }`) blocks requests that match filter lists
+in EasyList syntax (EasyList and EasyPrivacy by default) before they reach the network. Lists are
+downloaded only by `npx hero-ad-blocker update`, never by a session. A blocked request fails as it
+does with a browser content blocker, and the resource records the rule in `blockedBy`. See
+[Block Ads](docs/overview/configuration.md#block-ads). Network hooks' `shouldInterceptRequest` now
+also receives the request's method and headers, and may return `{ blockedBy, failRequest }` instead
+of `true`.
 
 ### Headed Chrome on a virtual display
 

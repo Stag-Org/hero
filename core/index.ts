@@ -6,6 +6,7 @@ import ShutdownHandler from '@stag-org/commons/lib/ShutdownHandler';
 import { bindFunctions } from '@stag-org/commons/lib/utils';
 import DefaultBrowserEmulator from '@stag-org/default-browser-emulator';
 import DefaultHumanEmulator from '@stag-org/default-human-emulator';
+import AdBlockerCorePlugin from '@stag-org/ad-blocker-plugin';
 import ICoreConfigureOptions from '@stag-org/hero-interfaces/ICoreConfigureOptions';
 import { ICorePluginClass } from '@stag-org/hero-interfaces/ICorePlugin';
 import { IPluginClass } from '@stag-org/hero-interfaces/IPlugin';
@@ -60,7 +61,10 @@ export default class HeroCore extends TypedEventEmitter<THeroCoreEvents & { clos
    * with every session.
    */
   public static allowSessionAccessFromAnyConnection = false;
-  public static defaultCorePluginsById: { [id: string]: ICorePluginClass } = {};
+  /** Core plugins every session gets. The ad blocker only activates for a session that sets `blockAds`. */
+  public static defaultCorePluginsById: { [id: string]: ICorePluginClass } = {
+    [AdBlockerCorePlugin.id]: AdBlockerCorePlugin,
+  };
   public static events = new TypedEventEmitter<THeroCoreEvents>();
   public static defaultUnblockedPlugins: IUnblockedPluginClass[] = [
     DefaultBrowserEmulator,

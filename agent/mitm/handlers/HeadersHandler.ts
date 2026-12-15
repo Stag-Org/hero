@@ -8,6 +8,7 @@ import IHttpResourceLoadDetails from '@stag-org/unblocked-specification/agent/ne
 import { parseRawHeaders, toLowerCase } from '../lib/Utils';
 import IMitmRequestContext from '../interfaces/IMitmRequestContext';
 import ResourceState from '../interfaces/ResourceState';
+import InterceptorHandler from './InterceptorHandler';
 
 const redirectCodes = new Set([300, 301, 302, 303, 305, 307, 308]);
 
@@ -62,7 +63,14 @@ export default class HeadersHandler {
     }
 
     // if we're going to block this, don't wait for a resource type
-    if (!ctx.resourceType && await session.willInterceptRequest(ctx.url)) {
+    if (
+      !ctx.resourceType &&
+      (await session.willInterceptRequest(
+        ctx.url,
+        undefined,
+        InterceptorHandler.getRequestDetails(ctx),
+      ))
+    ) {
       session.browserRequestMatcher.resolveBrowserRequest(ctx);
       return;
     }

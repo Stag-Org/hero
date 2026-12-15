@@ -258,6 +258,7 @@ export default class MitmRequestContext {
       isHttp2Push: ctx.isHttp2Push,
       browserBlockedReason: ctx.browserBlockedReason,
       browserCanceled: ctx.browserCanceled,
+      blockedBy: ctx.blockedBy,
     };
   }
 

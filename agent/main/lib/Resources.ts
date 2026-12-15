@@ -647,6 +647,7 @@ export default class Resources
       type: resourceType,
       isRedirect: !!redirectedToUrl,
       documentUrl: resourceEvent.documentUrl,
+      blockedBy: (resourceEvent as IRequestSessionResponseEvent).blockedBy,
       request: {
         ...request,
       },
