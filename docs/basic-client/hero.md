@@ -99,6 +99,7 @@ const Hero = require('@stag-org/hero-playground');
     - ipLookupService `string`. The URL of an http based IpLookupService. A list of common options can be found in the [Unblocked Plugin](https://github.com/ulixee/hero/blob/main/plugins/default-browser-emulator/lib/helpers/lookupPublicIp.ts#L81).
     - proxyIp `string`. The optional IP address of your proxy, if known ahead of time.
     - publicIp `string`. The optional IP address of your host machine, if known ahead of time.
+  - allowExternalDriver `boolean`. Let another CDP client (Patchright, Puppeteer) drive this session's browser through [hero.getCdpEndpoint()](#get-cdp-endpoint). The session gets a browser of its own and runs in Chrome's default context. Default `false`. See [External Drivers](../advanced-concepts/external-drivers.md).
   - allowInsecureCertificates `boolean`. Accept website certificates that fail verification (untrusted, expired or for another host) in this session. Defaults to `false`, unless the environment variable `ULX_MITM_ALLOW_INSECURE=true` is set. See [Website Certificates](../overview/configuration.md#website-certificates).
   - resumeSessionId `string`. The sessionId of a session to continue (see `sessionKeepAlive`).
   - resumeSessionToken `string`. The [sessionToken](#sessionToken) of the session to continue. Not needed when it was created on the same connection.
@@ -374,6 +375,12 @@ Bring a tab to the forefront. This will route all interaction (`click`, `type`, 
 #### **Returns**: `Promise<void>`
 
 Alias for [Tab.focus()](../advanced-client/tab.md#focus)
+
+### hero.getCdpEndpoint _()_ {#get-cdp-endpoint}
+
+The DevTools WebSocket URL of this session's browser, for Patchright's `chromium.connectOverCDP(endpoint)` or Puppeteer's `puppeteer.connect({ browserWSEndpoint })`. Needs the `allowExternalDriver` option. Chrome listens on 127.0.0.1 only, so the client must run on the machine that runs Core. See [External Drivers](../advanced-concepts/external-drivers.md).
+
+#### **Returns**: `Promise<string>`
 
 ### hero.getSnippet _(key)_ {#getSnippet}
 

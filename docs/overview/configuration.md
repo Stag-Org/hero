@@ -153,7 +153,7 @@ without a `manifest.json`, fails session creation.
 with sessions that load exactly the same extensions. Each different set of extensions starts its own
 Chrome. Hero loads them through DevTools (`Extensions.loadUnpacked`, with `enableInIncognito` so they
 run in each session's own browser context), since Chrome 137 ignores the `--load-extension` flag.
-This needs Hero's default DevTools pipe, not `useRemoteDebuggingPort`. Packed `.crx` files and Chrome
+It works with `useRemoteDebuggingPort` and `allowExternalDriver` too. Packed `.crx` files and Chrome
 Web Store installs are not supported: unpack the extension first.
 
 **What a page can notice.** Everything the extension does: elements its content scripts add, its
