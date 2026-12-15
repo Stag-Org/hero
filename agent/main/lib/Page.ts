@@ -126,6 +126,7 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
   private readonly events = new EventSubscriber();
 
   private waitTimeouts: { timeout: NodeJS.Timeout; reject: (reason?: any) => void }[] = [];
+  private inputReady?: { loaderId: string; promise: Promise<void> };
 
   constructor(
     devtoolsSession: DevtoolsSession,
@@ -150,8 +151,9 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
       targetId,
     });
     this.logger.info('Page.created');
-    this.keyboard = new Keyboard(devtoolsSession);
-    this.mouse = new Mouse(devtoolsSession, this.keyboard);
+    const waitForInputReady = this.waitForInputReady.bind(this);
+    this.keyboard = new Keyboard(devtoolsSession, waitForInputReady);
+    this.mouse = new Mouse(devtoolsSession, this.keyboard, waitForInputReady);
     this.networkManager = new NetworkManager(
       devtoolsSession,
       this.logger,
@@ -407,6 +409,56 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
 
   async bringToFront(): Promise<void> {
     await this.devtoolsSession.send('Page.bringToFront');
+  }
+
+  /**
+   * Headed Chrome drops every input event sent to a newly committed document until that document's
+   * first frame reaches the browser (paint holding: input stays away from a page the user can't see
+   * yet). Headless Chrome shows frames at once, but a headed window on a busy machine can take
+   * seconds, and a click or key sent in that gap is lost without an error. Waits for the document's
+   * first paint or, for a page that never reports one (blank), its first animation frame plus Blink's
+   * 500 ms commit hold and two more frames; at most 5 seconds. Keyboard and Mouse call this before
+   * each event; it evaluates once per document, and never in headless Chrome.
+   */
+  async waitForInputReady(): Promise<void> {
+    if (!this.browserContext.browser.engine.isHeaded || this.isClosing || this.activeDialog) return;
+    const frame = this.mainFrame;
+    if (!frame) return;
+    const loaderId = frame.activeLoaderId ?? '';
+    if (this.inputReady?.loaderId !== loaderId) {
+      const promise = frame
+        .evaluate<boolean>(
+          `new Promise(resolve => {
+            if (performance.getEntriesByType('paint').length) return resolve(true);
+            let done = false;
+            const finish = painted => {
+              if (done) return;
+              done = true;
+              observer.disconnect();
+              resolve(painted);
+            };
+            const observer = new PerformanceObserver(() => finish(true));
+            observer.observe({ type: 'paint' });
+            // a page that never paints (blank): Blink holds commits for at most 500 ms, then the
+            // next frames reach the browser
+            const nextFrame = () => new Promise(r => requestAnimationFrame(() => r()));
+            nextFrame()
+              .then(() => new Promise(r => setTimeout(r, 500)))
+              .then(nextFrame)
+              .then(nextFrame)
+              .then(() => finish(false));
+            setTimeout(() => finish(false), 5000);
+          })`,
+          { isolateFromWebPageEnvironment: true, shouldAwaitExpression: true, timeoutMs: 10e3 },
+        )
+        .then(() => undefined)
+        .catch(() => {
+          // navigated away or closed: the next event checks the new document
+          if (this.inputReady?.promise === promise) this.inputReady = undefined;
+        });
+      this.inputReady = { loaderId, promise };
+    }
+    await this.inputReady.promise;
   }
 
   async dismissDialog(accept: boolean, promptText?: string): Promise<void> {

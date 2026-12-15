@@ -687,6 +687,11 @@ default, and `showChrome: true` is the same as `'headed'`. `docker/Dockerfile` b
 runs this way. See [Display Modes](docs/advanced-concepts/display-modes.md) for what differs between
 the modes and what each costs.
 
+_Unreleased (follow-up to #54)._ In `headed` and `virtual` modes, Chrome drops clicks and keys sent
+to a new page before its first frame reaches the screen. Every mouse and keyboard event, including
+`page.keyboard` and `page.mouse` in the agent, now waits for that (once per page load, at most 5
+seconds), where Hero used to give up after one second and the agent didn't wait at all.
+
 ### Choose the JavaScript world per call
 
 _Since 2.0.0-alpha.37 (#42)._ `getJsValue(path, { world })`, `executeJs({ world }, fn, ...args)` and
