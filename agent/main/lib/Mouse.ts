@@ -54,10 +54,19 @@ export default class Mouse {
   private devtoolsSession: DevtoolsSession;
   private keyboard: Keyboard;
   private button: IMouseButton | 'none' = 'none';
+  private readonly waitForInputReady: () => Promise<void>;
 
-  constructor(devtoolsSession: DevtoolsSession, keyboard: Keyboard) {
+  /**
+   * @param waitForInputReady resolves once the page accepts input (see Page.waitForInputReady)
+   */
+  constructor(
+    devtoolsSession: DevtoolsSession,
+    keyboard: Keyboard,
+    waitForInputReady?: () => Promise<void>,
+  ) {
     this.devtoolsSession = devtoolsSession;
     this.keyboard = keyboard;
+    this.waitForInputReady = waitForInputReady ?? (() => Promise.resolve());
   }
 
   async move(x: number, y: number): Promise<void> {
@@ -67,6 +76,7 @@ export default class Mouse {
     this.position.x = roundedX;
     this.position.y = roundedY;
 
+    await this.waitForInputReady();
     await this.devtoolsSession.send('Input.dispatchMouseEvent', {
       type: 'mouseMoved',
       button: this.button,
@@ -79,6 +89,7 @@ export default class Mouse {
   async down(options: IMouseOptions = {}): Promise<void> {
     const { button = 'left', clickCount = 1 } = options;
     this.button = button;
+    await this.waitForInputReady();
     await this.devtoolsSession.send('Input.dispatchMouseEvent', {
       type: 'mousePressed',
       button,
@@ -92,6 +103,7 @@ export default class Mouse {
   async up(options: IMouseOptions = {}): Promise<void> {
     const { button = 'left', clickCount = 1 } = options;
     this.button = 'none';
+    await this.waitForInputReady();
     await this.devtoolsSession.send('Input.dispatchMouseEvent', {
       type: 'mouseReleased',
       button,
@@ -108,6 +120,7 @@ export default class Mouse {
 
     if (deltaY === 0 && deltaY === 0) return;
 
+    await this.waitForInputReady();
     await this.devtoolsSession.send('Input.dispatchMouseEvent', {
       type: 'mouseWheel',
       x: 0,

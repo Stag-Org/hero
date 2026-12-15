@@ -28,9 +28,14 @@ export class Keyboard implements IKeyboard {
   public modifiers = 0;
   private devtoolsSession: DevtoolsSession;
   private pressedKeys = new Set<string>();
+  private readonly waitForInputReady: () => Promise<void>;
 
-  constructor(devtoolsSession: DevtoolsSession) {
+  /**
+   * @param waitForInputReady resolves once the page accepts input (see Page.waitForInputReady)
+   */
+  constructor(devtoolsSession: DevtoolsSession, waitForInputReady?: () => Promise<void>) {
     this.devtoolsSession = devtoolsSession;
+    this.waitForInputReady = waitForInputReady ?? (() => Promise.resolve());
   }
 
   async down(key: IKeyboardKey): Promise<void> {
@@ -42,6 +47,7 @@ export class Keyboard implements IKeyboard {
     const commands = this.macCommandsForCode(description.code);
 
     const text = description.text;
+    await this.waitForInputReady();
     await this.devtoolsSession.send('Input.dispatchKeyEvent', {
       type: text ? 'keyDown' : 'rawKeyDown',
       modifiers: this.modifiers,
@@ -58,6 +64,7 @@ export class Keyboard implements IKeyboard {
   }
 
   async command(command: string): Promise<void> {
+    await this.waitForInputReady();
     await this.devtoolsSession.send('Input.dispatchKeyEvent', {
       type: 'rawKeyDown',
       commands: [command],
@@ -69,6 +76,7 @@ export class Keyboard implements IKeyboard {
 
     this.modifiers &= ~Keyboard.modifierBit(description.key);
     this.pressedKeys.delete(description.code);
+    await this.waitForInputReady();
     await this.devtoolsSession.send('Input.dispatchKeyEvent', {
       type: 'keyUp',
       modifiers: this.modifiers,
@@ -80,6 +88,7 @@ export class Keyboard implements IKeyboard {
   }
 
   async sendCharacter(char: string): Promise<void> {
+    await this.waitForInputReady();
     await this.devtoolsSession.send('Input.insertText', { text: char });
   }
 
@@ -90,6 +99,7 @@ export class Keyboard implements IKeyboard {
   }
 
   async insertText(text: string): Promise<void> {
+    await this.waitForInputReady();
     await this.devtoolsSession.send('Input.insertText', { text });
   }
 
