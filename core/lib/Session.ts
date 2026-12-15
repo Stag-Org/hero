@@ -178,6 +178,12 @@ export default class Session
     }
     options.sessionPersistence ??= core.options.disableSessionPersistence !== true;
 
+    if (options.extensions?.length) {
+      options.extensions = core.resolveExtensionPaths(options.extensions);
+    } else {
+      delete options.extensions;
+    }
+
     this.createdTime = Date.now();
     this.id = this.assignId(options.sessionId);
     if (options.sessionDbDirectory) {

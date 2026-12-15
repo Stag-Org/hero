@@ -133,6 +133,34 @@ The blocking runs in Core's MITM proxy, so it covers requests from workers and
 [`hero.request`](../advanced-concepts/http-requests.md) too, and it needs the MITM (it does nothing with
 `disableMitm`).
 
+### Unpacked Extensions <div class="specs"><i>Connection</i><i>Hero</i><i>Core</i></div> {#extensions}
+
+`extensions` loads unpacked Chrome extensions (folders that hold a `manifest.json`) into the
+session's browser. Their content scripts run in the session's pages and their service workers run in
+the browser, the same as a user who installed them.
+
+```js
+const hero = new Hero({ extensions: ['extensions/my-extension'] });
+```
+
+**Where the folders can be.** Paths are resolved against Core's [dataDir](#data-dir) and must be
+inside it, because an extension runs code in the browser on the machine running Core. Copy the
+folders there, or have the operator set `HeroCore.allowExtensionsOutsideDataDir = true` when every
+client that connects to Core is trusted with its file system. A folder outside the dataDir, or one
+without a `manifest.json`, fails session creation.
+
+**What it costs.** An extension runs in every context of its browser, so sessions only share a browser
+with sessions that load exactly the same extensions. Each different set of extensions starts its own
+Chrome. Hero loads them through DevTools (`Extensions.loadUnpacked`, with `enableInIncognito` so they
+run in each session's own browser context), since Chrome 137 ignores the `--load-extension` flag.
+This needs Hero's default DevTools pipe, not `useRemoteDebuggingPort`. Packed `.crx` files and Chrome
+Web Store installs are not supported: unpack the extension first.
+
+**What a page can notice.** Everything the extension does: elements its content scripts add, its
+`web_accessible_resources` (pages probe for known extension ids this way) and the requests it sends.
+Hero also starts Chrome with `--enable-unsafe-extension-debugging` when a session loads extensions; a
+page can't read Chrome's flags, but load only the extensions you need.
+
 ### Intercepted Resources
 
 This allows you to intercept resources and modify them before they are loaded. This is useful for modifying the response of a request.

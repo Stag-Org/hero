@@ -678,6 +678,14 @@ token. Snapshots give each control a `ref` (Hero's node id) and Markdown is conv
 the page as read in the isolated world. The operator sets proxy, identity, domain rules and a page
 budget; the model can't. See [mcp/README.md](mcp/README.md).
 
+### Unpacked Chrome extensions
+
+_Unreleased (#62)._ `extensions: ['extensions/my-extension']` loads unpacked extensions into the
+session's browser through DevTools (`Extensions.loadUnpacked`), since Chrome 137 ignores
+`--load-extension`. Folders must be inside Core's dataDir unless the operator sets
+`HeroCore.allowExtensionsOutsideDataDir = true`. Sessions with different extensions never share a
+browser. See [Unpacked Extensions](docs/overview/configuration.md#extensions).
+
 ### Headed Chrome on a virtual display
 
 _Since 2.0.0-alpha.37 (#54)._ `displayMode: 'headless' | 'headed' | 'virtual'` (or

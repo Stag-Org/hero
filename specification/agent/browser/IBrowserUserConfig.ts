@@ -16,4 +16,10 @@ export default interface IBrowserUserConfig {
   disableMitm?: boolean;
   noChromeSandbox?: boolean;
   useRemoteDebuggingPort?: boolean;
+  /**
+   * Absolute paths of unpacked Chrome extensions (folders with a manifest.json) to load into the browser. Sessions
+   * with extensions get a browser shared only with sessions that ask for the same extensions. Needs the DevTools
+   * pipe (not useRemoteDebuggingPort).
+   */
+  extensions?: string[];
 }

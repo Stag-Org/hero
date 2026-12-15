@@ -57,6 +57,15 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
     return this.majorVersion >= 85;
   }
 
+  /** Unpacked extensions this browser loads at launch (absolute paths), and the ids Chrome gave them. */
+  public readonly extensions: string[] = [];
+  public readonly extensionIdsByPath: Record<string, string> = {};
+
+  /** Equal for browsers that load the same extensions: only those may share a browser. */
+  public get extensionsKey(): string {
+    return [...this.extensions].sort().join('\n');
+  }
+
   public launchPromise = new Resolvable<void | Error>();
   // what Chrome renders with, read after launch: eg "ANGLE (Google, Vulkan 1.3.0 (SwiftShader ...))"
   public rendering?: { renderer: string; isSoftware: boolean };
@@ -100,6 +109,7 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
       browserUserConfig.displayMode ??= env.displayMode;
     }
     browserUserConfig.showChrome ??= env.showChrome;
+    this.extensions.push(...new Set(browserUserConfig.extensions ?? []));
 
     this.applyDefaultLaunchArgs(browserUserConfig);
     this.setUserDataDir();
@@ -169,6 +179,7 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
         await this.process.isProcessFunctionalPromise;
         // Needs to be after isProcessFunctionalPromise to make sure our transport is ready
         await this.testConnection();
+        await this.loadExtensions();
 
         this.process.once('close', () => this.emit('close'));
 
@@ -395,6 +406,29 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
     this.connection.once('disconnected', this.emit.bind(this, 'close'));
   }
 
+  /**
+   * Branded Chrome ignores --load-extension since Chrome 137; DevTools' Extensions.loadUnpacked (over the pipe) is
+   * the supported route. enableInIncognito lets the extension run in the off-the-record contexts Hero gives each
+   * session (Chrome 158 honours it; without it content scripts run only in the default context).
+   */
+  private async loadExtensions(): Promise<void> {
+    for (const path of this.extensions) {
+      try {
+        const { id } = await (this.devtoolsSession as any).send('Extensions.loadUnpacked', {
+          path,
+          enableInIncognito: true,
+        });
+        this.extensionIdsByPath[path] = id;
+      } catch (error) {
+        error.message = `Could not load the extension at ${path}: ${error.message}`;
+        throw error;
+      }
+    }
+    if (this.extensions.length) {
+      log.info('Browser.ExtensionsLoaded', { extensionIdsByPath: this.extensionIdsByPath, sessionId: null });
+    }
+  }
+
   private applyDefaultLaunchArgs(options: IBrowserUserConfig): void {
     const launchArgs = [
       ...this.engine.launchArguments,
@@ -413,6 +447,11 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
         '--proxy-bypass-list=<-loopback>',
         `--proxy-server=localhost:${options.proxyPort}`,
       );
+    }
+
+    if (this.extensions.length) {
+      // Extensions.loadUnpacked answers "Method not available." without it (Chrome 143)
+      launchArgs.push('--enable-unsafe-extension-debugging');
     }
 
     if (options.noChromeSandbox === true) {
@@ -484,8 +523,12 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
 
     const isDevtoolsPanel = targetInfo.url.startsWith('devtools://devtools');
     const isContextLess = !targetInfo.browserContextId;
+    // an extension's own pages (background, offscreen, options) are not the session's tabs
+    const isExtensionPage =
+      targetInfo.type !== 'service_worker' && targetInfo.url.startsWith('chrome-extension://');
     if (
       isContextLess ||
+      isExtensionPage ||
       (event.targetInfo.type === 'page' &&
         !isDevtoolsPanel &&
         this.connectOnlyToPageTargets &&
