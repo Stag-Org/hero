@@ -144,7 +144,9 @@ Ulixee stopped packaging Chrome at 148 (npm packages stop at 144), so Stag-Org b
   both the package and the download.
 - Hero looks up `@stag-org/chrome-N-0` first and falls back to `@ulixee/chrome-N-0`, so the older versions the test
   matrix uses (120, 130, 135) and the current default `@ulixee/chrome-143-0` still work. The default moves to
-  159 in #7, once there is emulation data for it (#5).
+  159 in #7, once there is emulation data for it (#5). _Since #131, the weekly 130 and 135 runs install
+  `@stag-org/chrome-130-0` and `@stag-org/chrome-135-0` (Ulixee's builds copied into Stag-Org/chrome-versions),
+  so nothing in the repository installs a `@ulixee/chrome-*` package any more._
 - Hero itself depends on `@stag-org/chrome-app`, so installing this repository needs the GitHub Packages token in
   `~/.npmrc` too (CI writes one in each workflow).
 

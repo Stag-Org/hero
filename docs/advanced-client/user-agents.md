@@ -11,8 +11,13 @@ User Agent rotation is one of the ways developers have traditionally provided "n
 As the versions of browsers have gotten easier to differentiate, it is also becoming more common for a website to decide you are saying you run a Chrome version, but your features indicate otherwise. For this reason, Hero defaults to round-robining between real UserAgent strings that have been extracted by watching Chrome's auto-update tooling. A user can install multiple browsers:
 
 ```bash
-npm i --save @ulixee/chrome-104-0 @ulixee/chrome-105-0 @ulixee/chrome-106-0
+npm i --save @stag-org/chrome-158-0 @stag-org/chrome-135-0 @stag-org/chrome-130-0
 ```
+
+Every Chrome package Hero uses is a `@stag-org/chrome-N-0` package on GitHub Packages, including the
+older Chrome 135 and 130. Installing one needs a GitHub token that can read Stag-Org's Chrome
+releases; see [MIGRATING.md](../../MIGRATING.md#older-chromes-are-stag-org-packages-too) for the
+packages there are and what older Chrome can't do.
 
 When those browsers are installed, they will be automatically added to the round-robin of UserAgents. Whenever a new Hero instance is created, one of the installed Browsers is chosen at random, and a UserAgent string created by the [Unblocked RealUserAgents](https://github.com/ulixee/hero/tree/main/real-user-agents) project will be selected at random as well. Operating systems are rotated through Mac OS 10.10 to Mac OS 12, and Windows 7-11.
 

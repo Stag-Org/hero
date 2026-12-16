@@ -32,7 +32,7 @@ Once you're ready to graduate to deploying, check out the docs here: [Deploying 
 
 - **Node.js:** >=20 (package.json). CI tests Node 26.
 - **Where Hero runs:** every pull request is tested on Windows (windows-latest) and Linux (Ubuntu 22.04). macOS is tested on demand (the `run-macos` label).
-- **Default Chrome:** 158, from `@stag-org/chrome-158-0`. Older Chromes tested weekly on Linux: 135, 130.
+- **Default Chrome:** 158, from `@stag-org/chrome-158-0`. Older Chromes tested weekly on Linux: 135 (`@stag-org/chrome-135-0`), 130 (`@stag-org/chrome-130-0`).
 - **Chrome versions Hero can emulate** (emulator data, newest first):
   - Chrome 158: Windows 10, Windows 11, macOS 13, macOS 14, macOS 15, macOS 26, macOS 27
   - Chrome 143: Windows 10, Windows 11, macOS 12, macOS 13, macOS 14, macOS 15, macOS 26

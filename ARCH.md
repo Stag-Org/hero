@@ -64,7 +64,8 @@ flowchart LR
   from Ulixee's Hero are listed in [MIGRATING.md](./MIGRATING.md).
 - **Stag-Org/chrome-versions** (private) packages Chrome for Hero. Ulixee stopped packaging Chrome,
   so this repository builds every new Chrome major for five operating systems and publishes
-  `@stag-org/chrome-<major>-0`.
+  `@stag-org/chrome-<major>-0`. It also holds copies of Ulixee's Chrome 135 and 130 builds, published
+  as `@stag-org/chrome-135-0` and `@stag-org/chrome-130-0` for the weekly older-Chrome tests.
 - **The data repositories** hold what real browsers look like: user agents and browser profiles
   (`browser-profile-data`), the per-version data the emulator uses (`unblocked-emulator-data`), and
   DoubleAgent's probe data (`double-agent-probes`).
@@ -158,8 +159,10 @@ flowchart TB
 
 1. **Package Chrome.** `Stag-Org/chrome-versions` checks every day for new stable Chrome builds,
    stores the installers for each operating system as release assets, and publishes
-   `@stag-org/chrome-<major>-0` once every OS has a build. Hero looks up `@stag-org/chrome-N-0`
-   first and falls back to Ulixee's `@ulixee/chrome-N-0` for older versions.
+   `@stag-org/chrome-<major>-0` once every OS has a build. Google no longer serves installers for
+   older Chromes, so its "Mirror Ulixee Releases" workflow copies Ulixee's builds instead (Chrome
+   135 and 130 so far). Hero installs no `@ulixee/chrome-*` package; it looks up
+   `@stag-org/chrome-N-0` first and still falls back to `@ulixee/chrome-N-0` if one is installed.
 2. **Profile real browsers.** The `Profiles` workflow sends real Chrome on BrowserStack (Windows and
    macOS) to the DoubleAgent server, which records what each browser sends and exposes: headers,
    TLS, HTTP/2 settings, DOM properties. `Profile:DOM` adds Linux in Docker. Results land in
