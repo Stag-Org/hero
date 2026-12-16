@@ -1,7 +1,7 @@
-import { Helpers } from '@ulixee/hero-testing';
+import { Helpers } from '@stag-org/hero-testing';
 import { InteractionCommand } from '@stag-org/unblocked-specification/agent/interact/IInteractions';
 import IUserProfile from '@stag-org/hero-interfaces/IUserProfile';
-import { ITestKoaServer } from '@ulixee/hero-testing/helpers';
+import { ITestKoaServer } from '@stag-org/hero-testing/helpers';
 import { createPromise } from '@stag-org/commons/lib/utils';
 import { URL } from 'url';
 import { LoadStatus } from '@stag-org/unblocked-specification/agent/browser/Location';

@@ -7,8 +7,8 @@
  * The leak-probe checks are part of the Stealth Score tests, so they only run with HERO_STEALTH_SCORE=1 on Linux,
  * like stealthLeaks.test.ts.
  */
-import { Helpers, Hero } from '@ulixee/hero-testing';
-import { ITestHttpServer } from '@ulixee/hero-testing/helpers';
+import { Helpers, Hero } from '@stag-org/hero-testing';
+import { ITestHttpServer } from '@stag-org/hero-testing/helpers';
 import { Session } from '@stag-org/hero-core';
 import {
   ILeakProbeState,

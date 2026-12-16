@@ -4,8 +4,8 @@ import IDomProfile, {
   IProfileDataByProtocol,
 } from '@double-agent/collect-browser-dom-environment/interfaces/IProfile';
 import IDomPolyfill from '@stag-org/unblocked-specification/plugin/IDomPolyfill';
-import BrowserProfiler from '@ulixee/unblocked-browser-profiler';
-import DomBridger from '@ulixee/unblocked-browser-profiler-dom-bridger';
+import BrowserProfiler from '@stag-org/unblocked-browser-profiler';
+import DomBridger from '@stag-org/unblocked-browser-profiler-dom-bridger';
 import IBaseProfile from '@double-agent/collect/interfaces/IBaseProfile';
 import { gunzipSync } from 'zlib';
 import generatePolyfill from '../generatePolyfill';

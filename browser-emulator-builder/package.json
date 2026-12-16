@@ -1,5 +1,5 @@
 {
-  "name": "@ulixee/unblocked-browser-emulator-builder",
+  "name": "@stag-org/unblocked-browser-emulator-builder",
   "version": "2.0.0-alpha.37",
   "private": true,
   "license": "MIT",
@@ -20,12 +20,12 @@
     "@double-agent/collect-tls-clienthello": "2.0.0-alpha.37",
     "@stag-org/commons": "2.0.0-alpha.37",
     "@stag-org/real-user-agents": "2.0.0-alpha.37",
-    "@ulixee/unblocked-browser-profiler": "2.0.0-alpha.37",
-    "@ulixee/unblocked-browser-profiler-dom-bridger": "2.0.0-alpha.37",
+    "@stag-org/unblocked-browser-profiler": "2.0.0-alpha.37",
+    "@stag-org/unblocked-browser-profiler-dom-bridger": "2.0.0-alpha.37",
     "@stag-org/unblocked-specification": "2.0.0-alpha.37",
     "lodash": "^4.17.20"
   },
   "devDependencies": {
-    "@ulixee/unblocked-agent-testing": "2.0.0-alpha.37"
+    "@stag-org/unblocked-agent-testing": "2.0.0-alpha.37"
   }
 }

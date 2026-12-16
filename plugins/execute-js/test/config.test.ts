@@ -1,4 +1,4 @@
-import { Helpers, Hero } from '@ulixee/hero-testing';
+import { Helpers, Hero } from '@stag-org/hero-testing';
 import Core from '@stag-org/hero-core';
 import { CorePlugin } from '@stag-org/execute-js-plugin';
 import ICorePluginCreateOptions from '@stag-org/hero-interfaces/ICorePluginCreateOptions';

@@ -1,27 +1,27 @@
-{ pkgs, lib, config, inputs, ... }:
-let 
-  pkgs_go_1_23 = import inputs.nixpkgs_go_1_23 { system = pkgs.stdenv.system; };
-in {
-  packages = [ 
-    # TODO remove once we enable languages.go
-    pkgs_go_1_23.go_1_23
-    # Needed for node gyp and pcap
-    pkgs.python311
-    pkgs.python311Packages.libpcap
+{ pkgs, ... }:
+{
+  packages = [
+    # node-gyp (better-sqlite3, pcap) needs Python; DoubleAgent's pcap module needs libpcap
+    pkgs.python3
+    pkgs.libpcap
   ];
-  languages.javascript = rec {
-    package = pkgs.nodejs_20;
+
+  # Major versions only, as everywhere in the repository: nixpkgs supplies the newest release of each
+  # that it has. Node 26 as in CI and .nvmrc.
+  languages.javascript = {
     enable = true;
-    yarn = {
+    package = pkgs.nodejs_26;
+    # pnpm 12, as "devEngines" in package.json requires
+    pnpm = {
       enable = true;
+      package = pkgs.pnpm_12;
       install.enable = true;
-      package = package.pkgs.yarn;
     };
   };
 
-  # TODO enable this once 1.23 is merged upstream
-  # languages.go = {
-  #   package = pkgs_go.go_1_23;
-  #   enable = true;
-  # };
+  # Go 1.27, which agent/mitm-socket/go/go.mod requires (uTLS needs it), to rebuild the MITM socket
+  languages.go = {
+    enable = true;
+    package = pkgs.go_1_27;
+  };
 }

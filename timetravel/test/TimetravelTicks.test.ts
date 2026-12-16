@@ -1,6 +1,6 @@
 import Core, { Session } from '@stag-org/hero-core';
-import { ITestKoaServer } from '@ulixee/hero-testing/helpers';
-import { Helpers } from '@ulixee/hero-testing/index';
+import { ITestKoaServer } from '@stag-org/hero-testing/helpers';
+import { Helpers } from '@stag-org/hero-testing/index';
 import TimetravelTicks from '../player/TimetravelTicks';
 
 let koaServer: ITestKoaServer;

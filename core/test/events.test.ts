@@ -1,6 +1,6 @@
-import { Helpers } from '@ulixee/hero-testing';
+import { Helpers } from '@stag-org/hero-testing';
 import ICoreListenerPayload from '@stag-org/hero-interfaces/ICoreListenerPayload';
-import { ITestKoaServer } from '@ulixee/hero-testing/helpers';
+import { ITestKoaServer } from '@stag-org/hero-testing/helpers';
 import { LocationStatus } from '@stag-org/unblocked-specification/agent/browser/Location';
 import EmittingTransportToClient from '@stag-org/net/lib/EmittingTransportToClient';
 import Core, { Session } from '../index';

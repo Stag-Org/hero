@@ -1,4 +1,4 @@
-import { Helpers } from '@ulixee/hero-testing';
+import { Helpers } from '@stag-org/hero-testing';
 import Resolvable from '@stag-org/commons/lib/Resolvable';
 import { defaultBrowserEngine } from '@stag-org/default-browser-emulator';
 import ConnectionToHeroClient from '../connections/ConnectionToHeroClient';

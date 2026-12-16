@@ -13,8 +13,8 @@
  * Linux only (one page load per operating system). v26/coherence.cjs prints the same values for any url.
  */
 import { isDeepStrictEqual } from 'util';
-import { Helpers, TestLogger } from '@ulixee/unblocked-agent-testing';
-import { ITestHttpServer } from '@ulixee/unblocked-agent-testing/helpers';
+import { Helpers, TestLogger } from '@stag-org/unblocked-agent-testing';
+import { ITestHttpServer } from '@stag-org/unblocked-agent-testing/helpers';
 import Pool from '@stag-org/unblocked-agent/lib/Pool';
 import { LoadStatus } from '@stag-org/unblocked-specification/agent/browser/Location';
 import IDeviceProfile from '@stag-org/unblocked-specification/plugin/IDeviceProfile';

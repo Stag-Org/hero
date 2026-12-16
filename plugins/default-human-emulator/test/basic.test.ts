@@ -6,7 +6,7 @@ import Log from '@stag-org/commons/lib/Logger';
 import { IBoundLog } from '@stag-org/commons/interfaces/ILog';
 import * as rectUtils from '@stag-org/unblocked-agent/lib/rectUtils';
 import IInteractionsHelper from '@stag-org/unblocked-specification/agent/interact/IInteractionsHelper';
-import { Helpers, TestLogger } from '@ulixee/unblocked-agent-testing';
+import { Helpers, TestLogger } from '@stag-org/unblocked-agent-testing';
 import HumanEmulator from '../index';
 
 const { log } = Log(module);

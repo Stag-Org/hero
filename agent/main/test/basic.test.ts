@@ -1,4 +1,4 @@
-import { BrowserUtils, Helpers, TestLogger } from '@ulixee/unblocked-agent-testing/index';
+import { BrowserUtils, Helpers, TestLogger } from '@stag-org/unblocked-agent-testing/index';
 import TypeSerializer, {
   stringifiedTypeSerializerClass,
 } from '@stag-org/commons/lib/TypeSerializer';

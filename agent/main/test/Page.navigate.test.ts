@@ -1,4 +1,4 @@
-import { BrowserUtils, TestLogger } from '@ulixee/unblocked-agent-testing/index';
+import { BrowserUtils, TestLogger } from '@stag-org/unblocked-agent-testing/index';
 import { TestServer } from './server';
 import { Browser, BrowserContext, Page } from '../index';
 

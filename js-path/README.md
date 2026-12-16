@@ -50,7 +50,7 @@ The returned properties will be calculated and returned as follows:
 ## Installation
 
 ```shell script
-npm i --save @stag-org/js-path
+pnpm add @stag-org/js-path
 ```
 
 

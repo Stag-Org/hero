@@ -1,6 +1,6 @@
-import { Helpers, TestLogger } from '@ulixee/unblocked-agent-testing';
+import { Helpers, TestLogger } from '@stag-org/unblocked-agent-testing';
 import { InteractionCommand } from '@stag-org/unblocked-specification/agent/interact/IInteractions';
-import { ITestKoaServer } from '@ulixee/unblocked-agent-testing/helpers';
+import { ITestKoaServer } from '@stag-org/unblocked-agent-testing/helpers';
 import Pool from '@stag-org/unblocked-agent/lib/Pool';
 import Agent from '@stag-org/unblocked-agent/lib/Agent';
 import Page from '@stag-org/unblocked-agent/lib/Page';

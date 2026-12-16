@@ -10,12 +10,12 @@ Packages, because its server builds `double-agent/` without the rest of the repo
 
 - `tsconfig.json`: the base TypeScript config that the root `tsconfig.json` extends.
 - `eslint.js`: the ESLint config (`monorepo(rootDir)`) that the root `.eslintrc.js` builds on.
-- `bin/after-build.js` (`yarn copy:build`, `yarn copy:dist`): copies each workspace's non-TypeScript
+- `bin/after-build.js` (`pnpm run copy:build`, `pnpm run copy:dist`): copies each workspace's non-TypeScript
   files into `build/` (or `build-dist/` with `--dist`) and writes the packages' final `package.json`
   files (`transformPackageJsons.js`).
 - `bin/paths.js`: rewrites paths in the built files so they point into the build tree
   (`adjustPaths.js`).
-- `bin/version-bump.js` (`yarn version:bump`) and `bin/version-check.js` (`yarn version:check`).
+- `bin/version-bump.js` (`pnpm run version:bump`) and `bin/version-check.js` (`pnpm run version:check`).
 
 ## Bins
 

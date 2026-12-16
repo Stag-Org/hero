@@ -1,7 +1,7 @@
 export default interface IBlockAdsOptions {
   /**
    * Filter lists to match against: `easylist`, `easyprivacy`, or the URL of a list in EasyList syntax. Each must
-   * have been downloaded where Core runs (`npx hero-ad-blocker update`). Defaults to EasyList and EasyPrivacy.
+   * have been downloaded where Core runs (`pnpm exec hero-ad-blocker update`). Defaults to EasyList and EasyPrivacy.
    */
   lists?: string[];
   /**

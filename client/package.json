@@ -31,7 +31,7 @@
   },
   "devDependencies": {
     "@stag-org/hero-core": "2.0.0-alpha.37",
-    "@ulixee/hero-testing": "2.0.0-alpha.37"
+    "@stag-org/hero-testing": "2.0.0-alpha.37"
   },
   "publishConfig": {
     "registry": "https://npm.pkg.github.com"

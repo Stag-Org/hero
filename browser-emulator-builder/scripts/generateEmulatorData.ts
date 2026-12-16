@@ -1,5 +1,5 @@
 import '@stag-org/commons/lib/SourceMapSupport';
-import BrowserProfiler from '@ulixee/unblocked-browser-profiler';
+import BrowserProfiler from '@stag-org/unblocked-browser-profiler';
 import * as stableChromeVersions from '@stag-org/real-user-agents/data/stableChromeVersions.json';
 import * as Fs from 'fs';
 import * as Path from 'path';

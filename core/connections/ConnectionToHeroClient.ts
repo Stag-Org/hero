@@ -379,7 +379,7 @@ export default class ConnectionToHeroClient
 
   private serializeError(error: Error): object {
     if (this.isLaunchError(error)) {
-      const message = `Ulixee Cloud failed to launch Chrome - ${error.message}. See Cloud console logs for details.`;
+      const message = `Hero Core failed to launch Chrome - ${error.message}. See Hero Core's console logs for details.`;
       error.stack = error.stack?.replace(error.message, message);
       error.message = message;
     }

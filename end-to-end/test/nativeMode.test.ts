@@ -1,8 +1,8 @@
 import HeroCore, { Session } from '@stag-org/hero-core';
 import Hero, { ConnectionToHeroCore } from '@stag-org/hero';
 import TransportBridge from '@stag-org/net/lib/TransportBridge';
-import { Helpers } from '@ulixee/hero-testing';
-import { ITestKoaServer } from '@ulixee/hero-testing/helpers';
+import { Helpers } from '@stag-org/hero-testing';
+import { ITestKoaServer } from '@stag-org/hero-testing/helpers';
 
 // A full session in native mode (#45): the option reaches the emulator through Core, and no emulator script is sent
 let koaServer: ITestKoaServer;

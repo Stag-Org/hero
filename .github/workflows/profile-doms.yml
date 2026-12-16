@@ -50,18 +50,22 @@ jobs:
         shell: bash
         run: echo "//npm.pkg.github.com/:_authToken=${{ secrets.GITHUB_TOKEN }}" >> ~/.npmrc
 
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: hero/package.json
+
       - uses: actions/setup-node@v4
         with:
           node-version: 26
-          cache: 'yarn'
-          cache-dependency-path: hero/yarn.lock
+          cache: pnpm
+          cache-dependency-path: hero/pnpm-lock.yaml
 
       - name: Install hero
-        run: yarn build:simple
+        run: pnpm run build:simple
         working-directory: ./hero
 
       - name: 'Collect new Browserstack Profiles'
-        run: yarn workspace @ulixee/unblocked-browser-profiler profile:dom-browserstack
+        run: pnpm --filter @stag-org/unblocked-browser-profiler run profile:dom-browserstack
         working-directory: ./hero
         env:
           BROWSERSTACK_USER: ${{ secrets.BROWSERSTACK_USER }}
@@ -69,7 +73,7 @@ jobs:
           BROWSERSTACK_PARALLEL: ${{ vars.BROWSERSTACK_PARALLEL }}
 
       - name: 'Collect Local Doms'
-        run: yarn workspace @ulixee/unblocked-browser-profiler profile:dom-local
+        run: pnpm --filter @stag-org/unblocked-browser-profiler run profile:dom-local
         working-directory: ./hero
         env:
           NODE_ENV: development

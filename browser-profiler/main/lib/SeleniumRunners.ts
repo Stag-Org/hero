@@ -1,6 +1,6 @@
 import { WebDriver } from 'selenium-webdriver';
 import ShutdownHandler from '@stag-org/commons/lib/ShutdownHandler';
-import SeleniumRunner from '@ulixee/double-agent-stacks/lib/SeleniumRunner';
+import SeleniumRunner from '@stag-org/double-agent-stacks/lib/SeleniumRunner';
 import AssignmentsClient from '@double-agent/runner/lib/AssignmentsClient';
 import BrowserStack from './BrowserStack';
 import BrowserProfiler from '../index';

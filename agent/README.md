@@ -10,7 +10,7 @@ Unblocked Agent is an automated web browser that's built to be controlled from e
 ## Installation
 
 ```shell script
-npm i --save @stag-org/unblocked-agent
+pnpm add @stag-org/unblocked-agent
 ```
 
 ## Usage

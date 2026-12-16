@@ -1,4 +1,4 @@
-import { Helpers } from '@ulixee/hero-testing';
+import { Helpers } from '@stag-org/hero-testing';
 import { IChallengeDetector } from '@stag-org/unblocked-specification/agent/browser/IChallenge';
 import ConnectionToHeroClient from '../connections/ConnectionToHeroClient';
 import Core, { Session } from '../index';

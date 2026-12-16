@@ -34,17 +34,21 @@ jobs:
         shell: bash
         run: echo "//npm.pkg.github.com/:_authToken=${{ secrets.GITHUB_TOKEN }}" >> ~/.npmrc
 
+      - uses: pnpm/action-setup@v6
+
       - uses: actions/setup-node@v4
         with:
           node-version: 26
-          cache: yarn
+          cache: pnpm
 
       - name: Build modules
-        run: yarn && yarn build:dist --network-timeout 1000000
+        run: pnpm install --frozen-lockfile && pnpm run build:dist
 
       - name: Set up Go 1.x
         uses: actions/setup-go@v5
         with:
+          # the newest patch release of go.mod's version (security fixes), not the runner's cached one
+          check-latest: true
           go-version-file: agent/mitm-socket/go/go.mod
 
       - name: Build Sockets

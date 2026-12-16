@@ -1,7 +1,7 @@
 import HeroClient, { ConnectionToHeroCore } from '@stag-org/hero';
 import HeroCore, { Session } from '@stag-org/hero-core';
-import { Helpers, Hero } from '@ulixee/hero-testing';
-import { ITestKoaServer } from '@ulixee/hero-testing/helpers';
+import { Helpers, Hero } from '@stag-org/hero-testing';
+import { ITestKoaServer } from '@stag-org/hero-testing/helpers';
 
 import TransportBridge from '@stag-org/net/lib/TransportBridge';
 

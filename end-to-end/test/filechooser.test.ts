@@ -1,4 +1,4 @@
-import { Helpers, Hero } from '@ulixee/hero-testing';
+import { Helpers, Hero } from '@stag-org/hero-testing';
 import { createPromise } from '@stag-org/commons/lib/utils';
 import * as Fs from 'fs';
 

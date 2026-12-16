@@ -39,6 +39,8 @@ jobs:
 
       - uses: actions/checkout@v4
 
+      - uses: pnpm/action-setup@v6
+
       - id: version
         name: Read the version
         run: |
@@ -72,7 +74,7 @@ jobs:
             exit 1
           fi
           echo "//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}" >> ~/.npmrc
-          if npm view "@stag-org/hero@$VERSION" version --registry https://npm.pkg.github.com >/dev/null 2>&1; then
+          if pnpm view "@stag-org/hero@$VERSION" version --registry https://npm.pkg.github.com >/dev/null 2>&1; then
             echo "::error::@stag-org/hero@$VERSION is already published"
             exit 1
           fi
@@ -135,6 +137,8 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
+          # the newest patch release of go.mod's version (security fixes), not the runner's cached one
+          check-latest: true
           go-version-file: agent/mitm-socket/go/go.mod
 
       - name: Create the tag

@@ -1,11 +1,11 @@
 import * as Fs from 'fs';
 import * as Path from 'path';
-import * as Helpers from '@ulixee/unblocked-agent-testing/helpers';
-import { defaultHooks } from '@ulixee/unblocked-agent-testing/browserUtils';
+import * as Helpers from '@stag-org/unblocked-agent-testing/helpers';
+import { defaultHooks } from '@stag-org/unblocked-agent-testing/browserUtils';
 import { inspect } from 'util';
 import { Browser } from '@stag-org/unblocked-agent';
 import Page from '@stag-org/unblocked-agent/lib/Page';
-import { TestLogger } from '@ulixee/unblocked-agent-testing';
+import { TestLogger } from '@stag-org/unblocked-agent-testing';
 import BrowserEmulator from '../index';
 import { emulatorDataDir } from '../paths';
 import DomExtractor = require('./DomExtractor');

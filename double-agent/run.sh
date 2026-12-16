@@ -16,6 +16,6 @@ ssh -i "$SERVER_PEM" "root@$REMOTE" /bin/bash << EOF
   killall node
   cd double-agent
   source "\$HOME/.nvm/nvm.sh"
-  yarn
-  yarn prod
+  pnpm install --frozen-lockfile
+  pnpm run prod
 EOF

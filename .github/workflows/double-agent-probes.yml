@@ -34,22 +34,24 @@ jobs:
         shell: bash
         run: echo "//npm.pkg.github.com/:_authToken=${{ secrets.GITHUB_TOKEN }}" >> ~/.npmrc
 
+      - uses: pnpm/action-setup@v6
+
       - uses: actions/setup-node@v4
         with:
           node-version: 26
-          cache: 'yarn'
+          cache: pnpm
 
-      - name: Yarn build
-        run: yarn build:simple
-
-      - name: Import Profiles
-        run: yarn workspace @ulixee/double-agent-stacks sync-config
+      - name: Build
+        run: pnpm run build:simple
 
       - name: Import Profiles
-        run: yarn workspace @ulixee/double-agent-stacks 0
+        run: pnpm --filter @stag-org/double-agent-stacks run sync-config
+
+      - name: Import Profiles
+        run: pnpm --filter @stag-org/double-agent-stacks run 0
 
       - name: Create Probes
-        run: yarn workspace @ulixee/double-agent-stacks 1
+        run: pnpm --filter @stag-org/double-agent-stacks run 1
 
       - uses: stefanzweifel/git-auto-commit-action@v5
         id: probe-data-checkin

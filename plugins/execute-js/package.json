@@ -12,7 +12,7 @@
     "@stag-org/execute-js-plugin": "2.0.0-alpha.37",
     "@stag-org/hero": "2.0.0-alpha.37",
     "@stag-org/hero-core": "2.0.0-alpha.37",
-    "@ulixee/hero-testing": "2.0.0-alpha.37",
+    "@stag-org/hero-testing": "2.0.0-alpha.37",
     "@stag-org/net": "2.0.0-alpha.37"
   },
   "publishConfig": {

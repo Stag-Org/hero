@@ -1,4 +1,4 @@
-import { Hero, Helpers } from '@ulixee/hero-testing';
+import { Hero, Helpers } from '@stag-org/hero-testing';
 import Log from '@stag-org/commons/lib/Logger';
 import DefaultBrowserEmulator from '@stag-org/default-browser-emulator';
 import { DependenciesMissingError } from '@stag-org/chrome-app/lib/DependenciesMissingError';
@@ -41,7 +41,7 @@ describe('basic connection tests', () => {
     const hero1 = new Hero();
     Helpers.needsClosing.push(hero1);
 
-    await expect(hero1.connect()).rejects.toThrow('Ulixee Cloud failed to launch Chrome');
+    await expect(hero1.connect()).rejects.toThrow('Hero Core failed to launch Chrome');
     expect(logError).toHaveBeenCalledTimes(1);
     const error = String((logError.mock.calls[0][1] as any).error);
     expect(error).toMatch('DependenciesMissingError');

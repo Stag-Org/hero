@@ -19,7 +19,7 @@ import * as Fs from 'fs';
 import * as Os from 'os';
 import * as Path from 'path';
 import CollectServer from '@double-agent/collect-controller/lib/Server';
-import { Helpers, Hero } from '@ulixee/hero-testing';
+import { Helpers, Hero } from '@stag-org/hero-testing';
 import { defaultBrowserEngine } from '@stag-org/default-browser-emulator';
 import BrowserEngine from '@stag-org/default-browser-emulator/lib/BrowserEngine';
 import {

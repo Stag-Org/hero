@@ -1,4 +1,4 @@
-import { Helpers, TestLogger } from '@ulixee/unblocked-agent-testing';
+import { Helpers, TestLogger } from '@stag-org/unblocked-agent-testing';
 import RequestSession from '../handlers/RequestSession';
 import DnsOverTlsSocket from '../lib/DnsOverTlsSocket';
 import LocalDnsOverTlsServer from './LocalDnsOverTlsServer';

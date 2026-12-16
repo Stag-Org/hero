@@ -1,8 +1,8 @@
 import * as Fs from 'fs';
 import Resolvable from '@stag-org/commons/lib/Resolvable';
 import Pool from '@stag-org/unblocked-agent/lib/Pool';
-import { Helpers, TestLogger } from '@ulixee/unblocked-agent-testing';
-import { ITestKoaServer } from '@ulixee/unblocked-agent-testing/helpers';
+import { Helpers, TestLogger } from '@stag-org/unblocked-agent-testing';
+import { ITestKoaServer } from '@stag-org/unblocked-agent-testing/helpers';
 import BrowserEmulator, { defaultBrowserEngine } from '../index';
 
 let koaServer: ITestKoaServer;

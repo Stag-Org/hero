@@ -1,7 +1,7 @@
 import Resolvable from '@stag-org/commons/lib/Resolvable';
 import * as http from 'http';
-import { BrowserUtils, Helpers, TestLogger } from '@ulixee/unblocked-agent-testing';
-import { ITestHttpServer } from '@ulixee/unblocked-agent-testing/helpers';
+import { BrowserUtils, Helpers, TestLogger } from '@stag-org/unblocked-agent-testing';
+import { ITestHttpServer } from '@stag-org/unblocked-agent-testing/helpers';
 import IBrowserEngine from '@stag-org/unblocked-specification/agent/browser/IBrowserEngine';
 import { UnblockedPluginClassDecorator } from '@stag-org/unblocked-specification/plugin/IUnblockedPlugin';
 import IEmulationProfile from '@stag-org/unblocked-specification/plugin/IEmulationProfile';

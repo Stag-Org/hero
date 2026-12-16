@@ -37,7 +37,7 @@ that, plus a postinstall patch for people who use upstream's npm-published `@uli
   `~/.cache/puppeteer`. It works on Node 24. Puppeteer only dropped `extract-zip` in v25, so the fix would be a
   three-major upgrade of `double-agent-stacks`. Build with `PUPPETEER_SKIP_DOWNLOAD=1` on Node 26; Hero and its
   Jest tests don't use puppeteer.
-- **`pcap` (optional, DoubleAgent's TCP plugin) doesn't compile** against Node 26's V8 (old NAN bindings). Yarn
+- **`pcap` (optional, DoubleAgent's TCP plugin) doesn't compile** against Node 26's V8 (old NAN bindings). pnpm
   skips it because it's optional.
 - **Warnings, not errors:** Node prints `DEP0169` (`url.parse()` in `lookupPublicIp.ts`). Node 24.2 and 22.23
   removed HTTP/2 priority signalling (`DEP0194`); Hero no longer passes priority options to Node, and the MITM
@@ -63,11 +63,11 @@ Upstream ran them with Ulixee's own credentials and server, which a fork can't u
 | `DA_SERVER` | `203.0.113.10` | Rsync: where to copy and restart DoubleAgent |
 | `DA_COLLECT_CONTROLLER_HOST` | `http://da.example.com:3000` | Profiles, Profile:DOM: the BrowserStack browsers get their test assignments from it |
 
-**The DoubleAgent server** (the code is `double-agent/` in this repo; `yarn prod` runs `collect-controller`).
+**The DoubleAgent server** (the code is `double-agent/` in this repo; `pnpm run prod` runs `collect-controller`).
 [`double-agent/server/README.md`](../double-agent/server/README.md) has the scripts that set it up, deploy it and check it:
 
 - A Linux machine with root (the TCP plugin captures packets) and ports 80, 443, 3000 and 3001–20000 open.
-- Node 24 via nvm, plus Yarn 1, pm2 and `libpcap-dev`. Not Node 26: the `pcap` module doesn't compile on it.
+- Node 24 via nvm, plus pnpm, pm2 and `libpcap-dev`. Not Node 26: the `pcap` module doesn't compile on it.
 - Four hostnames pointing at it: a main domain, `sub.` and `tls.` names under it, and one on a different
   registrable domain for the cross-site tests. Let's Encrypt certificates in `/etc/letsencrypt/live/<MAIN_DOMAIN>`
   (also covering the sub and cross-site names, since the HTTP servers use it for all three) and
@@ -105,10 +105,11 @@ cd build-dist/<package> && npm publish --tag latest  # for each of the 17, with 
 whatever isn't on the registry yet; that wasn't used.
 
 To use them in another project, add `@stag-org:registry=https://npm.pkg.github.com` and a token with
-`read:packages` to its `.npmrc`, then `npm install @stag-org/hero-playground` (or `@stag-org/hero` +
-`@stag-org/hero-core`). They already carry Chrome 143's emulation data. npm 11.20 warns that `better-sqlite3`, `@stag-org/unblocked-agent-mitm-socket` and
-`@ulixee/chrome-143-0` have install scripts not yet in an `allowScripts` list; it still runs them, but approving
-them (`npm install-scripts approve <pkg>`) keeps that working if npm starts enforcing it.
+`read:packages` to its `.npmrc`, then `pnpm add @stag-org/hero-playground` (or `@stag-org/hero` +
+`@stag-org/hero-core`). They already carry Chrome's emulation data. pnpm runs dependencies' install scripts
+only for packages you allow, and Hero needs three of them: `better-sqlite3`, `@stag-org/unblocked-agent-mitm-socket`
+and the `@stag-org/chrome-N-0` package. Allow them with `pnpm approve-builds`, or list them under `allowBuilds`
+in your `pnpm-workspace.yaml`.
 
 ## Releasing the MITM socket binary
 
@@ -151,27 +152,28 @@ Ulixee stopped packaging Chrome at 148 (npm packages stop at 144), so Stag-Org b
   `~/.npmrc` too (CI writes one in each workflow).
 
 ```bash
-npm install @stag-org/chrome-159-0    # with @stag-org:registry and a token in .npmrc
+pnpm add @stag-org/chrome-159-0 --allow-build=@stag-org/chrome-159-0   # with @stag-org:registry and a token in .npmrc
 ULX_DEFAULT_BROWSER_ID=chrome-159-0 node v26/which-engine.cjs   # finds it; reports missing data until #5
 ```
 
 ## Building on Node 26
 
-Node 26 doesn't ship Corepack, so use the repo's own Yarn release (or install Yarn 1 globally):
+The repository uses pnpm 12 (`devEngines` in `package.json`). Node 26 doesn't ship Corepack, so
+install pnpm on its own (https://pnpm.io/installation):
 
 ```bash
 git submodule update --init --depth 1 browser-emulator-builder/data
-PUPPETEER_SKIP_DOWNLOAD=1 node .yarn/releases/yarn-1.22.22.cjs install
-node .yarn/releases/yarn-1.22.22.cjs tsc
-cd build && PUPPETEER_SKIP_DOWNLOAD=1 node ../.yarn/releases/yarn-1.22.22.cjs install
+PUPPETEER_SKIP_DOWNLOAD=1 pnpm install --frozen-lockfile
+pnpm run tsc
+cd build && PUPPETEER_SKIP_DOWNLOAD=1 pnpm install
 ```
 
-`yarn build` does the same but also rebuilds the MITM socket from source, which needs Go 1.27 (uTLS `master` requires it).
+`pnpm run build` does the same but also rebuilds the MITM socket from source, which needs Go 1.27 (uTLS `master` requires it).
 
 ## The scripts
 
 All of them default to this repo's `build/` folder; pass another folder (any directory whose `node_modules`
-contains Hero) as the argument to test an npm install instead. Set `BROWSERS_DIR` if Chrome was installed
+contains Hero) as the argument to test an installed copy instead. Set `BROWSERS_DIR` if Chrome was installed
 somewhere other than Ulixee's default cache.
 
 | Script | What it checks |

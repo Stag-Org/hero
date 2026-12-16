@@ -14,7 +14,7 @@ import HeroCore from '@stag-org/hero-core';
 import Hero, { ConnectionToHeroCore } from '@stag-org/hero';
 import TransportBridge from '@stag-org/net/lib/TransportBridge';
 // eslint-disable-next-line import/no-extraneous-dependencies
-import { Helpers } from '@ulixee/hero-testing';
+import { Helpers } from '@stag-org/hero-testing';
 
 const pageCount = Number(process.argv[2] ?? 100);
 // each mode runs in its own process, so the browser run's memory doesn't count against the request run

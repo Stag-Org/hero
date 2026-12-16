@@ -6,7 +6,7 @@
  * language, and whether the language is official), pinned to one CLDR release so a run always gives
  * the same file. Run it again only to move to a newer CLDR release:
  *
- *   npx ts-node plugins/default-browser-emulator/scripts/generateCountryLanguages.ts
+ *   pnpm exec ts-node plugins/default-browser-emulator/scripts/generateCountryLanguages.ts
  *
  * Rules:
  * - Candidates are the country's official (or de facto official) languages that Chrome's interface is

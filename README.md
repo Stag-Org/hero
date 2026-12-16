@@ -21,7 +21,7 @@ To see how Hero fits with the Chrome and data pipeline and the capture services 
 You can get a playground started with Hero very quickly. A playground is a one-time use hero instance that will shut down once you've run a single script. This is great for quick scripts or testing.
 
 ```shell script
-npm i --save @stag-org/hero-playground
+pnpm add @stag-org/hero-playground
 ```
 
 Once you're ready to graduate to deploying, check out the docs here: [Deploying Hero](./docs/advanced-concepts/deployment).
@@ -63,16 +63,16 @@ Browse the [full API docs](https://ulixee.org/docs/hero).
 
 ## Using this Repository
 
-This is a Monorepo to work on the Browser Detect + Evade workflow of building an automated engine. It requires Yarn workspaces.
+This is a Monorepo to work on the Browser Detect + Evade workflow of building an automated engine. It uses [pnpm](https://pnpm.io) workspaces: install pnpm 12 (any 12.x: `devEngines` in `package.json` requires the major version) and use it for every command. The repository uses neither npm nor yarn.
 
 You can work with the project by:
 
 1. Cloning the repository and installing git submodules (you can add --recursive to your initial clone request).
-2. Run `yarn build`. NOTE: you must run this command to build typescript files.
+2. Run `pnpm run build`. NOTE: you must run this command to build typescript files.
 
 ### Using devenv for an isolated development sandbox (using nix)
 
-Using this setup everything will be automatically installed with the exact same versions for everyone. This avoids a lot of installation issues, and can help automate a lot of boring setup jobs.
+Using this setup everything will be automatically installed with the exact same versions for everyone: Node 26, pnpm 12, Go 1.27, Python and libpcap. This avoids a lot of installation issues, and can help automate a lot of boring setup jobs.
 
 1. [Install nix ](https://determinate.systems/posts/determinate-nix-installer/)
 2. [Install devenv](https://devenv.sh/getting-started/#1-install-nix)
@@ -81,7 +81,7 @@ Using this setup everything will be automatically installed with the exact same 
 
 ### Browser Profiles
 
-If you want to work with profiles (ie, update Emulator Data, generate Double Agent probes, etc), you'll need to download the BrowserProfiles data: `$ yarn workspace @ulixee/unblocked-browser-profiler downloadData`. This will clone data into a folder called `browser-profile-data` adjacent to the `unblocked` folder.
+If you want to work with profiles (ie, update Emulator Data, generate Double Agent probes, etc), you'll need to download the BrowserProfiles data: `$ pnpm --filter @stag-org/unblocked-browser-profiler run downloadData`. This will clone data into a folder called `browser-profile-data` adjacent to the `unblocked` folder.
 
 ## Unblocked
 
@@ -119,7 +119,7 @@ We'd love your help in making Hero a better tool. Please don't hesitate to send 
 
 Tests use local servers, never public websites or services, so a test run doesn't depend on the internet (#119):
 
-- Serve pages from `Helpers.runKoaServer`, `Helpers.runHttpsServer` or `Helpers.runHttp2Server` (`@ulixee/unblocked-agent-testing`).
+- Serve pages from `Helpers.runKoaServer`, `Helpers.runHttpsServer` or `Helpers.runHttp2Server` (`@stag-org/unblocked-agent-testing`).
 - Name made-up sites with the reserved `.test` top-level domain (`https://site1.test`), not real domains.
 - When an interceptor answers for a site, give it the whole origin (`https://site1.test/*`). For a single path, the proxy still connects to the real site to see if it speaks HTTP/2.
 - A test that must talk to a real service is an interop check: write it with `networkTest` instead of `test`. It runs only when `HERO_NETWORK_TESTS=1` is set, which the weekly Test Matrix run does.

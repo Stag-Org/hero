@@ -9,7 +9,7 @@
  *
  * Linux only, like stealthLeaks.test.ts: one session per emulated operating system, a few seconds each.
  */
-import { Helpers, Hero } from '@ulixee/hero-testing';
+import { Helpers, Hero } from '@stag-org/hero-testing';
 
 // Opt-in (HERO_STEALTH_SCORE=1), like the rest of the Stealth Score: the workflow runs it when started by hand.
 const describeOnLinux =

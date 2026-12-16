@@ -1,5 +1,5 @@
-import { Hero, Helpers } from '@ulixee/hero-testing';
-import { getLogo, ITestKoaServer } from '@ulixee/hero-testing/helpers';
+import { Hero, Helpers } from '@stag-org/hero-testing';
+import { getLogo, ITestKoaServer } from '@stag-org/hero-testing/helpers';
 import Resolvable from '@stag-org/commons/lib/Resolvable';
 
 let koaServer: ITestKoaServer;

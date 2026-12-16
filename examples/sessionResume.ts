@@ -1,4 +1,6 @@
-// NOTE: You need to start a Ulixee Cloud to run this example
+// NOTE: Ulixee Hero ran this against a Ulixee Cloud. This fork has no Cloud (see docs/futures/cloud.md):
+// start examples/server.ts and pass its address and token to Hero as connectionToCore, or import
+// Hero from @stag-org/hero-playground to run Core in this process.
 
 import Hero from '@stag-org/hero';
 import * as Fs from 'fs';

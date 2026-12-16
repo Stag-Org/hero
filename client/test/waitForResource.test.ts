@@ -1,5 +1,5 @@
 import IResourceMeta from '@stag-org/unblocked-specification/agent/net/IResourceMeta';
-import { Helpers } from '@ulixee/hero-testing/index';
+import { Helpers } from '@stag-org/hero-testing/index';
 import ICoreCommandRequestPayload from '@stag-org/hero-interfaces/ICoreCommandRequestPayload';
 import ICoreResponsePayload from '@stag-org/net/interfaces/ICoreResponsePayload';
 import Hero from '../index';

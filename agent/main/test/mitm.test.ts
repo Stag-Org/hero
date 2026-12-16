@@ -1,8 +1,8 @@
-import { BrowserUtils, Helpers, TestLogger } from '@ulixee/unblocked-agent-testing';
+import { BrowserUtils, Helpers, TestLogger } from '@stag-org/unblocked-agent-testing';
 import MitmRequestContext from '@stag-org/unblocked-agent-mitm/lib/MitmRequestContext';
 import { createPromise } from '@stag-org/commons/lib/utils';
 import { LocationStatus } from '@stag-org/unblocked-specification/agent/browser/Location';
-import { ITestKoaServer } from '@ulixee/unblocked-agent-testing/helpers';
+import { ITestKoaServer } from '@stag-org/unblocked-agent-testing/helpers';
 import Resolvable from '@stag-org/commons/lib/Resolvable';
 import IHttpResourceLoadDetails from '@stag-org/unblocked-specification/agent/net/IHttpResourceLoadDetails';
 import { Readable } from 'stream';

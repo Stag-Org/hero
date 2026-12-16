@@ -1,4 +1,4 @@
-// Smoke test for an npm-installed @stag-org/unblocked-agent-mitm-socket (run by mitm-socket-install.yml).
+// Smoke test for an installed @stag-org/unblocked-agent-mitm-socket (run by mitm-socket-install.yml).
 // Run it from the folder that holds node_modules. It makes a real Chrome-emulated TLS connection with the
 // downloaded connect binary and sends one HTTP/2 request over it.
 const { createRequire } = require('module');
@@ -12,7 +12,9 @@ const packageName = '@stag-org/unblocked-agent-mitm-socket';
 const packageDir = path.dirname(requireInstalled.resolve(`${packageName}/package.json`));
 const MitmSocket = requireInstalled(packageName).default;
 const MitmSocketSession = requireInstalled(`${packageName}/lib/MitmSocketSession`).default;
-const { log } = requireInstalled('@stag-org/commons/lib/Logger').default(module);
+// commons is a dependency of mitm-socket, not of this folder: pnpm only links direct dependencies here
+const requireFromPackage = createRequire(path.join(packageDir, 'package.json'));
+const { log } = requireFromPackage('@stag-org/commons/lib/Logger').default(module);
 
 const host = process.env.SMOKE_HOST || 'github.com';
 const clientHelloId = process.env.SMOKE_CLIENT_HELLO_ID || 'chrome-158';

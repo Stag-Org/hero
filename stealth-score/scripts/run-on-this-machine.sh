@@ -3,7 +3,7 @@
 # On a Mac, the macOS profile runs on the OS it claims, so the checks that depend on the OS count for it too.
 # For Windows, use run-on-this-machine.ps1.
 #
-# Usage, from the repository root after `yarn build`:  stealth-score/scripts/run-on-this-machine.sh
+# Usage, from the repository root after `pnpm run build`:  stealth-score/scripts/run-on-this-machine.sh
 #
 # - Everything is served by the tests on this machine (127.0.0.1); no bot-protected site is contacted.
 # - Reports go to stealth-score/reports/<date>-<os>/ (gitignored). Keep them local.
@@ -13,7 +13,7 @@ set -euo pipefail
 repo="$(cd "$(dirname "$0")/../.." && pwd)"
 build="$repo/build"
 if [ ! -d "$build/stealth-score" ]; then
-  echo "Build first: run \`yarn build\` in $repo" >&2
+  echo "Build first: run \`pnpm run build\` in $repo" >&2
   exit 1
 fi
 
@@ -74,7 +74,7 @@ cd "$build"
 for suite in detectors doubleAgent; do
   HERO_STEALTH_SCORE=1 NODE_ENV=test ULX_DATA_DIR=.data-test NODE_OPTIONS=--max-old-space-size=4096 \
     HERO_STEALTH_SCORE_REPORTS="$reports" DA_PROFILES_DATA_DIR="$profiles" \
-    npx jest "stealth-score/test/$suite.test.js" --runInBand --forceExit --testTimeout=120000 || status=1
+    pnpm exec jest "stealth-score/test/$suite.test.js" --runInBand --forceExit --testTimeout=120000 || status=1
 done
 
 echo

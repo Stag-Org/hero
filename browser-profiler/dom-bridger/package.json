@@ -1,5 +1,5 @@
 {
-  "name": "@ulixee/unblocked-browser-profiler-dom-bridger",
+  "name": "@stag-org/unblocked-browser-profiler-dom-bridger",
   "version": "2.0.0-alpha.37",
   "main": "index.js",
   "private": true,
@@ -7,11 +7,11 @@
   "scripts": {
     "generateRawMappings": "node --inspect ../../build/browser-profiler/dom-bridger/scripts/generateRawMappings.js",
     "generatePathPatterns": "node --inspect ../../build/browser-profiler/dom-bridger/scripts/generatePathPatterns.js",
-    "generate": "yarn generateRawMappings && yarn generatePathPatterns"
+    "generate": "pnpm run generateRawMappings && pnpm run generatePathPatterns"
   },
   "dependencies": {
     "@stag-org/commons": "2.0.0-alpha.37",
-    "@ulixee/unblocked-browser-profiler": "2.0.0-alpha.37",
+    "@stag-org/unblocked-browser-profiler": "2.0.0-alpha.37",
     "@stag-org/unblocked-specification": "2.0.0-alpha.37",
     "lodash": "^4.17.20"
   }

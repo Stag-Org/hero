@@ -1,7 +1,7 @@
 import { LocationStatus } from '@stag-org/hero';
-import { Helpers, Hero } from '@ulixee/hero-testing';
+import { Helpers, Hero } from '@stag-org/hero-testing';
 import Core from '@stag-org/hero-core';
-import { ITestKoaServer } from '@ulixee/hero-testing/helpers';
+import { ITestKoaServer } from '@stag-org/hero-testing/helpers';
 import ExecuteJsPlugin from '@stag-org/execute-js-plugin';
 import ExecuteJsCorePlugin from '../lib/CorePlugin';
 

@@ -11,7 +11,7 @@ User Agent rotation is one of the ways developers have traditionally provided "n
 As the versions of browsers have gotten easier to differentiate, it is also becoming more common for a website to decide you are saying you run a Chrome version, but your features indicate otherwise. For this reason, Hero defaults to round-robining between real UserAgent strings that have been extracted by watching Chrome's auto-update tooling. A user can install multiple browsers:
 
 ```bash
-npm i --save @stag-org/chrome-158-0 @stag-org/chrome-135-0 @stag-org/chrome-130-0
+pnpm add @stag-org/chrome-158-0 @stag-org/chrome-135-0 @stag-org/chrome-130-0
 ```
 
 Every Chrome package Hero uses is a `@stag-org/chrome-N-0` package on GitHub Packages, including the

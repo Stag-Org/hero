@@ -1,5 +1,5 @@
-import { Helpers, TestLogger } from '@ulixee/unblocked-agent-testing/index';
-import { ITestKoaServer } from '@ulixee/unblocked-agent-testing/helpers';
+import { Helpers, TestLogger } from '@stag-org/unblocked-agent-testing/index';
+import { ITestKoaServer } from '@stag-org/unblocked-agent-testing/helpers';
 import Pool from '@stag-org/unblocked-agent/lib/Pool';
 import { IncomingHttpHeaders, IncomingMessage } from 'http';
 import Resolvable from '@stag-org/commons/lib/Resolvable';

@@ -1,4 +1,4 @@
-import { Helpers, Hero } from '@ulixee/hero-testing';
+import { Helpers, Hero } from '@stag-org/hero-testing';
 import { InternalPropertiesSymbol } from '@stag-org/hero/lib/internal';
 import CoreSession from '@stag-org/hero/lib/CoreSession';
 import DetachedResources from '@stag-org/hero/lib/DetachedResources';

@@ -2,8 +2,8 @@
  * The fields of the input events a page receives from Hero's interactions, against what Chrome sends for a real
  * mouse and keyboard (issue #53, step 2).
  */
-import { Helpers, Hero } from '@ulixee/hero-testing';
-import { ITestKoaServer } from '@ulixee/hero-testing/helpers';
+import { Helpers, Hero } from '@stag-org/hero-testing';
+import { ITestKoaServer } from '@stag-org/hero-testing/helpers';
 
 let koaServer: ITestKoaServer;
 

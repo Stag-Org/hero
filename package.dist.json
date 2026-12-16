@@ -1,12 +1,8 @@
 {
   "scripts": {
-    "postinstall": "yarn workspace @stag-org/unblocked-agent-mitm-socket postinstall",
-    "dist": "lerna publish from-package"
+    "postinstall": "pnpm --filter @stag-org/unblocked-agent-mitm-socket run postinstall"
   },
-  "devDependencies": {
-    "@lerna-lite/version": "^3.9.1",
-    "@lerna-lite/publish": "^3.9.1"
-  },
+  "devDependencies": {},
   "workspaces": {
     "packages": [
       "agent/*",

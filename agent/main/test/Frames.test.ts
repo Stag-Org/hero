@@ -1,5 +1,5 @@
-import { browserEngineOptions } from '@ulixee/unblocked-agent-testing/browserUtils';
-import { Helpers, TestLogger } from '@ulixee/unblocked-agent-testing/index';
+import { browserEngineOptions } from '@stag-org/unblocked-agent-testing/browserUtils';
+import { Helpers, TestLogger } from '@stag-org/unblocked-agent-testing/index';
 import { inspect } from 'util';
 import { Browser, BrowserContext, Page } from '../index';
 import Agent from '../lib/Agent';

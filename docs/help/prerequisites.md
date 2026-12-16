@@ -8,10 +8,10 @@ Visit the [Node.js site](https://nodejs.org/) and follow the instructions to dow
 
 Open up your terminal.
 - Run `node --version`. (If you’re new to the command-line, “run command” means “type node --version in the command prompt, and hit the Enter key”. From here on, this is what we mean by “run command”).
-- Run `npm --version`.
-- **The output of each of those commands should be a version number**. If entering those commands doesn’t show you a version number, go back and make sure you have installed **Node.js**.
+- Run `pnpm --version`.
+- **The output of each of those commands should be a version number**. If entering those commands doesn’t show you a version number, go back and make sure you have installed **Node.js** and **pnpm**.
 
 
-### Yarn (Optional)
-Yarn is a fast alternative to Npm. It's optional to install, but recommended since we use it in many code examples.
-**Follow instruction here to install**: https://yarnpkg.com/en/docs/install
+### pnpm
+The code examples use [pnpm](https://pnpm.io) to install packages and run scripts.
+**Follow the instructions here to install it**: https://pnpm.io/installation

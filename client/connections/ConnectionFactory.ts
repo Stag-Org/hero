@@ -7,9 +7,20 @@ import ConnectionToHeroCore from './ConnectionToHeroCore';
 
 const { version } = require('../package.json');
 
-export default class ConnectionFactory {
-  public static hasLocalCloudPackage = false;
+// Ulixee Hero looked for Ulixee Cloud (@ulixee/cloud) here: when the package was installed but no
+// Cloud had registered a Core for this version, it told the user to run `npx @ulixee/cloud start`, and
+// when Cores for other versions were registered, it told them to install @ulixee/cloud. Ulixee's
+// platform, which Cloud belongs to, isn't maintained, and its Cloud runs Ulixee's own Hero Core
+// (2.0.0-alpha.34), which a @stag-org client doesn't treat as compatible. So this fork no longer looks
+// for it or recommends it. The hosts file (UlixeeHostsConfig) is still read: a Core registered there
+// for a compatible version is still used. See docs/futures/cloud.md for what may replace Cloud.
+const noCoreRemedy = `Start a Hero Core and connect to it, or run Core in the same process:
 
+- Start a CoreServer (see examples/server.ts) and pass its address:
+    new Hero({ connectionToCore: { host: 'localhost:1337', authToken } })
+- Or use @stag-org/hero-playground, which runs Hero Core inside your script.`;
+
+export default class ConnectionFactory {
   public static createConnection(
     options: IConnectionToCoreOptions | ConnectionToHeroCore,
     callsiteLocator?: CallsiteLocator,
@@ -27,35 +38,20 @@ export default class ConnectionFactory {
     } else {
       const host = UlixeeHostsConfig.global.getVersionHost(version);
 
-      if (!host && ConnectionFactory.hasLocalCloudPackage) {
-        // If Clouds are launched, but none compatible, propose installing @ulixee/cloud locally
-        throw new Error(
-          `A local Ulixee Cloud is not started. From your project, run:\n\nnpx @ulixee/cloud start`,
-        );
-      }
-
       if (host) {
         const transport = new WsTransportToCore(ConnectionToHeroCore.resolveHost(host), {
           authToken: options.authToken,
         });
         connection = new ConnectionToHeroCore(transport, { ...options, version }, callsiteLocator);
       } else if (UlixeeHostsConfig.global.hasHosts()) {
-        // If Clouds are launched, but none compatible, propose installing @ulixee/cloud locally
-        throw new Error(`Your script is using version ${version} of Hero. A compatible Hero Core was not found on localhost. You can fix this by installing and running a local Ulixee Cloud in your project:
-
-npm install --save-dev @ulixee/cloud
-
-npx @ulixee/cloud start
-        `);
+        throw new Error(
+          `Your script is using version ${version} of Hero. A compatible Hero Core was not found on localhost: the Cores registered on this machine are for other versions.\n\n${noCoreRemedy}`,
+        );
       }
     }
 
     if (!connection) {
-      throw new Error(
-        'Hero Core could not be found locally' +
-          '\n' +
-          'If you meant to connect to a remote host, include the "host" parameter for your connection',
-      );
+      throw new Error(`Hero Core could not be found locally.\n\n${noCoreRemedy}`);
     }
 
     const closeFn = (): Promise<any> => connection.disconnect();
@@ -64,11 +60,4 @@ npx @ulixee/cloud start
 
     return connection;
   }
-}
-
-try {
-  require.resolve('@ulixee/cloud');
-  ConnectionFactory.hasLocalCloudPackage = true;
-} catch (error) {
-  /* no-op */
 }

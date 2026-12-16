@@ -41,9 +41,9 @@ real Windows 11 PC works just as well: run step 3 on it instead. Delete VMs when
 ## 1. Your Mac: build the profiler
 
 ```bash
-# Node 24 and Yarn 1 (skip what you have)
+# Node 24 and pnpm (skip what you have). Node 24 still ships corepack; Node 25+ doesn't
 curl -fsSL https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.3/install.sh | bash   # then open a new terminal
-nvm install 24 && npm install -g yarn@1
+nvm install 24 && corepack enable pnpm
 
 # Clone both repos side by side, data first: the build fixes the path to browser-profile-data when it finds it
 mkdir -p ~/stag && cd ~/stag
@@ -51,7 +51,7 @@ git clone https://github.com/Stag-Org/browser-profile-data.git
 git clone https://github.com/Stag-Org/hero.git && cd hero
 git checkout claude/project-thread-mvd9q1   # PR #9; use main once it and #2 have merged
 git submodule update --init --depth 1 browser-emulator-builder/data
-yarn build:simple
+pnpm run build:simple
 ```
 
 ## 2. Your Mac: start its chromedriver
@@ -85,7 +85,7 @@ Leave it running.
 cd ~/stag/hero
 SELENIUM_URLS="http://localhost:9515 http://<windows VM IP>:9515" \
 DA_COLLECT_CONTROLLER_HOST=http://<MAIN_DOMAIN>:3000 \
-  yarn workspace @ulixee/unblocked-browser-profiler profile:self-hosted
+  pnpm --filter @stag-org/unblocked-browser-profiler run profile:self-hosted
 ```
 
 For each address it reads the OS from chromedriver (e.g. `windows-11`, `mac-os-15`) and the Chrome version
@@ -103,7 +103,7 @@ stops partway, run it again. Useful extras:
 
 ```bash
 cd ~/stag/browser-profile-data && git add -A && git commit -m "chore(profiles): chrome 159 (self-hosted)" && git push
-cd ~/stag/hero && yarn workspace @stag-org/real-user-agents update   # regenerates user agent data from userAgents.json
+cd ~/stag/hero && pnpm --filter @stag-org/real-user-agents run update   # regenerates user agent data from userAgents.json
 git checkout -b chrome-159-user-agents && git commit -am "chore(real-user-agents): chrome 159" && git push -u origin HEAD
 ```
 

@@ -14,8 +14,8 @@
  */
 import * as Fs from 'fs';
 import * as Path from 'path';
-import { Helpers, Hero } from '@ulixee/hero-testing';
-import { ITestKoaServer } from '@ulixee/hero-testing/helpers';
+import { Helpers, Hero } from '@stag-org/hero-testing';
+import { ITestKoaServer } from '@stag-org/hero-testing/helpers';
 import { Session } from '@stag-org/hero-core';
 import { Dns, IDnsEntry } from '@stag-org/unblocked-agent-mitm/lib/Dns';
 import { createPromise } from '@stag-org/commons/lib/utils';

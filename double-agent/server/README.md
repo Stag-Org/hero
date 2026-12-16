@@ -19,7 +19,7 @@ machines you control: see [`browser-profiler/self-hosted/README.md`](../../brows
 
 - **A Linux VM with root.** The TCP plugin captures packets with `pcap`. 2 vCPU and 4 GB is enough to start.
 - **Node 24.** The `pcap` module doesn't compile on Node 26. It is an optional dependency, so a failed compile
-  doesn't stop `yarn`; the deploy checks that it loads.
+  doesn't stop `pnpm install`; the deploy checks that it loads.
 - **Four host names**, all pointing at the VM:
   - `MAIN_DOMAIN`, for example `da.example.com`
   - `SUB_DOMAIN` = `sub.<MAIN_DOMAIN>` and `TLS_DOMAIN` = `tls.<MAIN_DOMAIN>`

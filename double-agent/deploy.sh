@@ -22,9 +22,9 @@ ssh -i "$SERVER_PEM" "root@$REMOTE" /bin/bash << EOF
   pm2 ls
   pm2 stop da  &> /dev/null
   rm -rf /tmp/double-agent-download-data/
-  yarn
-  yarn build
-  pm2 start "yarn prod" --time --name=da
+  pnpm install --frozen-lockfile
+  pnpm run build
+  pm2 start "pnpm run prod" --time --name=da
   pm2 save
   pm2 logs da --format --lines=100
 EOF

@@ -32,22 +32,22 @@ NOTE: The latter half of this approach is still in flux and needs work to improv
 
 2. Run Profiles (edit main/scripts/runBrowserstack.ts to run a single plugin):
 
-- `$ yarn profile:browserstack`
+- `$ pnpm run profile:browserstack`
 
 3. Create Headed Dom Profiles
 
-- `$ yarn profile:dom-browserstack`
+- `$ pnpm run profile:dom-browserstack`
 
 4. Create Local Dom Profiles
 
-- `$ yarn profile:dom-local`
+- `$ pnpm run profile:dom-local`
 
 5. Create Bridges. Examine output in `browser-profiler-data/dom-bridges/path-patterns` and `browser-profiler-data/dom-bridges/raw-mappings` to flag anything that should be ignored when generating emulators and running double agent.
 
-- `$ yarn workspace @ulixee/unblocked-browser-profiler-dom-bridger generate`
+- `$ pnpm --filter @stag-org/unblocked-browser-profiler-dom-bridger run generate`
 
 1. Create Emulator Data (from ../browser-emulator-builder)
 
-- `$ yarn workspace @ulixee/unblocked-browser-emulator-builder generate`
+- `$ pnpm --filter @stag-org/unblocked-browser-emulator-builder run generate`
 
 7. Commit data to Browser Profiler, Emulator Data, etc

@@ -1,10 +1,10 @@
-import { Helpers, Hero } from '@ulixee/hero-testing';
+import { Helpers, Hero } from '@stag-org/hero-testing';
 import MitmServer from '@stag-org/unblocked-agent-mitm/lib/MitmProxy';
 import { createPromise } from '@stag-org/commons/lib/utils';
 import WebSocket = require('ws');
 import HttpUpgradeHandler from '@stag-org/unblocked-agent-mitm/handlers/HttpUpgradeHandler';
 import WebsocketResource from '@stag-org/hero/lib/WebsocketResource';
-import { ITestKoaServer } from '@ulixee/hero-testing/helpers';
+import { ITestKoaServer } from '@stag-org/hero-testing/helpers';
 import { AddressInfo } from 'net';
 import Core from '@stag-org/hero-core';
 

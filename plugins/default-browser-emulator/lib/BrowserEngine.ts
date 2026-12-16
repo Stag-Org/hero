@@ -46,10 +46,10 @@ export default class BrowserEngine implements IBrowserEngine {
       if (!isCustomInstall) {
         remedyMessage = `Please re-install the browser engine:
 -------------------------------------------------
--------------- NPM INSTALL ----------------------
+-------------- PNPM ADD -------------------------
 -------------------------------------------------
 
- npm install @stag-org/${this.engineOption.id}
+ pnpm add @stag-org/${this.engineOption.id}
 
 -------------------------------------------------
 `;

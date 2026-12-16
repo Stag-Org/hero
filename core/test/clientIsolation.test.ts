@@ -1,4 +1,4 @@
-import { Helpers } from '@ulixee/hero-testing/index';
+import { Helpers } from '@stag-org/hero-testing/index';
 import * as Fs from 'fs';
 import * as Os from 'os';
 import * as Path from 'path';

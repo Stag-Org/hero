@@ -2,6 +2,7 @@
 
 const Fs = require('fs');
 const Path = require('path');
+const { readWorkspaceGlobs } = require('./workspaces');
 
 const baseDir = process.cwd();
 const shouldFix = process.argv[2] === 'fix';
@@ -60,11 +61,10 @@ function checkDependencies(type, dependencies, pkgPath) {
 
 function recursivelyFindPackageFiles(pkgPath) {
   if (!Fs.existsSync(pkgPath)) return;
-  const pkg = JSON.parse(Fs.readFileSync(pkgPath, 'utf8'));
   const pkgDir = Path.dirname(pkgPath);
   if (pkgDir.startsWith('build')) return;
 
-  const workspaces = (Array.isArray(pkg.workspaces) ? pkg.workspaces : pkg.workspaces?.packages)?.map(x => x.replace('/build', '')) || [];
+  const workspaces = readWorkspaceGlobs(pkgDir).map(x => x.replace('/build', ''));
   for (const workspace of workspaces) {
     if (workspace.includes('/*')) {
       const workspaceDir = workspace.replace('/*', '');

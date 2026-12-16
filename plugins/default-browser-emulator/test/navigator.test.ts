@@ -1,8 +1,8 @@
-import * as Helpers from '@ulixee/unblocked-agent-testing/helpers';
+import * as Helpers from '@stag-org/unblocked-agent-testing/helpers';
 import { Browser } from '@stag-org/unblocked-agent';
 import { LoadStatus } from '@stag-org/unblocked-specification/agent/browser/Location';
-import { TestLogger } from '@ulixee/unblocked-agent-testing';
-import { defaultHooks } from '@ulixee/unblocked-agent-testing/browserUtils';
+import { TestLogger } from '@stag-org/unblocked-agent-testing';
+import { defaultHooks } from '@stag-org/unblocked-agent-testing/browserUtils';
 import BrowserEmulator from '../index';
 import { getOverrideScript } from '../lib/DomOverridesBuilder';
 import parseNavigatorPlugins from '../lib/utils/parseNavigatorPlugins';

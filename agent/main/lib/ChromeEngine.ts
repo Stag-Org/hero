@@ -3,9 +3,8 @@ import ChromeApp from '@stag-org/chrome-app';
 import { existsAsync } from '@stag-org/chrome-app/lib/dirUtils';
 import env from '../env';
 
-// Chrome packages are published as @stag-org/chrome-N-0 (Stag-Org/chrome-versions). Ulixee's
-// @ulixee/chrome-N-0 packages (up to Chrome 144) are still accepted for older versions.
-export const chromePackageScopes = ['@stag-org', '@ulixee'];
+// Chrome packages are @stag-org/chrome-N-0, published from Stag-Org/chrome-versions
+export const chromePackageScope = '@stag-org';
 
 export default class ChromeEngine implements IBrowserEngine {
   public static defaultPackageName = ChromeEngine.resolvePackageName(env.defaultChromeId);
@@ -37,10 +36,10 @@ export default class ChromeEngine implements IBrowserEngine {
       if (!isCustomInstall) {
         remedyMessage = `Please re-install the browser engine:
 -------------------------------------------------
--------------- NPM INSTALL ----------------------
+-------------- PNPM ADD -------------------------
 -------------------------------------------------
 
- npm install @stag-org/chrome-${this.fullVersion.split('.').slice(0, 2).join('-')}
+ pnpm add @stag-org/chrome-${this.fullVersion.split('.').slice(0, 2).join('-')}
 
 -------------------------------------------------
 `;
@@ -54,34 +53,10 @@ ${remedyMessage}`);
   }
 
   /**
-   * Returns the installed package name for a browser id such as "chrome-159-0", trying
-   * @stag-org/ before @ulixee/. Returns the @stag-org/ name when neither is installed.
+   * The package name for a browser id such as "chrome-159-0" (or "@stag-org/chrome-159-0").
    */
   static resolvePackageName(browserId: string | undefined): string {
-    const id = browserId?.replace(/^@(stag-org|ulixee)\//, '');
-    for (const scope of chromePackageScopes) {
-      try {
-        require.resolve(`${scope}/${id}`);
-        return `${scope}/${id}`;
-      } catch {
-        // try the next scope
-      }
-    }
-    return `${chromePackageScopes[0]}/${id}`;
-  }
-
-  /**
-   * True for a Chrome package instance (a ChromeApp). Checks the shape rather than instanceof,
-   * because @ulixee/chrome-N-0 packages extend @ulixee/chrome-app, not @stag-org/chrome-app.
-   */
-  static isChromeApp(engine: any): engine is ChromeApp {
-    if (!engine || engine instanceof ChromeEngine) return false;
-    if (engine instanceof ChromeApp) return true;
-    return (
-      typeof engine.osPlatformName === 'string' &&
-      typeof engine.executablePath === 'string' &&
-      typeof engine.validateHostRequirements === 'function'
-    );
+    return `${chromePackageScope}/${browserId?.replace(/^@stag-org\//, '')}`;
   }
 
   static fromPackageName(npmPackage: string): ChromeEngine {

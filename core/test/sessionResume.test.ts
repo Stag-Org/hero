@@ -1,5 +1,5 @@
-import { Helpers } from '@ulixee/hero-testing';
-import { ITestKoaServer } from '@ulixee/hero-testing/helpers';
+import { Helpers } from '@stag-org/hero-testing';
+import { ITestKoaServer } from '@stag-org/hero-testing/helpers';
 import ISessionCreateOptions from '@stag-org/hero-interfaces/ISessionCreateOptions';
 import IUserProfile from '@stag-org/hero-interfaces/IUserProfile';
 import Interactor from '@stag-org/unblocked-agent/lib/Interactor';

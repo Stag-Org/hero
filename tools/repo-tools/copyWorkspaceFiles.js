@@ -2,13 +2,14 @@
 const copyfiles = require('copyfiles');
 const Fs = require('fs');
 const Path = require('path');
+const { readWorkspaceGlobs } = require('./workspaces');
 
 module.exports = function copyWorkspace(pkg, baseDir, copyToDir) {
   const isStandardBuild = !copyToDir.includes('dist');
 
   const workspaces = [];
-  const packages = Array.isArray(pkg.workspaces) ? pkg.workspaces : pkg.workspaces.packages ?? [];
-  for (const packageGlob of packages || []) {
+  const packages = readWorkspaceGlobs(baseDir);
+  for (const packageGlob of packages) {
     if (packageGlob.startsWith('../') || packageGlob.includes('/build')) continue;
 
     let workspacePath = packageGlob;
@@ -30,14 +31,14 @@ module.exports = function copyWorkspace(pkg, baseDir, copyToDir) {
     'package*.json',
     'examples/*.js',
     'examples/*.mjs',
-    '.yarnrc.yml',
-    '.yarn/**/*',
+    'pnpm-workspace.yaml',
+    '.npmrc',
     '*.md',
     '.*ignore',
     '.env.*',
   ];
   if (isStandardBuild) {
-    copyArgs.push('testing/*/**', 'yarn.lock');
+    copyArgs.push('testing/*/**', 'pnpm-lock.yaml');
   }
 
   for (const workspace of workspaces) {

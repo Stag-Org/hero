@@ -1,5 +1,5 @@
-import { BrowserUtils, Helpers, TestLogger } from '@ulixee/unblocked-agent-testing';
-import { ITestKoaServer, ITestHttpServer } from '@ulixee/unblocked-agent-testing/helpers';
+import { BrowserUtils, Helpers, TestLogger } from '@stag-org/unblocked-agent-testing';
+import { ITestKoaServer, ITestHttpServer } from '@stag-org/unblocked-agent-testing/helpers';
 import env from '@stag-org/unblocked-agent-mitm/env';
 import MitmProxy from '@stag-org/unblocked-agent-mitm/lib/MitmProxy';
 import * as Fs from 'fs';

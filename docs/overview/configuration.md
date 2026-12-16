@@ -100,9 +100,9 @@ own licences), and a session never downloads them. Run this where Core runs, bef
 that blocks ads:
 
 ```bash
-npx hero-ad-blocker update                       # EasyList and EasyPrivacy
-npx hero-ad-blocker update easylist https://example.com/my-filters.txt
-npx hero-ad-blocker update --data-dir /var/hero  # if Core's dataDir is not ULX_DATA_DIR
+pnpm exec hero-ad-blocker update                       # EasyList and EasyPrivacy
+pnpm exec hero-ad-blocker update easylist https://example.com/my-filters.txt
+pnpm exec hero-ad-blocker update --data-dir /var/hero  # if Core's dataDir is not ULX_DATA_DIR
 ```
 
 The command saves the lists in `<dataDir>/ad-blocker` and compiles them. Run it once for each set of

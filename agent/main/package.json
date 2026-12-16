@@ -16,7 +16,7 @@
     "ws": "^8.18.0"
   },
   "devDependencies": {
-    "@ulixee/unblocked-agent-testing": "2.0.0-alpha.37",
+    "@stag-org/unblocked-agent-testing": "2.0.0-alpha.37",
     "image-size": "^1.0.1",
     "vue": "^3.4.30"
   },

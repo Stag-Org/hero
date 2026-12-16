@@ -1,5 +1,5 @@
 {
-  "name": "@ulixee/hero-stealth-score",
+  "name": "@stag-org/hero-stealth-score",
   "version": "2.0.0-alpha.37",
   "description": "Runs Hero and a plain Chrome through open bot detectors and DoubleAgent on loopback, and compares them",
   "private": true,
@@ -13,6 +13,6 @@
     "@stag-org/default-browser-emulator": "2.0.0-alpha.37",
     "@stag-org/hero": "2.0.0-alpha.37",
     "@stag-org/hero-core": "2.0.0-alpha.37",
-    "@ulixee/hero-testing": "2.0.0-alpha.37"
+    "@stag-org/hero-testing": "2.0.0-alpha.37"
   }
 }

@@ -1,8 +1,8 @@
 /* eslint-disable eslint-comments/disable-enable-pair */
 /* eslint-disable prefer-spread */
 /* eslint-disable prefer-rest-params */
-import { ITestKoaServer } from '@ulixee/unblocked-agent-testing/helpers';
-import { Helpers, TestLogger } from '@ulixee/unblocked-agent-testing/index';
+import { ITestKoaServer } from '@stag-org/unblocked-agent-testing/helpers';
+import { Helpers, TestLogger } from '@stag-org/unblocked-agent-testing/index';
 import Pool from '@stag-org/unblocked-agent/lib/Pool';
 import { LocationStatus } from '@stag-org/unblocked-specification/agent/browser/Location';
 import BrowserEmulator, { defaultConfig } from '../index';

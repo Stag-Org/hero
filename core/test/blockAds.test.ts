@@ -2,8 +2,8 @@ import * as Fs from 'fs';
 import * as Path from 'path';
 import { AddressInfo } from 'net';
 import Core from '../index';
-import { Helpers, Hero } from '@ulixee/hero-testing';
-import { ITestKoaServer } from '@ulixee/hero-testing/helpers';
+import { Helpers, Hero } from '@stag-org/hero-testing';
+import { ITestKoaServer } from '@stag-org/hero-testing/helpers';
 import { createPromise } from '@stag-org/commons/lib/utils';
 import { Dns, IDnsEntry } from '@stag-org/unblocked-agent-mitm/lib/Dns';
 import { getAdBlockerDir, updateLists } from '@stag-org/ad-blocker-plugin/lib/FilterLists';
@@ -125,7 +125,7 @@ test('loads no engine and blocks nothing when blockAds is off', async () => {
 test('fails session creation with the download command when the lists are missing', async () => {
   const hero = new Hero({ blockAds: true });
   Helpers.needsClosing.push(hero);
-  await expect(hero.sessionId).rejects.toThrow('npx hero-ad-blocker update');
+  await expect(hero.sessionId).rejects.toThrow('pnpm exec hero-ad-blocker update');
 });
 
 test('downloads lists only with the update command', async () => {

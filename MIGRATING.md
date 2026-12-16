@@ -29,7 +29,7 @@ Issue and pull request numbers (#n) refer to
 
 ## Upgrade checklist
 
-1. Point npm at GitHub Packages and rename every `@ulixee/*` import that Hero publishes to
+1. Point your package manager at GitHub Packages and rename every `@ulixee/*` import that Hero publishes to
    `@stag-org/*` ([details](#1-packages-are-stag-org-on-github-packages)).
 2. Run Node 20 or newer ([details](#2-nodejs-20-or-newer)).
 3. Give the install a GitHub token that can read Stag-Org's Chrome releases
@@ -83,7 +83,8 @@ organization.
 is `@stag-org/awaited-dom` since Unreleased (#130): change imports such as
 `@ulixee/awaited-dom/base/interfaces/super` to `@stag-org/awaited-dom/base/interfaces/super`. Hero
 no longer installs any `@ulixee/*` package. `@ulixee/cloud` is a separate Ulixee project that this
-fork does not publish.
+fork does not publish or support: since Unreleased the client no longer looks for it or recommends
+it, and errors point to `CoreServer` instead. See [docs/futures/cloud.md](docs/futures/cloud.md).
 
 Before:
 
@@ -102,7 +103,7 @@ After:
 ```
 
 ```js
-// npm i @stag-org/hero-playground
+// pnpm add @stag-org/hero-playground
 import Hero from '@stag-org/hero-playground';
 import ExecuteJsPlugin from '@stag-org/execute-js-plugin';
 ```
@@ -187,13 +188,13 @@ To use one, install it and name it as the default (or pick it with a `userAgent`
 `~ chrome = 135`):
 
 ```sh
-npm i @stag-org/chrome-135-0          # GitHub Packages, with the token above
+pnpm add @stag-org/chrome-135-0 --allow-build=@stag-org/chrome-135-0   # GitHub Packages, with the token above
 export ULX_DEFAULT_BROWSER_ID=chrome-135-0
 ```
 
-Hero still looks for `@stag-org/chrome-N-0` first and `@ulixee/chrome-N-0` second, so a Ulixee
-Chrome package (up to Chrome 144 on npm) you installed yourself still runs. The fork doesn't test
-them.
+_Unreleased._ Hero looks up `@stag-org/chrome-N-0` only, as Ulixee Hero looked up only
+`@ulixee/chrome-N-0`. A Ulixee Chrome package you installed yourself (`@ulixee/chrome-143-0`, for
+example) is no longer used: install the `@stag-org` package of that version instead.
 
 **Old behaviour:** to run an older Chrome, install its package and name it as the default.
 
@@ -201,6 +202,10 @@ them.
 npm i @ulixee/chrome-143-0            # from npmjs.com, no token needed
 export ULX_DEFAULT_BROWSER_ID=chrome-143-0
 ```
+
+In this fork, a Chrome version Stag-Org doesn't publish yet (Ulixee built 131 to 134 and 136 to 144)
+becomes a `@stag-org` package when Stag-Org/chrome-versions' "Mirror Ulixee Releases" workflow
+copies it.
 
 ### 4. `getJsValue` and `executeJs` run in the isolated world
 
@@ -842,7 +847,7 @@ _Since 2.0.0-alpha.36 (#18 to #23), screens since 2.0.0-alpha.37._
 
 _Unreleased (#58)._ `blockAds: true` (or `{ lists, allow }`) blocks requests that match filter lists
 in EasyList syntax (EasyList and EasyPrivacy by default) before they reach the network. Lists are
-downloaded only by `npx hero-ad-blocker update`, never by a session. A blocked request fails as it
+downloaded only by `pnpm exec hero-ad-blocker update`, never by a session. A blocked request fails as it
 does with a browser content blocker, and the resource records the rule in `blockedBy`. See
 [Block Ads](docs/overview/configuration.md#block-ads). Network hooks' `shouldInterceptRequest` now
 also receives the request's method and headers, and may return `{ blockedBy, failRequest }` instead
@@ -850,7 +855,7 @@ of `true`.
 
 ### MCP server and page-to-Markdown for AI agents
 
-_Unreleased (#57)._ New package `@stag-org/hero-mcp`: `npx hero-mcp` serves Hero's browsing tools
+_Unreleased (#57)._ New package `@stag-org/hero-mcp`: `pnpm exec hero-mcp` serves Hero's browsing tools
 (`navigate`, `snapshot`, `read_markdown`, `click`, `type`, `select`, `scroll`, `wait_for`,
 `screenshot`, tabs, cookies) to MCP clients over stdio, or over Streamable HTTP with a required
 token. Snapshots give each control a `ref` (Hero's node id) and Markdown is converted in Node from
@@ -936,12 +941,24 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
 - **Tests don't need the public internet** (#119): the suite uses local servers only (a local
   DNS-over-TLS resolver for the DNS tests, reserved `.test` names for made-up sites). Interop checks
   against real services (public resolvers, Google's servers, IP lookup services) are written with
-  `networkTest` from `@ulixee/unblocked-agent-testing` and run only when `HERO_NETWORK_TESTS=1`: the
+  `networkTest` from `@stag-org/unblocked-agent-testing` and run only when `HERO_NETWORK_TESTS=1`: the
   weekly Test Matrix run sets it, or check "Also run the tests that need the public internet".
 - **Repository tools**: `@ulixee/repo-tools` (no release since October 2024) is now
   `@stag-org/repo-tools` in `tools/repo-tools`, published to GitHub Packages for DoubleAgent. Its
   bins are `stag-repo-after-build`, `stag-repo-adjust-paths`, `stag-repo-version-bump` and
   `stag-repo-version-check` (were `ulx-repo-*`).
+- **pnpm instead of yarn**: _Unreleased._ The repository and DoubleAgent build with pnpm 12 (`devEngines` in
+  `package.json` requires the major version only); `yarn.lock` and the bundled Yarn 1 are gone. The
+  workspaces are listed in `pnpm-workspace.yaml`, which also lists the dependencies whose install
+  scripts may run (`allowBuilds`). Run `pnpm run build`, `pnpm --filter <package> run <script>` and
+  `pnpm exec jest`. `@stag-org/repo-tools` 1.2.0 reads `pnpm-workspace.yaml`. The DoubleAgent server
+  gets pnpm through corepack: run `server/provision.sh` again before the next deploy.
+- **Workspace package names**: _Unreleased._ The private workspace packages are `@stag-org/*` too
+  (`@stag-org/hero-testing`, `@stag-org/unblocked-agent-testing`, `@stag-org/double-agent-stacks`,
+  `@stag-org/unblocked-browser-profiler` and the rest), so `pnpm --filter` and imports in tests use the
+  new names. None of them is published. Each package's own `CHANGELOG.md` (Ulixee's, generated by
+  lerna) is gone; the root `CHANGELOG.md` is the changelog, and `version:bump` no longer writes
+  per-package ones.
 
 ---
 

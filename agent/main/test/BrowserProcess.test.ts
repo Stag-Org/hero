@@ -1,4 +1,4 @@
-import { BrowserUtils, TestLogger, Helpers } from '@ulixee/unblocked-agent-testing/index';
+import { BrowserUtils, TestLogger, Helpers } from '@stag-org/unblocked-agent-testing/index';
 import * as Fs from 'fs';
 import * as Os from 'os';
 import * as Path from 'path';

@@ -1,25 +1,20 @@
-// Chrome packages are published as @stag-org/chrome-N-0 (Stag-Org/chrome-versions). Ulixee's
-// @ulixee/chrome-N-0 packages (up to Chrome 144) are still accepted for older versions.
-export const chromePackageScopes = ['@stag-org', '@ulixee'];
+// Chrome packages are @stag-org/chrome-N-0, published from Stag-Org/chrome-versions
+export const chromePackageScope = '@stag-org';
 
 export function toBrowserId(packageNameOrId: string): string {
-  return packageNameOrId?.replace(/^@(stag-org|ulixee)\//, '');
+  return packageNameOrId?.replace(/^@stag-org\//, '');
 }
 
 /**
- * Loads the installed Chrome package class for a browser id like "chrome-159-0", trying
- * @stag-org/ before @ulixee/. Returns null when neither is installed.
+ * Loads the installed Chrome package class for a browser id like "chrome-159-0". Returns null when it isn't
+ * installed.
  */
 export function requireChromePackage(browserId: string): any {
-  const id = toBrowserId(browserId);
-  for (const scope of chromePackageScopes) {
-    try {
-      // eslint-disable-next-line global-require,import/no-dynamic-require
-      const ChromeVersion = require(`${scope}/${id}`);
-      return ChromeVersion.default ?? ChromeVersion;
-    } catch {
-      // try the next scope
-    }
+  try {
+    // eslint-disable-next-line global-require,import/no-dynamic-require
+    const ChromeVersion = require(`${chromePackageScope}/${toBrowserId(browserId)}`);
+    return ChromeVersion.default ?? ChromeVersion;
+  } catch {
+    return null;
   }
-  return null;
 }

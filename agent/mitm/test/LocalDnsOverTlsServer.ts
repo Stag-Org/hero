@@ -1,4 +1,4 @@
-import { Helpers } from '@ulixee/unblocked-agent-testing';
+import { Helpers } from '@stag-org/unblocked-agent-testing';
 import * as dnsPacket from 'dns-packet';
 import * as net from 'net';
 import * as tls from 'tls';

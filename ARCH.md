@@ -161,8 +161,8 @@ flowchart TB
    stores the installers for each operating system as release assets, and publishes
    `@stag-org/chrome-<major>-0` once every OS has a build. Google no longer serves installers for
    older Chromes, so its "Mirror Ulixee Releases" workflow copies Ulixee's builds instead (Chrome
-   135 and 130 so far). Hero installs no `@ulixee/chrome-*` package; it looks up
-   `@stag-org/chrome-N-0` first and still falls back to `@ulixee/chrome-N-0` if one is installed.
+   135 and 130 so far). Hero installs and looks up `@stag-org/chrome-N-0`
+   packages only.
 2. **Profile real browsers.** The `Profiles` workflow sends real Chrome on BrowserStack (Windows and
    macOS) to the DoubleAgent server, which records what each browser sends and exposes: headers,
    TLS, HTTP/2 settings, DOM properties. `Profile:DOM` adds Linux in Docker. Results land in
