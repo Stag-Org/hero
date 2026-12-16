@@ -11,7 +11,7 @@
 
 ARG NODE_VERSION=26.15.0
 # keep in step with "packageManager" in package.json
-ARG PNPM_VERSION=12.26.0
+ARG PNPM_VERSION=12.29.0
 
 FROM ubuntu:24.04 AS base
 ARG NODE_VERSION

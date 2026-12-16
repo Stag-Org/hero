@@ -72,7 +72,7 @@ You can work with the project by:
 
 ### Using devenv for an isolated development sandbox (using nix)
 
-Using this setup everything will be automatically installed with the exact same versions for everyone. This avoids a lot of installation issues, and can help automate a lot of boring setup jobs.
+Using this setup everything will be automatically installed with the exact same versions for everyone: Node 26, pnpm (the version in `packageManager`), Go 1.27, Python and libpcap. This avoids a lot of installation issues, and can help automate a lot of boring setup jobs.
 
 1. [Install nix ](https://determinate.systems/posts/determinate-nix-installer/)
 2. [Install devenv](https://devenv.sh/getting-started/#1-install-nix)

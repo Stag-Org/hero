@@ -24,7 +24,7 @@
 set -euo pipefail
 
 NODE_MAJOR=24
-PNPM_VERSION=12.26.0 # keep in step with "packageManager" in double-agent/package.json
+PNPM_VERSION=12.29.0 # keep in step with "packageManager" in double-agent/package.json
 NVM_VERSION=v0.40.3
 DA_DIR="$HOME/double-agent"
 
