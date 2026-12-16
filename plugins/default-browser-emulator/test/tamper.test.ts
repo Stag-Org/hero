@@ -21,8 +21,12 @@ import {
 } from './assets/tamperProbes';
 
 const logger = TestLogger.forTest(module);
+const chromeMajor = Number(emulatorBrowserEngine!.version.major);
 // Chrome reports the network RTT natively from 142 (lib/helpers/setNativeDeviceOverrides)
-const nativeRtt = Number(emulatorBrowserEngine!.version.major) >= 142;
+const nativeRtt = chromeMajor >= 142;
+// Chrome before 139 can't set every client hint natively, so navigator.userAgentData comes from the injected script
+// (lib/loadDomOverrides canDevtoolsSetEveryClientHint); the weekly Chrome 130 and 135 runs go that way
+const nativeClientHints = chromeMajor >= 139;
 
 let server: ITestHttpServer<any>;
 
@@ -41,7 +45,12 @@ afterAll(Helpers.afterAll);
 async function probe(
   pool: Pool,
   userAgentSelector?: string,
-): Promise<{ page: ITamperReport; worker: ITamperReport; patchesHeapSizeLimit: boolean }> {
+): Promise<{
+  page: ITamperReport;
+  worker: ITamperReport;
+  patchesHeapSizeLimit: boolean;
+  modifiesCanvasFormat: boolean;
+}> {
   const agent = pool.createAgent({
     logger,
     customEmulatorConfig: userAgentSelector ? { userAgentSelector } : undefined,
@@ -53,6 +62,12 @@ async function probe(
     const reports = await page.evaluate<{ page: ITamperReport; worker: ITamperReport }>(
       tamperProbePageScript('/tamper/worker.js'),
     );
+    // the profile's data says which values differ from Chrome on Linux; the Chrome 130 and 135 data (collected
+    // before WebGPU reached Linux) has no preferred canvas format
+    const domPolyfill = (agent.plugins.instances[0] as any)?.data?.domPolyfill;
+    const modifiesCanvasFormat = JSON.stringify(domPolyfill?.modify ?? []).includes(
+      'getPreferredCanvasFormat',
+    );
     const profile = agent.emulationProfile;
     const patchesHeapSizeLimit =
       !!profile.deviceProfile &&
@@ -60,7 +75,7 @@ async function probe(
         profile.deviceProfile.maxHeapSize,
         Number(profile.browserEngine!.fullVersion.split('.')[0]),
       );
-    return { ...reports, patchesHeapSizeLimit };
+    return { ...reports, patchesHeapSizeLimit, modifiesCanvasFormat };
   } finally {
     await agent.close();
   }
@@ -105,7 +120,12 @@ describeOnLinux('a session with the default emulator', () => {
     Helpers.onClose(() => pool.close(), true);
     await pool.start();
     // one operating system, so the list of expected findings is fixed (macOS adds BarcodeDetector and availTop)
-    reports = await probe(pool, '~ mac = 15');
+    // pinned to the default Chrome: with another Chrome installed (the weekly older-Chrome runs) a selector without
+    // a version picks any of them
+    reports = await probe(
+      pool,
+      `~ chrome >= ${chromeMajor} & chrome < ${chromeMajor + 1} & mac = 15`,
+    );
     // eslint-disable-next-line no-console
     console.log(
       `Replaced functions a page can detect:\n${summary(reports.page)}\n${summary(reports.worker)}`,
@@ -156,6 +176,19 @@ describeOnLinux('a session with the default emulator', () => {
       'WebGLShaderPrecisionFormat.prototype.rangeMin (get)',
       'WebGLRenderingContext.prototype.getSupportedExtensions',
     ];
+    // what Chrome before 142 (rtt) and before 139 (client hints) has no native control for, in pages and workers
+    const olderChromeReplacements = [
+      ...(nativeRtt ? [] : ['NetworkInformation.prototype.rtt (get)']),
+      ...(nativeClientHints
+        ? []
+        : [
+            'NavigatorUAData.prototype.brands (get)',
+            'NavigatorUAData.prototype.getHighEntropyValues',
+            'NavigatorUAData.prototype.mobile (get)',
+            'NavigatorUAData.prototype.platform (get)',
+            'NavigatorUAData.prototype.toJSON',
+          ]),
+    ];
     const expectedPage = [
       ...shared,
       'Event.prototype.returnValue (set)',
@@ -169,7 +202,7 @@ describeOnLinux('a session with the default emulator', () => {
       'Object.getOwnPropertyNames',
       'Object.keys',
       // macOS and Windows prefer bgra8unorm, Linux rgba8unorm
-      'GPU.prototype.getPreferredCanvasFormat',
+      ...(reports.modifiesCanvasFormat ? ['GPU.prototype.getPreferredCanvasFormat'] : []),
       // emulated camera and microphone ids
       'MediaDevices.prototype.enumerateDevices',
       // emulated memory (the heap size limit only on a machine whose own limit rounds differently)
@@ -189,6 +222,7 @@ describeOnLinux('a session with the default emulator', () => {
       'Screen.prototype.pixelDepth (get)',
       // the profile's voices
       'SpeechSynthesis.prototype.getVoices',
+      ...olderChromeReplacements,
     ];
     // Chrome's user agent override doesn't reach workers (#46)
     const expectedWorker = [
@@ -197,6 +231,7 @@ describeOnLinux('a session with the default emulator', () => {
       'WorkerNavigator.prototype.deviceMemory (get)',
       'WorkerNavigator.prototype.platform (get)',
       'WorkerNavigator.prototype.userAgent (get)',
+      ...olderChromeReplacements,
     ];
     expect([...new Set(names(reports.page))].sort()).toEqual(expectedPage.sort());
     expect([...new Set(names(reports.worker))].sort()).toEqual(expectedWorker.sort());

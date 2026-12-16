@@ -18,6 +18,8 @@ import configureSessionTls from '../lib/helpers/configureSessionTls';
 import { configureBrowserLaunchArgs } from '../lib/helpers/configureBrowserLaunchArgs';
 
 const logger = TestLogger.forTest(module);
+const chromeMajor = Number(defaultBrowserEngine.fullVersion.split('.')[0]);
+const isHeadedRun = !!process.env.ULX_DISPLAY_MODE && process.env.ULX_DISPLAY_MODE !== 'headless';
 let server: ITestHttpServer<any>;
 const requestHeaders: { [url: string]: string[] } = {};
 
@@ -116,7 +118,13 @@ describe('a native session', () => {
     );
     for (const key of Object.keys(plain.page)) {
       if (key === 'userAgent' || key === 'appVersion') continue;
-      expect({ key, value: native.page[key] }).toEqual({ key, value: plain.page[key] });
+      let expected = plain.page[key];
+      // Chrome before 139 can't take formFactors in a user agent override, so headless native mode reports none
+      // (the weekly Chrome 130 and 135 runs); MIGRATING.md says so
+      if (key === 'highEntropy' && chromeMajor < 139 && !isHeadedRun) {
+        expected = { ...expected, formFactors: [] };
+      }
+      expect({ key, value: native.page[key] }).toEqual({ key, value: expected });
     }
   });
 

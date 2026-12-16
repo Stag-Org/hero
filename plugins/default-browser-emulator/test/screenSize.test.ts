@@ -1,7 +1,7 @@
 import Pool from '@stag-org/unblocked-agent/lib/Pool';
 import { Helpers, TestLogger } from '@ulixee/unblocked-agent-testing';
 import { ITestKoaServer } from '@ulixee/unblocked-agent-testing/helpers';
-import BrowserEmulator from '../index';
+import BrowserEmulator, { defaultBrowserEngine } from '../index';
 import Viewports from '../lib/Viewports';
 
 let koaServer: ITestKoaServer;
@@ -134,8 +134,14 @@ describe('basic Screen emulation tests', () => {
   });
 });
 
-// Hero moves Chrome's real window only on Linux (realWindowPosition)
-const describeOnLinux = process.platform === 'linux' ? describe : describe.skip;
+// Hero moves Chrome's real window only on Linux (realWindowPosition). Headless Chrome before 142 puts the content area
+// at (0, 0) of the screen whatever the window's bounds (measured on 135 and 141), so there is nothing to move on the
+// weekly Chrome 130 and 135 runs; MIGRATING.md says so.
+const chromeMajor = Number(defaultBrowserEngine!.version.major);
+const isHeadedRun = !!process.env.ULX_DISPLAY_MODE && process.env.ULX_DISPLAY_MODE !== 'headless';
+const windowPositionReachesEvents = isHeadedRun || chromeMajor >= 142;
+const describeOnLinux =
+  process.platform === 'linux' && windowPositionReachesEvents ? describe : describe.skip;
 
 describeOnLinux('mouse events', () => {
   // a mouse event's screenX/Y less its clientX/Y is where the page's content area is on the screen (#107)
@@ -170,9 +176,12 @@ describeOnLinux('mouse events', () => {
     return await page.evaluate('window.mouseOffsets');
   }
 
+  // pinned to the default Chrome: with another Chrome installed (the weekly older-Chrome runs) a selector without a
+  // version picks any of them
+  const chrome = `chrome >= ${chromeMajor} & chrome < ${chromeMajor + 1}`;
   it.each([
-    ['Windows', '~ windows = 11'],
-    ['macOS', '~ mac = 15'],
+    ['Windows', `~ ${chrome} & windows = 11`],
+    ['macOS', `~ ${chrome} & mac = 15`],
   ])('report the emulated window position for a %s profile', async (_name, selector) => {
     const offsets: string[] = [];
     for (let i = 0; i < 3; i += 1) {

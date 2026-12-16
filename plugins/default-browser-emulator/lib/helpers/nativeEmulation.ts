@@ -65,6 +65,22 @@ export function getHostOperatingSystem(platform: string = process.platform): IHo
 }
 
 /**
+ * Sec-CH-UA-Platform-Version as the given Chrome reports it on this machine. Chrome on Linux reported the kernel
+ * version (major.minor.patch of uname's release) until Chrome 137, which made it empty (crrev 1452234).
+ */
+export function hostPlatformVersion(
+  chromeMajor: number,
+  platform: string = process.platform,
+): string {
+  const os = getHostOperatingSystem(platform);
+  if (os.platform !== 'Linux' || chromeMajor >= 137) return os.platformVersion;
+  const [major = 0, minor = 0, patch = 0] = Os.release()
+    .split(/[.-]/)
+    .map(x => Number.parseInt(x, 10));
+  return [major, minor, patch].map(x => (Number.isFinite(x) ? x : 0)).join('.');
+}
+
+/**
  * The user agent Chrome sends on this machine (the reduced form every Chrome sends since Chrome 110: frozen
  * operating system version and minor version numbers), without headless mode's "HeadlessChrome" token.
  */
@@ -87,7 +103,7 @@ export function hostUserAgentOption(browserEngine: IBrowserEngine): IUserAgentOp
     browserVersion: { major, minor, build, patch },
     operatingSystemCleanName: os.cleanName,
     operatingSystemVersion: { ...os.version },
-    uaClientHintsPlatformVersion: os.platformVersion,
+    uaClientHintsPlatformVersion: hostPlatformVersion(Number(major)),
     string: hostUserAgentString(major),
   };
 }
@@ -112,7 +128,7 @@ export function hostUserAgentData(
     })),
     uaFullVersion: fullVersion,
     platform: os.platform,
-    platformVersion: os.platformVersion,
+    platformVersion: hostPlatformVersion(Number(fullVersion.split('.')[0])),
     architecture: isArm ? 'arm' : 'x86',
     bitness: process.arch === 'ia32' || process.arch === 'arm' ? '32' : '64',
     model: '',
