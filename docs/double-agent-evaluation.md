@@ -18,7 +18,7 @@ The Stealth Score ([`stealth-score/`](../stealth-score/README.md)) hides most of
 DoubleAgent check against Hero only when Hero does worse than plain Chrome on the same machine, so a
 check that real Chrome fails too, or that nobody can fail, drops out silently.
 
-The work to catch up is tracked as GitHub issues, one per phase of the [plan](#catch-up-plan) below.
+The work to catch up is tracked in #143, with one issue per phase of the [plan](#catch-up-plan) below.
 Effort figures in this document are estimates in working days, not measurements.
 
 ## Contents
@@ -464,13 +464,13 @@ Stealth Score run on the default Chrome and an updated
 [`stealth-score/baseline.json`](../stealth-score/baseline.json), so new failures in Hero become issues
 rather than noise.
 
-| Phase | Work | Effort | What it unlocks |
+| Phase (issue) | Work | Effort | What it unlocks |
 | --- | --- | --- | --- |
-| 0. Fix broken checks | HTTP/2 SETTINGS and window; TLS order compared as a set, plus a shuffle check; names for the new extensions; a TCP check that can fail; the `navigator.webdriver` value; extra items flagged | 3 days | Checks Hero already "passes" start meaning something |
-| 1. Refresh reference data | Collect Chrome 158 again with the frame tap; real-hardware Windows and macOS references; fix the `PAT` checkout; regenerate probes and the stacks list | 5 days, plus machine time | A real baseline, including GPU and screen |
-| 2. TLS and HTTP | Raw ClientHello parser, JA4 and new extension contents (5 days); combined HTTP/2 fingerprint (2 days); new request types, client-hints analyser and cookie variants (5 days) | 12 days | The layers no other detector in the kit sees |
-| 3. Page JavaScript | Worker and iframe pages on (3 days); value-agreement checks (5 days); headless and DevTools markers regenerated (2 days); MediaCapabilities, WebCodecs and EME (2 days) | 12 days | Coherence checks judged against real profiles |
-| 4. Network and over time | JA4T-style TCP (2 days); WebRTC, IP and location agreement (3 days); consistency across sessions (3 days); HTTP/3 upgrade observation (2 days) | 10 days | Checks of what a pool of Hero sessions looks like from outside |
+| 0. Fix broken checks (#144) | HTTP/2 SETTINGS and window; TLS order compared as a set, plus a shuffle check; names for the new extensions; a TCP check that can fail; the `navigator.webdriver` value; extra items flagged | 3 days | Checks Hero already "passes" start meaning something |
+| 1. Refresh reference data (#145) | Collect Chrome 158 again with the frame tap; real-hardware Windows and macOS references; fix the `PAT` checkout; regenerate probes and the stacks list | 5 days, plus machine time | A real baseline, including GPU and screen |
+| 2. TLS and HTTP (#146) | Raw ClientHello parser, JA4 and new extension contents (5 days); combined HTTP/2 fingerprint (2 days); new request types, client-hints analyser and cookie variants (5 days) | 12 days | The layers no other detector in the kit sees |
+| 3. Page JavaScript (#147) | Worker and iframe pages on (3 days); value-agreement checks (5 days); headless and DevTools markers regenerated (2 days); MediaCapabilities, WebCodecs and EME (2 days) | 12 days | Coherence checks judged against real profiles |
+| 4. Network and over time (#148) | JA4T-style TCP (2 days); WebRTC, IP and location agreement (3 days); consistency across sessions (3 days); HTTP/3 upgrade observation (2 days) | 10 days | Checks of what a pool of Hero sessions looks like from outside |
 | Not planned | CDP and automation-protocol probes, lie detection, behaviour | none | Left to rebrowser-bot-detector, CreepJS and Brotector (refresh them each quarter) and to #53 |
 
 Phases 0 to 3 come to about 32 working days; phase 4 adds about 10.
