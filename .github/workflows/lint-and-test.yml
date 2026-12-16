@@ -14,13 +14,22 @@ name: Test Matrix
 #
 # "Worker stress rounds" (manual runs only) replaces the test suite with that many rounds of the worker tests while
 # every core is kept busy, to measure how often a worker misses its emulation under load (#44).
+#
+# Pushes and pull requests that change only documentation (Markdown files and docs/links.yaml) skip this workflow:
+# nothing it builds or tests reads them. The README support matrix check runs in "Check Docs" instead, on every push.
 on:
   push:
     branches:
       - '*'
       - '!gh-pages'
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/links.yaml'
   pull_request:
     types: [opened, synchronize, reopened, labeled]
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/links.yaml'
   schedule:
     # Mondays 06:00 UTC: the older Chrome versions, and the tests that need the public internet, against the default branch
     - cron: '0 6 * * 1'
@@ -187,11 +196,6 @@ jobs:
         # each package with a tsconfig.strict.json compiles with strict: true; see issue #59 for the rest
         if: ${{ matrix.os == 'ubuntu-22.04' && matrix.node-version == 26 }}
         run: yarn typecheck:strict
-
-      - name: Check the README support matrix (#60)
-        # README.md's support matrix is generated from package.json, this workflow and the emulator data
-        if: ${{ matrix.os == 'ubuntu-22.04' && matrix.node-version == 26 }}
-        run: node scripts/support-matrix.js --check
 
       - name: Run tests
         if: ${{ !(inputs.worker_stress_rounds > 0) }}
