@@ -1,7 +1,7 @@
 import Hero from '@stag-org/hero';
 import HeroCore, { CoreServer } from '@stag-org/hero-core';
-import { Helpers } from '@ulixee/hero-testing';
-import { ITestKoaServer } from '@ulixee/hero-testing/helpers';
+import { Helpers } from '@stag-org/hero-testing';
+import { ITestKoaServer } from '@stag-org/hero-testing/helpers';
 import WebSocket = require('ws');
 
 const authToken = 'test-secret-0123456789abcdef';

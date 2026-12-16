@@ -1,5 +1,5 @@
-import { Hero, Helpers } from '@ulixee/hero-testing';
-import { ITestKoaServer } from '@ulixee/hero-testing/helpers';
+import { Hero, Helpers } from '@stag-org/hero-testing';
+import { ITestKoaServer } from '@stag-org/hero-testing/helpers';
 
 let koaServer: ITestKoaServer;
 beforeAll(async () => {

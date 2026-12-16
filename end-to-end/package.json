@@ -1,5 +1,5 @@
 {
-  "name": "@ulixee/hero-end-to-end",
+  "name": "@stag-org/hero-end-to-end",
   "version": "2.0.0-alpha.37",
   "description": "End to end Hero tests",
   "private": true,
@@ -16,7 +16,7 @@
     "@stag-org/default-browser-emulator": "2.0.0-alpha.37",
     "@stag-org/default-human-emulator": "2.0.0-alpha.37",
     "@stag-org/hero-plugin-utils": "2.0.0-alpha.37",
-    "@ulixee/hero-testing": "2.0.0-alpha.37",
+    "@stag-org/hero-testing": "2.0.0-alpha.37",
     "@stag-org/hero-timetravel": "2.0.0-alpha.37",
     "@stag-org/unblocked-agent": "2.0.0-alpha.37",
     "@stag-org/unblocked-agent-mitm": "2.0.0-alpha.37",

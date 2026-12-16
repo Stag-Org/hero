@@ -1,4 +1,4 @@
-import { Helpers } from '@ulixee/hero-testing';
+import { Helpers } from '@stag-org/hero-testing';
 import UlixeeHostsConfig from '@stag-org/commons/config/hosts';
 import * as VersionUtils from '@stag-org/commons/lib/VersionUtils';
 import Callsite from '@stag-org/commons/lib/Callsite';

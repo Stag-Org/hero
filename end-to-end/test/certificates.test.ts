@@ -1,5 +1,5 @@
 import HeroCore from '@stag-org/hero-core';
-import { Helpers, Hero } from '@ulixee/hero-testing';
+import { Helpers, Hero } from '@stag-org/hero-testing';
 import env from '@stag-org/unblocked-agent-mitm/env';
 
 let envAllowInsecure: boolean | undefined;

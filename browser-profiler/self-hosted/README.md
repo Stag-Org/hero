@@ -85,7 +85,7 @@ Leave it running.
 cd ~/stag/hero
 SELENIUM_URLS="http://localhost:9515 http://<windows VM IP>:9515" \
 DA_COLLECT_CONTROLLER_HOST=http://<MAIN_DOMAIN>:3000 \
-  pnpm --filter @ulixee/unblocked-browser-profiler run profile:self-hosted
+  pnpm --filter @stag-org/unblocked-browser-profiler run profile:self-hosted
 ```
 
 For each address it reads the OS from chromedriver (e.g. `windows-11`, `mac-os-15`) and the Chrome version

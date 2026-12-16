@@ -65,7 +65,7 @@ jobs:
         working-directory: ./hero
 
       - name: 'Collect new Browserstack Profiles'
-        run: pnpm --filter @ulixee/unblocked-browser-profiler run profile:dom-browserstack
+        run: pnpm --filter @stag-org/unblocked-browser-profiler run profile:dom-browserstack
         working-directory: ./hero
         env:
           BROWSERSTACK_USER: ${{ secrets.BROWSERSTACK_USER }}
@@ -73,7 +73,7 @@ jobs:
           BROWSERSTACK_PARALLEL: ${{ vars.BROWSERSTACK_PARALLEL }}
 
       - name: 'Collect Local Doms'
-        run: pnpm --filter @ulixee/unblocked-browser-profiler run profile:dom-local
+        run: pnpm --filter @stag-org/unblocked-browser-profiler run profile:dom-local
         working-directory: ./hero
         env:
           NODE_ENV: development

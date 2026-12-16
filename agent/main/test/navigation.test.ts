@@ -1,12 +1,12 @@
 import * as Fs from 'fs';
-import { BrowserUtils, Helpers, TestLogger } from '@ulixee/unblocked-agent-testing';
+import { BrowserUtils, Helpers, TestLogger } from '@stag-org/unblocked-agent-testing';
 import {
   LoadStatus,
   LocationStatus,
   LocationTrigger,
 } from '@stag-org/unblocked-specification/agent/browser/Location';
 import { InteractionCommand } from '@stag-org/unblocked-specification/agent/interact/IInteractions';
-import { getLogo, ITestKoaServer } from '@ulixee/unblocked-agent-testing/helpers';
+import { getLogo, ITestKoaServer } from '@stag-org/unblocked-agent-testing/helpers';
 import { ContentPaint } from '@stag-org/unblocked-specification/agent/browser/INavigation';
 import FrameNavigationsObserver from '../lib/FrameNavigationsObserver';
 import { Agent, Page, Pool } from '../index';

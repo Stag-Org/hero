@@ -1,4 +1,4 @@
-import { Helpers, TestLogger } from '@ulixee/unblocked-agent-testing';
+import { Helpers, TestLogger } from '@stag-org/unblocked-agent-testing';
 import * as http2 from 'http2';
 import { IncomingHttpHeaders, IncomingHttpStatusHeader } from 'http2';
 import { URL } from 'url';

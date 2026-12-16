@@ -41,6 +41,8 @@ function restorePackageJson() {
       'version',
       process.argv[2] ?? 'patch',
       '--conventional-commits',
+      // CHANGELOG.md at the root is the only changelog, written by hand (RELEASING.md)
+      '--no-changelog',
       '--no-push',
       '--exact',
       '--force-publish',

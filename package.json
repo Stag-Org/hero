@@ -1,5 +1,5 @@
 {
-  "name": "@ulixee/hero-monorepo",
+  "name": "@stag-org/hero-monorepo",
   "private": true,
   "description": "The Web Browser Built for Scraping",
   "scripts": {
@@ -34,7 +34,7 @@
   "bugs": {
     "url": "https://github.com/Stag-Org/hero/issues"
   },
-  "homepage": "https://ulixee.org",
+  "homepage": "https://github.com/Stag-Org/hero#readme",
   "engines": {
     "node": ">=20"
   },

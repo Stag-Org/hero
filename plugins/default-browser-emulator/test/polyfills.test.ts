@@ -1,10 +1,10 @@
 import { inspect } from 'util';
-import * as Helpers from '@ulixee/unblocked-agent-testing/helpers';
-import { ITestKoaServer } from '@ulixee/unblocked-agent-testing/helpers';
-import { defaultBrowserEngine, defaultHooks } from '@ulixee/unblocked-agent-testing/browserUtils';
+import * as Helpers from '@stag-org/unblocked-agent-testing/helpers';
+import { ITestKoaServer } from '@stag-org/unblocked-agent-testing/helpers';
+import { defaultBrowserEngine, defaultHooks } from '@stag-org/unblocked-agent-testing/browserUtils';
 import { Browser } from '@stag-org/unblocked-agent';
 import BrowserContext from '@stag-org/unblocked-agent/lib/BrowserContext';
-import { TestLogger } from '@ulixee/unblocked-agent-testing';
+import { TestLogger } from '@stag-org/unblocked-agent-testing';
 import { getOverrideScript } from '../lib/DomOverridesBuilder';
 import DomExtractor = require('./DomExtractor');
 import { InjectedScript } from '../interfaces/IBrowserEmulatorConfig';

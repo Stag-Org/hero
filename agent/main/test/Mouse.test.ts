@@ -1,6 +1,6 @@
 import { IKeyboardKey } from '@stag-org/unblocked-specification/agent/interact/IKeyboardLayoutUS';
-import TestLogger from '@ulixee/unblocked-agent-testing/TestLogger';
-import { defaultBrowserEngine } from '@ulixee/unblocked-agent-testing/browserUtils';
+import TestLogger from '@stag-org/unblocked-agent-testing/TestLogger';
+import { defaultBrowserEngine } from '@stag-org/unblocked-agent-testing/browserUtils';
 import { TestServer } from './server';
 import { Browser, BrowserContext, Page } from '../index';
 import { setContent } from './_pageTestUtils';

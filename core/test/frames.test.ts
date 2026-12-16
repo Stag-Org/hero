@@ -1,5 +1,5 @@
-import { Helpers } from '@ulixee/hero-testing';
-import { ITestKoaServer } from '@ulixee/hero-testing/helpers';
+import { Helpers } from '@stag-org/hero-testing';
+import { ITestKoaServer } from '@stag-org/hero-testing/helpers';
 import Core, { Session } from '../index';
 
 let koaServer: ITestKoaServer;

@@ -1,4 +1,4 @@
-import { Helpers, networkTest, TestLogger } from '@ulixee/unblocked-agent-testing';
+import { Helpers, networkTest, TestLogger } from '@stag-org/unblocked-agent-testing';
 import AgentEnv from '@stag-org/unblocked-agent/env'; // eslint-disable-line import/no-extraneous-dependencies
 import { INetworkHooks } from '@stag-org/unblocked-specification/agent/hooks/IHooks';
 import { LookupAddress, promises as nodeDns } from 'dns';

@@ -1,5 +1,5 @@
 import { IKeyboardKey } from '@stag-org/unblocked-specification/agent/interact/IKeyboardLayoutUS';
-import { BrowserUtils, TestLogger } from '@ulixee/unblocked-agent-testing';
+import { BrowserUtils, TestLogger } from '@stag-org/unblocked-agent-testing';
 import { Browser, BrowserContext, Page } from '../index';
 import { TestServer } from './server';
 import { attachFrame, setContent } from './_pageTestUtils';

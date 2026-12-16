@@ -7,9 +7,9 @@
  * are listed in the test output; the emulator's README says why each one is still a script (cores and platform stay
  * in pages because a removed frame's navigator reports the host's values).
  */
-import { Helpers, TestLogger } from '@ulixee/unblocked-agent-testing';
-import { defaultBrowserEngine } from '@ulixee/unblocked-agent-testing/browserUtils';
-import { ITestHttpServer } from '@ulixee/unblocked-agent-testing/helpers';
+import { Helpers, TestLogger } from '@stag-org/unblocked-agent-testing';
+import { defaultBrowserEngine } from '@stag-org/unblocked-agent-testing/browserUtils';
+import { ITestHttpServer } from '@stag-org/unblocked-agent-testing/helpers';
 import Pool from '@stag-org/unblocked-agent/lib/Pool';
 import { LoadStatus } from '@stag-org/unblocked-specification/agent/browser/Location';
 import BrowserEmulator, { defaultBrowserEngine as emulatorBrowserEngine } from '../index';

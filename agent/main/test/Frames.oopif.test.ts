@@ -1,5 +1,5 @@
-import { browserEngineOptions } from '@ulixee/unblocked-agent-testing/browserUtils';
-import { TestLogger } from '@ulixee/unblocked-agent-testing/index';
+import { browserEngineOptions } from '@stag-org/unblocked-agent-testing/browserUtils';
+import { TestLogger } from '@stag-org/unblocked-agent-testing/index';
 import IBrowser from '@stag-org/unblocked-specification/agent/browser/IBrowser';
 import { Browser, BrowserContext, Page } from '../index';
 import { attachFrame, detachFrame, navigateFrame, waitForVisible } from './_pageTestUtils';

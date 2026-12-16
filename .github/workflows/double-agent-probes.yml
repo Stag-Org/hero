@@ -45,13 +45,13 @@ jobs:
         run: pnpm run build:simple
 
       - name: Import Profiles
-        run: pnpm --filter @ulixee/double-agent-stacks run sync-config
+        run: pnpm --filter @stag-org/double-agent-stacks run sync-config
 
       - name: Import Profiles
-        run: pnpm --filter @ulixee/double-agent-stacks run 0
+        run: pnpm --filter @stag-org/double-agent-stacks run 0
 
       - name: Create Probes
-        run: pnpm --filter @ulixee/double-agent-stacks run 1
+        run: pnpm --filter @stag-org/double-agent-stacks run 1
 
       - uses: stefanzweifel/git-auto-commit-action@v5
         id: probe-data-checkin

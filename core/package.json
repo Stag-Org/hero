@@ -55,7 +55,7 @@
     "@types/better-sqlite3": "^7.6.11",
     "@stag-org/chrome-app": "^1.1.0",
     "@stag-org/hero": "2.0.0-alpha.37",
-    "@ulixee/hero-testing": "2.0.0-alpha.37",
+    "@stag-org/hero-testing": "2.0.0-alpha.37",
     "proxy": "^2.2.0"
   },
   "publishConfig": {

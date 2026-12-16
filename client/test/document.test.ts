@@ -4,7 +4,7 @@ import '../lib/SetupAwaitedHandler';
 import { getState as getElementState } from '@stag-org/awaited-dom/base/official-klasses/Element';
 import IExecJsPathResult from '@stag-org/unblocked-specification/agent/browser/IExecJsPathResult';
 import { getNodePointerFnName } from '@stag-org/unblocked-specification/agent/browser/IJsPathFunctions';
-import { Helpers } from '@ulixee/hero-testing';
+import { Helpers } from '@stag-org/hero-testing';
 import Hero from '../index';
 import MockConnectionToCore from './_MockConnectionToCore';
 

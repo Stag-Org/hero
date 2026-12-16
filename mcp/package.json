@@ -20,7 +20,7 @@
     "@stag-org/commons": "2.0.0-alpha.37",
     "@stag-org/unblocked-agent-mitm": "2.0.0-alpha.37",
     "@types/turndown": "^5.0.5",
-    "@ulixee/hero-testing": "2.0.0-alpha.37"
+    "@stag-org/hero-testing": "2.0.0-alpha.37"
   },
   "publishConfig": {
     "registry": "https://npm.pkg.github.com"

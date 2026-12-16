@@ -89,11 +89,11 @@ jobs:
 
       - name: 'Clear plugin-ids from manual'
         if: ${{ github.event.inputs.clearPlugins }}
-        run: pnpm --filter @ulixee/unblocked-browser-profiler run profile:clean ${{ github.event.inputs.clearPlugins }}
+        run: pnpm --filter @stag-org/unblocked-browser-profiler run profile:clean ${{ github.event.inputs.clearPlugins }}
         working-directory: ./hero
 
       - name: 'Collect new Browserstack Profiles'
-        run: pnpm --filter @ulixee/unblocked-browser-profiler run profile:browserstack
+        run: pnpm --filter @stag-org/unblocked-browser-profiler run profile:browserstack
         working-directory: ./hero
         env:
           BROWSERSTACK_USER: ${{ secrets.BROWSERSTACK_USER }}

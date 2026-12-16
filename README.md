@@ -81,7 +81,7 @@ Using this setup everything will be automatically installed with the exact same 
 
 ### Browser Profiles
 
-If you want to work with profiles (ie, update Emulator Data, generate Double Agent probes, etc), you'll need to download the BrowserProfiles data: `$ pnpm --filter @ulixee/unblocked-browser-profiler run downloadData`. This will clone data into a folder called `browser-profile-data` adjacent to the `unblocked` folder.
+If you want to work with profiles (ie, update Emulator Data, generate Double Agent probes, etc), you'll need to download the BrowserProfiles data: `$ pnpm --filter @stag-org/unblocked-browser-profiler run downloadData`. This will clone data into a folder called `browser-profile-data` adjacent to the `unblocked` folder.
 
 ## Unblocked
 
@@ -119,7 +119,7 @@ We'd love your help in making Hero a better tool. Please don't hesitate to send 
 
 Tests use local servers, never public websites or services, so a test run doesn't depend on the internet (#119):
 
-- Serve pages from `Helpers.runKoaServer`, `Helpers.runHttpsServer` or `Helpers.runHttp2Server` (`@ulixee/unblocked-agent-testing`).
+- Serve pages from `Helpers.runKoaServer`, `Helpers.runHttpsServer` or `Helpers.runHttp2Server` (`@stag-org/unblocked-agent-testing`).
 - Name made-up sites with the reserved `.test` top-level domain (`https://site1.test`), not real domains.
 - When an interceptor answers for a site, give it the whole origin (`https://site1.test/*`). For a single path, the proxy still connects to the real site to see if it speaks HTTP/2.
 - A test that must talk to a real service is an interop check: write it with `networkTest` instead of `test`. It runs only when `HERO_NETWORK_TESTS=1` is set, which the weekly Test Matrix run does.

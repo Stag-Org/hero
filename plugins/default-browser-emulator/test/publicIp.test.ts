@@ -3,13 +3,13 @@ import {
   isNetworkTestRun,
   networkTest,
   TestLogger,
-} from '@ulixee/unblocked-agent-testing';
+} from '@stag-org/unblocked-agent-testing';
 import RequestSession from '@stag-org/unblocked-agent-mitm/handlers/RequestSession';
 import { AddressInfo } from 'node:net';
 import { createProxy } from 'proxy';
 import * as Proxy from 'proxy';
 import MitmServer from '@stag-org/unblocked-agent-mitm/lib/MitmProxy';
-import { ITestKoaServer } from '@ulixee/unblocked-agent-testing/helpers';
+import { ITestKoaServer } from '@stag-org/unblocked-agent-testing/helpers';
 import Pool from '@stag-org/unblocked-agent/lib/Pool';
 import * as http from 'http';
 import { createPromise } from '@stag-org/commons/lib/utils';

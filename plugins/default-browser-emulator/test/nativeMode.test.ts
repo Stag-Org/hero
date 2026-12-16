@@ -2,9 +2,9 @@
  * Native mode (#45): a session that claims to be the machine Hero runs on, with the Chrome that runs. Compared with
  * the same Chrome started with no emulator at all.
  */
-import { Helpers, TestLogger } from '@ulixee/unblocked-agent-testing';
-import { defaultBrowserEngine } from '@ulixee/unblocked-agent-testing/browserUtils';
-import { ITestHttpServer } from '@ulixee/unblocked-agent-testing/helpers';
+import { Helpers, TestLogger } from '@stag-org/unblocked-agent-testing';
+import { defaultBrowserEngine } from '@stag-org/unblocked-agent-testing/browserUtils';
+import { ITestHttpServer } from '@stag-org/unblocked-agent-testing/helpers';
 import Pool from '@stag-org/unblocked-agent/lib/Pool';
 import { LoadStatus } from '@stag-org/unblocked-specification/agent/browser/Location';
 import BrowserEmulator from '../index';

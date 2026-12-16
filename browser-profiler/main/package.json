@@ -1,5 +1,5 @@
 {
-  "name": "@ulixee/unblocked-browser-profiler",
+  "name": "@stag-org/unblocked-browser-profiler",
   "version": "2.0.0-alpha.37",
   "main": "index.js",
   "private": true,
@@ -22,7 +22,7 @@
     "@types/selenium-webdriver": "^4.1.5",
     "@stag-org/chrome-app": "^1.1.0",
     "@stag-org/commons": "2.0.0-alpha.37",
-    "@ulixee/double-agent-stacks": "2.0.0-alpha.37",
+    "@stag-org/double-agent-stacks": "2.0.0-alpha.37",
     "@stag-org/real-user-agents": "2.0.0-alpha.37",
     "axios": "^1.7.7",
     "chrome-launcher": "^0.13.4",

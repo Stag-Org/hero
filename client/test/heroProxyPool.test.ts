@@ -1,4 +1,4 @@
-import { Helpers } from '@ulixee/hero-testing';
+import { Helpers } from '@stag-org/hero-testing';
 import Hero from '../index';
 import ProxyPool from '../lib/ProxyPool';
 import MockConnectionToCore from './_MockConnectionToCore';

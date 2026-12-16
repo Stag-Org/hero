@@ -2,7 +2,7 @@ import Axios from 'axios';
 import * as webdriver from 'selenium-webdriver';
 import IBrowser from '@stag-org/real-user-agents/interfaces/IBrowser';
 import IOperatingSystem from '@stag-org/real-user-agents/interfaces/IOperatingSystem';
-import SeleniumRunner from '@ulixee/double-agent-stacks/lib/SeleniumRunner';
+import SeleniumRunner from '@stag-org/double-agent-stacks/lib/SeleniumRunner';
 import IBrowserstackAgent from '../interfaces/IBrowserstackAgent';
 import env from '../env';
 

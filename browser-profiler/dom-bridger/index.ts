@@ -1,4 +1,4 @@
-import BrowserProfiler from '@ulixee/unblocked-browser-profiler';
+import BrowserProfiler from '@stag-org/unblocked-browser-profiler';
 import IDomPolyfill, {
   IDomPolyfillRemove,
 } from '@stag-org/unblocked-specification/plugin/IDomPolyfill';

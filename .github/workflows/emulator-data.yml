@@ -59,11 +59,11 @@ jobs:
         working-directory: hero
 
       - name: Update Dom Bridges
-        run: pnpm --filter @ulixee/unblocked-browser-profiler-dom-bridger run generate
+        run: pnpm --filter @stag-org/unblocked-browser-profiler-dom-bridger run generate
         working-directory: hero
 
       - name: Force Generate Profiles
-        run: pnpm --filter @ulixee/unblocked-browser-emulator-builder run generate force
+        run: pnpm --filter @stag-org/unblocked-browser-emulator-builder run generate force
         working-directory: hero
 
       - uses: stefanzweifel/git-auto-commit-action@v5

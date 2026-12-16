@@ -5,8 +5,8 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 // eslint-disable-next-line import/no-unresolved -- resolved through the SDK's package exports
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
-import { Helpers, Hero } from '@ulixee/hero-testing';
-import { ITestKoaServer } from '@ulixee/hero-testing/helpers';
+import { Helpers, Hero } from '@stag-org/hero-testing';
+import { ITestKoaServer } from '@stag-org/hero-testing/helpers';
 import { Session } from '@stag-org/hero-core';
 import { createPromise } from '@stag-org/commons/lib/utils';
 import { Dns, IDnsEntry } from '@stag-org/unblocked-agent-mitm/lib/Dns';

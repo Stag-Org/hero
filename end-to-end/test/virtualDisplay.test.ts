@@ -5,8 +5,8 @@ import HeroCore, { Session } from '@stag-org/hero-core';
 import Hero, { ConnectionToHeroCore } from '@stag-org/hero';
 import TransportBridge from '@stag-org/net/lib/TransportBridge';
 import VirtualDisplay from '@stag-org/unblocked-agent/lib/VirtualDisplay';
-import { Helpers } from '@ulixee/hero-testing';
-import { ITestKoaServer } from '@ulixee/hero-testing/helpers';
+import { Helpers } from '@stag-org/hero-testing';
+import { ITestKoaServer } from '@stag-org/hero-testing/helpers';
 
 // A full session in displayMode "virtual": headed Chrome on an Xvfb display Hero starts (Linux only)
 const hasXvfb =

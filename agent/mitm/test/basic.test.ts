@@ -1,6 +1,6 @@
 import { createPromise } from '@stag-org/commons/lib/utils';
 import CertificateGenerator from '@stag-org/unblocked-agent-mitm-socket/lib/CertificateGenerator';
-import { Helpers, TestLogger } from '@ulixee/unblocked-agent-testing';
+import { Helpers, TestLogger } from '@stag-org/unblocked-agent-testing';
 import IHttpResourceLoadDetails from '@stag-org/unblocked-specification/agent/net/IHttpResourceLoadDetails';
 import * as http from 'http';
 import { IncomingHttpHeaders } from 'http';

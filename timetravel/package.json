@@ -11,7 +11,7 @@
     "nanoid": "^3.3.11"
   },
   "devDependencies": {
-    "@ulixee/hero-testing": "2.0.0-alpha.37"
+    "@stag-org/hero-testing": "2.0.0-alpha.37"
   },
   "publishConfig": {
     "registry": "https://npm.pkg.github.com"

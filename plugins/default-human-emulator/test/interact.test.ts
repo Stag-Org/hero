@@ -1,10 +1,10 @@
-import { BrowserUtils, Helpers, TestLogger } from '@ulixee/unblocked-agent-testing';
+import { BrowserUtils, Helpers, TestLogger } from '@stag-org/unblocked-agent-testing';
 import {
   IInteractionStep,
   InteractionCommand,
 } from '@stag-org/unblocked-specification/agent/interact/IInteractions';
 import IViewport from '@stag-org/unblocked-specification/agent/browser/IViewport';
-import { getLogo, ITestKoaServer } from '@ulixee/unblocked-agent-testing/helpers';
+import { getLogo, ITestKoaServer } from '@stag-org/unblocked-agent-testing/helpers';
 import {
   getClientRectFnName,
   getNodePointerFnName,

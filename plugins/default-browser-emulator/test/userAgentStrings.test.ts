@@ -1,4 +1,4 @@
-import { Helpers } from '@ulixee/unblocked-agent-testing';
+import { Helpers } from '@stag-org/unblocked-agent-testing';
 import DefaultBrowserEmulator, { defaultBrowserEngine } from '../index';
 
 afterAll(Helpers.afterAll);

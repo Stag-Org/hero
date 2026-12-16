@@ -1,4 +1,4 @@
-import deepDiff from '@ulixee/unblocked-browser-profiler/lib/deepDiff';
+import deepDiff from '@stag-org/unblocked-browser-profiler/lib/deepDiff';
 import IDomPolyfill from '@stag-org/unblocked-specification/plugin/IDomPolyfill';
 import { isAllowedValueDifference, isExplicitExport } from './domMatch';
 

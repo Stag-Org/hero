@@ -1,5 +1,5 @@
-import { Helpers, Hero } from '@ulixee/hero-testing';
-import { ITestKoaServer } from '@ulixee/hero-testing/helpers';
+import { Helpers, Hero } from '@stag-org/hero-testing';
+import { ITestKoaServer } from '@stag-org/hero-testing/helpers';
 import DomState from '@stag-org/hero/lib/DomState';
 
 let koaServer: ITestKoaServer;

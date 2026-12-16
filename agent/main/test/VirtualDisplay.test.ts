@@ -1,4 +1,4 @@
-import { BrowserUtils, Helpers, TestLogger } from '@ulixee/unblocked-agent-testing/index';
+import { BrowserUtils, Helpers, TestLogger } from '@stag-org/unblocked-agent-testing/index';
 import { execFileSync } from 'child_process';
 import * as Fs from 'fs';
 import * as Os from 'os';

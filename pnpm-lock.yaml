@@ -312,7 +312,7 @@ importers:
         specifier: ^8.18.0
         version: 8.18.0
     devDependencies:
-      '@ulixee/unblocked-agent-testing':
+      '@stag-org/unblocked-agent-testing':
         specifier: 2.0.0-alpha.37
         version: link:../testing
       image-size:
@@ -340,15 +340,15 @@ importers:
         specifier: ^2.29.4
         version: 2.30.1
     devDependencies:
+      '@stag-org/unblocked-agent-testing':
+        specifier: 2.0.0-alpha.37
+        version: link:../testing
       '@types/node':
         specifier: ^18.19.10
         version: 18.19.54
       '@types/ws':
         specifier: ^7.4.7
         version: 7.4.7
-      '@ulixee/unblocked-agent-testing':
-        specifier: 2.0.0-alpha.37
-        version: link:../testing
       http-proxy-agent:
         specifier: ^7.0.2
         version: 7.0.2(supports-color@8.1.1)
@@ -371,12 +371,12 @@ importers:
         specifier: ^3.3.11
         version: 3.3.11
     devDependencies:
+      '@stag-org/unblocked-agent-testing':
+        specifier: 2.0.0-alpha.37
+        version: link:../testing
       '@types/ws':
         specifier: ^7.2.4
         version: 7.4.7
-      '@ulixee/unblocked-agent-testing':
-        specifier: 2.0.0-alpha.37
-        version: link:../testing
       proxy:
         specifier: ^2.2.0
         version: 2.2.0(supports-color@8.1.1)
@@ -483,20 +483,20 @@ importers:
       '@stag-org/real-user-agents':
         specifier: 2.0.0-alpha.37
         version: link:../real-user-agents
+      '@stag-org/unblocked-browser-profiler':
+        specifier: 2.0.0-alpha.37
+        version: link:../browser-profiler/main
+      '@stag-org/unblocked-browser-profiler-dom-bridger':
+        specifier: 2.0.0-alpha.37
+        version: link:../browser-profiler/dom-bridger
       '@stag-org/unblocked-specification':
         specifier: 2.0.0-alpha.37
         version: link:../specification
-      '@ulixee/unblocked-browser-profiler':
-        specifier: 2.0.0-alpha.37
-        version: link:../browser-profiler/main
-      '@ulixee/unblocked-browser-profiler-dom-bridger':
-        specifier: 2.0.0-alpha.37
-        version: link:../browser-profiler/dom-bridger
       lodash:
         specifier: ^4.17.20
         version: 4.17.21
     devDependencies:
-      '@ulixee/unblocked-agent-testing':
+      '@stag-org/unblocked-agent-testing':
         specifier: 2.0.0-alpha.37
         version: link:../agent/testing
 
@@ -505,12 +505,12 @@ importers:
       '@stag-org/commons':
         specifier: 2.0.0-alpha.37
         version: link:../../commons
+      '@stag-org/unblocked-browser-profiler':
+        specifier: 2.0.0-alpha.37
+        version: link:../main
       '@stag-org/unblocked-specification':
         specifier: 2.0.0-alpha.37
         version: link:../../specification
-      '@ulixee/unblocked-browser-profiler':
-        specifier: 2.0.0-alpha.37
-        version: link:../main
       lodash:
         specifier: ^4.17.20
         version: 4.17.21
@@ -532,15 +532,15 @@ importers:
       '@stag-org/commons':
         specifier: 2.0.0-alpha.37
         version: link:../../commons
+      '@stag-org/double-agent-stacks':
+        specifier: 2.0.0-alpha.37
+        version: link:../../double-agent-stacks
       '@stag-org/real-user-agents':
         specifier: 2.0.0-alpha.37
         version: link:../../real-user-agents
       '@types/selenium-webdriver':
         specifier: ^4.1.5
         version: 4.1.26
-      '@ulixee/double-agent-stacks':
-        specifier: 2.0.0-alpha.37
-        version: link:../../double-agent-stacks
       axios:
         specifier: ^1.7.7
         version: 1.7.7(debug@4.4.3(supports-color@8.1.1))
@@ -596,7 +596,7 @@ importers:
       '@stag-org/hero-core':
         specifier: 2.0.0-alpha.37
         version: link:../core
-      '@ulixee/hero-testing':
+      '@stag-org/hero-testing':
         specifier: 2.0.0-alpha.37
         version: link:../testing
 
@@ -688,12 +688,12 @@ importers:
       '@stag-org/hero':
         specifier: 2.0.0-alpha.37
         version: link:../client
+      '@stag-org/hero-testing':
+        specifier: 2.0.0-alpha.37
+        version: link:../testing
       '@types/better-sqlite3':
         specifier: ^7.6.11
         version: 7.6.11
-      '@ulixee/hero-testing':
-        specifier: 2.0.0-alpha.37
-        version: link:../testing
       proxy:
         specifier: ^2.2.0
         version: 2.2.0(supports-color@8.1.1)
@@ -1379,6 +1379,9 @@ importers:
       '@stag-org/hero-plugin-utils':
         specifier: 2.0.0-alpha.37
         version: link:../plugin-utils
+      '@stag-org/hero-testing':
+        specifier: 2.0.0-alpha.37
+        version: link:../testing
       '@stag-org/hero-timetravel':
         specifier: 2.0.0-alpha.37
         version: link:../timetravel
@@ -1391,9 +1394,6 @@ importers:
       '@stag-org/unblocked-specification':
         specifier: 2.0.0-alpha.37
         version: link:../specification
-      '@ulixee/hero-testing':
-        specifier: 2.0.0-alpha.37
-        version: link:../testing
       patchright:
         specifier: 1.66.0
         version: 1.66.0
@@ -1454,15 +1454,15 @@ importers:
       '@stag-org/commons':
         specifier: 2.0.0-alpha.37
         version: link:../commons
+      '@stag-org/hero-testing':
+        specifier: 2.0.0-alpha.37
+        version: link:../testing
       '@stag-org/unblocked-agent-mitm':
         specifier: 2.0.0-alpha.37
         version: link:../agent/mitm
       '@types/turndown':
         specifier: ^5.0.5
         version: 5.0.6
-      '@ulixee/hero-testing':
-        specifier: 2.0.0-alpha.37
-        version: link:../testing
 
   net:
     dependencies:
@@ -1561,7 +1561,7 @@ importers:
       '@stag-org/unblocked-agent-mitm':
         specifier: 2.0.0-alpha.37
         version: link:../../agent/mitm
-      '@ulixee/unblocked-agent-testing':
+      '@stag-org/unblocked-agent-testing':
         specifier: 2.0.0-alpha.37
         version: link:../../agent/testing
       fpcollect:
@@ -1592,7 +1592,7 @@ importers:
       '@stag-org/unblocked-agent':
         specifier: 2.0.0-alpha.37
         version: link:../../agent/main
-      '@ulixee/unblocked-agent-testing':
+      '@stag-org/unblocked-agent-testing':
         specifier: 2.0.0-alpha.37
         version: link:../../agent/testing
 
@@ -1617,12 +1617,12 @@ importers:
       '@stag-org/hero-core':
         specifier: 2.0.0-alpha.37
         version: link:../../core
+      '@stag-org/hero-testing':
+        specifier: 2.0.0-alpha.37
+        version: link:../../testing
       '@stag-org/net':
         specifier: 2.0.0-alpha.37
         version: link:../../net
-      '@ulixee/hero-testing':
-        specifier: 2.0.0-alpha.37
-        version: link:../../testing
 
   real-user-agents:
     dependencies:
@@ -1709,7 +1709,7 @@ importers:
       '@stag-org/hero-core':
         specifier: 2.0.0-alpha.37
         version: link:../core
-      '@ulixee/hero-testing':
+      '@stag-org/hero-testing':
         specifier: 2.0.0-alpha.37
         version: link:../testing
 
@@ -1783,7 +1783,7 @@ importers:
         specifier: ^3.3.11
         version: 3.3.11
     devDependencies:
-      '@ulixee/hero-testing':
+      '@stag-org/hero-testing':
         specifier: 2.0.0-alpha.37
         version: link:../testing
 

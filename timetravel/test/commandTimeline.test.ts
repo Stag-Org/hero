@@ -1,4 +1,4 @@
-import { Helpers } from '@ulixee/hero-testing';
+import { Helpers } from '@stag-org/hero-testing';
 import ICommandMeta from '@stag-org/hero-interfaces/ICommandMeta';
 import INavigation from '@stag-org/unblocked-specification/agent/browser/INavigation';
 import { LoadStatus } from '@stag-org/unblocked-specification/agent/browser/Location';

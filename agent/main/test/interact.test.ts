@@ -1,15 +1,15 @@
-import { Helpers, TestLogger } from '@ulixee/unblocked-agent-testing';
+import { Helpers, TestLogger } from '@stag-org/unblocked-agent-testing';
 import {
   IInteractionStep,
   InteractionCommand,
 } from '@stag-org/unblocked-specification/agent/interact/IInteractions';
-import { ITestKoaServer } from '@ulixee/unblocked-agent-testing/helpers';
+import { ITestKoaServer } from '@stag-org/unblocked-agent-testing/helpers';
 import {
   LoadStatus,
   LocationStatus,
 } from '@stag-org/unblocked-specification/agent/browser/Location';
 import IViewport from '@stag-org/unblocked-specification/agent/browser/IViewport';
-import { defaultBrowserEngine, PageHooks } from '@ulixee/unblocked-agent-testing/browserUtils';
+import { defaultBrowserEngine, PageHooks } from '@stag-org/unblocked-agent-testing/browserUtils';
 import { Agent, Pool } from '../index';
 import { IAgentCreateOptions } from '../lib/Agent';
 

@@ -13,9 +13,9 @@ const researchImports = {
     {
       group: [
         '@double-agent/*',
-        '@ulixee/double-agent-stacks',
-        '@ulixee/unblocked-browser-profiler*',
-        '@ulixee/unblocked-browser-emulator-builder',
+        '@stag-org/double-agent-stacks',
+        '@stag-org/unblocked-browser-profiler*',
+        '@stag-org/unblocked-browser-emulator-builder',
         '**/double-agent/**',
         '**/double-agent-stacks/**',
         '**/browser-profiler/**',

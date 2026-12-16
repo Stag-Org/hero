@@ -1,5 +1,5 @@
-import { createSession, ITestKoaServer } from '@ulixee/hero-testing/helpers';
-import { Helpers } from '@ulixee/hero-testing';
+import { createSession, ITestKoaServer } from '@stag-org/hero-testing/helpers';
+import { Helpers } from '@stag-org/hero-testing';
 import { LoadStatus } from '@stag-org/unblocked-specification/agent/browser/Location';
 import Core from '@stag-org/hero-core';
 import DomStateGenerator from '../lib/DomStateGenerator';

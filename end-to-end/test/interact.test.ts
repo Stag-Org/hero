@@ -1,6 +1,6 @@
-import { Helpers, Hero } from '@ulixee/hero-testing';
+import { Helpers, Hero } from '@stag-org/hero-testing';
 import { KeyboardKey } from '@stag-org/unblocked-specification/agent/interact/IKeyboardLayoutUS';
-import { ITestKoaServer } from '@ulixee/hero-testing/helpers';
+import { ITestKoaServer } from '@stag-org/hero-testing/helpers';
 import { Session } from '@stag-org/hero-core';
 import { LocationStatus, Command } from '@stag-org/hero';
 

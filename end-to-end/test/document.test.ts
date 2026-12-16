@@ -1,6 +1,6 @@
-import { Helpers, Hero } from '@ulixee/hero-testing';
+import { Helpers, Hero } from '@stag-org/hero-testing';
 import { XPathResult } from '@stag-org/hero-interfaces/AwaitedDom';
-import { ITestKoaServer } from '@ulixee/hero-testing/helpers';
+import { ITestKoaServer } from '@stag-org/hero-testing/helpers';
 import { FrameEnvironment, LocationStatus } from '@stag-org/hero';
 import Dialog from '@stag-org/hero/lib/Dialog';
 import HTMLIFrameElement from '@stag-org/awaited-dom/impl/official-klasses/HTMLIFrameElement';

@@ -1,8 +1,8 @@
 import '@stag-org/commons/lib/SourceMapSupport';
 import * as Fs from 'fs';
 import * as Path from 'path';
-import BrowserProfiler from '@ulixee/unblocked-browser-profiler';
-import deepDiff from '@ulixee/unblocked-browser-profiler/lib/deepDiff';
+import BrowserProfiler from '@stag-org/unblocked-browser-profiler';
+import deepDiff from '@stag-org/unblocked-browser-profiler/lib/deepDiff';
 import IBridgeType from '../interfaces/IBridgeType';
 import foreachBridgeSet from '../lib/foreachBridgeSet';
 

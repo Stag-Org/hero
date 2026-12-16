@@ -1,6 +1,6 @@
-import { Helpers } from '@ulixee/hero-testing';
+import { Helpers } from '@stag-org/hero-testing';
 import { InteractionCommand } from '@stag-org/unblocked-specification/agent/interact/IInteractions';
-import { ITestKoaServer } from '@ulixee/hero-testing/helpers';
+import { ITestKoaServer } from '@stag-org/hero-testing/helpers';
 import Core, { Session, Tab } from '@stag-org/hero-core';
 import ConnectionToHeroClient from '@stag-org/hero-core/connections/ConnectionToHeroClient';
 import InjectedScripts from '@stag-org/hero-core/lib/InjectedScripts';

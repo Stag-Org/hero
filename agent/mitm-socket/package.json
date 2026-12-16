@@ -14,7 +14,7 @@
   },
   "devDependencies": {
     "@types/ws": "^7.2.4",
-    "@ulixee/unblocked-agent-testing": "2.0.0-alpha.37",
+    "@stag-org/unblocked-agent-testing": "2.0.0-alpha.37",
     "proxy": "^2.2.0",
     "simple-socks": "^2.1.0",
     "ws": "^8.18.0"

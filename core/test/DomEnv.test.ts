@@ -1,5 +1,5 @@
-import { Helpers } from '@ulixee/hero-testing/index';
-import { ITestKoaServer } from '@ulixee/hero-testing/helpers';
+import { Helpers } from '@stag-org/hero-testing/index';
+import { ITestKoaServer } from '@stag-org/hero-testing/helpers';
 import { LoadStatus } from '@stag-org/unblocked-specification/agent/browser/Location';
 import ConnectionToHeroClient from '../connections/ConnectionToHeroClient';
 import Core, { Session } from '../index';

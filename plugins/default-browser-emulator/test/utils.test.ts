@@ -1,9 +1,9 @@
-import * as Helpers from '@ulixee/unblocked-agent-testing/helpers';
+import * as Helpers from '@stag-org/unblocked-agent-testing/helpers';
 import { inspect } from 'util';
 import Log from '@stag-org/commons/lib/Logger';
 import { IBoundLog } from '@stag-org/commons/interfaces/ILog';
 import { Browser } from '@stag-org/unblocked-agent';
-import { defaultHooks } from '@ulixee/unblocked-agent-testing/browserUtils';
+import { defaultHooks } from '@stag-org/unblocked-agent-testing/browserUtils';
 import DomOverridesBuilder, { getOverrideScript } from '../lib/DomOverridesBuilder';
 // @ts-ignore
 // eslint-disable-next-line import/extensions

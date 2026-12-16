@@ -1,8 +1,8 @@
-import { Hero, Helpers } from '@ulixee/hero-testing';
+import { Hero, Helpers } from '@stag-org/hero-testing';
 import { Command } from '@stag-org/hero';
 import { KeyboardKey } from '@stag-org/unblocked-specification/agent/interact/IKeyboardLayoutUS';
 import * as os from 'os';
-import { ITestKoaServer } from '@ulixee/hero-testing/helpers';
+import { ITestKoaServer } from '@stag-org/hero-testing/helpers';
 import { LoadStatus } from '@stag-org/unblocked-specification/agent/browser/Location';
 
 let koaServer: ITestKoaServer;

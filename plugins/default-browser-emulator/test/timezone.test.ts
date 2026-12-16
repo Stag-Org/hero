@@ -2,8 +2,8 @@ import { AddressInfo } from 'node:net';
 import * as http from 'http';
 import { createProxy } from 'proxy';
 import Pool from '@stag-org/unblocked-agent/lib/Pool';
-import { Helpers, TestLogger } from '@ulixee/unblocked-agent-testing';
-import { ITestKoaServer } from '@ulixee/unblocked-agent-testing/helpers';
+import { Helpers, TestLogger } from '@stag-org/unblocked-agent-testing';
+import { ITestKoaServer } from '@stag-org/unblocked-agent-testing/helpers';
 import BrowserEmulator from '../index';
 import { IGeoIpResolver } from '../lib/GeoIp';
 
