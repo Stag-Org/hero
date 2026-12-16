@@ -1,0 +1,24 @@
+{
+  "name": "@stag-org/awaited-dom",
+  "version": "2.0.0-alpha.37",
+  "description": "AwaitedDOM: the W3C DOM as promise-returning TypeScript classes, used by Hero's client to query a remote page",
+  "homepage": "https://ulixee.org",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Stag-Org/hero.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Stag-Org/hero/issues"
+  },
+  "license": "MIT",
+  "author": "Data Liberation Foundation",
+  "engines": {
+    "node": ">=20"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  },
+  "dependencies": {
+    "@stag-org/js-path": "2.0.0-alpha.37"
+  }
+}
