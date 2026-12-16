@@ -159,7 +159,10 @@ packages (up to Chrome 144 on npm) still work.
 
 The 158 emulation data starts at macOS 13: BrowserStack has no Chrome 158 on macOS 12, so a user
 agent for macOS 12 maps to macOS 13 data. Chrome 130 and 135 are still tested, weekly instead of on
-every pull request. Chrome 120 is no longer tested.
+every pull request. Chrome 120 is no longer tested. _Unreleased (#131):_ those two now install
+`@stag-org/chrome-135-0` (135.0.7049.115; Linux 135.0.7049.114) and `@stag-org/chrome-130-0`
+(130.0.6723.117; Linux 130.0.6723.116), Ulixee's builds copied into Stag-Org/chrome-versions, so
+they need the same token as Chrome 158.
 
 **Old behaviour:** to run an older Chrome, install its package and name it as the default.
 

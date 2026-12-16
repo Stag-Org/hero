@@ -171,7 +171,8 @@ jobs:
       - name: Linux - Add Chrome Env
         if: ${{ matrix.browser }}
         working-directory: ./build
-        run: yarn add -W @ulixee/${{ matrix.browser }}
+        # Stag-Org/chrome-versions publishes these from Ulixee's builds (Google no longer serves the installers)
+        run: yarn add -W @stag-org/${{ matrix.browser }}
 
       - name: Linux - Apt Install Chrome(s)
         if: ${{ matrix.os == 'ubuntu-22.04' }}
