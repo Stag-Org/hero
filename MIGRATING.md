@@ -191,9 +191,9 @@ pnpm add @stag-org/chrome-135-0 --allow-build=@stag-org/chrome-135-0   # GitHub 
 export ULX_DEFAULT_BROWSER_ID=chrome-135-0
 ```
 
-Hero still looks for `@stag-org/chrome-N-0` first and `@ulixee/chrome-N-0` second, so a Ulixee
-Chrome package (up to Chrome 144 on npm) you installed yourself still runs. The fork doesn't test
-them.
+_Unreleased._ Hero looks up `@stag-org/chrome-N-0` only, as Ulixee Hero looked up only
+`@ulixee/chrome-N-0`. A Ulixee Chrome package you installed yourself (`@ulixee/chrome-143-0`, for
+example) is no longer used: install the `@stag-org` package of that version instead.
 
 **Old behaviour:** to run an older Chrome, install its package and name it as the default.
 
@@ -201,6 +201,10 @@ them.
 npm i @ulixee/chrome-143-0            # from npmjs.com, no token needed
 export ULX_DEFAULT_BROWSER_ID=chrome-143-0
 ```
+
+In this fork, a Chrome version Stag-Org doesn't publish yet (Ulixee built 131 to 134 and 136 to 144)
+becomes a `@stag-org` package when Stag-Org/chrome-versions' "Mirror Ulixee Releases" workflow
+copies it.
 
 ### 4. `getJsValue` and `executeJs` run in the isolated world
 

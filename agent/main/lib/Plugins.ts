@@ -29,6 +29,7 @@ import {
   IInterceptDecision,
   IInterceptRequestDetails,
 } from '@stag-org/unblocked-specification/agent/hooks/INetworkHooks';
+import ChromeApp from '@stag-org/chrome-app';
 import ChromeEngine from './ChromeEngine';
 import Interactor from './Interactor';
 import { IncomingMessage, ServerResponse } from 'http';
@@ -84,7 +85,7 @@ export default class Plugins implements IUnblockedPlugins {
     pluginClasses ??= [];
     pluginConfigs ??= {};
 
-    if (ChromeEngine.isChromeApp(this.profile.browserEngine)) {
+    if (this.profile.browserEngine instanceof ChromeApp) {
       this.profile.browserEngine = new ChromeEngine(this.profile.browserEngine);
     }
 

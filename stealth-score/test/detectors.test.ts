@@ -17,7 +17,7 @@ import * as Path from 'path';
 import { Helpers, Hero } from '@stag-org/hero-testing';
 import { defaultBrowserEngine } from '@stag-org/default-browser-emulator';
 import BrowserEngine from '@stag-org/default-browser-emulator/lib/BrowserEngine';
-import { chromePackageScopes } from '@stag-org/default-browser-emulator/lib/chromePackages';
+import { chromePackageScope } from '@stag-org/default-browser-emulator/lib/chromePackages';
 import ControlBrowser from '../lib/ControlBrowser';
 import DetectorServer from '../lib/DetectorServer';
 import { detectors, ICheckResult, IDetector } from '../lib/detectors';
@@ -65,15 +65,12 @@ function newRunId(label: string): string {
  */
 function latestStableChrome(): string {
   const versions = [engine.fullVersion];
-  for (const scope of chromePackageScopes) {
-    try {
-      // eslint-disable-next-line global-require,import/no-dynamic-require
-      const pkg = require(`${scope}/${defaultBrowserEngine.id}/package.json`);
-      versions.push(pkg.fullVersion, ...Object.values<string>(pkg.fullVersionOverridesByOs ?? {}));
-      break;
-    } catch {
-      // try the next scope
-    }
+  try {
+    // eslint-disable-next-line global-require,import/no-dynamic-require
+    const pkg = require(`${chromePackageScope}/${defaultBrowserEngine.id}/package.json`);
+    versions.push(pkg.fullVersion, ...Object.values<string>(pkg.fullVersionOverridesByOs ?? {}));
+  } catch {
+    // not installed: the engine's own version is all there is
   }
   const parts = (version: string): number[] => version.split('.').map(Number);
   return versions.filter(Boolean).sort((a, b) => {
