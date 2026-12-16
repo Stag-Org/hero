@@ -1,1 +1,3 @@
-pnpm test
+# Compile first, so the tests run what is being pushed, then run the tests as CI does
+# (one worker, 60 s timeout: see the test:build script). Takes about 15 minutes.
+pnpm run tsc && pnpm run test:build
