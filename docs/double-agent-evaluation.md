@@ -3,7 +3,7 @@
 **As of:** 16 December 2026, Stag-Org/hero at `645aee5`.
 
 DoubleAgent's set of checks stopped growing in October 2022 (`2.0.0-alpha.11`, the last release with new
-features in [`double-agent/CHANGELOG.md`](../double-agent/CHANGELOG.md)). Since then it has fallen behind
+features in [`double-agent/CHANGELOG.md`](https://github.com/Stag-Org/hero/blob/16af54659/double-agent/CHANGELOG.md), since removed). Since then it has fallen behind
 in three ways:
 
 1. **Chrome changed.** Chrome's TLS handshake changed at least five times, and DoubleAgent can no longer
@@ -420,7 +420,7 @@ its 13 December 2026 commit.
 | Chrome versions | 58 to 143, then 158; nothing for 144 to 157 | A Hero profile for those versions has no reference |
 | Other browsers | Edge to 143, Firefox to 148, Safari to 18.1 | Fine while Hero emulates Chrome only |
 | Operating systems for Chrome 158 | macOS 13, 14, 15, 26, 27; Windows 10, 11 | No Linux, Android, iOS or ChromeOS |
-| Profiles per operating system and version | One | No measure of normal variety between real machines; the "User Variety" item in [`ROADMAP-DoubleAgent.md`](../ROADMAP-DoubleAgent.md) was never done |
+| Profiles per operating system and version | One | No measure of normal variety between real machines; the "User Variety" item in [`ROADMAP-DoubleAgent.md`](https://github.com/Stag-Org/hero/blob/16af54659/ROADMAP-DoubleAgent.md) (Ulixee's, since removed) was never done |
 | Where they come from | BrowserStack virtual machines driven by Selenium | The Windows references report the software GPU "Microsoft Basic Render Driver", every screen is 1024 × 768, and Windows cipher order puts ChaCha20 first (the VMs lack AES-NI). A real Windows PC looks different |
 | Chrome 158 HTTP/2 data | Collected before the frame tap (#47) | No opening-frame or HEADERS-frame data to compare with |
 | Committed probes ([`double-agent/probe-data`](https://github.com/Stag-Org/double-agent-probes)) | Last updated 9 September 2025, for Chrome 138 and 139; DOM probes empty; HTTP/2 flags from before #47 | The Stealth Score regenerates probes on each run, so it is unaffected; anyone running DoubleAgent on its own gets stale probes |
@@ -483,7 +483,7 @@ key for phase 4.
 Code and data read for this evaluation:
 
 - `double-agent/` collect and analyse plugins, `tls-server/`, `config/data/path-patterns/`, `TODO.md`,
-  `CHANGELOG.md`
+  `CHANGELOG.md` (removed since; see the link above)
 - the `double-agent/probe-data` submodule at `1e4e7f2` (9 September 2025)
 - Stag-Org/browser-profile-data at its 13 December 2026 commit: Chrome 143 and 158 TLS, HTTP/2, TCP,
   client-hints and fingerprint profiles
