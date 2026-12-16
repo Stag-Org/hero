@@ -6,7 +6,10 @@ import IBrowser, { IBrowserEvents } from '@stag-org/unblocked-specification/agen
 import IBrowserEngine from '@stag-org/unblocked-specification/agent/browser/IBrowserEngine';
 import IBrowserUserConfig from '@stag-org/unblocked-specification/agent/browser/IBrowserUserConfig';
 import { IBrowserContextHooks } from '@stag-org/unblocked-specification/agent/hooks/IBrowserHooks';
-import { IBrowserHooks, IHooksProvider } from '@stag-org/unblocked-specification/agent/hooks/IHooks';
+import {
+  IBrowserHooks,
+  IHooksProvider,
+} from '@stag-org/unblocked-specification/agent/hooks/IHooks';
 import Protocol from 'devtools-protocol';
 import { nanoid } from 'nanoid';
 import * as os from 'os';
@@ -33,6 +36,8 @@ const instanceId = nanoid(5);
 let browserIdCounter = 0;
 
 export default class Browser extends TypedEventEmitter<IBrowserEvents> implements IBrowser {
+  // the first Chrome whose Extensions.loadUnpacked takes enableInIncognito
+  public static readonly minExtensionsMajorVersion = 146;
   // set by launch(); a browser is used only after launch() resolves
   public devtoolsSession!: DevtoolsSession;
   public readonly id: string;
@@ -213,7 +218,8 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
           parentLogId,
         });
 
-        if (this.engine.isHeaded) this.preferencesInterceptor = new DevtoolsPreferences(this.engine);
+        if (this.engine.isHeaded)
+          this.preferencesInterceptor = new DevtoolsPreferences(this.engine);
         void this.logRendering(parentLogId);
 
         return this;
@@ -439,8 +445,15 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
    * Branded Chrome ignores --load-extension since Chrome 137; DevTools' Extensions.loadUnpacked is
    * the supported route. enableInIncognito lets the extension run in the off-the-record contexts Hero gives each
    * session (Chrome 158 honours it; without it content scripts run only in the default context).
+   * Chrome added enableInIncognito in 146; older Chrome ignores it, so the extension would load but never run.
    */
   private async loadExtensions(): Promise<void> {
+    if (this.extensions.length && this.majorVersion < Browser.minExtensionsMajorVersion) {
+      throw new Error(
+        `Unpacked extensions need Chrome ${Browser.minExtensionsMajorVersion} or newer (this is Chrome ${this.majorVersion}): ` +
+          `older Chrome can't run an extension in the incognito browser contexts Hero gives each session.`,
+      );
+    }
     for (const path of this.extensions) {
       try {
         const { id } = await (this.devtoolsSession as any).send('Extensions.loadUnpacked', {
@@ -449,12 +462,16 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
         });
         this.extensionIdsByPath[path] = id;
       } catch (error) {
-        (error as Error).message = `Could not load the extension at ${path}: ${(error as Error).message}`;
+        (error as Error).message =
+          `Could not load the extension at ${path}: ${(error as Error).message}`;
         throw error;
       }
     }
     if (this.extensions.length) {
-      log.info('Browser.ExtensionsLoaded', { extensionIdsByPath: this.extensionIdsByPath, sessionId: null });
+      log.info('Browser.ExtensionsLoaded', {
+        extensionIdsByPath: this.extensionIdsByPath,
+        sessionId: null,
+      });
     }
   }
 
@@ -463,7 +480,7 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
       ...this.engine.launchArguments,
       '--no-startup-window',
       '--use-mock-keychain', // Use mock keychain on Mac to prevent blocking permissions dialogs
-      '--disable-features=AimEnabled',  // Disable ai search assist eligibility (this causes unexpected internal network traffic otherwise: "https://www.google.com/async/folae?async=_fmt:pb")
+      '--disable-features=AimEnabled', // Disable ai search assist eligibility (this causes unexpected internal network traffic otherwise: "https://www.google.com/async/folae?async=_fmt:pb")
     ];
 
     if (!options.disableMitm) {
@@ -614,7 +631,8 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
       if (!context || !devtoolsSession) {
         // a tab in a context Hero didn't create (eg, opened by another CDP client): let it run
         // instead of leaving it paused for a debugger that never comes
-        if (this.debugLog) log.stats('Releasing page in unknown context', { event, sessionId: null });
+        if (this.debugLog)
+          log.stats('Releasing page in unknown context', { event, sessionId: null });
         devtoolsSession
           ?.send('Runtime.runIfWaitingForDebugger')
           .catch(() => null)

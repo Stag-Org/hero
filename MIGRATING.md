@@ -832,7 +832,10 @@ _Unreleased (#62)._ `extensions: ['extensions/my-extension']` loads unpacked ext
 session's browser through DevTools (`Extensions.loadUnpacked`), since Chrome 137 ignores
 `--load-extension`. Folders must be inside Core's dataDir unless the operator sets
 `HeroCore.allowExtensionsOutsideDataDir = true`. Sessions with different extensions never share a
-browser. See [Unpacked Extensions](docs/overview/configuration.md#extensions).
+browser. Needs Chrome 146 or newer (the first whose `Extensions.loadUnpacked` takes
+`enableInIncognito`; older Chrome loads the extension but never runs it in a session's incognito
+context, so Hero refuses the session instead). See
+[Unpacked Extensions](docs/overview/configuration.md#extensions).
 
 ### Native mode: the machine Hero runs on
 
@@ -841,8 +844,10 @@ the machine Hero runs on, with the Chrome that runs: no injected scripts and no 
 user agent, client hints, platform, cores, memory, screen and GPU are Chrome's own in pages, frames
 and workers. Headless Chrome's `HeadlessChrome` token is replaced, with this machine's client hints.
 Network behaviour follows the running Chrome (Linux uses its Chrome version's Windows data, which
-has the same header order and HTTP/2 settings). Emulation stays the default. See
-[Native Mode](docs/advanced-concepts/native-mode.md).
+has the same header order and HTTP/2 settings). Emulation stays the default. Headless Chrome before
+139 reports an empty `formFactors` client hint in native mode (DevTools can't set it before 139). On
+Linux, Chrome before 137 reports the kernel version as `platformVersion`, and native mode does the
+same. See [Native Mode](docs/advanced-concepts/native-mode.md).
 
 ### Drive a session's browser with Patchright or Puppeteer
 
@@ -948,7 +953,8 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
   event equal `window.screenX`/`screenY` plus the window frame plus `clientX`/`clientY`, as on a
   real desktop. Chrome takes them from its real window, so on a Linux host Hero moves that window.
   They used to be `clientX + 10` and `clientY + 97` in every session (still so on other hosts).
-  _Unreleased, #107._
+  Needs Chrome 142 or newer when headless: older headless Chrome reports `clientX` and `clientY`
+  whatever its window's place. _Unreleased, #107._
 - Fewer replaced functions a page can find (94 in a page and 22 in a worker before, 36 and 19 now,
   macOS profile): Web Bluetooth and Web Share are Chrome's own (see above); the permissions policy
   lists and `viewport.segments` are no longer replaced; `Object.keys` and friends are replaced only

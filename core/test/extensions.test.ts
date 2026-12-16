@@ -1,12 +1,19 @@
 import * as Fs from 'fs';
 import * as Os from 'os';
 import * as Path from 'path';
+import { defaultBrowserEngine } from '@stag-org/default-browser-emulator';
 import Core, { Session } from '../index';
 import { Helpers, Hero } from '@ulixee/hero-testing';
 import { ITestKoaServer } from '@ulixee/hero-testing/helpers';
 
 let koaServer: ITestKoaServer;
 let extensionDir: string;
+
+// Chrome added Extensions.loadUnpacked's enableInIncognito in 146; older Chrome (the weekly 130 and 135 runs)
+// refuses sessions with extensions instead
+const supportsExtensions = Number(defaultBrowserEngine!.version.major) >= 146;
+const describeWithExtensions = supportsExtensions ? describe : describe.skip;
+const describeWithoutExtensions = supportsExtensions ? describe.skip : describe;
 
 function writeExtension(dir: string, name: string): string {
   const path = Path.join(dir, name);
@@ -59,41 +66,51 @@ afterAll(async () => {
 });
 afterEach(Helpers.afterEach);
 
-test('runs an unpacked extension in the session and keeps its pages out of the tabs', async () => {
-  const hero = new Hero({ extensions: [Path.join(extensionDir, 'ext-one')] });
-  Helpers.needsClosing.push(hero);
-  await hero.goto(`${koaServer.baseUrl}/extension-page`);
-  await hero.waitForPaintingStable();
-  expect(await readAttribute(hero, 'ext-one')).toBe('ran');
+describeWithExtensions('on Chrome 146 and newer', () => {
+  test('runs an unpacked extension in the session and keeps its pages out of the tabs', async () => {
+    const hero = new Hero({ extensions: [Path.join(extensionDir, 'ext-one')] });
+    Helpers.needsClosing.push(hero);
+    await hero.goto(`${koaServer.baseUrl}/extension-page`);
+    await hero.waitForPaintingStable();
+    expect(await readAttribute(hero, 'ext-one')).toBe('ran');
 
-  const session = Session.get(await hero.sessionId);
-  const browser = session!.browserContext!.browser;
-  expect(Object.keys(browser.extensionIdsByPath)).toHaveLength(1);
-  expect(await hero.tabs).toHaveLength(1);
+    const session = Session.get(await hero.sessionId);
+    const browser = session!.browserContext!.browser;
+    expect(Object.keys(browser.extensionIdsByPath)).toHaveLength(1);
+    expect(await hero.tabs).toHaveLength(1);
 
-  // a relative path is resolved against Core's dataDir, and gets the same browser
-  const hero2 = new Hero({ extensions: ['extensions-test/ext-one'] });
-  Helpers.needsClosing.push(hero2);
-  await hero2.goto(`${koaServer.baseUrl}/extension-page`);
-  expect(await readAttribute(hero2, 'ext-one')).toBe('ran');
-  expect(await getBrowserId(hero2)).toBe(browser.id);
+    // a relative path is resolved against Core's dataDir, and gets the same browser
+    const hero2 = new Hero({ extensions: ['extensions-test/ext-one'] });
+    Helpers.needsClosing.push(hero2);
+    await hero2.goto(`${koaServer.baseUrl}/extension-page`);
+    expect(await readAttribute(hero2, 'ext-one')).toBe('ran');
+    expect(await getBrowserId(hero2)).toBe(browser.id);
+  });
+
+  test('does not share a browser with sessions that load other extensions', async () => {
+    const withExtension = new Hero({ extensions: [Path.join(extensionDir, 'ext-one')] });
+    Helpers.needsClosing.push(withExtension);
+    const without = new Hero();
+    Helpers.needsClosing.push(without);
+
+    await without.goto(`${koaServer.baseUrl}/extension-page`);
+    await without.waitForPaintingStable();
+    await withExtension.goto(`${koaServer.baseUrl}/extension-page`);
+    expect(await readAttribute(withExtension, 'ext-one')).toBe('ran');
+
+    // give a content script time it would have needed
+    await new Promise(resolve => setTimeout(resolve, 500));
+    expect(await without.document.documentElement.getAttribute('data-ext-one')).toBe(null);
+    expect(await getBrowserId(without)).not.toBe(await getBrowserId(withExtension));
+  });
 });
 
-test('does not share a browser with sessions that load other extensions', async () => {
-  const withExtension = new Hero({ extensions: [Path.join(extensionDir, 'ext-one')] });
-  Helpers.needsClosing.push(withExtension);
-  const without = new Hero();
-  Helpers.needsClosing.push(without);
-
-  await without.goto(`${koaServer.baseUrl}/extension-page`);
-  await without.waitForPaintingStable();
-  await withExtension.goto(`${koaServer.baseUrl}/extension-page`);
-  expect(await readAttribute(withExtension, 'ext-one')).toBe('ran');
-
-  // give a content script time it would have needed
-  await new Promise(resolve => setTimeout(resolve, 500));
-  expect(await without.document.documentElement.getAttribute('data-ext-one')).toBe(null);
-  expect(await getBrowserId(without)).not.toBe(await getBrowserId(withExtension));
+describeWithoutExtensions('on Chrome before 146', () => {
+  test('refuses extensions', async () => {
+    const hero = new Hero({ extensions: [Path.join(extensionDir, 'ext-one')] });
+    Helpers.needsClosing.push(hero);
+    await expect(hero.sessionId).rejects.toThrow('Unpacked extensions need Chrome 146 or newer');
+  });
 });
 
 test('fails session creation for a folder outside the dataDir or without a manifest', async () => {
