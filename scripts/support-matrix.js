@@ -101,7 +101,7 @@ function render(data) {
     '',
     `- **Node.js:** ${nodeEngines} (package.json). CI tests Node ${[...new Set(testedNode)].join(', ')}.`,
     `- **Where Hero runs:** every pull request is tested on ${prOsList.map(osLabel).join(' and ')}. macOS is tested on demand (the \`run-macos\` label).`,
-    `- **Default Chrome:** ${defaultChrome}, from \`@stag-org/chrome-${defaultChrome}-0\`. Older Chromes tested weekly on Linux: ${olderTested.join(', ') || 'none'}.`,
+    `- **Default Chrome:** ${defaultChrome}, from \`@stag-org/chrome-${defaultChrome}-0\`. Older Chromes tested weekly on Linux: ${olderTested.map(v => `${v} (\`@stag-org/chrome-${v}-0\`)`).join(', ') || 'none'}.`,
     '- **Chrome versions Hero can emulate** (emulator data, newest first):',
     ...newest.map(x => `  - Chrome ${x.major}: ${groupSystems(x.systems)}`),
   ];

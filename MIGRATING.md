@@ -136,6 +136,9 @@ _Chrome packages since 2.0.0-alpha.35 (default Chrome 143); Chrome 158 default s
 
 - **Default Chrome:** 139 (`@ulixee/chrome-139-0`) in Ulixee Hero; 158 (`@stag-org/chrome-158-0`,
   158.0.8127.108; Linux 158.0.8127.107) in this fork.
+- **Older Chrome:** `@ulixee/chrome-N-0` from npmjs.com in Ulixee Hero; `@stag-org/chrome-135-0` and
+  `@stag-org/chrome-130-0` in this fork (see
+  [Older Chromes are `@stag-org` packages too](#older-chromes-are-stag-org-packages-too)).
 - **Chrome launcher:** `@ulixee/chrome-app` in Ulixee Hero; `@stag-org/chrome-app` in this fork.
 - **Chrome download:** public releases of ulixee/chrome-versions in Ulixee Hero; releases of the
   private Stag-Org/chrome-versions repository, through the GitHub API in this fork.
@@ -154,15 +157,43 @@ Two variables change where Chrome comes from:
   without authentication.
 - `CHROME_VERSIONS_REPO`: another `owner/repo` whose releases hold the same files.
 
-Hero now looks for `@stag-org/chrome-N-0` first and `@ulixee/chrome-N-0` second, so Ulixee's Chrome
-packages (up to Chrome 144 on npm) still work.
-
 The 158 emulation data starts at macOS 13: BrowserStack has no Chrome 158 on macOS 12, so a user
 agent for macOS 12 maps to macOS 13 data. Chrome 130 and 135 are still tested, weekly instead of on
-every pull request. Chrome 120 is no longer tested. _Unreleased (#131):_ those two now install
-`@stag-org/chrome-135-0` (135.0.7049.115; Linux 135.0.7049.114) and `@stag-org/chrome-130-0`
-(130.0.6723.117; Linux 130.0.6723.116), Ulixee's builds copied into Stag-Org/chrome-versions, so
-they need the same token as Chrome 158.
+every pull request. Chrome 120 is no longer tested.
+
+#### Older Chromes are `@stag-org` packages too
+
+_Unreleased (#131)._ Chrome 135 and 130 are now Stag-Org packages, so the fork installs no
+`@ulixee/chrome-*` package anywhere (Ulixee's packages are no longer maintained):
+
+| Package                  | Used for                                               |
+| ------------------------ | ------------------------------------------------------ |
+| `@stag-org/chrome-159-0` | Built, not used yet (no emulation data for 159)        |
+| `@stag-org/chrome-158-0` | The default Chrome                                     |
+| `@stag-org/chrome-135-0` | Weekly older-Chrome tests (135.0.7049.115; Linux .114) |
+| `@stag-org/chrome-130-0` | Weekly older-Chrome tests (130.0.6723.117; Linux .116) |
+
+Chrome 135 and 130 are Ulixee's own builds, copied into Stag-Org/chrome-versions releases (Google no
+longer serves installers that old), so they need the same token as Chrome 158. The weekly Test
+Matrix installs them from there. They have limits that newer Chrome doesn't:
+
+- Unpacked `extensions` need Chrome 146 or newer; Hero refuses them on older Chrome.
+- In `emulation: 'native'`, headless Chrome before 139 reports empty `formFactors`, and Linux Chrome
+  before 137 reports the kernel version as `platformVersion`.
+- In headless mode, Chrome before 142 leaves the window's position out of mouse events' `screenX`
+  and `screenY`.
+
+To use one, install it and name it as the default (or pick it with a `userAgent` selector such as
+`~ chrome = 135`):
+
+```sh
+npm i @stag-org/chrome-135-0          # GitHub Packages, with the token above
+export ULX_DEFAULT_BROWSER_ID=chrome-135-0
+```
+
+Hero still looks for `@stag-org/chrome-N-0` first and `@ulixee/chrome-N-0` second, so a Ulixee
+Chrome package (up to Chrome 144 on npm) you installed yourself still runs. The fork doesn't test
+them.
 
 **Old behaviour:** to run an older Chrome, install its package and name it as the default.
 
