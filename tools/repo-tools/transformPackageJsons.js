@@ -1,4 +1,5 @@
 const fs = require('fs');
+const { transformWorkspaceFile, writeWorkspacePackages, workspaceFile } = require('./workspaces');
 
 module.exports = function transformPackageJsons(rootPackageJson, startDir, buildDir, isDist) {
   console.log('Preparing %s package.json files', isDist ? '/build-dist' : '/build', buildDir);
@@ -112,6 +113,16 @@ tsconfig*
       } else if (Array.isArray(finalPackageJson.workspaces)) {
         finalPackageJson.workspaces = finalPackageJson.workspaces.map(transformPackages);
       }
+    }
+    if (fs.existsSync(`${packagePath}/${workspaceFile}`)) {
+      // pnpm reads the workspaces from pnpm-workspace.yaml. An overrides file (package.dist.json) can still
+      // narrow them with "workspaces".
+      const overrideGlobs = Array.isArray(overridesJson.workspaces)
+        ? overridesJson.workspaces
+        : overridesJson.workspaces?.packages;
+      if (overrideGlobs) writeWorkspacePackages(packagePath, overrideGlobs);
+      transformWorkspaceFile(packagePath, transformPackages);
+      delete finalPackageJson.workspaces;
     }
     fs.writeFileSync(`${packagePath}/package.json`, JSON.stringify(finalPackageJson, null, 2));
   });

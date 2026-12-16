@@ -1,5 +1,4 @@
 node_modules
-*yarn-error.log
 .idea/
 package-lock.json
 npm-debug.log

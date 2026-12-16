@@ -1,57 +1,51 @@
 const { writeFileSync, readFileSync } = require('fs');
 const { spawnSync } = require('child_process');
+const { readWorkspaceGlobs } = require('./workspaces');
 
 const baseDir = process.cwd();
 const pkgJson = readFileSync(`${baseDir}/package.json`, 'utf-8');
-const modified = JSON.parse(pkgJson);
-if (modified.workspaces) {
-  const filterNonBuild = x => !x.startsWith('..') && !x.includes('/build');
-  if (Array.isArray(modified.workspaces)) {
-    modified.workspaces = modified.workspaces?.filter(filterNonBuild);
-  } else if (Array.isArray(modified.workspaces.packages)) {
-    modified.workspaces.packages = modified.workspaces.packages?.filter(filterNonBuild);
-  }
-}
-function restoreWorkspace() {
+const workspaces = readWorkspaceGlobs(baseDir).filter(
+  x => !x.startsWith('..') && !x.includes('/build'),
+);
+
+function restorePackageJson() {
   console.log('Restoring Package.json'); // eslint-disable-line no-console
   writeFileSync(`${baseDir}/package.json`, pkgJson);
 }
 
 (async () => {
-  console.log('Removing external workspaces from package.json at: ', baseDir); // eslint-disable-line no-console
-
-  if (
-    !(Array.isArray(modified.workspaces?.packages) && modified.workspaces.packages.length) &&
-    !(Array.isArray(modified.workspaces) && modified.workspaces.length)
-  ) {
-    let versionArgs = [process.argv[2] ?? '--patch'];
-    if (versionArgs[0].match(/^\d/)) {
-      versionArgs.unshift('--new-version');
-    }
-    if (!versionArgs[0].startsWith('--')) versionArgs[0] = '--' + versionArgs[0];
-
-    spawnSync(`yarn`, ['version', ...versionArgs], {
-      cwd: process.cwd(),
+  if (!workspaces.length) {
+    const versionArgs = [process.argv[2] ?? 'patch'];
+    spawnSync('pnpm', ['version', ...versionArgs, '--no-git-tag-version'], {
+      cwd: baseDir,
       stdio: 'inherit',
     });
-  } else {
-    writeFileSync(`${baseDir}/package.json`, JSON.stringify(modified, null, 2));
-    process.once('beforeExit', restoreWorkspace);
-    process.once('exit', restoreWorkspace);
-    process.once('SIGINT', restoreWorkspace);
-    process.once('SIGTERM', restoreWorkspace);
-    spawnSync(
-      `lerna`,
-      [
-        'version',
-        process.argv[2] ?? 'patch',
-        '--conventional-commits',
-        '--no-push',
-        '--exact',
-        '--force-publish',
-      ],
-      { cwd: process.cwd(), stdio: 'inherit' },
-    );
-    restoreWorkspace();
+    return;
   }
+
+  // lerna-lite finds the packages in package.json's "workspaces" (lerna.json has useWorkspaces), not in
+  // pnpm-workspace.yaml, so they are written there while it runs
+  console.log('Listing the workspaces in package.json for lerna at: ', baseDir); // eslint-disable-line no-console
+  const modified = JSON.parse(pkgJson);
+  modified.workspaces = workspaces;
+  writeFileSync(`${baseDir}/package.json`, JSON.stringify(modified, null, 2));
+  process.once('beforeExit', restorePackageJson);
+  process.once('exit', restorePackageJson);
+  process.once('SIGINT', restorePackageJson);
+  process.once('SIGTERM', restorePackageJson);
+  spawnSync(
+    'pnpm',
+    [
+      'exec',
+      'lerna',
+      'version',
+      process.argv[2] ?? 'patch',
+      '--conventional-commits',
+      '--no-push',
+      '--exact',
+      '--force-publish',
+    ],
+    { cwd: baseDir, stdio: 'inherit' },
+  );
+  restorePackageJson();
 })().catch(console.error);

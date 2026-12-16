@@ -30,7 +30,7 @@ export default class ConnectionFactory {
       if (!host && ConnectionFactory.hasLocalCloudPackage) {
         // If Clouds are launched, but none compatible, propose installing @ulixee/cloud locally
         throw new Error(
-          `A local Ulixee Cloud is not started. From your project, run:\n\nnpx @ulixee/cloud start`,
+          `A local Ulixee Cloud is not started. From your project, run:\n\npnpm dlx @ulixee/cloud start`,
         );
       }
 
@@ -43,9 +43,9 @@ export default class ConnectionFactory {
         // If Clouds are launched, but none compatible, propose installing @ulixee/cloud locally
         throw new Error(`Your script is using version ${version} of Hero. A compatible Hero Core was not found on localhost. You can fix this by installing and running a local Ulixee Cloud in your project:
 
-npm install --save-dev @ulixee/cloud
+pnpm add -D @ulixee/cloud
 
-npx @ulixee/cloud start
+pnpm dlx @ulixee/cloud start
         `);
       }
     }

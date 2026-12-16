@@ -145,10 +145,12 @@ jobs:
         shell: bash
         run: echo "//npm.pkg.github.com/:_authToken=${{ secrets.GITHUB_TOKEN }}" >> ~/.npmrc
 
+      - uses: pnpm/action-setup@v6
+
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node-version }}
-          cache: yarn
+          cache: pnpm
 
       - name: Install pcap and Xvfb
         if: ${{ matrix.os == 'ubuntu-22.04' }}
@@ -170,7 +172,7 @@ jobs:
         if: ${{ matrix.os == 'windows-latest' }}
 
       - name: Build modules
-        run: yarn build
+        run: pnpm run build
         env:
           # test the Go connect helper in this commit, not the last release's binary
           ULX_MITM_REBUILD_SOCKET: 'true'
@@ -181,25 +183,26 @@ jobs:
         if: ${{ matrix.browser }}
         working-directory: ./build
         # Stag-Org/chrome-versions publishes these from Ulixee's builds (Google no longer serves the installers)
-        run: yarn add -W @stag-org/${{ matrix.browser }}
+        # pnpm runs a dependency's install script (the Chrome download) only when allowed
+        run: pnpm add -w @stag-org/${{ matrix.browser }} --allow-build=@stag-org/${{ matrix.browser }}
 
       - name: Linux - Apt Install Chrome(s)
         if: ${{ matrix.os == 'ubuntu-22.04' }}
         working-directory: ./build
-        run: sudo $(npx install-browser-deps)
+        run: sudo $(pnpm exec install-browser-deps)
 
       - name: Run Lint
         if: ${{ matrix.os == 'ubuntu-22.04' && matrix.node-version == 26 }}
-        run: NODE_OPTIONS=--max-old-space-size=4096 yarn lint
+        run: NODE_OPTIONS=--max-old-space-size=4096 pnpm run lint
 
       - name: Strict TypeScript for the packages that pass it (#59)
         # each package with a tsconfig.strict.json compiles with strict: true; see issue #59 for the rest
         if: ${{ matrix.os == 'ubuntu-22.04' && matrix.node-version == 26 }}
-        run: yarn typecheck:strict
+        run: pnpm run typecheck:strict
 
       - name: Run tests
         if: ${{ !(inputs.worker_stress_rounds > 0) }}
-        run: yarn jest --testTimeout=60000 --maxWorkers=1 --forceExit
+        run: pnpm exec jest --testTimeout=60000 --maxWorkers=1 --forceExit
         working-directory: ./build
         env:
           NODE_ENV: test
@@ -212,7 +215,7 @@ jobs:
       - name: Linux - Run agent and emulator tests on a virtual display (#54)
         # headed Chrome on an Xvfb display that Hero starts (displayMode "virtual")
         if: ${{ matrix.os == 'ubuntu-22.04' && !matrix.browser && !(inputs.worker_stress_rounds > 0) }}
-        run: yarn jest --testTimeout=60000 --maxWorkers=1 --forceExit agent/main/test plugins/default-browser-emulator/test
+        run: pnpm exec jest --testTimeout=60000 --maxWorkers=1 --forceExit agent/main/test plugins/default-browser-emulator/test
         working-directory: ./build
         env:
           NODE_ENV: test
@@ -245,10 +248,10 @@ jobs:
           for round in $(seq "$ROUNDS"); do
             start=$SECONDS
             ok=yes
-            yarn jest --testTimeout=60000 --maxWorkers=1 --forceExit \
+            pnpm exec jest --testTimeout=60000 --maxWorkers=1 --forceExit \
               '[/\\]Worker\.test\.js$' '[/\\]workerEmulation\.test\.js$' '[/\\]coherence\.test\.js$' \
               '[/\\]stealthLeaks\.test\.js$' > "round-$round.log" 2>&1 || ok=no
-            yarn jest --testTimeout=60000 --maxWorkers=1 --forceExit '[/\\]detection\.test\.js$' -t 'shared worker' \
+            pnpm exec jest --testTimeout=60000 --maxWorkers=1 --forceExit '[/\\]detection\.test\.js$' -t 'shared worker' \
               >> "round-$round.log" 2>&1 || ok=no
             echo "Round $round of $ROUNDS: $([ $ok = yes ] && echo pass || echo FAIL) in $((SECONDS - start)) s"
             if [ $ok = no ]; then

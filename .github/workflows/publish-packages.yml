@@ -53,13 +53,15 @@ jobs:
         shell: bash
         run: echo "//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}" >> ~/.npmrc
 
+      - uses: pnpm/action-setup@v6
+
       - uses: actions/setup-node@v4
         with:
           node-version: 26
-          cache: yarn
+          cache: pnpm
 
       - name: Build packages
-        run: yarn --frozen-lockfile && yarn build:dist
+        run: pnpm install --frozen-lockfile && pnpm run build:dist
 
       - name: Check the tag matches the package versions
         env:
@@ -79,12 +81,12 @@ jobs:
             dir=$(dirname "$manifest")
             read -r name version private <<<"$(node -p "const p=require('$manifest'); [p.name, p.version, !!p.private].join(' ')")"
             if [ "$private" = "true" ] || [[ "$name" != @stag-org/* ]]; then continue; fi
-            if npm view "$name@$version" version >/dev/null 2>&1; then
+            if pnpm view "$name@$version" version >/dev/null 2>&1; then
               echo "$name@$version is already published"
               continue
             fi
             echo "Publishing $name@$version"
-            (cd "$dir" && npm publish --tag latest)
+            (cd "$dir" && pnpm publish --tag latest --no-git-checks)
           done
 
   repo-tools:

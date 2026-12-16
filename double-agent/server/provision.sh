@@ -11,10 +11,10 @@
 #
 # What it does:
 #   1. apt packages: build tools (pcap compiles from source), libpcap-dev, rsync, certbot, ufw
-#   2. nvm + Node 24 (not 26: the pcap module doesn't compile on it), Yarn 1 and pm2, started by systemd
+#   2. nvm + Node 24 (not 26: the pcap module doesn't compile on it), pnpm (through corepack) and pm2, started by systemd
 #   3. ufw: opens 22, 80 (Let's Encrypt), 443, 3000 (collect-controller) and 3001-20000 (plugin servers)
 #   4. ~/double-agent/.env with the four host names and the network device pcap listens on
-#   5. ~/.npmrc so `yarn` can install @stag-org packages from GitHub Packages
+#   5. ~/.npmrc so `pnpm` can install @stag-org packages from GitHub Packages
 #   6. Let's Encrypt certificates for <MAIN_DOMAIN> (also covering the sub and cross-site names) and for
 #      <TLS_DOMAIN>, plus a renewal hook that restarts the pm2 process `da` so it loads the new certificates.
 #      Skipped, with a warning, until all four names resolve to this machine. Run the script again then.
@@ -24,6 +24,7 @@
 set -euo pipefail
 
 NODE_MAJOR=24
+PNPM_VERSION=12.26.0 # keep in step with "packageManager" in double-agent/package.json
 NVM_VERSION=v0.40.3
 DA_DIR="$HOME/double-agent"
 
@@ -46,8 +47,8 @@ export DEBIAN_FRONTEND=noninteractive
 apt-get update -y
 apt-get install -y build-essential python3 git curl rsync libpcap-dev certbot ufw dnsutils openssl
 
-#### 2. Node 24, Yarn 1, pm2 ###########################################################################
-log "Installing nvm, Node $NODE_MAJOR, Yarn 1 and pm2"
+#### 2. Node 24, pnpm, pm2 #############################################################################
+log "Installing nvm, Node $NODE_MAJOR, pnpm $PNPM_VERSION and pm2"
 export NVM_DIR="$HOME/.nvm"
 if [[ ! -s "$NVM_DIR/nvm.sh" ]]; then
   curl -fsSL "https://raw.githubusercontent.com/nvm-sh/nvm/$NVM_VERSION/install.sh" | bash
@@ -60,8 +61,14 @@ nvm install "$NODE_MAJOR"
 nvm alias default "$NODE_MAJOR"
 nvm use default
 set -eu
-npm install -g yarn@1 pm2
 NODE_BIN_DIR="$(dirname "$(command -v node)")"
+# Node 24 still ships corepack (Node 25 dropped it); it puts a pnpm shim in Node's bin directory
+corepack enable pnpm
+corepack install -g "pnpm@$PNPM_VERSION"
+# Global packages (pm2) go to Node's bin directory, which `source nvm.sh` already puts on PATH, so
+# deploy.sh and the Rsync workflow find pm2 without extra setup
+export PNPM_HOME="$NODE_BIN_DIR"
+pnpm add -g pm2
 
 # Restart `da` after a reboot. The deploy workflow runs `pm2 save` after it starts the process.
 pm2 startup systemd -u root --hp "$HOME" >/dev/null
@@ -109,8 +116,8 @@ else
     echo "//npm.pkg.github.com/:_authToken=$NPM_TOKEN"
   } >>"$HOME/.npmrc"
 fi
-if npm view @stag-org/commons version >/dev/null 2>&1; then
-  echo "GitHub Packages OK: @stag-org/commons $(npm view @stag-org/commons version)"
+if pnpm view @stag-org/commons version >/dev/null 2>&1; then
+  echo "GitHub Packages OK: @stag-org/commons $(pnpm view @stag-org/commons version)"
 else
   warn "The token in ~/.npmrc can't read @stag-org/commons. Deploys will fail until it can."
 fi

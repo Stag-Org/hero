@@ -7,7 +7,7 @@
   "scripts": {
     "generateRawMappings": "node --inspect ../../build/browser-profiler/dom-bridger/scripts/generateRawMappings.js",
     "generatePathPatterns": "node --inspect ../../build/browser-profiler/dom-bridger/scripts/generatePathPatterns.js",
-    "generate": "yarn generateRawMappings && yarn generatePathPatterns"
+    "generate": "pnpm run generateRawMappings && pnpm run generatePathPatterns"
   },
   "dependencies": {
     "@stag-org/commons": "2.0.0-alpha.37",

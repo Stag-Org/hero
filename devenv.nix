@@ -12,10 +12,10 @@ in {
   languages.javascript = rec {
     package = pkgs.nodejs_20;
     enable = true;
-    yarn = {
+    # Not tested since the move from yarn: devenv isn't installed on the machine that made it
+    pnpm = {
       enable = true;
       install.enable = true;
-      package = package.pkgs.yarn;
     };
   };
 

@@ -35,6 +35,8 @@ jobs:
         with:
           sparse-checkout: .github/scripts
 
+      - uses: pnpm/action-setup@v6
+
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -59,7 +61,7 @@ jobs:
           if ($go) { throw "go is still on PATH: $($go.Source)" }
           node -p "'No go on PATH. node ' + process.version + ' on ' + process.platform + '-' + process.arch"
 
-      - name: npm install the socket package
+      - name: Install the socket package
         shell: bash
         working-directory: ${{ runner.temp }}
         env:
@@ -68,8 +70,9 @@ jobs:
           VERSION: ${{ inputs.version || 'latest' }}
         run: |
           mkdir smoke && cd smoke
-          npm init -y > /dev/null
-          npm install --foreground-scripts "@stag-org/unblocked-agent-mitm-socket@$VERSION"
+          pnpm init > /dev/null
+          # pnpm runs the package's install script (the binary download this checks) only when allowed
+          pnpm add "@stag-org/unblocked-agent-mitm-socket@$VERSION" --allow-build=@stag-org/unblocked-agent-mitm-socket
 
       - name: Connect with the downloaded binary
         shell: bash

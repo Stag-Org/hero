@@ -1,9 +1,22 @@
 const Fs = require('fs');
 const Path = require('path');
-const pkg = require('./package.json');
+
+// The "packages" list of pnpm-workspace.yaml (tools/repo-tools/workspaces.js reads it the same way; this
+// file also runs from build/, which has no tools/ folder)
+function readWorkspaceGlobs() {
+  const lines = Fs.readFileSync(Path.join(__dirname, 'pnpm-workspace.yaml'), 'utf8').split(/\r?\n/);
+  const globs = [];
+  for (const line of lines.slice(lines.findIndex(x => /^packages:\s*$/.test(x)) + 1)) {
+    if (/^\s*(#.*)?$/.test(line)) continue;
+    const item = line.match(/^\s+-\s+(.+?)\s*(#.*)?$/);
+    if (!item) break;
+    globs.push(item[1].replace(/^(['"])(.*)\1$/, '$2'));
+  }
+  return globs;
+}
 
 const workspaces = [];
-const packages = Array.isArray(pkg.workspaces) ? pkg.workspaces : pkg.workspaces.packages ?? [];
+const packages = readWorkspaceGlobs();
 for (const packageGlob of packages) {
   if (packageGlob.startsWith('../')) continue;
 

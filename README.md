@@ -21,7 +21,7 @@ To see how Hero fits with the Chrome and data pipeline and the capture services 
 You can get a playground started with Hero very quickly. A playground is a one-time use hero instance that will shut down once you've run a single script. This is great for quick scripts or testing.
 
 ```shell script
-npm i --save @stag-org/hero-playground
+pnpm add @stag-org/hero-playground
 ```
 
 Once you're ready to graduate to deploying, check out the docs here: [Deploying Hero](./docs/advanced-concepts/deployment).
@@ -63,12 +63,12 @@ Browse the [full API docs](https://ulixee.org/docs/hero).
 
 ## Using this Repository
 
-This is a Monorepo to work on the Browser Detect + Evade workflow of building an automated engine. It requires Yarn workspaces.
+This is a Monorepo to work on the Browser Detect + Evade workflow of building an automated engine. It uses [pnpm](https://pnpm.io) workspaces: install pnpm (the version is in `packageManager` in `package.json`) and use it for every command. The repository uses neither npm nor yarn.
 
 You can work with the project by:
 
 1. Cloning the repository and installing git submodules (you can add --recursive to your initial clone request).
-2. Run `yarn build`. NOTE: you must run this command to build typescript files.
+2. Run `pnpm run build`. NOTE: you must run this command to build typescript files.
 
 ### Using devenv for an isolated development sandbox (using nix)
 
@@ -81,7 +81,7 @@ Using this setup everything will be automatically installed with the exact same 
 
 ### Browser Profiles
 
-If you want to work with profiles (ie, update Emulator Data, generate Double Agent probes, etc), you'll need to download the BrowserProfiles data: `$ yarn workspace @ulixee/unblocked-browser-profiler downloadData`. This will clone data into a folder called `browser-profile-data` adjacent to the `unblocked` folder.
+If you want to work with profiles (ie, update Emulator Data, generate Double Agent probes, etc), you'll need to download the BrowserProfiles data: `$ pnpm --filter @ulixee/unblocked-browser-profiler run downloadData`. This will clone data into a folder called `browser-profile-data` adjacent to the `unblocked` folder.
 
 ## Unblocked
 

@@ -53,7 +53,7 @@ If you were using the default "Agent" from `const agent = require('secret-agent'
 
 If you use a Client/Server Setup, you'll find that we moved the `Server` module out of SecretAgent, and into [@ulixee/cloud][cloud]. You get the same functionality out of the box - a Server you can install on a machine and your DOM, interactions and other commands all serialize seamlessly.
 
-To avoid installing the whole Chrome infrastructure on your client side, you can use the light client - `npm i @stag-org/hero`. It's the equivalent of `@secret-agent/client`.
+To avoid installing the whole Chrome infrastructure on your client side, you can use the light client - `pnpm add @stag-org/hero`. It's the equivalent of `@secret-agent/client`.
 
 ## Handlers
 

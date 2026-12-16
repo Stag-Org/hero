@@ -18,7 +18,7 @@ import { baseDomsDir, features, saveSecondDomProfile } from './runBrowserstackDo
  * script can run anywhere that has this repo built and browser-profile-data cloned next to it.
  *
  *   SELENIUM_URLS="http://localhost:9515 http://203.0.113.7:9515" \
- *     yarn workspace @ulixee/unblocked-browser-profiler profile:self-hosted
+ *     pnpm --filter @ulixee/unblocked-browser-profiler run profile:self-hosted
  *
  * For each URL it:
  *   1. opens Chrome and works out the OS and Chrome version from the browser itself

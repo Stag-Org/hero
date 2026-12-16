@@ -47,17 +47,19 @@ jobs:
           echo "//npm.pkg.github.com/:_authToken=${{ secrets.GITHUB_TOKEN }}" >> ~/.npmrc
           echo "@stag-org:registry=https://npm.pkg.github.com" >> ~/.npmrc
 
+      - uses: pnpm/action-setup@v6
+
       - uses: actions/setup-node@v4
         with:
           node-version: 26
-          cache: yarn
+          cache: pnpm
 
       - uses: actions/setup-go@v5
         with:
           go-version-file: agent/mitm-socket/go/go.mod
 
       - name: Build modules
-        run: yarn build
+        run: pnpm run build
         env:
           # test the Go connect helper in this commit, not the last release's binary
           ULX_MITM_REBUILD_SOCKET: 'true'
@@ -81,7 +83,7 @@ jobs:
         if: ${{ env.IS_GATE == 'true' }}
         working-directory: ./build
         run: |
-          yarn add -W "@stag-org/$NEW_BROWSER_ID"
+          pnpm add -w "@stag-org/$NEW_BROWSER_ID" --allow-build="@stag-org/$NEW_BROWSER_ID"
           # fails here, with Hero's own message, when the emulator data for that Chrome isn't in this commit
           ULX_DEFAULT_BROWSER_ID="$NEW_BROWSER_ID" \
             node -e "console.log('Chrome to compare:', require('@stag-org/default-browser-emulator').defaultBrowserEngine.id)"
@@ -89,7 +91,7 @@ jobs:
       - name: Install Chrome dependencies and Xvfb
         working-directory: ./build
         run: |
-          sudo $(npx install-browser-deps)
+          sudo $(pnpm exec install-browser-deps)
           command -v xvfb-run || (sudo apt-get update && sudo apt-get install -y xvfb)
 
       # real Chrome's profiles for each Chrome scored, from which DoubleAgent's probes are generated (public repo)
@@ -138,7 +140,7 @@ jobs:
         run: |
           ULX_DEFAULT_BROWSER_ID="$DEFAULT_BROWSER_ID" HERO_STEALTH_SCORE=1 NODE_ENV=test ULX_DATA_DIR=.data \
             NODE_OPTIONS=--max-old-space-size=4096 \
-            yarn jest end-to-end/test/stealthLeaks.test.js end-to-end/test/stealthBuiltins.test.js \
+            pnpm exec jest end-to-end/test/stealthLeaks.test.js end-to-end/test/stealthBuiltins.test.js \
             --runInBand --forceExit --testTimeout=120000
 
       # One run per Chrome. On the plain run, a new failure fails the step. In the gate, each Chrome gets its own
@@ -157,7 +159,7 @@ jobs:
                 ${reports:+"HERO_STEALTH_SCORE_REPORTS=$reports"} \
                 HERO_STEALTH_SCORE=1 NODE_ENV=test ULX_DATA_DIR=.data NODE_OPTIONS=--max-old-space-size=4096 \
                 xvfb-run -a -s "-screen 0 1920x1080x24" \
-                yarn jest "stealth-score/test/$suite.test.js" --runInBand --forceExit --testTimeout=120000 || status=1
+                pnpm exec jest "stealth-score/test/$suite.test.js" --runInBand --forceExit --testTimeout=120000 || status=1
               echo "::endgroup::"
             done
           done

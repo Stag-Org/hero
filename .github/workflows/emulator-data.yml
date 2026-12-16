@@ -44,22 +44,26 @@ jobs:
         shell: bash
         run: echo "//npm.pkg.github.com/:_authToken=${{ secrets.GITHUB_TOKEN }}" >> ~/.npmrc
 
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: hero/package.json
+
       - uses: actions/setup-node@v4
         with:
           node-version: 26
-          cache: 'yarn'
-          cache-dependency-path: hero/yarn.lock
+          cache: pnpm
+          cache-dependency-path: hero/pnpm-lock.yaml
 
-      - name: Yarn build
-        run: yarn build:simple
+      - name: Build
+        run: pnpm run build:simple
         working-directory: hero
 
       - name: Update Dom Bridges
-        run: yarn workspace @ulixee/unblocked-browser-profiler-dom-bridger generate
+        run: pnpm --filter @ulixee/unblocked-browser-profiler-dom-bridger run generate
         working-directory: hero
 
       - name: Force Generate Profiles
-        run: yarn workspace @ulixee/unblocked-browser-emulator-builder generate force
+        run: pnpm --filter @ulixee/unblocked-browser-emulator-builder run generate force
         working-directory: hero
 
       - uses: stefanzweifel/git-auto-commit-action@v5

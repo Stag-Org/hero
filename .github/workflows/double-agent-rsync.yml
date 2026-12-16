@@ -52,6 +52,10 @@ jobs:
           submodules: 'true'
 
       # The server runs Node 24 (the pcap module doesn't compile on 26), so build with the same version
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: double-agent/package.json
+
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -63,11 +67,11 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.PACKAGES_TOKEN || secrets.GITHUB_TOKEN }}
 
       # Catches compile errors before anything reaches the server, which builds again from source
-      - name: Yarn build
-        run: yarn && yarn build
+      - name: Build
+        run: pnpm install --frozen-lockfile && pnpm run build
         working-directory: ./double-agent
 
-      # pcap is an optional dependency, so yarn carries on without it if it doesn't compile
+      # pcap is an optional dependency, so pnpm carries on without it if it doesn't compile
       - name: Check pcap loads
         run: node -e "require('pcap')"
         working-directory: ./double-agent/build
@@ -95,10 +99,10 @@ jobs:
             pm2 stop da &> /dev/null || true
             pm2 delete da &> /dev/null || true
             rm -rf /tmp/double-agent-download-data/
-            yarn
-            yarn build
+            pnpm install --frozen-lockfile
+            pnpm run build
             (cd build && node -e "require('pcap')") || { echo "::error::pcap didn't compile on the server, so the TCP plugin can't capture. Is libpcap-dev installed and Node 24 the nvm default?"; exit 1; }
-            pm2 start "yarn prod" --name=da --time
+            pm2 start "pnpm run prod" --name=da --time
             pm2 save
             for i in $(seq 1 30); do
               if curl -fs -o /dev/null http://localhost:3000/favicon.ico; then echo "da is up"; exit 0; fi

@@ -125,7 +125,7 @@ test('loads no engine and blocks nothing when blockAds is off', async () => {
 test('fails session creation with the download command when the lists are missing', async () => {
   const hero = new Hero({ blockAds: true });
   Helpers.needsClosing.push(hero);
-  await expect(hero.sessionId).rejects.toThrow('npx hero-ad-blocker update');
+  await expect(hero.sessionId).rejects.toThrow('pnpm exec hero-ad-blocker update');
 });
 
 test('downloads lists only with the update command', async () => {

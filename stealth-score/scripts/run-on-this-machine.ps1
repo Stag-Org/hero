@@ -2,7 +2,7 @@
 # hardware". The Windows profile runs on the OS it claims, so the checks that depend on the OS count for it too.
 # For macOS, use run-on-this-machine.sh.
 #
-# Usage, from the repository root after `yarn build`:  powershell -File stealth-score\scripts\run-on-this-machine.ps1
+# Usage, from the repository root after `pnpm run build`:  powershell -File stealth-score\scripts\run-on-this-machine.ps1
 #
 # - Everything is served by the tests on this machine (127.0.0.1); no bot-protected site is contacted.
 # - Reports go to stealth-score\reports\<date>-windows\ (gitignored). Keep them local.
@@ -13,7 +13,7 @@ $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $build = Join-Path $repo 'build'
 if (-not (Test-Path (Join-Path $build 'stealth-score'))) {
-  Write-Error "Build first: run ``yarn build`` in $repo"
+  Write-Error "Build first: run ``pnpm run build`` in $repo"
 }
 
 Push-Location $build
@@ -97,7 +97,7 @@ $env:DA_PROFILES_DATA_DIR = $profiles
 Push-Location $build
 try {
   foreach ($suite in @('detectors', 'doubleAgent')) {
-    npx jest "stealth-score/test/$suite.test.js" --runInBand --forceExit --testTimeout=120000
+    pnpm exec jest "stealth-score/test/$suite.test.js" --runInBand --forceExit --testTimeout=120000
     if ($LASTEXITCODE -ne 0) { $status = 1 }
   }
 } finally {

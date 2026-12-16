@@ -44,7 +44,7 @@ const Hero = require('@stag-org/hero');
 If you want to run Hero all in one process, you'll want to run a fullstack deployment. Make sure you add both client and core to your project.
 
 ```bash
-npm i --save @stag-org/hero @stag-org/hero-core
+pnpm add @stag-org/hero @stag-org/hero-core
 ```
 
 To connect your client and core, you'll create a transport bridge that will pipe commands back and forth.
@@ -91,7 +91,7 @@ If you have an existing HTTP server and you want to run your client code separat
 Add `@stag-org/hero-core` and `@stag-org/net` to your server project:
 
 ```bash
-npm i --save @stag-org/hero-core @stag-org/net
+pnpm add @stag-org/hero-core @stag-org/net
 ```
 
 ```js
@@ -122,7 +122,7 @@ async function bindHeroCore(yourHttpServer: http.Server | https.Server) {
 Add `@stag-org/hero` to your client project:
 
 ```bash
-npm i --save @stag-org/hero
+pnpm add @stag-org/hero
 ```
 
 ```js

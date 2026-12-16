@@ -29,7 +29,7 @@ Issue and pull request numbers (#n) refer to
 
 ## Upgrade checklist
 
-1. Point npm at GitHub Packages and rename every `@ulixee/*` import that Hero publishes to
+1. Point your package manager at GitHub Packages and rename every `@ulixee/*` import that Hero publishes to
    `@stag-org/*` ([details](#1-packages-are-stag-org-on-github-packages)).
 2. Run Node 20 or newer ([details](#2-nodejs-20-or-newer)).
 3. Give the install a GitHub token that can read Stag-Org's Chrome releases
@@ -102,7 +102,7 @@ After:
 ```
 
 ```js
-// npm i @stag-org/hero-playground
+// pnpm add @stag-org/hero-playground
 import Hero from '@stag-org/hero-playground';
 import ExecuteJsPlugin from '@stag-org/execute-js-plugin';
 ```
@@ -187,7 +187,7 @@ To use one, install it and name it as the default (or pick it with a `userAgent`
 `~ chrome = 135`):
 
 ```sh
-npm i @stag-org/chrome-135-0          # GitHub Packages, with the token above
+pnpm add @stag-org/chrome-135-0 --allow-build=@stag-org/chrome-135-0   # GitHub Packages, with the token above
 export ULX_DEFAULT_BROWSER_ID=chrome-135-0
 ```
 
@@ -842,7 +842,7 @@ _Since 2.0.0-alpha.36 (#18 to #23), screens since 2.0.0-alpha.37._
 
 _Unreleased (#58)._ `blockAds: true` (or `{ lists, allow }`) blocks requests that match filter lists
 in EasyList syntax (EasyList and EasyPrivacy by default) before they reach the network. Lists are
-downloaded only by `npx hero-ad-blocker update`, never by a session. A blocked request fails as it
+downloaded only by `pnpm exec hero-ad-blocker update`, never by a session. A blocked request fails as it
 does with a browser content blocker, and the resource records the rule in `blockedBy`. See
 [Block Ads](docs/overview/configuration.md#block-ads). Network hooks' `shouldInterceptRequest` now
 also receives the request's method and headers, and may return `{ blockedBy, failRequest }` instead
@@ -850,7 +850,7 @@ of `true`.
 
 ### MCP server and page-to-Markdown for AI agents
 
-_Unreleased (#57)._ New package `@stag-org/hero-mcp`: `npx hero-mcp` serves Hero's browsing tools
+_Unreleased (#57)._ New package `@stag-org/hero-mcp`: `pnpm exec hero-mcp` serves Hero's browsing tools
 (`navigate`, `snapshot`, `read_markdown`, `click`, `type`, `select`, `scroll`, `wait_for`,
 `screenshot`, tabs, cookies) to MCP clients over stdio, or over Streamable HTTP with a required
 token. Snapshots give each control a `ref` (Hero's node id) and Markdown is converted in Node from
@@ -942,6 +942,12 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
   `@stag-org/repo-tools` in `tools/repo-tools`, published to GitHub Packages for DoubleAgent. Its
   bins are `stag-repo-after-build`, `stag-repo-adjust-paths`, `stag-repo-version-bump` and
   `stag-repo-version-check` (were `ulx-repo-*`).
+- **pnpm instead of yarn**: _Unreleased._ The repository and DoubleAgent build with pnpm (the
+  version is `packageManager` in `package.json`); `yarn.lock` and the bundled Yarn 1 are gone. The
+  workspaces are listed in `pnpm-workspace.yaml`, which also lists the dependencies whose install
+  scripts may run (`allowBuilds`). Run `pnpm run build`, `pnpm --filter <package> run <script>` and
+  `pnpm exec jest`. `@stag-org/repo-tools` 1.2.0 reads `pnpm-workspace.yaml`. The DoubleAgent server
+  gets pnpm through corepack: run `server/provision.sh` again before the next deploy.
 
 ---
 

@@ -37,10 +37,10 @@ export default class ChromeEngine implements IBrowserEngine {
       if (!isCustomInstall) {
         remedyMessage = `Please re-install the browser engine:
 -------------------------------------------------
--------------- NPM INSTALL ----------------------
+-------------- PNPM ADD -------------------------
 -------------------------------------------------
 
- npm install @stag-org/chrome-${this.fullVersion.split('.').slice(0, 2).join('-')}
+ pnpm add @stag-org/chrome-${this.fullVersion.split('.').slice(0, 2).join('-')}
 
 -------------------------------------------------
 `;

@@ -1,4 +1,4 @@
-// Smoke test for an npm-installed @stag-org/unblocked-agent-mitm-socket (run by mitm-socket-install.yml).
+// Smoke test for an installed @stag-org/unblocked-agent-mitm-socket (run by mitm-socket-install.yml).
 // Run it from the folder that holds node_modules. It makes a real Chrome-emulated TLS connection with the
 // downloaded connect binary and sends one HTTP/2 request over it.
 const { createRequire } = require('module');

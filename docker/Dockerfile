@@ -10,9 +10,12 @@
 # Installing @stag-org/chrome-<version> downloads Chrome with the same token.
 
 ARG NODE_VERSION=26.15.0
+# keep in step with "packageManager" in package.json
+ARG PNPM_VERSION=12.26.0
 
 FROM ubuntu:24.04 AS base
 ARG NODE_VERSION
+ARG PNPM_VERSION
 ARG TARGETARCH
 ENV DEBIAN_FRONTEND=noninteractive
 
@@ -33,7 +36,16 @@ RUN arch="$([ "$TARGETARCH" = arm64 ] && echo arm64 || echo x64)" \
     | tar -xJ -C /usr/local --strip-components=1 \
   && node --version
 
-RUN useradd --create-home --shell /bin/bash hero
+# pnpm from its GitHub release (Node 26 doesn't ship corepack)
+RUN arch="$([ "$TARGETARCH" = arm64 ] && echo arm64 || echo x64)" \
+  && mkdir -p /usr/local/lib/pnpm \
+  && curl -fsSL "https://github.com/pnpm/pnpm/releases/download/v${PNPM_VERSION}/pnpm-linux-${arch}.tar.gz" \
+    | tar -xz -C /usr/local/lib/pnpm \
+  && ln -s /usr/local/lib/pnpm/pnpm /usr/local/bin/pnpm \
+  && pnpm --version
+
+# uid 1001: the ubuntu image already has a user "ubuntu" with uid 1000. The secret mount below names it too.
+RUN useradd --create-home --shell /bin/bash --uid 1001 hero
 ENV ULX_DISPLAY_MODE=virtual
 # Docker's default seccomp profile blocks the namespaces Chrome's sandbox needs, so Chrome runs
 # without it and the container is the boundary. To keep Chrome's sandbox, run the container with a
@@ -45,11 +57,15 @@ FROM base AS app
 ARG HERO_VERSION=latest
 WORKDIR /home/hero/app
 COPY docker/example.js ./
-RUN --mount=type=secret,id=npmrc,target=/home/hero/.npmrc,uid=1000 \
+COPY docker/install-hero.sh /usr/local/bin/install-hero
+RUN --mount=type=secret,id=npmrc,target=/home/hero/.npmrc,uid=1001 \
   chown -R hero:hero /home/hero/app \
-  && su hero -c "cd /home/hero/app && npm init -y >/dev/null && npm install @stag-org/hero@${HERO_VERSION} @stag-org/hero-core@${HERO_VERSION} @stag-org/net@${HERO_VERSION}"
+  && su hero -c "cd /home/hero/app && install-hero ${HERO_VERSION}"
 # anything else Chrome's own package lists (Debian/Ubuntu)
-RUN script="$(su hero -c 'cd /home/hero/app && npx install-browser-deps')" && sh "$script" \
+# (straight from node_modules/.bin: pnpm exec would check the dependencies against the registry, which
+# needs the token). It prints the path of a script to run as root.
+RUN script="$(su hero -c 'cd /home/hero/app && node_modules/.bin/install-browser-deps')" \
+  && test -n "$script" && sh "$script" \
   && rm -rf /var/lib/apt/lists/*
 
 USER hero

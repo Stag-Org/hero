@@ -38,7 +38,7 @@ Run workflow), so none of it runs on pull requests or on a schedule.
 
 ## Running it
 
-From the repository root, after `yarn build`:
+From the repository root, after `pnpm run build`:
 
 ```bash
 cd build
@@ -47,10 +47,10 @@ sudo ip netns add hero-offline
 sudo ip netns exec hero-offline ip link set lo up
 sudo ip netns exec hero-offline sudo -u "$USER" env "PATH=$PATH" HERO_STEALTH_SCORE=1 NODE_ENV=test \
   ULX_DATA_DIR=.data-test xvfb-run -a -s "-screen 0 1920x1080x24" \
-  npx jest stealth-score/test/detectors.test.js --runInBand
+  pnpm exec jest stealth-score/test/detectors.test.js --runInBand
 
 # macOS and Windows: no namespace; the control runs headed
-HERO_STEALTH_SCORE=1 NODE_ENV=test ULX_DATA_DIR=.data-test npx jest stealth-score/test/detectors.test.js --runInBand
+HERO_STEALTH_SCORE=1 NODE_ENV=test ULX_DATA_DIR=.data-test pnpm exec jest stealth-score/test/detectors.test.js --runInBand
 ```
 
 For DoubleAgent, also see the next section. `HERO_STEALTH_SCORE_REPORTS` changes where reports go. `ULX_DEFAULT_BROWSER_ID` picks another installed Chrome, as
@@ -102,7 +102,7 @@ Chrome profiles in Stag-Org/browser-profile-data; the job stops early, saying wh
 ## On matching hardware
 
 On a Mac or a Windows machine, the profile for that OS runs on the OS it claims, so the OS-bound checks count for it.
-From the repository root, after `yarn build`:
+From the repository root, after `pnpm run build`:
 
 ```bash
 stealth-score/scripts/run-on-this-machine.sh                        # macOS

@@ -36,6 +36,8 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
 
+      - uses: pnpm/action-setup@v6
+
       - uses: actions/setup-node@v4
         with:
           node-version: 26
@@ -50,11 +52,10 @@ jobs:
           set -euo pipefail
           name=$(node -p "require('./package.json').name")
           version=$(node -p "require('./package.json').version")
-          if npm view "$name@$version" version >/dev/null 2>&1; then
+          if pnpm view "$name@$version" version >/dev/null 2>&1; then
             echo "$name@$version is already published"
           else
             echo "Publishing $name@$version"
-            npm publish --tag latest
+            pnpm publish --tag latest --no-git-checks
           fi
-          # what a yarn.lock entry needs (double-agent/yarn.lock)
-          npm view "$name@$version" dist.tarball dist.integrity
+          pnpm view "$name@$version" dist.tarball dist.integrity

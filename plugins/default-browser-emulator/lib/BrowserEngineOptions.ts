@@ -29,7 +29,7 @@ export default class BrowserEngineOptions {
             
 ----------- update to the latest data files using ----------
         
-         npx @stag-org/default-browser-emulator update-unblocked-emulators
+         pnpm exec update-unblocked-emulators
         
 ------------------------------------------------------------`,
           );
@@ -37,7 +37,7 @@ export default class BrowserEngineOptions {
         throw new Error(`The Default Browser Engine specified in your environment is not installed\n\n
 -------- reinstall the browser in your working directory -------
         
-                npm install @stag-org/${id}
+                pnpm add @stag-org/${id}
         
 ----------------------------------------------------------------
       `);

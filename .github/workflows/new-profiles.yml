@@ -53,26 +53,30 @@ jobs:
         shell: bash
         run: echo "//npm.pkg.github.com/:_authToken=${{ secrets.GITHUB_TOKEN }}" >> ~/.npmrc
 
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: hero/package.json
+
       - uses: actions/setup-node@v4
         with:
           node-version: 26
-          cache: 'yarn'
-          cache-dependency-path: hero/yarn.lock
+          cache: pnpm
+          cache-dependency-path: hero/pnpm-lock.yaml
 
       - uses: actions/setup-go@v5
         with:
           go-version-file: hero/agent/mitm-socket/go/go.mod
 
       - name: Install hero
-        run: yarn build:simple
+        run: pnpm run build:simple
         working-directory: ./hero
 
       - name: Linux - Apt Install Chrome(s)
         working-directory: ./hero/build
-        run: sudo $(npx install-browser-deps)
+        run: sudo $(pnpm exec install-browser-deps)
 
       - name: 'Collect new Browserstack User Agents'
-        run: yarn workspace @stag-org/real-user-agents update:agents
+        run: pnpm --filter @stag-org/real-user-agents run update:agents
         working-directory: ./hero
         env:
           BROWSERSTACK_USER: ${{ secrets.BROWSERSTACK_USER }}
@@ -80,16 +84,16 @@ jobs:
           BROWSERSTACK_PARALLEL: ${{ vars.BROWSERSTACK_PARALLEL }}
 
       - name: 'Update Real UserAgent Stats'
-        run: yarn workspace @stag-org/real-user-agents update
+        run: pnpm --filter @stag-org/real-user-agents run update
         working-directory: ./hero
 
       - name: 'Clear plugin-ids from manual'
         if: ${{ github.event.inputs.clearPlugins }}
-        run: yarn workspace @ulixee/unblocked-browser-profiler profile:clean ${{ github.event.inputs.clearPlugins }}
+        run: pnpm --filter @ulixee/unblocked-browser-profiler run profile:clean ${{ github.event.inputs.clearPlugins }}
         working-directory: ./hero
 
       - name: 'Collect new Browserstack Profiles'
-        run: yarn workspace @ulixee/unblocked-browser-profiler profile:browserstack
+        run: pnpm --filter @ulixee/unblocked-browser-profiler run profile:browserstack
         working-directory: ./hero
         env:
           BROWSERSTACK_USER: ${{ secrets.BROWSERSTACK_USER }}

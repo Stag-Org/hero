@@ -1,8 +1,8 @@
 {
   "scripts": {
     "docs": "node docs/generator",
-    "start": "yarn workspace @double-agent/collect-controller start",
-    "prod": "yarn workspace @double-agent/collect-controller prod"
+    "start": "pnpm --filter @double-agent/collect-controller run start",
+    "prod": "pnpm --filter @double-agent/collect-controller run prod"
   },
   "devDependencies": {}
 }

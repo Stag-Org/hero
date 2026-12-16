@@ -1,13 +1,13 @@
 const Fs = require('fs');
+const { readWorkspaceGlobs } = require('./workspaces');
 
 exports.monorepo = function (packageJsonRootDir) {
   const workspaces = [];
   const workspacesWithModules = ['node_modules'];
-  const pkg = JSON.parse(Fs.readFileSync(`${packageJsonRootDir}/package.json`));
-  const packages = Array.isArray(pkg.workspaces) ? pkg.workspaces : pkg.workspaces?.packages ?? [];
+  const packages = readWorkspaceGlobs(packageJsonRootDir);
   const tsconfigs = [];
 
-  for (const workspaceDir of packages || []) {
+  for (const workspaceDir of packages) {
     if (workspaceDir.includes('/build')) continue;
 
     const workspace = workspaceDir.replace('/*', '');

@@ -4,10 +4,10 @@ Real User Agents is a library created for use in the Unblocked and Ulixee projec
 
 ## Updating
 
-Source data can be updated by using `npm run update`.
+Source data can be updated by using `pnpm run update`.
 
 1. Update Browserstack UserAgent Strings
-   - `$ npm run update:agents`
+   - `$ pnpm run update:agents`
 2. Manually update Browser and OS Information with versions pushed out (used in Scraper Report):
    - data/manual/browserReleaseDates.json
    - data/manual/osReleaseDates.json (updated by `scripts/importOsVersions.js`)
@@ -17,12 +17,12 @@ Source data can be updated by using `npm run update`.
    - data/os-mappings/macNameToVersionMap.json - any mappings of versions to "rollups"
    - data/os-mappings/windowsToWindowsVersionMap.json - any mappings of windows versions
 3. Update Data
-   - `$ npm run update`
+   - `$ pnpm run update`
 
 ## Installation
 
 ```shell script
-npm i --save @stag-org/real-user-agents
+pnpm add @stag-org/real-user-agents
 ```
 
 ## Contributing
