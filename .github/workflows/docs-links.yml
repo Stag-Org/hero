@@ -1,5 +1,7 @@
-name: Check Docs Links
+name: Check Docs
 
+# Runs on every push, including documentation-only ones (which skip the Test Matrix), so the checks on Markdown
+# files always run. Both jobs take under a minute.
 on:
   push:
   workflow_dispatch:
@@ -24,3 +26,21 @@ jobs:
         uses: becheran/mlc@v0.21.0
         with:
           args: ./docs -i "https://ulixee.org/*"
+
+  support-matrix:
+    name: README support matrix (#60)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # the script lists the emulator data's Chrome versions; a shallow clone of that submodule is enough
+      - run: git submodule update --init --depth 1 browser-emulator-builder/data
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+
+      # README.md's support matrix is generated from package.json, the Test Matrix workflow and the emulator data
+      - run: node scripts/support-matrix.js --check

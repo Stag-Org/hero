@@ -307,13 +307,16 @@ DoubleAgent.
 ## Tests and checks
 
 - **Test Matrix** (`lint-and-test.yml`): lint, build and the Jest suites on Linux and Windows for
-  every push and pull request; macOS on demand; older Chrome versions every Monday.
+  every push and pull request; macOS on demand; older Chrome versions every Monday. Pushes and pull
+  requests that change only documentation (Markdown files, `docs/links.yaml`) skip it, and so does
+  the built-Javascript branch (`js-branch.yml`).
 - **Stealth Score** (`stealth-score.yml`): open bot detectors and DoubleAgent against Hero and a
   plain Chrome, all on loopback, plus Hero's leak probes. Runs only when started by hand (also before
   a new Chrome becomes the default). It is never a required check.
 - **DA Check** (`double-agent-check.yml`): checks that the DoubleAgent server is up and answering;
   run on demand and after a server deploy.
-- **Check Docs Links** (`docs-links.yml`): checks the links in `README.md` and `docs/`.
+- **Check Docs** (`docs-links.yml`): checks the links in `README.md` and `docs/`, and that the
+  README support matrix matches the repository's data. Runs on every push, docs-only ones included.
 - **MITM socket install (no Go)** (`mitm-socket-install.yml`): checks that the prebuilt Go connect
   binary installs on each OS without Go, on pull requests that change the installer.
 

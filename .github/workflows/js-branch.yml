@@ -2,6 +2,10 @@ name: 'Publish a built Javascript Branch'
 
 on:
   push:
+    # a change to documentation only (Markdown files, docs/links.yaml) doesn't change the built Javascript
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/links.yaml'
   workflow_dispatch:
 
 concurrency:
