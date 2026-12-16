@@ -43,16 +43,12 @@ export default class UlixeeHostsConfig extends TypedEventEmitter<{ change: void 
     if (!host) {
       delete this.hostByVersion[version];
     } else {
-      let cloudModulePath: string | undefined;
-      try {
-        cloudModulePath = require.resolve('@ulixee/cloud');
-      } catch (err) {
-        /* no-op */
-      }
+      // Ulixee Hero also stored require.resolve('@ulixee/cloud') here as cloudModulePath, so Ulixee
+      // Desktop could start that Cloud again. This fork no longer uses Ulixee Cloud (see
+      // docs/futures/cloud.md), so it's left out.
       this.hostByVersion[version] = {
         host,
         nodePath: process.execPath,
-        cloudModulePath,
       };
     }
     this.save(version);
@@ -128,5 +124,6 @@ export interface IUlixeeHostsConfig {
 export interface IUlixeeHostConfig {
   host: string;
   nodePath: string;
+  /** Written by Ulixee Hero and Ulixee Cloud only; this fork doesn't set it. */
   cloudModulePath?: string;
 }

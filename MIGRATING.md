@@ -83,7 +83,8 @@ organization.
 is `@stag-org/awaited-dom` since Unreleased (#130): change imports such as
 `@ulixee/awaited-dom/base/interfaces/super` to `@stag-org/awaited-dom/base/interfaces/super`. Hero
 no longer installs any `@ulixee/*` package. `@ulixee/cloud` is a separate Ulixee project that this
-fork does not publish.
+fork does not publish or support: since Unreleased the client no longer looks for it or recommends
+it, and errors point to `CoreServer` instead. See [docs/futures/cloud.md](docs/futures/cloud.md).
 
 Before:
 

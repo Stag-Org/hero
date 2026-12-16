@@ -2,7 +2,9 @@ import Core from '@stag-org/hero-core';
 import Hero from '@stag-org/hero';
 import * as Path from 'path';
 
-// NOTE: You need to start a Ulixee Cloud **in this same process** to run this example
+// NOTE: Ulixee Hero ran this with a Ulixee Cloud in the same process. This fork has no Cloud (see
+// docs/futures/cloud.md): ./server starts a CoreServer, so pass its address and token to Hero as
+// connectionToCore.
 import './server';
 
 async function run() {

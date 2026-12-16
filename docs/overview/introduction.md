@@ -24,11 +24,10 @@ You can drop the "-playground" whenever you want and use Hero directly (the core
 pnpm add @stag-org/hero
 ```
 
-Just make sure your Ulixee development environment is setup and ready to go, such as making sure [`@ulixee/cloud`](https://ulixee.org/docs/cloud) is installed and running:
-
-```bash
-pnpm dlx @ulixee/cloud start
-```
+`@stag-org/hero` needs a running Hero Core to connect to. Start a `CoreServer` (see
+[Running Core for More Than One Client](../advanced-concepts/multiple-clients.md)) and pass its
+address and token as `connectionToCore`. Ulixee Hero used Ulixee Cloud (`@ulixee/cloud`) for this,
+which this fork doesn't support; [Cloud](../futures/cloud.md) discusses what may replace it.
 
 ## Usage
 

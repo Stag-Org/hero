@@ -1,7 +1,9 @@
 import Hero from '@stag-org/hero';
 import { ClientPlugin } from '@stag-org/hero-plugin-utils';
 
-// NOTE: You need to start a Ulixee Cloud to run this example
+// NOTE: Ulixee Hero ran this against a Ulixee Cloud. This fork has no Cloud (see docs/futures/cloud.md):
+// start examples/server.ts and pass its address and token to Hero as connectionToCore, or import
+// Hero from @stag-org/hero-playground to run Core in this process.
 
 declare module '@stag-org/hero/lib/extendables' {
   interface Hero {

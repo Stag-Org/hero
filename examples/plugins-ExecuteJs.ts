@@ -4,7 +4,9 @@ import ExecuteJsPlugin from '@stag-org/execute-js-plugin';
 
 Core.use(ExecuteJsPlugin);
 
-// NOTE: You need to start a Ulixee Cloud **in this same process** to run this example
+// NOTE: Ulixee Hero ran this with a Ulixee Cloud in the same process. This fork has no Cloud (see
+// docs/futures/cloud.md): ./server starts a CoreServer, so pass its address and token to Hero as
+// connectionToCore.
 import './server';
 
 (async function main() {

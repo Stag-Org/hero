@@ -6,6 +6,6 @@ However, this division of process allows for some interesting advanced configura
 
 ## Setting Up a Server Process for Core
 
-The `@stag-org/hero-core` package contains all the logic for running Core, but it has no network connectivity. The easiest solution is to use the `@ulixee/cloud` package. See details of the Ulixee Cloud [here](https://ulixee.org/docs/cloud).
+The `@stag-org/hero-core` package contains all the logic for running Core, but it has no network connectivity. `CoreServer`, also exported by `@stag-org/hero-core`, serves it over WebSockets with a shared token (see [Running Core for More Than One Client](./multiple-clients.md)). Ulixee Hero recommended Ulixee's `@ulixee/cloud` package instead, which this fork doesn't support; [Cloud](../futures/cloud.md) discusses what may replace it.
 
 Various other strategies are listed [here](./deployment.md).

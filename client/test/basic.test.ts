@@ -85,7 +85,7 @@ describe('Connection tests', () => {
   jest.spyOn<any, any>(UlixeeHostsConfig.global, 'save').mockImplementation(() => null);
   UlixeeHostsConfig.global.setVersionHost('1', 'localhost:8080');
 
-  it('connects to a started Cloud if the version is compatible', async () => {
+  it('connects to a Core registered for a compatible version', async () => {
     const version = pkg.version;
     const next = VersionUtils.nextVersion(version);
     await UlixeeHostsConfig.global.setVersionHost(next, 'localhost:8081');
@@ -94,22 +94,14 @@ describe('Connection tests', () => {
     expect(connectionToCore.transport.host).toContain('ws://localhost:8081');
   });
 
-  it('should inform a user if a Cloud needs to be started', async () => {
+  it('should tell a user how to start a Core if none is compatible', async () => {
     const version = pkg.version;
     const next = VersionUtils.nextVersion(version);
     await UlixeeHostsConfig.global.setVersionHost(next, null);
-    ConnectionFactory.hasLocalCloudPackage = true;
-    expect(() => ConnectionFactory.createConnection({})).toThrow('Ulixee Cloud is not started');
-  });
-
-  it('should inform a user if a Cloud needs to be installed', async () => {
-    const version = pkg.version;
-    const next = VersionUtils.nextVersion(version);
-    await UlixeeHostsConfig.global.setVersionHost(next, null);
-    ConnectionFactory.hasLocalCloudPackage = false;
     expect(() => ConnectionFactory.createConnection({})).toThrow(
       'compatible Hero Core was not found',
     );
+    expect(() => ConnectionFactory.createConnection({})).toThrow('Start a CoreServer');
   });
 });
 
