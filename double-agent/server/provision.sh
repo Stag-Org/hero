@@ -24,7 +24,7 @@
 set -euo pipefail
 
 NODE_MAJOR=24
-PNPM_VERSION=12.29.0 # keep in step with "packageManager" in double-agent/package.json
+PNPM_MAJOR=12 # keep in step with "devEngines" in double-agent/package.json; corepack installs its newest release
 NVM_VERSION=v0.40.3
 DA_DIR="$HOME/double-agent"
 
@@ -48,7 +48,7 @@ apt-get update -y
 apt-get install -y build-essential python3 git curl rsync libpcap-dev certbot ufw dnsutils openssl
 
 #### 2. Node 24, pnpm, pm2 #############################################################################
-log "Installing nvm, Node $NODE_MAJOR, pnpm $PNPM_VERSION and pm2"
+log "Installing nvm, Node $NODE_MAJOR, pnpm $PNPM_MAJOR and pm2"
 export NVM_DIR="$HOME/.nvm"
 if [[ ! -s "$NVM_DIR/nvm.sh" ]]; then
   curl -fsSL "https://raw.githubusercontent.com/nvm-sh/nvm/$NVM_VERSION/install.sh" | bash
@@ -64,7 +64,7 @@ set -eu
 NODE_BIN_DIR="$(dirname "$(command -v node)")"
 # Node 24 still ships corepack (Node 25 dropped it); it puts a pnpm shim in Node's bin directory
 corepack enable pnpm
-corepack install -g "pnpm@$PNPM_VERSION"
+corepack install -g "pnpm@$PNPM_MAJOR"
 # Global packages (pm2) go to Node's bin directory, which `source nvm.sh` already puts on PATH, so
 # deploy.sh and the Rsync workflow find pm2 without extra setup
 export PNPM_HOME="$NODE_BIN_DIR"

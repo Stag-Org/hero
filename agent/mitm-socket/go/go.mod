@@ -2,8 +2,6 @@ module connect
 
 go 1.27
 
-toolchain go1.27.5
-
 require (
 	github.com/Microsoft/go-winio v0.6.2
 	github.com/refraction-networking/utls v1.8.3-0.20261118233537-360383f893fb

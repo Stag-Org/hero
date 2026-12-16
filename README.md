@@ -63,7 +63,7 @@ Browse the [full API docs](https://ulixee.org/docs/hero).
 
 ## Using this Repository
 
-This is a Monorepo to work on the Browser Detect + Evade workflow of building an automated engine. It uses [pnpm](https://pnpm.io) workspaces: install pnpm (the version is in `packageManager` in `package.json`) and use it for every command. The repository uses neither npm nor yarn.
+This is a Monorepo to work on the Browser Detect + Evade workflow of building an automated engine. It uses [pnpm](https://pnpm.io) workspaces: install pnpm 12 (any 12.x: `devEngines` in `package.json` requires the major version) and use it for every command. The repository uses neither npm nor yarn.
 
 You can work with the project by:
 
@@ -72,7 +72,7 @@ You can work with the project by:
 
 ### Using devenv for an isolated development sandbox (using nix)
 
-Using this setup everything will be automatically installed with the exact same versions for everyone: Node 26, pnpm (the version in `packageManager`), Go 1.27, Python and libpcap. This avoids a lot of installation issues, and can help automate a lot of boring setup jobs.
+Using this setup everything will be automatically installed with the exact same versions for everyone: Node 26, pnpm 12, Go 1.27, Python and libpcap. This avoids a lot of installation issues, and can help automate a lot of boring setup jobs.
 
 1. [Install nix ](https://determinate.systems/posts/determinate-nix-installer/)
 2. [Install devenv](https://devenv.sh/getting-started/#1-install-nix)

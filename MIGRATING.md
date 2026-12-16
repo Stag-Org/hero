@@ -942,8 +942,8 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
   `@stag-org/repo-tools` in `tools/repo-tools`, published to GitHub Packages for DoubleAgent. Its
   bins are `stag-repo-after-build`, `stag-repo-adjust-paths`, `stag-repo-version-bump` and
   `stag-repo-version-check` (were `ulx-repo-*`).
-- **pnpm instead of yarn**: _Unreleased._ The repository and DoubleAgent build with pnpm (the
-  version is `packageManager` in `package.json`); `yarn.lock` and the bundled Yarn 1 are gone. The
+- **pnpm instead of yarn**: _Unreleased._ The repository and DoubleAgent build with pnpm 12 (`devEngines` in
+  `package.json` requires the major version only); `yarn.lock` and the bundled Yarn 1 are gone. The
   workspaces are listed in `pnpm-workspace.yaml`, which also lists the dependencies whose install
   scripts may run (`allowBuilds`). Run `pnpm run build`, `pnpm --filter <package> run <script>` and
   `pnpm exec jest`. `@stag-org/repo-tools` 1.2.0 reads `pnpm-workspace.yaml`. The DoubleAgent server

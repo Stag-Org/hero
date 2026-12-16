@@ -9,13 +9,14 @@
 #   //npm.pkg.github.com/:_authToken=<token>
 # Installing @stag-org/chrome-<version> downloads Chrome with the same token.
 
-ARG NODE_VERSION=26.15.0
-# keep in step with "packageManager" in package.json
-ARG PNPM_VERSION=12.29.0
+# Major versions only: the build takes the newest release of each
+ARG NODE_MAJOR=26
+# keep in step with "devEngines" in package.json
+ARG PNPM_MAJOR=12
 
 FROM ubuntu:24.04 AS base
-ARG NODE_VERSION
-ARG PNPM_VERSION
+ARG NODE_MAJOR
+ARG PNPM_MAJOR
 ARG TARGETARCH
 ENV DEBIAN_FRONTEND=noninteractive
 
@@ -30,16 +31,22 @@ RUN apt-get update \
     libxkbcommon0 libxrandr2 libxshmfence1 \
   && rm -rf /var/lib/apt/lists/*
 
-# Node.js from nodejs.org
+# The newest Node.js ${NODE_MAJOR} from nodejs.org, checked against its published checksum
 RUN arch="$([ "$TARGETARCH" = arm64 ] && echo arm64 || echo x64)" \
-  && curl -fsSL "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-${arch}.tar.xz" \
-    | tar -xJ -C /usr/local --strip-components=1 \
+  && base="https://nodejs.org/dist/latest-v${NODE_MAJOR}.x" \
+  && sums="$(curl -fsSL "$base/SHASUMS256.txt")" \
+  && file="$(echo "$sums" | grep -o "node-v${NODE_MAJOR}\.[0-9.]*-linux-${arch}\.tar\.xz" | head -1)" \
+  && cd /tmp && curl -fsSLO "$base/$file" \
+  && echo "$sums" | grep " $file\$" | sha256sum -c - \
+  && tar -xJf "$file" -C /usr/local --strip-components=1 && rm "$file" \
   && node --version
 
-# pnpm from its GitHub release (Node 26 doesn't ship corepack)
+# The newest pnpm ${PNPM_MAJOR} (its latest-N tag on the registry), from its GitHub release (Node 26 doesn't ship corepack)
 RUN arch="$([ "$TARGETARCH" = arm64 ] && echo arm64 || echo x64)" \
+  && version="$(curl -fsSL https://registry.npmjs.org/-/package/pnpm/dist-tags \
+    | node -p "JSON.parse(require('fs').readFileSync(0, 'utf8'))['latest-${PNPM_MAJOR}']")" \
   && mkdir -p /usr/local/lib/pnpm \
-  && curl -fsSL "https://github.com/pnpm/pnpm/releases/download/v${PNPM_VERSION}/pnpm-linux-${arch}.tar.gz" \
+  && curl -fsSL "https://github.com/pnpm/pnpm/releases/download/v${version}/pnpm-linux-${arch}.tar.gz" \
     | tar -xz -C /usr/local/lib/pnpm \
   && ln -s /usr/local/lib/pnpm/pnpm /usr/local/bin/pnpm \
   && pnpm --version

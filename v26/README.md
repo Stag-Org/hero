@@ -158,7 +158,7 @@ ULX_DEFAULT_BROWSER_ID=chrome-159-0 node v26/which-engine.cjs   # finds it; repo
 
 ## Building on Node 26
 
-The repository uses pnpm (the version is `packageManager` in `package.json`). Node 26 doesn't ship Corepack, so
+The repository uses pnpm 12 (`devEngines` in `package.json`). Node 26 doesn't ship Corepack, so
 install pnpm on its own (https://pnpm.io/installation):
 
 ```bash

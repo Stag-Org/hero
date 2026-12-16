@@ -23,6 +23,8 @@ allowBuilds:
   '$chrome': true
 EOF
 
-# Not pnpm init: it would pin the newest pnpm (which pnpm then downloads) and make the folder an ES module
-printf '{ "name": "hero-app", "private": true, "packageManager": "pnpm@%s" }\n' "$(pnpm --version)" > package.json
+# Not pnpm init: it would pin the newest pnpm (which pnpm then downloads) and make the folder an ES module.
+# This requires only the major version of the pnpm that's installed.
+printf '{ "name": "hero-app", "private": true, "devEngines": { "packageManager": { "name": "pnpm", "version": "%s", "onFail": "error" } } }\n' \
+  "$(pnpm --version | cut -d. -f1)" > package.json
 pnpm add "@stag-org/hero@$version" "@stag-org/hero-core@$version" "@stag-org/net@$version"

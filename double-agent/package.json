@@ -2,7 +2,13 @@
   "name": "double-agent",
   "version": "1.0.0",
   "private": true,
-  "packageManager": "pnpm@12.29.0",
+  "devEngines": {
+    "packageManager": {
+      "name": "pnpm",
+      "version": "12",
+      "onFail": "error"
+    }
+  },
   "description": "Double agent is a detection system for when an http request or browser interaction is not the user agent it says it is",
   "scripts": {
     "tsc": "tsc -b -i && stag-repo-after-build && stag-repo-adjust-paths && node alsoCopy.js",
