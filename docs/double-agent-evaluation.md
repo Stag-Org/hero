@@ -454,7 +454,7 @@ in the way of the work above.
 | `pcap` 3.1.0 (TCP plugin) | Native module; per [`double-agent/server/README.md`](../double-agent/server/README.md) it doesn't compile on Node 26, while the Stealth Score runs Node 26 | Capture with a small raw-socket helper or `tcpdump`, or keep the TCP plugin on Node 24 |
 | TLS parsing | Reads OpenSSL's `--trace-tls` text; names change with Node's OpenSSL | Parse the raw ClientHello (part of the TLS work) |
 | Scoring | `DiffGradient` and `PositiveMatcher` are empty classes; each probe scores 0 or 100 | Fine for the Stealth Score, which counts pass or fail |
-| Workspace names | `@ulixee/double-agent-stacks` and `@ulixee/unblocked-browser-profiler` | Rename to `@stag-org`, in line with dropping `@ulixee` packages |
+| Workspace names | Were `@ulixee/double-agent-stacks` and `@ulixee/unblocked-browser-profiler`; now `@stag-org/double-agent-stacks` and `@stag-org/unblocked-browser-profiler` | Done (renamed with the other private workspace packages) |
 | Planned plugins | 11 folders in `analyze/plugins-in-future` and 2 in `analyze/plugins-in-progress`; all but two hold only a README or `package.json` | Delete the ones the plan doesn't adopt, so the folders show what is real |
 
 ## Catch-up plan
