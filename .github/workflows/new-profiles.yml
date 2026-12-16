@@ -65,6 +65,8 @@ jobs:
 
       - uses: actions/setup-go@v5
         with:
+          # the newest patch release of go.mod's version (security fixes), not the runner's cached one
+          check-latest: true
           go-version-file: hero/agent/mitm-socket/go/go.mod
 
       - name: Install hero
