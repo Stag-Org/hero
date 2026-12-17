@@ -15,6 +15,11 @@ import { WebsocketTransport } from './WebsocketTransport';
 
 const { log } = Log(module);
 
+// How long close() lets Chrome exit on its own after Browser.close before killing it. On macOS, Chrome makes a clone
+// of its app bundle at each launch (in $TMPDIR/../X/<bundle id>.code_sign_clone) and deletes it when it exits
+// normally. A SIGKILL leaves the clone behind, and they pile up by the hundreds.
+const gracefulExitTimeoutMs = 5e3;
+
 export default class BrowserProcess extends TypedEventEmitter<{ close: void }> {
   public readonly transport: PipeTransport | WebsocketTransport;
 
@@ -26,6 +31,7 @@ export default class BrowserProcess extends TypedEventEmitter<{ close: void }> {
   private processKilled = false;
   private readonly launchedProcess: ChildProcess;
   private remoteDebuggingUrl?: Resolvable<string>;
+  private closePromise?: Promise<void>;
 
   /**
    * The browser's DevTools WebSocket URL when Chrome listens on a debugging port (useRemoteDebuggingPort).
@@ -58,9 +64,17 @@ export default class BrowserProcess extends TypedEventEmitter<{ close: void }> {
     this.bindCloseHandlers();
   }
 
-  async close(): Promise<void> {
+  close(): Promise<void> {
+    // Closing the transport calls close() again (through onCloseFns), so share one shutdown
+    this.closePromise ??= this.closeBrowser();
+    return this.closePromise;
+  }
+
+  private async closeBrowser(): Promise<void> {
     ShutdownHandler.unregister(this.close);
-    this.gracefulCloseBrowser();
+    if (this.gracefulCloseBrowser()) {
+      await this.waitForExit(gracefulExitTimeoutMs);
+    }
     await this.killChildProcess();
   }
 
@@ -170,15 +184,46 @@ export default class BrowserProcess extends TypedEventEmitter<{ close: void }> {
     });
   }
 
-  private gracefulCloseBrowser(): void {
+  /** Asks Chrome to close. Returns whether the request was sent, so it's worth waiting for Chrome to exit. */
+  private gracefulCloseBrowser(): boolean {
+    let sent = false;
     try {
-      // attempt graceful close, but don't wait
+      const isConnected =
+        this.isProcessFunctionalPromise.isResolved && this.isProcessFunctionalPromise.resolved === true;
       if (this.transport && !this.transport.isClosed) {
-        this.transport.send(JSON.stringify({ method: 'Browser.close', id: -1 }));
+        if (isConnected) {
+          this.transport.send(JSON.stringify({ method: 'Browser.close', id: -1 }));
+          sent = true;
+        }
         this.transport.close();
       }
     } catch (e) {
       // this might fail, we want to keep going
+    }
+    return sent && !this.hasExited();
+  }
+
+  private hasExited(): boolean {
+    const { exitCode, signalCode } = this.launchedProcess;
+    return this.processKilled || exitCode !== null || signalCode !== null;
+  }
+
+  private async waitForExit(timeoutMs: number): Promise<void> {
+    if (this.hasExited()) return;
+    let timeout: NodeJS.Timeout | undefined;
+    await Promise.race([
+      this.exited.promise.then(
+        () => undefined,
+        () => undefined,
+      ),
+      new Promise<void>(resolve => {
+        timeout = setTimeout(resolve, timeoutMs);
+        timeout.unref();
+      }),
+    ]);
+    clearTimeout(timeout);
+    if (!this.hasExited()) {
+      log.info(`${this.browserEngine.name}.CloseTimedOut`, { timeoutMs, sessionId: null });
     }
   }
 
