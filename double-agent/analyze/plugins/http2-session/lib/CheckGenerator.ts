@@ -25,9 +25,12 @@ export default class CheckGenerator {
     if (data.sessions.length) {
       const [session] = data.sessions;
 
+      // The settings Node read from the client's SETTINGS frame, keeping only the values that differ from Node's
+      // own defaults. (remoteWindowSize is read before the client's WINDOW_UPDATE, so it is always 65535.)
       const remoteSettings = session.activity.find(x => x.type === 'remoteSettings');
-      if (remoteSettings) {
-        for (const [key, value] of Object.entries(remoteSettings.data)) {
+      const settings: Record<string, unknown> = remoteSettings?.data?.settings;
+      if (settings) {
+        for (const [key, value] of Object.entries(settings)) {
           const path = `remoteSettings.${key}`;
           if (typeof value === 'number') {
             this.checks.push(new NumberCheck({ userAgentId }, { path }, value));
@@ -35,6 +38,30 @@ export default class CheckGenerator {
             this.checks.push(new BooleanCheck({ userAgentId }, { path }, value));
           }
         }
+        // a setting the reference doesn't send has no probe of its own
+        this.checks.push(
+          new StringCheck(
+            { userAgentId },
+            { path: 'remoteSettings.keys' },
+            Object.keys(settings).sort().join(','),
+          ),
+        );
+      }
+
+      // The SETTINGS frame as sent: every identifier and value, in order (profiles collected with the frame tap)
+      const settingsFrame = session.activity.find(x => x.type === 'settingsFrame');
+      if (settingsFrame) {
+        const value = (settingsFrame.data as [number, number][])
+          .map(([id, settingValue]) => `${id}:${settingValue}`)
+          .join(';');
+        this.checks.push(new StringCheck({ userAgentId }, { path: 'settingsFrame' }, value));
+      }
+
+      const windowIncrement = getConnectionWindowIncrement(session.activity);
+      if (windowIncrement !== undefined) {
+        this.checks.push(
+          new NumberCheck({ userAgentId }, { path: 'connectionWindowUpdate' }, windowIncrement),
+        );
       }
 
       const firstStream = session.activity.find(
@@ -88,4 +115,24 @@ export default class CheckGenerator {
       }
     }
   }
+}
+
+// HTTP/2 starts every connection with a 65,535-byte window
+const defaultWindowSize = 65535;
+
+/**
+ * The increment of the client's first connection-level WINDOW_UPDATE. The frame tap records it; older profiles only
+ * have the server's view of the window when the first request arrived, which is the default plus that increment
+ * (the server has sent no data yet).
+ */
+function getConnectionWindowIncrement(
+  activity: { type: string; data?: any }[],
+): number | undefined {
+  const windowUpdate = activity.find(x => x.type === 'connectionWindowUpdate');
+  if (windowUpdate) return windowUpdate.data as number;
+  if (activity.some(x => x.type === 'settingsFrame')) return 0;
+  const firstStream = activity.find(x => x.type === 'stream');
+  const remoteWindowSize = firstStream?.data?.remoteWindowSize;
+  if (typeof remoteWindowSize !== 'number') return undefined;
+  return remoteWindowSize - defaultWindowSize;
 }

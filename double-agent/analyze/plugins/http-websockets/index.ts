@@ -1,6 +1,7 @@
 import { DiffGradient } from '@double-agent/analyze/lib/scorers';
 import { PositiveMatcher } from '@double-agent/analyze/lib/matchers';
 import Plugin from '@double-agent/analyze/lib/Plugin';
+import { headerExtraCheckKey } from '@double-agent/analyze/lib/headers/SharedCheckGenerator';
 import IProfile from '@double-agent/collect-http-websockets/interfaces/IProfile';
 import CheckGenerator from './lib/CheckGenerator';
 
@@ -24,6 +25,8 @@ export default class HttpWebsocketHeaders extends Plugin {
 
   override runIndividual(profile: any) {
     const checkGenerator = new CheckGenerator(profile);
-    return this.runProbes('WSH', profile.userAgentId, checkGenerator.checks);
+    return this.runProbes('WSH', profile.userAgentId, checkGenerator.checks, undefined, {
+      extraCheckKey: headerExtraCheckKey,
+    });
   }
 }

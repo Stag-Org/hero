@@ -87,7 +87,7 @@ loads every DoubleAgent page in Hero and in the control, and compares their scor
 
 Then run `stealth-score/test/doubleAgent.test.js` the same way as the detectors. It takes about 3 minutes.
 DoubleAgent's servers listen on port 3000 and up (`COLLECT_PORT`). The TCP plugin is left out: it needs root to
-capture packets, and its check can't fail.
+capture packets, and Hero and the control share the machine's TCP stack, so it couldn't tell them apart.
 
 ## Before a new Chrome becomes the default (Chrome gate)
 

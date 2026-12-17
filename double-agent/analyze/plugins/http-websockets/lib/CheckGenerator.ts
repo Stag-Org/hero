@@ -16,7 +16,7 @@ export default class CheckGenerator {
     const checks = new SharedCheckGenerator(userAgentId, data);
 
     this.checks.push(
-      ...checks.createHeaderCaseChecks(),
+      ...checks.createAllHeaderCaseChecks(),
       ...checks.createHeaderOrderChecks(),
       ...checks.createDefaultValueChecks(),
     );

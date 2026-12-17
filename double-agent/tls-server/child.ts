@@ -4,6 +4,11 @@ import * as tls from 'tls';
 import { IncomingMessage, ServerResponse } from 'http';
 import ShutdownHandler from '@stag-org/commons/lib/ShutdownHandler';
 
+// OpenSSL writes its trace straight to file descriptor 2. A post-quantum ClientHello alone is several KB of hex, and
+// a non-blocking pipe drops what doesn't fit, which cut ClientHellos short. Node makes the pipe blocking on Linux
+// and macOS when process.stderr is first used.
+(process.stderr as any)._handle?.setBlocking?.(true);
+
 const minMillisBetweenConnects = 5e3;
 
 let connectionCount = 0;
@@ -30,6 +35,7 @@ process.on('message', (message: any) => {
       process.send({ error: `ConnectionId could not be found: ${response.connectionId}` });
       return;
     }
+    if (response.headers) activeConnection.res.writeHead(200, response.headers);
     activeConnection.res.end(response.body);
     const millisWait = millisUntilNextConnect();
     setTimeout(reset, millisWait);
@@ -62,6 +68,12 @@ function start(options: { port: number; key?: string; cert?: string }): void {
       sessionTimeout: 10,
     });
     childServer = https.createServer(options, onConnection);
+    // The first key log line of a connection names its client random, which the parent uses to find the
+    // connection's ClientHello in OpenSSL's trace.
+    childServer.on('keylog', (line: Buffer, tlsSocket: tls.TLSSocket) => {
+      const socket = tlsSocket as tls.TLSSocket & { clientRandom?: string };
+      socket.clientRandom ??= line.toString().split(' ')[1]?.toLowerCase();
+    });
 
     childServer.on('error', err => {
       process.send({ error: err.message });
@@ -128,6 +140,7 @@ async function onConnection(req, res): Promise<void> {
       headers: req.headers,
       rawHeaders: req.rawHeaders,
       alpnProtocol: secureSocket.alpnProtocol,
+      clientRandom: (secureSocket as tls.TLSSocket & { clientRandom?: string }).clientRandom,
       cipherName: secureSocket.getCipher()?.name,
       tlsProtocol: secureSocket.getProtocol(),
     };

@@ -47,6 +47,7 @@ export default abstract class Plugin {
     userAgentId: string,
     checks: BaseCheck[],
     profileCountOverTime?: number,
+    options: IRunProbesOptions = {},
   ): IResultFlag[] {
     layerKey = layerKey.toLowerCase();
     const flags: IResultFlag[] = [];
@@ -94,8 +95,68 @@ export default abstract class Plugin {
       }
     }
 
+    if (options.extraCheckKey) {
+      const { extraCheckKey } = options;
+      flags.push(
+        ...this.flagExtraChecks(userAgentId, checks, checkType, probeBuckets, extraCheckKey),
+      );
+    }
+
     return flags;
   }
+
+  /**
+   * The probes only say what the reference browsers sent, so a check of something they never sent (an extra TLS
+   * extension, header or window property) matches no probe and would go unnoticed. This flags each such check:
+   * one whose key (eg its path) no probe for this user agent has.
+   */
+  private flagExtraChecks(
+    userAgentId: string,
+    checks: BaseCheck[],
+    checkType: ICheckType,
+    probeBuckets: ProbeBucket[],
+    extraCheckKey: (check: BaseCheck) => string | undefined,
+  ): IResultFlag[] {
+    const expectedKeys = new Set<string>();
+    for (const probeBucket of probeBuckets) {
+      for (const probe of probeBucket.probes) {
+        const key = extraCheckKey(probe.check);
+        if (key) expectedKeys.add(key);
+      }
+    }
+
+    const flags: IResultFlag[] = [];
+    const flaggedKeys = new Set<string>();
+    for (const check of checks) {
+      if (check.type !== checkType) continue;
+      const key = extraCheckKey(check);
+      if (!key || expectedKeys.has(key) || flaggedKeys.has(key)) continue;
+      flaggedKeys.add(key);
+      flags.push({
+        pluginId: this.id,
+        userAgentId,
+        humanScore: 0,
+        probeId: `extra:${key}`,
+        probeBucketId: 'extra',
+        checkId: `${key}:${extraCheckName}`,
+        checkSignature: '[None expected]',
+        invalidCheckSignature: check.signature,
+        checkName: extraCheckName,
+        checkType,
+        checkMeta: check.meta,
+        toCheckArgs: check.args,
+      });
+    }
+    return flags;
+  }
+}
+
+// the checkName of a flag for something the reference browsers don't send
+export const extraCheckName = 'Extra';
+
+export interface IRunProbesOptions {
+  // Flag every check whose key (eg the header name or property path) matches no probe of this user agent
+  extraCheckKey?: (check: BaseCheck) => string | undefined;
 }
 
 export interface IResultFlag {

@@ -6,11 +6,24 @@ import ServerResponse from './lib/ServerResponse';
 import IncomingMessage from './lib/IncomingMessage';
 import IClientHello from './interfaces/IClientHello';
 
+const maxRecentClientHellos = 20;
+
+// The 32-byte client random as hex: OpenSSL prints it as gmt_unix_time and random_bytes
+function getClientRandom(clientHello: IClientHello): string | undefined {
+  const { unixTime, randomBytes } = (clientHello.random ?? {}) as any;
+  if (!unixTime || !randomBytes) return undefined;
+  return `${String(unixTime).replace(/^0x/i, '')}${randomBytes}`.toLowerCase();
+}
+
 export default class TlsServer extends EventEmitter {
   private child: ChildProcess;
   private port: number;
-  private openSslOutput: string;
+  private openSslOutput = '';
   private activeRequest: { https?: any; clientHello?: IClientHello; isProcessing?: boolean } = {};
+  // ClientHellos read from OpenSSL's trace, newest last. Chrome opens spare connections and can send a request over
+  // one whose handshake happened earlier, so a request is matched to its ClientHello by the client random.
+  private readonly recentClientHellos: IClientHello[] = [];
+  private firstClientHelloSinceReset?: IClientHello;
   private listenCallback: () => void;
 
   private readonly options: { key: Buffer; cert: Buffer };
@@ -80,7 +93,7 @@ export default class TlsServer extends EventEmitter {
 
     if (message.reset) {
       this.activeRequest = {};
-      this.openSslOutput = '';
+      this.firstClientHelloSinceReset = undefined;
       return;
     }
 
@@ -98,31 +111,50 @@ export default class TlsServer extends EventEmitter {
         return this.emitError('Found a conflicting https request');
       }
       this.activeRequest.https = message.request;
-      this.emitRequest();
+      this.matchClientHello();
     }
   }
 
   private handleOpenSslOutput(message: string): void {
-    if (this.activeRequest.isProcessing) return;
     if (Config.collect.tlsPrintRaw) {
       console.log('\n------RAW------\n%s\n\n', message);
     }
     this.openSslOutput += message;
     const messages = this.openSslOutput.split('\n\n');
     this.openSslOutput = messages.pop();
-    if (this.activeRequest.clientHello) return;
 
     for (const str of messages) {
+      if (!str.includes('ClientHello')) continue;
       try {
         const record = parseTlsRecordFromStderr(str);
         if ((record.header.content as any)?.type === 'ClientHello') {
-          this.activeRequest.clientHello = record.header.content as IClientHello;
-          this.emitRequest();
+          this.onClientHello(record.header.content as IClientHello);
         }
       } catch (err) {
         this.emitError(err.message);
       }
     }
+  }
+
+  private onClientHello(clientHello: IClientHello): void {
+    this.recentClientHellos.push(clientHello);
+    if (this.recentClientHellos.length > maxRecentClientHellos) this.recentClientHellos.shift();
+    this.firstClientHelloSinceReset ??= clientHello;
+    this.matchClientHello();
+  }
+
+  private matchClientHello(): void {
+    const { https } = this.activeRequest;
+    if (!https || this.activeRequest.clientHello) return;
+    if (https.clientRandom) {
+      this.activeRequest.clientHello = this.recentClientHellos.find(
+        x => getClientRandom(x) === https.clientRandom,
+      );
+    } else {
+      // no client random from the child (no keylog event): the first ClientHello since the last request
+      this.activeRequest.clientHello = this.firstClientHelloSinceReset;
+    }
+    this.emitRequest();
   }
 
   private emitError(message: string): void {

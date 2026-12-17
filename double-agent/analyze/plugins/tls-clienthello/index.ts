@@ -24,6 +24,10 @@ export default class TlsClienthello extends Plugin {
 
   override runIndividual(profile: any) {
     const checkGenerator = new CheckGenerator(profile);
-    return this.runProbes('CLH', profile.userAgentId, checkGenerator.checks);
+    return this.runProbes('CLH', profile.userAgentId, checkGenerator.checks, undefined, {
+      // an extension no reference sends, by name
+      extraCheckKey: check =>
+        check.meta.path === 'clientHello.extensions.decimal' ? check.signature : undefined,
+    });
   }
 }

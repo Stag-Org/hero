@@ -88,6 +88,16 @@ CreepJS, rebrowser-bot-detector, BotD and Brotector.
 These checks exist but don't do what their names say. Each was read in the code and, where possible,
 confirmed in the committed probes or in the Chrome 158 reference profiles.
 
+**Status:** #144 fixed the HTTP/2, TLS, TCP, `navigator.webdriver` and extra-item problems below (one check per
+SETTINGS value plus the WINDOW_UPDATE increment; the extension set, GREASE positions and a shuffle check across
+three connections in place of the order checks; named extensions; TCP checks that fail on a mismatch; a value
+check for `navigator.webdriver`; extra TLS extensions, headers and `window` properties flagged directly). Number
+checks and the worker and iframe pages are left for #147. Some new checks need reference profiles collected
+after the fix (#145): the shuffle check and the SETTINGS frame as sent. #144 also fixed two faults in the TLS server
+that this needed: OpenSSL's trace went through a non-blocking pipe that dropped part of a large ClientHello, and a
+request sent over one of Chrome's spare connections waited forever for a ClientHello that had already gone by
+(requests are now matched to their ClientHello by the client random).
+
 ### HTTP/2 SETTINGS are never compared
 
 [`analyze/plugins/http2-session/lib/CheckGenerator.ts`](../double-agent/analyze/plugins/http2-session/lib/CheckGenerator.ts)

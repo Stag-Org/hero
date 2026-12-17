@@ -1,4 +1,5 @@
 {
+  "0x0000": null,
   "0x0001": "sect163k1",
   "0x0002": "sect163r1",
   "0x0003": "sect163r2",
@@ -34,12 +35,19 @@
   "0x0102": "ffdhe4096",
   "0x0103": "ffdhe6144",
   "0x0104": "ffdhe8192",
+  "0x0200": "MLKEM512",
+  "0x0201": "MLKEM768",
+  "0x0202": "MLKEM1024",
   "0x0a0a": "Reserved (GREASE)",
+  "0x11eb": "SecP256r1MLKEM768",
+  "0x11ec": "X25519MLKEM768",
+  "0x11ed": "SecP384r1MLKEM1024",
   "0x1a1a": "Reserved (GREASE)",
   "0x2a2a": "Reserved (GREASE)",
   "0x3a3a": "Reserved (GREASE)",
   "0x4a4a": "Reserved (GREASE)",
   "0x5a5a": "Reserved (GREASE)",
+  "0x6399": "X25519Kyber768Draft00",
   "0x6a6a": "Reserved (GREASE)",
   "0x7a7a": "Reserved (GREASE)",
   "0x8a8a": "Reserved (GREASE)",
@@ -51,6 +59,5 @@
   "0xeaea": "Reserved (GREASE)",
   "0xfafa": "Reserved (GREASE)",
   "0xff01": "arbitrary_explicit_prime_curves",
-  "0xff02": "arbitrary_explicit_char2_curves",
-  "0x0000": null
+  "0xff02": "arbitrary_explicit_char2_curves"
 }

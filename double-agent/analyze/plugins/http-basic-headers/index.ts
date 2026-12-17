@@ -1,6 +1,7 @@
 import { DiffGradient } from '@double-agent/analyze/lib/scorers';
 import { PositiveMatcher } from '@double-agent/analyze/lib/matchers';
 import Plugin from '@double-agent/analyze/lib/Plugin';
+import { headerExtraCheckKey } from '@double-agent/analyze/lib/headers/SharedCheckGenerator';
 import IHttpBasicHeadersProfile from '@double-agent/collect-http-basic-headers/interfaces/IProfile';
 import CheckGenerator from './lib/CheckGenerator';
 
@@ -24,6 +25,8 @@ export default class HttpBasicHeaders extends Plugin {
 
   override runIndividual(profile: any) {
     const checkGenerator = new CheckGenerator(profile);
-    return this.runProbes('BAH', profile.userAgentId, checkGenerator.checks);
+    return this.runProbes('BAH', profile.userAgentId, checkGenerator.checks, undefined, {
+      extraCheckKey: headerExtraCheckKey,
+    });
   }
 }

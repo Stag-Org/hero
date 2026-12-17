@@ -55,13 +55,28 @@ export default class SharedCheckGenerator {
   }
 
   public createHeaderCaseChecks(...includeHeaders: string[]): BaseCheck[] {
+    return this.createCaseChecks(
+      key => isOfficialHeader(key) || includeHeaders.includes(key.toLowerCase()),
+    );
+  }
+
+  /**
+   * A case check for every header, including ones outside the official list (eg priority, or x-forwarded-for added by
+   * a proxy), so a header the reference browsers don't send can be flagged (see headerExtraCheckKey). Only for plugins
+   * whose pages don't make up header names (http-xhr does).
+   */
+  public createAllHeaderCaseChecks(): BaseCheck[] {
+    return this.createCaseChecks(() => true);
+  }
+
+  private createCaseChecks(shouldCheck: (key: string) => boolean): BaseCheck[] {
     const checks: BaseCheck[] = [];
 
     for (const page of this.data) {
       const { protocol, method: httpMethod } = page;
 
       for (const [key] of page.rawHeaders) {
-        if (!isOfficialHeader(key) && !includeHeaders.includes(key.toLowerCase())) continue;
+        if (!shouldCheck(key)) continue;
         const path = `${key.toLowerCase()}`;
         const meta = <ICheckMeta>{ path, protocol, httpMethod };
         const check = new StringCaseCheck({ userAgentId: this.userAgentId }, meta, key);
@@ -123,6 +138,13 @@ export default class SharedCheckGenerator {
     }
     return checks;
   }
+}
+
+/**
+ * For runProbes' extraCheckKey: a header is "extra" when no reference request of the same protocol and method sent it.
+ */
+export function headerExtraCheckKey(check: BaseCheck): string | undefined {
+  return check.name === 'StringCaseCheck' ? check.id : undefined;
 }
 
 /**

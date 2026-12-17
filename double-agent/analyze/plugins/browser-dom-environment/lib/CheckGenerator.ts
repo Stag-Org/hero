@@ -235,7 +235,7 @@ export default class CheckGenerator {
     this.add(new TypeCheck({ userAgentId }, { path }, object._$type));
   }
 
-  private didAddAutomationChecks(path: string, _: IDomDescriptor): boolean {
+  private didAddAutomationChecks(path: string, object: IDomDescriptor): boolean {
     const devtoolsIndicators = Config.getDevtoolsIndicators();
     const profilerIndicators = Config.getProfilerIndicators();
     const { userAgentId } = this;
@@ -245,8 +245,13 @@ export default class CheckGenerator {
       devtoolsIndicators.changed.includes(path) ||
       devtoolsIndicators.extraChanged.includes(path)
     ) {
-      // TODO: include expected value in the devtools-indicators export so we know what to check for
-      this.add(new TypeCheck({ userAgentId }, { path }, EndpointType.boolean));
+      const expectedValue = expectedIndicatorValues[path];
+      if (expectedValue !== undefined && object?._$type === EndpointType.boolean) {
+        // the value itself gives automation away: check it (real Chrome: false), not just its type
+        this.add(new BooleanCheck({ userAgentId }, { path }, object._$value as boolean));
+      } else {
+        this.add(new TypeCheck({ userAgentId }, { path }, EndpointType.boolean));
+      }
       return true;
     }
     if (isAutomationAddedPath(path)) {
@@ -262,6 +267,12 @@ export default class CheckGenerator {
 }
 
 /////// ////////////////////////////////////////////////////////////////
+
+// DevTools indicators whose value (not only type) is the same in every real browser. The rest vary with how the
+// page was used (eg navigator.userActivation).
+const expectedIndicatorValues: { [path: string]: boolean } = {
+  'window.navigator.webdriver': false,
+};
 
 function extractInvocation(path: string, object: any) {
   if (Config.shouldIgnorePathValue(path)) {

@@ -30,8 +30,11 @@ export default class ExpectedValueCheck extends BaseCheck {
     return [this.expectedValue, this.value];
   }
 
+  // The signature holds only the expected value (from the user agent id), so the tested profile always has a check
+  // to compare with: its value decides the score.
   public override generateHumanScore(check: ExpectedValueCheck | null): number {
     super.generateHumanScore(check);
-    return 100;
+    if (!check) return 0;
+    return check.value === this.expectedValue ? 100 : 0;
   }
 }

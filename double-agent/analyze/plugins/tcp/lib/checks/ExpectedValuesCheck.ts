@@ -4,7 +4,7 @@ import BaseCheck, {
   ICheckMeta,
 } from '@double-agent/analyze/lib/checks/BaseCheck';
 
-export default class ExpectedValueCheck extends BaseCheck {
+export default class ExpectedValuesCheck extends BaseCheck {
   public readonly prefix = 'EVLS';
   public readonly type = CheckType.Individual;
 
@@ -30,8 +30,11 @@ export default class ExpectedValueCheck extends BaseCheck {
     return [this.expectedValues, this.value];
   }
 
-  public override generateHumanScore(check: ExpectedValueCheck | null): number {
+  // The signature holds only the expected values (from the user agent id), so the tested profile always has a check
+  // to compare with: its value decides the score.
+  public override generateHumanScore(check: ExpectedValuesCheck | null): number {
     super.generateHumanScore(check);
-    return 100;
+    if (!check) return 0;
+    return this.expectedValues.includes(check.value) ? 100 : 0;
   }
 }
