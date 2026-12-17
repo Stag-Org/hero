@@ -28,8 +28,8 @@ import { CheckStatus, ICheckResult } from './detectors';
 
 export { probesDataDir };
 
-// The TCP plugin needs root to capture packets, and DoubleAgent's TCP check compares the expected value with
-// itself, so it can't fail. Neither browser loads its page.
+// The TCP plugin needs root to capture packets, and Hero and the control share the machine's TCP stack, so its
+// checks couldn't tell them apart. Neither browser loads its page.
 export const skippedPluginIds = ['tcp'];
 
 export function userAgentIdFor(profileId: string, browserId: string): string {

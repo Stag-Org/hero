@@ -55,7 +55,7 @@ export default class CheckGenerator {
 }
 
 const expectedTtlValues = {
-  'mac-os-x': 64,
+  'mac-os': 64,
   linux: 64,
   windows: 128,
 };

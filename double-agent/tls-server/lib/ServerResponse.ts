@@ -14,11 +14,12 @@ export default class ServerResponse {
     console.log('TlS Server Issues!', status, headers);
   }
 
-  end(body?: string): void {
+  end(body?: string, headers?: Record<string, string>): void {
     this.child.send({
       response: {
         connectionId: this.connectionId,
         body,
+        headers,
       },
     });
   }

@@ -142,6 +142,15 @@ export default class Http2Server extends BaseServer {
             // the tap keeps adding to this list until the client acknowledges the server's SETTINGS
             activity.push({ type: 'openingFrames', data: frameTap.openingFrames });
             activity.push({ type: 'priorityFrames', data: frameTap.priorityFrames });
+            // the opening SETTINGS and WINDOW_UPDATE come before the first HEADERS frame
+            if (frameTap.settings)
+              activity.push({ type: 'settingsFrame', data: frameTap.settings });
+            if (frameTap.connectionWindowIncrement !== undefined) {
+              activity.push({
+                type: 'connectionWindowUpdate',
+                data: frameTap.connectionWindowIncrement,
+              });
+            }
           }
           const headersFrame = frameTap?.getHeadersFrame(stream.id);
           activity.push({

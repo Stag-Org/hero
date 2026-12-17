@@ -80,7 +80,12 @@ export default function parseHelloMessage(isClientHello: boolean, lines: string[
         for (const x in ext.values) {
           const value = ext.values[x];
           for (const grease of greaseCodes) {
-            if (value.includes('UNKNOWN') && value.includes(`(${grease.toString(10)})`)) {
+            // groups and versions print the code point in decimal, signature algorithms in hex
+            if (
+              value.includes('UNKNOWN') &&
+              (value.includes(`(${grease.toString(10)})`) ||
+                value.includes(`(0x${grease.toString(16).padStart(4, '0')})`))
+            ) {
               ext.values[x] = value.replace('UNKNOWN', 'GREASE');
               break;
             }

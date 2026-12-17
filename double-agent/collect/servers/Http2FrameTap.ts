@@ -51,6 +51,10 @@ export default class Http2FrameTap extends Duplex {
   public readonly openingFrames: string[] = [];
   // standalone PRIORITY frames (Chrome 158 sends none)
   public readonly priorityFrames: IHttp2PriorityFrame[] = [];
+  // the client's first SETTINGS frame, [identifier, value] in the order sent (RFC 9113 section 6.5.1)
+  public settings?: [number, number][];
+  // the client's first connection-level WINDOW_UPDATE (Chrome 158: 15663105)
+  public connectionWindowIncrement?: number;
 
   private hasOpeningFrames = false;
   private readonly headersByStreamId = new Map<number, IHttp2HeadersFrame>();
@@ -135,6 +139,20 @@ export default class Http2FrameTap extends Duplex {
       if ((isAck && type === 4) || this.openingFrames.length >= maxOpeningFrames) {
         this.hasOpeningFrames = true;
       }
+    }
+
+    if (type === 4 && streamId === 0 && !(flags & Flags.ACK) && !this.settings) {
+      this.settings = [];
+      for (let offset = 0; offset + 6 <= payload.length; offset += 6) {
+        this.settings.push([payload.readUInt16BE(offset), payload.readUInt32BE(offset + 2)]);
+      }
+    } else if (
+      type === 8 &&
+      streamId === 0 &&
+      payload.length >= 4 &&
+      this.connectionWindowIncrement === undefined
+    ) {
+      this.connectionWindowIncrement = payload.readUInt32BE(0) & 0x7fffffff;
     }
 
     if (type === 1 && !this.headersByStreamId.has(streamId)) {

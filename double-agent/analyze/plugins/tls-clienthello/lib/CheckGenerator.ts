@@ -4,6 +4,7 @@ import IClientHello from '@double-agent/tls-server/interfaces/IClientHello';
 import NumberCheck from '@double-agent/analyze/lib/checks/NumberCheck';
 import BooleanCheck from '@double-agent/analyze/lib/checks/BooleanCheck';
 import ArrayOrderIndexCheck from '@double-agent/analyze/lib/checks/ArrayOrderIndexCheck';
+import * as extensionNames from '@double-agent/tls-server/spec/extensions.json';
 
 export const extensionTypes: Set<string> = new Set();
 export const usedExtensionTypes: Set<string> = new Set();
@@ -13,14 +14,17 @@ export default class CheckGenerator {
 
   private readonly userAgentId: string;
   private readonly clientHello: IClientHello;
+  private readonly connections: { extensions: number[] }[];
   private hasGrease = false;
 
   constructor(profile: ITlsClienthelloProfile) {
     this.userAgentId = profile.userAgentId;
     this.clientHello = profile.data.clientHello;
+    this.connections = profile.data.connections ?? [];
     this.createVersionCheck();
     this.createCipherChecks();
     this.createExtensionChecks();
+    this.createExtensionShuffleCheck();
     this.createCurveChecks();
     this.createPointFormatChecks();
     this.createSupportedVersionChecks();
@@ -68,29 +72,58 @@ export default class CheckGenerator {
     }
   }
 
+  // Chrome sends its extensions in a new random order on every connection (since Chrome 110), keeping only the GREASE
+  // extensions in place (first and last). So the order of the rest isn't checked: which extensions are sent is.
   private createExtensionChecks() {
     const { userAgentId, clientHello } = this;
     if (!clientHello.extensions) return;
 
     const path = 'clientHello.extensions';
     const values = clientHello.extensions;
+    const sentDecimals: number[] = [];
+    const greasePositions: string[] = [];
 
     for (let i = 0; i < values.length; i += 1) {
       const value = values[i];
-      if (this.isGreased(value.decimal)) continue;
-      extensionTypes.add(value.type);
+      if (this.isGreased(value.decimal)) {
+        greasePositions.push(i === 0 ? 'first' : i === values.length - 1 ? 'last' : 'middle');
+        continue;
+      }
+      const name = getExtensionName(value.decimal, value.type);
+      extensionTypes.add(name);
+      sentDecimals.push(value.decimal);
       this.checks.push(
-        new NumberCheck({ userAgentId }, { path: `${path}.decimal` }, value.decimal, value.type),
-      );
-      const preOrder = values.slice(0, i).map(x => x.type);
-      const postOrder = values.slice(i + 1).map(x => x.type);
-      this.checks.push(
-        new ArrayOrderIndexCheck({ userAgentId }, { path: `${path}.order:${values[i].type}` }, [
-          preOrder,
-          postOrder,
-        ]),
+        new NumberCheck({ userAgentId }, { path: `${path}.decimal` }, value.decimal, name),
       );
     }
+
+    // one probe for the whole set, so an extension the reference doesn't send is flagged too
+    const set = sentDecimals.sort((a, b) => a - b).join(',');
+    this.checks.push(new StringCheck({ userAgentId }, { path: `${path}.set` }, set));
+    this.checks.push(
+      new StringCheck(
+        { userAgentId },
+        { path: `${path}.greasePositions` },
+        greasePositions.join(',') || 'none',
+      ),
+    );
+  }
+
+  // Needs a profile with three or more connections (DoubleAgent loads the TLS page three times since Chrome 158).
+  private createExtensionShuffleCheck() {
+    const { userAgentId, connections } = this;
+    if (connections.length < 3) return;
+
+    const orders = connections.map(x => x.extensions.filter(decimal => !isGreaseValue(decimal)));
+    // A resumed connection adds extensions (eg pre_shared_key): compare the ones every connection sent.
+    const common = orders[0].filter(decimal => orders.every(order => order.includes(decimal)));
+    const distinctOrders = new Set(
+      orders.map(order => order.filter(decimal => common.includes(decimal)).join(',')),
+    );
+    const isShuffled = distinctOrders.size === orders.length;
+    this.checks.push(
+      new BooleanCheck({ userAgentId }, { path: 'clientHello.extensions.isShuffled' }, isShuffled),
+    );
   }
 
   private createCurveChecks() {
@@ -101,7 +134,7 @@ export default class CheckGenerator {
     const path = 'clientHello.extensions.supported_groups';
     const extension = clientHello.extensions.find(x => x.type === 'supported_groups');
     const values: string[] = extension?.values || [];
-    const valueNames = values.map(x => x.split('(').shift().trim());
+    const valueNames = values.map(getListValueName);
 
     for (let i = 0; i < values.length; i += 1) {
       const value = values[i];
@@ -129,7 +162,7 @@ export default class CheckGenerator {
     const path = 'clientHello.extensions.ec_point_formats';
     const extension = clientHello.extensions.find(x => x.type === 'ec_point_formats');
     const values: string[] = extension?.values || [];
-    const valueNames = values.map(x => x.split('(').shift().trim());
+    const valueNames = values.map(getListValueName);
 
     for (let i = 0; i < values.length; i += 1) {
       const value = values[i];
@@ -155,7 +188,7 @@ export default class CheckGenerator {
     const path = 'clientHello.extensions.supported_versions';
     const extension = clientHello.extensions.find(x => x.type === 'supported_versions');
     const values: string[] = extension?.values || [];
-    const valueNames = values.map(x => x.split('(').shift().trim());
+    const valueNames = values.map(getListValueName);
 
     for (let i = 0; i < values.length; i += 1) {
       const value = values[i];
@@ -181,7 +214,7 @@ export default class CheckGenerator {
     const path = 'clientHello.extensions.signature_algorithms';
     const extension = clientHello.extensions.find(x => x.type === 'signature_algorithms');
     const values: string[] = extension?.values || [];
-    const valueNames = values.map(x => x.split('(').shift().trim());
+    const valueNames = values.map(getListValueName);
 
     for (let i = 0; i < values.length; i += 1) {
       const value = values[i];
@@ -232,7 +265,7 @@ export default class CheckGenerator {
   }
 
   private isGreased(num: number) {
-    const hasGrease = greaseCiphers.includes(num);
+    const hasGrease = isGreaseValue(num);
     if (hasGrease) this.hasGrease = true;
     return hasGrease;
   }
@@ -242,3 +275,27 @@ const greaseCiphers = [
   0x0a0a, 0x1a1a, 0x2a2a, 0x3a3a, 0x4a4a, 0x5a5a, 0x6a6a, 0x7a7a, 0x8a8a, 0x9a9a, 0xaaaa, 0xbaba,
   0xcaca, 0xdada, 0xeaea, 0xfafa,
 ];
+
+function isGreaseValue(num: number): boolean {
+  return greaseCiphers.includes(num);
+}
+
+/**
+ * The extension's name. Profiles store the name OpenSSL printed, or UNKNOWN for code points it doesn't know (ECH,
+ * ALPS and trust_anchors in profiles collected before they were added to the table).
+ */
+export function getExtensionName(decimal: number, storedType: string): string {
+  if (storedType && storedType !== 'UNKNOWN') return storedType;
+  return (extensionNames as Record<string, string>)[String(decimal)] ?? 'UNKNOWN';
+}
+
+/**
+ * The name of a value in a list such as "secp256r1 (P-256) (23)" or "UNKNOWN (0xaaaa)". GREASE values are all named
+ * GREASE: OpenSSL prints the ones in signature_algorithms as UNKNOWN, and profiles collected before the parser named
+ * them say so.
+ */
+function getListValueName(value: string): string {
+  const code = Number(value.split('(').pop().replace(')', ''));
+  if (isGreaseValue(code)) return 'GREASE';
+  return value.split('(').shift().trim();
+}
