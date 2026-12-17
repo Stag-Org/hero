@@ -88,6 +88,8 @@ You must install data files for "${engine.id}" to support emulating the browser.
     let platform: string = ChromeApp.getOsPlatformName();
     if (platform.startsWith('mac')) platform = 'mac';
     if (platform.startsWith('win')) platform = 'win';
+    // arm64 Linux Chrome has the same versions as x86 Linux Chrome
+    if (platform.startsWith('linux')) platform = 'linux';
     const latest = option.stablePatchesByOs[platform];
     return `${option.majorVersion}.0.${option.buildVersion}.${latest[0]}`;
   }
