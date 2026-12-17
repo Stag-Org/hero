@@ -1,0 +1,17 @@
+"use strict";
+var _a;
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.setState = exports.getState = void 0;
+const StateMachine_1 = require("../../base/StateMachine");
+const HTMLTableColElement_1 = require("../../base/official-klasses/HTMLTableColElement");
+const HTMLElement_1 = require("./HTMLElement");
+// tslint:disable:variable-name
+_a = (0, StateMachine_1.default)(), exports.getState = _a.getState, exports.setState = _a.setState;
+const HTMLTableColElementBaseClass = (0, HTMLTableColElement_1.HTMLTableColElementGenerator)(HTMLElement_1.default);
+class HTMLTableColElement extends HTMLTableColElementBaseClass {
+    constructor() {
+        super();
+    }
+}
+exports.default = HTMLTableColElement;
+//# sourceMappingURL=HTMLTableColElement.js.map
