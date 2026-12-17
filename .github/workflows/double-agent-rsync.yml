@@ -99,6 +99,11 @@ jobs:
             pm2 stop da &> /dev/null || true
             pm2 delete da &> /dev/null || true
             rm -rf /tmp/double-agent-download-data/
+            # servers provisioned before the move to pnpm only have yarn (provision.sh installs pnpm the same way)
+            if ! command -v pnpm > /dev/null; then
+              corepack enable pnpm
+              corepack install -g pnpm@12
+            fi
             pnpm install --frozen-lockfile
             pnpm run build
             (cd build && node -e "require('pcap')") || { echo "::error::pcap didn't compile on the server, so the TCP plugin can't capture. Is libpcap-dev installed and Node 24 the nvm default?"; exit 1; }
