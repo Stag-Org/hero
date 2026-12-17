@@ -197,9 +197,8 @@ missing; and header-order groups were merged in arrival order (#70).
 DoubleAgent checks the ClientHello's version, ciphers and their order, extension ids and their order,
 supported groups, point formats, TLS versions, signature algorithms, ALPN, and whether GREASE is present
 ([`analyze/plugins/tls-clienthello/lib/CheckGenerator.ts`](../double-agent/analyze/plugins/tls-clienthello/lib/CheckGenerator.ts)).
-It reads the hello from the text Node's OpenSSL prints with `--trace-tls`
-([`tls-server/lib/parseHelloMessage.ts`](../double-agent/tls-server/lib/parseHelloMessage.ts)), so names
-depend on the OpenSSL version inside Node.
+It read the hello from the text Node's OpenSSL prints with `--trace-tls` (`tls-server/lib/parseHelloMessage.ts`,
+removed by #146), so names depended on the OpenSSL version inside Node.
 
 ### What Chrome changed
 
