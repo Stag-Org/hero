@@ -9,6 +9,8 @@ sets the server up, deploys it and checks it. Tracking issue: [#3](https://githu
 | `provision.sh` | Run once as root on a fresh Ubuntu 24.04 machine: packages, Node 24, pm2, firewall, `.env`, `~/.npmrc`, certificates and their renewal. Safe to run again. |
 | `check.sh` | Tests the server from outside: DNS, port 3000, the plugin ports, and a certificate that verifies for each name. |
 | `env.template` | What `~/double-agent/.env` on the server holds. |
+| `aws-github-role.sh` | One-time AWS setup that lets the DA Server workflow start and stop the server's EC2 instance. |
+| [`../../.github/workflows/double-agent-server.yml`](../../.github/workflows/double-agent-server.yml) | DA Server: starts, stops or reports the server's EC2 instance, from GitHub Actions. |
 | [`../../.github/workflows/double-agent-rsync.yml`](../../.github/workflows/double-agent-rsync.yml) | Deploys: copies `double-agent/` to the server, rebuilds it and restarts it under pm2 as `da`, then runs the check. |
 | [`../../.github/workflows/double-agent-check.yml`](../../.github/workflows/double-agent-check.yml) | Runs `check.sh` by hand, or after each deploy. |
 
@@ -68,9 +70,62 @@ machines you control: see [`browser-profiler/self-hosted/README.md`](../../brows
 
 6. Run the **Rsync** workflow from the Actions tab. It deploys, waits for port 3000 to answer, and runs the check.
 
+## Starting and stopping the server
+
+The server is an EC2 instance that is stopped when nobody is collecting, so it costs nothing in between.
+DoubleAgent starts on boot under pm2, and the host names keep pointing at it (Elastic IP). The **DA Server**
+workflow starts, stops or reports the instance, so neither a person nor a Claude session needs an AWS login:
+
+- **Start:** run DA Server with action `start`. It starts the instance, waits until collect-controller answers
+  on port 3000 (about 1 to 2 minutes), then runs the DA Check smoke test.
+- **Stop:** run DA Server with action `stop`. It waits until the instance has stopped.
+- **Status:** run DA Server with action `status` (the default). The run's summary says whether it is running.
+
+From a terminal or a Claude session, which can't open the Actions tab:
+
+```bash
+gh workflow run double-agent-server.yml --repo Stag-Org/hero --ref main -f action=start
+# or, where only the REST API is available:
+gh api -X POST repos/Stag-Org/hero/actions/workflows/double-agent-server.yml/dispatches -f ref=main -f 'inputs[action]=start'
+```
+
+DA Server shares its concurrency group with Rsync, so a stop waits for a deploy that is running, and a deploy
+waits for a start. GitHub keeps only one waiting run per group and cancels the older one when a third arrives,
+so dispatch start, deploy and stop one after another, each when the previous run has finished. Start the
+server only when it is needed, and stop it afterwards.
+
+### One-time setup
+
+The workflow signs in to AWS with GitHub's OIDC token, so no AWS keys are stored anywhere. In AWS it needs an
+IAM role that trusts runs of this repository's `main` branch and may only start, stop and describe the server's
+instance. `aws-github-role.sh` creates it, and GitHub's OIDC identity provider if the account doesn't have one
+yet. Run it once with an AWS login that can manage IAM, from a checkout of this repository:
+
+```bash
+double-agent/server/aws-github-role.sh
+```
+
+It finds the instance by its `Name` tag (`hero-double-agent`; set `DA_INSTANCE=<id>` to skip the lookup) in
+the AWS CLI's region (set `AWS_REGION` otherwise). Running it again updates the role. If the GitHub CLI is
+signed in, it also stores the settings below in the repository; otherwise it prints them to add by hand:
+
+| Kind | Name | Value |
+|---|---|---|
+| Secret | `DA_AWS_ROLE_ARN` | the role's ARN |
+| Secret | `DA_INSTANCE_ID` | the instance id |
+| Variable | `DA_AWS_REGION` | the instance's region |
+
+The role ARN and instance id are secrets, not variables, so GitHub masks them in this public repository's logs.
+The workflow masks `DA_MAIN_DOMAIN` in its own log too.
+
+If the run fails at "Configure AWS Credentials" with "Not authorized to perform sts:AssumeRoleWithWebIdentity",
+the run wasn't on `main`, or the repository customised its OIDC subject claim; the role only accepts
+`repo:Stag-Org/hero:ref:refs/heads/main`. If starting fails with a KMS error, the instance's disk is encrypted
+with a customer-managed key, and the role also needs `kms:CreateGrant` on that key.
+
 ## Day to day
 
-- **Redeploy:** run the Rsync workflow (it also runs on each published release), or `REMOTE=<ip> DA_SSH_KEY=da_deploy ./deploy.sh`
+- **Redeploy:** start the server if it is stopped (above), then run the Rsync workflow (it also runs on each published release), or `REMOTE=<ip> DA_SSH_KEY=da_deploy ./deploy.sh`
   from `double-agent/`. `~/double-agent/.env` on the server is never overwritten.
 - **Logs:** `REMOTE=<ip> DA_SSH_KEY=da_deploy ./login.sh`, then `pm2 logs da`.
 - **Check:** run the DA Check workflow, or `double-agent/server/check.sh <MAIN_DOMAIN> <CROSS_DOMAIN>`.
