@@ -1,0 +1,198 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.snapshotScript = void 0;
+// Plain JavaScript, so the TypeScript build can't add helpers that don't exist in the page.
+exports.snapshotScript = `(function heroMcpSnapshot(options) {
+  const maxText = 120;
+  const tracker = window.NodeTracker;
+  const skipTags = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'HEAD', 'META', 'LINK', 'BR', 'WBR']);
+  const landmarks = {
+    NAV: 'navigation', MAIN: 'main', HEADER: 'banner', FOOTER: 'contentinfo', ASIDE: 'complementary',
+    FORM: 'form', DIALOG: 'dialog', TABLE: 'table', UL: 'list', OL: 'list', FIELDSET: 'group',
+  };
+  const interactiveRoles = new Set([
+    'button', 'link', 'checkbox', 'radio', 'switch', 'tab', 'menuitem', 'menuitemcheckbox', 'menuitemradio',
+    'option', 'textbox', 'searchbox', 'combobox', 'slider', 'spinbutton', 'treeitem', 'listbox',
+  ]);
+  const clean = (text, max = maxText) => {
+    text = (text || '').replace(/\\s+/g, ' ').trim();
+    return text.length > max ? text.slice(0, max - 1) + '…' : text;
+  };
+  const quote = text => JSON.stringify(text);
+
+  function isVisible(el) {
+    if (el.getAttribute('aria-hidden') === 'true') return false;
+    if (typeof el.checkVisibility === 'function') {
+      return el.checkVisibility({ visibilityProperty: true, contentVisibilityAuto: true });
+    }
+    const style = getComputedStyle(el);
+    return style.display !== 'none' && style.visibility !== 'hidden';
+  }
+
+  function roleOf(el) {
+    const explicit = (el.getAttribute('role') || '').split(' ')[0];
+    if (explicit) return explicit;
+    const tag = el.tagName;
+    if (tag === 'A') return el.hasAttribute('href') ? 'link' : '';
+    if (tag === 'BUTTON' || tag === 'SUMMARY') return 'button';
+    if (tag === 'SELECT') return el.multiple || el.size > 1 ? 'listbox' : 'combobox';
+    if (tag === 'TEXTAREA') return 'textbox';
+    if (tag === 'INPUT') {
+      const type = (el.type || 'text').toLowerCase();
+      if (type === 'hidden') return '';
+      if (['button', 'submit', 'reset', 'image'].includes(type)) return 'button';
+      if (type === 'checkbox' || type === 'radio') return type;
+      if (type === 'range') return 'slider';
+      if (type === 'number') return 'spinbutton';
+      if (type === 'search') return 'searchbox';
+      if (type === 'file') return 'button';
+      return 'textbox';
+    }
+    if (/^H[1-6]$/.test(tag)) return 'heading';
+    if (tag === 'IMG') return el.alt ? 'img' : '';
+    if (tag === 'IFRAME') return 'iframe';
+    if (el.isContentEditable && !el.parentElement?.isContentEditable) return 'textbox';
+    return landmarks[tag] || '';
+  }
+
+  function nameOf(el, role) {
+    const label = el.getAttribute('aria-label');
+    if (label) return clean(label);
+    const labelledBy = el.getAttribute('aria-labelledby');
+    if (labelledBy) {
+      const text = labelledBy.split(' ').map(id => document.getElementById(id)?.innerText || '').join(' ');
+      if (text.trim()) return clean(text);
+    }
+    if (el.labels && el.labels.length) return clean([...el.labels].map(x => x.innerText).join(' '));
+    if (el.tagName === 'IMG') return clean(el.alt);
+    if (el.tagName === 'INPUT' && ['button', 'submit', 'reset'].includes(el.type)) {
+      return clean(el.value || el.type);
+    }
+    if (['textbox', 'searchbox', 'combobox', 'spinbutton', 'slider', 'listbox'].includes(role)) {
+      return clean(el.placeholder || el.title || el.name || '');
+    }
+    if (role === 'iframe') return clean(el.title || el.name || el.src || '');
+    return clean(el.innerText || el.textContent || el.title || '');
+  }
+
+  function stateOf(el, role) {
+    const state = [];
+    if (role === 'heading') state.push('level=' + el.tagName[1]);
+    if (role === 'checkbox' || role === 'radio' || role === 'switch') {
+      const checked = 'checked' in el ? el.checked : el.getAttribute('aria-checked') === 'true';
+      state.push(checked ? 'checked' : 'unchecked');
+    }
+    if (el.disabled || el.getAttribute('aria-disabled') === 'true') state.push('disabled');
+    const expanded = el.getAttribute('aria-expanded');
+    if (expanded) state.push(expanded === 'true' ? 'expanded' : 'collapsed');
+    if (el.getAttribute('aria-selected') === 'true' || el.getAttribute('aria-current')) {
+      state.push('selected');
+    }
+    if (el.required) state.push('required');
+    if (['textbox', 'searchbox', 'spinbutton', 'slider'].includes(role)) {
+      const value = el.isContentEditable ? el.innerText : el.value;
+      if (value) state.push('value=' + quote(clean(value, 60)));
+    }
+    if (role === 'combobox' && el.tagName === 'SELECT') {
+      state.push('value=' + quote(clean(el.selectedOptions[0]?.text || '', 60)));
+      state.push('options=' + quote([...el.options].map(x => clean(x.text, 30)).slice(0, 15).join(' | ')));
+    }
+    if (role === 'link') {
+      const href = el.getAttribute('href') || '';
+      if (href && !href.startsWith('javascript:')) state.push('href=' + quote(clean(href, 80)));
+    }
+    return state;
+  }
+
+  const entries = [];
+  let refs = 0;
+  function add(depth, kind, text) {
+    entries.push({ depth, kind, text });
+  }
+
+  function walk(node, depth, skipText) {
+    for (const child of node.childNodes) {
+      if (child.nodeType === Node.TEXT_NODE) {
+        if (skipText) continue;
+        const text = clean(child.textContent);
+        if (text) add(depth, 'text', 'text: ' + quote(text));
+        continue;
+      }
+      if (child.nodeType !== Node.ELEMENT_NODE) continue;
+      const el = child;
+      if (skipTags.has(el.tagName)) continue;
+      if (el.tagName === 'svg' || el.namespaceURI === 'http://www.w3.org/2000/svg') {
+        const label = el.getAttribute('aria-label');
+        if (label) add(depth, 'text', 'img ' + quote(clean(label)));
+        continue;
+      }
+      if (!isVisible(el)) continue;
+
+      const role = roleOf(el);
+      const isInteractive =
+        interactiveRoles.has(role) ||
+        (el.tabIndex >= 0 && el.hasAttribute('tabindex') && !['main', 'dialog'].includes(role));
+      let childDepth = depth;
+      if (isInteractive) {
+        const ref = tracker.watchNode(el);
+        refs += 1;
+        const state = stateOf(el, role);
+        add(
+          depth,
+          'interactive',
+          (role || el.tagName.toLowerCase()) + ' ' + quote(nameOf(el, role)) + ' [ref=' + ref + ']' +
+            (state.length ? ' ' + state.join(' ') : ''),
+        );
+        childDepth = depth + 1;
+      } else if (role === 'heading' || role === 'img') {
+        add(depth, 'text', role + ' ' + quote(nameOf(el, role)) + (role === 'heading' ? ' [' + stateOf(el, role)[0] + ']' : ''));
+        continue;
+      } else if (role) {
+        const name = role === 'iframe' ? nameOf(el, role) : clean(el.getAttribute('aria-label') || '');
+        add(depth, 'struct', role + (name ? ' ' + quote(name) : ''));
+        if (role === 'iframe') continue;
+        childDepth = depth + 1;
+      }
+      // a select's options are in its state
+      if (el.tagName === 'SELECT') continue;
+      // the text of a link or button is its name, so don't repeat it, but keep controls nested inside
+      walk(el, childDepth, skipText || isInteractive);
+      if (el.shadowRoot) walk(el.shadowRoot, childDepth, skipText || isInteractive);
+    }
+  }
+
+  let root = document.body || document.documentElement;
+  if (options.ref) {
+    try {
+      root = tracker.getWatchedNodeWithId(options.ref);
+    } catch (error) {
+      return { url: location.href, title: document.title, outline: '', refs: 0, truncated: false,
+        error: 'ref ' + options.ref + ' is not on this page any more. Take a new snapshot.' };
+    }
+  }
+  if (root) walk(root, 0, false);
+
+  const render = list => list.map(x => '  '.repeat(x.depth) + '- ' + x.text).join('\\n');
+  let list = entries;
+  let outline = render(list);
+  let truncated = false;
+  if (outline.length > options.maxChars) {
+    // keep every control: shorten text first, then drop it, then drop empty structure
+    truncated = true;
+    list = list.map(x => (x.kind === 'text' && x.text.length > 60 ? { ...x, text: x.text.slice(0, 59) + '…' } : x));
+    outline = render(list);
+    if (outline.length > options.maxChars) {
+      list = list.filter(x => x.kind !== 'text');
+      outline = render(list);
+    }
+    if (outline.length > options.maxChars) {
+      list = list.filter(x => x.kind !== 'struct');
+      outline = render(list);
+    }
+    if (outline.length > options.maxChars) {
+      outline = outline.slice(0, options.maxChars) + '\\n- … (cut at the size limit: take a snapshot of a ref to see a part)';
+    }
+  }
+  return { url: location.href, title: document.title, outline, refs, truncated };
+})`;
+//# sourceMappingURL=snapshotScript.js.map
