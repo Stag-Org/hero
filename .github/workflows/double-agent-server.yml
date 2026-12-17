@@ -1,0 +1,143 @@
+name: DA Server
+
+# Starts, stops or reports the EC2 instance the DoubleAgent collect server runs on, so nobody needs an AWS
+# login on their own machine to do it. Signs in to AWS with GitHub's OIDC token: the IAM role only trusts
+# runs from this repository's main branch, and may only start, stop and describe that one instance.
+# One-time AWS setup and how to use it: double-agent/server/README.md ("Starting and stopping the server").
+# Needs:
+#   secrets   DA_AWS_ROLE_ARN, DA_INSTANCE_ID (secrets, so the account and instance ids are masked in logs)
+#   variables DA_AWS_REGION, plus DA_MAIN_DOMAIN and DA_CROSS_DOMAIN to wait for the server and check it
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: What to do with the server
+        type: choice
+        options: [status, start, stop]
+        default: status
+
+permissions:
+  contents: read
+  # Lets the job ask GitHub for an OIDC token, which AWS swaps for the role's credentials
+  id-token: write
+
+# Shared with Rsync, so a stop waits for a deploy that is running, and a deploy for a start
+concurrency:
+  group: double-agent-deploy
+  cancel-in-progress: false
+
+jobs:
+  server:
+    name: ${{ inputs.action }} the DoubleAgent server
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      state: ${{ steps.act.outputs.state }}
+    env:
+      INSTANCE_ID: ${{ secrets.DA_INSTANCE_ID }}
+      MAIN_DOMAIN: ${{ vars.DA_MAIN_DOMAIN }}
+      ACTION: ${{ inputs.action }}
+    steps:
+      - name: Check configuration
+        env:
+          HAS_ROLE: ${{ secrets.DA_AWS_ROLE_ARN != '' }}
+          REGION: ${{ vars.DA_AWS_REGION }}
+        run: |
+          missing=()
+          [ "$HAS_ROLE" = true ] || missing+=("secret DA_AWS_ROLE_ARN")
+          [ -n "$INSTANCE_ID" ] || missing+=("secret DA_INSTANCE_ID")
+          [ -n "$REGION" ] || missing+=("variable DA_AWS_REGION")
+          if [ ${#missing[@]} -gt 0 ]; then
+            echo "::error::Missing ${missing[*]}. Run double-agent/server/aws-github-role.sh once; see double-agent/server/README.md."
+            exit 1
+          fi
+          # Host names aren't secrets, so mask them by hand to keep them out of this public log
+          if [ -n "$MAIN_DOMAIN" ]; then echo "::add-mask::$MAIN_DOMAIN"; fi
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ secrets.DA_AWS_ROLE_ARN }}
+          aws-region: ${{ vars.DA_AWS_REGION }}
+          role-session-name: da-server-${{ github.run_id }}
+          mask-aws-account-id: true
+
+      - name: ${{ inputs.action }}
+        id: act
+        run: |
+          state() {
+            aws ec2 describe-instances --instance-ids "$INSTANCE_ID" \
+              --query 'Reservations[0].Instances[0].State.Name' --output text
+          }
+          current="$(state)"
+          echo "The server is $current."
+
+          case "$ACTION" in
+            start)
+              if [ "$current" = stopping ]; then
+                echo "Waiting for it to finish stopping before starting it again."
+                aws ec2 wait instance-stopped --instance-ids "$INSTANCE_ID"
+                current=stopped
+              fi
+              if [ "$current" != running ] && [ "$current" != pending ]; then
+                aws ec2 start-instances --instance-ids "$INSTANCE_ID" > /dev/null
+                echo "Started it."
+              fi
+              aws ec2 wait instance-running --instance-ids "$INSTANCE_ID"
+              echo "The instance is running."
+              # pm2 starts DoubleAgent at boot; wait until collect-controller answers from outside
+              if [ -n "$MAIN_DOMAIN" ]; then
+                for i in $(seq 1 60); do
+                  if curl -fs -o /dev/null --max-time 5 "http://$MAIN_DOMAIN:3000/favicon.ico"; then
+                    echo "collect-controller answers on port 3000 (after about $((i * 5)) seconds)."
+                    break
+                  fi
+                  if [ "$i" = 60 ]; then
+                    echo "::error::The instance is running, but collect-controller didn't answer on port 3000 within 5 minutes. Look at pm2 logs da on the server, or redeploy with the Rsync workflow."
+                    exit 1
+                  fi
+                  sleep 5
+                done
+              else
+                echo "DA_MAIN_DOMAIN isn't set, so waiting for the EC2 status checks instead."
+                aws ec2 wait instance-status-ok --instance-ids "$INSTANCE_ID"
+              fi
+              ;;
+            stop)
+              if [ "$current" = pending ]; then
+                aws ec2 wait instance-running --instance-ids "$INSTANCE_ID"
+                current=running
+              fi
+              if [ "$current" != stopped ]; then
+                if [ "$current" != stopping ]; then
+                  aws ec2 stop-instances --instance-ids "$INSTANCE_ID" > /dev/null
+                  echo "Stopping it."
+                fi
+                aws ec2 wait instance-stopped --instance-ids "$INSTANCE_ID"
+              fi
+              ;;
+            status)
+              ;;
+            *)
+              echo "::error::Unknown action '$ACTION'. Use status, start or stop."
+              exit 1
+              ;;
+          esac
+
+          final="$(state)"
+          launched="$(aws ec2 describe-instances --instance-ids "$INSTANCE_ID" \
+            --query 'Reservations[0].Instances[0].LaunchTime' --output text)"
+          echo "state=$final" >> "$GITHUB_OUTPUT"
+          if [ "$final" = running ]; then
+            line="The DoubleAgent server is **running** (since $launched)."
+          else
+            line="The DoubleAgent server is **$final**."
+          fi
+          echo "$line"
+          echo "$line" >> "$GITHUB_STEP_SUMMARY"
+
+  check:
+    name: Smoke test
+    needs: server
+    if: ${{ inputs.action == 'start' && vars.DA_MAIN_DOMAIN != '' }}
+    uses: ./.github/workflows/double-agent-check.yml

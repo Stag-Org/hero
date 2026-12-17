@@ -175,7 +175,8 @@ flowchart TB
 5. **Release.** Pushing a `v<version>` tag runs `New Version`, which builds the Go connect binaries
    into a GitHub release. The `Publish Packages` workflow, run with that tag, publishes the
    `@stag-org/*` packages to GitHub Packages. The `Rsync` workflow deploys the DoubleAgent server
-   code.
+   code. The server's EC2 instance is stopped between uses; the `DA Server` workflow starts and
+   stops it through an IAM role that trusts GitHub's OIDC token (`double-agent/server/README.md`).
 
 Installing `@stag-org` packages needs an `.npmrc` that maps `@stag-org` to
 `https://npm.pkg.github.com` and a GitHub token with `read:packages`. Installing a Chrome package
