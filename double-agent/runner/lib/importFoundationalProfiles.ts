@@ -1,6 +1,7 @@
 import { promises as Fs } from 'fs';
 import * as Path from 'path';
 import Config from '@double-agent/config';
+import { userAgentIdFromProfileDir } from '@double-agent/config/lib/ProfileUtils';
 import RealUserAgents from '@stag-org/real-user-agents';
 import IUserAgentConfig from '../interfaces/IUserAgentConfig';
 
@@ -10,7 +11,9 @@ export default async function importBrowserProfiles(
 ): Promise<void> {
   const sourceProfilesDir = Path.join(Config.profilesDataDir, 'profiles');
 
-  for (const userAgentId of await Fs.readdir(sourceProfilesDir)) {
+  for (const profileDirName of await Fs.readdir(sourceProfilesDir)) {
+    // <userAgentId>, or <userAgentId>@<machine> when several machines profiled one user agent
+    const userAgentId = userAgentIdFromProfileDir(profileDirName);
     if (!userAgentConfig.browserIds.some((x) => userAgentId.includes(x))) {
       continue;
     }
@@ -20,8 +23,8 @@ export default async function importBrowserProfiles(
       throw new Error(`${userAgentId} not supported by RealUserAgents`);
     }
 
-    const fromDir = `${sourceProfilesDir}/${userAgentId}`;
-    const toDir = `${profilesDir}/${userAgentId}`;
+    const fromDir = `${sourceProfilesDir}/${profileDirName}`;
+    const toDir = `${profilesDir}/${profileDirName}`;
     await copyDir(fromDir, toDir);
   }
 }

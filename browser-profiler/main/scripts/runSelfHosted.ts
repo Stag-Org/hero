@@ -28,6 +28,10 @@ import { baseDomsDir, features, saveSecondDomProfile } from './runBrowserstackDo
  *      the same two outputs, in the same places, as the BrowserStack scripts
  *   4. records the browser's user agent in real-user-agents' browserstack/userAgents.json, which
  *      importBrowserstackUserAgents fills when BrowserStack is used
+ *
+ * MACHINE_NAME=<name> profiles a further machine of a user agent that already has a profile: the profile goes to
+ * profiles/<userAgentId>@<name>/, which DoubleAgent merges with the others into its probes, and steps 3 and 4 are
+ * skipped (the emulator data keeps using the main profile).
  */
 export default async function runSelfHosted(): Promise<void> {
   BrowserProfiler.init();
@@ -46,6 +50,10 @@ export default async function runSelfHosted(): Promise<void> {
   const domPlugin = plugins.find(x => x.id === 'browser-dom-environment');
   const results: string[] = [];
   // PLUGIN_IDS=a,b limits a run to those plugins (and skips the DOM dump unless browser-dom-environment is one)
+  const machineName = process.env.MACHINE_NAME?.trim();
+  if (machineName && !/^[a-z0-9-]+$/.test(machineName)) {
+    throw new Error('MACHINE_NAME may only hold lower-case letters, digits and dashes');
+  }
   const onlyPluginIds = (process.env.PLUGIN_IDS ?? '')
     .split(',')
     .map(x => x.trim())
@@ -64,17 +72,23 @@ export default async function runSelfHosted(): Promise<void> {
     const buildDriver = (): Promise<WebDriver> => createDriver(url);
 
     // 1. The profile (every plugin)
-    let rerunPluginIds = BrowserProfiler.findMissingPlugins(userAgentId, plugins);
+    const profileDirName = machineName ? `${userAgentId}@${machineName}` : userAgentId;
+    let rerunPluginIds = BrowserProfiler.findMissingPlugins(profileDirName, plugins);
     if (onlyPluginIds.length)
       rerunPluginIds = rerunPluginIds.filter(x => onlyPluginIds.includes(x));
     let profileOk = true;
     if (rerunPluginIds.length) {
-      console.log('RUNNING PLUGINS', { rerunPluginIds, userAgentId });
+      console.log('RUNNING PLUGINS', { rerunPluginIds, userAgentId, profileDirName });
       profileOk = await runners.runAssignment(buildDriver, 'Chrome', browserVersion, userAgentId, {
         rerunPluginIds,
+        downloadDir: BrowserProfiler.userAgentDir(profileDirName),
       });
     } else {
-      console.log('FOUND all plugins for %s... skipping profile', userAgentId);
+      console.log('FOUND all plugins for %s... skipping profile', profileDirName);
+    }
+    if (machineName) {
+      results.push(`${profileDirName}: profile ${profileOk ? 'ok' : 'FAILED'}`);
+      continue;
     }
 
     // 2. The second DOM dump (needs the first, from the profile)

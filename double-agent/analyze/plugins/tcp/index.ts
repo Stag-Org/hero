@@ -8,10 +8,10 @@ export default class TcpPlugin extends Plugin {
   initialize(profiles: ITcpProfile[]) {
     const ttlChecks: any[] = [];
     const winChecks: any[] = [];
-    for (const profile of profiles) {
+    for (const [profileIndex, profile] of profiles.entries()) {
       const checkGenerator = new CheckGenerator(profile);
-      ttlChecks.push(...checkGenerator.ttlChecks);
-      winChecks.push(...checkGenerator.winChecks);
+      ttlChecks.push(...this.fromProfile(profileIndex, checkGenerator.ttlChecks));
+      winChecks.push(...this.fromProfile(profileIndex, checkGenerator.winChecks));
     }
 
     this.initializeProbes({

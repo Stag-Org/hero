@@ -8,10 +8,10 @@ export default class BrowserCodecs extends Plugin {
   initialize(profiledProfiles: ICodecProfile[]) {
     const videoChecks: any[] = [];
     const audioChecks: any[] = [];
-    for (const profile of profiledProfiles) {
+    for (const [profileIndex, profile] of profiledProfiles.entries()) {
       const checkGenerator = new CheckGenerator(profile);
-      videoChecks.push(...checkGenerator.videoChecks);
-      audioChecks.push(...checkGenerator.audioChecks);
+      videoChecks.push(...this.fromProfile(profileIndex, checkGenerator.videoChecks));
+      audioChecks.push(...this.fromProfile(profileIndex, checkGenerator.audioChecks));
     }
 
     this.initializeProbes({

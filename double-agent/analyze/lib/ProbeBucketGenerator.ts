@@ -27,13 +27,26 @@ export default class ProbeBucketGenerator {
     const universalCheckSignatures: Set<string> = new Set();
     const userAgentIdsByCheckSignature: { [path: string]: Set<string> } = {};
     const probesByCheckSignature: { [signature: string]: Probe } = {};
+    // several machines can profile one user agent: a probe only some of them made is optional for it
+    const profileKeysByUserAgentId = new Map<string, Set<string>>();
+    const profileKeysBySignatureAndUserAgentId = new Map<string, Set<string>>();
     for (const check of meta.checks) {
       const signature = check.signature;
       probesByCheckSignature[signature] =
         probesByCheckSignature[signature] || Probe.create(check, pluginId);
-      if (check.identity.userAgentId) {
+      const { userAgentId, profileKey = '' } = check.identity;
+      if (userAgentId) {
         userAgentIdsByCheckSignature[signature] ??= new Set();
-        userAgentIdsByCheckSignature[signature].add(check.identity.userAgentId);
+        userAgentIdsByCheckSignature[signature].add(userAgentId);
+        if (!profileKeysByUserAgentId.has(userAgentId)) {
+          profileKeysByUserAgentId.set(userAgentId, new Set());
+        }
+        profileKeysByUserAgentId.get(userAgentId).add(profileKey);
+        const key = `${signature}\n${userAgentId}`;
+        if (!profileKeysBySignatureAndUserAgentId.has(key)) {
+          profileKeysBySignatureAndUserAgentId.set(key, new Set());
+        }
+        profileKeysBySignatureAndUserAgentId.get(key).add(profileKey);
       } else if (check.identity.isUniversal) {
         universalCheckSignatures.add(signature);
       } else {
@@ -45,6 +58,7 @@ export default class ProbeBucketGenerator {
     const groupsById: {
       [groupId: string]: {
         userAgentIds: string[];
+        optionalUserAgentIds: string[];
         checkType: ICheckType;
         checkSignatures: string[];
       };
@@ -53,8 +67,18 @@ export default class ProbeBucketGenerator {
       const probe = probesByCheckSignature[checkSignature];
       const checkType = probe.check.type;
       const userAgentIds = Array.from(userAgentIdsByCheckSignature[checkSignature]).sort();
-      const groupId = `${checkType}:${userAgentIds.join(':')}`;
-      groupsById[groupId] = groupsById[groupId] || { userAgentIds, checkType, checkSignatures: [] };
+      const optionalUserAgentIds = userAgentIds.filter(
+        userAgentId =>
+          profileKeysBySignatureAndUserAgentId.get(`${checkSignature}\n${userAgentId}`).size <
+          profileKeysByUserAgentId.get(userAgentId).size,
+      );
+      const groupId = `${checkType}:${userAgentIds.join(':')}|${optionalUserAgentIds.join(':')}`;
+      groupsById[groupId] ??= {
+        userAgentIds,
+        optionalUserAgentIds,
+        checkType,
+        checkSignatures: [],
+      };
       groupsById[groupId].checkSignatures.push(checkSignature);
     }
 
@@ -74,6 +98,7 @@ export default class ProbeBucketGenerator {
         if (checkSignatures.length) {
           groupsById[`${checkType}:universal`] = {
             userAgentIds: [],
+            optionalUserAgentIds: [],
             checkType: checkType as ICheckType,
             checkSignatures: Array.from(universalCheckSignatures),
           };
@@ -89,10 +114,12 @@ export default class ProbeBucketGenerator {
       if (isBucketed || group.userAgentIds.length <= 1) continue;
       for (const userAgentId of group.userAgentIds) {
         const checkType = group.checkType;
+        const isOptional = group.optionalUserAgentIds.includes(userAgentId);
         for (const checkSignature of group.checkSignatures) {
-          const newGroupId = `${checkType}:${userAgentId}`;
+          const newGroupId = `${checkType}:${userAgentId}|${isOptional ? userAgentId : ''}`;
           groupsById[newGroupId] = groupsById[newGroupId] || {
             userAgentIds: [userAgentId],
+            optionalUserAgentIds: isOptional ? [userAgentId] : [],
             checkType,
             checkSignatures: [],
           };
@@ -123,6 +150,7 @@ export default class ProbeBucketGenerator {
         group.userAgentIds,
         meta.matcher,
         meta.scorer,
+        group.optionalUserAgentIds,
       );
 
       this.probeBuckets.push(probeBucket);

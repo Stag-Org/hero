@@ -98,6 +98,7 @@ stops partway, run it again. Useful extras:
 | `BROWSER_ID=chrome-159` | only profile browsers whose id contains it |
 | `PLUGIN_IDS=tls-clienthello,http2-session` | only run those plugins (and skip the DOM dump unless `browser-dom-environment` is listed) |
 | `OS_ID=windows-11` | override the OS id when there's one address |
+| `MACHINE_NAME=studio` | a further machine for a user agent that already has a profile: saves to `profiles/<userAgentId>@studio/`, which DoubleAgent merges into its probes (a value either machine has passes), and skips the DOM dump and user agent record |
 
 ## 5. Save the results
 

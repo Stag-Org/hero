@@ -8,9 +8,9 @@ import CheckGenerator from './lib/CheckGenerator';
 export default class HttpWebsocketHeaders extends Plugin {
   initialize(profiles: IProfile[]) {
     const checks: any[] = [];
-    for (const profile of profiles) {
+    for (const [profileIndex, profile] of profiles.entries()) {
       const checkGenerator = new CheckGenerator(profile);
-      checks.push(...checkGenerator.checks);
+      checks.push(...this.fromProfile(profileIndex, checkGenerator.checks));
     }
 
     this.initializeProbes({

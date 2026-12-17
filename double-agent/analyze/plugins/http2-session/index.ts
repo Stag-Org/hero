@@ -7,9 +7,9 @@ import CheckGenerator from './lib/CheckGenerator';
 export default class Http2SessionHeaders extends Plugin {
   initialize(profiles: IHttp2SessionProfile[]) {
     const checks: any[] = [];
-    for (const profile of profiles) {
+    for (const [profileIndex, profile] of profiles.entries()) {
       const checkGenerator = new CheckGenerator(profile);
-      checks.push(...checkGenerator.checks);
+      checks.push(...this.fromProfile(profileIndex, checkGenerator.checks));
     }
 
     this.initializeProbes({

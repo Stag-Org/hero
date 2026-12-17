@@ -18,9 +18,11 @@ export default class BrowserProfiler {
     return Path.join(this.dataDir, 'profiled-doms');
   }
 
+  // One folder per user agent. Folders named <userAgentId>@<machine> are extra machines' profiles of the same user
+  // agent: only DoubleAgent reads them (see runSelfHosted's MACHINE_NAME).
   public static get userAgentIds(): string[] {
     return Fs.readdirSync(this.profilesDir).filter(
-      x => !x.startsWith('.') && isDirectory(this.userAgentDir(x)),
+      x => !x.startsWith('.') && !x.includes('@') && isDirectory(this.userAgentDir(x)),
     );
   }
 

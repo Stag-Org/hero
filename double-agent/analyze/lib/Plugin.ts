@@ -35,6 +35,17 @@ export default abstract class Plugin {
   public runIndividual?(profile: IBaseProfile): IResultFlag[];
   public runOverTime?(profile: IBaseProfile, profileCountOverTime: number): IResultFlag[];
 
+  /**
+   * Marks which reference profile made each check: several machines can profile one user agent, and a probe only
+   * some of them made is optional (see ProbeBucketGenerator).
+   */
+  protected fromProfile<T extends BaseCheck>(profileIndex: number, checks: T[]): T[] {
+    for (const check of checks) {
+      check.identity = { ...check.identity, profileKey: String(profileIndex) };
+    }
+    return checks;
+  }
+
   protected initializeProbes(meta: IProbeBucketMeta): void {
     if (meta.layerKey) meta.layerKey = meta.layerKey.toLowerCase();
     const probeBucketGenerator = new ProbeBucketGenerator(this.id, meta);
@@ -67,32 +78,47 @@ export default abstract class Plugin {
       );
     });
 
+    // A probe that only some of this user agent's reference profiles made (several machines) is optional: missing
+    // it is fine as long as the tested browser matches another probe of the same check.
+    const matchedCheckIds = new Set<string>();
+    const unmatchedOptionalFlags = new Map<string, IResultFlag>();
     for (const probeBucket of probeBuckets) {
+      const isOptional = probeBucket.optionalUserAgentIds?.includes(userAgentId);
       for (const probe of probeBucket.probes) {
         if (probe.checkType !== checkType) continue;
         const toCheck = checksBySignature[probe.check.signature];
         const humanScore = probe.check.generateHumanScore(toCheck, profileCountOverTime);
 
-        if (humanScore < 100) {
-          const invalidCheckSignature = checksById[probe.check.id]?.signature ?? '[None Provided]';
-          const probeId = probe.id;
-          const probeBucketId = probeBucket.id;
-          flags.push({
-            pluginId: this.id,
-            userAgentId,
-            humanScore,
-            probeId,
-            probeBucketId,
-            checkId: probe.check.id,
-            checkSignature: probe.check.signature,
-            invalidCheckSignature,
-            checkName: probe.checkName,
-            checkType: probe.checkType,
-            checkMeta: probe.checkMeta,
-            toCheckArgs: toCheck?.args,
-          });
+        if (humanScore >= 100) {
+          matchedCheckIds.add(probe.check.id);
+          continue;
+        }
+        const invalidCheckSignature = checksById[probe.check.id]?.signature ?? '[None Provided]';
+        const flag: IResultFlag = {
+          pluginId: this.id,
+          userAgentId,
+          humanScore,
+          probeId: probe.id,
+          probeBucketId: probeBucket.id,
+          checkId: probe.check.id,
+          checkSignature: probe.check.signature,
+          invalidCheckSignature,
+          checkName: probe.checkName,
+          checkType: probe.checkType,
+          checkMeta: probe.checkMeta,
+          toCheckArgs: toCheck?.args,
+        };
+        if (isOptional) {
+          if (!unmatchedOptionalFlags.has(probe.check.id)) {
+            unmatchedOptionalFlags.set(probe.check.id, flag);
+          }
+        } else {
+          flags.push(flag);
         }
       }
+    }
+    for (const [checkId, flag] of unmatchedOptionalFlags) {
+      if (!matchedCheckIds.has(checkId)) flags.push(flag);
     }
 
     if (options.extraCheckKey) {
