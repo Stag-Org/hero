@@ -1,0 +1,67 @@
+import { EventEmitter } from 'events';
+import ISessionMeta, { ITabSessionMeta } from '@stag-org/hero-interfaces/ISessionMeta';
+import { IJsPath } from '@stag-org/js-path';
+import IHeroMeta from '@stag-org/hero-interfaces/IHeroMeta';
+import ISessionCreateOptions from '@stag-org/hero-interfaces/ISessionCreateOptions';
+import IDetachedElement from '@stag-org/hero-interfaces/IDetachedElement';
+import IDataSnippet from '@stag-org/hero-interfaces/IDataSnippet';
+import IDetachedResource from '@stag-org/hero-interfaces/IDetachedResource';
+import { IHttpRequestInit, IHttpResponse } from '@stag-org/hero-interfaces/IHttpRequest';
+import { TypedEventEmitter } from '@stag-org/commons/lib/eventUtils';
+import CoreCommandQueue from './CoreCommandQueue';
+import CoreEventHeap from './CoreEventHeap';
+import CoreTab from './CoreTab';
+import IJsPathEventTarget from '../interfaces/IJsPathEventTarget';
+import ConnectionToHeroCore from '../connections/ConnectionToHeroCore';
+import ICoreSession, { IOutputChangeToRecord } from '../interfaces/ICoreSession';
+import CallsiteLocator from './CallsiteLocator';
+export default class CoreSession extends TypedEventEmitter<{
+    close: void;
+}> implements IJsPathEventTarget, ICoreSession {
+    tabsById: Map<number, CoreTab>;
+    sessionId: string;
+    sessionToken: string;
+    sessionName?: string;
+    commandQueue: CoreCommandQueue;
+    eventHeap: CoreEventHeap;
+    emitter: EventEmitter<[never]>;
+    readonly mode: ISessionCreateOptions['mode'];
+    callsiteLocator: CallsiteLocator;
+    get lastCommandId(): number;
+    get nextCommandId(): number;
+    get firstTab(): CoreTab;
+    protected readonly meta: ISessionMeta;
+    private readonly connectionToCore;
+    private commandId;
+    private keepAlivePrompt;
+    private isClosing;
+    private closingPromise;
+    constructor(sessionMeta: ITabSessionMeta & {
+        sessionToken: string;
+    }, connectionToCore: ConnectionToHeroCore, options: ISessionCreateOptions, callsiteLocator: CallsiteLocator);
+    onEvent(meta: ISessionMeta, listenerId: string | undefined, eventData: any, lastCommandId?: number): void;
+    request(url: string, init?: IHttpRequestInit): Promise<IHttpResponse>;
+    getHeroMeta(): Promise<IHeroMeta>;
+    getCdpEndpoint(): Promise<string>;
+    newTab(): Promise<CoreTab>;
+    getTabs(): Promise<CoreTab[]>;
+    addTab(tabMeta: ITabSessionMeta): CoreTab;
+    removeTab(tab: CoreTab): void;
+    recordOutput(changes: IOutputChangeToRecord[]): void;
+    setSnippet(key: string, value: any): Promise<void>;
+    getCollectedAssetNames(sessionId: string): Promise<{
+        resources: string[];
+        elements: string[];
+        snippets: string[];
+    }>;
+    getSnippets(sessionId: string, name: string): Promise<IDataSnippet[]>;
+    getDetachedElements(sessionId: string, name: string): Promise<IDetachedElement[]>;
+    getDetachedResources(sessionId: string, name: string): Promise<IDetachedResource[]>;
+    close(force?: boolean): Promise<void>;
+    addEventListener(jsPath: IJsPath | null | undefined, eventType: string, listenerFn: (...args: any[]) => void, options?: any): Promise<void>;
+    removeEventListener(jsPath: IJsPath | null | undefined, eventType: string, listenerFn: (...args: any[]) => void): Promise<void>;
+    pause(): Promise<void>;
+    private doClose;
+    private closeCliPrompt;
+    private watchRelaunchLogs;
+}

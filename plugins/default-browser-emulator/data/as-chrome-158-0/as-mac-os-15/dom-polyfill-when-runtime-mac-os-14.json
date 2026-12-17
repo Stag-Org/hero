@@ -1,0 +1,42 @@
+{
+  "add": [],
+  "remove": [
+    {
+      "path": "window.Text.prototype",
+      "propertyName": "getDestinationInsertionPoints"
+    },
+    {
+      "path": "window.Element.prototype",
+      "propertyName": "createShadowRoot"
+    },
+    {
+      "path": "window.Element.prototype",
+      "propertyName": "getDestinationInsertionPoints"
+    },
+    {
+      "path": "window.Document.prototype",
+      "propertyName": "registerElement"
+    },
+    {
+      "path": "window",
+      "propertyName": "cdc_adoQpoasnfa76pfcZLmcfl"
+    },
+    {
+      "path": "window.HTMLLinkElement.prototype",
+      "propertyName": "import"
+    }
+  ],
+  "modify": [
+    {
+      "path": "window.webkitRTCPeerConnection.startDiagnosticLogging",
+      "propertyName": "_$invocation",
+      "property": "059c8225-c6d2-41bc-aa22-4ca41a3147bc"
+    },
+    {
+      "path": "window.webkitRTCPeerConnection.startDiagnosticLogging",
+      "propertyName": "_$otherInvocation.window.RTCPeerConnection.startDiagnosticLogging",
+      "property": "33bc3f0b-1a7d-4f63-8938-ad473656aa2a"
+    }
+  ],
+  "reorder": []
+}
