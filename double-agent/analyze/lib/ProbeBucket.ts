@@ -15,6 +15,8 @@ export default class ProbeBucket {
   public probes: Probe[];
   public matcher: string;
   public scorer: string;
+  // user agents for which these probes are optional: only some of the user agent's reference profiles have them
+  public optionalUserAgentIds: string[];
 
   constructor(
     id: string,
@@ -24,8 +26,10 @@ export default class ProbeBucket {
     scorer: string,
     userAgentIds: string[],
     probes: Probe[],
+    optionalUserAgentIds: string[] = [],
   ) {
     this.id = id;
+    this.optionalUserAgentIds = optionalUserAgentIds;
     this.layerId = layerId;
     this.checkType = checkType;
     this.userAgentIds = userAgentIds;
@@ -46,6 +50,9 @@ export default class ProbeBucket {
       matcher: this.matcher,
       scorer: this.scorer,
       probeIds: this.probes.map((p) => p.id),
+      ...(this.optionalUserAgentIds.length
+        ? { optionalUserAgentIds: this.optionalUserAgentIds }
+        : {}),
     };
   }
 
@@ -55,17 +62,37 @@ export default class ProbeBucket {
     userAgentIds: string[],
     matcher: Constructable<BaseMatcher>,
     scorer: Constructable<BaseScorer>,
+    optionalUserAgentIds: string[] = [],
   ): ProbeBucket {
     const id = generateId(layer);
     const layerId = layer.id;
     const checkType = probes[0].checkType;
-    return new this(id, layerId, checkType, matcher.name, scorer.name, userAgentIds, probes);
+    return new this(
+      id,
+      layerId,
+      checkType,
+      matcher.name,
+      scorer.name,
+      userAgentIds,
+      probes,
+      optionalUserAgentIds,
+    );
   }
 
   public static load(probeBucketObj: any, probesById: { [id: string]: Probe }): ProbeBucket {
     const probes = probeBucketObj.probeIds.map((id) => probesById[id]);
-    const { id, layerId, checkType, userAgentIds, matcher, scorer } = probeBucketObj;
-    return new this(id, layerId, checkType, matcher, scorer, userAgentIds, probes);
+    const { id, layerId, checkType, userAgentIds, matcher, scorer, optionalUserAgentIds } =
+      probeBucketObj;
+    return new this(
+      id,
+      layerId,
+      checkType,
+      matcher,
+      scorer,
+      userAgentIds,
+      probes,
+      optionalUserAgentIds,
+    );
   }
 }
 

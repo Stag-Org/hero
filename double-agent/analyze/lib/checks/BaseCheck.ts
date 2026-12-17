@@ -44,6 +44,8 @@ export type ICheckType = keyof typeof CheckType;
 export interface ICheckIdentity {
   isUniversal?: boolean;
   userAgentId?: string;
+  // which reference profile of the user agent made the check (several machines can profile one user agent)
+  profileKey?: string;
 }
 
 export interface ICheckMeta {

@@ -2,6 +2,14 @@ import * as Fs from 'fs';
 import * as Path from 'path';
 import { gunzipSync } from 'zlib';
 
+/**
+ * A profile folder is named after its user agent id, plus "@<machine>" when several machines profiled the same user
+ * agent (eg mac-os-15--chrome-158-0@studio).
+ */
+export function userAgentIdFromProfileDir(profileDirName: string): string {
+  return profileDirName.split('@')[0];
+}
+
 export function extractProfilePathsMap(
   profileDir: string,
   userAgentId: string,

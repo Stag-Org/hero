@@ -5,7 +5,12 @@ import getAllPlugins from '@double-agent/analyze/lib/getAllPlugins';
 import Plugin from '@double-agent/analyze/lib/Plugin';
 import Layer from '@double-agent/analyze/lib/Layer';
 import Config from '../index';
-import { extractProfilePathsMap, importProfile, IProfilePathsMap } from './ProfileUtils';
+import {
+  extractProfilePathsMap,
+  importProfile,
+  IProfilePathsMap,
+  userAgentIdFromProfileDir,
+} from './ProfileUtils';
 
 export default class ProbesGenerator {
   private profilePathsMap: IProfilePathsMap = {};
@@ -14,11 +19,14 @@ export default class ProbesGenerator {
   private plugins: Plugin[] = [];
 
   constructor(profilesDir: string, userAgentIdsToUse?: string[]) {
-    for (const userAgentId of Fs.readdirSync(profilesDir)) {
-      const profileDir = Path.join(profilesDir, userAgentId);
+    // One folder per profile: <userAgentId>, or <userAgentId>@<machine> when several machines profiled one user
+    // agent. Each profile file names its own user agent id.
+    for (const profileDirName of Fs.readdirSync(profilesDir)) {
+      const profileDir = Path.join(profilesDir, profileDirName);
+      const userAgentId = userAgentIdFromProfileDir(profileDirName);
       if (userAgentIdsToUse && !userAgentIdsToUse.includes(userAgentId)) continue;
       if (!Fs.lstatSync(profileDir).isDirectory()) continue;
-      extractProfilePathsMap(profileDir, userAgentId, this.profilePathsMap);
+      extractProfilePathsMap(profileDir, profileDirName, this.profilePathsMap);
     }
   }
 
