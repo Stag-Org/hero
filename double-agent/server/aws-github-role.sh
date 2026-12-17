@@ -73,7 +73,23 @@ else
   echo "Created the OIDC provider for GitHub Actions"
 fi
 
-# 2. The role: only runs of $REPO on $BRANCH may assume it
+# 2. The role: only runs of $REPO on $BRANCH may assume it. GitHub names the repository in the token's
+# subject as owner/repo, or as owner@<id>/repo@<id> when the repository uses immutable subject claims
+# (Settings -> Actions -> OIDC), so the role accepts both forms.
+SUBJECTS="\"repo:$REPO:ref:refs/heads/$BRANCH\""
+if command -v gh > /dev/null && gh auth status > /dev/null 2>&1; then
+  IDS="$(gh api "repos/$REPO" --jq '"\(.owner.id) \(.id)"' 2>/dev/null || true)"
+  if [ -n "$IDS" ]; then
+    OWNER_ID="${IDS% *}"
+    REPO_ID="${IDS#* }"
+    SUBJECTS="$SUBJECTS, \"repo:${REPO%/*}@$OWNER_ID/${REPO#*/}@$REPO_ID:ref:refs/heads/$BRANCH\""
+  fi
+fi
+if [ "$SUBJECTS" = "\"repo:$REPO:ref:refs/heads/$BRANCH\"" ]; then
+  echo "Couldn't look up $REPO's ids with the GitHub CLI, so the role accepts only the owner/repo subject." >&2
+  echo "If the repository uses immutable subject claims, sign in with gh and run this again." >&2
+fi
+
 TRUST="$(cat << EOF
 {
   "Version": "2012-10-17",
@@ -84,7 +100,7 @@ TRUST="$(cat << EOF
       "Action": ["sts:AssumeRoleWithWebIdentity", "sts:TagSession"],
       "Condition": {
         "StringEquals": { "$OIDC_HOST:aud": "sts.amazonaws.com" },
-        "StringEqualsIgnoreCase": { "$OIDC_HOST:sub": "repo:$REPO:ref:refs/heads/$BRANCH" }
+        "StringEqualsIgnoreCase": { "$OIDC_HOST:sub": [$SUBJECTS] }
       }
     }
   ]
