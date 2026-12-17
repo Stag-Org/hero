@@ -52,7 +52,8 @@ Upstream ran them with Ulixee's own credentials and server, which a fork can't u
 
 | Secret | What |
 |---|---|
-| `PAT` | A token with write access to `Stag-Org/hero` and the three Stag-Org data repos (the workflows commit to them) |
+| `DATA_REPOS_PUSH_TOKEN` | A fine-grained token with Contents: read and write on `Stag-Org/hero` and the three Stag-Org data repos (the data workflows check them out and commit to them) |
+| `CHROME_BUILDS_READ_TOKEN` | A classic token with only `read:packages`, which `@stag-org/chrome-app` uses to download Chrome from `ghcr.io/stag-org/chrome-builds` |
 | `BROWSERSTACK_USER`, `BROWSERSTACK_ACCESS_KEY` | A BrowserStack Automate account (Profiles, Profile:DOM) |
 | `SSH_KEY`, `KNOWN_HOSTS` | A private key that can log in as root on your DoubleAgent server, and that server's host key (Rsync) |
 
@@ -82,7 +83,7 @@ Scheduled workflows only run from the default branch (and GitHub may want them e
 fork). Since this work was merged into `main`, the four scheduled data workflows (DA Probes, Profiles, Profile:DOM,
 Emulator Data) skip their scheduled runs unless the repository variable `DATA_PIPELINE_ENABLED` is `true`, because
 without the secrets and variables above they fail. Manual runs (Run workflow in the Actions tab) always run. Set
-the variable once the `PAT` secret, BrowserStack credentials and DoubleAgent server exist (issue #3).
+the variable once the `DATA_REPOS_PUSH_TOKEN` secret, BrowserStack credentials and DoubleAgent server exist (issue #3).
 
 ## Publishing to GitHub Packages
 
@@ -139,10 +140,11 @@ Ulixee stopped packaging Chrome at 148 (npm packages stop at 144), so Stag-Org b
 - A daily workflow records the stable Chrome for Windows, macOS and Linux in `versions.json`, then builds
   `chrome_<version>_<os>.tar.gz` release assets for Chrome 159 and later and publishes
   `@stag-org/chrome-<major>-0` and `@stag-org/chrome-app` to GitHub Packages once every OS has a build.
-- The repository is private, so the downloader fetches release assets through the GitHub API with a token: the
-  first of `CHROME_VERSIONS_TOKEN`, `GITHUB_TOKEN`, `GH_TOKEN`, `NODE_AUTH_TOKEN`, or the
-  `//npm.pkg.github.com/:_authToken` line of an `.npmrc`. A classic PAT with `repo` and `read:packages` works for
-  both the package and the download.
+- Chrome builds are private. Since `@stag-org/chrome-app` 1.3.0 the downloader fetches them from the container
+  registry `ghcr.io/stag-org/chrome-builds`, falling back to the release assets, with a token: the first of
+  `CHROME_VERSIONS_TOKEN`, `GITHUB_PACKAGES_TOKEN`, `GITHUB_TOKEN`, `GH_TOKEN`, `NODE_AUTH_TOKEN`, or the
+  `//npm.pkg.github.com/:_authToken` line of an `.npmrc`. A classic token with `read:packages` works for both the
+  package and the download; Hero's CI uses the `CHROME_BUILDS_READ_TOKEN` secret.
 - Hero looks up `@stag-org/chrome-N-0` first and falls back to `@ulixee/chrome-N-0`, so the older versions the test
   matrix uses (120, 130, 135) and the current default `@ulixee/chrome-143-0` still work. The default moves to
   159 in #7, once there is emulation data for it (#5). _Since #131, the weekly 130 and 135 runs install

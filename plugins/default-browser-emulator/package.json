@@ -7,7 +7,7 @@
     "update-unblocked-emulators": "./bin/downloadData.js"
   },
   "dependencies": {
-    "@stag-org/chrome-app": "^1.1.0",
+    "@stag-org/chrome-app": "^1.3.0",
     "@stag-org/commons": "2.0.0-alpha.37",
     "@stag-org/real-user-agents": "2.0.0-alpha.37",
     "@stag-org/unblocked-agent-mitm-socket": "2.0.0-alpha.37",
