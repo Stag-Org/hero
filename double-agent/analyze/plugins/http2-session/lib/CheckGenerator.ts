@@ -103,6 +103,24 @@ export default class CheckGenerator {
         }
       }
 
+      const pseudoHeaderOrder: string[] = firstStream?.data.pseudoHeaderOrder;
+      if (pseudoHeaderOrder) {
+        this.checks.push(
+          new StringCheck(
+            { userAgentId },
+            { path: 'frame.pseudoHeaderOrder' },
+            pseudoHeaderOrder.join(','),
+          ),
+        );
+      }
+
+      const fingerprint = getAkamaiFingerprint(session.activity);
+      if (fingerprint) {
+        this.checks.push(
+          new StringCheck({ userAgentId }, { path: 'akamaiFingerprint' }, fingerprint),
+        );
+      }
+
       const openingFrames = session.activity.find(x => x.type === 'openingFrames');
       if (openingFrames) {
         this.checks.push(
@@ -115,6 +133,35 @@ export default class CheckGenerator {
       }
     }
   }
+}
+
+/**
+ * The HTTP/2 fingerprint in the format Akamai published (Shuster and Segal, "Passive Fingerprinting of HTTP/2
+ * Clients", Black Hat EU 2017), which many bot-detection vendors log: SETTINGS|WINDOW_UPDATE|PRIORITY|pseudo-headers.
+ * Chrome 158: "1:65536;2:0;4:6291456;6:262144|15663105|0|m,a,s,p". Only for profiles collected with the frame tap
+ * and the pseudo-header order.
+ */
+export function getAkamaiFingerprint(activity: { type: string; data?: any }[]): string | undefined {
+  const settingsFrame = activity.find(x => x.type === 'settingsFrame');
+  const priorityFrames = activity.find(x => x.type === 'priorityFrames');
+  const firstStream = activity.find(x => x.type === 'stream' && x.data.path !== '/favicon.ico');
+  const pseudoHeaderOrder: string[] = firstStream?.data?.pseudoHeaderOrder;
+  if (!settingsFrame || !pseudoHeaderOrder) return undefined;
+
+  const settings = (settingsFrame.data as [number, number][]).map(
+    ([id, value]) => `${id}:${value}`,
+  );
+  const windowIncrement = getConnectionWindowIncrement(activity) ?? 0;
+  const priorities = ((priorityFrames?.data ?? []) as any[]).map(
+    x => `${x.streamId}:${x.exclusive ? 1 : 0}:${x.dependency}:${x.weight}`,
+  );
+  const pseudoHeaders = pseudoHeaderOrder.map(x => x.charAt(1));
+  return [
+    settings.join(';'),
+    windowIncrement,
+    priorities.join(',') || '0',
+    pseudoHeaders.join(','),
+  ].join('|');
 }
 
 // HTTP/2 starts every connection with a 65,535-byte window

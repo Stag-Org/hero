@@ -136,7 +136,7 @@ export default class Http2Server extends BaseServer {
             },
           });
         });
-        session.on('stream', (stream, headers, flags) => {
+        session.on('stream', (stream, headers, flags, rawHeaders: string[]) => {
           if (frameTap && !hasRecordedOpeningFrames) {
             hasRecordedOpeningFrames = true;
             // the tap keeps adding to this list until the client acknowledges the server's SETTINGS
@@ -161,6 +161,10 @@ export default class Http2Server extends BaseServer {
               method: headers[':method'],
               scheme: headers[':scheme'],
               path: headers[':path'],
+              // the pseudo-headers in the order sent, eg [':method', ':authority', ':scheme', ':path']
+              pseudoHeaderOrder: rawHeaders
+                ?.filter((x, i) => i % 2 === 0 && x.startsWith(':'))
+                .map(x => x.toLowerCase()),
               flags,
               // Node reports 16 for every stream since 22.23/24.2 (DEP0194). Kept as it was so
               // older profiles still compare; the real values are in priority.

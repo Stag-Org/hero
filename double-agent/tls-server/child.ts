@@ -1,22 +1,20 @@
 import '@stag-org/commons/lib/SourceMapSupport';
 import * as https from 'https';
+import * as net from 'net';
 import * as tls from 'tls';
 import { IncomingMessage, ServerResponse } from 'http';
 import ShutdownHandler from '@stag-org/commons/lib/ShutdownHandler';
 
-// OpenSSL writes its trace straight to file descriptor 2. A post-quantum ClientHello alone is several KB of hex, and
-// a non-blocking pipe drops what doesn't fit, which cut ClientHellos short. Node makes the pipe blocking on Linux
-// and macOS when process.stderr is first used.
-(process.stderr as any)._handle?.setBlocking?.(true);
-
-const minMillisBetweenConnects = 5e3;
-
 let connectionCount = 0;
-let lastConnectionDate: Date;
-let activeConnection: { id: number; req: IncomingMessage; res: ServerResponse };
-const connections: (typeof activeConnection)[] = [];
+const activeConnections = new Map<number, { req: IncomingMessage; res: ServerResponse }>();
+// the ClientHello handshake message of each open connection, by "address:port" of the client
+const clientHellosByRemote = new Map<string, Buffer>();
+let frontServer: net.Server;
 let childServer: https.Server;
 let isShuttingDown = false;
+
+const tlsRecordTypeHandshake = 0x16;
+const millisToWaitForClientHello = 10e3;
 
 process.on('disconnect', () => {
   shutdown('parent disconnect');
@@ -31,56 +29,37 @@ process.on('message', (message: any) => {
     start(options);
   } else if (message.response) {
     const { response } = message;
-    if (!activeConnection || activeConnection.id !== response.connectionId) {
+    const connection = activeConnections.get(response.connectionId);
+    if (!connection) {
       process.send({ error: `ConnectionId could not be found: ${response.connectionId}` });
       return;
     }
-    if (response.headers) activeConnection.res.writeHead(200, response.headers);
-    activeConnection.res.end(response.body);
-    const millisWait = millisUntilNextConnect();
-    setTimeout(reset, millisWait);
+    activeConnections.delete(response.connectionId);
+    if (response.headers) connection.res.writeHead(200, response.headers);
+    connection.res.end(response.body);
   }
 });
-
-function millisUntilNextConnect(): number {
-  const currentDate = new Date();
-  const elapsedMillis = Number(currentDate) - Number(lastConnectionDate);
-  return elapsedMillis >= minMillisBetweenConnects ? 0 : minMillisBetweenConnects - elapsedMillis;
-}
-
-function reset(): void {
-  const millisWait = millisUntilNextConnect();
-  if (millisWait) {
-    setTimeout(reset, millisWait);
-  } else {
-    activeConnection = undefined;
-    process.send({ reset: true });
-  }
-}
 
 function start(options: { port: number; key?: string; cert?: string }): void {
   try {
     const port = options.port;
     delete options.port;
 
-    Object.assign(options, {
-      enableTrace: true,
-      sessionTimeout: 10,
-    });
+    Object.assign(options, { sessionTimeout: 10 });
     childServer = https.createServer(options, onConnection);
-    // The first key log line of a connection names its client random, which the parent uses to find the
-    // connection's ClientHello in OpenSSL's trace.
-    childServer.on('keylog', (line: Buffer, tlsSocket: tls.TLSSocket) => {
-      const socket = tlsSocket as tls.TLSSocket & { clientRandom?: string };
-      socket.clientRandom ??= line.toString().split(' ')[1]?.toLowerCase();
-    });
-
     childServer.on('error', err => {
       process.send({ error: err.message });
       console.log(err);
     });
 
-    childServer.listen(port, () => {
+    // Connections arrive here first: the ClientHello is read off the socket as sent, then the socket (with those bytes
+    // put back) goes to the https server.
+    frontServer = net.createServer(socket => readClientHello(socket));
+    frontServer.on('error', err => {
+      process.send({ error: err.message });
+      console.log(err);
+    });
+    frontServer.listen(port, () => {
       process.send({ started: true });
     });
 
@@ -90,41 +69,83 @@ function start(options: { port: number; key?: string; cert?: string }): void {
   }
 }
 
+function readClientHello(socket: net.Socket): void {
+  let received = Buffer.alloc(0);
+  const remote = `${socket.remoteAddress}:${socket.remotePort}`;
+  const handOver = (): void => {
+    clearTimeout(timeout);
+    socket.removeListener('data', onData);
+    socket.pause();
+    socket.unshift(received);
+    childServer.emit('connection', socket);
+  };
+  const onData = (data: Buffer): void => {
+    received = Buffer.concat([received, data]);
+    if (received[0] !== tlsRecordTypeHandshake) return handOver();
+    const handshake = getHandshakeMessage(received);
+    if (handshake === undefined) return;
+    if (handshake) clientHellosByRemote.set(remote, handshake);
+    handOver();
+  };
+  const timeout = setTimeout(handOver, millisToWaitForClientHello);
+  socket.on('data', onData);
+  socket.once('close', () => {
+    clearTimeout(timeout);
+    clientHellosByRemote.delete(remote);
+  });
+  socket.on('error', () => null);
+}
+
+/**
+ * The first handshake message in these TLS records (5-byte header, then the fragment), or undefined if more bytes are
+ * needed. A ClientHello can span records, so their fragments are joined. Null if the records aren't a handshake.
+ */
+function getHandshakeMessage(records: Buffer): Buffer | null | undefined {
+  const fragments: Buffer[] = [];
+  let offset = 0;
+  while (offset + 5 <= records.length) {
+    if (records[offset] !== tlsRecordTypeHandshake) return null;
+    const length = records.readUInt16BE(offset + 3);
+    if (offset + 5 + length > records.length) return undefined;
+    fragments.push(records.subarray(offset + 5, offset + 5 + length));
+    offset += 5 + length;
+    const handshake = Buffer.concat(fragments);
+    if (handshake.length >= 4) {
+      const messageLength = 4 + handshake.readUIntBE(1, 3);
+      if (handshake.length >= messageLength) return handshake.subarray(0, messageLength);
+    }
+  }
+  return undefined;
+}
+
 function shutdown(reason?: string): void {
   if (isShuttingDown) return;
   isShuttingDown = true;
   if (reason) console.log(`TLS child shutdown: ${reason}`);
+  if (frontServer) frontServer.unref().close();
   if (childServer) childServer.unref().close();
-  while (connections.length) {
-    const connection = connections.pop();
+  for (const connection of activeConnections.values()) {
     console.log('Force closing active connection during shutdown.');
     connection.res.end('Server shutting down');
     connection.req.destroy();
   }
 }
 
-async function onConnection(req, res): Promise<void> {
-  lastConnectionDate = new Date();
-  res.connection.setKeepAlive(false);
+async function onConnection(req: IncomingMessage, res: ServerResponse): Promise<void> {
+  res.socket.setKeepAlive(false);
 
-  if (activeConnection && req.url === '/favicon.ico') {
-    process.send({ favicon: true });
-    res.end(`Favicon`);
-    return;
-  }
-  if (activeConnection) {
-    res.end(`Overloaded. Try again in ${minMillisBetweenConnects / 1000} seconds`);
-    process.send({ overloaded: true });
+  if (req.url === '/favicon.ico') {
+    res.writeHead(404).end();
     return;
   }
 
   const connectionId = (connectionCount += 1); // eslint-disable-line no-multi-assign
-  activeConnection = { id: connectionId, req, res };
-  connections.push(activeConnection);
+  activeConnections.set(connectionId, { req, res });
 
   try {
-    const { remoteAddress, remotePort } = req.connection;
-    const secureSocket = req.connection as tls.TLSSocket;
+    const { remoteAddress, remotePort } = req.socket;
+    const secureSocket = req.socket as tls.TLSSocket;
+    const clientHello = clientHellosByRemote.get(`${remoteAddress}:${remotePort}`);
     const request = {
       connectionId,
       connection: {
@@ -140,7 +161,7 @@ async function onConnection(req, res): Promise<void> {
       headers: req.headers,
       rawHeaders: req.rawHeaders,
       alpnProtocol: secureSocket.alpnProtocol,
-      clientRandom: (secureSocket as tls.TLSSocket & { clientRandom?: string }).clientRandom,
+      clientHelloHex: clientHello?.toString('hex'),
       cipherName: secureSocket.getCipher()?.name,
       tlsProtocol: secureSocket.getProtocol(),
     };

@@ -82,3 +82,36 @@ test('a different setting, an extra setting or another window increment is flagg
   ]);
   expect(scoreAgainst(Http2Session, 'http2-session', [olderProfile], tappedProfile)).toEqual([]);
 });
+
+test('the Akamai HTTP/2 fingerprint joins SETTINGS, WINDOW_UPDATE, PRIORITY and pseudo-header order', () => {
+  const chrome = profile([
+    ...tappedProfile.data.sessions[0].activity.slice(0, -1),
+    { type: 'priorityFrames', data: [] },
+    {
+      ...firstRequest,
+      data: {
+        ...firstRequest.data,
+        pseudoHeaderOrder: [':method', ':authority', ':scheme', ':path'],
+      },
+    },
+  ]);
+  expect(checkValues(chrome)).toMatchObject({
+    'frame.pseudoHeaderOrder': ':method,:authority,:scheme,:path',
+    akamaiFingerprint: '1:65536;2:0;4:6291456;6:262144|15663105|0|m,a,s,p',
+  });
+  // older profiles don't have one
+  expect(checkValues(tappedProfile).akamaiFingerprint).toBeUndefined();
+
+  const otherOrder = JSON.parse(JSON.stringify(chrome));
+  otherOrder.data.sessions[0].activity.at(-1).data.pseudoHeaderOrder = [
+    ':method',
+    ':path',
+    ':authority',
+    ':scheme',
+  ];
+  const flags = scoreAgainst(Http2Session, 'http2-session', [chrome], otherOrder);
+  expect(flags.map(x => x.checkId).sort()).toEqual([
+    'akamaiFingerprint:StringCheck',
+    'frame.pseudoHeaderOrder:StringCheck',
+  ]);
+});

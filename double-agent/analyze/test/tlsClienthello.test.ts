@@ -1,9 +1,13 @@
+import * as Fs from 'fs';
+import parseClientHello from '@double-agent/tls-server/lib/parseClientHello';
 import TlsClienthello from '../plugins/tls-clienthello';
 import CheckGenerator from '../plugins/tls-clienthello/lib/CheckGenerator';
 import { extraCheckName } from '../lib/Plugin';
 import { clone, scoreAgainst } from './testPlugins';
 import * as mac14 from './fixtures/tls-clienthello--mac-os-14--chrome-158-0.json';
 import * as mac15 from './fixtures/tls-clienthello--mac-os-15--chrome-158-0.json';
+
+const tlsServerFixtures = `${__dirname}/../../tls-server/test/fixtures`;
 
 // Two real Chrome 158 ClientHellos (BrowserStack Macs), each with its own random extension order
 const reference = clone(mac15) as any;
@@ -101,4 +105,67 @@ test('GREASE values compare the same whatever name the parser gave them', () => 
   expect(signatureAlgorithms.values[0]).toMatch(/^UNKNOWN \(0x([0-9a-f])a\1a\)$/);
   signatureAlgorithms.values[0] = 'GREASE (0x5a5a)';
   expect(scoreAgainst(TlsClienthello, 'tls-clienthello', [reference], renamed)).toEqual([]);
+});
+
+// Profiles collected since DoubleAgent reads the raw ClientHello bytes
+function rawProfile(fixtureName: string, userAgentId: string): any {
+  const hex = Fs.readFileSync(`${tlsServerFixtures}/${fixtureName}.hex`, 'utf8').trim();
+  const clientHello = parseClientHello(Buffer.from(hex, 'hex'));
+  return clone({ userAgentId, data: { clientHello } });
+}
+
+test('a profile read from raw bytes passes its own checks, including JA4 and extension contents', () => {
+  const profile = rawProfile('chrome-158-headless', 'linux--chrome-158-0');
+  const paths = new CheckGenerator(clone(profile)).checks.map(x => x.meta.path);
+  expect(paths).toEqual(
+    expect.arrayContaining([
+      'clientHello.ja4',
+      'clientHello.extensions.key_share',
+      'clientHello.extensions.application_settings.protocols',
+      'clientHello.extensions.compress_certificate',
+      'clientHello.extensions.psk_key_exchange_modes',
+    ]),
+  );
+  expect(scoreAgainst(TlsClienthello, 'tls-clienthello', [profile], profile)).toEqual([]);
+});
+
+test('a missing post-quantum key share is flagged', () => {
+  const reference = rawProfile('chrome-158-headless', 'linux--chrome-158-0');
+  const tested = clone(reference);
+  tested.data.clientHello.fields.keyShares = tested.data.clientHello.fields.keyShares.filter(
+    x => x.group !== 4588,
+  );
+  const flags = scoreAgainst(TlsClienthello, 'tls-clienthello', [reference], tested);
+  expect(flags.map(x => x.checkId)).toEqual(['clientHello.extensions.key_share:StringCheck']);
+});
+
+test('the ECH payload length passes whatever multiple of 32 it is', () => {
+  const reference = rawProfile('utls-chrome-133', 'linux--chrome-133-0');
+  const tested = clone(reference);
+  tested.data.clientHello.fields.encryptedClientHello.payloadLength = 144;
+  expect(scoreAgainst(TlsClienthello, 'tls-clienthello', [reference], tested)).toEqual([]);
+  tested.data.clientHello.fields.encryptedClientHello.payloadLength = 150;
+  expect(
+    scoreAgainst(TlsClienthello, 'tls-clienthello', [reference], tested).map(x => x.checkId),
+  ).toEqual(['clientHello.extensions.encrypted_client_hello.payloadLengthMod32:NumberCheck']);
+});
+
+test('older profiles (OpenSSL trace) and raw ones give the same value checks', () => {
+  const signatures = (profile: any, path: string): string[] =>
+    new CheckGenerator(clone(profile)).checks
+      .filter(x => x.meta.path === path)
+      .map(x => x.signature)
+      .sort();
+  const raw = rawProfile('chrome-158-headless', reference.userAgentId);
+  for (const path of [
+    'clientHello.version',
+    'clientHello.ciphers',
+    'clientHello.extensions.supported_groups',
+    'clientHello.extensions.supported_versions',
+    'clientHello.extensions.signature_algorithms',
+    'clientHello.extensions.ec_point_formats',
+    'clientHello.extensions.application_layer_protocol_negotiation',
+  ]) {
+    expect(signatures(raw, path)).toEqual(signatures(reference, path));
+  }
 });

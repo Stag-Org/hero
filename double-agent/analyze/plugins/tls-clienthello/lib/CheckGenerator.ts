@@ -1,73 +1,90 @@
 import StringCheck from '@double-agent/analyze/lib/checks/StringCheck';
 import ITlsClienthelloProfile from '@double-agent/collect-tls-clienthello/interfaces/IProfile';
-import IClientHello from '@double-agent/tls-server/interfaces/IClientHello';
+import IClientHello, { IClientHelloFields } from '@double-agent/tls-server/interfaces/IClientHello';
 import NumberCheck from '@double-agent/analyze/lib/checks/NumberCheck';
 import BooleanCheck from '@double-agent/analyze/lib/checks/BooleanCheck';
 import ArrayOrderIndexCheck from '@double-agent/analyze/lib/checks/ArrayOrderIndexCheck';
-import * as extensionNames from '@double-agent/tls-server/spec/extensions.json';
+import { isGreaseValue } from '@double-agent/tls-server/lib/grease';
+import {
+  cipherName,
+  extensionName,
+  groupName,
+  pointFormatName,
+  signatureSchemeName,
+  versionName,
+} from '@double-agent/tls-server/lib/parseClientHello';
 
 export const extensionTypes: Set<string> = new Set();
 export const usedExtensionTypes: Set<string> = new Set();
 
+/**
+ * Checks of a ClientHello. Values are compared as numbers and named from DoubleAgent's own tables, so profiles read
+ * from the raw ClientHello bytes compare the same as older ones, which were parsed from OpenSSL's trace (see
+ * getClientHelloFields). Checks of what only the raw bytes show (JA4, key shares, ALPS, ECH, certificate compression)
+ * are made only for profiles that have them.
+ */
 export default class CheckGenerator {
   public readonly checks = [];
 
   private readonly userAgentId: string;
+  private readonly fields: IClientHelloFields;
+  private readonly isFromRawBytes: boolean;
   private readonly clientHello: IClientHello;
-  private readonly connections: { extensions: number[] }[];
+  private readonly connections: { extensions: number[]; ja4?: string }[];
   private hasGrease = false;
 
   constructor(profile: ITlsClienthelloProfile) {
     this.userAgentId = profile.userAgentId;
     this.clientHello = profile.data.clientHello;
+    this.fields = getClientHelloFields(this.clientHello);
+    this.isFromRawBytes = !!this.clientHello.fields;
     this.connections = profile.data.connections ?? [];
     this.createVersionCheck();
     this.createCipherChecks();
     this.createExtensionChecks();
     this.createExtensionShuffleCheck();
-    this.createCurveChecks();
-    this.createPointFormatChecks();
-    this.createSupportedVersionChecks();
-    this.createSignatureAlgos();
+    this.createListChecks('supported_groups', this.fields.supportedGroups, groupName);
+    this.createListChecks('ec_point_formats', this.fields.ecPointFormats, pointFormatName);
+    this.createListChecks('supported_versions', this.fields.supportedVersions, versionName);
+    this.createListChecks(
+      'signature_algorithms',
+      this.fields.signatureAlgorithms,
+      signatureSchemeName,
+    );
     this.createAlpnChecks();
     this.createGreaseCheck();
+    if (this.isFromRawBytes) {
+      this.createJa4Check();
+      this.createExtensionContentChecks();
+    }
   }
 
   private createVersionCheck() {
-    const { userAgentId, clientHello } = this;
-    const matches = clientHello.version.match(/^([^\s]+)\s\((.+)\)$/);
-    const valueInt = Number(matches[1]);
-    const valueStr = matches[2];
+    const { userAgentId, fields } = this;
+    const version = fields.legacyVersion;
     this.checks.push(
-      new NumberCheck({ userAgentId }, { path: 'clientHello.version' }, valueInt, valueStr),
+      new NumberCheck(
+        { userAgentId },
+        { path: 'clientHello.version' },
+        version,
+        versionName(version),
+      ),
     );
   }
 
   private createCipherChecks() {
-    const { userAgentId, clientHello } = this;
+    const { userAgentId, fields } = this;
 
     const path = 'clientHello.ciphers';
-    const ciphers = clientHello.ciphers.map(cipher => {
-      const matches = cipher.match(/^\{(.+)\}\s(.+)$/);
-      const valueInt = parseInt(matches[1].replace(/0x/g, '').replace(', ', ''), 16);
-      const valueStr = matches[2];
-      return { valueInt, valueStr };
-    });
-
-    for (let i = 0; i < ciphers.length; i += 1) {
-      const { valueInt, valueStr } = ciphers[i];
-      if (this.isGreased(valueInt)) continue;
+    const names = fields.ciphers.map(cipherName);
+    for (let i = 0; i < fields.ciphers.length; i += 1) {
+      if (this.isGreased(fields.ciphers[i])) continue;
+      this.checks.push(new NumberCheck({ userAgentId }, { path }, fields.ciphers[i], names[i]));
       this.checks.push(
-        new NumberCheck({ userAgentId }, { path: 'clientHello.ciphers' }, valueInt, valueStr),
-      );
-      const preOrder = ciphers.slice(0, i).map(x => x.valueStr);
-      const postOrder = ciphers.slice(i + 1).map(x => x.valueStr);
-      this.checks.push(
-        new ArrayOrderIndexCheck(
-          { userAgentId },
-          { path: `${path}.order:${ciphers[i].valueStr}` },
-          [preOrder, postOrder],
-        ),
+        new ArrayOrderIndexCheck({ userAgentId }, { path: `${path}.order:${names[i]}` }, [
+          names.slice(0, i),
+          names.slice(i + 1),
+        ]),
       );
     }
   }
@@ -75,25 +92,25 @@ export default class CheckGenerator {
   // Chrome sends its extensions in a new random order on every connection (since Chrome 110), keeping only the GREASE
   // extensions in place (first and last). So the order of the rest isn't checked: which extensions are sent is.
   private createExtensionChecks() {
-    const { userAgentId, clientHello } = this;
-    if (!clientHello.extensions) return;
+    const { userAgentId, fields } = this;
+    if (!fields.extensions.length) return;
 
     const path = 'clientHello.extensions';
-    const values = clientHello.extensions;
+    const values = fields.extensions.map(x => x.decimal);
     const sentDecimals: number[] = [];
     const greasePositions: string[] = [];
 
     for (let i = 0; i < values.length; i += 1) {
-      const value = values[i];
-      if (this.isGreased(value.decimal)) {
+      const decimal = values[i];
+      if (this.isGreased(decimal)) {
         greasePositions.push(i === 0 ? 'first' : i === values.length - 1 ? 'last' : 'middle');
         continue;
       }
-      const name = getExtensionName(value.decimal, value.type);
+      const name = extensionName(decimal);
       extensionTypes.add(name);
-      sentDecimals.push(value.decimal);
+      sentDecimals.push(decimal);
       this.checks.push(
-        new NumberCheck({ userAgentId }, { path: `${path}.decimal` }, value.decimal, name),
+        new NumberCheck({ userAgentId }, { path: `${path}.decimal` }, decimal, name),
       );
     }
 
@@ -126,132 +143,41 @@ export default class CheckGenerator {
     );
   }
 
-  private createCurveChecks() {
-    const { userAgentId, clientHello } = this;
-    if (!clientHello.extensions) return;
+  // a check of each value, and of its place in the list
+  private createListChecks(extension: string, values: number[], nameOf: (value: number) => string) {
+    const { userAgentId } = this;
+    if (!this.fields.extensions.length) return;
 
-    usedExtensionTypes.add('supported_groups');
-    const path = 'clientHello.extensions.supported_groups';
-    const extension = clientHello.extensions.find(x => x.type === 'supported_groups');
-    const values: string[] = extension?.values || [];
-    const valueNames = values.map(getListValueName);
-
+    usedExtensionTypes.add(extension);
+    const path = `clientHello.extensions.${extension}`;
+    const names = values.map(nameOf);
     for (let i = 0; i < values.length; i += 1) {
-      const value = values[i];
-      const matches = value.match(/^([^\s]+).*\((\d+)\)/);
-      const valueStr = matches[1];
-      const valueInt = Number(matches[2]);
-      if (this.isGreased(valueInt)) continue;
-      this.checks.push(new NumberCheck({ userAgentId }, { path }, valueInt, valueStr));
-      const preOrder = valueNames.slice(0, i);
-      const postOrder = valueNames.slice(i + 1);
+      if (this.isGreased(values[i])) continue;
+      this.checks.push(new NumberCheck({ userAgentId }, { path }, values[i], names[i]));
       this.checks.push(
-        new ArrayOrderIndexCheck({ userAgentId }, { path: `${path}.order:${valueNames[i]}` }, [
-          preOrder,
-          postOrder,
-        ]),
-      );
-    }
-  }
-
-  private createPointFormatChecks() {
-    const { userAgentId, clientHello } = this;
-    if (!clientHello.extensions) return;
-
-    usedExtensionTypes.add('ec_point_formats');
-    const path = 'clientHello.extensions.ec_point_formats';
-    const extension = clientHello.extensions.find(x => x.type === 'ec_point_formats');
-    const values: string[] = extension?.values || [];
-    const valueNames = values.map(getListValueName);
-
-    for (let i = 0; i < values.length; i += 1) {
-      const value = values[i];
-      const valueInt = Number(value.match(/\((\d+)\)/)[1]);
-      if (this.isGreased(valueInt)) continue;
-      this.checks.push(new StringCheck({ userAgentId }, { path }, value));
-      const preOrder = valueNames.slice(0, i);
-      const postOrder = valueNames.slice(i + 1);
-      this.checks.push(
-        new ArrayOrderIndexCheck({ userAgentId }, { path: `${path}.order:${valueNames[i]}` }, [
-          preOrder,
-          postOrder,
-        ]),
-      );
-    }
-  }
-
-  private createSupportedVersionChecks() {
-    const { userAgentId, clientHello } = this;
-    if (!clientHello.extensions) return;
-
-    usedExtensionTypes.add('supported_versions');
-    const path = 'clientHello.extensions.supported_versions';
-    const extension = clientHello.extensions.find(x => x.type === 'supported_versions');
-    const values: string[] = extension?.values || [];
-    const valueNames = values.map(getListValueName);
-
-    for (let i = 0; i < values.length; i += 1) {
-      const value = values[i];
-      const valueInt = Number(value.match(/\((\d+)\)/)[1]);
-      if (this.isGreased(valueInt)) continue;
-      this.checks.push(new StringCheck({ userAgentId }, { path }, value));
-      const preOrder = valueNames.slice(0, i);
-      const postOrder = valueNames.slice(i + 1);
-      this.checks.push(
-        new ArrayOrderIndexCheck({ userAgentId }, { path: `${path}.order:${valueNames[i]}` }, [
-          preOrder,
-          postOrder,
-        ]),
-      );
-    }
-  }
-
-  private createSignatureAlgos() {
-    const { userAgentId, clientHello } = this;
-    if (!clientHello.extensions) return;
-
-    usedExtensionTypes.add('signature_algorithms');
-    const path = 'clientHello.extensions.signature_algorithms';
-    const extension = clientHello.extensions.find(x => x.type === 'signature_algorithms');
-    const values: string[] = extension?.values || [];
-    const valueNames = values.map(getListValueName);
-
-    for (let i = 0; i < values.length; i += 1) {
-      const value = values[i];
-      const valueInt = Number(value.split('(').pop().replace(')', ''));
-      if (this.isGreased(valueInt)) continue;
-      this.checks.push(new StringCheck({ userAgentId }, { path }, value));
-      const preOrder = valueNames.slice(0, i);
-      const postOrder = valueNames.slice(i + 1);
-      this.checks.push(
-        new ArrayOrderIndexCheck({ userAgentId }, { path: `${path}.order:${valueNames[i]}` }, [
-          preOrder,
-          postOrder,
+        new ArrayOrderIndexCheck({ userAgentId }, { path: `${path}.order:${names[i]}` }, [
+          names.slice(0, i),
+          names.slice(i + 1),
         ]),
       );
     }
   }
 
   private createAlpnChecks() {
-    const { userAgentId, clientHello } = this;
-    if (!clientHello.extensions) return;
+    const { userAgentId, fields } = this;
+    if (!fields.extensions.length) return;
 
     usedExtensionTypes.add('application_layer_protocol_negotiation');
     const path = 'clientHello.extensions.application_layer_protocol_negotiation';
-    const extension = clientHello.extensions.find(
-      x => x.type === 'application_layer_protocol_negotiation',
-    );
-    const values: string[] = extension?.values || [];
+    const values = fields.alpn;
 
     for (let i = 0; i < values.length; i += 1) {
       const value = values[i];
       this.checks.push(new StringCheck({ userAgentId }, { path }, value));
-      const preOrder = values.slice(0, i);
-      const postOrder = values.slice(i + 1);
       this.checks.push(
-        new ArrayOrderIndexCheck({ userAgentId }, { path: `${path}.order:${values[i]}` }, [
-          preOrder,
-          postOrder,
+        new ArrayOrderIndexCheck({ userAgentId }, { path: `${path}.order:${value}` }, [
+          values.slice(0, i),
+          values.slice(i + 1),
         ]),
       );
     }
@@ -264,6 +190,82 @@ export default class CheckGenerator {
     this.checks.push(new BooleanCheck({ userAgentId }, { path }, hasGrease));
   }
 
+  // JA4 sorts ciphers and extensions, so it's the same on every fresh connection. A resumed one (with pre_shared_key)
+  // has its own, so only the first connection's is checked.
+  private createJa4Check() {
+    const { userAgentId, clientHello } = this;
+    if (!clientHello.ja4) return;
+    this.checks.push(
+      new StringCheck({ userAgentId }, { path: 'clientHello.ja4' }, clientHello.ja4),
+    );
+  }
+
+  private createExtensionContentChecks() {
+    const { userAgentId, fields } = this;
+    const path = 'clientHello.extensions';
+
+    if (fields.extensions.some(x => x.decimal === 51)) {
+      // the group of each key share and the size of its key, eg "GREASE:1,X25519MLKEM768:1216,ecdh_x25519:32"
+      const keyShares = fields.keyShares.map(x => `${groupName(x.group)}:${x.length}`).join(',');
+      this.checks.push(
+        new StringCheck({ userAgentId }, { path: `${path}.key_share` }, keyShares || 'none'),
+      );
+    }
+
+    for (const { decimal, protocols } of fields.applicationSettings) {
+      this.checks.push(
+        new StringCheck(
+          { userAgentId },
+          { path: `${path}.${extensionName(decimal)}.protocols` },
+          protocols.join(','),
+        ),
+      );
+    }
+
+    if (fields.extensions.some(x => x.decimal === 27)) {
+      this.checks.push(
+        new StringCheck(
+          { userAgentId },
+          { path: `${path}.compress_certificate` },
+          fields.certificateCompression.join(','),
+        ),
+      );
+    }
+
+    if (fields.extensions.some(x => x.decimal === 45)) {
+      this.checks.push(
+        new StringCheck(
+          { userAgentId },
+          { path: `${path}.psk_key_exchange_modes` },
+          fields.pskKeyExchangeModes.join(','),
+        ),
+      );
+    }
+
+    const ech = fields.encryptedClientHello;
+    if (ech) {
+      // Chrome sends an outer ECH extension with a random payload to servers that have no ECH config
+      this.checks.push(
+        new StringCheck(
+          { userAgentId },
+          { path: `${path}.encrypted_client_hello` },
+          `type=${ech.type} kdf=${ech.kdf} aead=${ech.aead} enc=${ech.encLength}`,
+        ),
+      );
+      // The payload length is random, but always a multiple of 32 plus the AEAD tag (16 bytes for AES-GCM and
+      // ChaCha20-Poly1305), so the remainder is the same on every connection.
+      if (ech.payloadLength !== undefined) {
+        this.checks.push(
+          new NumberCheck(
+            { userAgentId },
+            { path: `${path}.encrypted_client_hello.payloadLengthMod32` },
+            ech.payloadLength % 32,
+          ),
+        );
+      }
+    }
+  }
+
   private isGreased(num: number) {
     const hasGrease = isGreaseValue(num);
     if (hasGrease) this.hasGrease = true;
@@ -271,31 +273,44 @@ export default class CheckGenerator {
   }
 }
 
-const greaseCiphers = [
-  0x0a0a, 0x1a1a, 0x2a2a, 0x3a3a, 0x4a4a, 0x5a5a, 0x6a6a, 0x7a7a, 0x8a8a, 0x9a9a, 0xaaaa, 0xbaba,
-  0xcaca, 0xdada, 0xeaea, 0xfafa,
-];
-
-function isGreaseValue(num: number): boolean {
-  return greaseCiphers.includes(num);
-}
-
 /**
- * The extension's name. Profiles store the name OpenSSL printed, or UNKNOWN for code points it doesn't know (ECH,
- * ALPS and trust_anchors in profiles collected before they were added to the table).
+ * A ClientHello's values as numbers. Profiles read from the raw bytes have them; older ones, parsed from OpenSSL's
+ * trace, have only OpenSSL's text, such as "{0x13, 0x01} TLS_AES_128_GCM_SHA256" or "secp256r1 (P-256) (23)", which
+ * carries the number too.
  */
-export function getExtensionName(decimal: number, storedType: string): string {
-  if (storedType && storedType !== 'UNKNOWN') return storedType;
-  return (extensionNames as Record<string, string>)[String(decimal)] ?? 'UNKNOWN';
-}
+export function getClientHelloFields(clientHello: IClientHello): IClientHelloFields {
+  if (clientHello.fields) return clientHello.fields;
 
-/**
- * The name of a value in a list such as "secp256r1 (P-256) (23)" or "UNKNOWN (0xaaaa)". GREASE values are all named
- * GREASE: OpenSSL prints the ones in signature_algorithms as UNKNOWN, and profiles collected before the parser named
- * them say so.
- */
-function getListValueName(value: string): string {
-  const code = Number(value.split('(').pop().replace(')', ''));
-  if (isGreaseValue(code)) return 'GREASE';
-  return value.split('(').shift().trim();
+  const extensions = clientHello.extensions ?? [];
+  const valuesOf = (type: string): string[] => extensions.find(x => x.type === type)?.values ?? [];
+  const lastNumber = (value: string): number => {
+    const code = value.split('(').pop().replace(')', '').trim();
+    return code.startsWith('0x') ? parseInt(code, 16) : Number(code);
+  };
+
+  return {
+    legacyVersion: parseInt(clientHello.version.split(' ')[0], 16),
+    sessionIdLength: 0,
+    ciphers: clientHello.ciphers.map(cipher =>
+      parseInt(
+        cipher
+          .match(/^\{(.+)\}/)[1]
+          .replace(/0x/g, '')
+          .replace(', ', ''),
+        16,
+      ),
+    ),
+    compressionMethods: [],
+    extensions: extensions.map(x => ({ decimal: x.decimal, length: undefined })),
+    hasServerName: extensions.some(x => x.decimal === 0),
+    supportedGroups: valuesOf('supported_groups').map(lastNumber),
+    ecPointFormats: valuesOf('ec_point_formats').map(lastNumber),
+    signatureAlgorithms: valuesOf('signature_algorithms').map(lastNumber),
+    supportedVersions: valuesOf('supported_versions').map(lastNumber),
+    alpn: valuesOf('application_layer_protocol_negotiation'),
+    keyShares: [],
+    pskKeyExchangeModes: [],
+    certificateCompression: [],
+    applicationSettings: [],
+  };
 }
