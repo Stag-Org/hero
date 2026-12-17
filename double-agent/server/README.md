@@ -119,8 +119,11 @@ The role ARN and instance id are secrets, not variables, so GitHub masks them in
 The workflow masks `DA_MAIN_DOMAIN` in its own log too.
 
 If the run fails at "Configure AWS Credentials" with "Not authorized to perform sts:AssumeRoleWithWebIdentity",
-the run wasn't on `main`, or the repository customised its OIDC subject claim; the role only accepts
-`repo:Stag-Org/hero:ref:refs/heads/main`. If starting fails with a KMS error, the instance's disk is encrypted
+the run wasn't on `main`, or the token's subject isn't one the role accepts. The role accepts
+`repo:Stag-Org/hero:ref:refs/heads/main` and, when the script could look up the ids with the GitHub CLI, the
+immutable form `repo:Stag-Org@<owner id>/hero@<repo id>:ref:refs/heads/main`. This repository uses the
+immutable form (Settings → Actions → OIDC), so run the script with `gh` signed in. A custom subject template
+needs the trust policy edited to match. If starting fails with a KMS error, the instance's disk is encrypted
 with a customer-managed key, and the role also needs `kms:CreateGrant` on that key.
 
 ## Day to day
