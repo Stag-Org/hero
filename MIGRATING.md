@@ -1022,6 +1022,9 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
   `pressure` 0.5 and its `buttons` bit, a double click is two presses (`detail` 1, then 2, with a
   `click` for each), wheel events happen at the pointer instead of the page's top-left corner, and
   typing a capital or a shifted symbol holds Shift around the key. _Unreleased, #53 (partly)._
+- A request is sent once when it goes over a reused HTTP/1.1 connection that the server answers and
+  then closes at once (`Connection: close`). Hero took the closed connection for a dead one and sent
+  the request again on a new one, so the website saw it twice. _Unreleased, #165._
 
 ### Reliability
 

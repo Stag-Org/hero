@@ -324,11 +324,10 @@ export default class MitmRequestAgent {
       if (!request.headersSent) request.flushHeaders();
       // give this 100 ms to flush (go is on a wait timer right now)
       await new Promise(resolve => setTimeout(resolve, 100));
-      if (
-        didHaveFlushErrors ||
-        mitmSocket.isClosing ||
-        mitmSocket.receivedEOF
-      ) {
+      // A server that answers at once and then closes the connection (Connection: close) has already handled
+      // the request: sending it again on a new socket would make the website see it twice.
+      const hasAnswer = responseCallbackArgs !== null || upgradeCallbackArgs !== null;
+      if (!hasAnswer && (didHaveFlushErrors || mitmSocket.isClosing || mitmSocket.receivedEOF)) {
         mitmSocket.close();
         await this.assignSocket(ctx, requestSettings as any);
         return this.http1Request(ctx, requestSettings);
