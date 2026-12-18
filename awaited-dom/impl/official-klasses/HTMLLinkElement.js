@@ -1,0 +1,28 @@
+"use strict";
+var _a;
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.setState = exports.getState = void 0;
+const StateMachine_1 = require("../../base/StateMachine");
+const HTMLLinkElement_1 = require("../../base/official-klasses/HTMLLinkElement");
+const create_1 = require("../create");
+const HTMLElement_1 = require("./HTMLElement");
+const LinkStyle_1 = require("../official-mixins/LinkStyle");
+// tslint:disable:variable-name
+_a = (0, StateMachine_1.default)(), exports.getState = _a.getState, exports.setState = _a.setState;
+const HTMLLinkElementBaseClass = (0, HTMLLinkElement_1.HTMLLinkElementGenerator)(HTMLElement_1.default, LinkStyle_1.default);
+class HTMLLinkElement extends HTMLLinkElementBaseClass {
+    constructor() {
+        super();
+    }
+    // properties
+    get relList() {
+        const { awaitedPath, awaitedOptions } = (0, exports.getState)(this);
+        return (0, create_1.createDOMTokenList)(awaitedPath.addProperty(this, 'relList'), awaitedOptions);
+    }
+    get sizes() {
+        const { awaitedPath, awaitedOptions } = (0, exports.getState)(this);
+        return (0, create_1.createDOMTokenList)(awaitedPath.addProperty(this, 'sizes'), awaitedOptions);
+    }
+}
+exports.default = HTMLLinkElement;
+//# sourceMappingURL=HTMLLinkElement.js.map
