@@ -285,8 +285,8 @@ importers:
         specifier: ^8127.108.0
         version: 8127.109.0(supports-color@8.1.1)
       '@stag-org/chrome-app':
-        specifier: ^1.3.0
-        version: 1.3.0(supports-color@8.1.1)
+        specifier: ^1.3.1
+        version: 1.3.1(supports-color@8.1.1)
       '@stag-org/commons':
         specifier: 2.0.0-alpha.37
         version: link:../../commons
@@ -527,8 +527,8 @@ importers:
         specifier: 2.0.0-alpha.37
         version: link:../../double-agent/runner
       '@stag-org/chrome-app':
-        specifier: ^1.3.0
-        version: 1.3.0(supports-color@8.1.1)
+        specifier: ^1.3.1
+        version: 1.3.1(supports-color@8.1.1)
       '@stag-org/commons':
         specifier: 2.0.0-alpha.37
         version: link:../../commons
@@ -683,8 +683,8 @@ importers:
         version: 8.18.0
     devDependencies:
       '@stag-org/chrome-app':
-        specifier: ^1.3.0
-        version: 1.3.0(supports-color@8.1.1)
+        specifier: ^1.3.1
+        version: 1.3.1(supports-color@8.1.1)
       '@stag-org/hero':
         specifier: 2.0.0-alpha.37
         version: link:../client
@@ -1525,8 +1525,8 @@ importers:
   plugins/default-browser-emulator:
     dependencies:
       '@stag-org/chrome-app':
-        specifier: ^1.3.0
-        version: 1.3.0(supports-color@8.1.1)
+        specifier: ^1.3.1
+        version: 1.3.1(supports-color@8.1.1)
       '@stag-org/commons':
         specifier: 2.0.0-alpha.37
         version: link:../../commons
@@ -2450,8 +2450,8 @@ packages:
   '@stag-org/chrome-158-0@8127.109.0':
     resolution: {integrity: sha512-q5abTK52fq3LXeAsBGFU0EcHeV8Rr0wKcImQG1KcwzY6qVJ+KAcU5rxg8OZZVTHr/7siNR9QQJqdxUlTJlhiSQ==, tarball: https://npm.pkg.github.com/download/@stag-org/chrome-158-0/8127.109.0/1e74f385d87d7693bb8a024b48dd06664bb12492}
 
-  '@stag-org/chrome-app@1.3.0':
-    resolution: {integrity: sha512-kGrKBDRQ+sNhQcWU15EmSAwd4x7q7PaxqT67A0bThWTk8P/LKlL16rVJMLRjFVfEMJ+cVCTIFCQZpgOR6bh9gA==, tarball: https://npm.pkg.github.com/download/@stag-org/chrome-app/1.3.0/8f90bc661d8133325928087f4072741e54ca8583}
+  '@stag-org/chrome-app@1.3.1':
+    resolution: {integrity: sha512-IOL9E3NL09CpYAEcF+hc4semTHLZPRGNaBPO84o65ITkWtAclmIvT79G6E91qSlIH3IGmZx/mEEY9g2rs4/AWQ==, tarball: https://npm.pkg.github.com/download/@stag-org/chrome-app/1.3.1/d7f6e85fad34606be993acbbc43461e40a6700ce}
     hasBin: true
 
   '@tootallnate/quickjs-emscripten@0.23.0':
@@ -7543,11 +7543,11 @@ snapshots:
 
   '@stag-org/chrome-158-0@8127.109.0(supports-color@8.1.1)':
     dependencies:
-      '@stag-org/chrome-app': 1.3.0(supports-color@8.1.1)
+      '@stag-org/chrome-app': 1.3.1(supports-color@8.1.1)
     transitivePeerDependencies:
       - supports-color
 
-  '@stag-org/chrome-app@1.3.0(supports-color@8.1.1)':
+  '@stag-org/chrome-app@1.3.1(supports-color@8.1.1)':
     dependencies:
       https-proxy-agent: 7.0.5(supports-color@8.1.1)
       progress: 2.0.3
