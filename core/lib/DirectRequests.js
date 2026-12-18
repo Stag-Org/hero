@@ -1,0 +1,409 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.getAcceptLanguage = getAcceptLanguage;
+exports.getFetchSite = getFetchSite;
+exports.getSameSiteContext = getSameSiteContext;
+exports.getReferer = getReferer;
+exports.decodeBody = decodeBody;
+const url_1 = require("url");
+const zlib = require("zlib");
+const util_1 = require("util");
+const tough_cookie_1 = require("tough-cookie");
+const TimeoutError_1 = require("@stag-org/commons/interfaces/TimeoutError");
+const DirectHttpRequest_1 = require("@stag-org/unblocked-agent-mitm/lib/DirectHttpRequest");
+const MitmRequestContext_1 = require("@stag-org/unblocked-agent-mitm/lib/MitmRequestContext");
+const DirectRequestCookies_1 = require("./DirectRequestCookies");
+const maxRedirects = 20;
+const redirectStatuses = new Set([301, 302, 303, 307, 308]);
+/**
+ * `hero.request()`: HTTP requests that Core sends with the session's identity and no tab. They go through the
+ * session's MITM stack (DirectHttpRequest): the emulator's TLS ClientHello, HTTP/2 settings and header order, the
+ * session's DNS, connection pool and upstream proxy. This class adds what Chrome would add around them: the
+ * request headers of a navigation or a fetch(), cookies (shared with the browser both ways), redirects, and
+ * decoding the body. Each request is recorded as a session resource.
+ */
+class DirectRequests {
+    constructor(session) {
+        this.session = session;
+    }
+    get cookies() {
+        if (!this.cookieStore) {
+            if (this.session.browserContext) {
+                this.cookieStore = new DirectRequestCookies_1.BrowserCookieStore(this.session.browserContext);
+            }
+            else {
+                this.cookieStore = new DirectRequestCookies_1.MemoryCookieStore(this.session.userProfile?.cookies);
+            }
+        }
+        return this.cookieStore;
+    }
+    async request(url, init = {}) {
+        const requestedUrl = new url_1.URL(url);
+        if (requestedUrl.protocol !== 'http:' && requestedUrl.protocol !== 'https:') {
+            throw new Error(`hero.request only supports http and https urls (${requestedUrl.protocol})`);
+        }
+        const mode = init.mode ?? 'navigate';
+        if (mode !== 'navigate' && mode !== 'fetch') {
+            throw new Error(`Unknown request mode "${mode}" (use navigate or fetch)`);
+        }
+        const timeoutMs = init.timeoutMs ?? DirectHttpRequest_1.default.defaultTimeoutMs;
+        const deadline = Date.now() + timeoutMs;
+        const referrer = init.referrer ? new url_1.URL(init.referrer) : null;
+        // a fetch() comes from a page. Without a referrer, act as a page on the requested origin.
+        const initiatorOrigin = referrer?.origin ?? (mode === 'fetch' ? requestedUrl.origin : null);
+        let method = (init.method ?? 'GET').toUpperCase();
+        let body = toBuffer(init.body);
+        let userHeaders = { ...(init.headers ?? {}) };
+        let currentUrl = requestedUrl;
+        const urlChain = [];
+        const redirectChain = [];
+        for (let hop = 0;; hop += 1) {
+            urlChain.push(currentUrl);
+            const remainingMs = deadline - Date.now();
+            if (remainingMs <= 0) {
+                throw new TimeoutError_1.default(`Timeout waiting for a response to ${method} ${requestedUrl.href}`);
+            }
+            const fetchSite = getFetchSite(mode, initiatorOrigin, urlChain);
+            const sameSiteContext = getSameSiteContext(mode, method, initiatorOrigin, urlChain);
+            const cookie = await this.cookies.getCookieHeader(currentUrl, sameSiteContext);
+            const headers = this.buildHeaders({
+                mode,
+                method,
+                url: currentUrl,
+                referrer,
+                initiatorOrigin,
+                fetchSite,
+                cookie,
+                body,
+                userHeaders,
+            });
+            const startTime = Date.now();
+            const direct = new DirectHttpRequest_1.default(this.session.mitmRequestSession, {
+                url: currentUrl,
+                method,
+                headers,
+                http2OnlyHeaders: { priority: mode === 'navigate' ? 'u=0, i' : 'u=1, i' },
+                body,
+                resourceType: mode === 'navigate' ? 'Document' : 'Fetch',
+                originType: fetchSite,
+                hasUserGesture: mode === 'navigate',
+                isUserNavigation: mode === 'navigate',
+                documentUrl: referrer?.href,
+                isFromRedirect: hop > 0,
+                previousUrl: hop > 0 ? urlChain[hop - 1].href : undefined,
+                timeoutMs: remainingMs,
+            });
+            let response;
+            try {
+                response = await direct.send();
+            }
+            catch (error) {
+                this.record(direct.context, undefined, error, startTime);
+                throw error;
+            }
+            const { context } = response;
+            const { status } = context;
+            const responseHeaders = context.responseHeaders ?? {};
+            if (status === undefined) {
+                throw new Error(`No response status for ${method} ${currentUrl.href}`);
+            }
+            const setCookies = getHeaderValues(responseHeaders, 'set-cookie');
+            if (setCookies.length) {
+                await this.cookies.storeSetCookies(currentUrl, setCookies, sameSiteContext);
+            }
+            this.record(context, response.body, undefined, startTime);
+            const location = context.redirectedToUrl;
+            if (init.redirect !== 'manual' &&
+                redirectStatuses.has(status) &&
+                location &&
+                hop < maxRedirects) {
+                redirectChain.push(currentUrl.href);
+                const nextUrl = new url_1.URL(location);
+                // like fetch: 303, and 301/302 for a POST, continue as a GET without a body
+                if ((status === 303 && method !== 'HEAD') ||
+                    ((status === 301 || status === 302) && method === 'POST')) {
+                    method = 'GET';
+                    body = undefined;
+                    userHeaders = withoutHeaders(userHeaders, [
+                        'content-type',
+                        'content-length',
+                        'content-encoding',
+                        'content-language',
+                        'content-location',
+                    ]);
+                }
+                currentUrl = nextUrl;
+                continue;
+            }
+            if (redirectStatuses.has(status) &&
+                location &&
+                hop >= maxRedirects &&
+                init.redirect !== 'manual') {
+                throw new Error(`Too many redirects (over ${maxRedirects}) requesting ${requestedUrl.href}`);
+            }
+            return {
+                id: context.id,
+                requestedUrl: requestedUrl.href,
+                url: currentUrl.href,
+                redirectChain,
+                status,
+                statusText: context.statusMessage ?? '',
+                headers: responseHeaders,
+                body: await decodeBody(response.body, responseHeaders),
+                protocol: context.isServerHttp2 ? 'h2' : 'http/1.1',
+                remoteAddress: context.remoteAddress,
+            };
+        }
+    }
+    /**
+     * The headers Chrome would send, in its HTTP/1.1 order and spelling. The emulator's hooks put them in the
+     * recorded order for the request type and protocol, and fill in the user agent, client hints and the accept
+     * and accept-encoding defaults.
+     */
+    buildHeaders(options) {
+        const { mode, method, url, referrer, initiatorOrigin, fetchSite, cookie, body } = options;
+        const profile = this.session.emulationProfile;
+        const userHeaders = lowerCaseKeys(options.userHeaders);
+        const hasBody = body !== undefined || !['GET', 'HEAD'].includes(method);
+        const headers = {
+            Host: url.host,
+            Connection: 'keep-alive',
+        };
+        if (hasBody)
+            headers['Content-Length'] = String(body?.length ?? 0);
+        if (mode === 'navigate')
+            headers['Upgrade-Insecure-Requests'] = '1';
+        const userAgent = profile.userAgentOption?.string;
+        if (!userAgent)
+            throw new Error('The session has no user agent to send.');
+        headers['User-Agent'] = userAgent;
+        if (hasBody) {
+            headers['Content-Type'] =
+                userHeaders['content-type'] ?? (body?.length ? 'text/plain;charset=UTF-8' : undefined);
+        }
+        headers.Accept = userHeaders.accept ?? (mode === 'fetch' ? '*/*' : undefined);
+        // Origin: on cross-origin cors requests and on every request that isn't a GET or HEAD
+        const isCrossOrigin = initiatorOrigin && initiatorOrigin !== url.origin;
+        if (initiatorOrigin && (hasBody || (mode === 'fetch' && isCrossOrigin))) {
+            headers.Origin = initiatorOrigin;
+        }
+        else if (hasBody && mode === 'navigate') {
+            headers.Origin = 'null';
+        }
+        headers['Sec-Fetch-Site'] = fetchSite;
+        headers['Sec-Fetch-Mode'] = mode === 'navigate' ? 'navigate' : 'cors';
+        if (mode === 'navigate')
+            headers['Sec-Fetch-User'] = '?1';
+        headers['Sec-Fetch-Dest'] = mode === 'navigate' ? 'document' : 'empty';
+        const referer = getReferer(referrer, url);
+        if (referer)
+            headers.Referer = referer;
+        headers['Accept-Encoding'] = 'gzip, deflate, br, zstd';
+        headers['Accept-Language'] = getAcceptLanguage(profile.locale);
+        if (cookie)
+            headers.Cookie = cookie;
+        // the caller's own headers replace Hero's of the same name, keeping Hero's position
+        const reserved = new Set([
+            'host',
+            'connection',
+            'user-agent',
+            'content-length',
+            'cookie',
+            'priority',
+        ]);
+        const byLowerName = new Map(Object.keys(headers).map(x => [x.toLowerCase(), x]));
+        for (const [name, value] of Object.entries(options.userHeaders)) {
+            const lower = name.toLowerCase();
+            if (reserved.has(lower) || lower.startsWith('sec-'))
+                continue;
+            const existing = byLowerName.get(lower);
+            if (existing)
+                headers[existing] = value;
+            else
+                headers[name] = value;
+        }
+        for (const [key, value] of Object.entries(headers)) {
+            if (value === undefined || value === null)
+                delete headers[key];
+        }
+        return headers;
+    }
+    record(context, body, error, startTime) {
+        const session = this.session;
+        if (!session.db || !context)
+            return;
+        const event = MitmRequestContext_1.default.toEmittedResource(context);
+        const meta = {
+            id: context.id,
+            tabId: undefined,
+            frameId: undefined,
+            url: context.url.href,
+            type: context.resourceType,
+            documentUrl: context.documentUrl,
+            isRedirect: !!context.redirectedToUrl,
+            receivedAtCommandId: session.commands?.lastId,
+            request: {
+                url: context.url.href,
+                method: context.method,
+                headers: context.requestHeaders,
+                timestamp: context.requestTime ?? startTime,
+            },
+        };
+        if (context.status) {
+            meta.response = {
+                ...event.response,
+                url: context.url.href,
+            };
+        }
+        session.db.resources.insert(undefined, meta, context.requestPostData, body, event, error);
+    }
+}
+exports.default = DirectRequests;
+/** Accept-Language as Chrome writes it for a language list: "de-DE,fr" -> "de-DE,fr;q=0.9". */
+function getAcceptLanguage(locale) {
+    const languages = (locale || 'en-US')
+        .split(',')
+        .map(x => x.split(';')[0].trim())
+        .filter(Boolean);
+    let q = 10;
+    return languages
+        .map((language, index) => {
+        if (index === 0)
+            return language;
+        if (q > 1)
+            q -= 1;
+        return `${language};q=0.${q}`;
+    })
+        .join(',');
+}
+/** Sec-Fetch-Site: the least related origin of the redirect chain, compared to the initiator. */
+function getFetchSite(mode, initiatorOrigin, urlChain) {
+    // a navigation the user started (typed url) stays "none" through redirects. A fetch always has an initiator.
+    if (!initiatorOrigin)
+        return 'none';
+    const initiator = new url_1.URL(initiatorOrigin);
+    let value = 'same-origin';
+    for (const url of urlChain) {
+        if (url.origin === initiator.origin)
+            continue;
+        if (isSameSite(initiator, url))
+            value = 'same-site';
+        else
+            return 'cross-site';
+    }
+    return value;
+}
+/** Which SameSite cookies Chrome sends: strict on same-site requests, lax on cross-site GET navigations. */
+function getSameSiteContext(mode, method, initiatorOrigin, urlChain) {
+    if (!initiatorOrigin) {
+        if (mode === 'navigate')
+            return 'strict';
+    }
+    const initiator = new url_1.URL(initiatorOrigin ?? urlChain[0].origin);
+    const isSameSiteChain = urlChain.every(url => isSameSite(initiator, url));
+    if (isSameSiteChain)
+        return 'strict';
+    if (mode === 'navigate' && ['GET', 'HEAD'].includes(method))
+        return 'lax';
+    return 'none';
+}
+/** Referer under Chrome's default policy (strict-origin-when-cross-origin). */
+function getReferer(referrer, url) {
+    if (!referrer || (referrer.protocol !== 'http:' && referrer.protocol !== 'https:'))
+        return;
+    if (referrer.protocol === 'https:' && url.protocol === 'http:')
+        return;
+    if (referrer.origin === url.origin) {
+        const full = new url_1.URL(referrer.href);
+        full.hash = '';
+        full.username = '';
+        full.password = '';
+        return full.href;
+    }
+    return `${referrer.origin}/`;
+}
+function isSameSite(a, b) {
+    if (a.protocol !== b.protocol)
+        return false;
+    return registrableDomain(a.hostname) === registrableDomain(b.hostname);
+}
+function registrableDomain(hostname) {
+    const host = hostname.replace(/^\[|\]$/g, '');
+    return (0, tough_cookie_1.getPublicSuffix)(host, { allowSpecialUseDomain: true, ignoreError: true }) ?? host;
+}
+function getHeaderValues(headers, name) {
+    const values = [];
+    for (const [key, value] of Object.entries(headers ?? {})) {
+        if (key.toLowerCase() !== name)
+            continue;
+        if (Array.isArray(value))
+            values.push(...value);
+        else if (value !== undefined && value !== null)
+            values.push(String(value));
+    }
+    return values;
+}
+function lowerCaseKeys(headers) {
+    const result = {};
+    for (const [key, value] of Object.entries(headers))
+        result[key.toLowerCase()] = value;
+    return result;
+}
+function withoutHeaders(headers, names) {
+    const result = {};
+    for (const [key, value] of Object.entries(headers)) {
+        if (!names.includes(key.toLowerCase()))
+            result[key] = value;
+    }
+    return result;
+}
+function toBuffer(body) {
+    if (body === undefined || body === null)
+        return undefined;
+    if (Buffer.isBuffer(body))
+        return body;
+    if (body instanceof Uint8Array)
+        return Buffer.from(body);
+    return Buffer.from(String(body), 'utf8');
+}
+const gunzip = (0, util_1.promisify)(zlib.gunzip);
+const inflate = (0, util_1.promisify)(zlib.inflate);
+const inflateRaw = (0, util_1.promisify)(zlib.inflateRaw);
+const brotliDecompress = (0, util_1.promisify)(zlib.brotliDecompress);
+const zstdDecompress = zlib.zstdDecompress
+    ? (0, util_1.promisify)(zlib.zstdDecompress)
+    : null;
+/** Undo Content-Encoding (applied in order, so undone in reverse). */
+async function decodeBody(body, headers) {
+    if (!body?.length)
+        return body ?? Buffer.alloc(0);
+    const encodings = getHeaderValues(headers, 'content-encoding')
+        .join(',')
+        .split(',')
+        .map(x => x.trim().toLowerCase())
+        .filter(x => x && x !== 'identity');
+    let decoded = body;
+    for (const encoding of encodings.reverse()) {
+        if (encoding === 'gzip' || encoding === 'x-gzip') {
+            decoded = await gunzip(decoded, { finishFlush: zlib.constants.Z_SYNC_FLUSH });
+        }
+        else if (encoding === 'deflate') {
+            // servers send both zlib-wrapped and raw deflate. Chrome accepts both.
+            decoded = await inflate(decoded).catch(() => inflateRaw(decoded));
+        }
+        else if (encoding === 'br') {
+            decoded = await brotliDecompress(decoded);
+        }
+        else if (encoding === 'zstd') {
+            if (!zstdDecompress) {
+                throw new Error('The response is zstd-encoded, which needs Node.js 22.15 or newer to decode.');
+            }
+            decoded = await zstdDecompress(decoded);
+        }
+        else {
+            throw new Error(`Unknown Content-Encoding "${encoding}"`);
+        }
+    }
+    return decoded;
+}
+//# sourceMappingURL=DirectRequests.js.map
