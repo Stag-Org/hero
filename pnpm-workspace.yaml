@@ -48,3 +48,5 @@ allowBuilds:
   pcap: true # optional native module for DoubleAgent's TCP plugin; needs libpcap-dev
   puppeteer: true # DoubleAgent's runner; CI sets PUPPETEER_SKIP_DOWNLOAD
   core-js-pure: false # only prints a funding message
+minimumReleaseAgeExclude:
+  - '@stag-org/chrome-app@1.3.0'

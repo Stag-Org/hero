@@ -59,9 +59,10 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # @stag-org/chrome-N-0 installs download Chrome from the private Stag-Org/chrome-versions releases;
-  # this repository's GITHUB_TOKEN can't read them, so give chrome-app the PAT.
-  CHROME_VERSIONS_TOKEN: ${{ secrets.PAT }}
+  # @stag-org/chrome-N-0 installs download Chrome from the private ghcr.io/stag-org/chrome-builds registry
+  # (falling back to Stag-Org/chrome-versions releases); this repository's GITHUB_TOKEN can't read it, so give
+  # chrome-app a classic token with read:packages only.
+  CHROME_VERSIONS_TOKEN: ${{ secrets.CHROME_BUILDS_READ_TOKEN }}
 
 jobs:
   mitm-socket-go:

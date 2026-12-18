@@ -28,7 +28,7 @@ permissions:
 
 env:
   # @stag-org/chrome-N-0 installs download Chrome from the private Stag-Org/chrome-versions releases
-  CHROME_VERSIONS_TOKEN: ${{ secrets.PAT }}
+  CHROME_VERSIONS_TOKEN: ${{ secrets.CHROME_BUILDS_READ_TOKEN }}
   NEW_BROWSER_ID: ${{ inputs.browser_id }}
 
 jobs:

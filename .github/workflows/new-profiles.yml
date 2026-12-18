@@ -15,7 +15,7 @@ on:
 env:
   # Stag-Org/chrome-versions is private: reading its versions.json and Chrome downloads need a
   # token that can read it.
-  CHROME_VERSIONS_TOKEN: ${{ secrets.PAT }}
+  CHROME_VERSIONS_TOKEN: ${{ secrets.CHROME_BUILDS_READ_TOKEN }}
 
 jobs:
   profiler:
@@ -38,7 +38,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main
-          token: ${{ secrets.PAT }}
+          token: ${{ secrets.DATA_REPOS_PUSH_TOKEN }}
           repository: Stag-Org/browser-profile-data
           path: browser-profile-data
 
