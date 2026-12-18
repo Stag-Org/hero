@@ -1,0 +1,12 @@
+{
+  "name": "@double-agent/analyze-http-ua-hints",
+  "version": "2.0.0-alpha.37",
+  "main": "index.js",
+  "private": true,
+  "license": "MIT",
+  "description": "Analyzes the client hints a browser sends against its user agent, against each other and against navigator.userAgentData",
+  "dependencies": {
+    "@double-agent/analyze": "2.0.0-alpha.37",
+    "@double-agent/collect-http-ua-hints": "2.0.0-alpha.37"
+  }
+}

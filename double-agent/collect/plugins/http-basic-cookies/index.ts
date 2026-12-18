@@ -16,7 +16,7 @@ import {
   IProfileData,
 } from './interfaces/IProfile';
 
-const { MainDomain, CrossDomain,SubDomain } = Config.collect.domains;
+const { MainDomain, CrossDomain, SubDomain } = Config.collect.domains;
 
 export default class HttpCookiesPlugin extends Plugin {
   public initialize() {
@@ -33,6 +33,10 @@ export default class HttpCookiesPlugin extends Plugin {
     this.registerRoute('allHttp1', '/setAndRedirectToNextPage', this.setAndRedirectToNextPage);
     this.registerRoute('allHttp1', '/set', this.set);
     this.registerRoute('allHttp1', '/save', this.save);
+    this.registerRoute('https', '/thirdParty', this.thirdParty);
+    this.registerRoute('https', '/thirdPartyIframe', this.thirdPartyIframe);
+    this.registerRoute('https', '/thirdPartySave', this.thirdPartySave);
+    this.registerRoute('https', '/thirdPartySaveFromJs', this.thirdPartySaveFromJs);
 
     const pages: IPluginPage[] = [];
 
@@ -97,6 +101,14 @@ export default class HttpCookiesPlugin extends Plugin {
         { route: this.routes[protocol]['/set'], domain: CrossDomain, clickNext: true, data },
         { route: this.routes[protocol]['/save'], domain: MainDomain, data },
       );
+    });
+
+    // A cross-site iframe sets cookies, then reads them back (third-party cookies, and partitioned ones: CHIPS)
+    pages.push({
+      route: this.routes.https['/thirdParty'],
+      domain: MainDomain,
+      waitForReady: true,
+      data: { cookieGroup: thirdPartyGroup },
     });
 
     this.registerPages(...pages);
@@ -201,6 +213,54 @@ export default class HttpCookiesPlugin extends Plugin {
     ctx.res.end(document.html);
   }
 
+  private thirdParty(ctx: IRequestContext) {
+    const document = new Document(ctx);
+    document.injectBodyTag(`<script type="text/javascript">
+      window.pageQueue.push(new Promise(resolve => {
+        window.addEventListener('message', event => {
+          if (event.data === 'cookies-done') resolve();
+        });
+        setTimeout(resolve, 10e3);
+      }));
+    </script>
+    <iframe src="${ctx.buildUrl('/thirdPartyIframe', DomainType.CrossDomain)}"></iframe>`);
+    ctx.res.end(document.html);
+  }
+
+  // in the cross-site iframe: set the cookies, then read them with a request and from script
+  private thirdPartyIframe(ctx: IRequestContext) {
+    const cookiesToSet = createCookies(ctx, thirdPartyGroup);
+    ctx.res.setHeader('Set-Cookie', cookiesToSet);
+    ctx.res.setHeader('Content-Type', 'text/html');
+    ctx.res.end(`<!DOCTYPE html><html><body><script type="text/javascript">
+      Promise.all([
+        fetch("${ctx.buildUrl('/thirdPartySave')}", { credentials: 'include' }),
+        fetch("${ctx.buildUrl('/thirdPartySaveFromJs')}", {
+          method: 'POST',
+          body: JSON.stringify({ cookies: document.cookie }),
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      ]).finally(() => parent.postMessage('cookies-done', '*'));
+    </script></body></html>`);
+    this.saveCreatedCookiesToProfile(cookiesToSet, ctx, { group: thirdPartyGroup });
+  }
+
+  private thirdPartySave(ctx: IRequestContext) {
+    this.saveCollectedCookiesToProfile(collectCookies(ctx), ctx, { group: thirdPartyGroup });
+    ctx.res.end('');
+  }
+
+  private thirdPartySaveFromJs(ctx: IRequestContext) {
+    const cookies = Cookie.parse(
+      (ctx.requestDetails.bodyJson as any)?.cookies ?? '',
+    ) as ICollectedCookies;
+    this.saveCollectedCookiesToProfile(cookies, ctx, {
+      getter: 'JsScript',
+      group: thirdPartyGroup,
+    });
+    ctx.res.end('');
+  }
+
   private saveCreatedCookiesToProfile(
     cookies: ICreatedCookies,
     ctx: IRequestContext,
@@ -240,9 +300,11 @@ export default class HttpCookiesPlugin extends Plugin {
 
 /////// /////////////////////////////////////////////////////////
 
-function createCookies(ctx: IRequestContext) {
+const thirdPartyGroup = 'ThirdPartyIframe';
+
+function createCookies(ctx: IRequestContext, group?: string) {
   const domainType = ctx.requestDetails.domainType;
-  const cookieGroup = ctx.page.data?.cookieGroup;
+  const cookieGroup = group ?? ctx.page.data?.cookieGroup;
   const prefix = `${ctx.server.protocol}-${cookieGroup}`;
   const userAgent = RealUserAgents.findById(ctx.session.userAgentId);
   const isChrome80 = userAgent?.browserId.startsWith('chrome-80');
@@ -268,8 +330,20 @@ function createCookies(ctx: IRequestContext) {
     cookies.push(`${prefix}--SameSiteNone-Secure=0; SameSite=None; Secure`);
   }
 
+  // Name prefixes (RFC 6265bis): __Host- needs Secure and Path=/ and no Domain; __Secure- needs Secure. The ones
+  // that break those rules must be rejected.
+  cookies.push(
+    `__Host-${prefix}--HostPrefix=0; Secure; Path=/`,
+    `__Host-${prefix}--HostPrefix-NoPath=0; Secure`,
+    `__Secure-${prefix}--SecurePrefix=0; Secure`,
+    `__Secure-${prefix}--SecurePrefix-NotSecure=0`,
+    // partitioned (CHIPS): kept per top-level site, so readable only where it was set
+    `${prefix}--Partitioned=0; Secure; SameSite=None; Partitioned; Path=/`,
+  );
+
   if ([DomainType.MainDomain, DomainType.SubDomain].includes(domainType)) {
     cookies.push(
+      `__Host-${prefix}--HostPrefix-WithDomain=0; Secure; Path=/; Domain=${MainDomain}`,
       `${prefix}--HttpOnly-MainDomain=0; HttpOnly; Domain=${MainDomain}`,
       `${prefix}--MainDomain-SameSiteNone=0; SameSite=None; Domain=${MainDomain}`,
       `${prefix}--MainDomain-Secure-SameSiteLax=0; Secure; SameSite=Lax; Domain=${MainDomain}`,
@@ -299,7 +373,7 @@ function filterCookies(
   const filteredCookies: ICollectedCookies = {};
 
   for (const [name, value] of Object.entries(cookies)) {
-    if (name.startsWith(prefix)) {
+    if (name.replace(/^__(Host|Secure)-/, '').startsWith(prefix)) {
       filteredCookies[name] = value;
     }
   }

@@ -86,13 +86,20 @@ export default class BrowserProfiler {
     return profiles;
   }
 
+  /**
+   * Deletes these plugins' profiles, so the next run collects them again. With BROWSER_ID set (eg chrome-158), only
+   * that browser's. Profiles from further machines (folders named <userAgentId>@<machine>) are left alone.
+   */
   public static cleanPluginProfiles(pluginIds: string[]): void {
     for (const userAgentId of this.userAgentIds) {
+      if (process.env.BROWSER_ID && !userAgentId.includes(process.env.BROWSER_ID)) continue;
       const profileDir = this.userAgentDir(userAgentId);
-      if (!Fs.existsSync(profileDir)) return;
+      if (!Fs.existsSync(profileDir)) continue;
 
       for (const fileName of Fs.readdirSync(profileDir)) {
-        if (!pluginIds.some(x => fileName.startsWith(x))) continue;
+        // eg tls-clienthello.json, or browser-dom-environment--https.json.gz
+        if (!pluginIds.some(x => fileName.startsWith(`${x}.`) || fileName.startsWith(`${x}--`)))
+          continue;
 
         Fs.unlinkSync(Path.join(profileDir, fileName));
       }

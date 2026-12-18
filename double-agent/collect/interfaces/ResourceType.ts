@@ -11,6 +11,25 @@ enum ResourceType {
   Media = 'Media',
   Font = 'Font',
   Other = 'Other',
+  // request kinds the http-assets plugin's request-types pages make (#146)
+  Preload = 'Preload',
+  ModulePreload = 'ModulePreload',
+  Prefetch = 'Prefetch',
+  SpeculationPrefetch = 'SpeculationPrefetch',
+  SpeculationPrerender = 'SpeculationPrerender',
+  KeepaliveFetch = 'KeepaliveFetch',
+  Beacon = 'Beacon',
+  EventSource = 'EventSource',
+  WorkerScript = 'WorkerScript',
+  WorkerFetch = 'WorkerFetch',
+  ServiceWorkerScript = 'ServiceWorkerScript',
+  DictionaryFetch = 'DictionaryFetch',
+  Favicon = 'Favicon',
+  Download = 'Download',
+  EarlyHint = 'EarlyHint',
+  Reload = 'Reload',
+  BackForward = 'BackForward',
+  FormNavigation = 'FormNavigation',
 }
 
 export default ResourceType;

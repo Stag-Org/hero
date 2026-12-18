@@ -282,6 +282,12 @@ signal measures this share. Effort: about 2 days, observation only.
 Header order and values are DoubleAgent's second strength, but it exercises only the request types that
 were common in 2020.
 
+**Status:** #146 part 2 added the request types below (except Private Network Access preflights, which
+Chrome replaced with its Local Network Access permission prompt, and which a public server can't trigger;
+CORS preflights stay with `http-xhr`), a client-hints analyse plugin, the `sec-ch-ua-form-factors` hint and
+the cookie variants. The missing `formFactors` came from the reference's Chrome build: 158.0.8127.37
+returned none, 158.0.8127.109 returns `["Desktop"]` on BrowserStack and on a real Mac.
+
 ### Request types not exercised
 
 Each is a header combination a detector can compare with real Chrome:
