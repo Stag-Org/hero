@@ -1,0 +1,31 @@
+"use strict";
+var _a;
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.HTMLCanvasElementIsolateConstantKeys = exports.HTMLCanvasElementIsolatePropertyKeys = exports.awaitedHandler = exports.setState = exports.getState = void 0;
+const AwaitedHandler_1 = require("../AwaitedHandler");
+const StateMachine_1 = require("../StateMachine");
+// tslint:disable:variable-name
+_a = (0, StateMachine_1.default)(), exports.getState = _a.getState, exports.setState = _a.setState;
+exports.awaitedHandler = new AwaitedHandler_1.default('HTMLCanvasElementIsolate', exports.getState, exports.setState);
+class HTMLCanvasElementIsolate {
+    get height() {
+        return exports.awaitedHandler.getProperty(this, 'height', false);
+    }
+    get width() {
+        return exports.awaitedHandler.getProperty(this, 'width', false);
+    }
+    // methods
+    captureStream(frameRequestRate) {
+        throw new Error('HTMLCanvasElementIsolate.captureStream not implemented');
+    }
+    toDataURL(type, quality) {
+        return exports.awaitedHandler.runMethod(this, 'toDataURL', [type, quality]);
+    }
+    transferControlToOffscreen() {
+        throw new Error('HTMLCanvasElementIsolate.transferControlToOffscreen not implemented');
+    }
+}
+exports.default = HTMLCanvasElementIsolate;
+exports.HTMLCanvasElementIsolatePropertyKeys = ['height', 'width'];
+exports.HTMLCanvasElementIsolateConstantKeys = [];
+//# sourceMappingURL=HTMLCanvasElementIsolate.js.map
