@@ -1,0 +1,27 @@
+"use strict";
+var _a;
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.setState = exports.getState = void 0;
+const StateMachine_1 = require("../../base/StateMachine");
+const XPathResult_1 = require("../../base/official-klasses/XPathResult");
+const create_1 = require("../create");
+// tslint:disable:variable-name
+_a = (0, StateMachine_1.default)(), exports.getState = _a.getState, exports.setState = _a.setState;
+const XPathResultBaseClass = (0, XPathResult_1.XPathResultGenerator)();
+class XPathResult extends XPathResultBaseClass {
+    get singleNodeValue() {
+        const { awaitedPath, awaitedOptions } = (0, exports.getState)(this);
+        return (0, create_1.createSuperNode)(awaitedPath.addProperty(this, 'singleNodeValue'), awaitedOptions);
+    }
+    // methods
+    iterateNext() {
+        const { awaitedPath, awaitedOptions } = (0, exports.getState)(this);
+        return (0, create_1.createSuperNode)(awaitedPath.addMethod(this, 'iterateNext'), awaitedOptions);
+    }
+    snapshotItem(index) {
+        const { awaitedPath, awaitedOptions } = (0, exports.getState)(this);
+        return (0, create_1.createSuperNode)(awaitedPath.addMethod(this, 'snapshotItem', index), awaitedOptions);
+    }
+}
+exports.default = XPathResult;
+//# sourceMappingURL=XPathResult.js.map
