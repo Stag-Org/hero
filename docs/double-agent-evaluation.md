@@ -197,9 +197,8 @@ missing; and header-order groups were merged in arrival order (#70).
 DoubleAgent checks the ClientHello's version, ciphers and their order, extension ids and their order,
 supported groups, point formats, TLS versions, signature algorithms, ALPN, and whether GREASE is present
 ([`analyze/plugins/tls-clienthello/lib/CheckGenerator.ts`](../double-agent/analyze/plugins/tls-clienthello/lib/CheckGenerator.ts)).
-It reads the hello from the text Node's OpenSSL prints with `--trace-tls`
-([`tls-server/lib/parseHelloMessage.ts`](../double-agent/tls-server/lib/parseHelloMessage.ts)), so names
-depend on the OpenSSL version inside Node.
+It read the hello from the text Node's OpenSSL prints with `--trace-tls` (`tls-server/lib/parseHelloMessage.ts`,
+removed by #146), so names depended on the OpenSSL version inside Node.
 
 ### What Chrome changed
 
@@ -226,6 +225,15 @@ for a given browser. Cloudflare has exposed JA4 and per-fingerprint statistics s
 DoubleAgent computes neither JA3 nor JA4: both builders in
 [`analyze/plugins/tls-clienthello/lib/`](../double-agent/analyze/plugins/tls-clienthello/lib) are
 commented out.
+
+**Status:** #146 (part 1) reads each connection's ClientHello bytes before TLS starts and parses them in
+DoubleAgent ([`tls-server/lib/parseClientHello.ts`](../double-agent/tls-server/lib/parseClientHello.ts)), with
+names from DoubleAgent's own tables, so OpenSSL's trace is no longer used. Profiles now carry the raw bytes (server
+name blanked), JA4 ([`tls-server/lib/getJa4.ts`](../double-agent/tls-server/lib/getJa4.ts)), and checks of the
+key shares, the ALPS protocols, the ECH extension's shape and payload size, certificate compression and the PSK
+modes. Values are compared as numbers, so profiles collected from the trace still match. Because the TLS server
+no longer has to line a trace up with its connections, it takes connections at any rate (it took one every
+5 seconds).
 
 ### What catching up takes
 
@@ -254,6 +262,10 @@ records the opening frames and the HEADERS frame's priority. Still missing:
 
 The Chrome 158 references were collected before the frame tap existed, so they hold no opening-frame data
 and need collecting again ([reference data](#reference-data-and-pipeline)).
+
+**Status:** #144 added the SETTINGS frame as sent and the WINDOW_UPDATE increment. #146 (part 1) added the
+pseudo-header order of the first request and the combined Akamai fingerprint (Chrome 158:
+`1:65536;2:0;4:6291456;6:262144|15663105|0|m,a,s,p`).
 
 Effort: about 2 days.
 

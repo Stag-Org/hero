@@ -47,6 +47,9 @@ export default async function importBrowserstackUserAgents(): Promise<void> {
     if (browser === 'safari' && parseFloat(browser_version) < 11) continue;
     if (browser === 'edge' && parseFloat(browser_version) < 100) continue;
     if (browser === 'opera') continue; // can't get opera to work with selenium
+    // eg BROWSER_ID=chrome-158 (the Profiles workflow's browserId input): only that browser's versions
+    const browserId = `${browser}-${parseInt(browser_version, 10)}-0`;
+    if (process.env.BROWSER_ID && !browserId.includes(process.env.BROWSER_ID)) continue;
     console.log({ browser, browser_version });
 
     capability.browserName = titleize(browser);
