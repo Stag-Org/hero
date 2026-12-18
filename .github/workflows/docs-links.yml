@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Check README
         uses: becheran/mlc@v0.21.0
@@ -33,12 +33,12 @@ jobs:
     timeout-minutes: 5
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # the script lists the emulator data's Chrome versions; a shallow clone of that submodule is enough
       - run: git submodule update --init --depth 1 browser-emulator-builder/data
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 26
 
