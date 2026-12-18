@@ -116,8 +116,9 @@ export default class HttpHeadersPlugin extends Plugin {
   }
 
   private saveFormTarget(ctx: IRequestContext): void {
-    // the runner also opens this page directly when the form didn't navigate: only the form's request counts
-    if (ctx.url.searchParams.has('submitted')) {
+    // A runner opens this page directly when the form didn't navigate (no referer): only the form's request counts.
+    const referer = ctx.req.headers.referer;
+    if (referer && new URL(referer).pathname.endsWith('/form')) {
       saveHeadersToProfile(this, ctx, ResourceType.FormNavigation);
     }
     sendNoStoreHtml(ctx, formTargetPage(ctx));

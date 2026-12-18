@@ -190,7 +190,8 @@ export function backPage(): string {
 
 /**
  * A form whose submit button is the "next page" element: the runner clicks it, and the browser navigates to the next
- * page with a form GET. The next page's address carries its query string in hidden fields, plus "submitted".
+ * page with a form GET. The next page's query string is in hidden fields, in order, so submitting
+ * the form lands on exactly the address runners wait for.
  */
 export function formPage(ctx: IRequestContext): string {
   const next = new URL(ctx.nextPageLink);
@@ -200,7 +201,6 @@ export function formPage(ctx: IRequestContext): string {
   const document = new Document(ctx);
   document.injectBodyTag(`<form method="GET" action="${next.origin}${next.pathname}">
   ${fields}
-  <input type="hidden" name="submitted" value="1" />
   <button type="submit" id="${document.clickElementId}">Next</button>
 </form>`);
   return document.html;
