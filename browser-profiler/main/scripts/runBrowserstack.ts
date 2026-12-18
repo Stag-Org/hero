@@ -63,8 +63,14 @@ export default async function runBrowserstack(): Promise<void> {
   console.log(''.padEnd(100, '-'));
 }
 
+// pnpm run profile:clean tls-clienthello,http2-session (the Profiles workflow's clearPlugins input)
 export function cleanProfiles(): void {
-  const removePluginIds = process.argv[1]?.split(',')?.map(x => x.trim()) ?? [];
+  BrowserProfiler.init();
+  const removePluginIds =
+    process.argv[1]
+      ?.split(',')
+      ?.map(x => x.trim())
+      .filter(Boolean) ?? [];
   console.log('REMOVING plugin-ids', removePluginIds);
   // remove files of plugins we want to rerun, comment this out on subsequent runs
   if (removePluginIds.length) {

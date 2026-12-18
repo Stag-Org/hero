@@ -9,7 +9,7 @@
   },
   "scripts": {
     "downloadData": "node ../../build/browser-profiler/main/scripts/cloneData.js",
-    "cleanProfiles": "node -e 'require(\".../../build/browser-profiler/main/scripts/runBrowserstack.js\").cleanProfiles()'",
+    "profile:clean": "node -e 'require(\"../../build/browser-profiler/main/scripts/runBrowserstack.js\").cleanProfiles()'",
     "profile:browserstack": "node --inspect -e 'require(\"../../build/browser-profiler/main/scripts/runBrowserstack.js\").default().catch(console.error)'",
     "profile:dom-browserstack": "node --inspect -e 'require(\"../../build/browser-profiler/main/scripts/runBrowserstackDoms.js\").default()'",
     "profile:self-hosted": "node -e 'require(\"../../build/browser-profiler/main/scripts/runSelfHosted.js\").default().catch(e => { console.error(e); process.exit(1); })'",

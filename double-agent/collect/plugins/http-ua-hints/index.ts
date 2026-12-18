@@ -31,6 +31,7 @@ export default class HttpUaHintsPlugin extends Plugin {
     'sec-ch-ua-wow64',
     'sec-ch-ua-model',
     'ua-model',
+    'sec-ch-ua-form-factors',
     'sec-ch-lang',
     'lang',
     'sec-ch-save-data',

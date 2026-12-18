@@ -852,6 +852,15 @@ importers:
         specifier: ^0.5.16
         version: 0.5.21
 
+  double-agent/analyze/plugins/http-ua-hints:
+    dependencies:
+      '@double-agent/analyze':
+        specifier: 2.0.0-alpha.37
+        version: link:../..
+      '@double-agent/collect-http-ua-hints':
+        specifier: 2.0.0-alpha.37
+        version: link:../../../collect/plugins/http-ua-hints
+
   double-agent/analyze/plugins/http-websockets:
     dependencies:
       '@double-agent/analyze':

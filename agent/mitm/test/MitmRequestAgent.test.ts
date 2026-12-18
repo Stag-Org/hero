@@ -198,6 +198,34 @@ test('should be able to handle a reused socket that closes on server', async () 
   httpRequestSpy.mockClear();
 });
 
+test('should not send a request twice when a reused socket answers and then closes', async () => {
+  MitmRequestAgent.defaultMaxConnectionsPerOrigin = 1;
+  const requestUrls: string[] = [];
+  const server = await Helpers.runHttpsServer(async (req, res) => {
+    requestUrls.push(req.url!);
+    // the second request is answered at once, over the reused socket, and the server closes it
+    if (req.url === '/second') res.writeHead(200, { Connection: 'close' });
+    else res.writeHead(200, { Connection: 'keep-alive' });
+    res.end('Looks good');
+  });
+  const mitmServer = await startMitmServer();
+  const session = createMitmSession(mitmServer);
+  const proxyCredentials = session.getProxyCredentials();
+
+  for (const path of ['/first', '/second']) {
+    const response = await Helpers.httpRequest(
+      `${server.baseUrl}${path}`,
+      'GET',
+      `http://localhost:${mitmServer.port}`,
+      proxyCredentials,
+      { connection: 'keep-alive' },
+    );
+    expect(response).toBe('Looks good');
+  }
+
+  expect(requestUrls).toEqual(['/first', '/second']);
+});
+
 test('it should not put upgrade connections in a pool', async () => {
   const httpServer = await Helpers.runHttpServer();
   const mitmServer = await startMitmServer();
