@@ -47,9 +47,9 @@ Issue and pull request numbers (#n) refer to
 7. If you scrape sites with broken certificates, opt out per session
    ([details](#5-website-certificates-are-verified)).
 8. If a client sets `allowExternalDriver`, `noChromeSandbox`, `useRemoteDebuggingPort` or `proxyPort`,
-   move the setting to where Core runs or allow it there
-   ([details](#13-core-decides-how-chrome-launches)).
-9. Read [smaller behaviour changes](#14-smaller-behaviour-changes) for anything your scripts measure
+   or opens `file:` URLs, move the setting to where Core runs or allow it there
+   ([details](#13-core-decides-how-chrome-launches), [details](#14-a-tab-opens-only-web-pages)).
+9. Read [smaller behaviour changes](#15-smaller-behaviour-changes) for anything your scripts measure
    (screen size, screenshots, timers in background tabs, error names).
 
 ---
@@ -574,7 +574,31 @@ import HeroCore from '@stag-org/hero-core';
 HeroCore.allowClientLaunchOptions = true;
 ```
 
-### 14. Smaller behaviour changes
+### 14. A tab opens only web pages
+
+_Unreleased._
+
+`goto` takes `http:`, `https:`, `data:` and `about:blank` URLs. Other schemes, such as `file:`,
+`chrome:` and `view-source:`, are refused, and so are the storage origins of a restored `userProfile`
+that use them.
+
+Before:
+
+```js
+await hero.goto('file:///home/me/page.html');
+```
+
+After: serve the file over HTTP, for example from a local server, or pass its HTML as a `data:` URL.
+
+**Old behaviour**, where every client is trusted to read the files of the Core machine:
+
+```js
+import HeroCore from '@stag-org/hero-core';
+
+HeroCore.allowAnyNavigationScheme = true;
+```
+
+### 15. Smaller behaviour changes
 
 - **Windows hosts aren't supported.** _Since 2.0.0-alpha.38 (decided 2026-12-19)._ Hero is tested on
   Linux (every pull request) and macOS (on demand) only. The Windows code is still there, but

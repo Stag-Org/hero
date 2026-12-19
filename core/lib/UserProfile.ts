@@ -8,6 +8,7 @@ import Page from '@stag-org/unblocked-agent/lib/Page';
 import { CanceledPromiseError } from '@stag-org/commons/interfaces/IPendingWaitEvent';
 import Session from './Session';
 import InjectedScripts from './InjectedScripts';
+import { assertNavigationAllowed } from './NavigationUrls';
 
 const { log } = Log(module);
 
@@ -104,6 +105,8 @@ export default class UserProfile {
       domStorage[og] = storage;
     }
     if (!origins.length) return;
+    // each origin is opened in the page below
+    for (const origin of origins) assertNavigationAllowed(origin);
     const sessionId = session.id;
 
     const parentLogId = log.info('UserProfile.installStorage', {

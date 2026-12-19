@@ -6,6 +6,7 @@ import ISessionCreateOptions from '@stag-org/hero-interfaces/ISessionCreateOptio
 import Core, { Session } from '../index';
 import ConnectionToHeroClient from '../connections/ConnectionToHeroClient';
 import { isValidSessionId } from '../lib/SessionIds';
+import { assertNavigationAllowed } from '../lib/NavigationUrls';
 import { redactUrlPassword } from '../lib/redactSecrets';
 
 let core: Core;
@@ -32,6 +33,10 @@ describe('defaults', () => {
 
   it('takes no launch options from clients', () => {
     expect(Core.allowClientLaunchOptions).toBe(false);
+  });
+
+  it('only opens web pages in a tab', () => {
+    expect(Core.allowAnyNavigationScheme).toBe(false);
   });
 });
 
@@ -323,6 +328,78 @@ describe('launch options', () => {
       sessionDbDirectory: 'resumed-sessions',
     });
     expect(session.options.sessionDbDirectory).toBe(Path.join(core.dataDir, 'resumed-sessions'));
+  });
+});
+
+describe('navigation', () => {
+  it.each([
+    'https://example.org/',
+    'http://127.0.0.1:1/x',
+    'data:text/html,<h1>hi</h1>',
+    'about:blank',
+  ])('opens %s', url => {
+    expect(() => assertNavigationAllowed(url)).not.toThrow();
+  });
+
+  it.each([
+    'file:///etc/hosts',
+    'FILE:///etc/hosts',
+    ' file:///etc/hosts',
+    'view-source:https://example.org/',
+    'chrome://version',
+    'javascript:void(0)',
+    'blob:https://example.org/6d1c1f52-8d4b-4bb5-b4d4-0b9d1c1f52aa',
+    'about:version',
+  ])('refuses %s', url => {
+    expect(() => assertNavigationAllowed(url)).toThrow('HeroCore.allowAnyNavigationScheme');
+  });
+
+  it('opens other urls when the operator turns it on', () => {
+    Core.allowAnyNavigationScheme = true;
+    try {
+      expect(() => assertNavigationAllowed('file:///etc/hosts')).not.toThrow();
+    } finally {
+      Core.allowAnyNavigationScheme = false;
+    }
+  });
+
+  it('refuses to open a file in a tab', async () => {
+    const connection = await connect();
+    const meta = await connection.createSession({ sessionPersistence: false });
+    Helpers.needsClosing.push(Session.get(meta.sessionId)!);
+
+    // eslint-disable-next-line @typescript-eslint/dot-notation
+    const goto = connection['executeCommand'](
+      'Tab.goto',
+      ['file:///etc/hosts'],
+      { sessionId: meta.sessionId, tabId: meta.tabId!, frameId: meta.frameId! },
+      null as any,
+    );
+    await expect(goto).rejects.toThrow('A tab opens only http, https, data and about:blank urls');
+    expect(Session.getTab({ sessionId: meta.sessionId, tabId: meta.tabId! })!.url).not.toMatch(
+      /^file:/,
+    );
+  });
+
+  it('refuses a user profile whose storage is for a file', async () => {
+    const connection = await connect();
+    const sessionId = 'storage-for-a-file';
+    Helpers.onClose(() => Session.get(sessionId)?.close(true));
+    await expect(
+      connection.createSession({
+        sessionId,
+        sessionPersistence: false,
+        userProfile: {
+          storage: {
+            'file:///etc/hosts': {
+              localStorage: [['key', 'value']],
+              sessionStorage: [],
+              indexedDB: [],
+            },
+          },
+        },
+      }),
+    ).rejects.toThrow('A tab opens only http, https, data and about:blank urls');
   });
 });
 

@@ -73,6 +73,11 @@ export default class HeroCore extends TypedEventEmitter<THeroCoreEvents & { clos
    * when every client that connects to Core is trusted to run programs on the machine running Core.
    */
   public static allowClientLaunchOptions = false;
+  /**
+   * A tab opens only http, https, data and about:blank urls unless this is true. Turn it on only when every client
+   * that connects to Core is trusted to read the files of the machine running Core.
+   */
+  public static allowAnyNavigationScheme = false;
   /** Core plugins every session gets. The ad blocker only activates for a session that sets `blockAds`. */
   public static defaultCorePluginsById: { [id: string]: ICorePluginClass } = {
     [AdBlockerCorePlugin.id]: AdBlockerCorePlugin,
