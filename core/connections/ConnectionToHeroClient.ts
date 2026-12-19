@@ -158,12 +158,8 @@ export default class ConnectionToHeroClient
         );
       }
     }
-    if (
-      options.maxConcurrentClientCount &&
-      options.maxConcurrentClientCount < core.pool.maxConcurrentAgents
-    ) {
-      core.pool.maxConcurrentAgents = options.maxConcurrentClientCount;
-    }
+    // the pool is shared by every connection, so a client's maxConcurrentClientCount does not change it. A client
+    // limits its own sessions (ConnectionToHeroCore queues them).
     this.disconnectPromise = null;
     await core.start();
     return {

@@ -1,4 +1,4 @@
-import Hero from '@stag-org/hero';
+import Hero, { ConnectionToHeroCore } from '@stag-org/hero';
 import HeroCore, { CoreServer } from '@stag-org/hero-core';
 import { Helpers } from '@stag-org/hero-testing';
 import { ITestKoaServer } from '@stag-org/hero-testing/helpers';
@@ -6,6 +6,7 @@ import DefaultBrowserEmulator from '@stag-org/default-browser-emulator';
 import * as Fs from 'fs';
 import * as Os from 'os';
 import * as Path from 'path';
+import WsTransportToCore from '@stag-org/net/lib/WsTransportToCore';
 import WebSocket = require('ws');
 
 const authToken = 'test-secret-0123456789abcdef';
@@ -132,6 +133,24 @@ describe('CoreServer', () => {
     await expect(openRawSocket({ authorization: `Bearer ${authToken}` })).resolves.toEqual({
       status: 'open',
     });
+  });
+
+  it("keeps Core's limit on concurrent sessions when a client asks for a lower one", async () => {
+    const maxConcurrentAgents = core.pool.maxConcurrentAgents;
+    try {
+      // the client sends its maxConcurrency when it connects
+      const connectionToCore = new ConnectionToHeroCore(
+        new WsTransportToCore(address, { authToken }),
+        { maxConcurrency: 1 },
+      );
+      Helpers.onClose(() => connectionToCore.disconnect());
+      const hero = new Hero({ connectionToCore, mode: 'browserless' });
+      Helpers.needsClosing.push(hero);
+      await expect(hero.sessionId).resolves.toBeTruthy();
+      expect(core.pool.maxConcurrentAgents).toBe(maxConcurrentAgents);
+    } finally {
+      core.pool.maxConcurrentAgents = maxConcurrentAgents;
+    }
   });
 
   it('closes a connection that sends a message larger than maxPayloadBytes', async () => {

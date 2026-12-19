@@ -479,6 +479,32 @@ describe('navigation', () => {
   });
 });
 
+describe('browser pool', () => {
+  it("keeps Core's limit on concurrent sessions when a client asks for another", async () => {
+    const maxConcurrentAgents = core.pool.maxConcurrentAgents;
+    try {
+      const connectionA = core.addConnection();
+      Helpers.onClose(() => connectionA.disconnect());
+      for (const maxConcurrentClientCount of [-1, 0, 1, maxConcurrentAgents + 5]) {
+        await expect(connectionA.connect({ maxConcurrentClientCount })).resolves.toEqual({
+          maxConcurrency: maxConcurrentAgents,
+        });
+        expect(core.pool.maxConcurrentAgents).toBe(maxConcurrentAgents);
+      }
+
+      // another connection still gets a session
+      const connectionB = core.addConnection();
+      Helpers.onClose(() => connectionB.disconnect());
+      await connectionB.connect();
+      const meta = await connectionB.createSession({ sessionPersistence: false });
+      Helpers.needsClosing.push(Session.get(meta.sessionId)!);
+      expect(meta.sessionId).toBeTruthy();
+    } finally {
+      core.pool.maxConcurrentAgents = maxConcurrentAgents;
+    }
+  });
+});
+
 describe('secrets', () => {
   it.each([
     ['http://user:secret@proxy.example:8080', 'http://user:redacted@proxy.example:8080'],
