@@ -1,0 +1,108 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.readRun = readRun;
+exports.compareRuns = compareRuns;
+exports.gateSummary = gateSummary;
+const Fs = require("fs");
+const Path = require("path");
+/**
+ * The Chrome gate: before a new Chrome becomes Hero's default, the Stealth Score suites run once on the current
+ * default and once on the new Chrome (each with its own control), and this compares the two runs. The new Chrome
+ * fails the gate when Hero does worse than the control on a check where it didn't with the current default, or
+ * when one of its runs is missing or had page errors.
+ *
+ * Usage: node stealth-score/lib/chromeGate.js <reports of the current default> <reports of the new Chrome>
+ * The output is public (counts and check ids only), like the suites' summaries.
+ */
+const reportFiles = ['report.json', 'doubleagent-report.json'];
+function readRun(dir) {
+    const run = { chromes: [], comparisons: [], runErrors: [], missingFiles: [] };
+    for (const file of reportFiles) {
+        const path = Path.join(dir, file);
+        if (!Fs.existsSync(path)) {
+            run.missingFiles.push(path);
+            continue;
+        }
+        const report = JSON.parse(Fs.readFileSync(path, 'utf8'));
+        run.chromes.push(report.chrome);
+        run.comparisons.push(...report.comparisons);
+        run.runErrors.push(...(report.runErrors ?? []));
+    }
+    return run;
+}
+// what Hero does worse than the control on, whether or not the baseline knows it
+function worseThanControl(comparison) {
+    return new Set([...comparison.newFailures, ...comparison.knownFailures.map(x => x.check)]);
+}
+const keyOf = (x) => `${x.detector} (${x.profile})`;
+function compareRuns(current, candidate) {
+    const lines = [];
+    const candidateByKey = new Map(candidate.comparisons.map(x => [keyOf(x), x]));
+    for (const before of current.comparisons) {
+        if (before.informational)
+            continue;
+        const key = keyOf(before);
+        const after = candidateByKey.get(key);
+        if (!after) {
+            lines.push({ key, added: [], gone: [], missing: true });
+            continue;
+        }
+        const worseBefore = worseThanControl(before);
+        const worseAfter = worseThanControl(after);
+        lines.push({
+            key,
+            added: [...worseAfter].filter(x => !worseBefore.has(x)).sort(),
+            gone: [...worseBefore].filter(x => !worseAfter.has(x)).sort(),
+            missing: false,
+        });
+    }
+    const passed = !candidate.missingFiles.length &&
+        !candidate.runErrors.length &&
+        lines.every(x => !x.missing && !x.added.length);
+    return {
+        lines,
+        runErrors: candidate.runErrors.length,
+        missingFiles: candidate.missingFiles,
+        passed,
+    };
+}
+function gateSummary(current, candidate, result) {
+    const out = [
+        `Chrome gate: ${candidate.chromes[0] ?? 'new Chrome'} against the current default ${current.chromes[0] ?? ''}`.trim(),
+    ];
+    for (const line of result.lines) {
+        if (line.missing) {
+            out.push(`${line.key}: no result for the new Chrome`);
+            continue;
+        }
+        out.push(`${line.key}: ${line.added.length} added, ${line.gone.length} gone`);
+        if (line.added.length)
+            out.push(`  added: ${line.added.join(', ')}`);
+    }
+    for (const file of result.missingFiles)
+        out.push(`missing report: ${Path.basename(file)}`);
+    if (result.runErrors)
+        out.push(`${result.runErrors} page errors with the new Chrome`);
+    out.push(result.passed ? 'PASSED' : 'FAILED');
+    return out.join('\n');
+}
+if (require.main === module) {
+    const [currentDir, candidateDir] = process.argv.slice(2);
+    if (!currentDir || !candidateDir) {
+        // eslint-disable-next-line no-console
+        console.error('Usage: chromeGate <reports of the current default> <reports of the new Chrome>');
+        process.exit(2);
+    }
+    const current = readRun(Path.resolve(currentDir));
+    const candidate = readRun(Path.resolve(candidateDir));
+    if (current.missingFiles.length) {
+        // eslint-disable-next-line no-console
+        console.error(`No reports for the current default: ${current.missingFiles.join(', ')}`);
+        process.exit(2);
+    }
+    const result = compareRuns(current, candidate);
+    // eslint-disable-next-line no-console
+    console.log(gateSummary(current, candidate, result));
+    process.exitCode = result.passed ? 0 : 1;
+}
+//# sourceMappingURL=chromeGate.js.map

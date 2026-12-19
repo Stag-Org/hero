@@ -1,0 +1,113 @@
+{
+  "add": [
+    {
+      "path": "window.Notification.prototype",
+      "propertyName": "image",
+      "prevProperty": "close",
+      "property": {
+        "_$flags": "ce",
+        "_$accessException": "TypeError: Illegal invocation",
+        "_$get": "function get image() { [native code] }",
+        "_$getToStringToString": "function toString() { [native code] }"
+      }
+    }
+  ],
+  "remove": [
+    {
+      "path": "window",
+      "propertyName": "BarcodeDetector"
+    },
+    {
+      "path": "window.Text.prototype",
+      "propertyName": "getDestinationInsertionPoints"
+    },
+    {
+      "path": "window.Element.prototype",
+      "propertyName": "createShadowRoot"
+    },
+    {
+      "path": "window.Element.prototype",
+      "propertyName": "getDestinationInsertionPoints"
+    },
+    {
+      "path": "window.Document.prototype",
+      "propertyName": "registerElement"
+    },
+    {
+      "path": "window",
+      "propertyName": "cdc_adoQpoasnfa76pfcZLmcfl"
+    },
+    {
+      "path": "window.HTMLLinkElement.prototype",
+      "propertyName": "import"
+    }
+  ],
+  "modify": [
+    {
+      "path": "window.webkitRTCPeerConnection.startDiagnosticLogging",
+      "propertyName": "_$invocation",
+      "property": "45d5566f-8546-4d9b-96e5-871079c1ce49"
+    },
+    {
+      "path": "window.webkitRTCPeerConnection.startDiagnosticLogging",
+      "propertyName": "_$otherInvocation.window.RTCPeerConnection.startDiagnosticLogging",
+      "property": "f82c9795-2859-488c-8912-5c1fca547877"
+    },
+    {
+      "path": "window.DOMRectReadOnly.prototype.toJSON",
+      "propertyName": "_$otherInvocation.window.viewport.segments.0.toJSON",
+      "property": "{x: 0,y: 0,width: 988,height: 605,top: 0,right: 988,bottom: 605,left: 0}"
+    },
+    {
+      "path": "window.Temporal.Now.timeZoneId",
+      "propertyName": "_$invocation",
+      "property": "America/New_York"
+    },
+    {
+      "path": "window.ClipboardChangeEvent.new().timeStamp",
+      "propertyName": "_$value",
+      "property": 6107.399999999907
+    },
+    {
+      "path": "window.PublicKeyCredential.getClientCapabilities",
+      "propertyName": "_$invocation",
+      "property": "{conditionalCreate: true,conditionalGet: true,extension:appid: true,extension:appidExclude: true,extension:cmtgKey: false,extension:credBlob: true,extension:credProps: true,extension:credentialProtectionPolicy: true,extension:crossDeviceFallbackUrl: false,extension:enforceCredentialProtectionPolicy: true,extension:getCredBlob: true,extension:hmacCreateSecret: true,extension:largeBlob: true,extension:minPinLength: true,extension:payment: true,extension:prf: true,hybridTransport: false,immediateGet: true,passkeyPlatformAuthenticator: false,relatedOrigins: true,signalAllAcceptedCredentials: true,signalCurrentUserDetails: true,signalUnknownCredential: true,userVerifyingPlatformAuthenticator: false}"
+    },
+    {
+      "path": "window.Bluetooth.prototype.getAvailability",
+      "propertyName": "_$otherInvocationAsync.window.navigator.bluetooth.getAvailability",
+      "property": false
+    },
+    {
+      "path": "window.LanguageModel.availability",
+      "propertyName": "_$invocation",
+      "property": "unavailable"
+    },
+    {
+      "path": "window.LanguageModel.create",
+      "propertyName": "_$invocation",
+      "property": "NotSupportedError: The model was available but there was not an execution config available for the feature."
+    },
+    {
+      "path": "window.PaymentRequest.getSecurePaymentConfirmationCapabilities",
+      "propertyName": "_$invocation",
+      "property": "{browserBoundKeyHardware: false}"
+    },
+    {
+      "path": "window.PaymentRequest.securePaymentConfirmationAvailability",
+      "propertyName": "_$invocation",
+      "property": "unavailable-no-user-verifying-platform-authenticator"
+    },
+    {
+      "path": "window.Summarizer.availability",
+      "propertyName": "_$invocation",
+      "property": "unavailable"
+    },
+    {
+      "path": "window.Summarizer.create",
+      "propertyName": "_$invocation",
+      "property": "NotSupportedError: The model was available but there was not an execution config available for the feature."
+    }
+  ],
+  "reorder": []
+}
