@@ -33,6 +33,34 @@ docker run --rm hero node example.js https://example.org
 - **Your own script**: use the `base` stage (`--target base`) and copy your project into it, or
   replace `example.js`.
 
+## Hero Core as a service
+
+The `server` target runs Hero Core behind a [`CoreServer`](../core/lib/CoreServer.ts), so scripts on
+other machines can use it (#153):
+
+```bash
+docker build -f docker/Dockerfile --secret id=npmrc,src=$HOME/.npmrc --target server -t hero-core-service .
+docker run --rm --init --shm-size=2g -p 1818:1818 -e HERO_CORE_AUTH_TOKEN="$(openssl rand -base64 33)" hero-core-service
+```
+
+| Variable                    | Meaning                                                                                               |
+| --------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `HERO_CORE_AUTH_TOKEN`      | Required, 32 characters or more. Clients send it as `Authorization: Bearer`; without it they get 401. |
+| `HERO_CORE_HOST`            | Address to listen on. Default `0.0.0.0`.                                                              |
+| `HERO_CORE_PORT`            | Port. Default `1818`.                                                                                 |
+| `HERO_CORE_ALLOWED_ORIGINS` | Comma-separated browser origins allowed to connect. Default none, so web pages can't.                 |
+| `ULX_DISPLAY_MODE`          | `virtual` (the image's default: headed Chrome on Xvfb) or `headless`.                                 |
+
+- It logs JSON lines to stdout: `started`, `stats` (connections and open sessions, every minute),
+  `stopping` and `stopped`, or `refused-to-start` when the token is missing or short.
+- On SIGTERM (`docker stop`) it closes the server, then shuts Core and its browsers down.
+- Plain HTTP gets `426`. A load balancer's health check can treat that as healthy; Docker's own
+  `HEALTHCHECK` runs `healthcheck.js`, which opens a WebSocket with the token.
+- Clients connect with `connectionToCore: { host: 'core.example.com:1818', authToken }`, or with no
+  options when `HERO_CORE_HOST` and `HERO_CORE_AUTH_TOKEN` are set.
+- Put TLS in front (a load balancer or a reverse proxy) before it leaves a private network: the
+  server itself speaks plain `ws://`.
+
 ## GPU
 
 Not tested yet; see the GPU section of

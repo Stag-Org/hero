@@ -930,6 +930,11 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
 
 ### For operators and contributors
 
+- **Hero Core as a service** (#153, part): _Unreleased._ `docker/Dockerfile` has a `server` target
+  that runs `CoreServer` on port 1818 (`docker/server.js`), with `HERO_CORE_AUTH_TOKEN` required (32
+  characters or more), JSON log lines and a clean stop on SIGTERM. A client created without
+  `connectionToCore` connects to `HERO_CORE_HOST` with `HERO_CORE_AUTH_TOKEN`. See
+  [docker/README.md](docker/README.md#hero-core-as-a-service).
 - **Stealth Score** (`stealth-score/`, the "Stealth Score" workflow): runs Hero and a plain Chrome
   through four open bot detectors (rebrowser-bot-detector, CreepJS, BotD, Brotector) and DoubleAgent
   on loopback, and reports where Hero does worse than the plain Chrome. It also gates a new Chrome

@@ -94,6 +94,43 @@ describe('Connection tests', () => {
     expect(connectionToCore.transport.host).toContain('ws://localhost:8081');
   });
 
+  describe('HERO_CORE_HOST and HERO_CORE_AUTH_TOKEN', () => {
+    afterEach(() => {
+      delete process.env.HERO_CORE_HOST;
+      delete process.env.HERO_CORE_AUTH_TOKEN;
+    });
+
+    it('connects to the Core they name before the hosts file', async () => {
+      process.env.HERO_CORE_HOST = 'core.example.test:1818';
+      process.env.HERO_CORE_AUTH_TOKEN = 'token-from-the-environment-0123456789';
+      const connectionToCore = ConnectionFactory.createConnection({});
+      const transport = connectionToCore.transport as any;
+      await transport.hostPromise;
+      expect(transport.host).toContain('ws://core.example.test:1818');
+      expect(transport.options.authToken).toBe('token-from-the-environment-0123456789');
+    });
+
+    it('give way to options given in code', async () => {
+      process.env.HERO_CORE_HOST = 'core.example.test:1818';
+      process.env.HERO_CORE_AUTH_TOKEN = 'token-from-the-environment-0123456789';
+      const fromOptions = ConnectionFactory.createConnection({
+        host: 'localhost:1337',
+        authToken: 'token-from-the-code-0123456789',
+      });
+      const transport = fromOptions.transport as any;
+      await transport.hostPromise;
+      expect(transport.host).toContain('ws://localhost:1337');
+      expect(transport.options.authToken).toBe('token-from-the-code-0123456789');
+
+      const tokenOnly = ConnectionFactory.createConnection({
+        authToken: 'token-from-the-code-0123456789',
+      }).transport as any;
+      await tokenOnly.hostPromise;
+      expect(tokenOnly.host).toContain('ws://core.example.test:1818');
+      expect(tokenOnly.options.authToken).toBe('token-from-the-code-0123456789');
+    });
+  });
+
   it('should tell a user how to start a Core if none is compatible', async () => {
     const version = pkg.version;
     const next = VersionUtils.nextVersion(version);
