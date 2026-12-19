@@ -310,8 +310,8 @@ DoubleAgent.
 
 ## Tests and checks
 
-- **Test Matrix** (`lint-and-test.yml`): lint, build and the Jest suites on Linux and Windows for
-  every push and pull request; macOS on demand; older Chrome versions every Monday. Pushes and pull
+- **Test Matrix** (`lint-and-test.yml`): lint, build and the Jest suites on Linux for every push
+  and pull request; macOS on demand; Windows only when started by hand; older Chrome versions every Monday. Pushes and pull
   requests that change only documentation (Markdown files, `docs/links.yaml`) skip it, and so does
   the built-Javascript branch (`js-branch.yml`).
 - **Stealth Score** (`stealth-score.yml`): open bot detectors and DoubleAgent against Hero and a
