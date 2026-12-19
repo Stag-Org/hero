@@ -1025,6 +1025,10 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
 - A request is sent once when it goes over a reused HTTP/1.1 connection that the server answers and
   then closes at once (`Connection: close`). Hero took the closed connection for a dead one and sent
   the request again on a new one, so the website saw it twice. _Unreleased, #165._
+- Starting a session with a user profile that holds storage no longer opens a connection to each
+  stored site. Chrome preconnected to every stored origin while Hero installed the storage, and Hero
+  checked whether the site speaks HTTP/2, so each site saw a TLS handshake from the session's IP at
+  every session start. Hero now refuses those preconnects. _Unreleased, #127._
 
 ### Reliability
 

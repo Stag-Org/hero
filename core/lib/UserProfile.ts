@@ -111,7 +111,11 @@ export default class UserProfile {
       storageDomains: origins?.length,
     });
     const browserContext = session.requireBrowserContext();
+    // Every install request is answered from CDP below, but Chrome still preconnects to each
+    // origin. Refuse those tunnels so the sites see no connection from this session (#127)
+    const requestSession = session.mitmRequestSession;
     try {
+      requestSession.refuseConnects = true;
       browserContext.resources.isCollecting = false;
       page.storeEventsWithoutListeners = false;
 
@@ -192,6 +196,7 @@ ${script}
       page.runPageScripts = true;
       await browserContext.initializePage(page);
     } finally {
+      requestSession.refuseConnects = false;
       browserContext.resources.isCollecting = true;
       log.stats('UserProfile.installedStorage', { sessionId, parentLogId });
     }
