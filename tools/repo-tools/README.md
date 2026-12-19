@@ -16,6 +16,9 @@ Packages, because its server builds `double-agent/` without the rest of the repo
 - `bin/paths.js`: rewrites paths in the built files so they point into the build tree
   (`adjustPaths.js`).
 - `bin/version-bump.js` (`pnpm run version:bump`) and `bin/version-check.js` (`pnpm run version:check`).
+- `bin/release-version-check.js`: the Release workflow's check that every package a release
+  publishes has the release version (`releaseVersionCheck.js`, see `RELEASING.md`). Not a bin of the
+  package. `node --test test/releaseVersionCheck.test.js` runs it on a mismatched fixture.
 
 ## Bins
 

@@ -67,16 +67,22 @@ and pull request. `MIGRATING.md` tags each item with the release it first shippe
    `package.json` version and the `@stag-org/*` dependency versions), add the `CHANGELOG.md` entry,
    and move the `MIGRATING.md` items from Unreleased to the new version. Merge it when its checks
    pass, and wait for the Test Matrix run on `main` to pass.
+   `node tools/repo-tools/bin/release-version-check.js` checks the versions locally (step 2 runs it).
 2. **Dry run.** Start the **Release** workflow on `main` with `dry_run` on (the default). It checks
-   that every published package has the version, that neither the tag nor the packages exist yet,
-   that `CHANGELOG.md` has the version and `MIGRATING.md` has nothing Unreleased, and that the Test
-   Matrix passed on that commit; then it builds the Go `connect` binaries. Nothing is tagged or
-   published.
-3. **Release.** Start it again with `dry_run` off. After the same checks it pushes the tag
-   `v<version>`, creates the GitHub release with the binaries and the version's `CHANGELOG.md`
+   that every published package has the version and depends on the others at that version, that
+   neither the tag nor the packages exist yet, that `CHANGELOG.md` has the version and `MIGRATING.md`
+   has nothing Unreleased, and that the Test Matrix passed on that commit; then it builds the Go
+   `connect` binaries. Nothing is tagged or published. The published packages are the workspace
+   packages that are not private once their `package.dist.json` is applied (so `commons` and `net`
+   are), except `tools/repo-tools`.
+3. **Release.** Start it again with `dry_run` off. After the same checks and build it pushes the tag
+   `v<version>`, creates the GitHub release with those binaries and the version's `CHANGELOG.md`
    section as its notes, and publishes each `@stag-org` package to GitHub Packages (the "Publish
-   Packages" workflow). A failed check stops the run before anything is tagged. If publishing fails
-   part way, run "Publish Packages" with the tag: it skips versions that are already published.
+   Packages" workflow). A failed check or build stops the run before anything is tagged, so it can
+   be started again once fixed. If it fails after pushing the tag, use **Re-run failed jobs**: a new
+   run stops at the existing tag, but a re-run of the failed job accepts the tag at the same commit
+   and finishes the release. If only publishing fails part way, run "Publish Packages" with the tag:
+   it skips versions that are already published.
 
 Only the repository's own workflow token is used: no step runs on a developer's machine.
 
