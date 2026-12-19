@@ -377,6 +377,44 @@ localStorage.setItem('Test1', 'value1');
     expect(urls.filter(url => /site1\.test|site2\.test/i.test(url))).toEqual([]);
   });
 
+  it('should not connect to a stored site during profile "install", then use HTTP/2 there', async () => {
+    const server = await Helpers.runHttp2Server((req, res) => {
+      res.setHeader('content-type', 'text/html');
+      res.end('<html><body><h1>Stored site</h1></body></html>');
+    });
+    let connections = 0;
+    server.on('connection', () => (connections += 1));
+
+    const meta = await connection.createSession({
+      userProfile: {
+        cookies: [],
+        storage: {
+          [server.baseUrl]: {
+            indexedDB: [],
+            localStorage: [['installed', 'yes']],
+            sessionStorage: [],
+          },
+        },
+      },
+    });
+    const tab = Session.getTab(meta);
+    Helpers.needsClosing.push(tab!.session);
+    // Chrome preconnects to each stored origin while the profile is installed (#127)
+    expect(connections).toBe(0);
+
+    await tab!.goto(`${server.baseUrl}/visit`);
+    await tab!.waitForLoad('DomContentLoaded');
+    expect(connections).toBeGreaterThan(0);
+    const protocol = await tab!.getJsValue<string>(
+      `performance.getEntriesByType('navigation')[0].nextHopProtocol`,
+      { world: 'main' },
+    );
+    expect(protocol).toBe('h2');
+    expect(
+      await tab!.getJsValue<string>(`localStorage.getItem('installed')`, { world: 'main' }),
+    ).toBe('yes');
+  });
+
   it('should not override changed variables on a second page load in a domain', async () => {
     const meta = await connection.createSession({
       userProfile: {

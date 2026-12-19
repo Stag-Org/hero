@@ -310,6 +310,11 @@ export default class MitmProxy {
     if (!sessionId) {
       return RequestSession.sendNeedsAuth(socket);
     }
+    if (this.sessionById[sessionId]?.refuseConnects) {
+      // nothing reaches the site, and no tunnel is left for Chrome to reuse later
+      socket.end('HTTP/1.1 502 Bad Gateway\r\n\r\n');
+      return;
+    }
     this.serverConnects.add(socket);
 
     socket.write('HTTP/1.1 200 Connection established\r\n\r\n');

@@ -57,6 +57,10 @@ export default class RequestSession
 
   // use this to bypass the mitm and just return a dummy response (ie for UserProfile setup)
   public bypassAllWithEmptyResponse?: boolean;
+  // Refuse every CONNECT for this session, without contacting the site (ie while a UserProfile's
+  // storage is installed: Chrome preconnects to each stored origin, and checking whether the site
+  // speaks HTTP/2 would open a connection to it)
+  public refuseConnects?: boolean;
   public bypassResourceRegistrationForHost?: URL;
   public browserRequestMatcher?: IBrowserRequestMatcher;
   public logger: IBoundLog;
