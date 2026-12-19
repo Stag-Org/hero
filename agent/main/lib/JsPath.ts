@@ -141,9 +141,12 @@ export class JsPath implements IJsPathFunctions {
   protected replaceRedirectedJsPathNodePointer(jsPath: IJsPath): void {
     if (typeof jsPath[0] === 'number') {
       let id = jsPath[0];
+      // redirects can form a cycle, so follow each one once and stop at the last node not yet visited
+      const visitedIds = new Set<number>([id]);
       while (id) {
         const nextId = this.nodeIdRedirectToNewNodeId[id];
-        if (nextId === undefined || nextId === id) break;
+        if (nextId === undefined || visitedIds.has(nextId)) break;
+        visitedIds.add(nextId);
         id = nextId;
       }
       jsPath[0] = id;
