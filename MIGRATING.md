@@ -22,6 +22,9 @@ commit.
 - **`2.0.0-alpha.37`** (2026-12-15): JavaScript runs in the isolated world by default, fewer launch
   flags, device screens, `hero.request`, challenge pages, languages from IP, virtual display mode,
   HTTP/2 priority like Chrome, stealth fixes.
+- **`2.0.0-alpha.38`** (2026-12-19): ad blocking, MCP server, unpacked extensions, native mode,
+  Patchright or Puppeteer on a session's browser, Hero Core as a Docker service and
+  `hero-core start`, `@stag-org/awaited-dom`, `@stag-org` Chrome packages only, pnpm, strict types.
 - **Unreleased**: on `main`, not yet in a release.
 
 Issue and pull request numbers (#n) refer to
@@ -80,11 +83,12 @@ organization.
 | `@ulixee/awaited-dom`                 | `@stag-org/awaited-dom`                 |
 
 `@ulixee/awaited-dom` (the AwaitedDOM types and classes that `hero.document` and query results use)
-is `@stag-org/awaited-dom` since Unreleased (#130): change imports such as
+is `@stag-org/awaited-dom` since 2.0.0-alpha.38 (#130): change imports such as
 `@ulixee/awaited-dom/base/interfaces/super` to `@stag-org/awaited-dom/base/interfaces/super`. Hero
 no longer installs any `@ulixee/*` package. `@ulixee/cloud` is a separate Ulixee project that this
-fork does not publish or support: since Unreleased the client no longer looks for it or recommends
-it, and errors point to `CoreServer` instead. See [docs/futures/cloud.md](docs/futures/cloud.md).
+fork does not publish or support: since 2.0.0-alpha.38 the client no longer looks for it or
+recommends it, and errors point to `CoreServer` instead. See
+[docs/futures/cloud.md](docs/futures/cloud.md).
 
 Before:
 
@@ -164,7 +168,7 @@ every pull request. Chrome 120 is no longer tested.
 
 #### Older Chromes are `@stag-org` packages too
 
-_Unreleased (#131)._ Chrome 135 and 130 are now Stag-Org packages, so the fork installs no
+_Since 2.0.0-alpha.38 (#131)._ Chrome 135 and 130 are now Stag-Org packages, so the fork installs no
 `@ulixee/chrome-*` package anywhere (Ulixee's packages are no longer maintained):
 
 | Package                  | Used for                                               |
@@ -192,7 +196,7 @@ pnpm add @stag-org/chrome-135-0 --allow-build=@stag-org/chrome-135-0   # GitHub 
 export ULX_DEFAULT_BROWSER_ID=chrome-135-0
 ```
 
-_Unreleased._ Hero looks up `@stag-org/chrome-N-0` only, as Ulixee Hero looked up only
+_Since 2.0.0-alpha.38._ Hero looks up `@stag-org/chrome-N-0` only, as Ulixee Hero looked up only
 `@ulixee/chrome-N-0`. A Ulixee Chrome package you installed yourself (`@ulixee/chrome-143-0`, for
 example) is no longer used: install the `@stag-org` package of that version instead.
 
@@ -529,9 +533,9 @@ folder.
 
 ### 13. Smaller behaviour changes
 
-- **Windows hosts aren't supported.** _Unreleased (decided 2026-12-19)._ Hero is tested on Linux
-  (every pull request) and macOS (on demand) only. The Windows code is still there, but nothing
-  checks it on each change. Emulating Windows devices is unchanged. See
+- **Windows hosts aren't supported.** _Since 2.0.0-alpha.38 (decided 2026-12-19)._ Hero is tested on
+  Linux (every pull request) and macOS (on demand) only. The Windows code is still there, but
+  nothing checks it on each change. Emulating Windows devices is unchanged. See
   [docs/decisions/windows-hosts.md](docs/decisions/windows-hosts.md).
 - **Proxy failures have their own error.** _Since 2.0.0-alpha.36 (#63)._ A dead or refusing upstream
   proxy used to reach `goto` as Chrome's `net::ERR_HTTP_RESPONSE_CODE_FAILURE`, the same as a
@@ -574,18 +578,19 @@ folder.
 - **Injected script names.** _Since 2.0.0-alpha.37 (#43)._ The browser emulator's injected script is
   named like a bundle file (`chunk-<8 hex>.js`), per session, instead of `<anonymous-0.x>`. Code
   that filtered stack traces on the old name needs the new pattern.
-- **Web Bluetooth and Web Share on Linux.** _Unreleased (#98)._ On a Linux host, Chrome starts with
-  `--enable-blink-features=WebBluetooth,WebShare`, which Windows and macOS Chrome have on by
-  default. `navigator.bluetooth`, `navigator.share` and `navigator.canShare` are Chrome's own
+- **Web Bluetooth and Web Share on Linux.** _Since 2.0.0-alpha.38 (#98)._ On a Linux host, Chrome
+  starts with `--enable-blink-features=WebBluetooth,WebShare`, which Windows and macOS Chrome have
+  on by default. `navigator.bluetooth`, `navigator.share` and `navigator.canShare` are Chrome's own
   instead of emulator polyfills, so calls reach Chrome: a Linux server has no Bluetooth adapter or
   share service, so `requestDevice()` and `share()` fail as on a desktop without them. macOS
   sessions keep reporting `getAvailability()` as `true`.
 - **Stricter types in `@stag-org/commons`, `@stag-org/net`, the MITM proxy, the agent, the client,
-  Core and Time Travel.** _Unreleased (#59)._ `commons`, `specification`, `net`, `js-path`,
-  `agent/mitm-socket`, `agent/mitm`, `agent/main`, `interfaces`, `client`, `plugin-utils`, `core`,
-  `timetravel`, the MCP server (`mcp`), the default human emulator, the default browser emulator,
-  `real-user-agents`, `execute-js` and the ad blocker now compile with `strict: true`, so some types
-  say what the code already returned. This only matters to code compiled with `strictNullChecks`:
+  Core and Time Travel.** _Since 2.0.0-alpha.38 (#59)._ `commons`, `specification`, `net`,
+  `js-path`, `agent/mitm-socket`, `agent/mitm`, `agent/main`, `interfaces`, `client`,
+  `plugin-utils`, `core`, `timetravel`, the MCP server (`mcp`), the default human emulator, the
+  default browser emulator, `real-user-agents`, `execute-js` and the ad blocker now compile with
+  `strict: true`, so some types say what the code already returned. This only matters to code
+  compiled with `strictNullChecks`:
 
   - These can return `null`: `toUrl`, `getProxyForUrl`, `SourceLoader.getSource` and
     `getFileContents`, `UlixeeConfig.findConfigDirectory`, `UlixeeHostsConfig.getVersionHost` and
@@ -849,29 +854,29 @@ _Since 2.0.0-alpha.36 (#18 to #23), screens since 2.0.0-alpha.37._
 
 ### Ad and tracker blocking
 
-_Unreleased (#58)._ `blockAds: true` (or `{ lists, allow }`) blocks requests that match filter lists
-in EasyList syntax (EasyList and EasyPrivacy by default) before they reach the network. Lists are
-downloaded only by `pnpm exec hero-ad-blocker update`, never by a session. A blocked request fails as it
-does with a browser content blocker, and the resource records the rule in `blockedBy`. See
-[Block Ads](docs/overview/configuration.md#block-ads). Network hooks' `shouldInterceptRequest` now
-also receives the request's method and headers, and may return `{ blockedBy, failRequest }` instead
-of `true`.
+_Since 2.0.0-alpha.38 (#58)._ `blockAds: true` (or `{ lists, allow }`) blocks requests that match
+filter lists in EasyList syntax (EasyList and EasyPrivacy by default) before they reach the network.
+Lists are downloaded only by `pnpm exec hero-ad-blocker update`, never by a session. A blocked
+request fails as it does with a browser content blocker, and the resource records the rule in
+`blockedBy`. See [Block Ads](docs/overview/configuration.md#block-ads). Network hooks'
+`shouldInterceptRequest` now also receives the request's method and headers, and may return
+`{ blockedBy, failRequest }` instead of `true`.
 
 ### MCP server and page-to-Markdown for AI agents
 
-_Unreleased (#57)._ New package `@stag-org/hero-mcp`: `pnpm exec hero-mcp` serves Hero's browsing tools
-(`navigate`, `snapshot`, `read_markdown`, `click`, `type`, `select`, `scroll`, `wait_for`,
-`screenshot`, tabs, cookies) to MCP clients over stdio, or over Streamable HTTP with a required
-token. Snapshots give each control a `ref` (Hero's node id) and Markdown is converted in Node from
-the page as read in the isolated world. The operator sets proxy, identity, domain rules and a page
-budget; the model can't. `select` uses the keyboard; where the arrow keys don't change a select
-(Chrome on macOS), it sets the option by script, so the page sees untrusted events, and says so in
-its result (#151). See [mcp/README.md](mcp/README.md).
+_Since 2.0.0-alpha.38 (#57)._ New package `@stag-org/hero-mcp`: `pnpm exec hero-mcp` serves Hero's
+browsing tools (`navigate`, `snapshot`, `read_markdown`, `click`, `type`, `select`, `scroll`,
+`wait_for`, `screenshot`, tabs, cookies) to MCP clients over stdio, or over Streamable HTTP with a
+required token. Snapshots give each control a `ref` (Hero's node id) and Markdown is converted in
+Node from the page as read in the isolated world. The operator sets proxy, identity, domain rules
+and a page budget; the model can't. `select` uses the keyboard; where the arrow keys don't change a
+select (Chrome on macOS), it sets the option by script, so the page sees untrusted events, and says
+so in its result (#151). See [mcp/README.md](mcp/README.md).
 
 ### Unpacked Chrome extensions
 
-_Unreleased (#62)._ `extensions: ['extensions/my-extension']` loads unpacked extensions into the
-session's browser through DevTools (`Extensions.loadUnpacked`), since Chrome 137 ignores
+_Since 2.0.0-alpha.38 (#62)._ `extensions: ['extensions/my-extension']` loads unpacked extensions
+into the session's browser through DevTools (`Extensions.loadUnpacked`), since Chrome 137 ignores
 `--load-extension`. Folders must be inside Core's dataDir unless the operator sets
 `HeroCore.allowExtensionsOutsideDataDir = true`. Sessions with different extensions never share a
 browser. Needs Chrome 146 or newer (the first whose `Extensions.loadUnpacked` takes
@@ -881,25 +886,26 @@ context, so Hero refuses the session instead). See
 
 ### Native mode: the machine Hero runs on
 
-_Unreleased (#45)._ `emulation: 'native'` (or `ULX_EMULATION=native`) makes a session claim to be
-the machine Hero runs on, with the Chrome that runs: no injected scripts and no device overrides, so
-user agent, client hints, platform, cores, memory, screen and GPU are Chrome's own in pages, frames
-and workers. Headless Chrome's `HeadlessChrome` token is replaced, with this machine's client hints.
-Network behaviour follows the running Chrome (Linux uses its Chrome version's Windows data, which
-has the same header order and HTTP/2 settings). Emulation stays the default. Headless Chrome before
-139 reports an empty `formFactors` client hint in native mode (DevTools can't set it before 139). On
-Linux, Chrome before 137 reports the kernel version as `platformVersion`, and native mode does the
-same. See [Native Mode](docs/advanced-concepts/native-mode.md).
+_Since 2.0.0-alpha.38 (#45)._ `emulation: 'native'` (or `ULX_EMULATION=native`) makes a session
+claim to be the machine Hero runs on, with the Chrome that runs: no injected scripts and no device
+overrides, so user agent, client hints, platform, cores, memory, screen and GPU are Chrome's own in
+pages, frames and workers. Headless Chrome's `HeadlessChrome` token is replaced, with this machine's
+client hints. Network behaviour follows the running Chrome (Linux uses its Chrome version's Windows
+data, which has the same header order and HTTP/2 settings). Emulation stays the default. Headless
+Chrome before 139 reports an empty `formFactors` client hint in native mode (DevTools can't set it
+before 139). On Linux, Chrome before 137 reports the kernel version as `platformVersion`, and native
+mode does the same. See [Native Mode](docs/advanced-concepts/native-mode.md).
 
 ### Drive a session's browser with Patchright or Puppeteer
 
-_Unreleased (#55)._ `allowExternalDriver: true` gives the session a browser of its own, in Chrome's
-default context, with a debugging port on 127.0.0.1; `hero.getCdpEndpoint()` returns its WebSocket
-URL for Patchright's `chromium.connectOverCDP` or Puppeteer's `connect`. Pages the client opens get
-the session's identity and go through Hero's network layer. Use Patchright: stock Playwright and
-Puppeteer switch on the `Runtime` domain, which a page can detect. Also fixed: a tab another CDP
-client opens outside a session's context used to stay paused forever; Hero now lets it run, without
-the session's preparation. See [External Drivers](docs/advanced-concepts/external-drivers.md).
+_Since 2.0.0-alpha.38 (#55)._ `allowExternalDriver: true` gives the session a browser of its own, in
+Chrome's default context, with a debugging port on 127.0.0.1; `hero.getCdpEndpoint()` returns its
+WebSocket URL for Patchright's `chromium.connectOverCDP` or Puppeteer's `connect`. Pages the client
+opens get the session's identity and go through Hero's network layer. Use Patchright: stock
+Playwright and Puppeteer switch on the `Runtime` domain, which a page can detect. Also fixed: a tab
+another CDP client opens outside a session's context used to stay paused forever; Hero now lets it
+run, without the session's preparation. See
+[External Drivers](docs/advanced-concepts/external-drivers.md).
 
 ### Headed Chrome on a virtual display
 
@@ -910,10 +916,10 @@ default, and `showChrome: true` is the same as `'headed'`. `docker/Dockerfile` b
 runs this way. See [Display Modes](docs/advanced-concepts/display-modes.md) for what differs between
 the modes and what each costs.
 
-_Unreleased (follow-up to #54)._ In `headed` and `virtual` modes, Chrome drops clicks and keys sent
-to a new page before its first frame reaches the screen. Every mouse and keyboard event, including
-`page.keyboard` and `page.mouse` in the agent, now waits for that (once per page load, at most 5
-seconds), where Hero used to give up after one second and the agent didn't wait at all.
+_Since 2.0.0-alpha.38 (follow-up to #54)._ In `headed` and `virtual` modes, Chrome drops clicks and
+keys sent to a new page before its first frame reaches the screen. Every mouse and keyboard event,
+including `page.keyboard` and `page.mouse` in the agent, now waits for that (once per page load, at
+most 5 seconds), where Hero used to give up after one second and the agent didn't wait at all.
 
 ### Choose the JavaScript world per call
 
@@ -930,15 +936,16 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
 
 ### For operators and contributors
 
-- **Hero Core as a service** (#153, part): _Unreleased._ `docker/Dockerfile` has a `server` target
-  that runs `CoreServer` on port 1818 (`docker/server.js`), with `HERO_CORE_AUTH_TOKEN` required (32
-  characters or more), JSON log lines and a clean stop on SIGTERM. A client created without
-  `connectionToCore` connects to `HERO_CORE_HOST` with `HERO_CORE_AUTH_TOKEN`. See
-  [docker/README.md](docker/README.md#hero-core-as-a-service).
-- **`hero-core start`** (#153, part): _Unreleased._ `pnpm exec hero-core start [--port] [--host]`
-  (a bin of `@stag-org/hero-core`) starts a Core with a `CoreServer` and registers its address and
-  token in Hero's hosts file (readable only by the user), so `new Hero()` with no options finds it.
-  This replaces what `npx @ulixee/cloud start` did. The examples use it.
+- **Hero Core as a service** (#153, part): _Since 2.0.0-alpha.38._ `docker/Dockerfile` has a
+  `server` target that runs `CoreServer` on port 1818 (`docker/server.js`), with
+  `HERO_CORE_AUTH_TOKEN` required (32 characters or more), JSON log lines and a clean stop on
+  SIGTERM. A client created without `connectionToCore` connects to `HERO_CORE_HOST` with
+  `HERO_CORE_AUTH_TOKEN`. See [docker/README.md](docker/README.md#hero-core-as-a-service).
+- **`hero-core start`** (#153, part): _Since 2.0.0-alpha.38._
+  `pnpm exec hero-core start [--port] [--host]` (a bin of `@stag-org/hero-core`) starts a Core with
+  a `CoreServer` and registers its address and token in Hero's hosts file (readable only by the
+  user), so `new Hero()` with no options finds it. This replaces what `npx @ulixee/cloud start` did.
+  The examples use it.
 - **Stealth Score** (`stealth-score/`, the "Stealth Score" workflow): runs Hero and a plain Chrome
   through four open bot detectors (rebrowser-bot-detector, CreepJS, BotD, Brotector) and DoubleAgent
   on loopback, and reports where Hero does worse than the plain Chrome. It also gates a new Chrome
@@ -962,18 +969,19 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
   `@stag-org/repo-tools` in `tools/repo-tools`, published to GitHub Packages for DoubleAgent. Its
   bins are `stag-repo-after-build`, `stag-repo-adjust-paths`, `stag-repo-version-bump` and
   `stag-repo-version-check` (were `ulx-repo-*`).
-- **pnpm instead of yarn**: _Unreleased._ The repository and DoubleAgent build with pnpm 12 (`devEngines` in
-  `package.json` requires the major version only); `yarn.lock` and the bundled Yarn 1 are gone. The
-  workspaces are listed in `pnpm-workspace.yaml`, which also lists the dependencies whose install
-  scripts may run (`allowBuilds`). Run `pnpm run build`, `pnpm --filter <package> run <script>` and
-  `pnpm exec jest`. `@stag-org/repo-tools` 1.2.0 reads `pnpm-workspace.yaml`. The DoubleAgent server
-  gets pnpm through corepack: run `server/provision.sh` again before the next deploy.
-- **Workspace package names**: _Unreleased._ The private workspace packages are `@stag-org/*` too
-  (`@stag-org/hero-testing`, `@stag-org/unblocked-agent-testing`, `@stag-org/double-agent-stacks`,
-  `@stag-org/unblocked-browser-profiler` and the rest), so `pnpm --filter` and imports in tests use the
-  new names. None of them is published. Each package's own `CHANGELOG.md` (Ulixee's, generated by
-  lerna) is gone; the root `CHANGELOG.md` is the changelog, and `version:bump` no longer writes
-  per-package ones.
+- **pnpm instead of yarn**: _Since 2.0.0-alpha.38._ The repository and DoubleAgent build with pnpm
+  12 (`devEngines` in `package.json` requires the major version only); `yarn.lock` and the bundled
+  Yarn 1 are gone. The workspaces are listed in `pnpm-workspace.yaml`, which also lists the
+  dependencies whose install scripts may run (`allowBuilds`). Run `pnpm run build`,
+  `pnpm --filter <package> run <script>` and `pnpm exec jest`. `@stag-org/repo-tools` 1.2.0 reads
+  `pnpm-workspace.yaml`. The DoubleAgent server gets pnpm through corepack: run
+  `server/provision.sh` again before the next deploy.
+- **Workspace package names**: _Since 2.0.0-alpha.38._ The private workspace packages are
+  `@stag-org/*` too (`@stag-org/hero-testing`, `@stag-org/unblocked-agent-testing`,
+  `@stag-org/double-agent-stacks`, `@stag-org/unblocked-browser-profiler` and the rest), so `pnpm
+  --filter` and imports in tests use the new names. None of them is published. Each package's own
+  `CHANGELOG.md` (Ulixee's, generated by lerna) is gone; the root `CHANGELOG.md` is the changelog,
+  and `version:bump` no longer writes per-package ones.
 
 ---
 
@@ -1011,20 +1019,22 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
   rounded when Chrome rounds the other values, and precise (the host's own, when it rounds to the
   emulated limit) when they are precise. Hero reads and patches memory only when the host's heap
   limit rounds differently from the device's (a 4 GB device, or a host with little memory), so
-  elsewhere a page's first `performance.memory` read is precise, as in Chrome. _Unreleased, #72._
+  elsewhere a page's first `performance.memory` read is precise, as in Chrome. _Since
+  2.0.0-alpha.38, #72._
 - Mouse events report the emulated window's place on the screen: `screenX`/`screenY` of a mouse
   event equal `window.screenX`/`screenY` plus the window frame plus `clientX`/`clientY`, as on a
   real desktop. Chrome takes them from its real window, so on a Linux host Hero moves that window.
   They used to be `clientX + 10` and `clientY + 97` in every session (still so on other hosts).
   Needs Chrome 142 or newer when headless: older headless Chrome reports `clientX` and `clientY`
-  whatever its window's place. _Unreleased, #107._
+  whatever its window's place. _Since 2.0.0-alpha.38, #107._
 - Fewer replaced functions a page can find (94 in a page and 22 in a worker before, 36 and 19 now,
   macOS profile): Web Bluetooth and Web Share are Chrome's own (see above); the permissions policy
   lists and `viewport.segments` are no longer replaced; `Object.keys` and friends are replaced only
   when a profile needs a reorder; `pdfViewerEnabled` only when Chrome reports something else. The
   screen, `deviceMemory`, `hardwareConcurrency` and `platform` getters give the same answer when
   taken from another frame, polyfilled functions reject prototype cycles as Chrome does, and voices
-  no longer redefine `SpeechSynthesisVoice.prototype` on each `getVoices()` call. _Unreleased, #98._
+  no longer redefine `SpeechSynthesisVoice.prototype` on each `getVoices()` call. _Since
+  2.0.0-alpha.38, #98._
 - Hero's `Proxy`, `SharedWorker` and WebAssembly error classes behave like Chrome's. _Since
   2.0.0-alpha.37, #73._
 - Request headers follow Chrome's recorded order; client hints come after `sec-fetch-dest` only
@@ -1036,14 +1046,15 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
 - Hero's input events carry a real mouse's and keyboard's fields: a pressed button reports
   `pressure` 0.5 and its `buttons` bit, a double click is two presses (`detail` 1, then 2, with a
   `click` for each), wheel events happen at the pointer instead of the page's top-left corner, and
-  typing a capital or a shifted symbol holds Shift around the key. _Unreleased, #53 (partly)._
+  typing a capital or a shifted symbol holds Shift around the key. _Since 2.0.0-alpha.38, #53
+  (partly)._
 - A request is sent once when it goes over a reused HTTP/1.1 connection that the server answers and
   then closes at once (`Connection: close`). Hero took the closed connection for a dead one and sent
-  the request again on a new one, so the website saw it twice. _Unreleased, #165._
+  the request again on a new one, so the website saw it twice. _Since 2.0.0-alpha.38, #165._
 - Starting a session with a user profile that holds storage no longer opens a connection to each
   stored site. Chrome preconnected to every stored origin while Hero installed the storage, and Hero
   checked whether the site speaks HTTP/2, so each site saw a TLS handshake from the session's IP at
-  every session start. Hero now refuses those preconnects. _Unreleased, #127._
+  every session start. Hero now refuses those preconnects. _Since 2.0.0-alpha.38, #127._
 
 ### Reliability
 
