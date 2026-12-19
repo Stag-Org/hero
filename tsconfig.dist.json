@@ -16,7 +16,7 @@
       "path": "awaited-dom/tsconfig.dist.json"
     }
   ],
-  "include": ["**/*.ts", "**/*.js", "**/*.json", ".eslintrc.js"],
+  "include": ["**/*.ts", "**/*.js", "**/*.json"],
   "exclude": [
     "**/tsconfig*.json",
     "node_modules",
