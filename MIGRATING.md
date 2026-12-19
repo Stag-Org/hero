@@ -935,6 +935,10 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
   characters or more), JSON log lines and a clean stop on SIGTERM. A client created without
   `connectionToCore` connects to `HERO_CORE_HOST` with `HERO_CORE_AUTH_TOKEN`. See
   [docker/README.md](docker/README.md#hero-core-as-a-service).
+- **`hero-core start`** (#153, part): _Unreleased._ `pnpm exec hero-core start [--port] [--host]`
+  (a bin of `@stag-org/hero-core`) starts a Core with a `CoreServer` and registers its address and
+  token in Hero's hosts file (readable only by the user), so `new Hero()` with no options finds it.
+  This replaces what `npx @ulixee/cloud start` did. The examples use it.
 - **Stealth Score** (`stealth-score/`, the "Stealth Score" workflow): runs Hero and a plain Chrome
   through four open bot detectors (rebrowser-bot-detector, CreepJS, BotD, Brotector) and DoubleAgent
   on loopback, and reports where Hero does worse than the plain Chrome. It also gates a new Chrome

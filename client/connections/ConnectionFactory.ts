@@ -19,6 +19,7 @@ const noCoreRemedy = `Start a Hero Core and connect to it, or run Core in the sa
 - Start a CoreServer (see examples/server.ts) and pass its address:
     new Hero({ connectionToCore: { host: 'localhost:1337', authToken } })
   or set HERO_CORE_HOST and HERO_CORE_AUTH_TOKEN, and create Hero with no connectionToCore.
+- Or run \`pnpm exec hero-core start\` (from @stag-org/hero-core) on this machine: Hero then finds it with no options.
 - Or use @stag-org/hero-playground, which runs Hero Core inside your script.`;
 
 export default class ConnectionFactory {
@@ -44,11 +45,12 @@ export default class ConnectionFactory {
       });
       connection = new ConnectionToHeroCore(transport, undefined, callsiteLocator);
     } else {
-      const host = UlixeeHostsConfig.global.getVersionHost(version);
+      const hostConfig = UlixeeHostsConfig.global.getVersionHostConfig(version);
 
-      if (host) {
-        const transport = new WsTransportToCore(ConnectionToHeroCore.resolveHost(host), {
-          authToken: options.authToken,
+      if (hostConfig) {
+        // `hero-core start` registers its address and token here
+        const transport = new WsTransportToCore(ConnectionToHeroCore.resolveHost(hostConfig.host), {
+          authToken: options.authToken ?? hostConfig.authToken,
         });
         connection = new ConnectionToHeroCore(transport, { ...options, version }, callsiteLocator);
       } else if (UlixeeHostsConfig.global.hasHosts()) {

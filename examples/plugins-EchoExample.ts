@@ -1,11 +1,9 @@
 import Core from '@stag-org/hero-core';
-import Hero from '@stag-org/hero';
+import Hero from '@stag-org/hero-playground';
 import * as Path from 'path';
 
-// NOTE: Ulixee Hero ran this with a Ulixee Cloud in the same process. This fork has no Cloud (see
-// docs/futures/cloud.md): ./server starts a CoreServer, so pass its address and token to Hero as
-// connectionToCore.
-import './server';
+// NOTE: the plugin has to run in Core too, so this example runs Core in the same process with
+// @stag-org/hero-playground.
 
 async function run() {
   // For security, need to explicitly activate dynamic loading to allow Core to load a random path.
