@@ -23,6 +23,7 @@ import IWaitForOptions from '@stag-org/hero-interfaces/IWaitForOptions';
 import IFrameMeta from '@stag-org/hero-interfaces/IFrameMeta';
 import { IJsWorldOptions, mainWorldHint } from '@stag-org/hero-interfaces/IJsWorld';
 import * as Os from 'os';
+import * as Path from 'path';
 import INavigation from '@stag-org/unblocked-specification/agent/browser/INavigation';
 import { TypedEventEmitter } from '@stag-org/commons/lib/eventUtils';
 import { DomActionType } from '@stag-org/hero-interfaces/IDomChangeEvent';
@@ -180,7 +181,9 @@ export default class FrameEnvironment
       this.frame.close();
       this.logger.stats('FrameEnvironment.Closed', { parentLogId });
       for (const path of this.filePathsToClean) {
-        Fs.promises.unlink(path).catch(() => null);
+        Fs.promises
+          .rm(path, { recursive: true, force: true })
+          .catch(error => this.logger.warn('FrameEnvironment.CleanupFilesError', { error, path }));
       }
       this.events.close();
       this.commandRecorder.cleanup();
@@ -670,15 +673,19 @@ b) Use the UserProfile feature to set cookies for 1 or more domains before they'
     jsPath: IJsPath,
     files: { name: string; data: Buffer }[],
   ): Promise<void> {
-    const tmpDir = await Fs.promises.mkdtemp(`${Os.tmpdir()}/hero-upload`);
+    const tmpDir = await Fs.promises.mkdtemp(Path.join(Os.tmpdir(), 'hero-upload'));
+    this.filePathsToClean.push(tmpDir);
     const filepaths: string[] = [];
     for (const file of files) {
-      const fileName = `${tmpDir}/${file.name}`;
+      // only use the last part of the name, so the file is always written inside tmpDir
+      const fileName = Path.join(tmpDir, Path.basename(file.name));
+      if (Path.dirname(fileName) !== tmpDir) {
+        throw new Error(`Invalid file name for upload: ${JSON.stringify(file.name)}`);
+      }
       filepaths.push(fileName);
       await Fs.promises.writeFile(fileName, file.data);
     }
     await this.frame.setFileInputFiles(jsPath[0] as number, filepaths);
-    this.filePathsToClean.push(tmpDir);
   }
 
   public addRemoteEventListener(
