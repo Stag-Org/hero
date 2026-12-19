@@ -285,8 +285,10 @@ were common in 2020.
 **Status:** #146 part 2 added the request types below (except Private Network Access preflights, which
 Chrome replaced with its Local Network Access permission prompt, and which a public server can't trigger;
 CORS preflights stay with `http-xhr`), a client-hints analyse plugin, the `sec-ch-ua-form-factors` hint and
-the cookie variants. The missing `formFactors` came from the reference's Chrome build: 158.0.8127.37
-returned none, 158.0.8127.109 returns `["Desktop"]` on BrowserStack and on a real Mac.
+the cookie variants. The missing `formFactors` came from the reference's age: those profiles were collected
+before the page asked for `formFactors` (PR 82). Every Chrome 158 reference collected since returns
+`["Desktop"]`. Run against the new references, these pages found two Hero leaks: request headers that
+differ from Chrome's for newer request types (#258), and ignored `103 Early Hints` (#259).
 
 ### Request types not exercised
 
