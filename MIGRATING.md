@@ -1044,6 +1044,9 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
   stored site. Chrome preconnected to every stored origin while Hero installed the storage, and Hero
   checked whether the site speaks HTTP/2, so each site saw a TLS handshake from the session's IP at
   every session start. Hero now refuses those preconnects. _Unreleased, #127._
+- A page whose server sends `103 Early Hints` gets its hinted resources fetched early, as in Chrome.
+  Hero's MITM didn't pass the 103 on, so Chrome only fetched them once the final response arrived,
+  and the website could tell from its logs that the hint was ignored. _Unreleased, #259._
 
 ### Reliability
 

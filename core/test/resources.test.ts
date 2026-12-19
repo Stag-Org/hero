@@ -78,6 +78,44 @@ test('loads http2 resources', async () => {
   await session!.close();
 });
 
+test('fetches what a 103 Early Hints response preloads, as Chrome does (#259)', async () => {
+  let hintedBeforeFinalResponse = false;
+  let sentFinalResponse = false;
+  const server = await Helpers.runHttp2Server((req, res) => {
+    if (req.url === '/hinted.js') {
+      if (!sentFinalResponse) hintedBeforeFinalResponse = true;
+      res.stream.respond({ ':status': 200, 'content-type': 'application/javascript' });
+      res.stream.end('window.hinted = true;');
+      return;
+    }
+    res.stream.additionalHeaders({
+      ':status': 103,
+      link: '</hinted.js>; rel=preload; as=script',
+    });
+    // the final response comes later, as from a server that is still rendering the page
+    setTimeout(() => {
+      sentFinalResponse = true;
+      res.stream.respond({ ':status': 200, 'content-type': 'text/html' });
+      res.stream.end(`<html><body><script src="/hinted.js"></script></body></html>`);
+    }, 500);
+  });
+
+  const meta = await connection.createSession();
+  const tab = Session.getTab(meta);
+  const session = Session.get(meta.sessionId);
+  Helpers.needsClosing.push(session!);
+  await tab!.goto(server.url);
+  await tab!.waitForLoad('DomContentLoaded');
+
+  // Chrome fetched the script while the page was still on its way. (It may fetch it again for the script tag: plain
+  // Chrome does too, here, because it doesn't reuse a preload from a site whose certificate errors it ignores.)
+  expect(hintedBeforeFinalResponse).toBe(true);
+  const resources = await tab!.waitForResources({ url: /.*\/hinted.js/ });
+  expect(resources.length).toBeGreaterThanOrEqual(1);
+  await expect(tab!.getJsValue('window.hinted', { world: 'main' })).resolves.toBe(true);
+  await session!.close();
+});
+
 test('records a single resource for failed mitm requests', async () => {
   const meta = await connection.createSession();
   const session = Session.get(meta.sessionId);
