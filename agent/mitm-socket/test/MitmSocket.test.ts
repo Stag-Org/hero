@@ -247,6 +247,72 @@ test('should handle upstream disconnects', async () => {
   ).rejects.toThrow();
 });
 
+describe('connected messages', () => {
+  test('should read the first entry of an ACCEPT_CH frame', () => {
+    const tlsConnection = getTlsConnection(443, 'example.com');
+    tlsConnection.onMessage(
+      connectedMessage(
+        Buffer.concat([
+          acceptChEntry('https://a.example', 'Sec-CH-UA-Model, Sec-CH-UA-Platform-Version'),
+          acceptChEntry('https://b.example', 'DPR'),
+        ]),
+      ),
+    );
+    expect(tlsConnection.alps?.acceptCh).toEqual({
+      domain: 'https://a.example',
+      headers: ['Sec-CH-UA-Model', 'Sec-CH-UA-Platform-Version'],
+    });
+  });
+
+  test('should connect when an ACCEPT_CH frame has an empty value', () => {
+    const tlsConnection = getTlsConnection(443, 'example.com');
+    const onConnect = jest.fn();
+    tlsConnection.on('connect', onConnect);
+    expect(() =>
+      tlsConnection.onMessage(connectedMessage(acceptChEntry('https://example.com', ''))),
+    ).not.toThrow();
+    expect(onConnect).toHaveBeenCalledTimes(1);
+    expect(tlsConnection.alps?.acceptCh).toEqual({ domain: 'https://example.com', headers: [] });
+  });
+
+  test('should connect when an ACCEPT_CH frame is truncated', () => {
+    for (const frame of [
+      Buffer.from([0]),
+      acceptChEntry('https://example.com', 'DPR').subarray(0, 20),
+      acceptChEntry('https://example.com', 'DPR').subarray(0, 23),
+    ]) {
+      const tlsConnection = getTlsConnection(443, 'example.com');
+      const onConnect = jest.fn();
+      tlsConnection.on('connect', onConnect);
+      expect(() => tlsConnection.onMessage(connectedMessage(frame))).not.toThrow();
+      expect(onConnect).toHaveBeenCalledTimes(1);
+      expect(tlsConnection.alpn).toBe('h2');
+      expect(tlsConnection.alps?.acceptCh).toBeUndefined();
+    }
+  });
+});
+
+function acceptChEntry(origin: string, value: string): Buffer {
+  const originBytes = Buffer.from(origin);
+  const valueBytes = Buffer.from(value);
+  const entry = Buffer.alloc(4 + originBytes.length + valueBytes.length);
+  entry.writeUInt16BE(originBytes.length, 0);
+  originBytes.copy(entry, 2);
+  entry.writeUInt16BE(valueBytes.length, 2 + originBytes.length);
+  valueBytes.copy(entry, 4 + originBytes.length);
+  return entry;
+}
+
+// the message the connect process sends once it has connected to a server that sent ALPS settings
+function connectedMessage(acceptChFrame: Buffer): any {
+  return {
+    status: 'connected',
+    alpn: 'h2',
+    rawApplicationSettings: Buffer.from([0]).toString('base64'),
+    alps: { AcceptChPayload: acceptChFrame.toString('base64'), Settings: [] },
+  };
+}
+
 function closeAfterTest(session: http2.ClientHttp2Session) {
   Helpers.onClose(() => {
     session.destroy();
