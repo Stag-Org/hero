@@ -14,6 +14,8 @@ The [ConnectionToCore](../advanced-client/connection-to-core.md) to be used by o
 
 All [configurations](../advanced-client/connection-to-core#configurations) accept both an `options` object and a [`ConnectionToCore`](../advanced-client/connection-to-core.md) instance.
 
+Without `connectionToCore`, Hero connects to the Core named by the environment variable `HERO_CORE_HOST` (for example `core.example.com:443`), sending `HERO_CORE_AUTH_TOKEN` as its `authToken` unless the code gives one. Options in code come first, then these variables, then a Core registered on this machine for a compatible version.
+
 ### Max Concurrent Heroes Count <div class="specs"><i>Core</i></div>
 
 Limit concurrent Heroes operating at any given time across all [connections](../advanced-client/connection-to-core.md) to a "Core". Defaults to `10`.

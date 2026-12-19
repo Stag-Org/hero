@@ -77,3 +77,17 @@ RUN script="$(su hero -c 'cd /home/hero/app && node_modules/.bin/install-browser
 
 USER hero
 CMD ["node", "example.js"]
+
+# Hero Core as a service (#153): CoreServer on port 1818 for clients that connect with
+# connectionToCore: { host, authToken }. Needs HERO_CORE_AUTH_TOKEN (32+ characters) at run time.
+#   docker build -f docker/Dockerfile --secret id=npmrc,src=$HOME/.npmrc --target server -t hero-core-service .
+#   docker run --rm --init --shm-size=2g -p 1818:1818 -e HERO_CORE_AUTH_TOKEN=<token> hero-core-service
+FROM app AS server
+COPY docker/server.js docker/healthcheck.js ./
+EXPOSE 1818
+# CoreServer answers plain HTTP with 426, so this opens a WebSocket with the token instead
+HEALTHCHECK --interval=30s --timeout=10s --start-period=20s CMD ["node", "healthcheck.js"]
+CMD ["node", "server.js"]
+
+# The default target (no --target) stays the example
+FROM app AS example
