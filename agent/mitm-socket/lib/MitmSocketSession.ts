@@ -38,14 +38,27 @@ export default class MitmSocketSession extends BaseIpcHandler {
 
   protected onMessage(rawMessage: string): void {
     if (this.isClosing) return;
-    const message = JSON.parse(rawMessage);
+    let message: any;
+    try {
+      message = JSON.parse(rawMessage);
+    } catch (error) {
+      this.logger.warn('MitmSocketSession.unprocessableMessage', { error });
+      return;
+    }
     if (this.options.debug) {
       this.logger.info('MitmSocketSession.onMessage', {
         ...message,
       });
     }
-    if (message?.id) {
-      this.socketsById.get(message.id)?.onMessage(message);
+    if (!message?.id) return;
+    const socket = this.socketsById.get(message.id);
+    if (!socket) return;
+    try {
+      socket.onMessage(message);
+    } catch (error) {
+      // only this socket's connection is affected
+      this.logger.warn('MitmSocketSession.socketMessageError', { error, socketId: socket.id });
+      socket.close();
     }
   }
 

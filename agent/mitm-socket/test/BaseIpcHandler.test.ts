@@ -6,6 +6,9 @@ test('keeps a UTF-8 character that is split across IPC reads (#200)', () => {
     isClosing: false,
     pendingMessage: '',
     pendingChunks: [] as Buffer[],
+    handlerName: 'TestIpcHandler',
+    logger: { error: () => null },
+    handleMessage: (BaseIpcHandler.prototype as any).handleMessage,
     onMessage: (message: string) => messages.push(message),
   };
   const onIpcData = (BaseIpcHandler.prototype as any).onIpcData as (buffer: Buffer) => void;

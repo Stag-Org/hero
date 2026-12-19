@@ -6,6 +6,7 @@ import WebSocket = require('ws');
 import { getTlsConnection, httpGetWithSocket } from '@stag-org/unblocked-agent-testing/helpers';
 import * as https from 'https';
 import { IncomingMessage } from 'http';
+import * as net from 'net';
 import MitmSocket from '../index';
 import MitmSocketSession from '../lib/MitmSocketSession';
 
@@ -289,6 +290,66 @@ describe('connected messages', () => {
       expect(tlsConnection.alpn).toBe('h2');
       expect(tlsConnection.alps?.acceptCh).toBeUndefined();
     }
+  });
+});
+
+describe('ipc messages', () => {
+  let socketSession: MitmSocketSession;
+  let ipcSocket: net.Socket;
+  beforeAll(async () => {
+    socketSession = new MitmSocketSession(TestLogger.forTest(module), {
+      clientHelloId: 'chrome-115',
+      rejectUnauthorized: false,
+    });
+    Helpers.onClose(() => socketSession.close(), true);
+    await socketSession.waitForConnected;
+    ipcSocket = (socketSession as any).ipcSocket;
+  });
+
+  function addSocket(): MitmSocket {
+    const tlsConnection = getTlsConnection(443, 'example.com');
+    // requestSocket would ask the connect process to dial the host
+    const socketsById: Map<number, MitmSocket> = (socketSession as any).socketsById;
+    socketsById.set(tlsConnection.id, tlsConnection);
+    Helpers.onClose(() => socketsById.delete(tlsConnection.id));
+    return tlsConnection;
+  }
+
+  test('should skip an ipc message that is not json', () => {
+    const tlsConnection = addSocket();
+    const onMessage = jest.spyOn(tlsConnection, 'onMessage');
+    const data = `{"id":${tlsConnection.id},\nnot json\n{"id":${tlsConnection.id},"status":"eof"}\n`;
+    expect(() => ipcSocket.emit('data', Buffer.from(data))).not.toThrow();
+    expect(onMessage).toHaveBeenCalledTimes(1);
+    expect(tlsConnection.receivedEOF).toBe(true);
+    expect(socketSession.isClosing).toBe(false);
+  });
+
+  test('should keep handling ipc messages after one fails', () => {
+    const tlsConnection = addSocket();
+    const onMessage = jest.spyOn(socketSession as any, 'onMessage').mockImplementationOnce(() => {
+      throw new Error('Unexpected message');
+    });
+    Helpers.onClose(() => onMessage.mockRestore());
+    const data = `{"id":${tlsConnection.id},"status":"eof"}\n`.repeat(2);
+    expect(() => ipcSocket.emit('data', Buffer.from(data))).not.toThrow();
+    expect(onMessage).toHaveBeenCalledTimes(2);
+    expect(tlsConnection.receivedEOF).toBe(true);
+    expect(socketSession.isClosing).toBe(false);
+  });
+
+  test('should close only the socket whose ipc message fails', () => {
+    const failing = addSocket();
+    const working = addSocket();
+    jest.spyOn(failing, 'onMessage').mockImplementation(() => {
+      throw new Error('Unexpected message');
+    });
+    const data = [failing.id, working.id].map(id => `{"id":${id},"status":"eof"}\n`).join('');
+    expect(() => ipcSocket.emit('data', Buffer.from(data))).not.toThrow();
+    expect(failing.isClosing).toBe(true);
+    expect(working.isClosing).toBe(false);
+    expect(working.receivedEOF).toBe(true);
+    expect(socketSession.isClosing).toBe(false);
   });
 });
 
