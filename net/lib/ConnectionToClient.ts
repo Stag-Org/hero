@@ -29,7 +29,12 @@ export default class ConnectionToClient<
     super();
 
     if (transport) {
-      this.events.on(transport, 'message', message => this.handleRequest(message));
+      // a message that isn't a request fails only itself
+      this.events.on(transport, 'message', message =>
+        this.handleRequest(message).catch(error =>
+          log.error('Error handling a request', { error, sessionId: null }),
+        ),
+      );
       this.events.once(transport, 'disconnected', error => this.disconnect(error));
     }
   }

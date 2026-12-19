@@ -61,10 +61,11 @@ export default class HttpTransportToCore
       if (result.statusCode !== 200 && !(responsePayload instanceof Error)) {
         responsePayload.data = new RemoteError(responsePayload.data);
       }
+      responsePayload.responseId ??= responseId;
     } catch (error) {
-      responsePayload.data = error;
+      // an unreadable response fails only this request
+      responsePayload = { data: error, responseId };
     }
-    responsePayload.responseId ??= responseId;
     this.emit('message', responsePayload as any);
   }
 
@@ -105,23 +106,28 @@ export default class HttpTransportToCore
     const request = httpModule.request(url, options, async res => {
       this.pendingRequestsToPromise.delete(request);
 
-      // a response to a client request always has a status code
-      const statusCode = res.statusCode as number;
-      if (statusCode >= 300 && statusCode < 400 && res.headers.location) {
-        const redirectUrl = new URL(res.headers.location, url);
-        return resolvable.resolve(this.request(redirectUrl, payload, options));
-      }
-      res.once('error', resolvable.reject);
+      try {
+        // a response to a client request always has a status code
+        const statusCode = res.statusCode as number;
+        if (statusCode >= 300 && statusCode < 400 && res.headers.location) {
+          const redirectUrl = new URL(res.headers.location, url);
+          return resolvable.resolve(this.request(redirectUrl, payload, options));
+        }
+        res.once('error', resolvable.reject);
 
-      const body: Buffer[] = [];
-      for await (const chunk of res) {
-        body.push(chunk);
+        const body: Buffer[] = [];
+        for await (const chunk of res) {
+          body.push(chunk);
+        }
+        resolvable.resolve({
+          body: Buffer.concat(body).toString(),
+          statusCode,
+          headers: res.headers,
+        });
+      } catch (error) {
+        // a bad redirect or a broken response fails only this request
+        resolvable.reject(error as Error);
       }
-      resolvable.resolve({
-        body: Buffer.concat(body).toString(),
-        statusCode,
-        headers: res.headers,
-      });
     });
     this.pendingRequestsToPromise.set(request, resolvable.promise);
     request.setSocketKeepAlive(true);
