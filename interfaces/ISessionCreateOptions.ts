@@ -8,6 +8,8 @@ import IBlockAdsOptions from './IBlockAdsOptions';
 
 export default interface ISessionCreateOptions extends ISessionOptions, IEmulationOptions {
   sessionId?: string;
+  // the sessionToken of the stored session whose sessionId this reuses. Not needed by the connection that created it.
+  sessionToken?: string;
   sessionName?: string;
   sessionKeepAlive?: boolean;
   sessionPersistence?: boolean;

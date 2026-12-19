@@ -7,8 +7,9 @@ import SessionDb from './SessionDb';
 import { assertValidSessionId } from '../lib/SessionIds';
 
 export default class DefaultSessionRegistry implements ISessionRegistry {
-  private byId: {
-    [sessionId: string]: { db: SessionDb; deleteRequested?: boolean; connections: number };
+  // keyed by the resolved path of each database: one session id can have a database in more than one directory
+  private byPath: {
+    [dbPath: string]: { db: SessionDb; deleteRequested?: boolean; connections: number };
   } = {};
 
   constructor(public defaultDir: string) {
@@ -19,7 +20,7 @@ export default class DefaultSessionRegistry implements ISessionRegistry {
   public create(sessionId: string, customPath?: string): SessionDb {
     const dbPath = this.resolvePath(sessionId, customPath);
     const db = new SessionDb(sessionId, dbPath);
-    this.byId[sessionId] = { db, connections: 1 };
+    this.byPath[dbPath] = { db, connections: 1 };
     return db;
   }
 
@@ -38,10 +39,10 @@ export default class DefaultSessionRegistry implements ISessionRegistry {
   // eslint-disable-next-line @typescript-eslint/require-await
   public async get(sessionId: string, customPath?: string): Promise<SessionDb> {
     if (sessionId.endsWith('.db')) sessionId = sessionId.slice(0, -3);
-    const entry = this.byId[sessionId];
+    const dbPath = this.resolvePath(sessionId, customPath);
+    const entry = this.byPath[dbPath];
     if (!entry?.db?.isOpen || entry?.connections === 0) {
-      const dbPath = this.resolvePath(sessionId, customPath);
-      this.byId[sessionId] = {
+      this.byPath[dbPath] = {
         db: new SessionDb(sessionId, dbPath, {
           readonly: true,
           fileMustExist: true,
@@ -49,12 +50,12 @@ export default class DefaultSessionRegistry implements ISessionRegistry {
         connections: 1,
       };
     }
-    return this.byId[sessionId]?.db;
+    return this.byPath[dbPath]?.db;
   }
 
   public async retain(sessionId: string, customPath?: string): Promise<SessionDb> {
     if (sessionId.endsWith('.db')) sessionId = sessionId.slice(0, -3);
-    const entry = this.byId[sessionId];
+    const entry = this.byPath[this.resolvePath(sessionId, customPath)];
     if (!entry?.db?.isOpen) {
       return this.get(sessionId, customPath);
     }
@@ -63,14 +64,19 @@ export default class DefaultSessionRegistry implements ISessionRegistry {
     return entry.db;
   }
 
-  public async close(sessionId: string, isDeleteRequested: boolean): Promise<void> {
-    const entry = this.byId[sessionId];
+  public async close(
+    sessionId: string,
+    isDeleteRequested: boolean,
+    customPath?: string,
+  ): Promise<void> {
+    const dbPath = this.resolvePath(sessionId, customPath);
+    const entry = this.byPath[dbPath];
     if (!entry) return;
     entry.connections -= 1;
     entry.deleteRequested ||= isDeleteRequested;
 
     if (entry.connections < 1) {
-      delete this.byId[sessionId];
+      delete this.byPath[dbPath];
       entry.db.close();
       if (entry.deleteRequested) {
         try {
@@ -83,14 +89,14 @@ export default class DefaultSessionRegistry implements ISessionRegistry {
   }
 
   public async shutdown(): Promise<void> {
-    for (const [key, value] of Object.entries(this.byId)) {
+    for (const [key, value] of Object.entries(this.byPath)) {
       value.db.close();
       if (value.deleteRequested) {
         try {
           await Fs.promises.rm(value.db.path);
         } catch {}
       }
-      delete this.byId[key];
+      delete this.byPath[key];
     }
     return Promise.resolve();
   }
@@ -102,6 +108,6 @@ export default class DefaultSessionRegistry implements ISessionRegistry {
 
   private resolvePath(sessionId: string, customPath?: string): string {
     assertValidSessionId(sessionId);
-    return customPath ?? Path.join(this.defaultDir, `${sessionId}.db`);
+    return Path.resolve(customPath ?? Path.join(this.defaultDir, `${sessionId}.db`));
   }
 }

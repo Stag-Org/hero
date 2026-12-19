@@ -44,7 +44,7 @@ import env from '../env';
 import DetachedAssets from './DetachedAssets';
 import { assertValidSessionId } from './SessionIds';
 import { isRedactedUrl, redactSessionOptions } from './redactSecrets';
-import { createSessionToken, hashSessionToken, isSessionTokenMatch } from './SessionTokens';
+import { createSessionToken, hashSessionToken } from './SessionTokens';
 import DirectRequests from './DirectRequests';
 import { IHttpRequestInit, IHttpResponse } from '@stag-org/hero-interfaces/IHttpRequest';
 
@@ -165,8 +165,9 @@ export default class Session
    */
   public readonly sessionToken = createSessionToken();
   public readonly sessionTokenHash = hashSessionToken(this.sessionToken);
-  // other sessions whose data this session may read (eg, the session it resumes or replays)
-  public readonly readableSessionIds = new Set<string>();
+  // other sessions whose data this session may read (eg, the session it resumes or replays), by id, with the
+  // sessionTokenHash of the database that was checked
+  public readonly readableSessionIds = new Map<string, string | undefined>();
 
   protected readonly logger: IBoundLog;
   protected hasLoadedUserProfile = false;
@@ -354,6 +355,13 @@ export default class Session
       db = await this.sessionRegistry.get(fromSessionId, customPath);
     }
     return DetachedAssets.getElements(db, name);
+  }
+
+  /** The path the session reads another session's database from, when it is not in Core's default directory. */
+  public getCustomSessionPath(sessionId: string): string | undefined {
+    return this.options.sessionDbDirectory
+      ? Path.join(this.options.sessionDbDirectory, `${sessionId}.db`)
+      : undefined;
   }
 
   /**
@@ -590,7 +598,7 @@ export default class Session
     this.removeAllListeners();
 
     try {
-      await sessionRegistry.close(this.id, this.options.sessionPersistence === false);
+      await sessionRegistry.close(this.id, this.options.sessionPersistence === false, this.db.path);
     } catch (e) {
       /* no-op */
     }
@@ -1026,12 +1034,6 @@ export default class Session
     );
   }
 
-  private getCustomSessionPath(sessionId: string): string | undefined {
-    return this.options.sessionDbDirectory
-      ? Path.join(this.options.sessionDbDirectory, `${sessionId}.db`)
-      : undefined;
-  }
-
   public static async restoreOptionsFromSessionRecord(
     options: ISessionCreateOptions,
     resumeSessionId: string,
@@ -1040,7 +1042,8 @@ export default class Session
     // if session not active, re-create
     let db: SessionDb | undefined;
     try {
-      db = await core.sessionRegistry.get(resumeSessionId);
+      const dbPath = Session.getDbPath(resumeSessionId, core, options.sessionDbDirectory);
+      db = await core.sessionRegistry.get(resumeSessionId, dbPath);
     } catch (err) {
       // not found
     }
@@ -1095,6 +1098,7 @@ ${data}`,
     let isSessionResume = false;
 
     // tokens are checked by the connection before a session is created. Never store or log them.
+    delete options.sessionToken;
     delete options.resumeSessionToken;
     delete options.replaySessionToken;
 
@@ -1157,28 +1161,36 @@ ${data}`,
   }
 
   /**
-   * Checks that a token is the sessionToken of a session, live or stored.
+   * The path of a session's database: in a client-provided sessionDbDirectory (resolved as the constructor does), or
+   * in Core's default directory.
    */
-  public static async isSessionToken(
-    sessionId: string,
-    sessionToken: string | undefined,
-    core: Core,
-    sessionDbDirectory?: string,
-  ): Promise<boolean> {
-    const live = Session.get(sessionId);
-    if (live) return isSessionTokenMatch(sessionToken, live.sessionTokenHash);
-    if (!sessionToken) return false;
+  public static getDbPath(sessionId: string, core: Core, sessionDbDirectory?: string): string {
+    assertValidSessionId(sessionId);
+    const directory = sessionDbDirectory
+      ? core.resolveSessionDbDirectory(sessionDbDirectory)
+      : core.sessionRegistry.defaultDir;
+    return Path.resolve(directory, `${sessionId}.db`);
+  }
 
-    let customPath: string | undefined;
-    if (sessionDbDirectory) {
-      customPath = Path.join(core.resolveSessionDbDirectory(sessionDbDirectory), `${sessionId}.db`);
-    }
+  /**
+   * Finds the session whose database is at dbPath, open or stored, and returns its sessionTokenHash. Returns null if
+   * there is no database at dbPath.
+   */
+  public static async findSessionTokenHash(
+    sessionId: string,
+    dbPath: string,
+    core: Core,
+  ): Promise<{ sessionTokenHash?: string } | null> {
+    const live = Session.get(sessionId);
+    if (live?.db.path === dbPath) return { sessionTokenHash: live.sessionTokenHash };
+
+    let db: SessionDb;
     try {
-      const db = await core.sessionRegistry.get(sessionId, customPath);
-      return isSessionTokenMatch(sessionToken, db?.session.get()?.sessionTokenHash);
+      db = await core.sessionRegistry.get(sessionId, dbPath);
     } catch {
-      return false;
+      return null;
     }
+    return { sessionTokenHash: db.session.get()?.sessionTokenHash };
   }
 
   public static get(sessionId: string | undefined): Session | undefined {

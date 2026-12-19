@@ -55,7 +55,7 @@ export default class DomStateGenerator {
     timelineRange?: [start: number, end: number],
   ): void {
     const sessionId = sessionDb.sessionId;
-    const db = this.sessionRegistry.retain(sessionId).catch(() => null);
+    const db = this.sessionRegistry.retain(sessionId, sessionDb.path).catch(() => null);
     this.sessionsById.set(sessionId, {
       tabId,
       sessionId,

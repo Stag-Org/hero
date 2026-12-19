@@ -135,6 +135,31 @@ describe('CoreServer', () => {
     });
   });
 
+  it("reuses the sessionId of another client's stored session only with its token", async () => {
+    const connectionToCore = { host: address, authToken };
+    const sessionId = `core-server-${process.pid}-${Date.now()}`;
+    const hero1 = new Hero({ connectionToCore, sessionId, mode: 'browserless' });
+    Helpers.needsClosing.push(hero1);
+    await expect(hero1.sessionId).resolves.toBe(sessionId);
+    await hero1.setSnippet('secret', 'from hero1');
+    const sessionToken = await hero1.sessionToken;
+    await hero1.close();
+
+    const hero2 = new Hero({ connectionToCore, sessionId, mode: 'browserless' });
+    Helpers.needsClosing.push(hero2);
+    await expect(hero2.sessionId).rejects.toThrow('Pass its sessionToken as sessionToken');
+
+    const hero3 = new Hero({ connectionToCore, sessionId, sessionToken, mode: 'browserless' });
+    Helpers.needsClosing.push(hero3);
+    await expect(hero3.sessionId).resolves.toBe(sessionId);
+    await expect(hero3.getSnippet('secret')).resolves.toBe('from hero1');
+
+    const newSessionId = `${sessionId}-new`;
+    const hero4 = new Hero({ connectionToCore, sessionId: newSessionId, mode: 'browserless' });
+    Helpers.needsClosing.push(hero4);
+    await expect(hero4.sessionId).resolves.toBe(newSessionId);
+  });
+
   it("keeps Core's limit on concurrent sessions when a client asks for a lower one", async () => {
     const maxConcurrentAgents = core.pool.maxConcurrentAgents;
     try {
