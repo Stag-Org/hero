@@ -131,6 +131,21 @@ describe('Connection tests', () => {
     });
   });
 
+  it('sends the token a Core registered for this machine (hero-core start)', async () => {
+    const version = pkg.version;
+    const next = VersionUtils.nextVersion(version);
+    await UlixeeHostsConfig.global.setVersionHost(
+      next,
+      'localhost:8082',
+      'token-from-hosts-0123456789',
+    );
+
+    const transport = ConnectionFactory.createConnection({}).transport as any;
+    await transport.hostPromise;
+    expect(transport.host).toContain('ws://localhost:8082');
+    expect(transport.options.authToken).toBe('token-from-hosts-0123456789');
+  });
+
   it('should tell a user how to start a Core if none is compatible', async () => {
     const version = pkg.version;
     const next = VersionUtils.nextVersion(version);

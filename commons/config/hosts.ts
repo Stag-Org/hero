@@ -39,7 +39,12 @@ export default class UlixeeHostsConfig extends TypedEventEmitter<{ change: void 
     this.reload();
   }
 
-  public setVersionHost(version: string, host: string | null): void {
+  /**
+   * Registers the Core serving a version on this machine (or removes it, with host null). A token is
+   * stored with it, so clients can connect without one in code; the file is then readable only by
+   * this user.
+   */
+  public setVersionHost(version: string, host: string | null, authToken?: string): void {
     if (!host) {
       delete this.hostByVersion[version];
     } else {
@@ -49,6 +54,7 @@ export default class UlixeeHostsConfig extends TypedEventEmitter<{ change: void 
       this.hostByVersion[version] = {
         host,
         nodePath: process.execPath,
+        ...(authToken ? { authToken } : {}),
       };
     }
     this.save(version);
@@ -59,19 +65,20 @@ export default class UlixeeHostsConfig extends TypedEventEmitter<{ change: void 
   }
 
   public getVersionHost(version: string): string | null {
-    if (this.hostByVersion[version]) return this.hostByVersion[version].host;
+    return this.getVersionHostConfig(version)?.host ?? null;
+  }
+
+  public getVersionHostConfig(version: string): IUlixeeHostConfig | null {
+    if (this.hostByVersion[version]) return this.hostByVersion[version];
     for (const [hostVersion, info] of Object.entries(this.hostByVersion)) {
       if (isSemverSatisfied(version, hostVersion)) {
-        return info.host;
+        return info;
       }
     }
     return null;
   }
 
-  public async checkLocalVersionHost(
-    version: string,
-    host: string | null,
-  ): Promise<string | null> {
+  public async checkLocalVersionHost(version: string, host: string | null): Promise<string | null> {
     if (!host?.startsWith('localhost')) return host;
 
     if (host?.startsWith('localhost')) {
@@ -109,6 +116,10 @@ export default class UlixeeHostsConfig extends TypedEventEmitter<{ change: void 
       try {
         Fs.unlinkSync(versionPath);
       } catch (err) {}
+    } else if (host.authToken) {
+      // the token lets any process that reads it drive this user's Core
+      Fs.writeFileSync(versionPath, JSON.stringify(host), { mode: 0o600 });
+      Fs.chmodSync(versionPath, 0o600);
     } else {
       Fs.writeFileSync(versionPath, JSON.stringify(host));
     }
@@ -126,4 +137,6 @@ export interface IUlixeeHostConfig {
   nodePath: string;
   /** Written by Ulixee Hero and Ulixee Cloud only; this fork doesn't set it. */
   cloudModulePath?: string;
+  /** The token the Core's CoreServer requires (written by `hero-core start`). */
+  authToken?: string;
 }

@@ -1,8 +1,8 @@
 import Hero from '@stag-org/hero';
 
-// NOTE: Ulixee Hero ran this against a Ulixee Cloud. This fork has no Cloud (see docs/futures/cloud.md):
-// start examples/server.ts and pass its address and token to Hero as connectionToCore, or import
-// Hero from @stag-org/hero-playground to run Core in this process.
+// NOTE: start a Hero Core on this machine first (`pnpm exec hero-core start`, from
+// @stag-org/hero-core): new Hero() then finds it with no options. Or import Hero from
+// @stag-org/hero-playground to run Core in this process.
 
 async function run() {
   const hero = new Hero({ userAgent: '~ chrome = 89' });
