@@ -5,7 +5,7 @@ import IHttpResourceLoadDetails from '@stag-org/unblocked-specification/agent/ne
 import * as http from 'http';
 import { IncomingHttpHeaders } from 'http';
 import { HttpProxyAgent } from 'http-proxy-agent';
-import { AddressInfo, Socket } from 'net';
+import { AddressInfo, Server, Socket } from 'net';
 import WebSocket = require('ws');
 import env from '../env';
 import CacheHandler from '../handlers/CacheHandler';
@@ -704,6 +704,88 @@ async function waitForSteadyCount(getCount: () => number): Promise<number> {
     await new Promise(resolve => setTimeout(resolve, 500));
   }
   return getCount();
+}
+
+describe('MitM proxy access', () => {
+  it('should listen on the loopback address only', async () => {
+    const listenSpy = jest.spyOn(Server.prototype, 'listen');
+    const mitmServer = await MitmServer.start(certificateGenerator);
+    Helpers.needsClosing.push(mitmServer);
+    // the host the proxy asks for, whatever the test environment does with the call
+    const requestedHosts = (listenSpy.mock.calls as any[][]).map(([options, host]) =>
+      typeof options === 'object' ? options?.host : host,
+    );
+    listenSpy.mockRestore();
+
+    expect(requestedHosts).toEqual(['127.0.0.1', '127.0.0.1', '127.0.0.1']);
+    for (const server of ['httpServer', 'httpsServer', 'http2Server']) {
+      expect(((mitmServer as any)[server].address() as AddressInfo).address).toBe('127.0.0.1');
+    }
+  });
+
+  it('should require the session password on a shared proxy', async () => {
+    const httpServer = await Helpers.runHttpServer();
+    const httpsServer = await Helpers.runHttpsServer((req, res) => res.end('Secure'));
+    const mitmServer = await MitmServer.start(certificateGenerator);
+    Helpers.needsClosing.push(mitmServer);
+    sessionCounter += 1;
+    const session = new RequestSession(
+      `${sessionCounter}`,
+      {},
+      TestLogger.forTest(module),
+      undefined,
+      undefined,
+      true,
+    );
+    mitmServer.registerSession(session, false);
+    Helpers.needsClosing.push(session);
+
+    for (const credentials of [null, `ulixee:${session.sessionId}`]) {
+      const authorization = credentials
+        ? `Proxy-Authorization: Basic ${Buffer.from(credentials).toString('base64')}\r\n`
+        : '';
+      const host = `localhost:${httpServer.port}`;
+      for (const request of [
+        `CONNECT ${host} HTTP/1.1\r\nHost: ${host}\r\n${authorization}\r\n`,
+        `GET ${httpServer.url} HTTP/1.1\r\nHost: ${host}\r\n${authorization}\r\n`,
+      ]) {
+        await expect(readProxyResponse(mitmServer.port!, request)).resolves.toMatch(
+          /^HTTP\/1.1 407/,
+        );
+      }
+    }
+
+    const proxyHost = `http://localhost:${mitmServer.port}`;
+    const credentials = session.getProxyCredentials();
+    await expect(Helpers.httpGet(httpServer.url, proxyHost, credentials)).resolves.toContain(
+      'Hello',
+    );
+    await expect(Helpers.httpGet(httpsServer.baseUrl, proxyHost, credentials)).resolves.toBe(
+      'Secure',
+    );
+  });
+
+  it('should only match a tunnel port for a loopback peer', async () => {
+    const mitmServer = await MitmServer.start(certificateGenerator);
+    Helpers.needsClosing.push(mitmServer);
+    const session = createSession(mitmServer);
+    (mitmServer as any).registerProxySession({ localPort: 40001 }, session.sessionId);
+
+    const readSessionId = (remoteAddress: string): string | undefined =>
+      (mitmServer as any).readSessionId({}, 40001, remoteAddress);
+    expect(readSessionId('127.0.0.1')).toBe(session.sessionId);
+    expect(readSessionId('::ffff:127.0.0.1')).toBe(session.sessionId);
+    expect(readSessionId('192.0.2.10')).toBeUndefined();
+  });
+});
+
+function readProxyResponse(port: number, rawRequest: string): Promise<string> {
+  const response = createPromise<string>();
+  const client = new Socket();
+  client.once('data', data => response.resolve(data.toString()));
+  client.once('error', response.reject);
+  client.connect(port, 'localhost', () => client.write(rawRequest));
+  return response.promise.finally(() => client.destroy());
 }
 
 function createSession(

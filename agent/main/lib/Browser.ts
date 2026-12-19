@@ -491,7 +491,7 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
       launchArgs.push(
         // Use proxy for localhost URLs
         '--proxy-bypass-list=<-loopback>',
-        `--proxy-server=localhost:${options.proxyPort}`,
+        `--proxy-server=127.0.0.1:${options.proxyPort}`,
       );
     }
 
