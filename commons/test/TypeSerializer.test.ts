@@ -93,6 +93,14 @@ test('it should only create typed arrays from an array type', () => {
   expect(dataView).toBeInstanceOf(DataView);
 });
 
+test('it should keep an object entry that is not a list of entries as data', () => {
+  for (const value of [5, 'a', null, [5], [['a', 1], 'b'], { a: 1 }]) {
+    const entry = { __type: 'object', value };
+    expect(TypeSerializer.parse(JSON.stringify(entry))).toEqual(entry);
+    expect(TypeSerializer.revive(entry)).toEqual(entry);
+  }
+});
+
 test('the copy injected into pages should follow the same rules', () => {
   // eslint-disable-next-line no-new-func
   const PageTypeSerializer = new Function(

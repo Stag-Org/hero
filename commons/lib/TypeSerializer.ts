@@ -239,7 +239,11 @@ export default class TypeSerializer {
     const { value, __type: type } = entry;
 
     if (type === Types.number || type === Types.string || type === Types.boolean) return value;
-    if (type === Types.object) return Object.fromEntries(value);
+    if (type === Types.object) {
+      // the entries stringify writes; anything else stays as data
+      if (!Array.isArray(value) || !value.every(x => Array.isArray(x))) return entry;
+      return Object.fromEntries(value);
+    }
     if (type === Types.bigint) return BigInt(value);
     if (type === Types.URL) return new URL(value);
     if (type === Types.NaN) return Number.NaN;
