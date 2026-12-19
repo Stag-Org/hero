@@ -96,7 +96,10 @@ export default function createHeroMcpServer(options: IHeroMcpOptions = {}): {
   server.registerTool(
     'select',
     {
-      description: 'Choose an option of a select element, by its value or its visible text.',
+      description:
+        'Choose an option of a select element, by its value or its visible text. It uses the ' +
+        'keyboard (trusted events). Where the keys do not change the select (Chrome on macOS), it ' +
+        'sets the option by script instead and says so: the page then sees untrusted events.',
       inputSchema: { ref, value: z.string() },
     },
     ({ ref: target, value }) => run(() => session.select(target, value)),
