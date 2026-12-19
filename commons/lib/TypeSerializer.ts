@@ -30,6 +30,11 @@ export default class TypeSerializer {
     // @ts-ignore
     typeof process !== 'undefined' && ('release' in process) && process.release?.name === 'node';
 
+  // Entries that parse or revive returned as they came, because this side can't revive them
+  // (a page has no Buffer). Created when first needed: the copy injected into pages has no
+  // static fields.
+  private static unrevivedEntries?: WeakSet<object>;
+
   public static parse(stringified: string, stackMarker = 'SERIALIZER'): any {
     return JSON.parse(stringified, this.reviver.bind(this, stackMarker));
   }
@@ -59,6 +64,8 @@ export default class TypeSerializer {
     options?: { ignoreProperties?: (keyof T)[]; sortKeys?: boolean },
   ): unknown {
     if (object === undefined || object === null) return object;
+    // send an entry this side couldn't revive back as it came, so a reader that can revives it
+    if (this.unrevivedEntries?.has(object as any)) return this.replaceValues(object, options);
 
     const replaced = this.typeReplacer('', object, { sortKeys: options?.sortKeys });
     if (replaced !== object) {
@@ -234,6 +241,15 @@ export default class TypeSerializer {
   }
 
   private static reviver(stackMarker: string, _key: string | undefined, entry: any): any {
+    const revived = this.reviveEntry(stackMarker, entry);
+    if (revived === entry && entry?.__type && typeof entry === Types.object) {
+      this.unrevivedEntries ??= new WeakSet();
+      this.unrevivedEntries.add(entry);
+    }
+    return revived;
+  }
+
+  private static reviveEntry(stackMarker: string, entry: any): any {
     if (!entry || !entry.__type) return entry;
 
     const { value, __type: type } = entry;

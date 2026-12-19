@@ -101,13 +101,26 @@ test('it should keep an object entry that is not a list of entries as data', () 
   }
 });
 
-test('the copy injected into pages should follow the same rules', () => {
+test('it should send back an entry it can not revive unchanged', () => {
+  const wire = '{"a":{"__type":"FutureType","value":1}}';
+  const parsed = TypeSerializer.parse(wire);
+  expect(parsed.a).toEqual({ __type: 'FutureType', value: 1 });
+  expect(TypeSerializer.stringify(parsed)).toBe(wire);
+  // the same data built in code is still sent as plain data
+  expect(TypeSerializer.stringify({ a: { __type: 'FutureType', value: 1 } })).not.toBe(wire);
+});
+
+function createPageTypeSerializer(): typeof TypeSerializer {
   // eslint-disable-next-line no-new-func
-  const PageTypeSerializer = new Function(
+  return new Function(
     'DOMRect',
     'CSSStyleDeclaration',
     `${stringifiedTypeSerializerClass}; return TypeSerializer;`,
   )(class {}, class {}) as typeof TypeSerializer;
+}
+
+test('the copy injected into pages should follow the same rules', () => {
+  const PageTypeSerializer = createPageTypeSerializer();
 
   const data = { map: { __type: 'Map', value: 5 }, array: new Uint16Array([7]) };
   expect(PageTypeSerializer.parse(PageTypeSerializer.stringify(data))).toEqual(data);
@@ -117,4 +130,12 @@ test('the copy injected into pages should follow the same rules', () => {
   ).toBe(Error);
   const entry = { __type: 'ArrayBuffer64', value: 'AAAA', arrayType: 'Function' };
   expect(PageTypeSerializer.parse(JSON.stringify(entry))).toEqual(entry);
+});
+
+test('the copy injected into pages should send back what it can not revive', () => {
+  const PageTypeSerializer = createPageTypeSerializer();
+  const inPage = PageTypeSerializer.parse(TypeSerializer.stringify(testObject));
+  // pages have no Buffer, so the copy there keeps a buffer as its entry
+  expect(inPage.buffer).toEqual({ __type: 'Buffer64', value: expect.any(String) });
+  expect(TypeSerializer.parse(PageTypeSerializer.stringify(inPage))).toEqual(testObject);
 });
