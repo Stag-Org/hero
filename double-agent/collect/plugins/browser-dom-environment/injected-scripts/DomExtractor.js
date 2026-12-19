@@ -10,6 +10,8 @@ function DomExtractor(selfName, pageMeta = {}) {
     'append',
     'setHTMLUnsafe',
   ];
+  const isFrame = typeof window !== 'undefined' && self !== self.top;
+  const frameExits = ['parent', 'top', 'frameElement', 'opener'].map(x => `${selfName}.${x}`);
   const skipValues = ['innerHTML', 'outerHTML', 'innerText', 'outerText', 'epochNanoseconds'];
   const doNotInvoke = [
     'replaceChildren',
@@ -188,6 +190,8 @@ function DomExtractor(selfName, pageMeta = {}) {
       if (key === 'constructor') continue;
       const path = `${parentPath}.${String(key)}`;
       if (path.endsWith('_GLOBAL_HOOK__')) continue;
+      // in an iframe these lead to the parent page, which the main window's dump already has
+      if (isFrame && frameExits.includes(path)) continue;
       const prop = `${String(key)}`;
       if (
         path.startsWith(`${selfName}.document`) &&

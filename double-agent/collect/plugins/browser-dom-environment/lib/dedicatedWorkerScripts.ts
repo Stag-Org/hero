@@ -29,7 +29,7 @@ export function dedicatedWorkerScript(ctx: IRequestContext) {
   ctx.res.setHeader('Content-Type', 'application/javascript');
   ctx.res.end(`
     ${loadDomExtractorScript()};
-    runDomExtractor('self', ${JSON.stringify(pageMeta)})
+    new DomExtractor('self', ${JSON.stringify(pageMeta)}).runAndSave()
       .then(() => {
           postMessage('done');
           close();

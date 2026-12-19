@@ -37,7 +37,7 @@ export function serviceWorkerScript(ctx: IRequestContext) {
     const broadcast = new BroadcastChannel('da_channel');
     broadcast.onmessage = async event => {
         if (event.data && event.data.type == 'domScript') {
-            await self.runDomExtractor('self', ${JSON.stringify(pageMeta)});
+            await new DomExtractor('self', ${JSON.stringify(pageMeta)}).runAndSave();
             broadcast.postMessage('done');
         }
     }

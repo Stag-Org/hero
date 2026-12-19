@@ -51,3 +51,42 @@ test('a window property the reference does not have is flagged once', () => {
   // the object, not each property inside it
   expect(extras.map(x => x.checkId)).toEqual(['window.cdc_adoQpoasnfa76pfcZLmcfl:Extra']);
 });
+
+function withWorker(profile: any, navigator: any): any {
+  const result = clone(profile);
+  result.data['https-dedicated-worker'] = {
+    self: {
+      _$type: 'object',
+      navigator: { _$type: 'object', _$protos: ['WorkerNavigator.prototype'], ...navigator },
+    },
+  };
+  return result;
+}
+
+test('a worker is compared with the reference worker and with its own main window', () => {
+  const realWithWorker = withWorker(realChrome, {
+    language: { _$type: 'string', _$value: 'en-US' },
+  });
+  expect(
+    scoreAgainst(BrowserDom, 'browser-dom-environment', [realWithWorker], realWithWorker),
+  ).toEqual([]);
+
+  // the worker reports another language than its page
+  const mismatched = withWorker(realChrome, {
+    language: { _$type: 'string', _$value: 'de-DE' },
+  });
+  const flags = scoreAgainst(BrowserDom, 'browser-dom-environment', [realWithWorker], mismatched);
+  expect(flags.map(x => x.checkId).sort()).toEqual([
+    'dedicatedWorker:matchesWindow:navigator.language:BooleanCheck',
+    'dedicatedWorker:window.navigator.language:StringCheck',
+  ]);
+});
+
+test('worker checks wait until the references have workers', () => {
+  const testedWithWorker = withWorker(realChrome, {
+    language: { _$type: 'string', _$value: 'de-DE' },
+  });
+  expect(
+    scoreAgainst(BrowserDom, 'browser-dom-environment', [realChrome], testedWithWorker),
+  ).toEqual([]);
+});

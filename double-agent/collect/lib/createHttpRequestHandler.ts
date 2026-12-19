@@ -86,13 +86,10 @@ export default function createHttpRequestHandler(
 }
 
 function sendPreflight(ctx: IRequestContext): void {
-  let origin = ctx.req.headers.origin;
-  // set explicit domain to deal with strict origin
-  if (origin === 'null') {
-    origin = `http${ctx.requestDetails.secureDomain ? 's' : ''}://${ctx.req.headers.host}`;
-  }
+  // A sandboxed iframe has an opaque origin, sent as "null". Chrome only accepts the
+  // preflight when the answer echoes that exact value.
   ctx.res.writeHead(204, {
-    'Access-Control-Allow-Origin': origin,
+    'Access-Control-Allow-Origin': ctx.req.headers.origin,
     'Access-Control-Allow-Methods': 'GET,POST',
     'Access-Control-Allow-Headers': ctx.req.headers['access-control-request-headers'] ?? '',
     'Content-Length': 0,

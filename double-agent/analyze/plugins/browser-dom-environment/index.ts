@@ -3,6 +3,7 @@ import { PositiveMatcher } from '@double-agent/analyze/lib/matchers';
 import { DiffGradient } from '@double-agent/analyze/lib/scorers';
 import IProfile from '@double-agent/collect-browser-dom-environment/interfaces/IProfile';
 import CheckGenerator from './lib/CheckGenerator';
+import { createScopeChecks, scopeOfPath } from './lib/scopes';
 
 export default class BrowserDom extends Plugin {
   initialize(profiles: IProfile[]) {
@@ -10,6 +11,7 @@ export default class BrowserDom extends Plugin {
     for (const [profileIndex, profile] of profiles.entries()) {
       const checkGenerator = new CheckGenerator(profile);
       checks.push(...this.fromProfile(profileIndex, checkGenerator.checks));
+      checks.push(...this.fromProfile(profileIndex, createScopeChecks(profile)));
     }
 
     this.initializeProbes({
@@ -23,7 +25,13 @@ export default class BrowserDom extends Plugin {
 
   override runIndividual(profile: any) {
     const checkGenerator = new CheckGenerator(profile);
-    const flags = this.runProbes('DOM', profile.userAgentId, checkGenerator.checks, undefined, {
+    // a worker or iframe scope is checked only once the references have it (older references don't)
+    const referenceScopes = new Set(this.probes.map(probe => scopeOfPath(probe.check.meta.path)));
+    const scopeChecks = createScopeChecks(profile).filter(check =>
+      referenceScopes.has(scopeOfPath(check.meta.path)),
+    );
+    const checks = [...checkGenerator.checks, ...scopeChecks];
+    const flags = this.runProbes('DOM', profile.userAgentId, checks, undefined, {
       // a property no reference has (eg window.cdc_..., added by ChromeDriver)
       extraCheckKey: check => check.meta.path,
     });

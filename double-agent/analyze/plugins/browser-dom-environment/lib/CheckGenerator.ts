@@ -29,9 +29,10 @@ export default class CheckGenerator {
   private readonly endpointsByPath: { [path: string]: IEndpoint } = {};
   private readonly userAgentId: string;
 
-  constructor(profile: IBaseProfile<any>) {
+  // dom: one scope's dump (default: the main window over https)
+  constructor(profile: IBaseProfile<any>, dom = profile.data.https) {
     this.userAgentId = profile.userAgentId;
-    this.endpointsByPath = extractDomEndpoints(profile.data.https);
+    this.endpointsByPath = extractDomEndpoints(dom);
     for (const { path, object } of Object.values(this.endpointsByPath)) {
       if (this.didAddAutomationChecks(path, object)) continue;
       this.addKeyOrderChecks(path, object);

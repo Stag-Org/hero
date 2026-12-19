@@ -30,8 +30,8 @@ export function iframePage(ctx: IRequestContext) {
     <h5>IFrame DOM Test</h5>
     <script type="text/javascript">
     ${loadDomExtractorScript()};
-    runDomExtractor('self', ${JSON.stringify(pageMeta)}).then(() => {
-      window.parent.postMessage({ readDom: true });
+    new DomExtractor('self', ${JSON.stringify(pageMeta)}).runAndSave().then(() => {
+      window.parent.postMessage({ readDom: true }, '*');
     });
     </script>
   </body></html>`;
