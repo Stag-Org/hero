@@ -860,7 +860,9 @@ _Unreleased (#57)._ New package `@stag-org/hero-mcp`: `pnpm exec hero-mcp` serve
 `screenshot`, tabs, cookies) to MCP clients over stdio, or over Streamable HTTP with a required
 token. Snapshots give each control a `ref` (Hero's node id) and Markdown is converted in Node from
 the page as read in the isolated world. The operator sets proxy, identity, domain rules and a page
-budget; the model can't. See [mcp/README.md](mcp/README.md).
+budget; the model can't. `select` uses the keyboard; where the arrow keys don't change a select
+(Chrome on macOS), it sets the option by script, so the page sees untrusted events, and says so in
+its result (#151). See [mcp/README.md](mcp/README.md).
 
 ### Unpacked Chrome extensions
 

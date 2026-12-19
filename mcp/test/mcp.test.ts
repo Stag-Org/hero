@@ -60,11 +60,24 @@ beforeAll(async () => {
       <p>You followed the link.</p><a href="/article">Back to the article</a></main></body></html>`;
   });
   koaServer.get('/form', ctx => {
+    // blockKeys: the page cancels key presses on the select, so the arrow keys can't change it
+    const blockKeys = ctx.query.blockKeys
+      ? `size.addEventListener('keydown', e => e.preventDefault());`
+      : '';
     ctx.body = `<html><body>
       <label for="q">Search</label><input id="q" value="old">
       <select id="size"><option value="s">Small</option><option value="m">Medium</option><option value="l">Large</option></select>
       <button id="go" onclick="document.querySelector('#out').textContent = document.querySelector('#q').value + '|' + document.querySelector('#size').value + '|' + event.isTrusted">Go</button>
       <div id="out"></div>
+      <div id="events"></div>
+      <script>
+        const size = document.querySelector('#size');
+        const events = document.querySelector('#events');
+        for (const type of ['input', 'change']) {
+          size.addEventListener(type, e => (events.textContent += type + ':' + e.isTrusted + ' '));
+        }
+        ${blockKeys}
+      </script>
     </body></html>`;
   });
   koaServer.get('/shifting', ctx => {
@@ -193,12 +206,12 @@ test('a snapshot ref stays valid after an unrelated DOM change', async () => {
   expect(await call(client, 'click', { ref: target })).toContain('Second page');
 });
 
-// On macOS, arrow keys open a closed select's menu instead of changing its value, so select doesn't
-// work there yet: https://github.com/Stag-Org/hero/issues/151
-const describeUnlessMac = process.platform === 'darwin' ? describe.skip : describe;
+// On macOS, arrow keys open a closed select's menu instead of changing its value, so select sets
+// the option by script there (#151) and the page sees untrusted events
+const keysChangeSelects = process.platform !== 'darwin';
 
-describeUnlessMac('select', () => {
-  test('type and select act on the right elements with trusted input', async () => {
+describe('select', () => {
+  test('type and select act on the right elements', async () => {
     const { client, session } = await connectWithSession();
 
     await call(client, 'navigate', { url: `${baseUrl}/form` });
@@ -214,8 +227,27 @@ describeUnlessMac('select', () => {
     await call(client, 'click', { ref: refOf(snapshot, 'Go') });
     const hero = await session.getHero();
     expect(await hero.document.querySelector('#out').textContent).toBe('hero mcp|l|true');
+    // one arrow key per step (Small to Large is two), each with its own input and change event
+    expect(await hero.document.querySelector('#events').textContent).toBe(
+      keysChangeSelects ? 'input:true change:true '.repeat(2) : 'input:false change:false ',
+    );
     await expect(call(client, 'select', { ref: size, value: 'Huge' })).rejects.toThrow(
       'Options: Small | Medium | Large',
+    );
+  });
+
+  test("sets the option by script, and says so, when the keys don't change it", async () => {
+    const { client, session } = await connectWithSession();
+
+    await call(client, 'navigate', { url: `${baseUrl}/form?blockKeys=1` });
+    const snapshot = await call(client, 'snapshot');
+    const size = Number(snapshot.match(/combobox "" \[ref=(\d+)]/)![1]);
+    const result = await call(client, 'select', { ref: size, value: 'Medium' });
+    expect(result).toContain('the option was set by script');
+    const hero = await session.getHero();
+    expect(await hero.document.querySelector('#size').value).toBe('m');
+    expect(await hero.document.querySelector('#events').textContent).toBe(
+      'input:false change:false ',
     );
   });
 });

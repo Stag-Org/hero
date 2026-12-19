@@ -192,12 +192,39 @@ export default class HeroMcpSession {
         })()`,
       );
       if (choice.error) throw new ToolError(choice.error);
-      // keyboard on the focused, closed select: the page sees trusted key events and a change event
+      if (choice.to === choice.from) return;
+
+      // keyboard on the focused, closed select: the page sees trusted key events and a change event.
+      // That works where Chrome's arrow keys change a closed select (Linux, Windows). On macOS they
+      // open the menu instead and the value stays, so check the result rather than the OS (#151).
       await element.focus();
       const key = choice.to > choice.from ? KeyboardKey.ArrowDown : KeyboardKey.ArrowUp;
       for (let i = 0; i < Math.abs(choice.to - choice.from); i += 1) {
         await hero.interact({ keyPress: key });
       }
+      if ((await this.selectedIndex(tab, ref)) === choice.to) return;
+
+      // close a menu the keys may have opened, then set the value from script and fire the events a
+      // user's choice fires. The page sees them as untrusted (isTrusted false), as with Playwright's
+      // selectOption.
+      await hero.interact({ keyPress: KeyboardKey.Escape });
+      await tab.getJsValue(
+        `(() => {
+          const el = NodeTracker.getWatchedNodeWithId(${ref}, false);
+          el.selectedIndex = ${choice.to};
+          el.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+          el.dispatchEvent(new Event('change', { bubbles: true }));
+        })()`,
+      );
+      if ((await this.selectedIndex(tab, ref)) !== choice.to) {
+        throw new ToolError(
+          `The select (ref ${ref}) didn't take the option ${JSON.stringify(value)}.`,
+        );
+      }
+      return (
+        "The arrow keys didn't change this select (Chrome on macOS opens its menu instead), so " +
+        'the option was set by script: the page saw untrusted input and change events.'
+      );
     }, ref);
   }
 
@@ -327,9 +354,15 @@ export default class HeroMcpSession {
     return createSuperElement(new AwaitedPath(null).withNodeId(null, ref), { coreFrame });
   }
 
+  private async selectedIndex(tab: Tab, ref: number): Promise<number> {
+    return await tab.getJsValue<number>(
+      `NodeTracker.getWatchedNodeWithId(${ref}, false)?.selectedIndex ?? -1`,
+    );
+  }
+
   /** Runs an action on a ref, then follows a navigation or new tab it caused, applying the domain rules. */
   private async act(
-    action: (hero: Hero, element: ISuperElement, tab: Tab) => Promise<void>,
+    action: (hero: Hero, element: ISuperElement, tab: Tab) => Promise<string | void>,
     ref: number,
   ): Promise<string> {
     const hero = await this.getHero();
@@ -338,11 +371,11 @@ export default class HeroMcpSession {
     const urlBefore = withoutHash(await tab.url);
     const tabsBefore = (await hero.tabs).length;
 
-    await action(hero, element, tab);
+    const actionNote = await action(hero, element, tab);
     // give a click time to start a navigation
     await tab.waitForMillis(300);
 
-    const notes: string[] = [];
+    const notes: string[] = actionNote ? [actionNote] : [];
     const tabs = await hero.tabs;
     if (tabs.length > tabsBefore) {
       const newTab = tabs[tabs.length - 1];
