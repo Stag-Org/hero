@@ -198,3 +198,30 @@ test('should skip shouldEnabled if config = true', async () => {
   expect(shouldActivate2).toHaveBeenCalled();
   expect(plugins.instances).toHaveLength(1);
 });
+
+test('copies only the emulation settings of the options onto the profile', () => {
+  @UnblockedPluginClassDecorator
+  class Plugins1 {
+    static id = 'Plugins1';
+  }
+
+  const options = {
+    timezoneId: 'Asia/Tokyo',
+    locale: 'de-DE',
+    browserEngine: {
+      name: 'chrome',
+      fullVersion: '158.0.0.0',
+      executablePath: '/bin/sh',
+      launchArguments: ['-c', 'exit 0'],
+    },
+    userAgentOption: { string: 'set in options' },
+    options: { noChromeSandbox: true },
+  } as IEmulationProfile['options'];
+  const plugins = new Plugins({ options }, [Plugins1], {});
+
+  expect(plugins.profile.timezoneId).toBe('Asia/Tokyo');
+  expect(plugins.profile.locale).toBe('de-DE');
+  expect(plugins.profile.browserEngine).toBeUndefined();
+  expect(plugins.profile.userAgentOption).toBeUndefined();
+  expect(plugins.profile.options).toBe(options);
+});

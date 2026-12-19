@@ -52,6 +52,29 @@ const { version } = require('../package.json');
 
 const { log } = Log(module);
 
+// Session options that choose what Core launches and how. Core takes them from a client only when the operator
+// sets HeroCore.allowClientLaunchOptions, and they cannot change once the session has started.
+const launchOptionKeys = [
+  'browserEngine',
+  'executablePath',
+  'launchArguments',
+  'proxyPort',
+  'noChromeSandbox',
+  'useRemoteDebuggingPort',
+  'allowExternalDriver',
+];
+
+function assertNoLaunchOptions(options: ISessionCreateOptions): void {
+  if (Core.allowClientLaunchOptions) return;
+  for (const key of launchOptionKeys) {
+    const value = (options as Record<string, unknown>)[key];
+    if (value === undefined || value === null || value === false) continue;
+    throw new Error(
+      `Core does not take the ${key} option from a client, because it chooses how Core launches Chrome. An operator can allow it with HeroCore.allowClientLaunchOptions = true.`,
+    );
+  }
+}
+
 export default class Session
   extends TypedEventEmitter<{
     closing: void;
@@ -180,6 +203,7 @@ export default class Session
     }
     options.sessionPersistence ??= core.options.disableSessionPersistence !== true;
 
+    assertNoLaunchOptions(options);
     if (options.extensions?.length) {
       options.extensions = core.resolveExtensionPaths(options.extensions);
     } else {
@@ -668,6 +692,8 @@ export default class Session
 
     this.agent = this.core.pool.createAgent({
       options,
+      // a client's own browserEngine got past assertNoLaunchOptions only if the operator allows it
+      browserEngine: (options as { browserEngine?: IBrowserEngine }).browserEngine,
       customEmulatorConfig,
       logger: this.logger,
       deviceProfile: userProfile?.deviceProfile,
@@ -735,11 +761,19 @@ export default class Session
   }
 
   private async resume(options: ISessionCreateOptions): Promise<void> {
+    // the same checks as the options of a new session
+    assertNoLaunchOptions(options);
+    if (options.sessionDbDirectory) {
+      options.sessionDbDirectory = this.core.resolveSessionDbDirectory(options.sessionDbDirectory);
+    }
     if (options.resumeSessionStartLocation === 'sessionStart') {
       await this.resetStorage();
       // create a new tab
     }
-    Object.assign(this.options, options);
+    // the browser is already running, so the options it was launched with keep their values
+    const resumeOptions: Record<string, unknown> = { ...options };
+    for (const key of launchOptionKeys) delete resumeOptions[key];
+    Object.assign(this.options, resumeOptions);
     this.commands.presetMeta = null;
     this.emit('resumed');
   }

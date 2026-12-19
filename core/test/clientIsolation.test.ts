@@ -2,6 +2,7 @@ import { Helpers } from '@stag-org/hero-testing/index';
 import * as Fs from 'fs';
 import * as Os from 'os';
 import * as Path from 'path';
+import ISessionCreateOptions from '@stag-org/hero-interfaces/ISessionCreateOptions';
 import Core, { Session } from '../index';
 import ConnectionToHeroClient from '../connections/ConnectionToHeroClient';
 import { isValidSessionId } from '../lib/SessionIds';
@@ -27,6 +28,10 @@ describe('defaults', () => {
 
   it('only stores session databases inside the data directory', () => {
     expect(Core.allowSessionDbDirectoryOutsideDataDir).toBe(false);
+  });
+
+  it('takes no launch options from clients', () => {
+    expect(Core.allowClientLaunchOptions).toBe(false);
   });
 });
 
@@ -106,14 +111,14 @@ describe('session database directory', () => {
   });
 });
 
-describe('session ownership', () => {
-  async function connect(): Promise<ConnectionToHeroClient> {
-    const connection = core.addConnection();
-    Helpers.onClose(() => connection.disconnect());
-    await connection.connect();
-    return connection;
-  }
+async function connect(): Promise<ConnectionToHeroClient> {
+  const connection = core.addConnection();
+  Helpers.onClose(() => connection.disconnect());
+  await connection.connect();
+  return connection;
+}
 
+describe('session ownership', () => {
   function sendCommand(
     connection: ConnectionToHeroClient,
     command: string,
@@ -230,6 +235,94 @@ describe('session ownership', () => {
     } finally {
       Core.allowSessionAccessFromAnyConnection = false;
     }
+  });
+});
+
+describe('launch options', () => {
+  it.each([
+    [
+      'browserEngine',
+      { name: 'chrome', fullVersion: '158.0.0.0', executablePath: '/bin/sh', launchArguments: [] },
+    ],
+    ['executablePath', '/bin/sh'],
+    ['launchArguments', ['--no-sandbox']],
+    ['proxyPort', 9],
+    ['noChromeSandbox', true],
+    ['useRemoteDebuggingPort', true],
+    ['allowExternalDriver', true],
+  ])('refuses %s from a client', async (key, value) => {
+    const connection = await connect();
+    await expect(
+      connection.createSession({
+        mode: 'browserless',
+        sessionPersistence: false,
+        [key]: value,
+      } as ISessionCreateOptions),
+    ).rejects.toThrow('HeroCore.allowClientLaunchOptions');
+  });
+
+  it('allows them when the operator turns it on', async () => {
+    const connection = await connect();
+    const options: ISessionCreateOptions = {
+      mode: 'browserless',
+      sessionPersistence: false,
+      noChromeSandbox: true,
+    };
+    await expect(connection.createSession({ ...options })).rejects.toThrow(
+      'HeroCore.allowClientLaunchOptions',
+    );
+    Core.allowClientLaunchOptions = true;
+    try {
+      const meta = await connection.createSession({ ...options });
+      Helpers.needsClosing.push(Session.get(meta.sessionId)!);
+    } finally {
+      Core.allowClientLaunchOptions = false;
+    }
+  });
+
+  it('keeps the launch options a session was created with when it resumes', async () => {
+    const connection = await connect();
+    const meta = await connection.createSession({ mode: 'browserless', sessionPersistence: false });
+    const session = Session.get(meta.sessionId)!;
+    Helpers.needsClosing.push(session);
+
+    await expect(
+      connection.createSession({ resumeSessionId: meta.sessionId, allowExternalDriver: true }),
+    ).rejects.toThrow('HeroCore.allowClientLaunchOptions');
+    Core.allowClientLaunchOptions = true;
+    try {
+      const resumed = await connection.createSession({
+        resumeSessionId: meta.sessionId,
+        allowExternalDriver: true,
+      });
+      expect(resumed.sessionId).toBe(meta.sessionId);
+    } finally {
+      Core.allowClientLaunchOptions = false;
+    }
+    expect(session.options.allowExternalDriver).toBeFalsy();
+    await expect(session.getCdpEndpoint()).rejects.toThrow(
+      'Create the session with `allowExternalDriver: true`',
+    );
+  });
+
+  it('resolves the sessionDbDirectory of a resumed session inside the data directory', async () => {
+    const outside = Fs.mkdtempSync(Path.join(Os.tmpdir(), 'hero-outside-'));
+    Helpers.onClose(() => Fs.rmSync(outside, { recursive: true, force: true }));
+    const connection = await connect();
+    const meta = await connection.createSession({ mode: 'browserless', sessionPersistence: false });
+    const session = Session.get(meta.sessionId)!;
+    Helpers.needsClosing.push(session);
+
+    await expect(
+      connection.createSession({ resumeSessionId: meta.sessionId, sessionDbDirectory: outside }),
+    ).rejects.toThrow('must be inside Core');
+    expect(session.options.sessionDbDirectory).toBeUndefined();
+
+    await connection.createSession({
+      resumeSessionId: meta.sessionId,
+      sessionDbDirectory: 'resumed-sessions',
+    });
+    expect(session.options.sessionDbDirectory).toBe(Path.join(core.dataDir, 'resumed-sessions'));
   });
 });
 

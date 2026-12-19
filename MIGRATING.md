@@ -46,7 +46,10 @@ Issue and pull request numbers (#n) refer to
    ([details](#7-a-session-answers-only-the-connection-that-created-it)).
 7. If you scrape sites with broken certificates, opt out per session
    ([details](#5-website-certificates-are-verified)).
-8. Read [smaller behaviour changes](#13-smaller-behaviour-changes) for anything your scripts measure
+8. If a client sets `allowExternalDriver`, `noChromeSandbox`, `useRemoteDebuggingPort` or `proxyPort`,
+   move the setting to where Core runs or allow it there
+   ([details](#13-core-decides-how-chrome-launches)).
+9. Read [smaller behaviour changes](#14-smaller-behaviour-changes) for anything your scripts measure
    (screen size, screenshots, timers in background tabs, error names).
 
 ---
@@ -532,7 +535,46 @@ and stays at its version.
 example `CHROME_158_BIN`) at its executable; Hero only changes the copies in its own download
 folder.
 
-### 13. Smaller behaviour changes
+### 13. Core decides how Chrome launches
+
+_Unreleased._
+
+Core no longer takes the session options that choose what it launches, or how, from a client:
+`browserEngine` (or an `executablePath` or `launchArguments` beside it), `proxyPort`,
+`noChromeSandbox`, `useRemoteDebuggingPort` and `allowExternalDriver`. A session that sets one of
+them to anything but `false` is refused with an error that names the option. This applies to every
+connection, including a script that runs Core in its own process.
+
+A resumed session keeps the launch options it was created with, and a `sessionDbDirectory` given
+when it resumes is resolved inside Core's data directory, as it is when a session is created.
+
+Only the emulation settings of a session's options (`viewport`, `timezoneId`, `locale`,
+`geolocation`, `localeFromIp`, `geolocationFromIp`, the `upstreamProxy*` settings,
+`dnsOverTlsProvider` and `allowInsecureCertificates`) are copied onto the emulation profile that
+plugins read. The other options stay in `profile.options`.
+
+Before:
+
+```js
+const hero = new Hero({ noChromeSandbox: true });
+```
+
+After, where Core runs:
+
+```bash
+ULX_NO_CHROME_SANDBOX=true node core.js
+```
+
+**Old behaviour**, where every client is trusted to run programs on the Core machine (needed for
+`allowExternalDriver`, which has no setting of its own where Core runs):
+
+```js
+import HeroCore from '@stag-org/hero-core';
+
+HeroCore.allowClientLaunchOptions = true;
+```
+
+### 14. Smaller behaviour changes
 
 - **Windows hosts aren't supported.** _Since 2.0.0-alpha.38 (decided 2026-12-19)._ Hero is tested on
   Linux (every pull request) and macOS (on demand) only. The Windows code is still there, but
@@ -905,8 +947,9 @@ WebSocket URL for Patchright's `chromium.connectOverCDP` or Puppeteer's `connect
 opens get the session's identity and go through Hero's network layer. Use Patchright: stock
 Playwright and Puppeteer switch on the `Runtime` domain, which a page can detect. Also fixed: a tab
 another CDP client opens outside a session's context used to stay paused forever; Hero now lets it
-run, without the session's preparation. See
-[External Drivers](docs/advanced-concepts/external-drivers.md).
+run, without the session's preparation. Core takes `allowExternalDriver` only when it sets
+`HeroCore.allowClientLaunchOptions = true` ([breaking change 13](#13-core-decides-how-chrome-launches)).
+See [External Drivers](docs/advanced-concepts/external-drivers.md).
 
 ### Headed Chrome on a virtual display
 

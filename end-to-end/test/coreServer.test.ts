@@ -2,6 +2,10 @@ import Hero from '@stag-org/hero';
 import HeroCore, { CoreServer } from '@stag-org/hero-core';
 import { Helpers } from '@stag-org/hero-testing';
 import { ITestKoaServer } from '@stag-org/hero-testing/helpers';
+import DefaultBrowserEmulator from '@stag-org/default-browser-emulator';
+import * as Fs from 'fs';
+import * as Os from 'os';
+import * as Path from 'path';
 import WebSocket = require('ws');
 
 const authToken = 'test-secret-0123456789abcdef';
@@ -94,4 +98,35 @@ describe('CoreServer', () => {
     });
     expect(closeCode).toBe(1009);
   });
+
+  it.each(['browserEngine', 'executablePath'])(
+    'launches nothing a client names in its %s',
+    async option => {
+      const dir = Fs.mkdtempSync(Path.join(Os.tmpdir(), 'hero-client-engine-'));
+      Helpers.onClose(() => Fs.rmSync(dir, { recursive: true, force: true }));
+      const executablePath = Path.join(dir, 'chrome');
+      const launched = Path.join(dir, 'launched');
+      Fs.writeFileSync(executablePath, `#!/bin/sh\ntouch "${launched}"\n`, { mode: 0o755 });
+
+      const { userAgentOption } = DefaultBrowserEmulator.selectBrowserMeta();
+      const browserEngine = {
+        name: 'chrome',
+        fullVersion: '158.0.0.0',
+        executablePath,
+        executablePathEnvVar: '',
+        launchArguments: [],
+        isInstalled: true,
+      };
+      const hero = new Hero({
+        connectionToCore: { host: address, authToken },
+        // the emulator keeps a given engine when the client also names a user agent
+        userProfile: { userAgent: userAgentOption },
+        ...(option === 'browserEngine' ? { browserEngine } : { executablePath }),
+      } as any);
+      Helpers.needsClosing.push(hero);
+
+      await expect(hero.sessionId).rejects.toThrow('HeroCore.allowClientLaunchOptions');
+      expect(Fs.existsSync(launched)).toBe(false);
+    },
+  );
 });

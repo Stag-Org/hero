@@ -8,6 +8,14 @@ Hero has its own client API. Most browser automation is written for Playwright o
 
 Create the session with `allowExternalDriver: true`, then connect a CDP client to the endpoint. Use [Patchright](https://github.com/Kaliiiiiiiiii-Vinyzu/patchright), a drop-in build of Playwright that doesn't switch on the DevTools features a page can detect.
 
+`allowExternalDriver` changes how Core launches Chrome, so Core takes it from a client only when the operator allows it where Core runs (see [Running Core for More Than One Client](multiple-clients.md)):
+
+```js
+import HeroCore from '@stag-org/hero-core';
+
+HeroCore.allowClientLaunchOptions = true;
+```
+
 ```js
 import Hero from '@stag-org/hero';
 import { chromium } from 'patchright';

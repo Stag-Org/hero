@@ -67,6 +67,12 @@ export default class HeroCore extends TypedEventEmitter<THeroCoreEvents & { clos
    * with every session.
    */
   public static allowSessionAccessFromAnyConnection = false;
+  /**
+   * A client cannot choose how Core launches Chrome (the browserEngine, its executablePath and launchArguments,
+   * proxyPort, noChromeSandbox, useRemoteDebuggingPort and allowExternalDriver) unless this is true. Turn it on only
+   * when every client that connects to Core is trusted to run programs on the machine running Core.
+   */
+  public static allowClientLaunchOptions = false;
   /** Core plugins every session gets. The ad blocker only activates for a session that sets `blockAds`. */
   public static defaultCorePluginsById: { [id: string]: ICorePluginClass } = {
     [AdBlockerCorePlugin.id]: AdBlockerCorePlugin,

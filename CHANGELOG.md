@@ -11,7 +11,7 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 * **agent:** Hero looks up `@stag-org/chrome-N-0` packages only. A Ulixee Chrome package you installed yourself (`@ulixee/chrome-143-0`, for example) is no longer used: install the `@stag-org` package of that version. Chrome 135 and 130 are now `@stag-org` packages too. (#131, PR 141, PR 152)
 * **client:** the client no longer looks for Ulixee Cloud (`@ulixee/cloud`) or suggests installing it; a client created without `connectionToCore` uses `HERO_CORE_HOST`, then a Core registered in the hosts file (`pnpm exec hero-core start`). See [docs/futures/cloud.md](docs/futures/cloud.md). (PR 152, #153)
 * **all:** Windows hosts are no longer tested or supported. Hero is tested on Linux on every pull request and on macOS on demand; emulating Windows devices is unchanged. See [docs/decisions/windows-hosts.md](docs/decisions/windows-hosts.md). (PR 167)
-* **all:** every published package compiles with `strict: true`, so some types now say a value can be `null` or `undefined` where the code already returned it (for example `toUrl`, `UlixeeHostsConfig.getVersionHost`, `LruCache.get`). Only code compiled with `strictNullChecks` is affected; the full list is in [MIGRATING.md](MIGRATING.md#13-smaller-behaviour-changes). (#59, PRs 120 to 140)
+* **all:** every published package compiles with `strict: true`, so some types now say a value can be `null` or `undefined` where the code already returned it (for example `toUrl`, `UlixeeHostsConfig.getVersionHost`, `LruCache.get`). Only code compiled with `strictNullChecks` is affected; the full list is in [MIGRATING.md](MIGRATING.md#14-smaller-behaviour-changes). (#59, PRs 120 to 140)
 
 ### Features
 
