@@ -529,6 +529,10 @@ folder.
 
 ### 13. Smaller behaviour changes
 
+- **Windows hosts aren't supported.** _Unreleased (decided 2026-12-19)._ Hero is tested on Linux
+  (every pull request) and macOS (on demand) only. The Windows code is still there, but nothing
+  checks it on each change. Emulating Windows devices is unchanged. See
+  [docs/decisions/windows-hosts.md](docs/decisions/windows-hosts.md).
 - **Proxy failures have their own error.** _Since 2.0.0-alpha.36 (#63)._ A dead or refusing upstream
   proxy used to reach `goto` as Chrome's `net::ERR_HTTP_RESPONSE_CODE_FAILURE`, the same as a
   website's empty 504. It now rejects with an error whose `code` is `ERR_UPSTREAM_PROXY_CONNECT`,

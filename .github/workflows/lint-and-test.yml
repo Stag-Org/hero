@@ -3,7 +3,8 @@ name: Test Matrix
 # macOS runners are expensive, so macOS runs only on demand:
 # - add the "run-macos" label to a PR (runs macOS once, for that labeling; re-add it to run again), or
 # - run this workflow manually (Actions > Test Matrix > Run workflow) with "Also run macOS" checked.
-# Pushes and PR updates run Linux and Windows only.
+# Pushes and PR updates run Linux only: Hero runs on Linux (in AWS) and macOS, not Windows. Windows runs only when
+# the workflow is started by hand with "Also run Windows" checked.
 #
 # Older Chrome versions (BROWSERS in the matrix step) run weekly, not on PRs: they slowed every PR and were the
 # source of version-specific flakes. Run them on demand with "Also run older Chrome versions" checked.
@@ -37,6 +38,10 @@ on:
     inputs:
       macos:
         description: 'Also run macOS (expensive)'
+        type: boolean
+        default: false
+      windows:
+        description: 'Also run Windows'
         type: boolean
         default: false
       older_chrome:
@@ -100,6 +105,7 @@ jobs:
         env:
           LABELED_MACOS: ${{ github.event.action == 'labeled' }}
           DISPATCH_MACOS: ${{ github.event_name == 'workflow_dispatch' && inputs.macos }}
+          DISPATCH_WINDOWS: ${{ github.event_name == 'workflow_dispatch' && inputs.windows }}
           DISPATCH_OLDER: ${{ github.event_name == 'workflow_dispatch' && inputs.older_chrome }}
           SCHEDULED: ${{ github.event_name == 'schedule' }}
         run: |
@@ -114,7 +120,10 @@ jobs:
             # plus the default Chrome on Linux, for the tests that need the public internet (#119)
             matrix=$(jq -nc --argjson older "$older" '{include: ($older + [{"node-version":26,"os":"ubuntu-22.04"}])}')
           else
-            matrix='{"os":["windows-latest","ubuntu-22.04"],"node-version":[26]}'
+            matrix='{"os":["ubuntu-22.04"],"node-version":[26]}'
+            if [ "$DISPATCH_WINDOWS" = "true" ]; then
+              matrix=$(jq -c '.os += ["windows-latest"]' <<< "$matrix")
+            fi
             if [ "$DISPATCH_MACOS" = "true" ]; then
               matrix=$(jq -c '.os += ["macos-latest"]' <<< "$matrix")
             fi
