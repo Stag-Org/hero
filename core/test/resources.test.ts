@@ -3,6 +3,7 @@ import Resolvable from '@stag-org/commons/lib/Resolvable';
 import { defaultBrowserEngine } from '@stag-org/default-browser-emulator';
 import ConnectionToHeroClient from '../connections/ConnectionToHeroClient';
 import Core, { Session } from '../index';
+import { stringToRegex as mitmStringToRegex } from '@stag-org/unblocked-agent-mitm/handlers/RequestSession';
 import { stringToRegex } from '../lib/Tab';
 
 let connection: ConnectionToHeroClient;
@@ -171,4 +172,25 @@ test('should convert a url with special chars into a valid regex', () => {
 test('should convert a url with wildcards into a valid regex', () => {
   const regexp = stringToRegex('https://www.skyscanner.com/g/conductor/v1/fps3/search/*');
   expect('https://www.skyscanner.com/g/conductor/v1/fps3/search/1234'.match(regexp)).toBeTruthy();
+});
+
+test.each([
+  ['core', stringToRegex],
+  ['mitm', mitmStringToRegex],
+])('%s url patterns take a * anywhere as a wildcard (#195)', (_name, toRegex) => {
+  const middle = toRegex('https://site.test/api/*/items');
+  expect(middle.test('https://site.test/api/v2/items')).toBe(true);
+  expect(middle.test('https://site.test/api/items')).toBe(false);
+
+  const leading = toRegex('*.site.test/');
+  expect(leading.test('https://cdn.site.test/a.js')).toBe(true);
+  expect(leading.test('https://cdnXsite.test/a.js')).toBe(false);
+
+  const trailing = toRegex('https://site.test/search/*');
+  expect(trailing.test('https://site.test/search/1234')).toBe(true);
+  expect(trailing.test('https://site.test/other')).toBe(false);
+
+  // the rest is literal
+  expect(toRegex('https://site.test/a+b?c=1').test('https://site.test/a+b?c=1')).toBe(true);
+  expect(toRegex('https://site.test/a.b').test('https://site.test/aXb')).toBe(false);
 });
