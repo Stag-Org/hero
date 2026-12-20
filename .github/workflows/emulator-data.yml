@@ -44,6 +44,14 @@ jobs:
         shell: bash
         run: echo "//npm.pkg.github.com/:_authToken=${{ secrets.GITHUB_TOKEN }}" >> ~/.npmrc
 
+      - uses: actions/setup-go@v7
+        with:
+          # the install builds the connect binary with Go while main's version has no release yet (after a release
+          # PR, before the Release run)
+          check-latest: true
+          go-version-file: hero/agent/mitm-socket/go/go.mod
+          cache-dependency-path: hero/agent/mitm-socket/go/go.sum
+
       - uses: pnpm/action-setup@v6
         with:
           package_json_file: hero/package.json
