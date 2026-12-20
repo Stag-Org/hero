@@ -15,6 +15,7 @@ import { LoadStatus } from '@stag-org/unblocked-specification/agent/browser/Loca
 import BrowserEmulator, { defaultBrowserEngine as emulatorBrowserEngine } from '../index';
 import { needsHeapSizeLimitPatch } from '../lib/Devices';
 import mediaAnswers from '../lib/helpers/mediaAnswers';
+import mediaTypes from '../lib/helpers/mediaTypes';
 import {
   ITamperReport,
   tamperProbePageScript,
@@ -62,6 +63,8 @@ async function probe(
   patchesHeapSizeLimit: boolean;
   modifiesCanvasFormat: boolean;
   answersMedia: boolean;
+  answersMediaTypes: boolean;
+  answersWebRtcCodecs: boolean;
   polyfillsWorkers: boolean;
 }> {
   const agent = pool.createAgent({
@@ -89,7 +92,12 @@ async function probe(
         Number(profile.browserEngine!.fullVersion.split('.')[0]),
       );
     // data built from references that recorded media answers (Chrome 158 and later) replaces the media questions
-    const answersMedia = !!mediaAnswers((agent.plugins.instances[0] as any)?.data?.codecs);
+    const codecs = (agent.plugins.instances[0] as any)?.data?.codecs;
+    const answersMedia = !!mediaAnswers(codecs);
+    // the media types it plays and records, and the codecs WebRTC sends (#282)
+    const answersMediaTypes = !!mediaTypes(codecs);
+    const answersWebRtcCodecs =
+      Array.isArray(codecs?.webRtcAudioCodecs) || Array.isArray(codecs?.webRtcVideoCodecs);
     // data built from Linux worker dumps (#271) gives workers the emulated system's objects
     const polyfillsWorkers = !!(agent.plugins.instances[0] as any)?.data?.workerDomPolyfill;
     return {
@@ -97,6 +105,8 @@ async function probe(
       patchesHeapSizeLimit,
       modifiesCanvasFormat,
       answersMedia,
+      answersMediaTypes,
+      answersWebRtcCodecs,
       polyfillsWorkers,
     };
   } finally {
@@ -228,6 +238,11 @@ describeOnLinux('a session with the default emulator', () => {
       ...(reports.modifiesCanvasFormat ? ['GPU.prototype.getPreferredCanvasFormat'] : []),
       // the emulated machine's media answers (#269)
       ...(reports.answersMedia ? mediaAnswerFunctions : []),
+      // and the media types it plays and records, and the codecs WebRTC sends (#282)
+      ...(reports.answersMediaTypes
+        ? ['HTMLMediaElement.prototype.canPlayType', 'MediaRecorder.isTypeSupported']
+        : []),
+      ...(reports.answersWebRtcCodecs ? ['RTCRtpSender.getCapabilities'] : []),
       // emulated camera and microphone ids
       'MediaDevices.prototype.enumerateDevices',
       // emulated memory (the heap size limit only on a machine whose own limit rounds differently)
