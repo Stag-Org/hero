@@ -158,16 +158,20 @@ describe('device memory and heap limit', () => {
     }
   });
 
-  test('the heap limit is patched only where the machine running Chrome would round differently', () => {
+  test('the heap limit is patched only where the machine running Chrome would report another limit', () => {
     const gib = 2 ** 30;
-    // a 16 GB machine (the OS reports a little less) and a device with 8 or 16 GB on Chrome 158
-    expect(needsHeapSizeLimitPatch(3_760_000_000, 158, 15.6 * gib)).toBe(false);
+    // a 16 GB Mac (the OS reports a little less) and a device with 8 or 16 GB on Chrome 158
+    expect(needsHeapSizeLimitPatch(3_760_000_000, 158, 15.6 * gib, 'darwin')).toBe(false);
+    expect(needsHeapSizeLimitPatch(3_760_000_000, 158, 15.6 * gib, 'win32')).toBe(false);
     // a 4 GB device on that machine, or a 16 GB device on a 4 GB machine
-    expect(needsHeapSizeLimitPatch(2_172_649_472, 158, 15.6 * gib)).toBe(true);
-    expect(needsHeapSizeLimitPatch(3_760_000_000, 158, 3.8 * gib)).toBe(true);
+    expect(needsHeapSizeLimitPatch(2_172_649_472, 158, 15.6 * gib, 'darwin')).toBe(true);
+    expect(needsHeapSizeLimitPatch(3_760_000_000, 158, 3.8 * gib, 'darwin')).toBe(true);
     // an 8 GB machine before Chrome 144 had a smaller limit
-    expect(needsHeapSizeLimitPatch(3_760_000_000, 135, 7.7 * gib)).toBe(true);
-    expect(needsHeapSizeLimitPatch(undefined, 158, 3.8 * gib)).toBe(false);
+    expect(needsHeapSizeLimitPatch(3_760_000_000, 135, 7.7 * gib, 'darwin')).toBe(true);
+    expect(needsHeapSizeLimitPatch(undefined, 158, 3.8 * gib, 'darwin')).toBe(false);
+    // Chrome on Linux reports 4395630592 on a 16 GB machine, where macOS and Windows report 3760000000 (#270)
+    expect(needsHeapSizeLimitPatch(3_760_000_000, 158, 15.6 * gib, 'linux')).toBe(true);
+    expect(needsHeapSizeLimitPatch(undefined, 158, 15.6 * gib, 'linux')).toBe(false);
   });
 });
 
