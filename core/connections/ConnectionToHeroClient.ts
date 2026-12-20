@@ -225,6 +225,12 @@ export default class ConnectionToHeroClient
     }
 
     const { session, tab } = await Session.create(options, this.requireCore());
+    if (this.disconnectPromise) {
+      // the client left while the session started. disconnect() closes only the sessions it can
+      // see, so close this one the same way here (#185)
+      await session.close(true).catch(() => null);
+      throw new Error('Connection closed');
+    }
     for (const id of readableSessionIds) session.readableSessionIds.add(id);
     const sessionId = session.id;
     this.accessibleSessionIds.add(sessionId);

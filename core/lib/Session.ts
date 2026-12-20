@@ -188,21 +188,27 @@ export default class Session
 
     this.createdTime = Date.now();
     this.id = this.assignId(options.sessionId);
-    if (options.sessionDbDirectory) {
-      options.sessionDbDirectory = core.resolveSessionDbDirectory(options.sessionDbDirectory);
-      Fs.mkdirSync(options.sessionDbDirectory, { recursive: true });
+    try {
+      if (options.sessionDbDirectory) {
+        options.sessionDbDirectory = core.resolveSessionDbDirectory(options.sessionDbDirectory);
+        Fs.mkdirSync(options.sessionDbDirectory, { recursive: true });
+      }
+      const customPath = options.sessionDbDirectory
+        ? Path.join(options.sessionDbDirectory, `${this.id}.db`)
+        : undefined;
+      this.db = this.sessionRegistry.create(this.id, customPath);
+      this.commands = new Commands(this.db);
+
+      this.logger = log.createChild(module, { sessionId: this.id });
+      if (options.sessionName) loggerSessionIdNames.set(this.id, options.sessionName);
+      this.logSubscriptionId = LogEvents.subscribe(this.recordLog.bind(this));
+
+      this.activateAgent(options);
+    } catch (error) {
+      // a half-built session must not keep its id, log subscription, database or pool agent (#187)
+      this.releaseUnstartedSession();
+      throw error;
     }
-    const customPath = options.sessionDbDirectory
-      ? Path.join(options.sessionDbDirectory, `${this.id}.db`)
-      : undefined;
-    this.db = this.sessionRegistry.create(this.id, customPath);
-    this.commands = new Commands(this.db);
-
-    this.logger = log.createChild(module, { sessionId: this.id });
-    if (options.sessionName) loggerSessionIdNames.set(this.id, options.sessionName);
-    this.logSubscriptionId = LogEvents.subscribe(this.recordLog.bind(this));
-
-    this.activateAgent(options);
   }
 
   public getSummary(): ISessionSummary {
@@ -743,6 +749,19 @@ export default class Session
     this.emit('resumed');
   }
 
+  private releaseUnstartedSession(): void {
+    delete Session.byId[this.id];
+    if (this.logSubscriptionId !== undefined) LogEvents.unsubscribe(this.logSubscriptionId);
+    loggerSessionIdNames.delete(this.id);
+    void this.agent?.close()?.catch(() => null);
+    if (this.db) {
+      const sessionRegistry = this.sessionRegistry;
+      void sessionRegistry
+        .close(this.id, this.options.sessionPersistence === false)
+        .catch(() => null);
+    }
+  }
+
   private cleanup(): void {
     // release what the closed session holds; nothing reads these after close
     this.agent = null as unknown as Agent;
@@ -1058,7 +1077,14 @@ ${data}`,
       await core.start();
       session = new Session(options, core);
 
-      await session.openBrowser();
+      try {
+        await session.openBrowser();
+        tab = await session.createTab();
+      } catch (error) {
+        // roll the new session back at any stage, so it frees its pool slot, id and database (#187)
+        await session.close(true).catch(() => null);
+        throw error;
+      }
     }
     tab ??= await session.createTab();
 

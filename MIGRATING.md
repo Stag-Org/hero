@@ -1104,6 +1104,10 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
   empty body is sent to the page. Before, an empty body sent the request to the live network:
   Time Travel replays fetched empty resources, and scripts it means to skip, from the real site.
   _Unreleased, #196._
+- A session that fails to start is closed at once, at whatever stage it failed, and so is one whose
+  client disconnects while it starts. Before, both kept their browser context and pool slot until
+  Core shut down, along with the session id (a retry with the same `sessionId` failed), its open
+  database and its log subscription. _Unreleased, #185, #187._
 - WebGL `getParameter()` and `getShaderPrecisionFormat()` read their arguments as Chrome does
   (WebIDL `unsigned long`), so `getParameter(37446.5)`, `getParameter('37446')` or
   `getParameter(new Number(37446))` return the emulated GPU. Before, only a plain number did, and
