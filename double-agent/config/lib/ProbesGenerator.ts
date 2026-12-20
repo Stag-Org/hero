@@ -11,6 +11,7 @@ import {
   IProfilePathsMap,
   userAgentIdFromProfileDir,
 } from './ProfileUtils';
+import replaceDirWhenValid, { assertJsonFilesParse } from './replaceDirWhenValid';
 
 export default class ProbesGenerator {
   private profilePathsMap: IProfilePathsMap = {};
@@ -30,21 +31,29 @@ export default class ProbesGenerator {
     }
   }
 
-  public async clearBuckets(): Promise<void> {
-    const probeBucketsDir = Path.join(Config.probesDataDir, 'probe-buckets');
-    const probesDir = Path.join(Config.probesDataDir, 'probes');
-    await Fs.promises.rm(probeBucketsDir, { recursive: true }).catch(() => null);
-    await Fs.promises.rm(probesDir, { recursive: true }).catch(() => null);
-  }
-
   public run(): void {
     this.plugins = getAllPlugins();
   }
 
-  public save(): void {
-    const probeBucketsDir = Path.join(Config.probesDataDir, 'probe-buckets');
-    const probesDir = Path.join(Config.probesDataDir, 'probes');
-    const probeIdsDir = Path.join(Config.probesDataDir, 'probe-ids');
+  /**
+   * Writes the probes into a copy of the probe data, which replaces it only once every plugin has saved its files:
+   * a failure leaves the current probes as they were.
+   */
+  public async save(): Promise<void> {
+    await replaceDirWhenValid(
+      Config.probesDataDir,
+      dir => this.saveTo(dir),
+      dir => this.validate(dir),
+    );
+  }
+
+  private saveTo(probesDataDir: string): void {
+    const probeBucketsDir = Path.join(probesDataDir, 'probe-buckets');
+    const probesDir = Path.join(probesDataDir, 'probes');
+    const probeIdsDir = Path.join(probesDataDir, 'probe-ids');
+    // drop the old probes (probe ids stay, so probes keep their ids)
+    Fs.rmSync(probeBucketsDir, { recursive: true, force: true });
+    Fs.rmSync(probesDir, { recursive: true, force: true });
     if (!Fs.existsSync(probeBucketsDir)) Fs.mkdirSync(probeBucketsDir, { recursive: true });
     if (!Fs.existsSync(probesDir)) Fs.mkdirSync(probesDir, { recursive: true });
     if (!Fs.existsSync(probeIdsDir)) Fs.mkdirSync(probeIdsDir, { recursive: true });
@@ -82,10 +91,23 @@ export default class ProbesGenerator {
     }
 
     const layersData = JSON.stringify(this.layers, null, 2);
-    Fs.writeFileSync(`${Config.probesDataDir}/layers.json`, layersData);
+    Fs.writeFileSync(`${probesDataDir}/layers.json`, layersData);
 
     console.log('======');
     console.log(`${this.totalChecks} TOTAL CHECKS`);
+  }
+
+  private validate(probesDataDir: string): void {
+    assertJsonFilesParse(probesDataDir);
+    const expected = [Path.join(probesDataDir, 'layers.json')];
+    for (const plugin of this.plugins) {
+      for (const dir of ['probe-buckets', 'probes', 'probe-ids']) {
+        expected.push(Path.join(probesDataDir, dir, `${plugin.id}.json`));
+      }
+    }
+    const missing = expected.filter(x => !Fs.existsSync(x));
+    if (missing.length) throw new Error(`Probe data is missing ${missing.join(', ')}`);
+    if (!this.totalChecks) throw new Error('No probes were generated: the profiles made no checks');
   }
 
   private getProfiles<TProfile = any>(pluginId: string): TProfile[] {

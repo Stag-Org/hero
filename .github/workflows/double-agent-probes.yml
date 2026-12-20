@@ -52,8 +52,15 @@ jobs:
       - name: Import Profiles
         run: pnpm --filter @stag-org/double-agent-stacks run 0
 
+      # Writes into a copy of probe-data and swaps it in only once every plugin's files are written and parse; on
+      # any error it exits non-zero, so the commits below don't run
       - name: Create Probes
         run: pnpm --filter @stag-org/double-agent-stacks run 1
+
+      - name: Check probe-data is still the submodule
+        # the swap moves the submodule's .git across: without it, the commit below would land in Hero
+        run: test "$(git rev-parse --show-toplevel)" = "$(pwd -P)"
+        working-directory: double-agent/probe-data
 
       - uses: stefanzweifel/git-auto-commit-action@v7
         id: probe-data-checkin
@@ -67,4 +74,5 @@ jobs:
         with:
           branch: main
           commit_message: "chore(probes): point at new double agent"
+          # skips Hero's pre-push hook, which compiles and runs the whole test suite; the probes were checked above
           push_options: '--no-verify'

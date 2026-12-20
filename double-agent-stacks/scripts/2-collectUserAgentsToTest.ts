@@ -7,4 +7,7 @@ const externalUserAgentsToTestDir = getExternalDataPath('/2-user-agents-to-test/
 const externalUserAgentConfig = JSON.parse(
   Fs.readFileSync(getExternalDataPath('userAgentConfig.json'), 'utf8'),
 );
-writeUserAgentsToTest(externalUserAgentConfig, externalUserAgentsToTestDir).catch(console.error);
+writeUserAgentsToTest(externalUserAgentConfig, externalUserAgentsToTestDir).catch(error => {
+  console.error(error);
+  process.exit(1);
+});

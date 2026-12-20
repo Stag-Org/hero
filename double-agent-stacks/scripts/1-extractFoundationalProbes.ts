@@ -4,4 +4,7 @@ import { getExternalDataPath } from '../paths';
 
 const foundationalProfilesDir = getExternalDataPath('/0-foundational-profiles');
 
-extractFoundationalProbes(foundationalProfilesDir).catch(console.log);
+extractFoundationalProbes(foundationalProfilesDir).catch(error => {
+  console.error(error);
+  process.exit(1);
+});
