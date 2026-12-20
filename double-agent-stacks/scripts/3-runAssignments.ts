@@ -63,6 +63,7 @@ switch (runnerId) {
     exit(1);
 }
 
-new AssignmentRunner(runnerFactory, userAgentsToTestPath, dataDir)
-  .run()
-  .catch(console.log);
+new AssignmentRunner(runnerFactory, userAgentsToTestPath, dataDir).run().catch(error => {
+  console.error(error);
+  exit(1);
+});

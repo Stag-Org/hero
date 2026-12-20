@@ -8,4 +8,7 @@ const externalUserAgentConfig = JSON.parse(
   Fs.readFileSync(getExternalDataPath('userAgentConfig.json'), 'utf8'),
 );
 
-importBrowserProfiles(profilesDir, externalUserAgentConfig).catch(console.error);
+importBrowserProfiles(profilesDir, externalUserAgentConfig).catch(error => {
+  console.error(error);
+  process.exit(1);
+});

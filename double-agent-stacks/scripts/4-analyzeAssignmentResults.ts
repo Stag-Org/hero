@@ -8,4 +8,7 @@ const resultsDir = getExternalDataPath(`/4-assignment-results`);
 
 if (Fs.existsSync(resultsDir)) Fs.rmSync(resultsDir, { recursive: true });
 
-analyzeAssignmentResults(assignmentsDataDir, resultsDir).catch(console.log);
+analyzeAssignmentResults(assignmentsDataDir, resultsDir).catch(error => {
+  console.error(error);
+  process.exit(1);
+});
