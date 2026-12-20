@@ -50,7 +50,10 @@ export default abstract class Plugin {
     if (meta.layerKey) meta.layerKey = meta.layerKey.toLowerCase();
     const probeBucketGenerator = new ProbeBucketGenerator(this.id, meta);
     this.layers.push(probeBucketGenerator.layer);
-    this.probeBuckets.push(...probeBucketGenerator.probeBuckets);
+    // a DOM layer has a bucket per check (100,000 and more): push(...buckets) overflows the stack
+    for (const probeBucket of probeBucketGenerator.probeBuckets) {
+      this.probeBuckets.push(probeBucket);
+    }
   }
 
   protected runProbes(

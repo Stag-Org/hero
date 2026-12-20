@@ -1,7 +1,5 @@
 {
-  "added": [
-    "window.HTMLLinkElement.prototype.import"
-  ],
+  "added": [],
   "removed": [],
   "changed": [],
   "changedOrder": [],

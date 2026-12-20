@@ -30,7 +30,9 @@ export default function createCoherenceChecks(profile: IFingerprintProfile): Bas
   }
 
   const win = read<IWindowSize>('window');
-  if (win && availWidth !== undefined) {
+  // Chrome reports an outer size of 0 for a window it doesn't show (BrowserStack's Windows machines do this), so
+  // there's nothing to compare
+  if (win?.outerWidth > 0 && win.outerHeight > 0 && availWidth !== undefined) {
     // a maximized window on Windows hangs 8 pixels past each edge of the available area
     const overhang = 16;
     add(

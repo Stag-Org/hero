@@ -10,8 +10,11 @@ export default class BrowserDom extends Plugin {
     const checks: any[] = [];
     for (const [profileIndex, profile] of profiles.entries()) {
       const checkGenerator = new CheckGenerator(profile);
-      checks.push(...this.fromProfile(profileIndex, checkGenerator.checks));
-      checks.push(...this.fromProfile(profileIndex, createScopeChecks(profile)));
+      // each scope has as many checks as the window (100,000 and more): push(...checks) overflows the stack
+      for (const check of this.fromProfile(profileIndex, checkGenerator.checks)) checks.push(check);
+      for (const check of this.fromProfile(profileIndex, createScopeChecks(profile))) {
+        checks.push(check);
+      }
     }
 
     this.initializeProbes({
