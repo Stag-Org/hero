@@ -16,7 +16,7 @@ function distFiles(configPath: string): string[] {
       },
     },
   );
-  return parsed.fileNames.map(x => Path.relative(rootDir, x));
+  return parsed!.fileNames.map(x => Path.relative(rootDir, x));
 }
 
 test('published packages leave out compiled tests and the AwaitedDOM docs (#247)', () => {

@@ -19,8 +19,8 @@ const Types = {
   URL: 'URL',
 };
 
-declare let Buffer;
-declare let global;
+declare let Buffer: any;
+declare let global: any;
 
 export default class TypeSerializer {
   public static errorTypes = new Map<string, { new (message?: string): Error }>();
@@ -39,16 +39,16 @@ export default class TypeSerializer {
     // arrays stay arrays, and Map and Set entries are revived before the collection is built (#209)
     if (Array.isArray(object)) return object.map(x => this.revive(x));
     if (object.__type === Types.Map && Array.isArray(object.value)) {
-      return new Map(object.value.map(entry => this.revive(entry)));
+      return new Map(object.value.map((entry: any) => this.revive(entry)));
     }
     if (object.__type === Types.Set && Array.isArray(object.value)) {
-      return new Set(object.value.map(entry => this.revive(entry)));
+      return new Set(object.value.map((entry: any) => this.revive(entry)));
     }
 
     const revived = this.reviver('SERIALIZER', objectKey, object);
     if (revived !== object) return revived;
 
-    const response = {};
+    const response: Record<string, any> = {};
     for (const [key, value] of Object.entries(object)) {
       response[key] = this.revive(value, key);
     }
@@ -87,7 +87,7 @@ export default class TypeSerializer {
         if (options?.ignoreProperties) {
           if (options.ignoreProperties.includes(key as any)) continue;
         }
-        response[key] = this.replace(object[key], options);
+        response[key] = this.replace((object as any)[key], options);
       }
       return response;
     }
@@ -164,10 +164,10 @@ export default class TypeSerializer {
       // @ts-ignore
       if (value instanceof CSSStyleDeclaration) {
         const isNumber = /^\d+$/;
-        const result = {};
+        const result: Record<string, any> = {};
         for (const key of Object.keys(value)) {
           if (isNumber.test(key)) continue;
-          result[key] = value[key];
+          result[key] = (value as any)[key];
         }
         return result;
       }
@@ -178,7 +178,7 @@ export default class TypeSerializer {
       return {
         __type: Types.ArrayBuffer64,
         value: this.Uint8ArrayToBase64String(buffer),
-        arrayType: value[Symbol.toStringTag],
+        arrayType: (value as any)[Symbol.toStringTag],
       };
     }
 
@@ -244,7 +244,7 @@ export default class TypeSerializer {
         // case but its impossible for use here to know exactly what the goal is.
         return entry;
       }
-      return new globalThis[entry.arrayType](buffer.buffer);
+      return new (globalThis as any)[entry.arrayType](buffer.buffer);
     }
     if (type === Types.RegExp) return new RegExp(value[0], value[1]);
     if (type === Types.Map) {

@@ -13,8 +13,8 @@ export default class EventSubscriber implements IEventSubscriber {
         event: K,
         listener: (...args: Parameters<Func>) => ReturnType<Func>,
         includeUnhandledEvents?: boolean,
-      );
-      off(event: K, listener: (...args: Parameters<Func>) => ReturnType<Func>);
+      ): unknown;
+      off(event: K, listener: (...args: Parameters<Func>) => ReturnType<Func>): unknown;
     },
     eventName: K,
     handler: (...args: Parameters<Func>) => ReturnType<Func>,
@@ -33,8 +33,8 @@ export default class EventSubscriber implements IEventSubscriber {
         event: K,
         listener: (...args: Parameters<Func>) => ReturnType<Func>,
         includeUnhandledEvents?: boolean,
-      );
-      off(event: K, listener: (...args: Parameters<Func>) => ReturnType<Func>);
+      ): unknown;
+      off(event: K, listener: (...args: Parameters<Func>) => ReturnType<Func>): unknown;
     },
     eventName: K,
     handler: (...args: Parameters<Func>) => ReturnType<Func>,

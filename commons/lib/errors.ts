@@ -4,8 +4,8 @@ import { registerSerializableErrorType } from './TypeSerializer';
 
 class UlixeeError extends Error {
   constructor(
-    override message,
-    public code,
+    override message: string,
+    public code: string,
     public data?: object,
   ) {
     // Calling parent constructor of base Error class.

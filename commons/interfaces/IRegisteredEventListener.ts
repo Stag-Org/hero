@@ -4,7 +4,7 @@ export type Callback = (...args: any[]) => void;
 export type EventName = string | symbol;
 
 export default interface IRegisteredEventListener {
-  emitter: { off(event: string | symbol, listener: Callback) };
+  emitter: { off(event: string | symbol, listener: Callback): unknown };
   eventName: EventName;
   handler: (...args: any[]) => void;
 }
@@ -18,8 +18,8 @@ export interface IEventSubscriber {
   ): IRegisteredEventListener;
   on(
     emitter: {
-      on(event: EventName, listener: Callback, includeUnhandledEvents?: boolean);
-      off(event: EventName, listener: Callback);
+      on(event: EventName, listener: Callback, includeUnhandledEvents?: boolean): unknown;
+      off(event: EventName, listener: Callback): unknown;
     },
     eventName: EventName,
     handler: Callback,
@@ -34,8 +34,8 @@ export interface IEventSubscriber {
   ): IRegisteredEventListener;
   once(
     emitter: {
-      once(event: EventName, listener: Callback, includeUnhandledEvents?: boolean);
-      off(event: EventName, listener: Callback);
+      once(event: EventName, listener: Callback, includeUnhandledEvents?: boolean): unknown;
+      off(event: EventName, listener: Callback): unknown;
     },
     eventName: EventName,
     handler: Callback,

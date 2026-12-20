@@ -4,7 +4,7 @@ import IResolvablePromise from '../interfaces/IResolvablePromise';
 import Resolvable from './Resolvable';
 import { TypedEventEmitter } from './eventUtils';
 
-export function assert(value: unknown, message?: string, reject?): void {
+export function assert(value: unknown, message?: string, reject?: (error: Error) => void): void {
   if (value) return;
   const error = new Error(message);
   if (reject) {

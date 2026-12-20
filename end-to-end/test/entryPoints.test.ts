@@ -27,7 +27,7 @@ describe.each(packages)('%s entry points', folder => {
       ],
       { encoding: 'utf8', env: { ...process.env, NODE_ENV: 'test' } },
     );
-    const esm = JSON.parse(output.trim().split('\n').pop());
+    const esm = JSON.parse(output.trim().split('\n').pop()!);
     expect(expected.filter(x => !esm.includes(x))).toEqual([]);
   });
 
