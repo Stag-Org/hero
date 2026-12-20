@@ -286,6 +286,10 @@ export default class FrameNavigationsObserver {
     timeoutMs: number | undefined,
     startCommandId?: number,
   ): Promise<INavigation | undefined> {
+    // a settled trigger (one that timed out) must not answer later waits (#192)
+    for (let i = this.statusTriggers.length - 1; i >= 0; i -= 1) {
+      if (this.statusTriggers[i].resolvable.isResolved) this.statusTriggers.splice(i, 1);
+    }
     const existing = this.statusTriggers.find(
       x => x.status === status && x.startCommandId === startCommandId,
     );

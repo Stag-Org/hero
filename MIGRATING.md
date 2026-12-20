@@ -1119,6 +1119,11 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
   Before, both went on to run with no owner. _Unreleased, #191._
 - Every session records its own logs. Log subscriptions reused ids, so one session closing could
   stop a later session's log recording. _Unreleased, #193._
+- A load wait that timed out no longer fails the next wait for the same load status on that frame.
+  Before, later waits (and the DOM commands that wait for a load) got the old timeout at once.
+  _Unreleased, #192._
+- A page that fails to open no longer blocks the next pages and popups in its browser context,
+  which waited for it forever. _Unreleased, #194._
 - WebGL `getParameter()` and `getShaderPrecisionFormat()` read their arguments as Chrome does
   (WebIDL `unsigned long`), so `getParameter(37446.5)`, `getParameter('37446')` or
   `getParameter(new Number(37446))` return the emulated GPU. Before, only a plain number did, and

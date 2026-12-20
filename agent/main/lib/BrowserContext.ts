@@ -40,7 +40,7 @@ export interface IBrowserContextCreateOptions {
   hooks?: IBrowserContextHooks & IInteractHooks;
   isIncognito?: boolean;
   commandMarker?: ICommandMarker;
-  secretKey?: string,
+  secretKey?: string;
 }
 
 export default class BrowserContext
@@ -135,22 +135,26 @@ export default class BrowserContext
     const createTargetPromise = new Resolvable<void>();
     this.creatingTargetPromises.push(createTargetPromise.promise);
 
-    const { targetId } = await this.sendWithBrowserDevtoolsSession('Target.createTarget', {
-      url: 'about:blank',
-      browserContextId: this.id,
-      background: options ? true : undefined,
-      // On Hero's virtual display, each page gets its own window: a page in a background tab is
-      // hidden (no painting, throttled), where headless Chrome treats every page as visible.
-      newWindow: this.browser.engine.isVirtualDisplay ? true : undefined,
-    });
-    this.createdTargetIds.add(targetId);
-    this.pageOptionsByTargetId.set(targetId, options);
+    let targetId: string;
+    try {
+      ({ targetId } = await this.sendWithBrowserDevtoolsSession('Target.createTarget', {
+        url: 'about:blank',
+        browserContextId: this.id,
+        background: options ? true : undefined,
+        // On Hero's virtual display, each page gets its own window: a page in a background tab is
+        // hidden (no painting, throttled), where headless Chrome treats every page as visible.
+        newWindow: this.browser.engine.isVirtualDisplay ? true : undefined,
+      }));
+      this.createdTargetIds.add(targetId);
+      this.pageOptionsByTargetId.set(targetId, options);
 
-    await this.attachToTarget(targetId);
-
-    createTargetPromise.resolve();
-    const idx = this.creatingTargetPromises.indexOf(createTargetPromise.promise);
-    if (idx >= 0) void this.creatingTargetPromises.splice(idx, 1);
+      await this.attachToTarget(targetId);
+    } finally {
+      // settle even when creating the target fails: later pages and popups wait on these (#194)
+      createTargetPromise.resolve();
+      const idx = this.creatingTargetPromises.indexOf(createTargetPromise.promise);
+      if (idx >= 0) void this.creatingTargetPromises.splice(idx, 1);
+    }
 
     let page = this.pagesById.get(targetId);
     if (!page) {

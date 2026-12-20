@@ -98,6 +98,29 @@ describe.each([
     }
   });
 
+  it('waits again after a load wait timed out (#192)', async () => {
+    let releaseImage: () => void = () => null;
+    const imageReleased = new Promise<void>(resolve => {
+      releaseImage = resolve;
+    });
+    koaServer.get('/slow-load-192', ctx => {
+      ctx.body = '<html><body><img src="/slow-load-192.jpeg"/></body></html>';
+    });
+    koaServer.get('/slow-load-192.jpeg', async ctx => {
+      await imageReleased;
+      ctx.body = await getLogo();
+    });
+    const { page } = await createAgent(enableMitm);
+    await page.goto(`${koaServer.baseUrl}/slow-load-192`);
+    await expect(page.waitForLoad(LoadStatus.AllContentLoaded, { timeoutMs: 100 })).rejects.toThrow(
+      'Timeout',
+    );
+
+    const loaded = page.waitForLoad(LoadStatus.AllContentLoaded, { timeoutMs: 10e3 });
+    releaseImage();
+    await expect(loaded).resolves.toBeTruthy();
+  });
+
   it('can load a cached page multiple times', async () => {
     const startingUrl = `${koaServer.baseUrl}/etag`;
     koaServer.get('/etag', ctx => {

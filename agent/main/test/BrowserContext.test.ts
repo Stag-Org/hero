@@ -75,6 +75,25 @@ describe('BrowserContext', () => {
       await Promise.all([context1.close(), context2.close()]);
     });
 
+    it('opens pages after a failed newPage (#194)', async () => {
+      const logger = TestLogger.forTest(module);
+      const context = await browser.newContext({ logger });
+      needsClosing.push(context);
+      const send = jest
+        .spyOn<any, any>(context, 'sendWithBrowserDevtoolsSession')
+        .mockRejectedValueOnce(new Error('createTarget failed'));
+      await expect(context.newPage()).rejects.toThrow('createTarget failed');
+      send.mockRestore();
+
+      const next = context.newPage();
+      const opened = await Promise.race([
+        next,
+        new Promise<null>(resolve => setTimeout(() => resolve(null), 10e3).unref()),
+      ]);
+      expect(opened).toBeTruthy();
+      await context.close();
+    }, 20e3);
+
     it('close() should work for empty context', async () => {
       const logger = TestLogger.forTest(module);
       const context = await browser.newContext({ logger });
