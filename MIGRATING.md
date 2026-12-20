@@ -25,7 +25,7 @@ commit.
 - **`2.0.0-alpha.38`** (2026-12-20): ad blocking, MCP server, unpacked extensions, native mode,
   Patchright or Puppeteer on a session's browser, Hero Core as a Docker service and
   `hero-core start`, `@stag-org/awaited-dom`, `@stag-org` Chrome packages only, pnpm, strict types,
-  media answers and worker objects of the emulated machine.
+  media answers and worker objects of the emulated machine, fixes from the December code review.
 - **Unreleased**: on `main`, not yet in a release.
 
 Issue and pull request numbers (#n) refer to
@@ -1096,50 +1096,52 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
 - WebGL `getParameter()` and `getShaderPrecisionFormat()` read their arguments as Chrome does
   (WebIDL `unsigned long`), so `getParameter(37446.5)`, `getParameter('37446')` or
   `getParameter(new Number(37446))` return the emulated GPU. Before, only a plain number did, and
-  the others returned the host's GPU. _Unreleased, #172._
+  the others returned the host's GPU. _Since 2.0.0-alpha.38, #172._
 - WebRTC hides the real IP everywhere: `JSON.stringify(pc.localDescription)` replaced only its
   first occurrence, and a candidate's `address` getter threw on a candidate without one (Chrome
-  returns `null`). _Unreleased, #173._
+  returns `null`). _Since 2.0.0-alpha.38, #173._
 - Pages keep `HTMLAnchorElement.prototype.hrefTranslate`, which every real Chrome has. Every
   emulated macOS and Windows profile deleted it, because the references come from BrowserStack's
   machines, whose Chrome lacks it, and the step that drops BrowserStack's differences from the
-  polyfill skipped deletions. Needs emulator data built after this change. _Unreleased, #174._
+  polyfill skipped deletions. Needs emulator data built after this change.
+  _Since 2.0.0-alpha.38, #174._
 - Windows 10 and 11 profiles get Windows TCP settings (TTL 128, window 64240). The lookup used
   `windows-10` and the table said `Windows-10`, so Windows sessions kept the host's TCP values.
-  _Unreleased, #176._
+  _Since 2.0.0-alpha.38, #176._
 - `page.evaluate(expression, { isolateFromWebPageEnvironment: true })` runs in the isolated world,
   as `frame.evaluate` does. `Page.evaluate` took `isolatedFromWebPageEnvironment`, which
   `Frame.evaluate` never read, so "isolated" code ran in the page's own world. The old name still
-  works and is deprecated. _Unreleased, #177._
+  works and is deprecated. _Since 2.0.0-alpha.38, #177._
 - Hero's own page scripts no longer show themselves to a page: an uncaught error or unhandled
   rejection no longer calls the page's `console.error` with "Default error event prevented", the
   scripts no longer call `Array.prototype.at` (which a page can replace to watch them), and
   `self` stays Chrome's accessor (Hero reassigned it, which made it a plain value). Hero no longer
-  logs prevented page errors to the console. _Unreleased, #178._
+  logs prevented page errors to the console. _Since 2.0.0-alpha.38, #178._
 - The `performance` emulator script is gone, with its config key. It set `activationStart` and
   `renderBlockingStatus` on navigation entries, which Chrome 130 and later report themselves on
   Linux, and it redefined the prototype getters on every `getEntries()` call: the getter changed
   identity, returned a value for a foreign object instead of throwing, and a stylesheet in `<head>`
-  reported `non-blocking`. _Unreleased, #181._
+  reported `non-blocking`. _Since 2.0.0-alpha.38, #181._
 - `performance.memory.jsHeapSizeLimit` and `console.memory.jsHeapSizeLimit` report the emulated
   device's limit on `http:` pages too; the patch only ran in workers and on `https:` pages.
-  _Unreleased, #183._
+  _Since 2.0.0-alpha.38, #183._
 - Headers named like `Object.prototype` keys pass through the MITM untouched. A request header
   named `constructor` got a 504, a response header `constructor: x` reached the page as
   `function Object() { [native code] }, x`, and `__proto__` headers were dropped. Header objects
-  from `parseRawHeaders` and `cleanResponseHeaders` now have no prototype. _Unreleased, #180._
+  from `parseRawHeaders` and `cleanResponseHeaders` now have no prototype.
+  _Since 2.0.0-alpha.38, #180._
 - A `SharedWorker` built from a `blob:` URL behaves as in Chrome on Chrome 158: Hero no longer wraps
   its script, so two constructions with the same URL share one worker, the worker's `location` is
   the page's URL, module workers load, and top-level declarations are globals. Chrome 158 holds the
   worker until the emulator ran. Chrome 135 and 130 don't, so there Hero still wraps it, now once
   per URL (so it is still shared) and with the script's top-level scope kept; the worker's
-  `location` is the wrapper's. _Unreleased, #182._
+  `location` is the wrapper's. _Since 2.0.0-alpha.38, #182._
 - A recorded promise answer that is an array or object is replayed as one, a new copy on each call.
   The emulator data stores it as text (`[aztec,code_128,...]`), and pages got that string: under a
   macOS profile on a Linux host, `BarcodeDetector.getSupportedFormats()` resolved to a string.
-  _Unreleased, #175._
+  _Since 2.0.0-alpha.38, #175._
 - A Windows 11 host is read as Windows 11 (build 22000 and up), not Windows 10, so it gets the
-  Windows 11 runtime polyfill. Windows hosts stay unsupported. _Unreleased, #184._
+  Windows 11 runtime polyfill. Windows hosts stay unsupported. _Since 2.0.0-alpha.38, #184._
 
 ### Reliability
 
