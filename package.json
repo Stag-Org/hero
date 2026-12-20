@@ -1,0 +1,37 @@
+{
+  "name": "@stag-org/hero-monorepo",
+  "description": "The Web Browser Built for Scraping",
+  "homepage": "https://github.com/Stag-Org/hero#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Stag-Org/hero.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Stag-Org/hero/issues"
+  },
+  "license": "MIT",
+  "author": "Data Liberation Foundation",
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {},
+  "private": true,
+  "scripts": {
+    "postinstall": "pnpm --filter @stag-org/unblocked-agent-mitm-socket run postinstall"
+  },
+  "lint-staged": {
+    "*.ts": [
+      "eslint --fix"
+    ],
+    "*.json": [
+      "prettier --write"
+    ]
+  },
+  "devEngines": {
+    "packageManager": {
+      "name": "pnpm",
+      "version": "12",
+      "onFail": "error"
+    }
+  }
+}
