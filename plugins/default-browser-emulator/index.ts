@@ -48,6 +48,7 @@ import IBrowserData from './interfaces/IBrowserData';
 import selectBrowserEngineOption from './lib/helpers/selectBrowserEngineOption';
 import setGeolocation from './lib/helpers/setGeolocation';
 import { configureBrowserLaunchArgs } from './lib/helpers/configureBrowserLaunchArgs';
+import configureFontSet from './lib/helpers/configureFontSet';
 import loadDomOverrides from './lib/loadDomOverrides';
 import DomOverridesBuilder from './lib/DomOverridesBuilder';
 import configureDeviceProfile from './lib/helpers/configureDeviceProfile';
@@ -351,6 +352,7 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
 
   public onNewBrowser(browser: IBrowser, options: IBrowserUserConfig): void {
     configureBrowserLaunchArgs(browser.engine, options);
+    if (!this.isNative) configureFontSet(browser.engine, this.emulationProfile, this.data);
   }
 
   public addDomOverride(

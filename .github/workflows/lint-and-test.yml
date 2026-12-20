@@ -194,6 +194,14 @@ jobs:
           # puppeteer 23 (used only by DoubleAgent) cannot unpack its Chrome download on Node 26; no Jest test needs it
           PUPPETEER_SKIP_DOWNLOAD: 'true'
 
+      - name: Linux - Apt Install look-alike fonts (#265)
+        if: ${{ matrix.os == 'ubuntu-22.04' }}
+        working-directory: ./build
+        # the free fonts that stand in for the claimed system's own fonts
+        run: >-
+          sudo apt-get install -y --no-install-recommends
+          $(node -p "require('./plugins/default-browser-emulator/lib/fonts/lookalikeFonts').lookalikeFontPackages.join(' ')")
+
       - name: Linux - Add Chrome Env
         if: ${{ matrix.browser }}
         working-directory: ./build

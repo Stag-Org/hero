@@ -348,6 +348,8 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
 
   public isEqualEngine(engine: IBrowserEngine): boolean {
     if (this.engine.executablePath !== engine.executablePath) return false;
+    // eg, a Chrome showing macOS fonts can't serve a Windows session (#265)
+    if (envKey(this.engine.env) !== envKey(engine.env)) return false;
     // eg, a native-mode session's Chrome has fewer flags than an emulating one's
     if (this.engine.launchArguments.length !== engine.launchArguments.length) return false;
     // TODO order can mess this up, but sorting this can also alter it?
@@ -773,11 +775,14 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
 
   /** Chrome's environment: on Hero's virtual display (displayMode "virtual"), its DISPLAY. */
   private async getProcessEnv(): Promise<NodeJS.ProcessEnv | undefined> {
-    if (!this.engine.isVirtualDisplay) return undefined;
+    const engineEnv =
+      this.engine.env && Object.keys(this.engine.env).length ? this.engine.env : null;
+    if (!this.engine.isVirtualDisplay)
+      return engineEnv ? { ...process.env, ...engineEnv } : undefined;
     this.virtualDisplay ??= await VirtualDisplay.acquire();
     // a browser that exits without close() (a crash) still gives the display back
     this.once('close', () => void this.releaseVirtualDisplay());
-    return { ...process.env, DISPLAY: this.virtualDisplay.display };
+    return { ...process.env, ...engineEnv, DISPLAY: this.virtualDisplay.display };
   }
 
   private releaseVirtualDisplay(): Promise<void> {
@@ -788,4 +793,12 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
     }
     return this.virtualDisplayRelease ?? Promise.resolve();
   }
+}
+
+function envKey(values: Record<string, string> | undefined): string {
+  if (!values) return '';
+  return Object.keys(values)
+    .sort()
+    .map(key => `${key}=${values[key]}`)
+    .join('\n');
 }

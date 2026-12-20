@@ -14,6 +14,10 @@ let extensionDir: string;
 const supportsExtensions = Number(defaultBrowserEngine!.version.major) >= 146;
 const describeWithExtensions = supportsExtensions ? describe : describe.skip;
 const describeWithoutExtensions = supportsExtensions ? describe.skip : describe;
+// sessions claiming different systems get different browsers (each has its own fonts, #265), so the
+// sessions that should share a browser claim the same one
+const chromeMajor = Number(defaultBrowserEngine!.version.major);
+const sameSystem = `~ chrome >= ${chromeMajor} & chrome < ${chromeMajor + 1} & mac = 15`;
 
 function writeExtension(dir: string, name: string): string {
   const path = Path.join(dir, name);
@@ -68,7 +72,10 @@ afterEach(Helpers.afterEach);
 
 describeWithExtensions('on Chrome 146 and newer', () => {
   test('runs an unpacked extension in the session and keeps its pages out of the tabs', async () => {
-    const hero = new Hero({ extensions: [Path.join(extensionDir, 'ext-one')] });
+    const hero = new Hero({
+      extensions: [Path.join(extensionDir, 'ext-one')],
+      userAgent: sameSystem,
+    });
     Helpers.needsClosing.push(hero);
     await hero.goto(`${koaServer.baseUrl}/extension-page`);
     await hero.waitForPaintingStable();
@@ -80,7 +87,7 @@ describeWithExtensions('on Chrome 146 and newer', () => {
     expect(await hero.tabs).toHaveLength(1);
 
     // a relative path is resolved against Core's dataDir, and gets the same browser
-    const hero2 = new Hero({ extensions: ['extensions-test/ext-one'] });
+    const hero2 = new Hero({ extensions: ['extensions-test/ext-one'], userAgent: sameSystem });
     Helpers.needsClosing.push(hero2);
     await hero2.goto(`${koaServer.baseUrl}/extension-page`);
     expect(await readAttribute(hero2, 'ext-one')).toBe('ran');

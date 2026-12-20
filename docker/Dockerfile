@@ -20,11 +20,25 @@ ARG PNPM_MAJOR
 ARG TARGETARCH
 ENV DEBIAN_FRONTEND=noninteractive
 
-# Xvfb, fonts, and the libraries Chrome needs to run headed
+# Xvfb, fonts, and the libraries Chrome needs to run headed. The fonts are the free look-alikes that stand in for
+# the claimed system's fonts (#265): keep them in step with lookalikeFontPackages in
+# plugins/default-browser-emulator/lib/fonts/lookalikeFonts.ts
 RUN apt-get update \
   && apt-get install -y --no-install-recommends \
-    ca-certificates curl xz-utils libatomic1 xvfb xauth \
-    fonts-liberation fonts-noto-color-emoji fonts-noto-cjk \
+    ca-certificates curl xz-utils libatomic1 xvfb xauth fontconfig \
+    fonts-adf-accanthis fonts-adf-baskervald fonts-adf-gillius fonts-adf-irianis fonts-adf-romande \
+    fonts-adf-tribun fonts-adf-universalis fonts-adf-verana fonts-arphic-ukai fonts-arphic-uming \
+    fonts-averia-serif-gwf fonts-bebas-neue fonts-breip fonts-cabin fonts-cantarell fonts-comic-neue \
+    fonts-croscore fonts-crosextra-caladea fonts-crosextra-carlito fonts-dancingscript \
+    fonts-dejavu-core fonts-dejavu-extra fonts-dkg-handwriting fonts-ebgaramond fonts-fanwood \
+    fonts-freefont-ttf fonts-gfs-bodoni-classic fonts-gfs-didot fonts-hack fonts-hosny-amiri \
+    fonts-humor-sans fonts-inconsolata fonts-ipafont-gothic fonts-ipafont-mincho fonts-isabella \
+    fonts-klaudia-berenika fonts-lato fonts-league-spartan fonts-liberation fonts-linuxlibertine \
+    fonts-lobster fonts-nanum fonts-noto-cjk fonts-noto-color-emoji fonts-noto-core \
+    fonts-oldstandard fonts-open-sans fonts-opensymbol fonts-paratype fonts-play fonts-prociono \
+    fonts-quicksand fonts-sil-gentium fonts-stix fonts-symbola fonts-texgyre fonts-thai-tlwg \
+    fonts-tomsontalks fonts-urw-base35 fonts-vlgothic fonts-wqy-microhei fonts-wqy-zenhei \
+    fonts-yanone-kaffeesatz \
     libasound2t64 libatk-bridge2.0-0t64 libatk1.0-0t64 libatspi2.0-0t64 libcairo2 libcups2t64 \
     libdbus-1-3 libdrm2 libgbm1 libglib2.0-0t64 libgtk-3-0t64 libnspr4 libnss3 libpango-1.0-0 \
     libvulkan1 libx11-6 libx11-xcb1 libxcb1 libxcomposite1 libxdamage1 libxext6 libxfixes3 \

@@ -13,5 +13,8 @@ export default interface IBrowserEngine {
   isVirtualDisplay?: boolean;
   isHeadlessNew?: boolean;
   useRemoteDebuggingPort?: boolean;
+  // environment variables for the browser process (eg FONTCONFIG_FILE for the claimed system's fonts, #265).
+  // Browsers with different values are never shared.
+  env?: Record<string, string>;
   verifyLaunchable?(): Promise<any>;
 }

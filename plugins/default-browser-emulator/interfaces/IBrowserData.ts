@@ -16,6 +16,8 @@ export default interface IBrowserData
   windowBaseFraming: IDataWindowFraming;
   headers: IDataHeaders;
   speech: IDataSpeechVoices;
+  // the fonts a page finds by measuring text on this system (browser-fonts.json)
+  fonts: IDataFonts;
   // undefined for an operating system folder without user-agent-hints.json
   userAgentHints: IDataUserAgentHints | undefined;
 }
