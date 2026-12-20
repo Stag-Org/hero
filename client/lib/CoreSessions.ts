@@ -45,6 +45,11 @@ export default class CoreSessions {
             options,
             callsiteLocator,
           );
+          if (sessionResolvable.isResolved) {
+            // the caller gave up while Core created the session: nobody owns it, so close it
+            await coreSession.close(true).catch(() => null);
+            return;
+          }
           const id = coreSession.sessionId;
           this.sessionsById.set(id, coreSession);
           coreSession.once('close', () => this.sessionsById.delete(id));

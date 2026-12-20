@@ -1143,6 +1143,31 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
   database it still reads after its session closed now closes cleanly. Before, the last response
   failed with a `TypeError`, and closing that database threw "The database connection is not open".
   _Unreleased, #201, #203._
+- A session that fails to start is closed at once, at whatever stage it failed, including while
+  it is built (for example a `userAgent` selector that matches no browser), and so is one whose
+  client disconnects while it starts; that client's `createSession` rejects with
+  `CanceledPromiseError('Connection closed')`. Before, these kept their browser context and pool
+  slot until Core shut down, along with the session id (a retry with the same `sessionId` failed),
+  its open database and its log subscription. _Unreleased, #185, #187._
+- Browserless sessions count against Core's session limit (`maxConcurrentClientCount`) like any
+  other session, but take no browser: at the limit, a new browserless session waits for a slot.
+  Before, they were not counted, so a limit of one allowed any number of them. _Unreleased, #190._
+- A session closed while it waits for a free slot leaves the queue. Before, it was admitted later
+  with nothing to release its slot, and the pool lost that slot for good. Sessions that never took a
+  slot are also forgotten when they close. _Unreleased, #188, #189._
+- A session whose client `instanceTimeoutMillis` passes while it waits in the client's queue is
+  never created, and one Core finishes creating after the caller gave up is closed. Before, both
+  went on to run with no owner. _Unreleased, #191._
+- Every session records its own logs. Log subscriptions reused ids, so one session closing could
+  stop a later session's log recording. _Unreleased, #193._
+- A load wait that timed out no longer fails the next wait for the same load status on that frame.
+  Before, later waits (and the DOM commands that wait for a load) got the old timeout at once.
+  _Unreleased, #192._
+- A page that fails to open no longer blocks the next pages and popups in its browser context,
+  which waited for it forever. _Unreleased, #194._
+- Restarting Core in the same process works: `Core.shutdown()` after a second start closes every
+  instance, and a signal still shuts Core down. Before, the second shutdown left an instance
+  running and signals no longer stopped it. _Unreleased, #206._
 - WebGL `getParameter()` and `getShaderPrecisionFormat()` read their arguments as Chrome does
   (WebIDL `unsigned long`), so `getParameter(37446.5)`, `getParameter('37446')` or
   `getParameter(new Number(37446))` return the emulated GPU. Before, only a plain number did, and

@@ -193,17 +193,23 @@ export default class Session
     }
     this.createdTime = Date.now();
     this.id = this.assignId(options.sessionId);
-    const customPath = options.sessionDbDirectory
-      ? Path.join(options.sessionDbDirectory, `${this.id}.db`)
-      : undefined;
-    this.db = this.sessionRegistry.create(this.id, customPath);
-    this.commands = new Commands(this.db);
+    try {
+      const customPath = options.sessionDbDirectory
+        ? Path.join(options.sessionDbDirectory, `${this.id}.db`)
+        : undefined;
+      this.db = this.sessionRegistry.create(this.id, customPath);
+      this.commands = new Commands(this.db);
 
-    this.logger = log.createChild(module, { sessionId: this.id });
-    if (options.sessionName) loggerSessionIdNames.set(this.id, options.sessionName);
-    this.logSubscriptionId = LogEvents.subscribe(this.recordLog.bind(this));
+      this.logger = log.createChild(module, { sessionId: this.id });
+      if (options.sessionName) loggerSessionIdNames.set(this.id, options.sessionName);
+      this.logSubscriptionId = LogEvents.subscribe(this.recordLog.bind(this));
 
-    this.activateAgent(options);
+      this.activateAgent(options);
+    } catch (error) {
+      // a half-built session must not keep its id, log subscription, database or pool agent
+      this.releaseUnstartedSession();
+      throw error;
+    }
   }
 
   public getSummary(): ISessionSummary {
@@ -742,6 +748,18 @@ export default class Session
     Object.assign(this.options, options);
     this.commands.presetMeta = null;
     this.emit('resumed');
+  }
+
+  private releaseUnstartedSession(): void {
+    delete Session.byId[this.id];
+    if (this.logSubscriptionId !== undefined) LogEvents.unsubscribe(this.logSubscriptionId);
+    loggerSessionIdNames.delete(this.id);
+    void this.agent?.close()?.catch(() => null);
+    if (this.db) {
+      void this.sessionRegistry
+        .close(this.id, this.options.sessionPersistence === false)
+        .catch(() => null);
+    }
   }
 
   private cleanup(): void {
