@@ -14,14 +14,14 @@ beforeEach(() => {
     const { command, messageId } = message;
     if (command === 'Core.createSession') {
       return { data: sessionMeta, responseId: messageId };
-    } if (command === 'Events.addEventListener') {
+    }
+    if (command === 'Events.addEventListener') {
       return {
         data: { listenerId: 'listener-id' },
         responseId: messageId,
       };
-    } 
-      return { data: {}, responseId: messageId };
-    
+    }
+    return { data: {}, responseId: messageId };
   });
 });
 
@@ -89,5 +89,78 @@ describe('events', () => {
       id: 3,
     } as IResourceMeta);
     expect(eventCount).toBe(2);
+  });
+});
+
+describe('listener identity', () => {
+  let listenerCounter = 0;
+  let connection: MockConnectionToCore;
+  beforeEach(() => {
+    connection = new MockConnectionToCore(message => {
+      const { command, messageId } = message;
+      if (command === 'Core.createSession') {
+        return { data: sessionMeta, responseId: messageId };
+      }
+      if (command === 'Events.addEventListener') {
+        listenerCounter += 1;
+        return { data: { listenerId: `listener-${listenerCounter}` }, responseId: messageId };
+      }
+      return { data: {}, responseId: messageId };
+    });
+  });
+
+  function commandsSent(command: string): any[][] {
+    return connection.outgoingSpy.mock.calls
+      .map(c => c[0])
+      .filter(x => x.command === command)
+      .map(x => x.args);
+  }
+
+  it('once() listens for one event only (#207)', async () => {
+    const hero = new Hero({ connectionToCore: connection });
+    let count = 0;
+    await hero.activeTab.once('resource', () => {
+      count += 1;
+    });
+    const listenerId = `listener-${listenerCounter}`;
+    for (const id of [1, 2]) {
+      connection.fakeEvent({
+        meta: sessionMeta,
+        eventType: 'resource',
+        listenerId,
+        data: [{ id }],
+      });
+      await new Promise(setImmediate);
+    }
+    expect(count).toBe(1);
+    expect(commandsSent('Events.removeEventListener')).toHaveLength(1);
+    await hero.close();
+  });
+
+  it('keeps two listeners with the same source text (#208)', async () => {
+    const hero = new Hero({ connectionToCore: connection });
+    const calls: string[] = [];
+    const makeListener = (name: string) => () => calls.push(name);
+    function named(this: { name: string }): void {
+      calls.push(this.name);
+    }
+    await hero.activeTab.on('resource', makeListener('closure-a'));
+    await hero.activeTab.on('resource', makeListener('closure-b'));
+    await hero.activeTab.on('resource', named.bind({ name: 'bound-a' }));
+    await hero.activeTab.on('resource', named.bind({ name: 'bound-b' }));
+    expect(commandsSent('Events.addEventListener')).toHaveLength(4);
+
+    const last = listenerCounter;
+    for (let i = last - 3; i <= last; i += 1) {
+      connection.fakeEvent({
+        meta: sessionMeta,
+        eventType: 'resource',
+        listenerId: `listener-${i}`,
+        data: [{ id: i }],
+      });
+    }
+    await new Promise(setImmediate);
+    expect(calls.sort()).toEqual(['bound-a', 'bound-b', 'closure-a', 'closure-b']);
+    await hero.close();
   });
 });

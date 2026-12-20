@@ -35,31 +35,24 @@ export default class TypeSerializer {
   }
 
   public static revive(object: any, objectKey?: string): any {
-    if (!object) return object;
-    const marker = 'SERIALIZER';
-    const revived = this.reviver(marker, objectKey, object);
-
-    if (revived !== object) {
-      if (revived instanceof Map) {
-        return new Map([...revived].map(([key, value]) => this.reviver(marker, key, value)));
-      }
-      if (revived instanceof Set) {
-        return new Set([...revived].map(value => this.reviver(marker, '', value)));
-      }
-      return revived;
+    if (!object || typeof object !== Types.object) return object;
+    // arrays stay arrays, and Map and Set entries are revived before the collection is built (#209)
+    if (Array.isArray(object)) return object.map(x => this.revive(x));
+    if (object.__type === Types.Map && Array.isArray(object.value)) {
+      return new Map(object.value.map(entry => this.revive(entry)));
+    }
+    if (object.__type === Types.Set && Array.isArray(object.value)) {
+      return new Set(object.value.map(entry => this.revive(entry)));
     }
 
-    if (object && typeof object === Types.object) {
-      if (Array.isArray(object)) {
-        object = object.map(x => this.revive(x));
-      }
-      const response = {};
-      for (const [key, value] of Object.entries(object)) {
-        response[key] = this.revive(value, key);
-      }
-      object = response;
+    const revived = this.reviver('SERIALIZER', objectKey, object);
+    if (revived !== object) return revived;
+
+    const response = {};
+    for (const [key, value] of Object.entries(object)) {
+      response[key] = this.revive(value, key);
     }
-    return object;
+    return response;
   }
 
   public static stringify<T>(

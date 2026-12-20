@@ -1113,6 +1113,12 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
 - Messages from Chrome's pipe and from the TLS helper are decoded as whole messages, so a UTF-8
   character split across two reads stays intact; the helper's connection state is now safe across
   its threads. Neither problem was seen in practice. _Unreleased, #198, #199, #200._
+- `once()` listeners on Hero, tabs, frames and elements fire once. Before, `once()` never removed
+  its listener, so it fired on every event. _Unreleased, #207._
+- Two listeners with the same source text (two closures from one factory, or two bound copies of
+  one function) on the same event both run. Before, the second was silently dropped. _Unreleased, #208._
+- Values a page returns keep their arrays, `Map`s and `Set`s. Before, arrays came back as
+  objects keyed `"0"`, `"1"`, and a `Map` threw. _Unreleased, #209._
 - WebGL `getParameter()` and `getShaderPrecisionFormat()` read their arguments as Chrome does
   (WebIDL `unsigned long`), so `getParameter(37446.5)`, `getParameter('37446')` or
   `getParameter(new Number(37446))` return the emulated GPU. Before, only a plain number did, and
