@@ -1062,6 +1062,12 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
   Linux reports V8's own limit (4395630592 on a 16 GB machine), where every macOS and Windows Chrome
   158 reports 3760000000, and Hero left it alone because it assumed the host was a Mac or Windows
   machine. _Unreleased, #270._
+- `navigator.mediaCapabilities.decodingInfo()` (files and Media Source), `encodingInfo()` (WebRTC) and
+  the WebCodecs `isConfigSupported()` methods answer with the emulated machine's recorded answers for
+  each codec (H.264, HEVC, VP8, VP9, AV1, AAC, Opus, FLAC, MP3), in pages and workers. A Linux server
+  says it can't decode or encode HEVC, encode AAC, or decode H.264 power-efficiently, where a Mac
+  says it can. Only the answer changes: a page that then decodes HEVC on a Linux host still fails.
+  Needs emulator data built from references that recorded the answers. _Unreleased, #269._
 
 ### Reliability
 
