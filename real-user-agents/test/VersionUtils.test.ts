@@ -17,3 +17,23 @@ test('it should work with monteray', async () => {
   const OsMeta = getLocalOperatingSystemMeta('darwin', '500.0.0');
   expect(OsMeta.version.split('-').map(Number)[0]).toBeGreaterThanOrEqual(11);
 });
+
+test('a Windows 11 host is told apart from Windows 10 by its build number (#184)', () => {
+  // Os.release() on Windows 10 and 11: both report kernel 10.0
+  expect(getLocalOperatingSystemMeta('win32', '10.0.19045')).toEqual({
+    name: 'windows',
+    version: '10',
+  });
+  expect(getLocalOperatingSystemMeta('win32', '10.0.22000')).toEqual({
+    name: 'windows',
+    version: '11',
+  });
+  expect(getLocalOperatingSystemMeta('win32', '10.0.26100')).toEqual({
+    name: 'windows',
+    version: '11',
+  });
+  expect(getLocalOperatingSystemMeta('win32', '6.1.7601')).toEqual({
+    name: 'windows',
+    version: '7',
+  });
+});

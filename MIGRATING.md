@@ -1138,6 +1138,8 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
   The emulator data stores it as text (`[aztec,code_128,...]`), and pages got that string: under a
   macOS profile on a Linux host, `BarcodeDetector.getSupportedFormats()` resolved to a string.
   _Unreleased, #175._
+- A Windows 11 host is read as Windows 11 (build 22000 and up), not Windows 10, so it gets the
+  Windows 11 runtime polyfill. Windows hosts stay unsupported. _Unreleased, #184._
 
 ### Reliability
 
