@@ -1,0 +1,8 @@
+{
+  "name": "@fixture/behind",
+  "version": "0.9.0",
+  "dependencies": {
+    "@fixture/matching": "0.9.0",
+    "@fixture/private": "0.1.0"
+  }
+}

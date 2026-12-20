@@ -81,6 +81,8 @@ jobs:
             dir=$(dirname "$manifest")
             read -r name version private <<<"$(node -p "const p=require('$manifest'); [p.name, p.version, !!p.private].join(' ')")"
             if [ "$private" = "true" ] || [[ "$name" != @stag-org/* ]]; then continue; fi
+            # its own version, published by the repo-tools job below (tsconfig.dist.json leaves it out of build-dist)
+            if [ "$name" = "@stag-org/repo-tools" ]; then continue; fi
             if pnpm view "$name@$version" version >/dev/null 2>&1; then
               echo "$name@$version is already published"
               continue

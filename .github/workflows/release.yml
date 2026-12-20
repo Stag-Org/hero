@@ -49,20 +49,15 @@ jobs:
           echo "sha=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
           echo "Releasing v$version from $GITHUB_SHA"
 
-      - name: Every package has the version
+      - name: Every published package has the version
+        # The packages "Publish Packages" publishes: the workspace packages that are not private once their
+        # package.dist.json is applied (so commons and net are in), except tools/repo-tools (its own version).
+        # The test first shows the check fails on a fixture with mismatched versions.
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
-          set -euo pipefail
-          bad=0
-          for manifest in $(git ls-files '*package.json' | grep -v node_modules); do
-            read -r name version private <<<"$(node -p "const p=require('./$manifest'); [p.name, p.version, !!p.private].join(' ')")"
-            if [[ "$name" == @stag-org/* ]] && [ "$private" != "true" ] && [ "$version" != "$VERSION" ]; then
-              echo "::error file=$manifest::$name is $version, not $VERSION"
-              bad=1
-            fi
-          done
-          exit $bad
+          node --test tools/repo-tools/test/releaseVersionCheck.test.js
+          node tools/repo-tools/bin/release-version-check.js "$VERSION"
 
       - name: The version is new
         env:
@@ -117,7 +112,7 @@ jobs:
           path: release-notes.md
 
   release:
-    name: ${{ inputs.dry_run && 'Build' || 'Tag and release' }} v${{ needs.check.outputs.version }}
+    name: ${{ inputs.dry_run && 'Build' || 'Build, tag and release' }} v${{ needs.check.outputs.version }}
     needs: check
     runs-on: ubuntu-latest
     permissions:
@@ -141,28 +136,55 @@ jobs:
           check-latest: true
           go-version-file: agent/mitm-socket/go/go.mod
 
-      - name: Create the tag
-        # GoReleaser reads the version from the tag. A tag pushed with this workflow's token does not start the
-        # "New Version" workflow, so the release is made once, here.
+      - name: Tag locally
+        # GoReleaser reads the version from the tag. The tag is pushed only once the binaries are built, so a failed
+        # build leaves no tag. A re-run of this job ("Re-run failed jobs") may find the tag already pushed.
+        env:
+          SHA: ${{ needs.check.outputs.sha }}
         run: |
-          git tag "v$VERSION" "${{ needs.check.outputs.sha }}"
-          if [ "${{ inputs.dry_run }}" != "true" ]; then
-            git push origin "refs/tags/v$VERSION"
+          if ! git rev-parse -q --verify "refs/tags/v$VERSION" >/dev/null; then
+            git tag "v$VERSION" "$SHA"
+          elif [ "$(git rev-parse "v$VERSION^{commit}")" != "$SHA" ]; then
+            echo "::error::Tag v$VERSION already exists, at another commit than $SHA"
+            exit 1
           fi
 
-      - name: Build the connect binaries and create the release
+      - name: Build the connect binaries
         uses: goreleaser/goreleaser-action@v7
         with:
           version: '~> v2'
-          args: >-
-            release --clean --skip=validate --release-notes ${{ runner.temp }}/release-notes.md
-            ${{ inputs.dry_run && '--skip=publish' || '' }}
+          args: release --clean --skip=validate --skip=publish
           workdir: ${{ github.workspace }}/agent/mitm-socket
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: List the binaries
         run: ls -la agent/mitm-socket/dist/*.gz agent/mitm-socket/dist/connect.checksum
+
+      - name: Push the tag
+        if: ${{ !inputs.dry_run }}
+        # A tag pushed with this workflow's token does not start the "New Version" workflow, so the release is made
+        # once, here. Pushing a tag that is already there at the same commit (a re-run) changes nothing.
+        run: git push origin "refs/tags/v$VERSION"
+
+      - name: Create the release
+        if: ${{ !inputs.dry_run }}
+        # The release GoReleaser used to create (titled with the tag, a prerelease for an alpha), from the binaries
+        # built above. On a re-run after a failed upload, it uploads them again to the release that run left.
+        working-directory: agent/mitm-socket/dist
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          assets=(*.gz connect.checksum)
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+            gh release upload "v$VERSION" "${assets[@]}" --clobber
+            gh release edit "v$VERSION" --draft=false
+          else
+            flags=(--verify-tag --title "v$VERSION" --notes-file "$RUNNER_TEMP/release-notes.md")
+            if [[ "$VERSION" == *-* ]]; then flags+=(--prerelease); fi
+            gh release create "v$VERSION" "${assets[@]}" "${flags[@]}"
+          fi
 
   publish:
     name: Publish packages
