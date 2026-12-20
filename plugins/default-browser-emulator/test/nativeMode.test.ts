@@ -170,8 +170,12 @@ describe('an emulating session', () => {
     const pool = new Pool({ plugins: [BrowserEmulator], maxConcurrentAgentsPerBrowser: 10 });
     Helpers.onClose(() => pool.close(), true);
     await pool.start();
-    const emulating = pool.createAgent({ logger });
-    const emulatingAgain = pool.createAgent({ logger });
+    // sessions that claim different systems get different Chromes (each has its own fonts, #265)
+    const customEmulatorConfig = {
+      userAgentSelector: `~ chrome >= ${chromeMajor} & chrome < ${chromeMajor + 1} & windows = 11`,
+    };
+    const emulating = pool.createAgent({ logger, customEmulatorConfig });
+    const emulatingAgain = pool.createAgent({ logger, customEmulatorConfig });
     const nativeAgent = pool.createAgent({ logger, options: { emulation: 'native' } });
     Helpers.needsClosing.push(emulating, emulatingAgain, nativeAgent);
     await emulating.open();
