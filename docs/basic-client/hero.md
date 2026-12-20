@@ -96,7 +96,7 @@ const Hero = require('@stag-org/hero-playground');
     - rejectHostingNetwork `boolean`. Fail when the exit IP belongs to a hosting or cloud network.
   - upstreamProxyUseSystemDns `boolean`. A variable to indicate DNS should be resolved on the host machine. By default, if a proxy is used, hosts will be resolved by the remote proxy.
   - upstreamProxyIpMask `object`. Optional settings to mask the Public IP Address of a host machine when using a proxy. This is used by the default BrowserEmulator to mask WebRTC IPs.
-    - ipLookupService `string`. The URL of an http based IpLookupService. A list of common options can be found in the [Unblocked Plugin](https://github.com/ulixee/hero/blob/main/plugins/default-browser-emulator/lib/helpers/lookupPublicIp.ts#L81).
+    - ipLookupService `string`. The URL of an http based IpLookupService. A list of common options can be found in the [Unblocked Plugin](https://github.com/ulixee/hero/blob/main/plugins/default-browser-emulator/lib/helpers/lookupPublicIp.ts#L81). Through an `http:` or `https:` upstream proxy, the service is always requested over `https:`. This host's own IP is looked up again after 5 minutes.
     - proxyIp `string`. The optional IP address of your proxy, if known ahead of time.
     - publicIp `string`. The optional IP address of your host machine, if known ahead of time.
   - allowExternalDriver `boolean`. Let another CDP client (Patchright, Puppeteer) drive this session's browser through [hero.getCdpEndpoint()](#get-cdp-endpoint). The session gets a browser of its own and runs in Chrome's default context. Default `false`. See [External Drivers](../advanced-concepts/external-drivers.md).

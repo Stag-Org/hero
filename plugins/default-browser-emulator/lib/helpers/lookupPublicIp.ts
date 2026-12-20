@@ -11,7 +11,10 @@ import ShutdownHandler from '@stag-org/commons/lib/ShutdownHandler';
 import * as http2 from 'http2';
 
 let sharedSession: MitmSocketSession;
-let cachedMachineIp: string;
+// The machine's own IP (a lookup with no proxy and no agent), by lookup service, for a while: it changes when the
+// network does. A lookup through a proxy or an agent is never cached, because its exit IP can change per connection.
+const machineIpCacheMs = 5 * 60e3;
+const cachedMachineIpsByService = new Map<string, { ip: string; expiresAt: number }>();
 
 const { log } = Logger(module);
 
@@ -20,13 +23,14 @@ export default async function lookupPublicIp(
   agent?: IHttpSocketAgent,
   proxyUrl?: string,
 ): Promise<string> {
-  if (cachedMachineIp && !proxyUrl && !agent) return cachedMachineIp;
-
   if (!ipLookupServiceUrl.startsWith('http')) ipLookupServiceUrl = `https://${ipLookupServiceUrl}`;
   if (proxyUrl && proxyUrl.startsWith('http')) {
     // require https for lookup services over http proxies
-    ipLookupServiceUrl.replace('http://', 'https://');
+    ipLookupServiceUrl = ipLookupServiceUrl.replace(/^http:\/\//, 'https://');
   }
+  const isMachineLookup = !proxyUrl && !agent;
+  const cached = isMachineLookup ? cachedMachineIpsByService.get(ipLookupServiceUrl) : undefined;
+  if (cached && cached.expiresAt > Date.now()) return cached.ip;
   const parseLookupServiceUrl = parse(ipLookupServiceUrl);
   const port = parseLookupServiceUrl.port ?? (ipLookupServiceUrl.startsWith('https') ? 443 : 80);
 
@@ -50,7 +54,8 @@ export default async function lookupPublicIp(
   if (proxyUrl && !agent) {
     if (!sharedSession) {
       sharedSession = new MitmSocketSession(log, {
-        rejectUnauthorized: false,
+        // set it: the connect binary doesn't verify certificates when it's left out
+        rejectUnauthorized: true,
       });
       const session = sharedSession;
       ShutdownHandler.register(() => session.close());
@@ -70,7 +75,7 @@ export default async function lookupPublicIp(
     });
     try {
       const ip = await http2Get(parseLookupServiceUrl.path ?? '/', h2Client);
-      if (!proxyUrl && !agent) cachedMachineIp = ip;
+      if (isMachineLookup) cacheMachineIp(ipLookupServiceUrl, ip);
       return ip;
     } finally {
       h2Client.close();
@@ -87,7 +92,7 @@ export default async function lookupPublicIp(
     }
 
     const ip = await httpGet(ipLookupServiceUrl, requestOptions);
-    if (!proxyUrl && !agent) cachedMachineIp = ip;
+    if (isMachineLookup) cacheMachineIp(ipLookupServiceUrl, ip);
     return ip;
   } finally {
     if (socketWrapper) socketWrapper.close();
@@ -139,6 +144,13 @@ function parse(requestUrl: string): RequestOptions {
     parsedLookupServicesByUrl.set(requestUrl, options);
   }
   return options;
+}
+
+function cacheMachineIp(ipLookupServiceUrl: string, ip: string): void {
+  cachedMachineIpsByService.set(ipLookupServiceUrl, {
+    ip,
+    expiresAt: Date.now() + machineIpCacheMs,
+  });
 }
 
 function requireSocket(wrapper: IHttpSocketWrapper): NonNullable<IHttpSocketWrapper['socket']> {

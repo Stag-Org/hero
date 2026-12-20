@@ -127,12 +127,14 @@ describe('timezone from the public IP of a session', () => {
     proxy.on('request', () => {
       proxiedRequests += 1;
     });
+    // a lookup through an http proxy is made over https
+    const ipLookupService = await Helpers.runHttpsServer((req, res) => res.end('203.0.113.7\n'));
     const agent = pool.createAgent({
       logger,
       options: {
         upstreamProxyUrl: `http://localhost:${proxyPort}`,
         upstreamProxyIpMask: {
-          ipLookupService: `${koaServer.baseUrl}/ip`,
+          ipLookupService: `${ipLookupService.baseUrl}/ip`,
           publicIp: '198.51.100.200',
         },
       },
