@@ -13,6 +13,8 @@ export default class TlsClienthelloPlugin extends Plugin {
     const pages = [];
     for (let i = 0; i < connectionCount; i += 1) pages.push({ route: this.routes.tls['/'] });
     this.registerPages(...pages);
+    // over time, each session's ClientHello must stay the claimed browser's
+    this.registerPagesOverTime({ route: this.routes.tls['/'] });
   }
 
   public async save(ctx: IRequestTlsContext) {

@@ -89,6 +89,13 @@ Then run `stealth-score/test/doubleAgent.test.js` the same way as the detectors.
 DoubleAgent's servers listen on port 3000 and up (`COLLECT_PORT`). The TCP plugin is left out: it needs root to
 capture packets, and Hero and the control share the machine's TCP stack, so it couldn't tell them apart.
 
+`stealth-score/test/doubleAgentPool.test.js` runs a pool of Hero sessions (20, or `HERO_STEALTH_POOL_SIZE`) as
+`windows-11` through DoubleAgent's over-time pages, the way a scraper runs many sessions, and reports what a detector
+sees across them: how often a fingerprint repeats (DoubleAgent flags one shared by more than a quarter of sessions),
+whether the TLS (JA4) and HTTP/2 (Akamai) fingerprints stay the same for the claimed browser (it fails if not), and
+how fast pages are requested. The summary is `doubleagent-pool-summary.txt`; the workflow runs it on plain runs, not
+in the Chrome gate.
+
 ## Before a new Chrome becomes the default (Chrome gate)
 
 Run the Stealth Score workflow by hand with `browser_id` set to the new Chrome (for example `chrome-160-0`). The job installs `@stag-org/<browser_id>`, runs both

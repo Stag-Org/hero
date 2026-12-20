@@ -1,5 +1,6 @@
 import Collect from '@double-agent/collect';
 import Plugin from '@double-agent/collect/lib/Plugin';
+import Session from '@double-agent/collect/lib/Session';
 import IUserAgentToTest from '@double-agent/config/interfaces/IUserAgentToTest';
 import { createWriteStream, existsSync, promises as Fs, rmSync } from 'fs';
 import * as http from 'http';
@@ -300,7 +301,7 @@ export default class Server {
 
     for (const assignment of assignments) {
       const session = this.collect.getSession(assignment.sessionId);
-      void this.saveMetaFiles(activeScraper, assignment);
+      void this.saveMetaFiles(activeScraper, assignment, session);
       await this.collect.deleteSession(session);
     }
     delete this.activeUsersById[userId];
@@ -313,9 +314,25 @@ export default class Server {
     sendJson(res, { finished: true });
   }
 
-  private saveMetaFiles(activeScraper: IActiveUser, assignment: IAssignment): void {
+  private saveMetaFiles(
+    activeScraper: IActiveUser,
+    assignment: IAssignment,
+    session?: Session,
+  ): void {
     const baseDirPath = extractAssignmentDir(activeScraper, assignment);
     void this.saveFile(baseDirPath, 'assignment.json', assignment);
+    // when each page was requested, for how fast a scraper goes over time (paths only: no addresses or hosts)
+    if (session?.requests?.length) {
+      void this.saveFile(
+        baseDirPath,
+        'requests.json',
+        session.requests.map(x => ({
+          time: x.time,
+          path: new URL(x.url, 'https://x').pathname,
+          resourceType: x.resourceType,
+        })),
+      );
+    }
 
     // TODO: We need to save session.json but without the DOM export (and other unneeded data) -- too large
     // this.saveFile(baseDirPath, 'session.json', session.toJSON());

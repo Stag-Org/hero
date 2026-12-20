@@ -1727,12 +1727,24 @@ importers:
       '@double-agent/analyze':
         specifier: 2.0.0-alpha.37
         version: link:../double-agent/analyze
+      '@double-agent/analyze-http2-session':
+        specifier: 2.0.0-alpha.37
+        version: link:../double-agent/analyze/plugins/http2-session
       '@double-agent/collect':
         specifier: 2.0.0-alpha.37
         version: link:../double-agent/collect
+      '@double-agent/collect-browser-fingerprints':
+        specifier: 2.0.0-alpha.37
+        version: link:../double-agent/collect/plugins/browser-fingerprints
       '@double-agent/collect-controller':
         specifier: 2.0.0-alpha.37
         version: link:../double-agent/collect-controller
+      '@double-agent/collect-http2-session':
+        specifier: 2.0.0-alpha.37
+        version: link:../double-agent/collect/plugins/http2-session
+      '@double-agent/collect-tls-clienthello':
+        specifier: 2.0.0-alpha.37
+        version: link:../double-agent/collect/plugins/tls-clienthello
       '@double-agent/config':
         specifier: 2.0.0-alpha.37
         version: link:../double-agent/config

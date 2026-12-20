@@ -2,7 +2,7 @@ import IUserAgentToTest, {
   IUserAgentToTestPickType,
   UserAgentToTestPickType,
 } from '@double-agent/config/interfaces/IUserAgentToTest';
-import { createUserAgentIdFromIds } from '@double-agent/config';
+import Config, { createUserAgentIdFromIds } from '@double-agent/config';
 import buildAssignment from './buildAssignment';
 import IAssignment, { AssignmentType } from '../interfaces/IAssignment';
 
@@ -56,7 +56,7 @@ function buildAssignmentsOverTime(
   });
   const countByUserAgentId: { [userAgentId: string]: number } = {};
 
-  while (assignments.length < 100) {
+  while (assignments.length < Config.collect.overTimeSessionCount) {
     let userAgentToTest: IUserAgentToTest;
     let userAgentString: string;
     let userAgentId: string;

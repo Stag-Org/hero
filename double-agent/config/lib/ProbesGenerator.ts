@@ -65,7 +65,8 @@ export default class ProbesGenerator {
       const probesData = JSON.stringify(plugin.probes, null, 2);
       Fs.writeFileSync(`${probesDir}/${plugin.id}.json`, probesData);
 
-      const probeIdsData = JSON.stringify(Config.probeIdsMap[plugin.id], null, 2);
+      // a new plugin has no probes until real browsers have been profiled with it
+      const probeIdsData = JSON.stringify(Config.probeIdsMap[plugin.id] ?? {}, null, 2);
       Fs.writeFileSync(`${probeIdsDir}/${plugin.id}.json`, probeIdsData);
 
       this.layers.push(...plugin.layers);
