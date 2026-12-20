@@ -103,6 +103,8 @@ export default class Pool extends TypedEventEmitter<{
     options.pluginConfigs ??= structuredClone(this.pluginConfigs);
     const agent = new Agent(options, this);
     this.agentsById.set(agent.id, agent);
+    // also for an agent that never held a slot (browserless, or closed while it waited)
+    this.events.once(agent, 'close', () => this.agentsById.delete(agent.id));
     this.emit('agent-created', { agent });
     return agent;
   }
@@ -279,7 +281,6 @@ export default class Pool extends TypedEventEmitter<{
 
   private onAgentClosed(closedAgentId: string): void {
     this.#activeAgentsCount -= 1;
-    this.agentsById.delete(closedAgentId);
     const browserId = this.browserIdByAgentId[closedAgentId];
     if (this.agentsByBrowserId[browserId]) {
       this.agentsByBrowserId[browserId] -= 1;

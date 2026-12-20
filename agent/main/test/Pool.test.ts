@@ -298,6 +298,30 @@ describe('Pool tests', () => {
       await next.close();
       expect(pool.activeAgentsCount).toBe(0);
     });
+
+    it('forgets closed agents that never held a browser slot (#189)', async () => {
+      const pool = new Pool({ maxConcurrentAgents: 1 });
+      Helpers.needsClosing.push(pool);
+      for (let i = 0; i < 3; i += 1) {
+        const browserless = pool.createAgent({ logger: TestLogger.forTest(module) });
+        Helpers.needsClosing.push(browserless);
+        await browserless.openHttpOnly();
+        await browserless.close();
+      }
+      expect(pool.agentsById.size).toBe(0);
+
+      const holder = pool.createAgent({ logger: TestLogger.forTest(module) });
+      Helpers.needsClosing.push(holder);
+      await pool.waitForAvailability(holder);
+      const waiter = pool.createAgent({ logger: TestLogger.forTest(module) });
+      Helpers.needsClosing.push(waiter);
+      const waited = pool.waitForAvailability(waiter).catch(() => null);
+      await waiter.close();
+      await holder.close();
+      await within(waited, 500);
+      expect(pool.agentsById.size).toBe(0);
+      expect(pool.activeAgentsCount).toBe(0);
+    });
   });
 });
 
