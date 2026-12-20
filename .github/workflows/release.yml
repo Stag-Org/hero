@@ -117,6 +117,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      # to see whether the version's packages are already published (Create the release)
+      packages: read
     env:
       VERSION: ${{ needs.check.outputs.version }}
     steps:
@@ -170,14 +172,22 @@ jobs:
       - name: Create the release
         if: ${{ !inputs.dry_run }}
         # The release GoReleaser used to create (titled with the tag, a prerelease for an alpha), from the binaries
-        # built above. On a re-run after a failed upload, it uploads them again to the release that run left.
+        # built above. On a re-run after a failed upload, it uploads them again to the release that run left, unless
+        # the version's packages are already published: the mitm-socket package carries the release's
+        # connect.checksum, so new binaries would no longer match it and every install of that version would fail.
         working-directory: agent/mitm-socket/dist
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           assets=(*.gz connect.checksum)
           if gh release view "v$VERSION" >/dev/null 2>&1; then
+            echo "//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}" >> ~/.npmrc
+            if npm view "@stag-org/unblocked-agent-mitm-socket@$VERSION" version --registry https://npm.pkg.github.com >/dev/null 2>&1; then
+              echo "::error::@stag-org/unblocked-agent-mitm-socket@$VERSION is already published with this release's connect.checksum: the release's binaries must not be replaced. Release a new version instead."
+              exit 1
+            fi
             gh release upload "v$VERSION" "${assets[@]}" --clobber
             gh release edit "v$VERSION" --draft=false
           else
