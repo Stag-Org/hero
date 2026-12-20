@@ -17,6 +17,7 @@ import EmulatorData from '../lib/EmulatorData';
 import { emulatorDataDir } from '../paths';
 import SpeechSynthesisJson from '../lib/json-creators/SpeechSynthesis';
 import FontsJson from '../lib/json-creators/Fonts';
+import StagedEmulatorData from '../lib/StagedEmulatorData';
 
 const userAgentIdsByBrowserId: { [browserId: string]: string[] } = {};
 
@@ -30,7 +31,26 @@ const forceRedoDom = process.argv[2] === 'force';
 
 async function generate(): Promise<void> {
   const chromeEngines = stableChromeVersions.filter(x => x.majorVersion >= 115);
+  // everything is written to staging copies first, and moved over the data only when all of it is complete (#179)
+  const staged = new StagedEmulatorData(emulatorDataDir);
+  try {
+    generateStaged(chromeEngines, staged);
+    staged.commit();
+  } catch (error) {
+    staged.discard();
+    throw error;
+  }
 
+  await Fs.promises.writeFile(
+    Path.resolve(emulatorDataDir, `browserEngineOptions.json`),
+    JSON.stringify(chromeEngines, null, 2),
+  );
+}
+
+function generateStaged(
+  chromeEngines: typeof stableChromeVersions,
+  staged: StagedEmulatorData,
+): void {
   for (const browserId of Object.keys(userAgentIdsByBrowserId).sort(
     (a, b) => Number(a.split('-').slice(1).join('.')) - Number(b.split('-').slice(1).join('.')),
   )) {
@@ -39,7 +59,9 @@ async function generate(): Promise<void> {
 
     const browserEngineId = EmulatorData.extractBrowserEngineId(browserId);
     const browserEngineOption = chromeEngines.find(x => x.id === browserEngineId);
-    const browserDir = EmulatorData.getEmulatorDir(browserId);
+    const browserDir = staged.stage(EmulatorData.getEmulatorDir(browserId), {
+      hasEngine: !!browserEngineOption,
+    });
     const userAgentIds = userAgentIdsByBrowserId[browserId];
     if (!browserEngineOption) {
       DomPolyfillJson.clean(browserDir, userAgentIds);
@@ -91,11 +113,10 @@ async function generate(): Promise<void> {
 
     config.save(browserDir);
   }
-
-  await Fs.promises.writeFile(
-    Path.resolve(emulatorDataDir, `browserEngineOptions.json`),
-    JSON.stringify(chromeEngines, null, 2),
-  );
 }
 
-generate().catch(console.error);
+generate().catch(error => {
+  console.error(error);
+  // a failed run must fail the Emulator Data workflow before its commit steps
+  process.exitCode = 1;
+});
