@@ -94,8 +94,9 @@ export default class HeroCore extends TypedEventEmitter<THeroCoreEvents & { clos
   public static dataDir = Env.dataDir;
   public static instances: HeroCore[] = [];
   private static didRegisterSignals: boolean;
+  private static isShutdownRegistered = false;
   private static idCounter = 0;
-  private static isShuttingDown: Promise<any>;
+  private static isShuttingDown: Promise<any> | null = null;
 
   public get defaultUnblockedPlugins(): IUnblockedPluginClass[] {
     // bindFunctions reads this getter in the constructor, before the pool exists
@@ -354,8 +355,15 @@ export default class HeroCore extends TypedEventEmitter<THeroCoreEvents & { clos
   public static async shutdown(): Promise<any> {
     if (this.isShuttingDown) return this.isShuttingDown;
     ShutdownHandler.unregister(this.shutdown);
-    this.isShuttingDown = Promise.allSettled(this.instances.map(x => x.close()));
-    await this.isShuttingDown;
+    this.isShutdownRegistered = false;
+    // close() removes each instance from the list: iterate a copy
+    this.isShuttingDown = Promise.allSettled([...this.instances].map(x => x.close()));
+    try {
+      await this.isShuttingDown;
+    } finally {
+      // shared only while in progress, so a Core started later can be shut down too
+      this.isShuttingDown = null;
+    }
     if (this.onShutdown) this.onShutdown();
   }
 
@@ -377,8 +385,14 @@ export default class HeroCore extends TypedEventEmitter<THeroCoreEvents & { clos
   }
 
   private static registerSignals(shouldShutdownOnSignals = true): void {
-    if (this.didRegisterSignals) return;
+    if (this.didRegisterSignals) {
+      // shutdown() unregisters its callback: register it again for a Core that starts after a shutdown
+      if (!this.isShutdownRegistered) ShutdownHandler.register(this.shutdown);
+      this.isShutdownRegistered = true;
+      return;
+    }
     this.didRegisterSignals = true;
+    this.isShutdownRegistered = true;
     if (!shouldShutdownOnSignals) ShutdownHandler.disableSignals = true;
     this.shutdown = this.shutdown.bind(this);
     ShutdownHandler.register(this.shutdown);
