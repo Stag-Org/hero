@@ -489,3 +489,34 @@ test('should be able to implement a cache using plugin hooks', async () => {
   await page.goto(koa.baseUrl);
   expect(socketConnects).toEqual(1);
 });
+
+test('a mocked response with an empty body is answered, not sent to the network (#196)', async () => {
+  let scriptRequests = 0;
+  koa.get('/mock-empty/page', ctx => {
+    ctx.body = '<html><body><script src="/mock-empty/script.js"></script></body></html>';
+  });
+  koa.get('/mock-empty/script.js', ctx => {
+    scriptRequests += 1;
+    ctx.set('content-type', 'application/javascript');
+    ctx.body = 'window.fromNetwork = true;';
+  });
+
+  const agent = pool.createAgent({ logger: TestLogger.forTest(module) });
+  Helpers.needsClosing.push(agent);
+  const page = await agent.newPage();
+  await page.setNetworkRequestInterceptor(async request => {
+    if (request.request.url.endsWith('/mock-empty/script.js')) {
+      return {
+        requestId: request.requestId,
+        responseCode: 200,
+        responseHeaders: [{ name: 'Content-Type', value: 'application/javascript' }],
+        body: '',
+      };
+    }
+    return { requestId: request.requestId } as any;
+  });
+  await page.goto(`${koa.baseUrl}/mock-empty/page`);
+  await page.waitForLoad(LocationStatus.AllContentLoaded);
+  expect(scriptRequests).toBe(0);
+  expect(await page.evaluate('window.fromNetwork === undefined')).toBe(true);
+});

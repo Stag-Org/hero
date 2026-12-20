@@ -235,7 +235,8 @@ export default class NetworkManager extends TypedEventEmitter<IBrowserNetworkEve
       if (this.mockNetworkRequests) {
         const response = await this.mockNetworkRequests(networkRequest);
         if (response) {
-          if ((response as Fetch.FulfillRequestRequest).body) {
+          // a response code means an answer, even with an empty body: never the live network (#196)
+          if ((response as Fetch.FulfillRequestRequest).responseCode !== undefined) {
             return await this.devtools.send('Fetch.fulfillRequest', response as any);
           }
 

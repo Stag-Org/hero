@@ -1100,6 +1100,10 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
   interceptors) matches any text, so `https://site.test/api/*/items` works. Before, a `*`
   after a `/` or at the start matched only literal dots, so a wildcard in the middle never matched.
   _Unreleased, #195._
+- A network mock (`page.setNetworkRequestInterceptor`, used by Time Travel) that answers with an
+  empty body is sent to the page. Before, an empty body sent the request to the live network:
+  Time Travel replays fetched empty resources, and scripts it means to skip, from the real site.
+  _Unreleased, #196._
 - WebGL `getParameter()` and `getShaderPrecisionFormat()` read their arguments as Chrome does
   (WebIDL `unsigned long`), so `getParameter(37446.5)`, `getParameter('37446')` or
   `getParameter(new Number(37446))` return the emulated GPU. Before, only a plain number did, and
