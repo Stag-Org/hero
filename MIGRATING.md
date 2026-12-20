@@ -1093,6 +1093,9 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
   kind of worker has its own polyfill (`dom-polyfill-workers-when-runtime-linux.json` in the
   emulator data), built from the references' worker dumps against Linux Chrome's. Before, workers
   showed the Linux host's objects. _Since 2.0.0-alpha.38, #271._
+- Replays (Time Travel, detached elements and their HTML) keep text and attribute values that
+  contain `,null`. Replay shortened its recorded rows by rewriting `,null` to `,` in the whole
+  text, which also cut it out of strings: `"1,null,2"` came back as `"1,,2"`. _Unreleased, #186._
 - WebGL `getParameter()` and `getShaderPrecisionFormat()` read their arguments as Chrome does
   (WebIDL `unsigned long`), so `getParameter(37446.5)`, `getParameter('37446')` or
   `getParameter(new Number(37446))` return the emulated GPU. Before, only a plain number did, and

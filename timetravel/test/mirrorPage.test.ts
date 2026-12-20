@@ -263,6 +263,30 @@ describe('MirrorPage tests', () => {
     const sourceHtml2 = await tab.page.mainFrame.outerHTML();
     expect(mirrorHtml2).toBe(sourceHtml2);
   }, 45e3);
+
+  it('replays text and attributes that contain ",null" unchanged (#186)', async () => {
+    koaServer.get('/comma-null', ctx => {
+      ctx.body = `<body>
+<p id="text">values: 1,null,2</p>
+<span data-list="a,null,nullable">x</span>
+<script>
+  document.querySelector('#text').textContent = 'later: x,null,y';
+  document.querySelector('span').setAttribute('title', '[0,null]');
+</script>
+</body>`;
+    });
+    const meta = await connectionToClient.createSession();
+    const tab = Session.getTab(meta)!;
+    Helpers.needsClosing.push(tab.session);
+    await tab.goto(`${koaServer.baseUrl}/comma-null`);
+    await tab.waitForLoad('DomContentLoaded');
+    const mirrorPage = await createMirrorPage(tab);
+    await mirrorPage.load();
+
+    const sourceHtml = await tab.page.mainFrame.outerHTML();
+    expect(sourceHtml).toContain('later: x,null,y');
+    expect(await mirrorPage.outerHTML()).toBe(sourceHtml);
+  }, 45e3);
 });
 
 async function createMirrorPage(tab: Tab, isDebug = false): Promise<MirrorPage> {

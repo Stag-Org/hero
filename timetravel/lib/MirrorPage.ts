@@ -576,7 +576,7 @@ export default class MirrorPage extends TypedEventEmitter<{
     window.selfFrameIdPath = 'main';
     window.showMouseInteractions = true;
 
-    const records = ${JSON.stringify(events).replace(/,null/g, ',')};
+    const records = ${paintRowsToJs(events)};
     const tagNamesById = ${JSON.stringify(tagNamesById)};
     const domNodePathsByFrameId = ${JSON.stringify(domNodePathByFrameId ?? {})};
     
@@ -616,3 +616,16 @@ const injectedScript = `(function mirrorInjectedScripts() {
   window.waitForFramesReady = true;
   window.blockClickAndSubmit = true;
 })();`;
+
+/**
+ * The paint rows as a JavaScript literal, with an empty slot for each null or undefined column to keep it short.
+ * Only whole values are left out: replacing ",null" in the JSON text also cut it out of strings, such as text
+ * content, so detached elements and their HTML came back changed (#186).
+ */
+export function paintRowsToJs(events: unknown[][]): string {
+  const column = (value: unknown): string =>
+    value === null || value === undefined ? '' : JSON.stringify(value);
+  const row = (record: unknown): string =>
+    Array.isArray(record) ? `[${record.map(column).join(',')}]` : JSON.stringify(record);
+  return `[${events.map(changes => `[${changes.map(row).join(',')}]`).join(',')}]`;
+}
