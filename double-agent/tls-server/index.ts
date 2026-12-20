@@ -53,6 +53,14 @@ export default class TlsServer extends EventEmitter {
   }
 
   private handleChildMessage(message: any): void {
+    try {
+      this.handleMessage(message);
+    } catch (err) {
+      console.log('ERROR handling a message from the tls child process', err);
+    }
+  }
+
+  private handleMessage(message: any): void {
     if (message.started) {
       if (this.listenCallback) this.listenCallback();
       return;
@@ -76,7 +84,10 @@ export default class TlsServer extends EventEmitter {
       }
       const req = new IncomingMessage({ ...request, clientHello });
       const res = new ServerResponse(this.child, req);
-      void this.secureConnectionListener(req, res);
+      this.secureConnectionListener(req, res).catch(err => {
+        console.log('ERROR answering %s', String(request.url).replace(/\n|\r/g, ''), err);
+        if (!res.finished) res.writeHead(500).end();
+      });
     }
   }
 

@@ -42,8 +42,9 @@ export default class Http2Server extends BaseServer {
       this.tapHttp2Connections(server);
       server.on('upgrade', websocketHandler);
       server.on('checkContinue', (request, response) => {
-        const session = this.sessions.find(x => x.session === request.stream.session);
-        session.activity.push({
+        // an HTTP/1.1 request (allowHTTP1) has no stream or session
+        const session = this.sessions.find(x => x.session === request.stream?.session);
+        session?.activity.push({
           type: 'checkContinue',
           data: {
             remoteWindowSize: session.session?.state?.remoteWindowSize,
@@ -51,6 +52,8 @@ export default class Http2Server extends BaseServer {
           },
         });
         response.writeContinue();
+        // with a checkContinue listener, the server doesn't emit 'request': answer it here
+        void httpRequestHandler(request, response);
       });
       server.on('session', session => {
         const frameTap = this.connectingFrameTap;

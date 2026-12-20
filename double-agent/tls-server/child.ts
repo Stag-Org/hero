@@ -35,8 +35,15 @@ process.on('message', (message: any) => {
       return;
     }
     activeConnections.delete(response.connectionId);
-    if (response.headers) connection.res.writeHead(200, response.headers);
-    connection.res.end(response.body);
+    try {
+      if (response.status || response.headers) {
+        connection.res.writeHead(response.status ?? 200, response.headers);
+      }
+      connection.res.end(response.body);
+    } catch (err) {
+      console.log('Error answering connection %s', response.connectionId, err);
+      connection.res.destroy();
+    }
   }
 });
 

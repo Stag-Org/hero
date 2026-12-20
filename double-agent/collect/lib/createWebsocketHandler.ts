@@ -18,8 +18,26 @@ export default function createWebsocketHandler(
     socket: net.Socket,
     head,
   ): Promise<void> {
+    socket.on('error', error => console.log('WS socket error', error.message));
+    try {
+      await handleUpgrade(req, socket, head);
+    } catch (err) {
+      console.log('WS upgrade error %s', String(req.url).replace(/\n|\r/g, ''), err);
+      rejectUpgrade(socket, 500);
+    }
+  };
+
+  async function handleUpgrade(req: http.IncomingMessage, socket: net.Socket, head): Promise<void> {
     const { sessionTracker } = detectionContext;
-    const session = sessionTracker.getSessionFromServerRequest(server, req);
+    let sessionId: string;
+    try {
+      sessionId = server.getRequestUrl(req).searchParams.get('sessionId');
+    } catch {
+      return rejectUpgrade(socket, 400);
+    }
+    const session = sessionId ? sessionTracker.getSession(sessionId) : undefined;
+    if (!session) return rejectUpgrade(socket, 404);
+
     sessionTracker.touchSession(session.id);
     const { requestDetails, requestUrl } = await extractRequestDetails(
       server,
@@ -41,14 +59,31 @@ export default function createWebsocketHandler(
 
     const handlerFn = server.getHandlerFn(requestUrl.pathname);
 
-    wss.handleUpgrade(req, socket, head, async (ws) => {
-      if (handlerFn) {
-        await handlerFn(ctx);
-      }
+    wss.handleUpgrade(req, socket, head, ws => {
+      ws.on('error', error => console.log('WS error', error.message));
       ws.on('message', async (message: WebSocket.Data) => {
         console.log(`WS: Received message ${message} on ${req.headers.host}`);
         ws.send('back at you');
       });
+      if (handlerFn) {
+        Promise.resolve()
+          .then(() => handlerFn(ctx))
+          .catch(error => {
+            console.log('WS handler error %s', requestUrl.pathname, error);
+            ws.terminate();
+          });
+      }
     });
-  };
+  }
+}
+
+// Answers an upgrade request that won't become a WebSocket, and closes its connection.
+function rejectUpgrade(socket: net.Socket, status: number): void {
+  if (socket.writable) {
+    socket.end(
+      `HTTP/1.1 ${status} ${http.STATUS_CODES[status]}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`,
+    );
+  } else {
+    socket.destroy();
+  }
 }
