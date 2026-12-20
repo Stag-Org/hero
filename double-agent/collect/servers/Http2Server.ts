@@ -37,7 +37,7 @@ export default class Http2Server extends BaseServer {
       allowHTTP1: true, // allow http1 for older browsers
     };
 
-    this.http2Server = await new Promise<http2.Http2SecureServer>(resolve => {
+    {
       const server = http2.createSecureServer(options, httpRequestHandler);
       this.tapHttp2Connections(server);
       server.on('upgrade', websocketHandler);
@@ -196,8 +196,9 @@ export default class Http2Server extends BaseServer {
           });
         });
       });
-      server.listen(this.port, () => resolve(server));
-    });
+      await this.listen(server);
+      this.http2Server = server;
+    }
 
     return this;
   }

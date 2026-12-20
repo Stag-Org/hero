@@ -13,7 +13,8 @@ import parseClientHello from './lib/parseClientHello';
 export default class TlsServer extends EventEmitter {
   private child: ChildProcess;
   private port: number;
-  private listenCallback: () => void;
+  private hasListenResult = false;
+  private listenCallback: (error?: Error) => void;
 
   private readonly options: { key: Buffer; cert: Buffer };
   private readonly secureConnectionListener: (
@@ -30,7 +31,8 @@ export default class TlsServer extends EventEmitter {
     this.secureConnectionListener = secureConnectionListener;
   }
 
-  public listen(port: number, callback?: () => void): void {
+  // Starts listening on the port. The callback gets an error if the server can't listen (such as EADDRINUSE).
+  public listen(port: number, callback?: (error?: Error) => void): void {
     this.port = port;
     this.listenCallback = callback;
 
@@ -38,7 +40,13 @@ export default class TlsServer extends EventEmitter {
 
     this.child.on('error', err => {
       console.log('ERROR from tls child process', err);
-      this.emit('error', err);
+      if (this.hasListenResult) this.emitError(err);
+      else this.finishListen(err);
+    });
+    this.child.once('exit', (code, signal) => {
+      this.finishListen(
+        new Error(`The tls child process ended (${code ?? signal}) before listening`),
+      );
     });
 
     this.child.on('message', this.handleChildMessage.bind(this));
@@ -49,7 +57,7 @@ export default class TlsServer extends EventEmitter {
   }
 
   public close(): void {
-    this.child.kill('SIGKILL');
+    this.child?.kill('SIGKILL');
   }
 
   private handleChildMessage(message: any): void {
@@ -62,12 +70,13 @@ export default class TlsServer extends EventEmitter {
 
   private handleMessage(message: any): void {
     if (message.started) {
-      if (this.listenCallback) this.listenCallback();
+      this.finishListen();
       return;
     }
 
     if (message.error) {
-      this.emitError(message.error);
+      if (this.hasListenResult) this.emitError(message.error);
+      else this.finishListen(Object.assign(new Error(message.error), { code: message.code }));
       return;
     }
 
@@ -91,9 +100,24 @@ export default class TlsServer extends EventEmitter {
     }
   }
 
-  private emitError(message: string): void {
-    this.emit('error', message);
-    console.log(`ERROR: ${message}`);
+  // Calls the listen callback once: when the child listens, or with the first error before it does.
+  private finishListen(error?: Error): void {
+    if (this.hasListenResult) return;
+    this.hasListenResult = true;
+    const callback = this.listenCallback;
+    this.listenCallback = null;
+    if (error) {
+      // nothing listens: stop the child
+      this.child?.kill('SIGKILL');
+      if (!callback) this.emitError(error);
+    }
+    callback?.(error);
+  }
+
+  private emitError(error: Error | string): void {
+    console.log(`ERROR: ${error}`);
+    // an 'error' event without a listener would throw
+    if (this.listenerCount('error')) this.emit('error', error);
   }
 
   static createServer(options, secureConnectionListener): TlsServer {

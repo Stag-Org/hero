@@ -1,5 +1,6 @@
 import * as http from 'http';
 import * as http2 from 'http2';
+import * as net from 'net';
 import { URL } from 'url';
 import IServerContext from '../interfaces/IServerContext';
 import Plugin, { IHandlerFn, IRoute, IRoutesByPath } from '../lib/Plugin';
@@ -45,5 +46,19 @@ export default class BaseServer {
   public getRoute(rawPath: string): IRoute {
     const cleanedPath = this.cleanPath(rawPath);
     return this.routesByPath[cleanedPath];
+  }
+
+  // Listens on this.port. A failure to listen (such as EADDRINUSE) rejects; later errors are logged.
+  protected listen(server: net.Server): Promise<void> {
+    return new Promise((resolve, reject) => {
+      server.once('error', reject);
+      server.listen(this.port, () => {
+        server.off('error', reject);
+        server.on('error', error =>
+          console.log('%s server error (port %s)', this.protocol, this.port, error),
+        );
+        resolve();
+      });
+    });
   }
 }

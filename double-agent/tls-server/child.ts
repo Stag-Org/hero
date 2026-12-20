@@ -54,16 +54,16 @@ function start(options: { port: number; key?: string; cert?: string }): void {
 
     Object.assign(options, { sessionTimeout: 10 });
     childServer = https.createServer(options, onConnection);
-    childServer.on('error', err => {
-      process.send({ error: err.message });
+    childServer.on('error', (err: NodeJS.ErrnoException) => {
+      process.send({ error: err.message, code: err.code });
       console.log(err);
     });
 
     // Connections arrive here first: the ClientHello is read off the socket as sent, then the socket (with those bytes
     // put back) goes to the https server.
     frontServer = net.createServer(socket => readClientHello(socket));
-    frontServer.on('error', err => {
-      process.send({ error: err.message });
+    frontServer.on('error', (err: NodeJS.ErrnoException) => {
+      process.send({ error: err.message, code: err.code });
       console.log(err);
     });
     frontServer.listen(port, () => {
