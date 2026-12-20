@@ -67,6 +67,8 @@ export default class Config {
     tlsPrintRaw: parseEnvBool(env.TLS_PRINT_RAW),
     // UDP port of the WebRTC plugin's STUN server; unset uses Google's STUN server instead
     stunPort: parseEnvInt(env.STUN_PORT),
+    // a MaxMind-format city database for the ip-location plugin; unset leaves the plugin out
+    geoIpDb: env.DA_GEOIP_DB,
 
     // path to letsencrypt certs
     enableLetsEncrypt: parseEnvBool(env.LETSENCRYPT),

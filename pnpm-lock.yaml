@@ -933,6 +933,15 @@ importers:
         specifier: 2.0.0-alpha.37
         version: link:../../../collect/plugins/http3-upgrade
 
+  double-agent/analyze/plugins/ip-location:
+    dependencies:
+      '@double-agent/analyze':
+        specifier: 2.0.0-alpha.37
+        version: link:../..
+      '@double-agent/collect-ip-location':
+        specifier: 2.0.0-alpha.37
+        version: link:../../../collect/plugins/ip-location
+
   double-agent/analyze/plugins/tcp:
     dependencies:
       '@double-agent/analyze':
@@ -1316,6 +1325,18 @@ importers:
       '@double-agent/config':
         specifier: 2.0.0-alpha.37
         version: link:../../../config
+
+  double-agent/collect/plugins/ip-location:
+    dependencies:
+      '@double-agent/collect':
+        specifier: 2.0.0-alpha.37
+        version: link:../..
+      '@double-agent/config':
+        specifier: 2.0.0-alpha.37
+        version: link:../../../config
+      mmdb-lib:
+        specifier: ^3.0.5
+        version: 3.0.5
 
   double-agent/collect/plugins/tcp:
     dependencies:

@@ -32,6 +32,7 @@ The bulk of the `collect` and `analyze` logic has been organized into what we ca
 | http-xhr                | Collects the headers used by browsers when facilitating XHR requests                             |
 | http2-session           | Collects the settings, pings and frames sent across by a browser http2 client                    |
 | http3-upgrade           | Advertises HTTP/3 (alt-svc) and records whether the browser tries it                             |
+| ip-location             | Compares the browser's time zone and languages with its IP's location (DA_GEOIP_DB)              |
 | tcp                     | Collects the SYN: window size, time-to-live, option order, MSS and window scale (tcpdump)        |
 | tls-clienthello         | Collects the TLS clienthello handshake when initiating a secure connection                       |
 | http-basic-cookies      | Collects a wide range of cookies configuration options and whether they're settable/gettable     |
@@ -51,6 +52,7 @@ The bulk of the `collect` and `analyze` logic has been organized into what we ca
 | http-xhr                | Analyzes header order, capitalization and default values of XHR requests                                                                  |
 | http2-session           | Analyzes http2 session settings and frames                                                                                                |
 | http3-upgrade           | Analyzes whether the browser tries HTTP/3 when a site advertises it, as the reference browser did                                         |
+| ip-location             | Analyzes whether the browser's time zone and first language fit the location of its IP address                                            |
 | tcp                     | Analyzes tcp packet values, including window-size, time-to-live and the SYN's option order for the operating system                       |
 | tls-clienthello         | Analyzes clienthello handshake signatures, including ciphers, extensions and version                                                      |
 
