@@ -83,6 +83,12 @@ and pull request. `MIGRATING.md` tags each item with the release it first shippe
    run stops at the existing tag, but a re-run of the failed job accepts the tag at the same commit
    and finishes the release. If only publishing fails part way, run "Publish Packages" with the tag:
    it skips versions that are already published.
+4. **DoubleAgent.** `double-agent/` also builds on its own (the DoubleAgent server and the Rsync
+   workflow install it from `double-agent/pnpm-lock.yaml`), and there its `@stag-org` dependencies
+   come from GitHub Packages. The release pull request bumps them, so that lockfile can only catch
+   up once the packages are published: run `pnpm install` in `double-agent/`, merge the lockfile
+   change, then run the Rsync workflow. Until then a DoubleAgent deploy, including the Rsync run
+   that the published release starts, stops at `pnpm install --frozen-lockfile`.
 
 Only the repository's own workflow token is used: no step runs on a developer's machine.
 

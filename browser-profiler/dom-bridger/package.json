@@ -1,6 +1,6 @@
 {
   "name": "@stag-org/unblocked-browser-profiler-dom-bridger",
-  "version": "2.0.0-alpha.37",
+  "version": "2.0.0-alpha.38",
   "main": "index.js",
   "private": true,
   "license": "MIT",
@@ -10,9 +10,9 @@
     "generate": "pnpm run generateRawMappings && pnpm run generatePathPatterns"
   },
   "dependencies": {
-    "@stag-org/commons": "2.0.0-alpha.37",
-    "@stag-org/unblocked-browser-profiler": "2.0.0-alpha.37",
-    "@stag-org/unblocked-specification": "2.0.0-alpha.37",
+    "@stag-org/commons": "2.0.0-alpha.38",
+    "@stag-org/unblocked-browser-profiler": "2.0.0-alpha.38",
+    "@stag-org/unblocked-specification": "2.0.0-alpha.38",
     "lodash": "^4.17.20"
   }
 }

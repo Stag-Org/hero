@@ -3,6 +3,53 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [2.0.0-alpha.38](https://github.com/Stag-Org/hero/compare/v2.0.0-alpha.37...v2.0.0-alpha.38) (2026-12-20)
+
+### BREAKING CHANGES
+
+* **awaited-dom:** AwaitedDOM is `@stag-org/awaited-dom` instead of `@ulixee/awaited-dom`. Code that imports its types (such as `@ulixee/awaited-dom/base/interfaces/super`) imports them from `@stag-org/awaited-dom`. Hero installs no `@ulixee/*` package any more. (#130, PR 133)
+* **agent:** Hero looks up `@stag-org/chrome-N-0` packages only. A Ulixee Chrome package you installed yourself (`@ulixee/chrome-143-0`, for example) is no longer used: install the `@stag-org` package of that version. Chrome 135 and 130 are now `@stag-org` packages too. (#131, PR 141, PR 152)
+* **client:** the client no longer looks for Ulixee Cloud (`@ulixee/cloud`) or suggests installing it; a client created without `connectionToCore` uses `HERO_CORE_HOST`, then a Core registered in the hosts file (`pnpm exec hero-core start`). See [docs/futures/cloud.md](docs/futures/cloud.md). (PR 152, #153)
+* **all:** Windows hosts are no longer tested or supported. Hero is tested on Linux on every pull request and on macOS on demand; emulating Windows devices is unchanged. See [docs/decisions/windows-hosts.md](docs/decisions/windows-hosts.md). (PR 167)
+* **all:** every published package compiles with `strict: true`, so some types now say a value can be `null` or `undefined` where the code already returned it (for example `toUrl`, `UlixeeHostsConfig.getVersionHost`, `LruCache.get`). Only code compiled with `strictNullChecks` is affected; the full list is in [MIGRATING.md](MIGRATING.md#13-smaller-behaviour-changes). (#59, PRs 120 to 140)
+
+### Features
+
+* **core:** `blockAds: true` blocks ad and tracker requests with EasyList-syntax filter lists (EasyList and EasyPrivacy by default) before they reach the network. Lists are downloaded only by `pnpm exec hero-ad-blocker update`. New package `@stag-org/ad-blocker-plugin`. See [Block Ads](docs/overview/configuration.md#block-ads). (#58, PR 104)
+* **mcp:** new package `@stag-org/hero-mcp`: `pnpm exec hero-mcp` serves Hero's browsing tools and page-to-Markdown to MCP clients over stdio or token-protected Streamable HTTP; the operator sets proxy, identity, domain rules and a page budget. See [mcp/README.md](mcp/README.md). (#57, PR 106)
+* **agent:** `extensions: [...]` loads unpacked Chrome extensions into a session's browser (Chrome 146 or newer). See [Unpacked Extensions](docs/overview/configuration.md#extensions). (#62, PR 112)
+* **default-browser-emulator:** `emulation: 'native'` (or `ULX_EMULATION=native`) makes a session claim to be the machine Hero runs on, with no injected scripts. See [Native Mode](docs/advanced-concepts/native-mode.md). (#45, PR 114)
+* **core:** `allowExternalDriver: true` and `hero.getCdpEndpoint()` let Patchright or Puppeteer drive a session's browser, with the session's identity and network layer. See [External Drivers](docs/advanced-concepts/external-drivers.md). (#55, PR 113)
+* **docker:** `docker/Dockerfile` has a `server` target that runs Hero Core as a service (`CoreServer` on port 1818, `HERO_CORE_AUTH_TOKEN` required). The client connects to `HERO_CORE_HOST` with `HERO_CORE_AUTH_TOKEN` when no `connectionToCore` is given. See [docker/README.md](docker/README.md#hero-core-as-a-service). (#153, PR 257)
+* **core:** `pnpm exec hero-core start` starts a Core and registers its address and token in Hero's hosts file, so `new Hero()` with no options connects to it. (#153, PR 260)
+
+### Bug Fixes
+
+* **core:** a session with a user profile that holds storage no longer opens a connection to each stored site while the profile is installed. (#127, PR 168)
+* **mitm:** a request sent over a reused HTTP/1.1 connection that the server answers and then closes at once is no longer sent a second time. (#165, PR 166)
+* **agent:** in headed and virtual modes, every mouse and keyboard event waits until Chrome accepts input on a new page, because Chrome drops input sent before a page's first frame. (PR 109)
+* **agent:** input events carry a real mouse's and keyboard's fields: `pressure` and `buttons` while a button is pressed, `detail` 1 then 2 for a double click, wheel events at the pointer, Shift held for shifted characters. (#53, PR 115)
+* **default-browser-emulator:** `console.memory` and `performance.memory` are rounded as in Chrome, and memory is read at page start only when the heap limit needs it. (#72, PR 108, PR 110)
+* **default-browser-emulator:** mouse events' `screenX` and `screenY` match the emulated window's place on the screen. (#107, PR 111)
+* **default-browser-emulator:** fewer replaced functions a page can find (36 in a page and 19 in a worker, from 94 and 22); Web Bluetooth and Web Share are Chrome's own on Linux. (#98, PR 105)
+* **default-browser-emulator:** arm64 Linux Chrome no longer throws looking up its stable patches. (PR 156)
+* **agent:** `@stag-org/chrome-app` 1.3.1 downloads Chrome from the `ghcr.io/stag-org/chrome-builds` registry, checks its sha256 and falls back to release assets; it also installs Linux ARM64 builds (Chrome 156 and newer). (PR 162, PR 163)
+* **agent:** frame events that arrive after a page closed are dropped instead of throwing. (PR 121)
+* **agent:** Chrome gets up to 5 seconds to exit on its own before it is killed, so macOS no longer keeps a copy of Chrome's app bundle after each run. (#160, PR 161)
+* **mcp:** `select` works where the arrow keys don't change a select (Chrome on macOS): it sets the option by script and says so in its result. (#151, PR 170)
+* **default-browser-emulator:** `speechSynthesis.getVoices()` marks one voice as the default, as Chrome does, and one session's locale no longer changes the voices of the next. (#264, PR 266)
+* **default-browser-emulator:** on Linux hosts `performance.memory.jsHeapSizeLimit` reports the emulated device's limit instead of Linux Chrome's own. (#270, PR 274)
+* **mitm:** a `103 Early Hints` response reaches Chrome, so Chrome fetches the hinted resources early as it does without Hero. (#259, PR 267)
+* **default-browser-emulator:** request headers match Chrome's for downloads, workers' scripts and requests, prefetches, speculation rules, EventSource, `sendBeacon` and reloads: no headers Chrome didn't send, and `User-Agent` and `Accept-Language` where Chrome puts them. `hero.request` sends the client hints itself. (#258, PR 267)
+* **default-browser-emulator:** `navigator.mediaCapabilities`, the WebCodecs `isConfigSupported()` methods, `canPlayType()`, `MediaRecorder.isTypeSupported()` and `RTCRtpSender.getCapabilities()` answer as the emulated machine (HEVC, AAC encoding and power-efficient decoding on a Mac) instead of the Linux host. In a dedicated worker the WebCodecs methods still keep the host's answer. (#269, #282, PR 277, PR 283)
+* **default-browser-emulator:** dedicated, shared and service workers get the emulated system's objects (a macOS profile's workers have `BarcodeDetector`), from per-worker polyfills in the emulator data. (#271, PR 276, PR 279, PR 280, PR 281)
+
+### Build
+
+* The repository builds with pnpm 12 instead of yarn, the private workspace packages are `@stag-org/*`, the repository tools are `@stag-org/repo-tools`, and the test suite runs without the public internet. See [MIGRATING.md](MIGRATING.md#for-operators-and-contributors). (PR 152, #129, #119)
+* Releases follow [RELEASING.md](RELEASING.md) through the **Release** workflow, and the README's support matrix is generated and checked in CI. (#60, PR 116)
+* The **Release** workflow checks that every published package has the release version and depends on the others at that version, and pushes the tag only after the `connect` binaries build. (#171, #239, PR 261)
+
 # [2.0.0-alpha.37](https://github.com/Stag-Org/hero/compare/v2.0.0-alpha.36...v2.0.0-alpha.37) (2026-12-15)
 
 ### BREAKING CHANGES

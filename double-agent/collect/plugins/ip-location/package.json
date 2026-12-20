@@ -1,13 +1,13 @@
 {
   "name": "@double-agent/collect-ip-location",
-  "version": "2.0.0-alpha.37",
+  "version": "2.0.0-alpha.38",
   "main": "index.js",
   "private": true,
   "license": "MIT",
   "description": "Compares the browser's time zone and languages with the location of its IP address",
   "dependencies": {
-    "@double-agent/collect": "2.0.0-alpha.37",
-    "@double-agent/config": "2.0.0-alpha.37",
+    "@double-agent/collect": "2.0.0-alpha.38",
+    "@double-agent/config": "2.0.0-alpha.38",
     "mmdb-lib": "^3.0.5"
   }
 }
