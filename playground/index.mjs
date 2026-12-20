@@ -33,6 +33,14 @@ const {
   IHTMLElement,
   INodeList,
   IHTMLCollection,
+  Core,
+  defaults,
+  HeroReplay,
+  DetachedElement,
+  ProxyPool,
+  ProxyPoolError,
+  redactProxyUrl,
+  HttpResponse,
 } = cjsImport;
 
 export {
@@ -68,6 +76,14 @@ export {
   IHTMLElement,
   INodeList,
   IHTMLCollection,
+  Core,
+  defaults,
+  HeroReplay,
+  DetachedElement,
+  ProxyPool,
+  ProxyPoolError,
+  redactProxyUrl,
+  HttpResponse,
 };
 
 export default cjsImport.default;

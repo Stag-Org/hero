@@ -11,6 +11,7 @@ const pkgPaths = new Set();
 recursivelyFindPackageFiles(Path.resolve(baseDir, 'package.json'));
 
 const pkgVersionByName = {};
+let mismatches = 0;
 for (const pkgPath of Array.from(pkgPaths)) {
   const pkg = require(pkgPath);
   pkgVersionByName[pkg.name] = pkg.version;
@@ -26,7 +27,8 @@ for (const pkgPath of Array.from(pkgPaths)) {
   checkDependencies('dependency', pkg?.dependencies, pkgPath);
   checkDependencies('devDependency', pkg?.devDependencies, pkgPath);
   checkDependencies('peerDependencies', pkg?.peerDependencies, pkgPath);
-  Fs.writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n');
+  // a check leaves the manifests as they are; only "fix" rewrites them (#248)
+  if (shouldFix) Fs.writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n');
 }
 
 for (const sourcePkgPath of Array.from(pkgPaths)) {
@@ -37,8 +39,16 @@ for (const sourcePkgPath of Array.from(pkgPaths)) {
     checkDependencies('dependency', pkg?.dependencies, pkgPath);
     checkDependencies('devDependency', pkg?.devDependencies, pkgPath);
     checkDependencies('peerDependencies', pkg?.peerDependencies, pkgPath);
-    Fs.writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n');
+    if (shouldFix) Fs.writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n');
   }
+}
+
+// a check with mismatches fails (#248)
+if (mismatches && !shouldFix) {
+  console.log(
+    `${mismatches} mismatched workspace dependency versions (run with "fix" to update them)`,
+  );
+  process.exitCode = 1;
 }
 
 // HELPERS /////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -51,6 +61,7 @@ function checkDependencies(type, dependencies, pkgPath) {
         dependencies[name] = versionToBe;
         console.log(`UPGRADED ${name} from ${version} to ${versionToBe}: ${pkgPath}`);
       } else {
+        mismatches += 1;
         console.log(
           `MISMATCHED dependency version for ${name} (${version} should be ${versionToBe}): ${pkgPath}`,
         );

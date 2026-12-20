@@ -9,6 +9,6 @@
     "lib": ["ES2021"]
   },
   "references": [{ "path": "../js-path/tsconfig.dist.json" }],
-  "include": ["base/**/*.ts", "impl/**/*.ts", "docs.json"],
+  "include": ["base/**/*.ts", "impl/**/*.ts"],
   "exclude": ["**/tsconfig*.json", "**/node_modules"]
 }

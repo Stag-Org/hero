@@ -10,6 +10,7 @@
  * Linux only, like stealthLeaks.test.ts: one session per emulated operating system, a few seconds each.
  */
 import { Helpers, Hero } from '@stag-org/hero-testing';
+import { defaultBrowserEngine } from '@stag-org/default-browser-emulator';
 
 // Opt-in (HERO_STEALTH_SCORE=1), like the rest of the Stealth Score: the workflow runs it when started by hand.
 const describeOnLinux =
@@ -282,9 +283,12 @@ describeOnLinux('Stealth Score: built-ins Hero replaces look like Chrome 158', (
 
   afterAll(Helpers.afterAll);
 
+  // pinned to the default Chrome: the Chrome gate installs a second one (#244)
+  const chromeMajor = Number(defaultBrowserEngine!.version.major);
+  const chrome = `chrome >= ${chromeMajor} & chrome < ${chromeMajor + 1}`;
   describe.each([
-    ['Windows 11', '~ windows = 11'],
-    ['macOS 15', '~ mac = 15'],
+    ['Windows 11', `~ ${chrome} & windows = 11`],
+    ['macOS 15', `~ ${chrome} & mac = 15`],
   ])('%s profile', (_name, userAgent) => {
     let checks: IBuiltinChecks;
 

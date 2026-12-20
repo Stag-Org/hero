@@ -1283,5 +1283,17 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
   the first failure, `run.sh` no longer kills every Node process on the server, and the DoubleAgent
   build removes compiled files whose source is gone. _Unreleased, #217 to #221, #225, #226, #231,
   #232, #236, #237._
+- The ESM entry points export everything the CommonJS ones do: `import { CoreServer } from
+  '@stag-org/hero-core'` works, as do `LoadStatus` and `HttpResponse` from `@stag-org/hero` and `Core`,
+  `ProxyPool` and the rest from `@stag-org/hero-playground`. `require()` of the agent's
+  `index.cjs` no longer throws, and `@stag-org/hero-core` no longer lists `./apis/*` and `./dbs`
+  exports that had no files. Published packages leave out compiled tests and AwaitedDOM's 14 MB
+  `docs.json`. _Unreleased, #246, #247, #255, #256._
+- Build and release tooling: `version-check` fails on a mismatch instead of rewriting the manifests,
+  `version-bump` fails when `pnpm` or `lerna` does, the build's file copy takes its exclude and
+  dotfile options, the Docker image installs pnpm through npm's integrity check, CI runs on pushes to
+  `main` (other branches through their pull request), and the Stealth Score leak probes, now with the
+  Patchright session, run on each Chrome the gate compares. _Unreleased, #244, #248, #250, #252,
+  #253._
 
 Full details for each release are in [CHANGELOG.md](CHANGELOG.md).

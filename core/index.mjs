@@ -1,6 +1,6 @@
 import cjsImport from './index.js';
 
-const { Tab, Session, LocationTrigger } = cjsImport;
+const { Tab, Session, LocationTrigger, CoreServer } = cjsImport;
 
-export { Tab, Session, LocationTrigger };
+export { Tab, Session, LocationTrigger, CoreServer };
 export default cjsImport.default;

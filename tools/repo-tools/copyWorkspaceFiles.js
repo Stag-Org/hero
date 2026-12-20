@@ -27,7 +27,6 @@ module.exports = function copyWorkspace(pkg, baseDir, copyToDir) {
   }
 
   const copyArgs = [
-    '-e "node_modules"',
     'package*.json',
     'examples/*.js',
     'examples/*.mjs',
@@ -67,10 +66,12 @@ module.exports = function copyWorkspace(pkg, baseDir, copyToDir) {
     );
   }
 
-  if (isStandardBuild) copyArgs.push('-a');
+  // copyfiles' API takes these as options: "-e" and "-a" in the list were read as file names (#253). Dotfiles
+  // (eg test fixtures' .env files) are copied for the standard build only
+  const options = { exclude: '**/node_modules/**', all: isStandardBuild };
 
   return new Promise(resolve => {
-    copyfiles([...copyArgs, copyToDir], {}, () => {
+    copyfiles([...copyArgs, copyToDir], options, () => {
       // eslint-disable-next-line no-console
       console.log('Files Copied');
       resolve();
