@@ -34,7 +34,8 @@ https://ulixee.org/docs/hero/advanced-concepts/client-vs-core
     }
     const transportBridge = new TransportBridge();
     createOptions.connectionToCore = new ConnectionToHeroCore(transportBridge.transportToCore);
-    initCore().addConnection(transportBridge.transportToClient);
+    // the bridge connects this script to the Core it started, in this process
+    initCore().addConnection(transportBridge.transportToClient, { trusted: true });
     super(createOptions);
   }
 }

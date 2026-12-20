@@ -21,7 +21,9 @@ import { LocationTrigger } from '@stag-org/unblocked-specification/agent/browser
 import { IUnblockedPluginClass } from '@stag-org/unblocked-specification/plugin/IUnblockedPlugin';
 import * as Fs from 'fs';
 import * as Path from 'path';
-import ConnectionToHeroClient from './connections/ConnectionToHeroClient';
+import ConnectionToHeroClient, {
+  IConnectionToHeroClientOptions,
+} from './connections/ConnectionToHeroClient';
 import DefaultSessionRegistry from './dbs/DefaultSessionRegistry';
 import NetworkDb from './dbs/NetworkDb';
 import Env from './env';
@@ -183,9 +185,16 @@ export default class HeroCore extends TypedEventEmitter<THeroCoreEvents & { clos
     ]);
   }
 
-  public addConnection(transportToClient?: ITransport): ConnectionToHeroClient {
+  /**
+   * Adds a client's connection. Pass `{ trusted: true }` only for a connection the program that runs Core makes to
+   * itself, such as a TransportBridge to a Hero in the same process. CoreServer never sets it.
+   */
+  public addConnection(
+    transportToClient?: ITransport,
+    options?: IConnectionToHeroClientOptions,
+  ): ConnectionToHeroClient {
     transportToClient ??= new EmittingTransportToClient();
-    const connection = new ConnectionToHeroClient(transportToClient, this);
+    const connection = new ConnectionToHeroClient(transportToClient, this, options);
     connection.once('disconnected', () => this.connections.delete(connection));
     this.connections.add(connection);
     return connection;
@@ -356,11 +365,14 @@ export default class HeroCore extends TypedEventEmitter<THeroCoreEvents & { clos
     return core;
   }
 
-  public static addConnection(transportToClient?: ITransport): ConnectionToHeroClient {
+  public static addConnection(
+    transportToClient?: ITransport,
+    options?: IConnectionToHeroClientOptions,
+  ): ConnectionToHeroClient {
     if (!this.instances.length) {
       new HeroCore();
     }
-    return this.instances[0].addConnection(transportToClient);
+    return this.instances[0].addConnection(transportToClient, options);
   }
 
   public static async shutdown(): Promise<any> {

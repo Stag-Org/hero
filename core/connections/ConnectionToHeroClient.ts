@@ -35,11 +35,25 @@ const readsFromSessionCommands = new Set([
   'Session.getDetachedElements',
 ]);
 
+export interface IConnectionToHeroClientOptions {
+  /**
+   * The client is the program that runs Core, in the same process. Leave it unset (untrusted) for a connection that
+   * carries another program's messages, whatever its transport or address: a bridge can relay network traffic, and a
+   * reverse proxy makes remote clients look local.
+   */
+  trusted?: boolean;
+}
+
 export default class ConnectionToHeroClient
   extends TypedEventEmitter<IConnectionToClientEvents>
   implements IConnectionToClient<any, {}>, ICommandableTarget
 {
   public disconnectPromise: Promise<void> | null = null;
+  /**
+   * The program that runs Core made this connection to itself (for example through a TransportBridge), so the
+   * client and Core are one program. Only the code that adds the connection sets it: see HeroCore.addConnection.
+   */
+  public readonly isTrusted: boolean;
 
   private get autoShutdownMillis(): number {
     return this.core?.clearIdleConnectionsAfterMillis ?? 0;
@@ -55,8 +69,10 @@ export default class ConnectionToHeroClient
     readonly transport: ITransport,
     // released when the connection disconnects
     private core: HeroCore | null,
+    options: IConnectionToHeroClientOptions = {},
   ) {
     super();
+    this.isTrusted = options.trusted === true;
     transport.on('message', message => this.handleRequest(message));
     transport.once('disconnected', error => this.disconnect(error ?? undefined));
     this.sendEvent = this.sendEvent.bind(this);

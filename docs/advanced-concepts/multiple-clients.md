@@ -53,3 +53,22 @@ const hero = new Hero({
 `CoreServer` does not encrypt traffic. Across a network you do not control, put it behind TLS (for example the Nginx setup in [Deployment](./deployment.md#secure-deployment-via-nginx-ssl-and-basic-auth)) or a private network.
 
 If you attach Core to your own WebSocket server instead, add the same checks there: authenticate each connection before calling `core.addConnection()`, refuse unexpected `Origin` headers, and set a `maxPayload`.
+
+## A connection in your own process
+
+When your script runs Core in its own process and connects to it through a `TransportBridge`, the client and Core are one program. Add that connection with `{ trusted: true }`:
+
+```js
+import HeroCore from '@stag-org/hero-core';
+import Hero, { ConnectionToHeroCore } from '@stag-org/hero';
+import { TransportBridge } from '@stag-org/net';
+
+const core = new HeroCore();
+const bridge = new TransportBridge();
+core.addConnection(bridge.transportToClient, { trusted: true });
+const hero = new Hero({ connectionToCore: new ConnectionToHeroCore(bridge.transportToCore) });
+```
+
+A trusted connection skips the defaults whose row above says so. `@stag-org/hero-playground` and the MCP server's own Core (`hero-mcp` without `--core`) add their connections this way.
+
+Only the code that adds a connection can make it trusted. `CoreServer` never does, and Core does not infer it from the transport's class or a loopback address: a bridge can relay network traffic, and a reverse proxy makes remote clients look local. Leave `trusted` unset for a connection that carries another program's messages.
