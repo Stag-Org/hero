@@ -127,14 +127,14 @@ export default class UserProfile {
         const sessionStorage = originStorage?.sessionStorage;
         if (sessionStorage) {
           script += `
-for (const [key,value] of ${JSON.stringify(sessionStorage)}) {
+for (const [key,value] of ${toScriptJson(sessionStorage)}) {
   sessionStorage.setItem(key,value);
 }\n`;
         }
         const localStorage = originStorage?.localStorage;
         if (localStorage) {
           script += `\n
-for (const [key,value] of ${JSON.stringify(localStorage)}) {
+for (const [key,value] of ${toScriptJson(localStorage)}) {
   localStorage.setItem(key,value);
 }\n`;
         }
@@ -145,10 +145,15 @@ for (const [key,value] of ${JSON.stringify(localStorage)}) {
           script += `\n\n 
              ${InjectedScripts.getIndexedDbStorageRestoreScript()}
              
-             const dbs = ${JSON.stringify(originStorage.indexedDB)};
-             restoreUserStorage(dbs).then(() => {
-               document.body.setAttribute('class', 'ready');
-             });`;
+             const dbs = ${toScriptJson(originStorage.indexedDB)};
+             restoreUserStorage(dbs).then(
+               () => document.body.setAttribute('class', 'ready'),
+               error => {
+                 // a failed restore must end the install instead of leaving it waiting (#215)
+                 document.body.setAttribute('data-restore-error', String(error?.message ?? error));
+                 document.body.setAttribute('class', 'ready');
+               },
+             );`;
         }
 
         return {
@@ -167,11 +172,12 @@ ${script}
 
       for (const origin of origins) {
         await page.navigate(origin);
-        await page.mainFrame.evaluate(
+        const restoreError = await page.mainFrame.evaluate<string | null>(
           `(async function() {
             while (!document.querySelector("body.ready")) {
               await new Promise(resolve => setTimeout(resolve, 20));
             }
+            return document.body.getAttribute('data-restore-error');
           })()`,
           {
             isolateFromWebPageEnvironment: false,
@@ -179,6 +185,11 @@ ${script}
             returnByValue: true,
           },
         );
+        if (restoreError) {
+          throw new Error(
+            `The user profile's IndexedDB for ${origin} could not be restored: ${restoreError}`,
+          );
+        }
       }
 
       page.mainFrame.navigations.reset();
@@ -216,4 +227,15 @@ ${script}
       };
     }
   }
+}
+
+/**
+ * JSON for a value written into an inline <script>: a stored "</script>" (or a line separator)
+ * must not end or break the restore script (#214).
+ */
+function toScriptJson(value: unknown): string {
+  return JSON.stringify(value)
+    .replace(/</g, '\\u003c')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
 }

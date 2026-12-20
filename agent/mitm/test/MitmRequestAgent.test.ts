@@ -2,6 +2,7 @@ import { IncomingHttpHeaders, IncomingMessage } from 'http';
 import { URL } from 'url';
 import * as https from 'https';
 import * as net from 'net';
+import { EventEmitter } from 'events';
 import { Helpers, TestLogger } from '@stag-org/unblocked-agent-testing';
 import { getProxyAgent, runHttpsServer } from '@stag-org/unblocked-agent-testing/helpers';
 import CertificateGenerator from '@stag-org/unblocked-agent-mitm-socket/lib/CertificateGenerator';
@@ -297,3 +298,36 @@ function createMitmSession(mitmServer: MitmServer) {
   mitmServer.registerSession(session, false);
   return session;
 }
+
+test('a failed HTTP/2 connect fails instead of hanging (#213)', async () => {
+  // a port nothing listens on: the connection is refused while the HTTP/2 session waits for it
+  const unused = net.createServer();
+  await new Promise<void>(resolve => unused.listen(0, '127.0.0.1', resolve));
+  const { port } = unused.address() as net.AddressInfo;
+  await new Promise<void>(resolve => unused.close(() => resolve()));
+
+  const mitmServer = await startMitmServer();
+  const session = createMitmSession(mitmServer);
+  const socket = net.connect(port, '127.0.0.1');
+  socket.on('error', () => null);
+
+  const ctx = {
+    url: new URL(`https://h2-refused.test:${port}`),
+    setState: () => null,
+    proxyToServerMitmSocket: Object.assign(new EventEmitter(), {
+      socket,
+      isReusable: () => false,
+      close: () => socket.destroy(),
+    }),
+  } as any;
+  // @ts-expect-error private
+  const connecting = session.requestAgent.createHttp2Session(ctx);
+  const outcome = await Promise.race([
+    connecting.then(
+      () => 'connected',
+      () => 'rejected',
+    ),
+    new Promise(resolve => setTimeout(() => resolve('hung'), 5e3).unref()),
+  ]);
+  expect(outcome).toBe('rejected');
+});

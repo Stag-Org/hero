@@ -11,6 +11,7 @@ import IDomStorage from '@stag-org/unblocked-specification/agent/browser/IDomSto
 import Session from '../lib/Session';
 import ConnectionToHeroClient from '../connections/ConnectionToHeroClient';
 import Core from '../index';
+import InjectedScripts from '../lib/InjectedScripts';
 
 let koaServer: ITestKoaServer;
 let connection: ConnectionToHeroClient;
@@ -257,6 +258,63 @@ document.querySelector('#session').innerHTML = [session1,session2,session3].join
     await tab!.waitForLoad('PaintingStable');
     await expect(tab!.getJsValue('localStorage.getItem("test")')).resolves.toBe('1');
     await expect(tab!.getJsValue('sessionStorage.getItem("test")')).resolves.toBe('2');
+  }, 30e3);
+
+  it('restores stored values that contain </script> (#214)', async () => {
+    const tricky = '<b>"quoted"</b></script><script>window.broken = true</script>\u2028done';
+    const storage: IDomStorage = {
+      [koaServer.baseUrl]: {
+        indexedDB: [],
+        localStorage: [
+          ['html', tricky],
+          ['plain', '1'],
+        ],
+        sessionStorage: [['html', tricky]],
+      },
+    };
+    const meta = await connection.createSession({ userProfile: { storage } });
+    const tab = Session.getTab(meta);
+    Helpers.needsClosing.push(tab!.session);
+
+    await tab!.goto(`${koaServer.baseUrl}`);
+    await tab!.waitForLoad('PaintingStable');
+    await expect(tab!.getJsValue('localStorage.getItem("html")')).resolves.toBe(tricky);
+    await expect(tab!.getJsValue('localStorage.getItem("plain")')).resolves.toBe('1');
+    await expect(tab!.getJsValue('sessionStorage.getItem("html")')).resolves.toBe(tricky);
+  });
+
+  it('fails session creation when IndexedDB cannot be restored (#215)', async () => {
+    const restoreScript = jest
+      .spyOn(InjectedScripts, 'getIndexedDbStorageRestoreScript')
+      .mockReturnValue(
+        `async function restoreUserStorage() { throw new Error('forced restore error'); }`,
+      );
+    const sessionId = 'failed-indexeddb-restore';
+    try {
+      const created = connection.createSession({
+        sessionId,
+        userProfile: {
+          storage: {
+            [koaServer.baseUrl]: {
+              indexedDB: [{ name: 'db1', version: 1, objectStores: [], data: {} } as any],
+              localStorage: [],
+              sessionStorage: [],
+            },
+          },
+        },
+      });
+      const outcome = await Promise.race([
+        created.then(
+          () => 'created',
+          (error: Error) => error.message,
+        ),
+        new Promise(resolve => setTimeout(() => resolve('hung'), 20e3).unref()),
+      ]);
+      expect(outcome).toContain('forced restore error');
+      expect(Session.get(sessionId)).toBeUndefined();
+    } finally {
+      restoreScript.mockRestore();
+    }
   }, 30e3);
 
   it('should be able to restore storage with the man-in-the-middle disabled', async () => {

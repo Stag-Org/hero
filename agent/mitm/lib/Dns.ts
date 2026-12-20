@@ -1,4 +1,4 @@
-import *  as moment from 'moment';
+import * as moment from 'moment';
 import * as net from 'net';
 import { promises as dns } from 'dns';
 import { createPromise } from '@stag-org/commons/lib/utils';
@@ -76,7 +76,7 @@ export class Dns {
     dnsEntry: IResolvablePromise<IDnsEntry>,
   ): Promise<void> {
     try {
-      Dns.dnsEntries.set(host, dnsEntry);
+      Dns.cacheLookup(host, dnsEntry);
       const lookupAddresses = await dns.lookup(host.split(':')[0], {
         all: true,
         family: 4,
@@ -90,7 +90,6 @@ export class Dns {
       dnsEntry.resolve(entry);
     } catch (error) {
       dnsEntry.reject(error);
-      Dns.dnsEntries.delete(host);
     }
   }
 
@@ -120,7 +119,7 @@ export class Dns {
     dnsEntry: IResolvablePromise<IDnsEntry>,
   ): Promise<void> {
     try {
-      Dns.dnsEntries.set(host, dnsEntry);
+      Dns.cacheLookup(host, dnsEntry);
       const response = await socket.lookupARecords(host);
       const entry = <IDnsEntry>{
         aRecords: response.answers
@@ -133,7 +132,6 @@ export class Dns {
       dnsEntry.resolve(entry);
     } catch (error) {
       dnsEntry.reject(error);
-      Dns.dnsEntries.delete(host);
     }
   }
 
@@ -157,6 +155,17 @@ export class Dns {
       return this.nextIp(cached);
     }
     return null;
+  }
+
+  /**
+   * Shares a lookup in progress with other sessions, and forgets it once it fails, timeouts
+   * included: a cached rejection would fail that host for every session until restart (#211).
+   */
+  private static cacheLookup(host: string, dnsEntry: IResolvablePromise<IDnsEntry>): void {
+    Dns.dnsEntries.set(host, dnsEntry);
+    dnsEntry.promise.catch(() => {
+      if (Dns.dnsEntries.get(host) === dnsEntry) Dns.dnsEntries.delete(host);
+    });
   }
 }
 

@@ -1119,6 +1119,15 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
   one function) on the same event both run. Before, the second was silently dropped. _Unreleased, #208._
 - Values a page returns keep their arrays, `Map`s and `Set`s. Before, arrays came back as
   objects keyed `"0"`, `"1"`, and a `Map` threw. _Unreleased, #209._
+- A system DNS lookup that times out is no longer cached. Before, one lookup slower than 10 seconds
+  made that host fail for every session until Core restarted. _Unreleased, #211._
+- The MITM proxy closes Chrome's CONNECT socket when it gives up on the tunnel (proxy closing,
+  certificate error, connect error). Before, the socket stayed open. _Unreleased, #212._
+- A request fails when its HTTP/2 connection can't be made, instead of waiting forever.
+  _Unreleased, #213._
+- A user profile whose stored values contain `</script>` restores fully. Before, that origin's
+  storage was skipped. An IndexedDB restore error now fails session creation (and frees the session)
+  with the error, where before the session never finished starting. _Unreleased, #214, #215._
 - WebGL `getParameter()` and `getShaderPrecisionFormat()` read their arguments as Chrome does
   (WebIDL `unsigned long`), so `getParameter(37446.5)`, `getParameter('37446')` or
   `getParameter(new Number(37446))` return the emulated GPU. Before, only a plain number did, and
