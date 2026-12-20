@@ -6,6 +6,10 @@ on:
       browserId:
         description: 'Only dump browsers whose id contains this, e.g. chrome-159 (empty = all)'
         required: false
+      browserstack:
+        description: 'Also dump BrowserStack browsers (off: only the local Linux Chromes in Docker)'
+        type: boolean
+        default: true
   schedule:
     - cron: '0 8 * * *'
 
@@ -65,6 +69,7 @@ jobs:
         working-directory: ./hero
 
       - name: 'Collect new Browserstack Profiles'
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.browserstack }}
         run: pnpm --filter @stag-org/unblocked-browser-profiler run profile:dom-browserstack
         working-directory: ./hero
         env:

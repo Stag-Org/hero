@@ -19,6 +19,7 @@ import type { Args as UnhandledArgs } from '../injected-scripts/UnhandledErrorsA
 import type { Args as WebGlRenderingArgs } from '../injected-scripts/WebGLRenderingContext.prototype.getParameter';
 import type { Args as WebRtcArgs } from '../injected-scripts/webrtc';
 import type { Args as WindowScreenArgs } from '../injected-scripts/window.screen';
+import type { Args as WorkerPolyfillArgs } from '../injected-scripts/workerPolyfill';
 
 // T = config used if provided
 // true = plugin enabled and loadDomOverrides will provide default config
@@ -47,6 +48,7 @@ export default interface IBrowserEmulatorConfig {
   [InjectedScript.WEBGL_RENDERING_CONTEXT_PROTOTYPE_GETPARAMETERS]: InjectedScriptConfig<WebGlRenderingArgs>;
   [InjectedScript.WEBRTC]: InjectedScriptConfig<WebRtcArgs>;
   [InjectedScript.WINDOW_SCREEN]: InjectedScriptConfig<WindowScreenArgs>;
+  [InjectedScript.WORKER_POLYFILL]: InjectedScriptConfig<WorkerPolyfillArgs>;
 }
 
 export enum InjectedScript {
@@ -71,4 +73,5 @@ export enum InjectedScript {
   WEBGL_RENDERING_CONTEXT_PROTOTYPE_GETPARAMETERS = 'WebGLRenderingContext.prototype.getParameter',
   WEBRTC = 'webrtc',
   WINDOW_SCREEN = 'window.screen',
+  WORKER_POLYFILL = 'workerPolyfill',
 }

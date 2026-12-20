@@ -5,7 +5,7 @@ import { defaultBrowserEngine, defaultHooks } from '@stag-org/unblocked-agent-te
 import { Browser } from '@stag-org/unblocked-agent';
 import BrowserContext from '@stag-org/unblocked-agent/lib/BrowserContext';
 import { TestLogger } from '@stag-org/unblocked-agent-testing';
-import { getOverrideScript } from '../lib/DomOverridesBuilder';
+import DomOverridesBuilder, { getOverrideScript } from '../lib/DomOverridesBuilder';
 import DomExtractor = require('./DomExtractor');
 import { InjectedScript } from '../interfaces/IBrowserEmulatorConfig';
 
@@ -293,6 +293,77 @@ test('it should be able to change window property order', async () => {
   expect(windowKeysAfter.indexOf(windowKeys[26])).toBe(prop3Index + 1);
   expect(windowKeysAfter.indexOf(windowKeys[50])).toBe(prop3Index + 25);
 }, 10e3);
+
+test('workers get the polyfill for their kind of worker (#271)', async () => {
+  const byWorkerType = {
+    'dedicated-worker': {
+      add: [
+        {
+          path: 'window',
+          propertyName: 'DedicatedOnly',
+          prevProperty: 'WebAssembly',
+          property: { _$type: 'number', _$flags: 'cw', _$value: 7 },
+        },
+      ],
+      remove: [{ path: 'window.Notification.prototype', propertyName: 'image' }],
+    },
+    'shared-worker': {
+      add: [
+        {
+          path: 'window',
+          propertyName: 'SharedOnly',
+          prevProperty: 'WebAssembly',
+          property: { _$type: 'number', _$flags: 'cw', _$value: 8 },
+        },
+      ],
+    },
+  };
+  const read = `({
+    dedicatedOnly: self.DedicatedOnly,
+    sharedOnly: self.SharedOnly,
+    hasImage: 'image' in Notification.prototype,
+    afterWebAssembly: Object.getOwnPropertyNames(self)[Object.getOwnPropertyNames(self).indexOf('WebAssembly') + 1],
+  })`;
+  for (const type of ['worker', 'shared_worker'] as const) {
+    const builder = new DomOverridesBuilder();
+    builder.add(InjectedScript.WORKER_POLYFILL, { byWorkerType }, true);
+    const { script } = builder.build(type);
+    httpServer.get(`/worker-polyfill/${type}.js`, ctx => {
+      ctx.set('content-type', 'application/javascript');
+      ctx.body =
+        type === 'worker'
+          ? `${script}\npostMessage(${read});`
+          : `${script}\nonconnect = event => event.ports[0].postMessage(${read});`;
+    });
+  }
+  httpServer.get('/worker-polyfill', ctx => {
+    ctx.body = `<html><body><script>
+  window.results = {};
+  new Worker('/worker-polyfill/worker.js').onmessage = event => (results.dedicated = event.data);
+  const shared = new SharedWorker('/worker-polyfill/shared_worker.js');
+  shared.port.onmessage = event => (results.shared = event.data);
+</script></body></html>`;
+  });
+
+  const page = await createPage();
+  await page.navigate(`${httpServer.baseUrl}/worker-polyfill`);
+  await page.mainFrame.waitForLoad();
+  let results: any = {};
+  for (let i = 0; i < 50 && !(results.dedicated && results.shared); i += 1) {
+    await new Promise(resolve => setTimeout(resolve, 100));
+    results = await page.evaluate<any>('window.results');
+  }
+  expect(results.dedicated).toEqual({
+    dedicatedOnly: 7,
+    hasImage: false,
+    afterWebAssembly: 'DedicatedOnly',
+  });
+  expect(results.shared).toEqual({
+    sharedOnly: 8,
+    hasImage: true,
+    afterWebAssembly: 'SharedOnly',
+  });
+});
 
 async function createPage() {
   const page = await context.newPage();
