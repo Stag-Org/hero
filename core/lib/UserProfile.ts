@@ -11,6 +11,9 @@ import InjectedScripts from './InjectedScripts';
 
 const { log } = Log(module);
 
+// a page's IndexedDB origins with a snapshot scheduled (#204)
+const scheduledIndexedDbSnapshots = new WeakMap<Page, Map<string, NodeJS.Timeout>>();
+
 export default class UserProfile {
   public static async export(session: Session): Promise<IUserProfile> {
     const cookies = await session.requireBrowserContext().getCookies();
@@ -66,6 +69,47 @@ export default class UserProfile {
       userAgentString: session.emulationProfile.userAgentOption?.string,
       deviceProfile: session.emulationProfile.deviceProfile,
     };
+  }
+
+  /**
+   * Chrome only reads an origin's IndexedDB through a document of that origin, so a profile export
+   * after the page left the origin had no records (#204). Keep a copy of the records as they change
+   * instead, as localStorage is kept from its change events.
+   */
+  public static onIndexedDbChanged(page: Page, securityOrigin: string): void {
+    let scheduled = scheduledIndexedDbSnapshots.get(page);
+    if (!scheduled) {
+      scheduled = new Map();
+      scheduledIndexedDbSnapshots.set(page, scheduled);
+    }
+    if (scheduled.has(securityOrigin)) return;
+    const timer = setTimeout(() => {
+      scheduled.delete(securityOrigin);
+      UserProfile.snapshotIndexedDb(page, securityOrigin).catch(error => {
+        if (error instanceof CanceledPromiseError) return;
+        log.info('UserProfile.snapshotIndexedDbError', { error, sessionId: null });
+      });
+    }, 200).unref();
+    scheduled.set(securityOrigin, timer);
+  }
+
+  public static async snapshotIndexedDb(page: Page, securityOrigin: string): Promise<void> {
+    if (page.isClosed) return;
+    const storage = page.domStorageTracker.storageByOrigin[securityOrigin];
+    if (!storage?.indexedDB.length) return;
+    const frame = page.frames.find(x => x.securityOrigin === securityOrigin && x.isAttached);
+    if (!frame) return;
+
+    const databaseNames = JSON.stringify(storage.indexedDB.map(x => x.name));
+    const liveData = await frame.evaluate<IDomStorageForOrigin>(
+      `window.exportDomStorage(${databaseNames})`,
+      { isolateFromWebPageEnvironment: true },
+    );
+    for (const db of liveData.indexedDB.filter(Boolean)) {
+      const index = storage.indexedDB.findIndex(x => x.name === db.name);
+      if (index >= 0) storage.indexedDB[index] = db;
+      else storage.indexedDB.push(db);
+    }
   }
 
   public static async installCookies(session: Session): Promise<UserProfile> {
