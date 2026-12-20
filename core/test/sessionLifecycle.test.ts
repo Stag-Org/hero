@@ -1,7 +1,8 @@
 import { Helpers } from '@stag-org/hero-testing/index';
-import Core from '../index';
+import Core, { Session } from '../index';
 
 afterEach(Helpers.afterEach);
+afterEach(() => jest.restoreAllMocks());
 afterAll(Helpers.afterAll);
 
 // admission, cancellation and release, with room for one session
@@ -42,5 +43,61 @@ describe('session lifecycle with one session slot', () => {
 
     await second.disconnect();
     expect(core.pool.activeAgentsCount).toBe(0);
+  });
+
+  it('rolls back a session whose directory is refused, so its id can be used again (#187)', async () => {
+    const core = await startCoreWithOneSlot();
+    const connection = core.addConnection();
+    Helpers.onClose(() => connection.disconnect());
+
+    await expect(
+      connection.createSession({ sessionId: 'rollback-directory', sessionDbDirectory: '../..' }),
+    ).rejects.toThrow("must be inside Core's data directory");
+    expect(Session.get('rollback-directory')?.id).toBeUndefined();
+    await expect(
+      connection.createSession({ sessionId: 'rollback-directory', mode: 'browserless' }),
+    ).resolves.toHaveProperty('sessionId', 'rollback-directory');
+  });
+
+  it('rolls back a session whose browser fails to launch, so its id can be used again (#187)', async () => {
+    const core = await startCoreWithOneSlot();
+    const connection = core.addConnection();
+    Helpers.onClose(() => connection.disconnect());
+    const logSubscriptions = global.UlxSubscriptions.size;
+
+    jest
+      .spyOn(core.pool, 'getBrowser')
+      .mockRejectedValueOnce(new Error('Simulated browser launch failure'));
+    await expect(connection.createSession({ sessionId: 'rollback-launch' })).rejects.toThrow(
+      'Simulated browser launch failure',
+    );
+    expect(Session.get('rollback-launch')?.id).toBeUndefined();
+    expect(global.UlxSubscriptions.size).toBe(logSubscriptions);
+    expect(core.pool.activeAgentsCount).toBe(0);
+    expect(core.pool.agentsById.size).toBe(0);
+
+    await expect(
+      connection.createSession({ sessionId: 'rollback-launch', mode: 'browserless' }),
+    ).resolves.toHaveProperty('sessionId', 'rollback-launch');
+  });
+
+  it('releases the slot of a session whose first tab fails after the browser opens (#187)', async () => {
+    const core = await startCoreWithOneSlot();
+    const first = core.addConnection();
+    const second = core.addConnection();
+    Helpers.onClose(() => first.disconnect());
+    Helpers.onClose(() => second.disconnect());
+
+    jest
+      .spyOn(Session.prototype, 'createTab')
+      .mockRejectedValueOnce(new Error('Simulated createTab failure'));
+    await expect(first.createSession({ sessionId: 'rollback-tab' })).rejects.toThrow(
+      'Simulated createTab failure',
+    );
+
+    // no cleanup by the test or the first client: the second client must get the only slot
+    await expect(within(second.createSession(), 20e3)).resolves.toHaveProperty('tabId');
+    expect(Session.get('rollback-tab')?.id).toBeUndefined();
+    expect(core.pool.activeAgentsCount).toBe(1);
   });
 });
