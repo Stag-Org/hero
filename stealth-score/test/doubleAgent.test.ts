@@ -87,6 +87,8 @@ describeSuite('DoubleAgent', () => {
   let collectServer: CollectServer;
   const consoleLog = console.log;
 
+  // runs both browsers through every page: about 10 minutes on a GitHub runner since the worker, iframe and WebRTC
+  // pages (#147, #148), so the hook gets 20
   beforeAll(async () => {
     // DoubleAgent logs every request and probe; keep errors only
     console.log = () => null;
@@ -124,7 +126,7 @@ describeSuite('DoubleAgent', () => {
         );
       }
     }
-  }, 600e3);
+  }, 1200e3);
 
   afterAll(async () => {
     console.log = consoleLog;
