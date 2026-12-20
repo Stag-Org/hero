@@ -16,6 +16,9 @@ export default class AssignmentRunner {
     this.queue = new Queue({ concurrency: runnerConcurrency });
   }
 
+  /**
+   * Runs every assignment, and rejects if anything failed (after running the rest and stopping the factory).
+   */
   async run(): Promise<void> {
     const runnerID = this.runnerFactory.runnerId();
 
@@ -23,20 +26,24 @@ export default class AssignmentRunner {
       await this.runnerFactory.startFactory();
     } catch (error) {
       console.error(`failed to start runner factory ${runnerID}`, error);
-      return;
+      throw error;
     }
 
+    let stopError: Error;
     try {
       await this.runFactoryRunners(runnerID);
     } catch (error) {
       console.error(`failed to run runners for factory runner with runner Id ${runnerID}`, error);
+      throw error;
     } finally {
       try {
         await this.runnerFactory.stopFactory();
       } catch (error) {
         console.error(`failed to stop runner factory with Id ${runnerID}`, error);
+        stopError = error;
       }
     }
+    if (stopError) throw stopError;
   }
 
   async runFactoryRunners(runnerID: string): Promise<void> {
@@ -48,6 +55,7 @@ export default class AssignmentRunner {
       userAgentsToTestPath: this.userAgentsToTestPath,
     });
 
+    const errors: Error[] = [];
     for (const { id: assignmentId } of assignments) {
       void this.queue.add(async () => {
         let assignment: IAssignment;
@@ -56,7 +64,10 @@ export default class AssignmentRunner {
           assignment = await assignmentsClient.activate(assignmentId);
         } catch (error) {
           console.error('ERROR activating assignment: ', error);
-          process.exit();
+          errors.push(error);
+          // the controller can't hand out assignments: skip the rest
+          this.queue.clear();
+          return;
         }
 
         console.log(
@@ -71,6 +82,7 @@ export default class AssignmentRunner {
           runner = await this.runnerFactory.spawnRunner(assignment);
         } catch (error) {
           console.error(`failed to create runner ${runnerID}`, error);
+          errors.push(error);
           return;
         }
 
@@ -78,11 +90,13 @@ export default class AssignmentRunner {
           await runner.run(assignment);
         } catch (error) {
           console.error(`runner ${runnerID} run failed with exception`, error);
+          errors.push(error);
         } finally {
           try {
             await runner.stop();
           } catch (error) {
             console.error(`failed to stop runner ${runnerID}`, error);
+            errors.push(error);
           }
         }
       });
@@ -91,6 +105,11 @@ export default class AssignmentRunner {
     await this.queue.onIdle();
     if (this.beforeFinishFn) await this.beforeFinishFn();
     await assignmentsClient.finish();
+    if (errors.length) {
+      throw new Error(
+        `${errors.length} errors running ${assignments.length} assignments. The first: ${errors[0]}`,
+      );
+    }
     console.log('FINISHED');
   }
 }
