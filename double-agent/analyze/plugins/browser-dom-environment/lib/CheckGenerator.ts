@@ -240,11 +240,14 @@ export default class CheckGenerator {
     const devtoolsIndicators = Config.getDevtoolsIndicators();
     const profilerIndicators = Config.getProfilerIndicators();
     const { userAgentId } = this;
+    // what the profiler's automation removes is there in real browsers: not a sign of automation, and the
+    // reference profiles can't say what real Chrome has there, so nothing in it is checked (#219)
+    if (isAutomationRemovedPath(path)) return true;
     if (
       devtoolsIndicators.changed.includes(path) ||
-      profilerIndicators.extraChanged.includes(path) ||
-      devtoolsIndicators.changed.includes(path) ||
-      devtoolsIndicators.extraChanged.includes(path)
+      devtoolsIndicators.extraChanged.includes(path) ||
+      profilerIndicators.changed.includes(path) ||
+      profilerIndicators.extraChanged.includes(path)
     ) {
       const expectedValue = expectedIndicatorValues[path];
       if (expectedValue !== undefined && object?._$type === EndpointType.boolean) {
@@ -292,17 +295,25 @@ function isAutomationAddedPath(path: string): boolean {
     devtoolsIndicators.added.some(x => pathIsPatternMatch(path, x)) ||
     profilerIndicators.added.some(x => pathIsPatternMatch(path, x)) ||
     devtoolsIndicators.extraAdded.some(x => pathIsPatternMatch(path, x)) ||
-    profilerIndicators.extraAdded.some(x => pathIsPatternMatch(path, x)) ||
+    profilerIndicators.extraAdded.some(x => pathIsPatternMatch(path, x))
+  );
+}
+
+function isAutomationRemovedPath(path: string): boolean {
+  const devtoolsIndicators = Config.getDevtoolsIndicators();
+  const profilerIndicators = Config.getProfilerIndicators();
+  return (
     devtoolsIndicators.removed.some(x => pathIsPatternMatch(path, x)) ||
     profilerIndicators.removed.some(x => pathIsPatternMatch(path, x))
   );
 }
 
+// key orders leave out what automation adds or removes: the reference profiles differ from real browsers there
 function removeAutomationKeys(path: string, keys: string[]) {
   const cleanedKeys: string[] = [];
   for (const key of keys) {
     const keyPath = `${path}.${key}`;
-    if (!isAutomationAddedPath(keyPath)) {
+    if (!isAutomationAddedPath(keyPath) && !isAutomationRemovedPath(keyPath)) {
       cleanedKeys.push(key);
     }
   }

@@ -14,14 +14,18 @@ export default function getAllPlugins(print = false, filter?: string[]): Plugin[
     if (filter && !filter.includes(pluginDirName)) continue;
     // if (pluginDirName !== 'browser-fingerprints') continue;
 
+    // a plugin that fails to load would leave its checks unscored, which reads as passing them (#217)
+    let AnalyzePlugin: any;
     try {
       // eslint-disable-next-line global-require,import/no-dynamic-require
-      const AnalyzePlugin = require(pluginDir)?.default;
-      if (AnalyzePlugin) {
-        plugins.push(new AnalyzePlugin(pluginDir));
-      }
+      AnalyzePlugin = require(pluginDir)?.default;
     } catch (err) {
-      console.log(err);
+      throw new Error(
+        `The DoubleAgent analyze plugin ${pluginDirName} failed to load: ${err.stack ?? err}`,
+      );
+    }
+    if (AnalyzePlugin) {
+      plugins.push(new AnalyzePlugin(pluginDir));
     }
   }
 

@@ -12,6 +12,8 @@ tsconfig.tsbuildinfo
 !**/public/*.js
 !**/injected-scripts/*.js
 !**/.eslintrc.js
+!/alsoCopy.js
+!/removeStaleBuild.js
 *.pem
 **/cookiejar.txt
 **/test-profiles/

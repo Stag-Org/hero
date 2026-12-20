@@ -25,10 +25,17 @@ export default abstract class Plugin {
 
   public get probes(): Probe[] {
     const probesById: { [id: string]: Probe } = {};
-    this.probeBuckets.forEach((bucket) =>
-      bucket.probes.forEach((probe) => (probesById[probe.id] = probe)),
+    this.probeBuckets.forEach(bucket =>
+      bucket.probes.forEach(probe => (probesById[probe.id] = probe)),
     );
     return Object.values(probesById);
+  }
+
+  // whether any probe applies to this user agent: without one, its data can't be scored (#217)
+  public hasProbesFor(userAgentId: string): boolean {
+    return this.probeBuckets.some(
+      x => x.probes.length && (!x.userAgentIds.length || x.userAgentIds.includes(userAgentId)),
+    );
   }
 
   public abstract initialize(profiles: IBaseProfile[]): void;
@@ -72,10 +79,10 @@ export default abstract class Plugin {
       checksById[check.id] = check;
       checksBySignature[check.signature] = check;
     }
-    const layer = this.layers.find((x) => x.key === layerKey);
+    const layer = this.layers.find(x => x.key === layerKey);
     if (!layer) throw new Error(`${this.id} plugin missing layer key: ${layerKey}`);
 
-    const probeBuckets = this.probeBuckets.filter((x) => {
+    const probeBuckets = this.probeBuckets.filter(x => {
       return (
         x.layerId === layer.id && (!x.userAgentIds.length || x.userAgentIds.includes(userAgentId))
       );

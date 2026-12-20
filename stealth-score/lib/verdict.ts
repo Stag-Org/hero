@@ -22,6 +22,9 @@ export interface IComparison {
   knownFailures: { check: string; issue?: number }[];
   // in the baseline but Hero no longer worse than the control: fails the job, so the entry gets removed
   fixed: { check: string; issue?: number }[];
+  // a check Hero gave no result for (left out, or 'na') where the control had one, and baseline entries for checks
+  // Hero gave no result for: not a pass and not a fix, so it fails the job until the detector reports it again
+  missing: string[];
   // Hero worse than the control on a check the profile's claimed OS decides (Windows or Mac claimed on Linux)
   osBound: string[];
   // failing for both Hero and the control: what this machine can't pass
@@ -34,19 +37,28 @@ const severity: Record<CheckStatus, number> = { na: 0, pass: 0, warn: 1, fail: 2
 
 /**
  * A check counts against Hero only when Hero does worse than the control (warn or fail where the control passes,
- * fail where it warns). A check the control never reported counts as passed by it.
+ * fail where it warns). A check the control never reported counts as passed by it. A check Hero has no result for
+ * ('na', or left out) is missing, not passed (#221).
  */
 export function compare(
-  detector: Pick<IDetector, 'id' | 'osBoundChecks' | 'informational'>,
+  detector: Pick<IDetector, 'id' | 'osBoundChecks' | 'informational' | 'reportsFailuresOnly'>,
   profile: { id: string; matchesHost: boolean },
   heroChecks: ICheckResult[],
   controlChecks: ICheckResult[],
   baseline: IBaselineEntry[],
 ): IComparison {
   const control = new Map(controlChecks.map(x => [x.id, x.status]));
+  const heroStatus = new Map(heroChecks.map(x => [x.id, x.status]));
+  const hasResult = (status: CheckStatus | undefined): boolean =>
+    status ? status !== 'na' : !!detector.reportsFailuresOnly;
   const worse: string[] = [];
   const failingForBoth: string[] = [];
+  const missing = new Set<string>();
   for (const check of heroChecks) {
+    if (check.status === 'na') {
+      if (hasResult(control.get(check.id))) missing.add(check.id);
+      continue;
+    }
     const heroSeverity = severity[check.status];
     const controlSeverity = severity[control.get(check.id) ?? 'pass'];
     if (heroSeverity > controlSeverity) worse.push(check.id);
@@ -69,11 +81,16 @@ export function compare(
     .filter(id => entryFor(id))
     .map(id => ({ check: id, issue: entryFor(id).issue }))
     .sort((a, b) => a.check.localeCompare(b.check));
-  const fixed = entries
-    .filter(x => !x.mayPass && x.issue)
-    .map(x => x.check.slice(detector.id.length + 1))
-    .filter(id => !counted.includes(id))
-    .map(id => ({ check: id, issue: entryFor(id).issue }));
+  const fixed: IComparison['fixed'] = [];
+  for (const entry of entries) {
+    if (entry.mayPass || !entry.issue) continue;
+    const id = entry.check.slice(detector.id.length + 1);
+    if (counted.includes(id)) continue;
+    // a check that is gone from Hero's results isn't fixed: the detector no longer reports it (unless the detector
+    // lists only what it flags)
+    if (!hasResult(heroStatus.get(id))) missing.add(id);
+    else fixed.push({ check: id, issue: entry.issue });
+  }
 
   return {
     detector: detector.id,
@@ -81,6 +98,7 @@ export function compare(
     newFailures,
     knownFailures,
     fixed,
+    missing: [...missing].sort(),
     osBound: osBound.sort(),
     failingForBoth: failingForBoth.sort(),
     checks: heroChecks.length,
@@ -100,6 +118,7 @@ export function publicSummary(comparisons: IComparison[]): string {
       `${x.newFailures.length} new`,
       `${x.knownFailures.length} known`,
       `${x.fixed.length} fixed`,
+      `${x.missing.length} missing`,
       `${x.osBound.length} OS-bound`,
       `${x.failingForBoth.length} failing for both`,
     ];
@@ -108,6 +127,8 @@ export function publicSummary(comparisons: IComparison[]): string {
     if (x.fixed.length && !x.informational) {
       line += `\n  now passing (remove from baseline.json): ${x.fixed.map(f => `${f.check}${f.issue ? ` (#${f.issue})` : ''}`).join(', ')}`;
     }
+    if (x.missing.length && !x.informational)
+      line += `\n  no result for Hero: ${x.missing.join(', ')}`;
     lines.push(line);
   }
   return lines.join('\n');

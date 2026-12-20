@@ -48,9 +48,12 @@ export default class BrowserProfiler {
     const profileDir = `${this.profilesDir}/${userAgentId}`;
     const defaultProfilePath = `${profileDir}/${pluginId}.json`;
 
-    if (Fs.existsSync(defaultProfilePath) || Fs.existsSync(`${defaultProfilePath}.gz`)) {
-      const profile = importProfile<TProfile>(defaultProfilePath);
-      return profile as TProfile;
+    if (Fs.existsSync(defaultProfilePath)) {
+      return importProfile<TProfile>(defaultProfilePath);
+    }
+    // only the gzipped file (#225)
+    if (Fs.existsSync(`${defaultProfilePath}.gz`)) {
+      return importProfile<TProfile>(`${defaultProfilePath}.gz`);
     }
 
     const profilePaths: any = {};

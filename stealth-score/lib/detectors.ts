@@ -29,6 +29,9 @@ export interface IDetector {
   informational?: boolean;
   // checks a page on Linux can't pass when the profile claims another OS; they only warn there
   osBoundChecks?: string[];
+  // results list only the checks that flagged something (DoubleAgent): a check left out passed. Other detectors
+  // report every check, so one left out is missing
+  reportsFailuresOnly?: boolean;
   patches: IPatch[];
   // files served that don't exist upstream (our own pages)
   generatedFiles?: Record<string, string>;

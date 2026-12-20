@@ -1,26 +1,21 @@
 #!/usr/bin/env bash
+# Stops at the first failed step (#231): a failed rsync or build must not restart the old code as if deployed.
+set -euo pipefail
 
 CURRENT_DIR=$( cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P )
-cd "$CURRENT_DIR" || exit 1
+cd "$CURRENT_DIR"
 SERVER_PEM="${DA_SSH_KEY:-$HOME/.ssh/id_da_server}"
 : "${REMOTE:?Set REMOTE to the DoubleAgent server address (the DA_SERVER repository variable)}"
-
-#cleanupOnExit() {
-#  printf "\n\nClosing node processes..."
-#  ssh -i "$SERVER_PEM" "root@$REMOTE" "source \"\$HOME/.nvm/nvm.sh\" && pm2 stop da"
-#  printf "done!\n\n"
-#}
-#
-#trap cleanupOnExit EXIT
 
 rsync -avzhm -e "ssh -i $SERVER_PEM" --exclude-from '.rsyncignore' . "root@$REMOTE:~/double-agent"
 
 echo "-- REMOTE SCRIPT ---------------------------------------------------------------"
 ssh -i "$SERVER_PEM" "root@$REMOTE" /bin/bash << EOF
+  set -e
   cd double-agent
   source "\$HOME/.nvm/nvm.sh"
   pm2 ls
-  pm2 stop da  &> /dev/null
+  pm2 stop da &> /dev/null || true
   rm -rf /tmp/double-agent-download-data/
   pnpm install --frozen-lockfile
   pnpm run build

@@ -173,9 +173,17 @@ export function analyzeAssignment(
     });
   }
 
+  const analyze = new Analyze(1, probesDataDir);
   const flags = files.length
-    ? new Analyze(1, probesDataDir).addIndividual(Path.join(dataDir, 'individual'), userAgentId)
+    ? analyze.addIndividual(Path.join(dataDir, 'individual'), userAgentId)
     : [];
+  // a plugin with data but no probes for this user agent wasn't scored: that isn't a pass (#217). The control has
+  // the same probes, so this counts against Hero only where the control was scored.
+  for (const pluginId of analyze.incompleteByUserAgentId[userAgentId] ?? []) {
+    if (!collected.has(pluginId)) continue;
+    const id = `${pluginId}:scored`;
+    checks.set(id, { id, status: 'fail', detail: 'no probes for this user agent' });
+  }
   for (const flag of flags) {
     const id = checkIdFor(flag);
     const status: CheckStatus = flag.humanScore === 0 ? 'fail' : 'warn';

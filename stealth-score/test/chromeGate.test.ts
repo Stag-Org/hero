@@ -9,6 +9,7 @@ function comparison(overrides: Partial<IComparison>): IComparison {
     knownFailures: [],
     fixed: [],
     osBound: [],
+    missing: [],
     failingForBoth: [],
     checks: 10,
     informational: false,
@@ -55,8 +56,12 @@ describe('Chrome gate', () => {
   });
 
   it('ignores information-only detectors and OS-bound checks', () => {
-    const current = run('158', [comparison({ detector: 'brotector', informational: true })]);
+    const current = run('158', [
+      comparison({}),
+      comparison({ detector: 'brotector', informational: true }),
+    ]);
     const candidate = run('160', [
+      comparison({}),
       comparison({
         detector: 'brotector',
         informational: true,
@@ -94,5 +99,33 @@ describe('Chrome gate', () => {
       missingFiles: ['/x/doubleagent-report.json'],
     });
     expect(noReport.passed).toBe(false);
+  });
+
+  it('fails when the current default has no results, or lacks a detector the new Chrome has (#237)', () => {
+    const empty = compareRuns(run('158', []), run('160', [comparison({})]));
+    expect(empty.passed).toBe(false);
+    expect(gateSummary(run('158', []), run('160', []), empty)).toContain('nothing to compare');
+    expect(gateSummary(run('158', []), run('160', []), empty)).toMatch(/FAILED$/);
+
+    const current = run('158', [comparison({})]);
+    const candidate = run('160', [
+      comparison({}),
+      comparison({ detector: 'doubleagent', newFailures: ['tls:x'] }),
+    ]);
+    const result = compareRuns(current, candidate);
+    expect(result.passed).toBe(false);
+    expect(result.lines[1]).toEqual({
+      key: 'doubleagent (windows-11)',
+      added: ['tls:x'],
+      gone: [],
+      missing: false,
+      missingBefore: true,
+    });
+    // even when the new Chrome fails nothing there
+    const clean = compareRuns(
+      current,
+      run('160', [comparison({}), comparison({ detector: 'doubleagent' })]),
+    );
+    expect(clean.passed).toBe(false);
   });
 });

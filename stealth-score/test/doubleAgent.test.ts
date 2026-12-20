@@ -69,7 +69,8 @@ const pluginIds = [
   'tls-clienthello',
 ];
 
-const detector = { id: 'doubleagent', informational: false };
+// DoubleAgent lists only the checks it flags
+const detector = { id: 'doubleagent', informational: false, reportsFailuresOnly: true };
 
 describeSuite('DoubleAgent', () => {
   const workDir = Path.join(Os.tmpdir(), `hero-stealth-score-doubleagent-${process.pid}`);

@@ -31,11 +31,16 @@ export interface IGateLine {
   key: string;
   added: string[];
   gone: string[];
+  // no result for the new Chrome
   missing: boolean;
+  // no result for the current default, so nothing to compare the new Chrome's result with
+  missingBefore?: boolean;
 }
 
 export interface IGateResult {
   lines: IGateLine[];
+  // the current default's reports had no detector results
+  emptyCurrent: boolean;
   runErrors: number;
   missingFiles: string[];
   passed: boolean;
@@ -67,6 +72,7 @@ const keyOf = (x: IComparison): string => `${x.detector} (${x.profile})`;
 export function compareRuns(current: IRun, candidate: IRun): IGateResult {
   const lines: IGateLine[] = [];
   const candidateByKey = new Map(candidate.comparisons.map(x => [keyOf(x), x]));
+  const currentKeys = new Set(current.comparisons.map(keyOf));
   for (const before of current.comparisons) {
     if (before.informational) continue;
     const key = keyOf(before);
@@ -84,12 +90,26 @@ export function compareRuns(current: IRun, candidate: IRun): IGateResult {
       missing: false,
     });
   }
+  // a detector only the new Chrome's run has: everything it fails on is new
+  for (const after of candidate.comparisons) {
+    if (after.informational || currentKeys.has(keyOf(after))) continue;
+    lines.push({
+      key: keyOf(after),
+      added: [...worseThanControl(after)].sort(),
+      gone: [],
+      missing: false,
+      missingBefore: true,
+    });
+  }
+  const emptyCurrent = !current.comparisons.some(x => !x.informational);
   const passed =
+    !emptyCurrent &&
     !candidate.missingFiles.length &&
     !candidate.runErrors.length &&
-    lines.every(x => !x.missing && !x.added.length);
+    lines.every(x => !x.missing && !x.missingBefore && !x.added.length);
   return {
     lines,
+    emptyCurrent,
     runErrors: candidate.runErrors.length,
     missingFiles: candidate.missingFiles,
     passed,
@@ -105,9 +125,18 @@ export function gateSummary(current: IRun, candidate: IRun, result: IGateResult)
       out.push(`${line.key}: no result for the new Chrome`);
       continue;
     }
+    if (line.missingBefore) {
+      out.push(
+        `${line.key}: no result for the current default (${line.added.length} failing with the new Chrome)`,
+      );
+      if (line.added.length) out.push(`  failing: ${line.added.join(', ')}`);
+      continue;
+    }
     out.push(`${line.key}: ${line.added.length} added, ${line.gone.length} gone`);
     if (line.added.length) out.push(`  added: ${line.added.join(', ')}`);
   }
+  if (result.emptyCurrent)
+    out.push('no detector results for the current default: nothing to compare');
   for (const file of result.missingFiles) out.push(`missing report: ${Path.basename(file)}`);
   if (result.runErrors) out.push(`${result.runErrors} page errors with the new Chrome`);
   out.push(result.passed ? 'PASSED' : 'FAILED');

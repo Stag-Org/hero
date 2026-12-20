@@ -11,7 +11,7 @@
   },
   "description": "Double agent is a detection system for when an http request or browser interaction is not the user agent it says it is",
   "scripts": {
-    "tsc": "tsc -b -i && stag-repo-after-build && stag-repo-adjust-paths && node alsoCopy.js",
+    "tsc": "node removeStaleBuild.js && tsc -b -i && stag-repo-after-build && stag-repo-adjust-paths && node alsoCopy.js",
     "build": "pnpm run tsc && cd build && pnpm install --no-frozen-lockfile && pnpm --filter @double-agent/config run sync",
     "watch": "pnpm run tsc && tsc -b -w",
     "clean": "tsc -b --clean",

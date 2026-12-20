@@ -25,14 +25,17 @@ export default class BrowserStack {
     };
 
     try {
-      return await SeleniumRunner.createDriver(
-        'http://hub-cloud.browserstack.com/wd/hub',
-        capabilities,
-      );
+      // the capabilities hold the BrowserStack user and key: HTTPS only, and never logged (#226)
+      return await SeleniumRunner.createDriver(browserStackHubUrl, capabilities);
     } catch (err) {
-      console.log(capabilities);
       console.log(err);
-      console.log("Couldn't build driver for %s", browser);
+      console.log(
+        "Couldn't build driver for %s %s on %s %s",
+        browser.browser,
+        browser.browser_version,
+        browser.os,
+        browser.os_version,
+      );
     }
 
     return null;
@@ -92,6 +95,8 @@ export default class BrowserStack {
     });
   }
 }
+
+export const browserStackHubUrl = 'https://hub-cloud.browserstack.com/wd/hub';
 
 const browserstackSettings = {
   resolution: '1024x768',
