@@ -104,6 +104,26 @@ jobs:
               corepack enable pnpm
               corepack install -g pnpm@12
             fi
+            # the TCP plugin reads SYN options (all of them, IPv6 too) with tcpdump; servers provisioned before #148 lack it
+            command -v tcpdump > /dev/null || { apt-get update -y && apt-get install -y tcpdump; }
+            # the WebRTC plugin's STUN server (#148); servers provisioned before it lack the setting and the port
+            grep -q '^STUN_PORT=' .env || printf "\n# The WebRTC plugin's own STUN server (UDP)\nSTUN_PORT=3478\n" >> .env
+            ufw allow 3478/udp > /dev/null
+            # the ip-location plugin's city database (#148): DB-IP's free one (CC BY 4.0, no account), refreshed monthly
+            geoip="$HOME/geoip/dbip-city-lite.mmdb"
+            if [ ! -f "$geoip" ] || [ -n "$(find "$geoip" -mtime +35)" ]; then
+              mkdir -p "$(dirname "$geoip")"
+              for month in "$(date +%Y-%m)" "$(date -d '-1 month' +%Y-%m)"; do
+                if curl -fsSL "https://download.db-ip.com/free/dbip-city-lite-$month.mmdb.gz" | gunzip > "$geoip.tmp" && [ -s "$geoip.tmp" ]; then
+                  mv "$geoip.tmp" "$geoip"
+                  break
+                fi
+              done
+              rm -f "$geoip.tmp"
+            fi
+            if [ -f "$geoip" ] && ! grep -q '^DA_GEOIP_DB=' .env; then
+              printf "\n# City database for the ip-location plugin\nDA_GEOIP_DB=%s\n" "$geoip" >> .env
+            fi
             pnpm install --frozen-lockfile
             pnpm run build
             (cd build && node -e "require('pcap')") || { echo "::error::pcap didn't compile on the server, so the TCP plugin can't capture. Is libpcap-dev installed and Node 24 the nvm default?"; exit 1; }

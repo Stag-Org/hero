@@ -19,7 +19,9 @@ machines you control: see [`browser-profiler/self-hosted/README.md`](../../brows
 
 ## What the server needs
 
-- **A Linux VM with root.** The TCP plugin captures packets with `pcap`. 2 vCPU and 4 GB is enough to start.
+- **A Linux VM with root.** The TCP plugin captures the client's SYN with `tcpdump` (window, TTL, option order,
+  MSS and window scale, over IPv4 and IPv6), and falls back to `pcap` (window and TTL only, IPv4) when tcpdump is
+  missing. 2 vCPU and 4 GB is enough to start.
 - **Node 24.** The `pcap` module doesn't compile on Node 26. It is an optional dependency, so a failed compile
   doesn't stop `pnpm install`; the deploy checks that it loads.
 - **Four host names**, all pointing at the VM:
@@ -33,8 +35,9 @@ machines you control: see [`browser-profiler/self-hosted/README.md`](../../brows
   standalone server on port 80. DoubleAgent never listens on 80, so renewals need no downtime; a deploy hook
   restarts `da` afterwards so it loads the new certificates.
 - **Open ports:** 22, 80, 3000 (collect-controller, which hands out assignments) and 3001 to 20000 (each test
-  session starts its plugin servers here; check with `check.sh`). 443 is opened too but not used today.
-  `provision.sh` sets up `ufw`; open the same ports in the cloud provider's firewall if it has one.
+  session starts its plugin servers here; check with `check.sh`). 443 is opened too but not used today. UDP 3478
+  is the WebRTC plugin's STUN server (`STUN_PORT`): without it the plugin still runs, but can't compare the
+  address it saw with the page's candidates. `provision.sh` sets up `ufw`; open the same ports in the cloud provider's firewall if it has one.
 - **`~/.npmrc` with a `read:packages` token.** Built on its own, DoubleAgent installs `@stag-org/commons` and
   `@stag-org/real-user-agents` from GitHub Packages.
 

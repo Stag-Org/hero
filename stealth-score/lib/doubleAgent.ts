@@ -10,6 +10,7 @@ import Collect from '@double-agent/collect';
 import { checkSetup as checkCertificates } from '@double-agent/collect/servers/Certs';
 import CollectServer from '@double-agent/collect-controller/lib/Server';
 import Config from '@double-agent/config';
+import { UserAgentToTestPickType } from '@double-agent/config/interfaces/IUserAgentToTest';
 import { IRunnerFactory } from '@double-agent/runner/interfaces/IRunnerFactory';
 import AssignmentRunner from '@double-agent/runner/lib/AssignmentRunner';
 import { collectUserAgentsToTest } from '@double-agent/runner/lib/collectUserAgentsToTest';
@@ -110,11 +111,22 @@ export async function writeUserAgentsToTest(
   browserId: string,
   userAgentIds: string[],
   path: string,
+  options: { overTime?: boolean } = {},
 ): Promise<void> {
   const all = await collectUserAgentsToTest({ browserIds: [browserId] });
   const userAgents = all.filter(x =>
     userAgentIds.includes(userAgentIdFor(x.operatingSystemId, x.browserId)),
   );
+  if (options.overTime) {
+    // DoubleAgent adds over-time sessions (Config.collect.overTimeSessionCount) for "popular" user agents
+    for (const userAgent of userAgents) {
+      userAgent.pickTypes = [UserAgentToTestPickType.popular];
+      userAgent.usagePercent = {
+        [UserAgentToTestPickType.popular]: 100 / userAgents.length,
+        [UserAgentToTestPickType.random]: 0,
+      };
+    }
+  }
   if (userAgents.length !== userAgentIds.length) {
     throw new Error(`No probes for some of ${userAgentIds.join(', ')}`);
   }

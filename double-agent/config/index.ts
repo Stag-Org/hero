@@ -58,11 +58,17 @@ export default class Config {
     pluginStartingPort: parseEnvInt(env.PLUGIN_STARTING_PORT),
     pluginMaxPort: parseEnvInt(env.PLUGIN_MAX_PORT) || 20000,
     sessionTtlMs: parseEnvInt(env.COLLECT_SESSION_TTL_MS) ?? 60 * 60 * 1000,
+    // sessions per pick type in an over-time run (one scraper's sessions, judged together)
+    overTimeSessionCount: parseEnvInt(env.DA_OVER_TIME_SESSIONS) || 100,
 
     // collect plugins
     tcpNetworkDevice: env.TCP_NETWORK_DEVICE,
     tcpDebug: parseEnvBool(env.TCP_DEBUG),
     tlsPrintRaw: parseEnvBool(env.TLS_PRINT_RAW),
+    // UDP port of the WebRTC plugin's STUN server; unset uses Google's STUN server instead
+    stunPort: parseEnvInt(env.STUN_PORT),
+    // a MaxMind-format city database for the ip-location plugin; unset leaves the plugin out
+    geoIpDb: env.DA_GEOIP_DB,
 
     // path to letsencrypt certs
     enableLetsEncrypt: parseEnvBool(env.LETSENCRYPT),

@@ -834,6 +834,15 @@ importers:
         specifier: 2.0.0-alpha.37
         version: link:../../../collect/plugins/browser-speech
 
+  double-agent/analyze/plugins/browser-webrtc:
+    dependencies:
+      '@double-agent/analyze':
+        specifier: 2.0.0-alpha.37
+        version: link:../..
+      '@double-agent/collect-browser-webrtc':
+        specifier: 2.0.0-alpha.37
+        version: link:../../../collect/plugins/browser-webrtc
+
   double-agent/analyze/plugins/http-assets:
     dependencies:
       '@double-agent/analyze':
@@ -914,6 +923,24 @@ importers:
       source-map-support:
         specifier: ^0.5.16
         version: 0.5.21
+
+  double-agent/analyze/plugins/http3-upgrade:
+    dependencies:
+      '@double-agent/analyze':
+        specifier: 2.0.0-alpha.37
+        version: link:../..
+      '@double-agent/collect-http3-upgrade':
+        specifier: 2.0.0-alpha.37
+        version: link:../../../collect/plugins/http3-upgrade
+
+  double-agent/analyze/plugins/ip-location:
+    dependencies:
+      '@double-agent/analyze':
+        specifier: 2.0.0-alpha.37
+        version: link:../..
+      '@double-agent/collect-ip-location':
+        specifier: 2.0.0-alpha.37
+        version: link:../../../collect/plugins/ip-location
 
   double-agent/analyze/plugins/tcp:
     dependencies:
@@ -1116,6 +1143,15 @@ importers:
         specifier: ^4.0.2
         version: 4.0.2
 
+  double-agent/collect/plugins/browser-webrtc:
+    dependencies:
+      '@double-agent/collect':
+        specifier: 2.0.0-alpha.37
+        version: link:../..
+      '@double-agent/config':
+        specifier: 2.0.0-alpha.37
+        version: link:../../../config
+
   double-agent/collect/plugins/http-assets:
     dependencies:
       '@double-agent/collect':
@@ -1280,6 +1316,27 @@ importers:
       '@double-agent/config':
         specifier: 2.0.0-alpha.37
         version: link:../../../config
+
+  double-agent/collect/plugins/http3-upgrade:
+    dependencies:
+      '@double-agent/collect':
+        specifier: 2.0.0-alpha.37
+        version: link:../..
+      '@double-agent/config':
+        specifier: 2.0.0-alpha.37
+        version: link:../../../config
+
+  double-agent/collect/plugins/ip-location:
+    dependencies:
+      '@double-agent/collect':
+        specifier: 2.0.0-alpha.37
+        version: link:../..
+      '@double-agent/config':
+        specifier: 2.0.0-alpha.37
+        version: link:../../../config
+      mmdb-lib:
+        specifier: ^3.0.5
+        version: 3.0.5
 
   double-agent/collect/plugins/tcp:
     dependencies:
@@ -1709,12 +1766,24 @@ importers:
       '@double-agent/analyze':
         specifier: 2.0.0-alpha.37
         version: link:../double-agent/analyze
+      '@double-agent/analyze-http2-session':
+        specifier: 2.0.0-alpha.37
+        version: link:../double-agent/analyze/plugins/http2-session
       '@double-agent/collect':
         specifier: 2.0.0-alpha.37
         version: link:../double-agent/collect
+      '@double-agent/collect-browser-fingerprints':
+        specifier: 2.0.0-alpha.37
+        version: link:../double-agent/collect/plugins/browser-fingerprints
       '@double-agent/collect-controller':
         specifier: 2.0.0-alpha.37
         version: link:../double-agent/collect-controller
+      '@double-agent/collect-http2-session':
+        specifier: 2.0.0-alpha.37
+        version: link:../double-agent/collect/plugins/http2-session
+      '@double-agent/collect-tls-clienthello':
+        specifier: 2.0.0-alpha.37
+        version: link:../double-agent/collect/plugins/tls-clienthello
       '@double-agent/config':
         specifier: 2.0.0-alpha.37
         version: link:../double-agent/config

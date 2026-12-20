@@ -24,13 +24,16 @@ The bulk of the `collect` and `analyze` logic has been organized into what we ca
 | browser-fingerprints    | Collects various browser attributes that can be used to fingerprint a given session              |
 | browser-fonts           | Collects the fonts of the current browser/os.                                                    |
 | browser-speech          | Collects browser speech synthesis voices                                                         |
+| browser-webrtc          | Collects how WebRTC's ICE candidate addresses compare with the connection's (no addresses)       |
 | http-assets             | Collects the headers used when loading assets such as css, js, and images in a browser           |
 | http-basic-headers      | Collects the headers sent by browser when requesting documents in various contexts               |
 | http-ua-hints           | Collects User Agent hints for a browser                                                          |
 | http-websockets         | Collects the headers used when initializing and facilitating web sockets                         |
 | http-xhr                | Collects the headers used by browsers when facilitating XHR requests                             |
 | http2-session           | Collects the settings, pings and frames sent across by a browser http2 client                    |
-| tcp                     | Collects tcp packet values such as window-size and time-to-live                                  |
+| http3-upgrade           | Advertises HTTP/3 (alt-svc) and records whether the browser tries it                             |
+| ip-location             | Compares the browser's time zone and languages with its IP's location (DA_GEOIP_DB)              |
+| tcp                     | Collects the SYN: window size, time-to-live, option order, MSS and window scale (tcpdump)        |
 | tls-clienthello         | Collects the TLS clienthello handshake when initiating a secure connection                       |
 | http-basic-cookies      | Collects a wide range of cookies configuration options and whether they're settable/gettable     |
 
@@ -41,13 +44,16 @@ The bulk of the `collect` and `analyze` logic has been organized into what we ca
 | browser-codecs          | Analyzes that the audio, video and WebRTC codecs match the given user agent                                                               |
 | browser-dom-environment | Analyzes the DOM environment, such as functionality and object structure, match the given user-agent                                      |
 | browser-fingerprints    | Analyzes whether the browser's fingerprints leak across sessions                                                                          |
+| browser-webrtc          | Analyzes whether WebRTC's public address agrees with the connection's, and the kinds of local address it shows                            |
 | http-assets             | Analyzes http header order, capitalization and default values for common document assets (images, fonts, media, scripts, stylesheet, etc) |
 | http-basic-cookies      | Analyzes whether cookies are enabled correctly, including same-site and secure                                                            |
 | http-basic-headers      | Analyzes header order, capitalization and default values                                                                                  |
 | http-websockets         | Analyzes websocket upgrade request header order, capitalization and default values                                                        |
 | http-xhr                | Analyzes header order, capitalization and default values of XHR requests                                                                  |
 | http2-session           | Analyzes http2 session settings and frames                                                                                                |
-| tcp                     | Analyzes tcp packet values, including window-size and time-to-live                                                                        |
+| http3-upgrade           | Analyzes whether the browser tries HTTP/3 when a site advertises it, as the reference browser did                                         |
+| ip-location             | Analyzes whether the browser's time zone and first language fit the location of its IP address                                            |
+| tcp                     | Analyzes tcp packet values, including window-size, time-to-live and the SYN's option order for the operating system                       |
 | tls-clienthello         | Analyzes clienthello handshake signatures, including ciphers, extensions and version                                                      |
 
 ## Probes:

@@ -154,7 +154,10 @@ jobs:
           for browser in $BROWSER_IDS; do
             reports=""
             if [ "$IS_GATE" = "true" ]; then reports="$GITHUB_WORKSPACE/stealth-score/reports/$browser"; fi
-            for suite in detectors doubleAgent; do
+            suites="detectors doubleAgent"
+            # the pool run (#148) reports what a detector sees across sessions; the gate compares single sessions
+            if [ "$IS_GATE" != "true" ]; then suites="$suites doubleAgentPool"; fi
+            for suite in $suites; do
               echo "::group::$suite on $browser"
               sudo ip netns exec offline sudo -u "$(id -un)" env "PATH=$PATH" "HOME=$HOME" \
                 "DA_PROFILES_DATA_DIR=$DA_PROFILES_DATA_DIR" "ULX_DEFAULT_BROWSER_ID=$browser" \
@@ -180,7 +183,7 @@ jobs:
         if: ${{ always() }}
         run: |
           for dir in stealth-score/reports $(for id in $BROWSER_IDS; do echo "stealth-score/reports/$id"; done); do
-            for file in summary.txt doubleagent-summary.txt; do
+            for file in summary.txt doubleagent-summary.txt doubleagent-pool-summary.txt; do
               if [ -f "$dir/$file" ]; then
                 { echo '```'; cat "$dir/$file"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
               fi

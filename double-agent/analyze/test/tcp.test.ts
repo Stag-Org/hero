@@ -21,3 +21,24 @@ test('Mac user agents expect a TTL of 64', () => {
   const flags = scoreAgainst(Tcp, 'tcp', [mac], { ...mac, data: { ttl: 128, windowSize: 65535 } });
   expect(flags.map(x => x.checkId)).toEqual(['time-to-live:ExpectedValueCheck']);
 });
+
+test('SYN options in another operating system order fail', () => {
+  const options = ['mss', 'nop', 'wscale', 'nop', 'nop', 'sackOK'];
+  const windows = {
+    userAgentId: 'windows-11--chrome-158-0',
+    data: { ttl: 128, windowSize: 64240, options, mss: 1460, windowScale: 8 },
+  };
+  expect(scoreAgainst(Tcp, 'tcp', [windows], windows)).toEqual([]);
+
+  const linux = {
+    ...windows,
+    data: { ...windows.data, options: ['mss', 'sackOK', 'TS', 'nop', 'wscale'] },
+  };
+  expect(scoreAgainst(Tcp, 'tcp', [windows], linux).map(x => x.checkId)).toEqual([
+    'syn-options:ExpectedValueCheck',
+  ]);
+
+  // references read before tcpdump have no options, so there's nothing to compare yet
+  const older = { ...windows, data: { ttl: 128, windowSize: 64240 } };
+  expect(scoreAgainst(Tcp, 'tcp', [older], linux)).toEqual([]);
+});

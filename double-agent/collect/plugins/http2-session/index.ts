@@ -29,6 +29,12 @@ export default class Http2SessionPlugin extends Plugin {
         waitForReady: true,
       },
     );
+    // over time, each session's SETTINGS and frames must stay the claimed browser's
+    this.registerPagesOverTime({
+      route: this.routes.http2['/'],
+      domain: MainDomain,
+      waitForReady: true,
+    });
   }
 
   public async load(ctx: IRequestContext) {
@@ -63,7 +69,7 @@ export default class Http2SessionPlugin extends Plugin {
       sessions: [],
     };
     for (const session of server.sessions) {
-      const isMatch = session.activity.some((x) => x.data?.path?.includes(sessionParam));
+      const isMatch = session.activity.some(x => x.data?.path?.includes(sessionParam));
 
       if (isMatch) {
         profileData.sessions.push({

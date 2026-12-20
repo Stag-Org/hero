@@ -10,9 +10,9 @@
 # your shell history. Set NPM_TOKEN instead to run it unattended.
 #
 # What it does:
-#   1. apt packages: build tools (pcap compiles from source), libpcap-dev, rsync, certbot, ufw
+#   1. apt packages: build tools (pcap compiles from source), libpcap-dev, tcpdump, rsync, certbot, ufw
 #   2. nvm + Node 24 (not 26: the pcap module doesn't compile on it), pnpm (through corepack) and pm2, started by systemd
-#   3. ufw: opens 22, 80 (Let's Encrypt), 443, 3000 (collect-controller) and 3001-20000 (plugin servers)
+#   3. ufw: opens 22, 80 (Let's Encrypt), 443, 3000 (collect-controller), 3001-20000 (plugin servers) and UDP 3478 (STUN)
 #   4. ~/double-agent/.env with the four host names and the network device pcap listens on
 #   5. ~/.npmrc so `pnpm` can install @stag-org packages from GitHub Packages
 #   6. Let's Encrypt certificates for <MAIN_DOMAIN> (also covering the sub and cross-site names) and for
@@ -45,7 +45,7 @@ fi
 log "Installing system packages"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -y
-apt-get install -y build-essential python3 git curl rsync libpcap-dev certbot ufw dnsutils openssl
+apt-get install -y build-essential python3 git curl rsync libpcap-dev tcpdump certbot ufw dnsutils openssl
 
 #### 2. Node 24, pnpm, pm2 #############################################################################
 log "Installing nvm, Node $NODE_MAJOR, pnpm $PNPM_MAJOR and pm2"
@@ -79,6 +79,8 @@ ufw allow OpenSSH
 ufw allow 80/tcp
 ufw allow 443/tcp
 ufw allow 3000:20000/tcp
+# the WebRTC plugin's STUN server (STUN_PORT)
+ufw allow 3478/udp
 ufw --force enable
 ufw status
 
@@ -96,6 +98,9 @@ CROSS_DOMAIN=$CROSS_DOMAIN
 
 # The interface the TCP plugin captures packets on (the default is lo0, the macOS loopback)
 TCP_NETWORK_DEVICE=$NET_DEVICE
+
+# The WebRTC plugin's own STUN server (UDP; the AWS security group must allow it too)
+STUN_PORT=3478
 EOF
 cat "$DA_DIR/.env"
 

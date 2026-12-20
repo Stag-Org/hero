@@ -149,7 +149,7 @@ They share one name in the order checks, and their contents are never checked.
 
 ### The TCP check can never fail
 
-[`analyze/plugins/tcp/lib/checks/ExpectedValueCheck.ts`](../double-agent/analyze/plugins/tcp/lib/checks/ExpectedValueCheck.ts)
+[`analyze/lib/checks/ExpectedValueCheck.ts`](../double-agent/analyze/lib/checks/ExpectedValueCheck.ts)
 returns a human score of 100 whatever it is given. The Stealth Score also skips the TCP plugin, because it
 needs root and the native `pcap` module.
 

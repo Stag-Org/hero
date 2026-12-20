@@ -288,6 +288,15 @@ importers:
         specifier: 2.0.0-alpha.37
         version: link:../../../collect/plugins/browser-speech
 
+  analyze/plugins/browser-webrtc:
+    dependencies:
+      '@double-agent/analyze':
+        specifier: 2.0.0-alpha.37
+        version: link:../..
+      '@double-agent/collect-browser-webrtc':
+        specifier: 2.0.0-alpha.37
+        version: link:../../../collect/plugins/browser-webrtc
+
   analyze/plugins/http-assets:
     dependencies:
       '@double-agent/analyze':
@@ -368,6 +377,24 @@ importers:
       source-map-support:
         specifier: ^0.5.16
         version: 0.5.21
+
+  analyze/plugins/http3-upgrade:
+    dependencies:
+      '@double-agent/analyze':
+        specifier: 2.0.0-alpha.37
+        version: link:../..
+      '@double-agent/collect-http3-upgrade':
+        specifier: 2.0.0-alpha.37
+        version: link:../../../collect/plugins/http3-upgrade
+
+  analyze/plugins/ip-location:
+    dependencies:
+      '@double-agent/analyze':
+        specifier: 2.0.0-alpha.37
+        version: link:../..
+      '@double-agent/collect-ip-location':
+        specifier: 2.0.0-alpha.37
+        version: link:../../../collect/plugins/ip-location
 
   analyze/plugins/tcp:
     dependencies:
@@ -570,6 +597,15 @@ importers:
         specifier: ^4.0.2
         version: 4.0.2
 
+  collect/plugins/browser-webrtc:
+    dependencies:
+      '@double-agent/collect':
+        specifier: 2.0.0-alpha.37
+        version: link:../..
+      '@double-agent/config':
+        specifier: 2.0.0-alpha.37
+        version: link:../../../config
+
   collect/plugins/http-assets:
     dependencies:
       '@double-agent/collect':
@@ -734,6 +770,27 @@ importers:
       '@double-agent/config':
         specifier: 2.0.0-alpha.37
         version: link:../../../config
+
+  collect/plugins/http3-upgrade:
+    dependencies:
+      '@double-agent/collect':
+        specifier: 2.0.0-alpha.37
+        version: link:../..
+      '@double-agent/config':
+        specifier: 2.0.0-alpha.37
+        version: link:../../../config
+
+  collect/plugins/ip-location:
+    dependencies:
+      '@double-agent/collect':
+        specifier: 2.0.0-alpha.37
+        version: link:../..
+      '@double-agent/config':
+        specifier: 2.0.0-alpha.37
+        version: link:../../../config
+      mmdb-lib:
+        specifier: ^3.0.5
+        version: 3.0.5
 
   collect/plugins/tcp:
     dependencies:
@@ -2015,6 +2072,10 @@ packages:
     resolution: {integrity: sha512-+NsyUUAZDmo6YVHzL/stxSu3t9YS1iljliy3BSDrXJ/dkn1KYdmtZODGGjLcc9XLgVVpH4KshHB8XmZgMhaBXg==}
     engines: {node: '>=10'}
     hasBin: true
+
+  mmdb-lib@3.0.5:
+    resolution: {integrity: sha512-fBhq5SQHKXwL4dPwF4/Xesw6Ai5nsPlft7RWQwBOm5fhfrQs0r1dR7FbLCaaKH9pkub2s4BKrHAeZUjq+KrX7g==}
+    engines: {node: '>=10', npm: '>=6'}
 
   moment@2.30.1:
     resolution: {integrity: sha512-uEmtNhbDOrWPFS+hdjFCBfy9f2YoyzRpwcl+DqpC6taX21FzsTLQVbMV/W7PzNSX6x/bhC1zA3c2UQ5NzH6how==}
@@ -3918,6 +3979,8 @@ snapshots:
   mkdirp@1.0.4: {}
 
   mkdirp@3.0.1: {}
+
+  mmdb-lib@3.0.5: {}
 
   moment@2.30.1: {}
 
