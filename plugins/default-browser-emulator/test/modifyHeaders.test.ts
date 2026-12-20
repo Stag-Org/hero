@@ -1,3 +1,5 @@
+import * as v8 from 'v8';
+import * as vm from 'vm';
 import IHttpResourceLoadDetails from '@stag-org/unblocked-specification/agent/net/IHttpResourceLoadDetails';
 import IResolvedEmulationProfile from '../lib/IResolvedEmulationProfile';
 import DataLoader from '../lib/DataLoader';
@@ -390,5 +392,39 @@ describe('request kinds the recorded orders do not cover', () => {
       x => x !== 'Sec-Fetch-User',
     );
     expect(sent(names, {})).not.toContain('sec-fetch-user');
+  });
+});
+
+describe('header names', () => {
+  function collectGarbage(): void {
+    if (!global.gc) v8.setFlagsFromString('--expose-gc');
+    const gc = (global.gc ?? vm.runInNewContext('gc')) as () => void;
+    gc();
+    gc();
+  }
+
+  test('keeps no memory for the request header names it has seen', () => {
+    const sendRequests = (count: number, offset: number): void => {
+      const name = Buffer.alloc(8 * 1024, 'X');
+      for (let i = 0; i < count; i += 1) {
+        const resource = request(
+          ['Host', 'Connection', 'Accept', 'Sec-Fetch-Site', 'Sec-Fetch-Mode', 'Sec-Fetch-Dest'],
+          { resourceType: 'Fetch' },
+        );
+        // a new, long name each time, as a page's fetch() can send
+        name.write(`Y${offset + i}-`, 0, 'latin1');
+        resource.requestHeaders[name.toString('latin1')] = '1';
+        modifyHeaders(emulationProfile, data, userAgentData, resource);
+      }
+    };
+    sendRequests(10, 0);
+    collectGarbage();
+    const before = process.memoryUsage().heapUsed;
+
+    sendRequests(9e3, 10);
+    collectGarbage();
+    const retainedMb = (process.memoryUsage().heapUsed - before) / 1024 / 1024;
+    // the names alone are over 70 MB
+    expect(retainedMb).toBeLessThan(16);
   });
 });
