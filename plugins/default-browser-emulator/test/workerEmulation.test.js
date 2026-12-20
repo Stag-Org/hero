@@ -1,0 +1,182 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+const Pool_1 = require("@stag-org/unblocked-agent/lib/Pool");
+const unblocked_agent_testing_1 = require("@stag-org/unblocked-agent-testing");
+const index_1 = require("../index");
+/**
+ * Workers must see the emulated navigator from their first line (#44). Each worker reads its navigator before
+ * anything else and reports it; a worker whose script ran before the emulator's overrides would report the host's
+ * values. The agent holds new workers with waitForDebuggerOnStart only, without the Debugger domain.
+ */
+let pool;
+let koaServer;
+const logger = unblocked_agent_testing_1.TestLogger.forTest(module);
+// enough rounds to catch an override that sometimes lands late
+const rounds = 5;
+const readNavigator = `({
+  hardwareConcurrency: navigator.hardwareConcurrency,
+  deviceMemory: navigator.deviceMemory,
+  userAgent: navigator.userAgent,
+  platform: navigator.platform,
+  rtt: navigator.connection?.rtt,
+})`;
+beforeAll(async () => {
+    pool = new Pool_1.default({ plugins: [index_1.default] });
+    unblocked_agent_testing_1.Helpers.onClose(() => pool.close(), true);
+    await pool.start();
+    koaServer = await unblocked_agent_testing_1.Helpers.runKoaServer();
+    const script = (ctx, body) => {
+        ctx.set('content-type', 'application/javascript');
+        ctx.body = `const firstLine = ${readNavigator};\n${body}`;
+    };
+    koaServer.get('/first-line/dedicated.js', ctx => script(ctx, 'postMessage(firstLine);'));
+    koaServer.get('/first-line/shared.js', ctx => script(ctx, 'onconnect = event => event.ports[0].postMessage(firstLine);'));
+    koaServer.get('/first-line/service.js', ctx => script(ctx, `self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('message', event => event.source.postMessage(firstLine));`));
+    koaServer.get('/first-line/page', ctx => {
+        const round = Number(ctx.query.round);
+        ctx.body = `<html><body><script>
+  window.results = { page: ${readNavigator} };
+  new Worker('/first-line/dedicated.js?round=${round}').onmessage = event => {
+    results.dedicated = event.data;
+  };
+  const shared = new SharedWorker('/first-line/shared.js?round=${round}');
+  shared.port.onmessage = event => {
+    results.shared = event.data;
+  };
+  navigator.serviceWorker.addEventListener('message', event => {
+    results.service = event.data;
+  });
+  navigator.serviceWorker
+    .register('/first-line/service.js?round=${round}', { scope: '/first-line/scope-${round}/' })
+    .then(registration => {
+      const worker = registration.installing || registration.waiting || registration.active;
+      worker.postMessage('report');
+    })
+    .catch(error => {
+      results.service = { error: String(error) };
+    });
+</script></body></html>`;
+    });
+});
+afterAll(unblocked_agent_testing_1.Helpers.afterAll);
+afterEach(unblocked_agent_testing_1.Helpers.afterEach);
+test('dedicated, shared and service workers see the emulated navigator from their first line', async () => {
+    const agent = pool.createAgent({
+        logger,
+        customEmulatorConfig: { userAgentSelector: '~ windows = 11' },
+    });
+    unblocked_agent_testing_1.Helpers.needsClosing.push(agent);
+    const page = await agent.newPage();
+    // shared workers on Chrome before 158 are held differently (Worker.needsLineZeroBreakpoint) and checked more loosely
+    const strictSharedWorkers = agent.browserContext.browser.majorVersion >= 158;
+    let sharedWorkerMisses = 0;
+    for (let round = 0; round < rounds; round += 1) {
+        await page.goto(`${koaServer.baseUrl}/first-line/page?round=${round}`);
+        let results;
+        for (let i = 0; i < 100; i += 1) {
+            results = await page.evaluate('window.results');
+            if (results?.dedicated && results.shared && results.service)
+                break;
+            await new Promise(resolve => setTimeout(resolve, 100));
+        }
+        if (!results)
+            throw new Error(`Round ${round}: the page collected no results.`);
+        const { deviceProfile } = agent.emulationProfile;
+        expect(results.page.hardwareConcurrency).toBe(deviceProfile.hardwareConcurrency);
+        expect(results.page.rtt).toBe(deviceProfile.rtt);
+        expect({ round, dedicated: results.dedicated }).toEqual({ round, dedicated: results.page });
+        if (strictSharedWorkers) {
+            expect({ round, shared: results.shared }).toEqual({ round, shared: results.page });
+        }
+        else if (JSON.stringify(results.shared) !== JSON.stringify(results.page)) {
+            sharedWorkerMisses += 1;
+        }
+        expect({ round, service: results.service }).toEqual({ round, service: results.page });
+    }
+    expect(sharedWorkerMisses).toBeLessThanOrEqual(1);
+}, 60e3);
+// what a macOS Chrome 158 has in every scope and a Linux one lacks (or has), read the same way in the page and workers
+const readMacScope = `(async () => {
+  const hevc = 'video/mp4; codecs="hvc1.1.6.L120.90"';
+  const decoding = await navigator.mediaCapabilities.decodingInfo({
+    type: 'file',
+    video: { contentType: hevc, width: 1920, height: 1080, bitrate: 5000000, framerate: 30 },
+  });
+  return {
+    barcodeDetector: typeof BarcodeDetector,
+    notificationImage: 'image' in Notification.prototype,
+    hevcFile: decoding.supported && decoding.powerEfficient,
+    // WebCodecs is in windows and dedicated workers only. In a dedicated worker Chrome adds it (and the other
+    // secure-context interfaces) after Hero's worker scripts ran, so there it keeps the host's answer (#269)
+    hevcDecoder:
+      typeof document === 'undefined'
+        ? 'not checked'
+        : (await VideoDecoder.isConfigSupported({ codec: 'hvc1.1.6.L120.90', codedWidth: 1920, codedHeight: 1080 }))
+            .supported,
+    // window-only questions (#282)
+    windowMedia:
+      typeof document === 'undefined'
+        ? 'not checked'
+        : [
+            document.createElement('video').canPlayType(hevc),
+            MediaRecorder.isTypeSupported('audio/mp4;codecs=mp4a.40.2'),
+            RTCRtpSender.getCapabilities('video').codecs.some(x => x.mimeType === 'video/H265'),
+          ].join(','),
+  };
+})()`;
+test('every scope gets the emulated macOS objects and media answers (#271, #269, #282)', async () => {
+    const chromeMajor = Number(index_1.defaultBrowserEngine.version.major);
+    // the emulator data has worker polyfills and media answers from Chrome 158's references on
+    if (chromeMajor < 158)
+        return;
+    koaServer.get('/mac-scope/dedicated.js', ctx => {
+        ctx.set('content-type', 'application/javascript');
+        ctx.body = `${readMacScope}.then(postMessage);`;
+    });
+    koaServer.get('/mac-scope/shared.js', ctx => {
+        ctx.set('content-type', 'application/javascript');
+        ctx.body = `onconnect = event => ${readMacScope}.then(x => event.ports[0].postMessage(x));`;
+    });
+    koaServer.get('/mac-scope/service.js', ctx => {
+        ctx.set('content-type', 'application/javascript');
+        ctx.body = `self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('message', event => ${readMacScope}.then(x => event.source.postMessage(x)));`;
+    });
+    koaServer.get('/mac-scope/page', ctx => {
+        ctx.body = `<html><body><script>
+  window.results = {};
+  ${readMacScope}.then(x => (results.page = x));
+  new Worker('/mac-scope/dedicated.js').onmessage = event => (results.dedicated = event.data);
+  new SharedWorker('/mac-scope/shared.js').port.onmessage = event => (results.shared = event.data);
+  navigator.serviceWorker.addEventListener('message', event => (results.service = event.data));
+  navigator.serviceWorker
+    .register('/mac-scope/service.js', { scope: '/mac-scope/sw/' })
+    .then(registration => (registration.installing || registration.waiting || registration.active).postMessage('report'))
+    .catch(error => (results.service = { error: String(error) }));
+</script></body></html>`;
+    });
+    const agent = pool.createAgent({
+        logger,
+        customEmulatorConfig: {
+            userAgentSelector: `~ chrome >= ${chromeMajor} & chrome < ${chromeMajor + 1} & mac = 15`,
+        },
+    });
+    unblocked_agent_testing_1.Helpers.needsClosing.push(agent);
+    const page = await agent.newPage();
+    await page.goto(`${koaServer.baseUrl}/mac-scope/page`);
+    let results = {};
+    for (let i = 0; i < 100; i += 1) {
+        results = (await page.evaluate('window.results')) ?? {};
+        if (results.page && results.dedicated && results.shared && results.service)
+            break;
+        await new Promise(resolve => setTimeout(resolve, 100));
+    }
+    const mac = { barcodeDetector: 'function', notificationImage: false, hevcFile: true };
+    expect(results.page).toEqual({ ...mac, hevcDecoder: true, windowMedia: 'probably,true,true' });
+    const worker = { ...mac, hevcDecoder: 'not checked', windowMedia: 'not checked' };
+    expect(results.dedicated).toEqual(worker);
+    expect(results.shared).toEqual(worker);
+    expect(results.service).toEqual(worker);
+}, 60e3);
+//# sourceMappingURL=workerEmulation.test.js.map

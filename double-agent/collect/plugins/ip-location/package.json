@@ -1,0 +1,26 @@
+{
+  "name": "@double-agent/collect-ip-location",
+  "version": "2.0.0-alpha.38",
+  "description": "Compares the browser's time zone and languages with the location of its IP address",
+  "homepage": "https://github.com/Stag-Org/hero#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Stag-Org/hero.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Stag-Org/hero/issues"
+  },
+  "license": "MIT",
+  "author": "Data Liberation Foundation",
+  "engines": {
+    "node": ">=20"
+  },
+  "main": "index.js",
+  "types": "index.d.ts",
+  "dependencies": {
+    "@double-agent/collect": "2.0.0-alpha.38",
+    "@double-agent/config": "2.0.0-alpha.38",
+    "mmdb-lib": "^3.0.5"
+  },
+  "private": true
+}

@@ -1,0 +1,25 @@
+"use strict";
+var _a;
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.HTMLSlotElementIsolateConstantKeys = exports.HTMLSlotElementIsolatePropertyKeys = exports.awaitedHandler = exports.setState = exports.getState = void 0;
+const AwaitedHandler_1 = require("../AwaitedHandler");
+const StateMachine_1 = require("../StateMachine");
+// tslint:disable:variable-name
+_a = (0, StateMachine_1.default)(), exports.getState = _a.getState, exports.setState = _a.setState;
+exports.awaitedHandler = new AwaitedHandler_1.default('HTMLSlotElementIsolate', exports.getState, exports.setState);
+class HTMLSlotElementIsolate {
+    get name() {
+        return exports.awaitedHandler.getProperty(this, 'name', false);
+    }
+    // methods
+    assignedElements(options) {
+        return exports.awaitedHandler.runMethod(this, 'assignedElements', [options]);
+    }
+    assignedNodes(options) {
+        return exports.awaitedHandler.runMethod(this, 'assignedNodes', [options]);
+    }
+}
+exports.default = HTMLSlotElementIsolate;
+exports.HTMLSlotElementIsolatePropertyKeys = ['name'];
+exports.HTMLSlotElementIsolateConstantKeys = [];
+//# sourceMappingURL=HTMLSlotElementIsolate.js.map
