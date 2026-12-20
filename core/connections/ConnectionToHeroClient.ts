@@ -234,9 +234,10 @@ export default class ConnectionToHeroClient
     clearTimeout(this.autoShutdownTimer);
     const core = this.requireCore();
 
-    // a sessionId the client chooses can name a stored session. Using it again opens that database.
+    // a sessionId the client chooses can name a stored session. Using it again opens that database, so it needs that
+    // session's token, unless the client is the program that runs Core (a trusted connection).
     const { sessionId: chosenId, sessionToken, sessionDbDirectory } = options;
-    if (chosenId) {
+    if (chosenId && !this.isTrusted) {
       const dbPath = Session.getDbPath(chosenId, core, sessionDbDirectory);
       await this.assertCanOpenSession(chosenId, dbPath, sessionToken, 'sessionToken', true);
     }

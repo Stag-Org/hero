@@ -310,6 +310,46 @@ describe('session ownership', () => {
       expect(meta.sessionId).toBe(sessionId);
     });
 
+    it('lets a trusted connection in the same process reuse the id of a stored session', async () => {
+      const connectionA = await connect();
+      const sessionId = newSessionId('trusted');
+      await createStoredSession(connectionA, sessionId);
+
+      // other connections still need the token
+      const untrusted = await connect();
+      await expect(untrusted.createSession({ sessionId })).rejects.toThrow(
+        'Pass its sessionToken as sessionToken',
+      );
+
+      const trusted = await connect({ trusted: true });
+      const meta = await trusted.createSession({ sessionId, sessionPersistence: false });
+      Helpers.needsClosing.push(Session.get(sessionId)!);
+      expect(meta.sessionId).toBe(sessionId);
+    });
+
+    it("keeps a trusted connection out of other connections' sessions", async () => {
+      const connectionA = await connect();
+      const trusted = await connect({ trusted: true });
+      const sessionId = newSessionId('trustedreads');
+      await createStoredSession(connectionA, sessionId);
+
+      await expect(trusted.createSession({ replaySessionId: sessionId })).rejects.toThrow(
+        'was created by another connection',
+      );
+      await expect(
+        trusted.createSession({
+          resumeSessionId: sessionId,
+          resumeSessionStartLocation: 'sessionStart',
+        }),
+      ).rejects.toThrow('was created by another connection');
+
+      const live = await connectionA.createSession({ sessionPersistence: false });
+      Helpers.needsClosing.push(Session.get(live.sessionId)!);
+      await expect(sendCommand(trusted, 'Session.getTabs', [], live.sessionId)).rejects.toThrow(
+        'This connection did not create session',
+      );
+    });
+
     it('refuses an id or directory that resolves outside the sessions directory', async () => {
       const connection = await connect();
       for (const sessionId of ['../../escaped', 'abcdef/../../../escaped', 'abcdef.db']) {
