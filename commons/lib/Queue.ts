@@ -169,7 +169,9 @@ export default class Queue<TResult = any> extends TypedEventEmitter<{
     if (!this.canRunMoreConcurrently()) return;
     if (this.stopDequeuing) return;
 
-    const next = this.queue.shift();
+    let next = this.queue.shift();
+    // an entry that settled while it waited (its timeout expired) has no caller left: don't run it
+    while (next?.promise.isResolved) next = this.queue.shift();
     if (!next) {
       if (this.activeCount === 0) {
         this.idleTimout = setTimeout(() => this.idlePromise.resolve(), this.idletimeMillis).unref();
