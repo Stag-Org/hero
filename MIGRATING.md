@@ -1139,6 +1139,10 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
   `content` a fragment you can query. Before, the chain used one element type's getter for all of
   them, so the meta read (and `table.rows.length`, `link.sizes.length`, and an anchor's `host` read
   through a generic node) returned `null` or `undefined`. _Unreleased, #205._
+- Time Travel's DOM state generator replays the last recorded response of a URL, and a session
+  database it still reads after its session closed now closes cleanly. Before, the last response
+  failed with a `TypeError`, and closing that database threw "The database connection is not open".
+  _Unreleased, #201, #203._
 - WebGL `getParameter()` and `getShaderPrecisionFormat()` read their arguments as Chrome does
   (WebIDL `unsigned long`), so `getParameter(37446.5)`, `getParameter('37446')` or
   `getParameter(new Number(37446))` return the emulated GPU. Before, only a plain number did, and

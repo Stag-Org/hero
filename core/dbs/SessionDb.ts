@@ -79,7 +79,7 @@ export default class SessionDb {
   public output!: OutputTable;
   public readonly sessionId: string;
 
-  private readonly batchInsert?: Transaction;
+  private batchInsert?: Transaction;
   private readonly saveInterval?: NodeJS.Timeout;
 
   private db: SqliteDatabase | null;
@@ -161,6 +161,8 @@ export default class SessionDb {
 
   public recycle(): void {
     this.close();
+    // the insert transaction belongs to the closed writer: a reader has nothing to flush (#201)
+    this.batchInsert = undefined;
 
     const db = new Database(this.path, { readonly: true });
     this.db = db;

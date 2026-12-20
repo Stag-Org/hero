@@ -97,16 +97,19 @@ export default class MirrorNetwork {
       matches.shift();
     }
 
+    // read the resource being answered: with useResourcesOnce, matches[0] is now the next one, or
+    // nothing after the last (#203)
+    const contentType = match.contentType ?? '';
     if (
       this.ignoreJavascriptRequests &&
       (request.resourceType === 'Script' ||
-        matches[0].contentType.includes('json') ||
-        matches[0].contentType.includes('javascript'))
+        contentType.includes('json') ||
+        contentType.includes('javascript'))
     ) {
       return {
         requestId: request.requestId,
         responseCode: 200,
-        responseHeaders: [{ name: 'Content-Type', value: matches[0].contentType }],
+        responseHeaders: [{ name: 'Content-Type', value: contentType }],
         body: '',
       };
     }
@@ -118,7 +121,7 @@ export default class MirrorNetwork {
       return {
         requestId: request.requestId,
         responseCode: 200,
-        responseHeaders: [{ name: 'Content-Type', value: matches[0].contentType }],
+        responseHeaders: [{ name: 'Content-Type', value: contentType }],
         body: '',
       };
     }
