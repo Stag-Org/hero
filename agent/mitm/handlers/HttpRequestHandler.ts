@@ -6,6 +6,7 @@ import { CertificateError } from '@stag-org/unblocked-agent-mitm-socket';
 import IMitmRequestContext, { IMitmRequestStart } from '../interfaces/IMitmRequestContext';
 import ResourceState from '../interfaces/ResourceState';
 import HttpResponseCache from '../lib/HttpResponseCache';
+import BodyRecorder from '../lib/BodyRecorder';
 import MitmRequestContext from '../lib/MitmRequestContext';
 import { parseRawHeaders } from '../lib/Utils';
 import BaseHttpHandler from './BaseHttpHandler';
@@ -262,17 +263,26 @@ export default class HttpRequestHandler extends BaseHttpHandler {
     this.context.requestPostDataStream = clientToProxyRequest;
     await this.live('requestSession').willSendHttpRequestBody(this.context);
 
-    const data: Buffer[] = [];
+    const recorder = new BodyRecorder(this.live('requestSession').maxRecordedBodyBytes);
     // a hook can replace the stream
     for await (const chunk of this.live('requestPostDataStream')) {
-      data.push(chunk);
+      recorder.add(chunk);
       proxyToServerRequest.write(chunk, onWriteError);
     }
     delete this.context.requestPostDataStream;
 
     HeadersHandler.sendRequestTrailers(this.context);
     await new Promise<void>(resolve => proxyToServerRequest.end(() => resolve()));
-    this.context.requestPostData = Buffer.concat(data);
+    if (recorder.isTooLarge) {
+      this.context.requestPostDataTooLargeToRecord = true;
+      log.info('MitmHttpRequest.PostDataTooLargeToRecord', {
+        sessionId: this.context.requestSession?.sessionId ?? null,
+        url: this.context.url.href,
+        maxRecordedBodyBytes: this.context.requestSession?.maxRecordedBodyBytes,
+      });
+    } else {
+      this.context.requestPostData = recorder.body ?? undefined;
+    }
   }
 
   private writeResponseHead(): void {

@@ -10,6 +10,11 @@ export default class ResourceRequest {
   public readonly headers?: IHttpHeaders;
   public readonly trailers?: IHttpHeaders;
   public readonly method?: string;
+  /**
+   * True when the body was larger than the most Core records (ULX_MITM_MAX_RECORDED_BODY_BYTES): it reached the
+   * website, but Core kept none of it, so `postData` resolves to null.
+   */
+  public readonly postDataTooLargeToRecord?: boolean;
 
   #request: IResourceRequest;
   #resourceId: number;
@@ -24,6 +29,7 @@ export default class ResourceRequest {
       this.url = request.url;
       this.timestamp = request.timestamp ? new Date(request.timestamp) : null;
       this.method = request.method;
+      this.postDataTooLargeToRecord = request.postDataTooLargeToRecord === true;
     }
   }
 

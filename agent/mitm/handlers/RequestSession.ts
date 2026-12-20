@@ -27,6 +27,7 @@ import IMitmRequestContext from '../interfaces/IMitmRequestContext';
 import { Dns } from '../lib/Dns';
 import ResourceState from '../interfaces/ResourceState';
 import IBrowserRequestMatcher from '../interfaces/IBrowserRequestMatcher';
+import env from '../env';
 
 export default class RequestSession
   extends TypedEventEmitter<IRequestSessionEvents>
@@ -54,6 +55,12 @@ export default class RequestSession
   } = {};
 
   public respondWithHttpErrorStacks = true;
+  /**
+   * The most bytes of a request or response body that this session's records keep (ULX_MITM_MAX_RECORDED_BODY_BYTES,
+   * 32 MiB by default). A larger body still reaches the browser or the website, but none of it is kept: its resource
+   * has no body, and is marked bodyTooLargeToRecord (postDataTooLargeToRecord for a request body).
+   */
+  public maxRecordedBodyBytes = env.maxRecordedBodyBytes;
 
   // use this to bypass the mitm and just return a dummy response (ie for UserProfile setup)
   public bypassAllWithEmptyResponse?: boolean;

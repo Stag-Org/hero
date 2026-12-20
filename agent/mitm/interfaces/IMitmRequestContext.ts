@@ -15,6 +15,8 @@ export default interface IMitmRequestContext extends IHttpResourceLoadDetails {
   didInterceptResource: boolean;
   /** Why a network hook blocked the request (eg, the filter-list rule that matched). */
   blockedBy?: string;
+  /** The request body was larger than the session's maxRecordedBodyBytes, so requestPostData was not kept. */
+  requestPostDataTooLargeToRecord?: boolean;
   proxyToClientResponse?: http.ServerResponse | http2.Http2ServerResponse;
   proxyToServerRequest?: http.ClientRequest | http2.ClientHttp2Stream;
   serverToProxyResponse?: http.IncomingMessage | http2.ClientHttp2Stream;
