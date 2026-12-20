@@ -368,7 +368,8 @@ describe('request kinds the recorded orders do not cover', () => {
         'accept-encoding',
         'accept-language',
       ],
-      { 'Sec-Fetch-Mode': 'cors', 'Sec-Fetch-Dest': 'empty' },
+      // what Chrome sends for an EventSource (the Chrome 158 references record these requests too)
+      { Accept: 'text/event-stream', 'Sec-Fetch-Mode': 'cors', 'Sec-Fetch-Dest': 'empty' },
     ],
   ])(
     '%s keeps the headers Chrome sent, in real Chrome order',

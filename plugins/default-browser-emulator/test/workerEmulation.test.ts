@@ -1,7 +1,7 @@
 import Pool from '@stag-org/unblocked-agent/lib/Pool';
 import { Helpers, TestLogger } from '@stag-org/unblocked-agent-testing';
 import { ITestKoaServer } from '@stag-org/unblocked-agent-testing/helpers';
-import BrowserEmulator from '../index';
+import BrowserEmulator, { defaultBrowserEngine } from '../index';
 
 /**
  * Workers must see the emulated navigator from their first line (#44). Each worker reads its navigator before
@@ -105,4 +105,79 @@ test('dedicated, shared and service workers see the emulated navigator from thei
     expect({ round, service: results.service }).toEqual({ round, service: results.page });
   }
   expect(sharedWorkerMisses).toBeLessThanOrEqual(1);
+}, 60e3);
+
+// what a macOS Chrome 158 has in every scope and a Linux one lacks (or has), read the same way in the page and workers
+const readMacScope = `(async () => {
+  const hevc = 'video/mp4; codecs="hvc1.1.6.L120.90"';
+  const decoding = await navigator.mediaCapabilities.decodingInfo({
+    type: 'file',
+    video: { contentType: hevc, width: 1920, height: 1080, bitrate: 5000000, framerate: 30 },
+  });
+  return {
+    barcodeDetector: typeof BarcodeDetector,
+    notificationImage: 'image' in Notification.prototype,
+    hevcFile: decoding.supported && decoding.powerEfficient,
+    // WebCodecs is in windows and dedicated workers only. In a dedicated worker Chrome adds it (and the other
+    // secure-context interfaces) after Hero's worker scripts ran, so there it keeps the host's answer (#269)
+    hevcDecoder:
+      typeof document === 'undefined'
+        ? 'not checked'
+        : (await VideoDecoder.isConfigSupported({ codec: 'hvc1.1.6.L120.90', codedWidth: 1920, codedHeight: 1080 }))
+            .supported,
+  };
+})()`;
+
+test('every scope gets the emulated macOS objects and media answers (#271, #269)', async () => {
+  const chromeMajor = Number(defaultBrowserEngine!.version.major);
+  // the emulator data has worker polyfills and media answers from Chrome 158's references on
+  if (chromeMajor < 158) return;
+
+  koaServer.get('/mac-scope/dedicated.js', ctx => {
+    ctx.set('content-type', 'application/javascript');
+    ctx.body = `${readMacScope}.then(postMessage);`;
+  });
+  koaServer.get('/mac-scope/shared.js', ctx => {
+    ctx.set('content-type', 'application/javascript');
+    ctx.body = `onconnect = event => ${readMacScope}.then(x => event.ports[0].postMessage(x));`;
+  });
+  koaServer.get('/mac-scope/service.js', ctx => {
+    ctx.set('content-type', 'application/javascript');
+    ctx.body = `self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('message', event => ${readMacScope}.then(x => event.source.postMessage(x)));`;
+  });
+  koaServer.get('/mac-scope/page', ctx => {
+    ctx.body = `<html><body><script>
+  window.results = {};
+  ${readMacScope}.then(x => (results.page = x));
+  new Worker('/mac-scope/dedicated.js').onmessage = event => (results.dedicated = event.data);
+  new SharedWorker('/mac-scope/shared.js').port.onmessage = event => (results.shared = event.data);
+  navigator.serviceWorker.addEventListener('message', event => (results.service = event.data));
+  navigator.serviceWorker
+    .register('/mac-scope/service.js', { scope: '/mac-scope/sw/' })
+    .then(registration => (registration.installing || registration.waiting || registration.active).postMessage('report'))
+    .catch(error => (results.service = { error: String(error) }));
+</script></body></html>`;
+  });
+
+  const agent = pool.createAgent({
+    logger,
+    customEmulatorConfig: {
+      userAgentSelector: `~ chrome >= ${chromeMajor} & chrome < ${chromeMajor + 1} & mac = 15`,
+    },
+  });
+  Helpers.needsClosing.push(agent);
+  const page = await agent.newPage();
+  await page.goto(`${koaServer.baseUrl}/mac-scope/page`);
+  let results: Record<string, any> = {};
+  for (let i = 0; i < 100; i += 1) {
+    results = (await page.evaluate<Record<string, any>>('window.results')) ?? {};
+    if (results.page && results.dedicated && results.shared && results.service) break;
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
+  const mac = { barcodeDetector: 'function', notificationImage: false, hevcFile: true };
+  expect(results.page).toEqual({ ...mac, hevcDecoder: true });
+  expect(results.dedicated).toEqual({ ...mac, hevcDecoder: 'not checked' });
+  expect(results.shared).toEqual({ ...mac, hevcDecoder: 'not checked' });
+  expect(results.service).toEqual({ ...mac, hevcDecoder: 'not checked' });
 }, 60e3);

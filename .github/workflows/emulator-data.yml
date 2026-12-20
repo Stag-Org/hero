@@ -55,9 +55,8 @@ jobs:
           cache-dependency-path: hero/pnpm-lock.yaml
 
       - name: Start from the emulator data's main
-        # hero's main pins the data submodule, and this job can't move the pin (the last step's push to the
-        # protected main fails), so after a run the pin is behind the data's main. Generating on the pin then makes
-        # the data commit below conflict with main. The pin moves by pull request.
+        # hero's main pins the data submodule. When the last step can't move the pin, the pin is behind the data's
+        # main, and generating on the pin would make the data commit below conflict with main.
         run: |
           git -C browser-emulator-builder/data fetch origin main
           git -C browser-emulator-builder/data checkout -B main origin/main
