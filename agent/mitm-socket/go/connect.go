@@ -18,9 +18,8 @@ import (
 const CertsMode = "certs"
 
 func main() {
-	var sessionArgs = SessionArgs{}
+	var sessionArgs = parseSessionArgs([]byte(os.Args[1]))
 	var certConfig *CertConfig
-	json.Unmarshal([]byte(os.Args[1]), &sessionArgs)
 
 	signals := RegisterSignals()
 
@@ -217,6 +216,15 @@ type SessionArgs struct {
 	Debug              bool
 	DebugData          bool
 	Mode               string
+	// skips verifying an https upstream proxy's certificate. RejectUnauthorized only applies to websites
+	AllowInsecureProxy bool
 	// leaves Node's HTTP/2 HEADERS frames without Chrome's stream priority (#47)
 	DisableH2Priority bool
+}
+
+// parseSessionArgs reads a session's options. Certificates are verified unless RejectUnauthorized is false.
+func parseSessionArgs(data []byte) SessionArgs {
+	sessionArgs := SessionArgs{RejectUnauthorized: true}
+	json.Unmarshal(data, &sessionArgs)
+	return sessionArgs
 }

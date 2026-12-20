@@ -240,6 +240,8 @@ export interface IGoIpcOpts {
   tcpTtl?: number;
   tcpWindowSize?: number;
   rejectUnauthorized?: boolean;
+  /** Skip verifying an https upstream proxy's certificate. rejectUnauthorized only applies to websites. */
+  allowInsecureProxy?: boolean;
   debug?: boolean;
   debugData?: boolean; // include bytes read from client/remote (NOTE: lots of output)
 }
