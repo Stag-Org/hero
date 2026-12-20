@@ -30,6 +30,9 @@ const redirectStatuses = new Set([301, 302, 303, 307, 308]);
  * decoding the body. Each request is recorded as a session resource.
  */
 export default class DirectRequests {
+  /** A response body that decodes (gzip, deflate, br, zstd) to more bytes than this fails the request. */
+  public static maxDecodedBodyBytes = 100 * 1024 * 1024;
+
   private cookieStore?: IDirectRequestCookieStore;
 
   constructor(private readonly session: Session) {}
@@ -47,9 +50,7 @@ export default class DirectRequests {
 
   public async request(url: string, init: IHttpRequestInit = {}): Promise<IHttpResponse> {
     const requestedUrl = new URL(url);
-    if (requestedUrl.protocol !== 'http:' && requestedUrl.protocol !== 'https:') {
-      throw new Error(`hero.request only supports http and https urls (${requestedUrl.protocol})`);
-    }
+    assertHttpUrl(requestedUrl);
     const mode = init.mode ?? 'navigate';
     if (mode !== 'navigate' && mode !== 'fetch') {
       throw new Error(`Unknown request mode "${mode}" (use navigate or fetch)`);
@@ -135,6 +136,15 @@ export default class DirectRequests {
       ) {
         redirectChain.push(currentUrl.href);
         const nextUrl = new URL(location);
+        assertHttpUrl(nextUrl);
+        // like fetch: credentials the caller set don't follow a redirect to another origin
+        if (nextUrl.origin !== currentUrl.origin) {
+          userHeaders = withoutHeaders(userHeaders, [
+            'authorization',
+            'cookie',
+            'proxy-authorization',
+          ]);
+        }
         // like fetch: 303, and 301/302 for a POST, continue as a GET without a body
         if (
           (status === 303 && method !== 'HEAD') ||
@@ -424,6 +434,12 @@ function withoutHeaders(headers: Record<string, string>, names: string[]): Recor
   return result;
 }
 
+function assertHttpUrl(url: URL): void {
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+    throw new Error(`hero.request only supports http and https urls (${url.protocol})`);
+  }
+}
+
 function toBuffer(body: IHttpRequestInit['body']): Buffer | undefined {
   if (body === undefined || body === null) return undefined;
   if (Buffer.isBuffer(body)) return body;
@@ -440,32 +456,47 @@ const zstdDecompress = (zlib as any).zstdDecompress
   : null;
 
 /** Undo Content-Encoding (applied in order, so undone in reverse). */
-export async function decodeBody(body: Buffer, headers: IHttpHeaders): Promise<Buffer> {
+export async function decodeBody(
+  body: Buffer,
+  headers: IHttpHeaders,
+  maxBytes = DirectRequests.maxDecodedBodyBytes,
+): Promise<Buffer> {
   if (!body?.length) return body ?? Buffer.alloc(0);
   const encodings = getHeaderValues(headers, 'content-encoding')
     .join(',')
     .split(',')
     .map(x => x.trim().toLowerCase())
     .filter(x => x && x !== 'identity');
+  const options = { maxOutputLength: maxBytes };
   let decoded = body;
-  for (const encoding of encodings.reverse()) {
-    if (encoding === 'gzip' || encoding === 'x-gzip') {
-      decoded = await gunzip(decoded, { finishFlush: zlib.constants.Z_SYNC_FLUSH });
-    } else if (encoding === 'deflate') {
-      // servers send both zlib-wrapped and raw deflate. Chrome accepts both.
-      decoded = await inflate(decoded).catch(() => inflateRaw(decoded));
-    } else if (encoding === 'br') {
-      decoded = await brotliDecompress(decoded);
-    } else if (encoding === 'zstd') {
-      if (!zstdDecompress) {
-        throw new Error(
-          'The response is zstd-encoded, which needs Node.js 22.15 or newer to decode.',
-        );
+  try {
+    for (const encoding of encodings.reverse()) {
+      if (encoding === 'gzip' || encoding === 'x-gzip') {
+        decoded = await gunzip(decoded, { ...options, finishFlush: zlib.constants.Z_SYNC_FLUSH });
+      } else if (encoding === 'deflate') {
+        // servers send both zlib-wrapped and raw deflate. Chrome accepts both.
+        decoded = await inflate(decoded, options).catch(error => {
+          if (error.code === 'ERR_BUFFER_TOO_LARGE') throw error;
+          return inflateRaw(decoded, options);
+        });
+      } else if (encoding === 'br') {
+        decoded = await brotliDecompress(decoded, options);
+      } else if (encoding === 'zstd') {
+        if (!zstdDecompress) {
+          throw new Error(
+            'The response is zstd-encoded, which needs Node.js 22.15 or newer to decode.',
+          );
+        }
+        decoded = await zstdDecompress(decoded, options);
+      } else {
+        throw new Error(`Unknown Content-Encoding "${encoding}"`);
       }
-      decoded = await zstdDecompress(decoded);
-    } else {
-      throw new Error(`Unknown Content-Encoding "${encoding}"`);
     }
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ERR_BUFFER_TOO_LARGE') throw error;
+    throw new Error(
+      `The response body decodes to more than ${maxBytes} bytes (DirectRequests.maxDecodedBodyBytes).`,
+    );
   }
   return decoded;
 }
