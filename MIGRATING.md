@@ -1100,6 +1100,10 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
 - WebRTC hides the real IP everywhere: `JSON.stringify(pc.localDescription)` replaced only its
   first occurrence, and a candidate's `address` getter threw on a candidate without one (Chrome
   returns `null`). _Unreleased, #173._
+- Pages keep `HTMLAnchorElement.prototype.hrefTranslate`, which every real Chrome has. Every
+  emulated macOS and Windows profile deleted it, because the references come from BrowserStack's
+  machines, whose Chrome lacks it, and the step that drops BrowserStack's differences from the
+  polyfill skipped deletions. Needs emulator data built after this change. _Unreleased, #174._
 
 ### Reliability
 
