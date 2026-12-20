@@ -66,6 +66,7 @@ describeOnLinux.each([
     features: string[];
     allowedFeatures: string[];
     getAvailability: boolean;
+    barcodeFormatsIsArray: boolean | null;
   };
   let recordedPolicy: { features?: string[]; allowedFeatures?: string[] };
 
@@ -98,6 +99,10 @@ describeOnLinux.each([
         features: document.featurePolicy.features(),
         allowedFeatures: document.featurePolicy.allowedFeatures(),
         getAvailability: await navigator.bluetooth.getAvailability(),
+        barcodeFormatsIsArray:
+          typeof BarcodeDetector === 'function'
+            ? Array.isArray(await BarcodeDetector.getSupportedFormats())
+            : null,
       };
     })()`);
 
@@ -137,6 +142,8 @@ describeOnLinux.each([
   test(`${isMac ? 'has' : 'has no'} BarcodeDetector, and nothing new in workers`, () => {
     // BarcodeDetector stays a polyfill: macOS only, which a flag for the whole browser can't follow
     expect(result.page.barcodeDetector).toBe(isMac ? 'function' : 'undefined');
+    // the recorded answer is replayed as an array, as Chrome resolves it (#175)
+    expect(result.barcodeFormatsIsArray).toBe(isMac ? true : null);
     // Chrome exposes neither in workers
     expect(result.worker.bluetooth).toBe('undefined');
     expect(result.worker.share).toBe('undefined');

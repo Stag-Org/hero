@@ -251,9 +251,6 @@ describeOnLinux('a session with the default emulator', () => {
       // a frame removed from its page reports the host's cores and platform (#46)
       'Navigator.prototype.hardwareConcurrency (get)',
       'Navigator.prototype.platform (get)',
-      // hides Hero's own requests from resource timing
-      'Performance.prototype.getEntries',
-      'Performance.prototype.getEntriesByType',
       // the emulated screen's work area and colour depth
       'Screen.prototype.availHeight (get)',
       'Screen.prototype.availTop (get)',

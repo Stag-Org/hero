@@ -39,5 +39,5 @@ const expectedWindowSizes = {
   'mac-os': [65535],
   linux: [5840, 29200, 5720],
   'windows-7': [8192],
-  'Windows-10': [64240, 65535],
+  'windows-10': [64240, 65535],
 };

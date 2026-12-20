@@ -79,13 +79,13 @@ export function main({
     const states: { str: string; offset: number }[] = [];
     states.push({ str: args[idx++], offset: 0 });
     while (states.length && idx < args.length) {
-      const state = states.at(-1)!;
+      const state = states[states.length - 1];
       state.offset = state.str.indexOf('%', state.offset);
       if (state.offset < 0 || state.offset === state.str.length - 1) {
         states.pop();
         continue;
       }
-      let current = args.at(idx);
+      let current = args[idx];
       const specifier = state.str[state.offset + 1];
       if (['d', 'f', 'i'].includes(specifier)) {
         if (typeof current === 'symbol') {

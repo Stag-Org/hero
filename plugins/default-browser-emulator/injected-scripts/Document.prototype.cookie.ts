@@ -11,7 +11,7 @@ export function main({
   const cookieCallback = callback.bind(null, args.callbackName);
 
   replaceSetter(Document.prototype, 'cookie', (target, thisArg, argArray) => {
-    const cookie = argArray.at(0);
+    const cookie = argArray[0];
     if (cookie) {
       cookieCallback(JSON.stringify({ cookie, origin: self.location.origin }));
     }

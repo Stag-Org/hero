@@ -53,15 +53,17 @@ export function main({
         (target, thisArg, argArray) => {
           return ReflectCached.apply(target, thisArg, [
             usage => {
-              (argArray[0] as any)(
-                usage,
-                Math.round(storageTib * 1024 * 1024 * 1024 * 1024 * 0.5),
-              );
+              (argArray[0] as any)(usage, Math.round(storageTib * 1024 * 1024 * 1024 * 1024 * 0.5));
             },
           ]);
         },
       );
     }
+  }
+
+  // Not limited to secure contexts like the storage estimate above: http pages and their workers have
+  // performance.memory and console.memory too (#183)
+  {
     // performance.memory and console.memory are MemoryInfo objects. Patch MemoryInfo.prototype once: patching
     // each object as it is read redefines the prototype on every read. The original getter runs first, so a
     // wrong `this` fails with Chrome's own error.

@@ -52,12 +52,7 @@ export function main({
       event.preventDefault();
       preventedByHero.add(event);
     }
-
-    if (!('console' in self)) {
-      return;
-    }
-
-    const error = event instanceof ErrorEvent ? event.error : event.reason;
-    self.console.error(`Default ${event.type} event prevented, error:`, error);
+    // Nothing else: Hero used to log the error with the page's own console.error, which a page that replaced
+    // console.error saw called with Hero's message, and logging the error read its properties (#178)
   }
 }

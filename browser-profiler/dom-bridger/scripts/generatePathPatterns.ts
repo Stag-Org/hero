@@ -167,4 +167,8 @@ async function generatePathPatterns(): Promise<void> {
   console.log('');
 }
 
-generatePathPatterns().catch(console.error);
+generatePathPatterns().catch(error => {
+  console.error(error);
+  // a failed run must fail the Emulator Data workflow before its commit steps (#179)
+  process.exitCode = 1;
+});

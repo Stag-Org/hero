@@ -39,7 +39,15 @@ export interface IPage extends ITypedEventEmitter<IPageEvents> {
 
   setJavaScriptEnabled(enabled: boolean): Promise<void>;
 
-  evaluate<T>(expression: string, options?: { timeoutMs?: number; isolatedFromWebPageEnvironment?: boolean }): Promise<T>;
+  evaluate<T>(
+    expression: string,
+    options?: {
+      timeoutMs?: number;
+      isolateFromWebPageEnvironment?: boolean;
+      /** @deprecated use isolateFromWebPageEnvironment, as IFrame.evaluate does */
+      isolatedFromWebPageEnvironment?: boolean;
+    },
+  ): Promise<T>;
   addNewDocumentScript(
     script: string,
     isolateFromWebPageEnvironment: boolean,

@@ -4,6 +4,7 @@ import IDomPolyfill, {
 } from '@stag-org/unblocked-specification/plugin/IDomPolyfill';
 import { pathIsPatternMatch } from './lib/BridgeUtils';
 import IBridgeDefinitions from './interfaces/IBridgeDefinitions';
+import removeBrowserstackIndicators from './lib/removeBrowserstackIndicators';
 
 const instanceVariations = BrowserProfiler.loadDataFile<IBridgeDefinitions>(
   'dom-bridges/path-patterns/instance-variations.json',
@@ -39,18 +40,7 @@ export default class DomBridger {
   }
 
   public static removeBrowserstackFromPolyfill(polyfill: IDomPolyfill): void {
-    polyfill.add = polyfill.add.filter(x => {
-      return (
-        !browserstackIndicators.added.some(pattern => pathIsPatternMatch(x.path, pattern)) &&
-        !browserstackIndicators.extraAdded.some(pattern => pathIsPatternMatch(x.path, pattern))
-      );
-    });
-    polyfill.modify = polyfill.modify.filter(x => {
-      return (
-        !browserstackIndicators.changed.some(pattern => pathIsPatternMatch(x.path, pattern)) &&
-        !browserstackIndicators.extraChanged.some(pattern => pathIsPatternMatch(x.path, pattern))
-      );
-    });
+    removeBrowserstackIndicators(polyfill, browserstackIndicators);
   }
 
   public static removeHeadlessFromPolyfill(polyfill: IDomPolyfill): void {

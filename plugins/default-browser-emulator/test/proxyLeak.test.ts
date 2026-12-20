@@ -710,7 +710,6 @@ test.skip('headful chrome for debugging', async () => {
         console: false,
         error: true,
         navigator: true,
-        performance: true,
         UnhandledErrorsAndRejections: true,
         webrtc: true,
 

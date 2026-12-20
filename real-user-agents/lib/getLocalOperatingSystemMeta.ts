@@ -29,9 +29,15 @@ function extractOsVersion(platform: string, release: string): string {
   return versionStr.split('.').slice(0, 2).join('-');
 }
 
+// Windows 11 still reports kernel version 10.0: only its build number, 22000 and up, tells it apart (#184)
+const firstWindows11Build = 22000;
+
 function extractWindowsVersion(release: string): string {
   // there is no guarantee we have an exact match, so let's get the closest
-  const [major, minor] = release.split('.');
+  const [major, minor, build] = release.split('.');
+  if (Number(major) === 10 && Number(minor) === 0 && Number(build) >= firstWindows11Build) {
+    return windowsToWindowsVersionMap['11.0'];
+  }
   const majors = Object.keys(windowsVersionTree).map(x => Number(x));
   const majorMatch = getClosestNumberMatch(Number(major), majors);
   let versionMatch = `${majorMatch}`;

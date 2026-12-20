@@ -12,8 +12,16 @@ export function main({
 
   const OriginalSharedWorker = SharedWorker;
   const originalSharedWorkerProperties = ObjectCached.getOwnPropertyDescriptors(SharedWorker);
+  // one wrapped script per blob: URL, so constructions with the same URL still share one worker (#182)
+  const wrappedUrls = new Map<string, string>();
+  const MapGet = Map.prototype.get;
+  const MapSet = Map.prototype.set;
+  const createObjectURL = URL.createObjectURL;
+  const StringStartsWith = String.prototype.startsWith;
 
-  // shared workers created from blobs don't automatically pause in devtools, so we have to manipulate
+  // Only loaded for Chrome before 158 (see needsSharedWorkerBlobWrapper): those start a shared worker built from a
+  // blob: URL before the emulator's commands reach it, so its script waits here until the emulator is ready. The
+  // worker's location is then the wrapper's URL.
   ObjectCached.defineProperty(self, 'SharedWorker', {
     // eslint-disable-next-line object-shorthand
     value: function SharedWorker(this, ...argArray) {
@@ -22,27 +30,36 @@ export function main({
         return ReflectCached.apply(OriginalSharedWorker, this, argArray);
       }
 
-      const scriptURL = argArray[0];
-      let isBlob = false;
+      let scriptURL: string | undefined;
+      let isModule = false;
       try {
-        isBlob = scriptURL?.toString().startsWith('blob:');
+        const url = String(argArray[0]);
+        if (ReflectCached.apply(StringStartsWith, url, ['blob:'])) scriptURL = url;
+        const options = argArray[1];
+        isModule = typeof options === 'object' && options !== null && options.type === 'module';
       } catch {}
-      if (!isBlob) {
+      // a module can't be wrapped in a classic script: it keeps its URL and may run before the emulator
+      if (!scriptURL || isModule) {
         return ReflectCached.construct(OriginalSharedWorker, argArray, new.target);
       }
 
-      // read blob contents synchronously
-      const xhr = new XMLHttpRequest();
-      xhr.open('GET', scriptURL, false);
-      xhr.send();
-      const text = xhr.response;
-
-      const script = createScript(text);
-
-      const newBlob = new Blob([script]);
+      let wrappedUrl: string | undefined = ReflectCached.apply(MapGet, wrappedUrls, [scriptURL]);
+      if (!wrappedUrl) {
+        // read blob contents synchronously (the page may revoke its URL right after this call)
+        const xhr = new XMLHttpRequest();
+        xhr.open('GET', scriptURL, false);
+        xhr.send();
+        const copyUrl = ReflectCached.apply(createObjectURL, URL, [
+          new Blob([xhr.response], { type: 'text/javascript' }),
+        ]);
+        wrappedUrl = ReflectCached.apply(createObjectURL, URL, [
+          new Blob([createScript(copyUrl)], { type: 'text/javascript' }),
+        ]) as string;
+        ReflectCached.apply(MapSet, wrappedUrls, [scriptURL, wrappedUrl]);
+      }
       return ReflectCached.construct(
         OriginalSharedWorker,
-        [URL.createObjectURL(newBlob), ...argArray.slice(1)],
+        [wrappedUrl, ...argArray.slice(1)],
         new.target,
       );
     },
@@ -52,51 +69,32 @@ export function main({
   SharedWorker.prototype.constructor = SharedWorker;
   toOriginalFn.set(SharedWorker, OriginalSharedWorker);
 
-  function createScript(originalScript: string) {
-    const script = `
-    function original() {
-      ${originalScript};
+  // importScripts runs the original as a classic script in the worker's global scope, so its top-level
+  // declarations stay globals
+  function createScript(copyUrl: string) {
+    return `(() => {
+  const events = [];
+  const storeEvent = event => events.push(event);
+  addEventListener('connect', storeEvent);
+  const isReady = () => {
+    try {
+      return Function.prototype.toString('${hiddenKey}')?.ready === true;
+    } catch {
+      return false;
     }
-
-    (async function runWhenReady() {
-      // Buffer events until we are ready, onconnect will be replaced later when running the original script.
-      const events = [];
-      const storeEvent = (event) => {events.push(event)};
-      addEventListener('connect', storeEvent);
-
-      function originalAsSync() {
-        // setTimeout so we run sync instead of async
-        setTimeout(()=> {
-          removeEventListener('connect', storeEvent);
-          original();
-          events.forEach(ev => dispatchEvent(ev));
-          delete events;
-        }, 0);
-      }
-
-      // See proxyUtils
-      function getSharedStorage() {
-        try {
-          return Function.prototype.toString('${hiddenKey}');
-        } catch {
-          return undefined;
-        }
-      }
-
-      if (getSharedStorage()?.ready) {
-        originalAsSync();
-        return;
-      }
-
-      // Keep checking until we are ready
-      const interval = setInterval(() => {
-        if (getSharedStorage()?.ready) {
-          clearInterval(interval);
-          originalAsSync();
-        }
-      }, 20);
-    })()
-  `;
-    return script;
+  };
+  const run = () => {
+    removeEventListener('connect', storeEvent);
+    importScripts(${JSON.stringify(copyUrl)});
+    for (const event of events) dispatchEvent(event);
+  };
+  if (isReady()) return setTimeout(run, 0);
+  const interval = setInterval(() => {
+    if (!isReady()) return;
+    clearInterval(interval);
+    run();
+  }, 20);
+})();
+`;
   }
 }

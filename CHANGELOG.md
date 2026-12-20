@@ -43,12 +43,22 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 * **default-browser-emulator:** request headers match Chrome's for downloads, workers' scripts and requests, prefetches, speculation rules, EventSource, `sendBeacon` and reloads: no headers Chrome didn't send, and `User-Agent` and `Accept-Language` where Chrome puts them. `hero.request` sends the client hints itself. (#258, PR 267)
 * **default-browser-emulator:** `navigator.mediaCapabilities`, the WebCodecs `isConfigSupported()` methods, `canPlayType()`, `MediaRecorder.isTypeSupported()` and `RTCRtpSender.getCapabilities()` answer as the emulated machine (HEVC, AAC encoding and power-efficient decoding on a Mac) instead of the Linux host. In a dedicated worker the WebCodecs methods still keep the host's answer. (#269, #282, PR 277, PR 283)
 * **default-browser-emulator:** dedicated, shared and service workers get the emulated system's objects (a macOS profile's workers have `BarcodeDetector`), from per-worker polyfills in the emulator data. (#271, PR 276, PR 279, PR 280, PR 281)
+* **default-browser-emulator:** WebGL `getParameter()` and `getShaderPrecisionFormat()` read their arguments as Chrome does, so a non-integer, string or boxed number no longer returns the host's GPU; WebRTC hides every occurrence of the real IP and no longer throws on a candidate without an address. (#172, #173, PR 285)
+* **default-browser-emulator:** pages keep `HTMLAnchorElement.prototype.hrefTranslate`; the polyfills no longer delete what only BrowserStack's machines lack. (#174)
+* **default-browser-emulator:** Windows profiles get Windows TCP settings, and a Windows 11 host is read as Windows 11. (#176, #184)
+* **agent:** `page.evaluate(expression, { isolateFromWebPageEnvironment: true })` runs in the isolated world; the old option name was never read. (#177)
+* **default-browser-emulator:** Hero's page scripts no longer call the page's `console.error` or `Array.prototype.at`, and `self` stays Chrome's accessor. (#178)
+* **default-browser-emulator:** the `performance` script is removed (Chrome 130 and later report those values), and the heap limit is masked on `http:` pages too. (#181, #183)
+* **mitm:** headers named like `Object.prototype` keys (`constructor`, `__proto__`) pass through untouched. (#180)
+* **default-browser-emulator:** on Chrome 158 a `SharedWorker` from a `blob:` URL is no longer wrapped, so it is shared and keeps its URL; on Chrome 130 and 135 the wrapper is shared per URL. (#182)
+* **default-browser-emulator:** recorded promise answers that are arrays or objects resolve to arrays and objects, not their recorded text. (#175)
 
 ### Build
 
 * The repository builds with pnpm 12 instead of yarn, the private workspace packages are `@stag-org/*`, the repository tools are `@stag-org/repo-tools`, and the test suite runs without the public internet. See [MIGRATING.md](MIGRATING.md#for-operators-and-contributors). (PR 152, #129, #119)
 * Releases follow [RELEASING.md](RELEASING.md) through the **Release** workflow, and the README's support matrix is generated and checked in CI. (#60, PR 116)
 * The **Release** workflow checks that every published package has the release version and depends on the others at that version, and pushes the tag only after the `connect` binaries build. (#171, #239, PR 261)
+* Emulator data is generated into staging folders and checked before it replaces the data, and a failed generation fails the Emulator Data workflow before it commits anything. (#179)
 
 # [2.0.0-alpha.37](https://github.com/Stag-Org/hero/compare/v2.0.0-alpha.36...v2.0.0-alpha.37) (2026-12-15)
 

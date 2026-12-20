@@ -55,6 +55,19 @@ describe('Pages', () => {
   });
 
   describe('basic', () => {
+    it('evaluates in the isolated world when asked to (#177)', async () => {
+      await page.goto(server.emptyPage);
+      await page.evaluate('window.pageOnly = 1');
+      expect(await page.evaluate('typeof window.pageOnly')).toBe('number');
+      expect(
+        await page.evaluate('typeof window.pageOnly', { isolateFromWebPageEnvironment: true }),
+      ).toBe('undefined');
+      // the name Page.evaluate used to take, which Frame.evaluate never read
+      expect(
+        await page.evaluate('typeof window.pageOnly', { isolatedFromWebPageEnvironment: true }),
+      ).toBe('undefined');
+    });
+
     it('should reject all promises when page is closed', async () => {
       const newPage = await context.newPage();
       let error: Error | null = null;

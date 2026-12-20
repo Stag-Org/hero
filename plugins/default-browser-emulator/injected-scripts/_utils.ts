@@ -25,7 +25,8 @@ export function main({ hiddenKey: givenHiddenKey }: UtilsInput) {
   const sharedStorage: SharedStorage = { ready: false };
 
   replaceFunction(Function.prototype, 'toString', (target, thisArg, argArray) => {
-    if (argArray.at(0) === hiddenKey) return sharedStorage;
+    // index, not .at(): a page can replace Array.prototype.at and see every toString call (#178)
+    if (argArray[0] === hiddenKey) return sharedStorage;
     const originalFn = toOriginalFn.get(thisArg);
     if (typeof originalFn === 'string') return originalFn;
     return ReflectCached.apply(target, originalFn ?? thisArg, argArray);
@@ -201,7 +202,8 @@ function createPolyfillFunction(
   kind: 'get' | 'set' | 'value',
   impl: (thisArg: any, argArray: any[]) => any,
 ): any {
-  const name = path.split('.').at(-1) ?? '';
+  const parts = path.split('.');
+  const name = parts[parts.length - 1] ?? '';
   if (kind === 'get') {
     return ObjectCached.getOwnPropertyDescriptor(
       {
@@ -380,7 +382,7 @@ function internalCreateFnProxy<T extends Function>(opts: {
     ErrorCached.captureStackTrace(temp);
     const stack = temp.stack.split('\n');
 
-    const isFromReflect = stack.at(1)?.includes('Reflect.setPrototypeOf');
+    const isFromReflect = stack[1]?.includes('Reflect.setPrototypeOf');
     try {
       const caller = isFromReflect ? ReflectCached : ObjectCached;
       return caller.setPrototypeOf(target, protoTarget);
@@ -635,7 +637,7 @@ function replaceKeyListings(): void {
     const descriptors = ReflectCached.apply(target, thisArg, argArray) as ReturnType<
       ObjectConstructor['getOwnPropertyDescriptors']
     >;
-    const reorders = reordersByObject.get(thisArg) ?? reordersByObject.get(argArray.at(0));
+    const reorders = reordersByObject.get(thisArg) ?? reordersByObject.get(argArray[0]);
     if (reorders) {
       const keys = ObjectCached.keys(descriptors);
       for (const { propertyName, prevProperty, throughProperty } of reorders) {
@@ -653,7 +655,7 @@ function replaceKeyListings(): void {
   replaceFunction(Object, 'getOwnPropertyNames', (target, thisArg, argArray) => {
     const keys = ReflectCached.apply(target, thisArg!, argArray!);
 
-    const reorders = reordersByObject.get(thisArg) ?? reordersByObject.get(argArray.at(0));
+    const reorders = reordersByObject.get(thisArg) ?? reordersByObject.get(argArray[0]);
     if (reorders) {
       for (const { propertyName, prevProperty, throughProperty } of reorders) {
         adjustKeyOrder(keys, propertyName, prevProperty, throughProperty);
@@ -665,7 +667,7 @@ function replaceKeyListings(): void {
   replaceFunction(Object, 'keys', (target, thisArg, argArray) => {
     const keys = ReflectCached.apply(target, thisArg!, argArray!);
 
-    const reorders = reordersByObject.get(thisArg) ?? reordersByObject.get(argArray.at(0));
+    const reorders = reordersByObject.get(thisArg) ?? reordersByObject.get(argArray[0]);
     if (reorders) {
       for (const { propertyName, prevProperty, throughProperty } of reorders) {
         adjustKeyOrder(keys, propertyName, prevProperty, throughProperty);
@@ -954,9 +956,88 @@ function invocationToMaybeError(invocation: any): Error | undefined {
 function invocationReturnOrThrow(invocation: any, isAsync?: boolean): any | Promise<any> {
   const error = invocationToMaybeError(invocation);
   if (isAsync && error) return Promise.reject(error);
-  if (isAsync) return Promise.resolve(invocation);
+  if (isAsync) return Promise.resolve(decodeRecordedResult(invocation));
   if (error) throw error;
   return invocation;
+}
+
+/**
+ * The DOM extractor records an array or object that a promise resolved to as text: `[a,b]` or `{key: value}`, with
+ * strings unquoted (#175). Replaying that text resolved to a string where Chrome resolves to an array or object, so
+ * it is read back here, a new copy on every call. Inside it, true/false/null/undefined and numbers are read as such;
+ * anything else is a string.
+ */
+function decodeRecordedResult(invocation: any): any {
+  if (typeof invocation !== 'string' || invocation.length < 2) return invocation;
+  const first = invocation[0];
+  const last = invocation[invocation.length - 1];
+  const isArray = first === '[' && last === ']';
+  const isObject = first === '{' && last === '}';
+  if ((!isArray && !isObject) || invocation.startsWith('[object ')) return invocation;
+
+  let index = 0;
+  const readValue = (): any => {
+    const char = invocation[index];
+    if (char === '[') {
+      index += 1;
+      const array: any[] = [];
+      if (invocation[index] === ']') {
+        index += 1;
+        return array;
+      }
+      while (index < invocation.length) {
+        array[array.length] = readValue();
+        const next = invocation[index];
+        index += 1;
+        if (next !== ',') break;
+      }
+      return array;
+    }
+    if (char === '{') {
+      index += 1;
+      const object: Record<string, any> = {};
+      if (invocation[index] === '}') {
+        index += 1;
+        return object;
+      }
+      while (index < invocation.length) {
+        let key = '';
+        while (invocation[index] === ' ') index += 1;
+        while (index < invocation.length && invocation[index] !== ':') {
+          key += invocation[index];
+          index += 1;
+        }
+        index += 1;
+        if (invocation[index] === ' ') index += 1;
+        object[key] = readValue();
+        const next = invocation[index];
+        index += 1;
+        if (next !== ',') break;
+      }
+      return object;
+    }
+    let text = '';
+    while (index < invocation.length) {
+      const c = invocation[index];
+      if (c === ',' || c === ']' || c === '}') break;
+      text += c;
+      index += 1;
+    }
+    if (text === 'true') return true;
+    if (text === 'false') return false;
+    if (text === 'null') return null;
+    if (text === 'undefined') return undefined;
+    if (text !== '' && /^-?\d+(\.\d+)?(e[+-]?\d+)?$/.test(text)) return +text;
+    return text;
+  };
+  try {
+    const value = readValue();
+    // text left over means it wasn't one array or object: keep what was recorded
+    if (index !== invocation.length) return invocation;
+    return value;
+  } catch {
+    return invocation;
+  }
 }
 
 type OtherInvocationInfo = `` | `Async`;
