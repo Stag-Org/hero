@@ -19,6 +19,74 @@ beforeEach(() => {
   TestLogger.testNumber += 1;
 });
 describe('Pool tests', () => {
+  function settlesWithin<T>(promise: Promise<T>, millis = 2e3): Promise<boolean> {
+    return Promise.race([
+      promise.then(
+        () => true,
+        () => true,
+      ),
+      new Promise<boolean>(resolve => setTimeout(() => resolve(false), millis).unref()),
+    ]);
+  }
+
+  it('drops an agent closed while it waits for a slot (#188)', async () => {
+    const pool = new Pool({ maxConcurrentAgents: 1, ...BrowserUtils.newPoolOptions });
+    Helpers.needsClosing.push(pool);
+    const agent1 = pool.createAgent({ logger: TestLogger.forTest(module) });
+    Helpers.needsClosing.push(agent1);
+    await agent1.open();
+
+    const agent2 = pool.createAgent({ logger: TestLogger.forTest(module) });
+    const opening = agent2.open();
+    await new Promise(setImmediate);
+    await agent2.close();
+    await expect(opening).rejects.toThrow();
+
+    await agent1.close();
+    expect(pool.activeAgentsCount).toBe(0);
+    const agent3 = pool.createAgent({ logger: TestLogger.forTest(module) });
+    Helpers.needsClosing.push(agent3);
+    await expect(settlesWithin(agent3.open(), 10e3)).resolves.toBe(true);
+    expect(pool.activeAgentsCount).toBe(1);
+    await agent3.close();
+    expect(pool.activeAgentsCount).toBe(0);
+    await pool.close();
+  }, 30e3);
+
+  it('forgets agents that close without taking a slot (#189)', async () => {
+    const pool = new Pool({ maxConcurrentAgents: 1, ...BrowserUtils.newPoolOptions });
+    Helpers.needsClosing.push(pool);
+    const unopened = pool.createAgent({ logger: TestLogger.forTest(module) });
+    expect(pool.agentsById.size).toBe(1);
+    await unopened.close();
+    expect(pool.agentsById.size).toBe(0);
+    await pool.close();
+  });
+
+  it('counts browserless agents against the session limit (#190)', async () => {
+    const pool = new Pool({ maxConcurrentAgents: 1, ...BrowserUtils.newPoolOptions });
+    Helpers.needsClosing.push(pool);
+    await pool.start();
+    const first = pool.createAgent({ logger: TestLogger.forTest(module) });
+    Helpers.needsClosing.push(first);
+    await first.openHttpOnly();
+    expect(pool.activeAgentsCount).toBe(1);
+    expect(pool.browsersById.size).toBe(0);
+
+    const second = pool.createAgent({ logger: TestLogger.forTest(module) });
+    Helpers.needsClosing.push(second);
+    const secondOpen = second.openHttpOnly();
+    await expect(settlesWithin(secondOpen, 500)).resolves.toBe(false);
+
+    await first.close();
+    await expect(settlesWithin(secondOpen)).resolves.toBe(true);
+    expect(pool.activeAgentsCount).toBe(1);
+    await second.close();
+    expect(pool.activeAgentsCount).toBe(0);
+    expect(pool.agentsById.size).toBe(0);
+    await pool.close();
+  });
+
   it('should be able to get multiple entries out of the pool', async () => {
     const pool = new Pool({ maxConcurrentAgents: 3, ...BrowserUtils.newPoolOptions });
     Helpers.needsClosing.push(pool);

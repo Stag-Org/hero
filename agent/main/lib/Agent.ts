@@ -148,7 +148,8 @@ export default class Agent extends TypedEventEmitter<{ close: void }> {
           // register session will automatically close with the request session
           mitmProxy.registerSession(this.mitmRequestSession, true);
         } else {
-          if (!pool.sharedMitmProxy) throw new Error('The pool has no shared MITM proxy (call pool.start() first).');
+          if (!pool.sharedMitmProxy)
+            throw new Error('The pool has no shared MITM proxy (call pool.start() first).');
           pool.sharedMitmProxy.registerSession(this.mitmRequestSession, false);
         }
       }
@@ -177,7 +178,11 @@ export default class Agent extends TypedEventEmitter<{ close: void }> {
    */
   public async openHttpOnly(): Promise<void> {
     if (this.isHttpOnlyOpen) return this.isHttpOnlyOpen;
-    this.isHttpOnlyOpen = this.plugins.onHttpAgentInitialized(this.mitmRequestSession.requestAgent);
+    this.isHttpOnlyOpen = (async () => {
+      // a browserless session counts against the pool's session limit, but takes no browser (#190)
+      await this.pool.waitForAvailability(this);
+      await this.plugins.onHttpAgentInitialized(this.mitmRequestSession.requestAgent);
+    })();
     return this.isHttpOnlyOpen;
   }
 

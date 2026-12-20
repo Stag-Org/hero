@@ -1108,6 +1108,17 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
   client disconnects while it starts. Before, both kept their browser context and pool slot until
   Core shut down, along with the session id (a retry with the same `sessionId` failed), its open
   database and its log subscription. _Unreleased, #185, #187._
+- Browserless sessions count against Core's session limit (`maxConcurrentClientCount`) like any
+  other session, but take no browser. Before, they were not counted, so a limit of one allowed any
+  number of them. _Unreleased, #190._
+- A session closed while it waits for a free slot leaves the queue. Before, it was admitted later
+  with nothing to release its slot, and the pool lost that slot for good. Sessions that never took a
+  slot are also forgotten when they close. _Unreleased, #188, #189._
+- A client `sessionTimeoutMillis` that passes while the session waits in the client's queue means
+  the session is never created, and one Core finishes creating after the caller gave up is closed.
+  Before, both went on to run with no owner. _Unreleased, #191._
+- Every session records its own logs. Log subscriptions reused ids, so one session closing could
+  stop a later session's log recording. _Unreleased, #193._
 - WebGL `getParameter()` and `getShaderPrecisionFormat()` read their arguments as Chrome does
   (WebIDL `unsigned long`), so `getParameter(37446.5)`, `getParameter('37446')` or
   `getParameter(new Number(37446))` return the emulated GPU. Before, only a plain number did, and

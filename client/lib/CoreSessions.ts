@@ -35,16 +35,18 @@ export default class CoreSessions {
         async () => {
           const sessionMeta = await this.connection.commandQueue.run<
             ITabSessionMeta & { sessionToken: string }
-          >(
-            'Core.createSession',
-            options,
-          );
+          >('Core.createSession', options);
           const coreSession = new CoreSession(
             sessionMeta,
             this.connection,
             options,
             callsiteLocator,
           );
+          if (sessionResolvable.isResolved) {
+            // the caller gave up while Core created the session: nobody owns it, so close it (#191)
+            await coreSession.close(true).catch(() => null);
+            return;
+          }
           const id = coreSession.sessionId;
           this.sessionsById.set(id, coreSession);
           coreSession.once('close', () => this.sessionsById.delete(id));
