@@ -1,4 +1,7 @@
-import AwaitedHandler, { NotImplementedError } from '@stag-org/awaited-dom/base/AwaitedHandler';
+import AwaitedHandler, {
+  IValueOrNodePointer,
+  NotImplementedError,
+} from '@stag-org/awaited-dom/base/AwaitedHandler';
 import { IJsPath , INodePointer } from '@stag-org/js-path';
 import AwaitedPath from '@stag-org/awaited-dom/base/AwaitedPath';
 import Constructable from '@stag-org/awaited-dom/base/Constructable';
@@ -16,6 +19,7 @@ export const delegate = {
   runMethod,
   runStatic,
   createNodePointer,
+  getValueOrNodePointer,
 };
 
 interface IStateHandler<TClass> {
@@ -76,6 +80,19 @@ async function createNodePointer<TClass>(
 
   const result = await execJsPath<null>(coreFrame, awaitedOptions, finalPath.toJSON());
   return result?.nodePointer ?? undefined;
+}
+
+// one round trip that returns the value, or the node pointer when the path ends at a node or collection
+async function getValueOrNodePointer<T, TClass>(
+  stateHandler: IStateHandler<TClass>,
+  instance: TClass,
+): Promise<IValueOrNodePointer<T>> {
+  const { awaitedPath, coreFrame, awaitedOptions } = await getAwaitedState(stateHandler, instance);
+  const finalPath = awaitedPath.addMethod(instance as any, getNodePointerFnName);
+
+  const result = await execJsPath<T>(coreFrame, awaitedOptions, finalPath.toJSON());
+  const value = cleanResult(stateHandler, instance, result, new Error().stack ?? '');
+  return { value, nodePointer: result?.nodePointer ?? undefined };
 }
 
 function runStatic<T, TClass>(

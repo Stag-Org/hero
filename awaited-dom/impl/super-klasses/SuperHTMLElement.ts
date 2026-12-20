@@ -1,7 +1,9 @@
 import StateMachine from '../../base/StateMachine';
-import { ISuperHTMLElement, ISuperElement } from '../../base/interfaces/super';
+import valueOrNode from '../../base/ValueOrNode';
+import { ISuperHTMLElement, ISuperElement, ISuperHTMLCollection } from '../../base/interfaces/super';
+import { IDOMTokenList, IDocumentFragment } from '../../base/interfaces/official';
 import { SuperHTMLElementGenerator, ISuperHTMLElementProperties } from '../../base/super-klasses/SuperHTMLElement';
-import { createSuperElement } from '../create';
+import { createSuperElement, createSuperHTMLCollection, createDOMTokenList, createDocumentFragment } from '../create';
 import ElementCSSInlineStyle from '../official-mixins/ElementCSSInlineStyle';
 import ElementContentEditable from '../official-mixins/ElementContentEditable';
 import ElementIsolate from '../isolate-mixins/ElementIsolate';
@@ -89,6 +91,22 @@ export default class SuperHTMLElement extends SuperHTMLElementBaseClass implemen
   }
 
   // properties
+
+  // Names that are an object on one element type and a value on another resolve by the type in the page (#205).
+  public get content(): Promise<string> | IDocumentFragment {
+    const { awaitedPath, awaitedOptions } = getState(this);
+    return valueOrNode(createDocumentFragment(awaitedPath.addProperty(this, 'content'), awaitedOptions));
+  }
+
+  public get rows(): Promise<string> | ISuperHTMLCollection | Promise<number> {
+    const { awaitedPath, awaitedOptions } = getState(this);
+    return valueOrNode(createSuperHTMLCollection(awaitedPath.addProperty(this, 'rows'), awaitedOptions));
+  }
+
+  public get sizes(): Promise<string> | IDOMTokenList {
+    const { awaitedPath, awaitedOptions } = getState(this);
+    return valueOrNode(createDOMTokenList(awaitedPath.addProperty(this, 'sizes'), awaitedOptions));
+  }
 
   public get offsetParent(): ISuperElement {
     const { awaitedPath, awaitedOptions } = getState(this);

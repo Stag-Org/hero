@@ -18,9 +18,9 @@ export default class NodeFactory<TClass> {
     this.awaitedHandler = awaitedHandler;
   }
 
-  public async createInstanceWithNodePointer(instance: TClass): Promise<TClass> {
+  public async createInstanceWithNodePointer(instance: TClass, nodePointer?: INodePointer): Promise<TClass> {
     const { awaitedOptions, awaitedPath, createInstanceName } = this.getState(instance);
-    const state = await this.awaitedHandler.createNodePointer(instance);
+    const state = nodePointer ?? (await this.awaitedHandler.createNodePointer(instance));
     if (!state?.id) {
       return null as any;
     }

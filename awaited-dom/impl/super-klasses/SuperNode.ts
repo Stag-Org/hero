@@ -1,8 +1,9 @@
 import StateMachine from '../../base/StateMachine';
-import { ISuperNode, ISuperElement, ISuperNodeList, ISuperDocument } from '../../base/interfaces/super';
-import { IGetRootNodeOptions } from '../../base/interfaces/official';
+import valueOrNode from '../../base/ValueOrNode';
+import { ISuperNode, ISuperElement, ISuperNodeList, ISuperDocument, ISuperHTMLCollection } from '../../base/interfaces/super';
+import { IGetRootNodeOptions, IDOMTokenList, IDocumentFragment } from '../../base/interfaces/official';
 import { SuperNodeGenerator, ISuperNodeProperties } from '../../base/super-klasses/SuperNode';
-import { createSuperNodeList, createSuperNode, createSuperDocument, createSuperElement } from '../create';
+import { createSuperNodeList, createSuperNode, createSuperDocument, createSuperElement, createSuperHTMLCollection, createDOMTokenList, createDocumentFragment } from '../create';
 import AttrIsolate from '../isolate-mixins/AttrIsolate';
 import CharacterDataIsolate from '../isolate-mixins/CharacterDataIsolate';
 import DocumentFragmentIsolate from '../isolate-mixins/DocumentFragmentIsolate';
@@ -101,6 +102,27 @@ export default class SuperNode extends SuperNodeBaseClass implements ISuperNode 
   }
 
   // properties
+
+  // Names that are an object on one element type and a value on another resolve by the type in the page (#205).
+  public get content(): Promise<string> | IDocumentFragment {
+    const { awaitedPath, awaitedOptions } = getState(this);
+    return valueOrNode(createDocumentFragment(awaitedPath.addProperty(this, 'content'), awaitedOptions));
+  }
+
+  public get rows(): Promise<string> | ISuperHTMLCollection | Promise<number> {
+    const { awaitedPath, awaitedOptions } = getState(this);
+    return valueOrNode(createSuperHTMLCollection(awaitedPath.addProperty(this, 'rows'), awaitedOptions));
+  }
+
+  public get sizes(): Promise<string> | IDOMTokenList {
+    const { awaitedPath, awaitedOptions } = getState(this);
+    return valueOrNode(createDOMTokenList(awaitedPath.addProperty(this, 'sizes'), awaitedOptions));
+  }
+
+  public get host(): Promise<string> | ISuperElement {
+    const { awaitedPath, awaitedOptions } = getState(this);
+    return valueOrNode(createSuperElement(awaitedPath.addProperty(this, 'host'), awaitedOptions));
+  }
 
   public get childNodes(): ISuperNodeList {
     const { awaitedPath, awaitedOptions } = getState(this);

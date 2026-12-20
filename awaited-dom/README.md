@@ -21,6 +21,13 @@ Changes from the generated source:
 - `@ulixee/js-path` imports are `@stag-org/js-path`.
 - `base/StateMachine.ts`: one cast, because TypeScript 4.8 and later no longer treat an
   unconstrained type parameter as an object.
+- `base/ValueOrNode.ts` (new) and the `content`, `rows`, `sizes` and `host` getters in
+  `impl/super-klasses/` (#205). The super classes mix in every element type, and `ClassMixer` lets
+  the last mixin win, so a name that is an object on one type and a value on another (`content` is
+  a string on `<meta>`, a fragment on `<template>`) resolved by whichever type sorted last. These
+  getters keep the object for chained calls and resolve to what the page returns, using
+  `AwaitedHandler.getValueOrNodePointer` and an optional known pointer in
+  `NodeFactory.createInstanceWithNodePointer`.
 
 The generated files are not linted. To regenerate them, run noderdom's `build:awaited-dom` and copy
 its `files/2-finalized/awaited-dom/` over `base/`, `impl/` and `docs.json`, then reapply the changes
