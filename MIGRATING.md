@@ -1054,6 +1054,10 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
   `Sec-Fetch-User` on a reload), no longer replaces a speculative navigation's `Accept` with a
   normal one, and puts `User-Agent` and `Accept-Language` where Chrome does. `hero.request` sends the
   client hints itself. _Unreleased, #258._
+- `speechSynthesis.getVoices()` marks one voice as the default, as Chrome does: the recorded
+  default when it speaks the session's language, else the first voice for that language. Hero
+  marked every voice in the session's language as the default (30 voices on macOS for en-US), and
+  changed the shared voice data, so one session's locale reached the next. _Unreleased, #264._
 
 ### Reliability
 

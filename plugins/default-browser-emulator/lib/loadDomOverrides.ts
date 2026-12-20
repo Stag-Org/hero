@@ -4,6 +4,7 @@ import IUserAgentData from '../interfaces/IUserAgentData';
 import DomOverridesBuilder from './DomOverridesBuilder';
 import { canDevtoolsOverrideNetworkState } from './helpers/setNativeDeviceOverrides';
 import { memorySizeBuckets, needsHeapSizeLimitPatch } from './Devices';
+import voicesForLocale from './helpers/voicesForLocale';
 import {
   shouldEnableLinuxFlaggedFeatures,
   splitPolyfillForNativeFeatures,
@@ -24,10 +25,7 @@ export default function loadDomOverrides(
     emulationProfile.browserEngine.isHeadlessNew !== true;
 
   const locale = emulationProfile.locale;
-  const voices = data.speech.voices?.map(x => {
-    x.default = !!locale?.includes(x.lang);
-    return x;
-  });
+  const voices = voicesForLocale(data.speech.voices, locale);
 
   let domPolyfill = data.domPolyfill;
   // On Linux, Chrome runs with Web Bluetooth and Web Share turned on (#98): they're Chrome's own, not polyfills

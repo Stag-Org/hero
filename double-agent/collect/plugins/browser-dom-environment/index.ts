@@ -12,7 +12,8 @@ import { dedicatedWorkerScript, loadDedicatedWorker } from './lib/dedicatedWorke
 import loadDomExtractorScript, { IDomExtractorPageMeta } from './lib/loadDomExtractorScript';
 
 export default class BrowserDomPlugin extends Plugin {
-  public override outputFiles = 2; // TODO: update to include workers as they are output
+  // the main window over http and https, plus three workers and three iframes over https
+  public override outputFiles = 8;
   private pendingByKey: { [key: string]: IResolvablePromise } = {};
 
   public initialize() {
@@ -34,40 +35,24 @@ export default class BrowserDomPlugin extends Plugin {
 
     const pages: IPluginPage[] = [];
     ['http', 'https'].forEach(protocol => {
-      pages.push(
-        { route: this.routes[protocol]['/'], waitForReady: true, name: PageNames.BrowserDom },
-        // {
-        //   route: this.routes[protocol]['/load-service-worker'],
-        //   waitForReady: true,
-        //   name: PageNames.ServiceWorkerDom,
-        // },
-        // {
-        //   route: this.routes[protocol]['/load-shared-worker'],
-        //   waitForReady: true,
-        //   name: PageNames.SharedWorkerDom,
-        // },
-        // {
-        //   route: this.routes[protocol]['/load-dedicated-worker'],
-        //   waitForReady: true,
-        //   name: PageNames.DedicatedWorkerDom,
-        // },
-        // {
-        //   route: this.routes[protocol]['/load-iframe'],
-        //   waitForReady: true,
-        //   name: PageNames.IFrameDom,
-        // },
-        // {
-        //   route: this.routes[protocol]['/load-iframe-sandbox'],
-        //   waitForReady: true,
-        //   name: PageNames.IFrameSandboxDom,
-        // },
-        // {
-        //   route: this.routes[protocol]['/load-iframe-cross-domain'],
-        //   waitForReady: true,
-        //   name: PageNames.IFrameCrossDomainDom,
-        // },
-      );
+      pages.push({
+        route: this.routes[protocol]['/'],
+        waitForReady: true,
+        name: PageNames.BrowserDom,
+      });
     });
+    // each scope a detector can compare with the main window, over https only (a dump takes a while)
+    const scopePages: [string, PageNames][] = [
+      ['/load-dedicated-worker', PageNames.DedicatedWorkerDom],
+      ['/load-shared-worker', PageNames.SharedWorkerDom],
+      ['/load-service-worker', PageNames.ServiceWorkerDom],
+      ['/load-iframe', PageNames.IFrameDom],
+      ['/load-iframe-sandbox', PageNames.IFrameSandboxDom],
+      ['/load-iframe-cross-domain', PageNames.IFrameCrossDomainDom],
+    ];
+    for (const [path, name] of scopePages) {
+      pages.push({ route: this.routes.https[path], waitForReady: true, name });
+    }
     this.registerPages(...pages);
   }
 
@@ -168,6 +153,11 @@ export default class BrowserDomPlugin extends Plugin {
     const profileData = ctx.requestDetails.bodyJson as IProfileData;
     ctx.session.savePluginProfileData<IProfileData>(this, profileData, { filenameSuffix });
     this.pendingByKey[pendingKey]?.resolve();
+    // the cross-domain iframe saves from an opaque origin; without this its fetch fails
+    if (ctx.req.headers.origin) {
+      ctx.res.setHeader('Access-Control-Allow-Origin', ctx.req.headers.origin);
+      ctx.res.setHeader('Vary', 'Origin');
+    }
     ctx.res.end();
   }
 

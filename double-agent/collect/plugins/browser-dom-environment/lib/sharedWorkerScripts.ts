@@ -31,9 +31,9 @@ export function sharedWorkerScript(ctx: IRequestContext) {
   ctx.res.end(`
     ${loadDomExtractorScript()};
     onconnect = async message => {
-		  const port = message.ports[0];
-      await runDomExtractor('self', ${JSON.stringify(pageMeta)}');
-		  port.postMessage('done');
-	  }
+      const port = message.ports[0];
+      await new DomExtractor('self', ${JSON.stringify(pageMeta)}).runAndSave();
+      port.postMessage('done');
+    }
   `);
 }
