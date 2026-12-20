@@ -1,7 +1,7 @@
 import ITcpProfile from '@double-agent/collect/plugins/tcp/interfaces/IProfile';
 import RealUserAgents from '@stag-org/real-user-agents';
-import ExpectedValueCheck from './checks/ExpectedValueCheck';
-import ExpectedValuesCheck from './checks/ExpectedValuesCheck';
+import ExpectedValueCheck from '@double-agent/analyze/lib/checks/ExpectedValueCheck';
+import ExpectedValuesCheck from '@double-agent/analyze/lib/checks/ExpectedValuesCheck';
 
 export default class CheckGenerator {
   public readonly ttlChecks = [];

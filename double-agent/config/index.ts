@@ -63,6 +63,8 @@ export default class Config {
     tcpNetworkDevice: env.TCP_NETWORK_DEVICE,
     tcpDebug: parseEnvBool(env.TCP_DEBUG),
     tlsPrintRaw: parseEnvBool(env.TLS_PRINT_RAW),
+    // UDP port of the WebRTC plugin's STUN server; unset uses Google's STUN server instead
+    stunPort: parseEnvInt(env.STUN_PORT),
 
     // path to letsencrypt certs
     enableLetsEncrypt: parseEnvBool(env.LETSENCRYPT),

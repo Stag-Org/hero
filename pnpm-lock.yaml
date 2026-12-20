@@ -834,6 +834,15 @@ importers:
         specifier: 2.0.0-alpha.37
         version: link:../../../collect/plugins/browser-speech
 
+  double-agent/analyze/plugins/browser-webrtc:
+    dependencies:
+      '@double-agent/analyze':
+        specifier: 2.0.0-alpha.37
+        version: link:../..
+      '@double-agent/collect-browser-webrtc':
+        specifier: 2.0.0-alpha.37
+        version: link:../../../collect/plugins/browser-webrtc
+
   double-agent/analyze/plugins/http-assets:
     dependencies:
       '@double-agent/analyze':
@@ -1115,6 +1124,15 @@ importers:
       '@types/diff':
         specifier: ^4.0.2
         version: 4.0.2
+
+  double-agent/collect/plugins/browser-webrtc:
+    dependencies:
+      '@double-agent/collect':
+        specifier: 2.0.0-alpha.37
+        version: link:../..
+      '@double-agent/config':
+        specifier: 2.0.0-alpha.37
+        version: link:../../../config
 
   double-agent/collect/plugins/http-assets:
     dependencies:

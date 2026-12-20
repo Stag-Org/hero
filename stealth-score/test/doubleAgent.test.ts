@@ -58,6 +58,7 @@ const pluginIds = [
   'browser-fingerprints',
   'browser-fonts',
   'browser-speech',
+  'browser-webrtc',
   'http-assets',
   'http-basic-cookies',
   'http-basic-headers',
