@@ -692,6 +692,37 @@ describe('basic MitM tests', () => {
       await mitmServer.close();
     },
   );
+
+  it.each([
+    ['CONNECT', 'CONNECT example.org:443 HTTP/1.1\r\nHost: example.org:443\r\n'],
+    ['http', 'GET http://example.org/ HTTP/1.1\r\nHost: example.org\r\n'],
+    [
+      'websocket upgrade',
+      'GET http://example.org/ws HTTP/1.1\r\nHost: example.org\r\nConnection: Upgrade\r\n' +
+        'Upgrade: websocket\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n',
+    ],
+  ])(
+    'should answer a %s request with a malformed Proxy-Authorization header with a 407',
+    async (_kind, rawRequest) => {
+      const mitmServer = await MitmServer.start(certificateGenerator);
+      Helpers.needsClosing.push(mitmServer);
+
+      const client = new Socket();
+      const gotResponse = createPromise<string>(5e3, 'No response from the proxy');
+      client.once('data', data => gotResponse.resolve(data.toString()));
+      client.on('error', () => null);
+      client.connect(mitmServer.port!, 'localhost', () =>
+        client.write(`${rawRequest}Proxy-Authorization: Basic\r\n\r\n`),
+      );
+
+      try {
+        expect(await gotResponse.promise).toMatch(/^HTTP\/1.1 407/);
+      } finally {
+        client.destroy();
+        await mitmServer.close();
+      }
+    },
+  );
 });
 
 /** The count once it has stopped changing for half a second (or after 20 seconds). */
