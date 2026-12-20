@@ -366,8 +366,8 @@ export interface IRequestSessionHttpErrorEvent {
   error: Error;
 }
 
-function stringToRegex(str: string): RegExp {
-  if (str.startsWith('*')) str = `.*${str.slice(1)}`;
-  const escaped = str.replace(/\/\*/g, '.*').replace(/[-[/\]{}()+?.,\\^$|#\s]/g, '\\$&');
+export function stringToRegex(str: string): RegExp {
+  // every * is a wildcard (leading, mid-path or trailing); everything else matches literally (#195)
+  const escaped = str.replace(/[-[/\]{}()*+?.,\\^$|#\s]/g, '\\$&').replace(/\\\*/g, '.*');
   return new RegExp(escaped);
 }

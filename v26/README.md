@@ -120,16 +120,10 @@ from `https://github.com/Stag-Org/hero/releases/download/v<package version>` (ov
 installed, and fails otherwise. Ulixee's `v2.0.0-alpha.34` binaries send Chrome 133's ClientHello for every Chrome
 from 133 up, so they are wrong for Chrome 144+ and the fork no longer uses them.
 
-To release (needs the Go change merged first):
-
-1. Bump every package to the next version, for example `2.0.0-alpha.35`, so the tag and the package versions agree
-   (`lerna.json`, every `package.json` version and the `@stag-org/*` dependency versions; `@lerna-lite/version` is a
-   dev dependency).
-2. Push the tag `v2.0.0-alpha.35` from that commit. `new-version.yml` runs GoReleaser, which creates the GitHub release
-   with `connect_<version>_{linux,mac,win}_{x86_64,arm64}.gz` and `connect.checksum`.
-3. Publish the packages: run the "Publish Packages" workflow with the tag (for example `v2.0.0-alpha.36`) once the
-   tag's "New Version" run has finished. It skips versions that are already published. The repository is public, so
-   installs download the binary without a token.
+To release, follow [RELEASING.md](../RELEASING.md): a release pull request bumps the versions, then one run of the
+**Release** workflow builds `connect_<version>_{linux,mac,win}_{x86_64,arm64}.gz` and `connect.checksum` with
+GoReleaser, pushes the tag, creates the GitHub release and publishes the packages. The repository is public, so
+installs download the binary without a token.
 
 ## Stag-Org's Chrome packages (`Stag-Org/chrome-versions`)
 

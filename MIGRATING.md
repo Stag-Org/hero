@@ -1093,6 +1093,17 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
   kind of worker has its own polyfill (`dom-polyfill-workers-when-runtime-linux.json` in the
   emulator data), built from the references' worker dumps against Linux Chrome's. Before, workers
   showed the Linux host's objects. _Since 2.0.0-alpha.38, #271._
+- Replays (Time Travel, detached elements and their HTML) keep text and attribute values that
+  contain `,null`. Replay shortened its recorded rows by rewriting `,null` to `,` in the whole
+  text, which also cut it out of strings: `"1,null,2"` came back as `"1,,2"`. _Unreleased, #186._
+- A `*` anywhere in a URL pattern given as a string (`blockedResourceUrls`, resource waits,
+  interceptors) matches any text, so `https://site.test/api/*/items` works. Before, a `*`
+  after a `/` or at the start matched only literal dots, so a wildcard in the middle never matched.
+  _Unreleased, #195._
+- A network mock (`page.setNetworkRequestInterceptor`, used by Time Travel) that answers with an
+  empty body is sent to the page. Before, an empty body sent the request to the live network:
+  Time Travel replays fetched empty resources, and scripts it means to skip, from the real site.
+  _Unreleased, #196._
 - WebGL `getParameter()` and `getShaderPrecisionFormat()` read their arguments as Chrome does
   (WebIDL `unsigned long`), so `getParameter(37446.5)`, `getParameter('37446')` or
   `getParameter(new Number(37446))` return the emulated GPU. Before, only a plain number did, and
