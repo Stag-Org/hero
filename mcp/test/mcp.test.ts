@@ -123,6 +123,12 @@ beforeAll(async () => {
       window.addEventListener('message', () => (location.href = ${JSON.stringify(ctx.query.to)}));
     </script></body></html>`;
   });
+  koaServer.get('/login', ctx => {
+    ctx.body = `<html><body>
+      <label for="user">User</label><input id="user" value="ada">
+      <label for="pw">Password</label><input id="pw" type="password" value="initial-pass-value">
+    </body></html>`;
+  });
 });
 afterAll(Helpers.afterAll);
 afterEach(Helpers.afterEach);
@@ -486,6 +492,20 @@ test("Chrome's page for a load that failed can still be read", async () => {
   await expect(call(client, 'navigate', { url })).rejects.toThrow();
   expect(await call(client, 'snapshot')).toContain('Page: ');
   expect(await call(client, 'read_markdown')).toContain('Source: ');
+});
+
+test('a snapshot shows a password field without its value', async () => {
+  const client = await connect();
+  await call(client, 'navigate', { url: `${baseUrl}/login` });
+  let snapshot = await call(client, 'snapshot');
+  expect(snapshot).toMatch(/textbox "User" \[ref=\d+] value="ada"/);
+  expect(snapshot).toMatch(/textbox "Password" \[ref=\d+] type=password filled/);
+  expect(snapshot).not.toContain('initial-pass-value');
+
+  await call(client, 'type', { ref: refOf(snapshot, 'Password'), text: 'typed-pass-value' });
+  snapshot = await call(client, 'snapshot');
+  expect(snapshot).toMatch(/textbox "Password" \[ref=\d+] type=password filled/);
+  expect(snapshot).not.toContain('typed-pass-value');
 });
 
 test('the HTTP transport refuses a connection without the token', async () => {
