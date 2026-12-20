@@ -125,6 +125,16 @@ test('checks wait for references that read the values', () => {
   expect(scoreAgainst(BrowserFingerprints, 'browser-fingerprints', [older], headless)).toEqual([]);
 });
 
+test('a window with no outer size is not compared', () => {
+  // BrowserStack's Windows machines report outerWidth and outerHeight 0
+  const hidden = { outerWidth: 0, outerHeight: 0, innerWidth: 988, innerHeight: 605 };
+  const reference = fingerprint({ window: hidden });
+  const tested = fingerprint();
+  expect(scoreAgainst(BrowserFingerprints, 'browser-fingerprints', [reference], tested)).toEqual(
+    [],
+  );
+});
+
 test('time zone offsets count west of UTC as positive', () => {
   expect(offsetOfTimeZone('America/Los_Angeles', Date.UTC(2026, 11, 19))).toBe(480);
   expect(offsetOfTimeZone('America/Los_Angeles', Date.UTC(2026, 6, 1))).toBe(420);

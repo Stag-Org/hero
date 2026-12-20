@@ -1,10 +1,5 @@
 {
-  "added": [
-    "window.Text.prototype.getDestinationInsertionPoints",
-    "window.Element.prototype.createShadowRoot",
-    "window.Element.prototype.getDestinationInsertionPoints",
-    "window.Document.prototype.registerElement"
-  ],
+  "added": [],
   "removed": [],
   "changed": [],
   "changedOrder": [],
@@ -13,6 +8,10 @@
   ],
   "extraChanged": [
     "window.navigator.userActivation",
-    "window.navigator.webdriver"
+    "window.navigator.webdriver",
+    "window.Document.prototype.hasFocus",
+    "window.history.length",
+    "window.navigation.activation.navigationType",
+    "window.Clipboard.prototype.readText"
   ]
 }

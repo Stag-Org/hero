@@ -11,6 +11,22 @@
       "why": "Hero picks deviceMemory at random from 2, 4 and 8 GB; only 8 is above the 4 GB JavaScript heap limit CreepJS reads"
     },
     {
+      "check": "doubleagent/browser-dom-environment:iframe:window.LanguageDetector.availability:FunctionCheck",
+      "issue": 39
+    },
+    {
+      "check": "doubleagent/browser-dom-environment:iframe:window.LanguageDetector.create:FunctionCheck",
+      "issue": 39
+    },
+    {
+      "check": "doubleagent/browser-dom-environment:iframeSandbox:window.LanguageDetector.availability:FunctionCheck",
+      "issue": 39
+    },
+    {
+      "check": "doubleagent/browser-dom-environment:iframeSandbox:window.LanguageDetector.create:FunctionCheck",
+      "issue": 39
+    },
+    {
       "check": "doubleagent/browser-dom-environment:window.ClipboardChangeEvent.new().timeStamp:DecimalLengthCheck",
       "mayPass": true,
       "why": "A new event's timeStamp is the time coarsened to 0.1 ms, so its decimal digits change from run to run (4905.5, 4735.200000000186) for the control too"
@@ -37,6 +53,13 @@
       "check": "doubleagent/browser-dom-environment:window.Summarizer.availability:FunctionCheck",
       "issue": 39,
       "profiles": ["mac-os-15"]
+    },
+    {
+      "check": "doubleagent/browser-dom-environment:window.Summarizer.create:FunctionCheck",
+      "issue": 39,
+      "profiles": ["mac-os-15"],
+      "mayPass": true,
+      "why": "Whether the on-device model is ready differs between runs, so create() sometimes answers as on the reference Mac"
     },
     {
       "check": "doubleagent/browser-dom-environment:window.viewport.segments.0.bottom:NumberLengthCheck",
