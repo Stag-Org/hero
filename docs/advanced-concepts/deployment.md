@@ -4,29 +4,21 @@ Hero's architecture is split into two processes: a Client and a Core. It's recom
 
 When you start to think about deploying Hero onto a server, you have a few options:
 
-## Launch a Ulixee Cloud
+## Run the Hero Core service image
 
-> **Not available in this fork.** Ulixee Cloud runs Ulixee's own Hero Core, which a `@stag-org/hero`
-> client doesn't accept, and Ulixee's platform isn't maintained. Use `CoreServer` instead (see
-> [Running Core for More Than One Client](./multiple-clients.md) and `examples/server.ts`).
-> [Cloud](../futures/cloud.md) discusses what may replace it. The section below is Ulixee's.
+The `server` target of [`docker/Dockerfile`](https://github.com/Stag-Org/hero/blob/main/docker/Dockerfile) runs Hero Core behind a `CoreServer` with headed Chrome on a virtual display. Start it on any machine with Docker, and point clients at it. Building it, its variables and the runbook (starting and stopping it, rotating the token, deploying a new version, reading logs) are in [docker/README.md](https://github.com/Stag-Org/hero/blob/main/docker/README.md#hero-core-as-a-service).
 
-The easiest solution is to use the `@ulixee/cloud` package. See details of the Ulixee Cloud [here](https://ulixee.org/docs/cloud).
-
-You can either launch our pre-built [docker](https://github.com/ulixee/ulixee/tree/main/cloud/tools/docker) image, or start Ulixee Cloud via a simple script. Make sure to open the port you allocate on any firewall that a client might have to pass through:
-
-```javascript
-const { CloudNode } = require('@ulixee/cloud');
-
-(async () => {
-  const cloudNode = new CloudNode();
-  await cloudNode.listen({ port: 7007 });
-})();
+```bash
+docker build -f docker/Dockerfile --secret id=npmrc,src=$HOME/.npmrc --target server -t hero-core-service .
+docker run -d --name hero-core --init --shm-size=2g -p 127.0.0.1:1818:1818 \
+  -e HERO_CORE_AUTH_TOKEN="$HERO_CORE_AUTH_TOKEN" hero-core-service
 ```
+
+> Ulixee Cloud (`@ulixee/cloud`) is not available in this fork: it runs Ulixee's own Hero Core, which a `@stag-org/hero` client doesn't accept, and Ulixee's platform isn't maintained. [Cloud](../futures/cloud.md) discusses what may replace the rest of it.
 
 ### Setting Up the Client
 
-Your [Hero](../basic-client/hero.md) instance must be configured to point at this Remote Core (and any others you've set up).
+Your [Hero](../basic-client/hero.md) instance must be configured to point at this Remote Core. Set `HERO_CORE_HOST` and `HERO_CORE_AUTH_TOKEN` and create `new Hero()` with no options, or pass them yourself:
 
 NOTE: you can use the `@stag-org/hero` npm package if you don't want to install a full browser engine on the machine coordinating all your scrapes. That example is shown below.
 
@@ -36,13 +28,16 @@ const Hero = require('@stag-org/hero');
 (async () => {
   const hero = new Hero({
     connectionToCore: {
-      host: `${SERVERIP}:7007`,
+      host: 'localhost:1818',
+      authToken: process.env.HERO_CORE_AUTH_TOKEN,
     },
   });
 
-  await hero.goto('https://ulixee.org');
+  await hero.goto('https://example.org');
 })().catch(console.log);
 ```
+
+The server speaks plain `ws://`. Keep it on a private network or behind TLS (see [Secure deployment](#secure-deployment-via-nginx-ssl-and-basic-auth) below) before clients reach it over the internet.
 
 ## Fullstack
 
