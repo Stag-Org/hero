@@ -25,18 +25,13 @@ export function parseRawHeaders(rawHeaders: string[]): IHttpHeaders {
   return headers;
 }
 
-// lower-cased header names: a Map, so 'constructor' isn't Object.prototype's (#180), and bounded, since names come
-// from websites
-const lowerCaseMap = new Map<string, string>();
-
+/**
+ * A header name in lower case. Nothing is cached: names come from websites, so a cache would keep every name a
+ * website sends (however long). Lower-casing a name is cheap, and one already in lower case comes back as the same
+ * string.
+ */
 export function toLowerCase(header: string): string {
-  let lower = lowerCaseMap.get(header);
-  if (lower === undefined) {
-    lower = header.toLowerCase();
-    if (lowerCaseMap.size >= 10_000) lowerCaseMap.clear();
-    lowerCaseMap.set(header, lower);
-  }
-  return lower;
+  return header.toLowerCase();
 }
 
 /**
