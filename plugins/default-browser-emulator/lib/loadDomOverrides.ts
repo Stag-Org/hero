@@ -118,10 +118,6 @@ export default function loadDomOverrides(
     concurrency: required(deviceProfile.hardwareConcurrency, 'hardwareConcurrency'),
   });
 
-  if (Number(emulationProfile.browserEngine.fullVersion.split('.')[0]) >= 109) {
-    domOverrides.addOverrideAndUseConfig(InjectedScript.PERFORMANCE, undefined);
-  }
-
   domOverrides.addOverrideAndUseConfig(InjectedScript.POLYFILL_ADD, {
     itemsToAdd: domPolyfill?.add ?? [],
   });

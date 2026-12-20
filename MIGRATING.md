@@ -1116,6 +1116,14 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
   scripts no longer call `Array.prototype.at` (which a page can replace to watch them), and
   `self` stays Chrome's accessor (Hero reassigned it, which made it a plain value). Hero no longer
   logs prevented page errors to the console. _Unreleased, #178._
+- The `performance` emulator script is gone, with its config key. It set `activationStart` and
+  `renderBlockingStatus` on navigation entries, which Chrome 130 and later report themselves on
+  Linux, and it redefined the prototype getters on every `getEntries()` call: the getter changed
+  identity, returned a value for a foreign object instead of throwing, and a stylesheet in `<head>`
+  reported `non-blocking`. _Unreleased, #181._
+- `performance.memory.jsHeapSizeLimit` and `console.memory.jsHeapSizeLimit` report the emulated
+  device's limit on `http:` pages too; the patch only ran in workers and on `https:` pages.
+  _Unreleased, #183._
 
 ### Reliability
 
