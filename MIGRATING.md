@@ -1044,6 +1044,16 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
   stored site. Chrome preconnected to every stored origin while Hero installed the storage, and Hero
   checked whether the site speaks HTTP/2, so each site saw a TLS handshake from the session's IP at
   every session start. Hero now refuses those preconnects. _Unreleased, #127._
+- A page whose server sends `103 Early Hints` gets its hinted resources fetched early, as in Chrome.
+  Hero's MITM didn't pass the 103 on, so Chrome only fetched them once the final response arrived,
+  and the website could tell from its logs that the hint was ignored. _Unreleased, #259._
+- Request headers match Chrome's on the request kinds Hero's recorded orders don't cover: downloads,
+  workers' scripts and requests, `<link rel=prefetch>`, speculation rules prefetch and prerender,
+  EventSource, `sendBeacon`, reloads and early hints. Hero no longer adds a header Chrome didn't send
+  (client hints on a download or a worker's request, a navigation's `Accept` on a download,
+  `Sec-Fetch-User` on a reload), no longer replaces a speculative navigation's `Accept` with a
+  normal one, and puts `User-Agent` and `Accept-Language` where Chrome does. `hero.request` sends the
+  client hints itself. _Unreleased, #258._
 - `speechSynthesis.getVoices()` marks one voice as the default, as Chrome does: the recorded
   default when it speaks the session's language, else the first voice for that language. Hero
   marked every voice in the session's language as the default (30 voices on macOS for en-US), and

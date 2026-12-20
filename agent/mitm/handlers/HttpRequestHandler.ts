@@ -37,6 +37,7 @@ export default class HttpRequestHandler extends BaseHttpHandler {
         this.cleanup();
         return;
       }
+      this.forwardEarlyHints(proxyToServerRequest);
 
       type HttpServerResponse = [
         response: NonNullable<IMitmRequestContext['serverToProxyResponse']>,
@@ -181,6 +182,48 @@ export default class HttpRequestHandler extends BaseHttpHandler {
       // drown errors
     }
     this.cleanup();
+  }
+
+  /**
+   * Passes a server's 103 Early Hints on to Chrome, which starts fetching the hinted resources before the final
+   * response (over HTTP/2 and HTTP/3; Chrome ignores them on HTTP/1.1). Without this, a website could tell from its
+   * logs that the hint was never acted on (#259).
+   */
+  private forwardEarlyHints(proxyToServerRequest: http.ClientRequest | ClientHttp2Stream): void {
+    const events = this.context.events;
+    if (proxyToServerRequest instanceof http.ClientRequest) {
+      events.on(proxyToServerRequest, 'information', info => {
+        if (info.statusCode === 103) this.writeEarlyHints(info.headers);
+      });
+    } else {
+      // an HTTP/2 stream emits 'headers' for each block of 1xx informational headers
+      events.on(proxyToServerRequest, 'headers', headers => {
+        if (Number(headers[':status']) === 103) this.writeEarlyHints(headers);
+      });
+    }
+  }
+
+  private writeEarlyHints(headers: http.IncomingHttpHeaders): void {
+    const response = this.context.proxyToClientResponse;
+    if (!response || response.headersSent) return;
+
+    const hints: Record<string, string | string[]> = {};
+    for (const [name, value] of Object.entries(headers)) {
+      if (name.startsWith(':') || value === undefined) continue;
+      hints[name] = value;
+    }
+    // Node sends early hints only with a Link header, as they have no other use
+    if (!hints.link) return;
+
+    try {
+      response.writeEarlyHints(hints);
+    } catch (error) {
+      log.info('MitmHttpRequest.EarlyHintsError', {
+        sessionId: this.context.requestSession?.sessionId ?? null,
+        url: this.context.url.href,
+        error,
+      });
+    }
   }
 
   private bindErrorListeners(): void {
