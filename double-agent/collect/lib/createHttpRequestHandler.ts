@@ -28,7 +28,7 @@ export default function createHttpRequestHandler(
       await handleRequest(server, serverContext, req, res);
     } catch (err) {
       console.log('Request error %s %s', req.method, String(req.url).replace(/\n|\r/g, ''), err);
-      sendError(res, 500);
+      sendError(res, err?.status === 413 ? 413 : 500);
     }
   };
 }

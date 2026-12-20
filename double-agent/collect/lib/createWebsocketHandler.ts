@@ -11,7 +11,12 @@ export default function createWebsocketHandler(
   server: BaseServer,
   detectionContext: IServerContext,
 ): (req: http.IncomingMessage, socket: net.Socket, head) => Promise<void> {
-  const wss = new WebSocket.Server({ clientTracking: false, noServer: true });
+  // the plugins' messages are short: at most 1 MB (ws's default is 100 MB)
+  const wss = new WebSocket.Server({
+    clientTracking: false,
+    noServer: true,
+    maxPayload: 1024 * 1024,
+  });
 
   return async function websocketHandler(
     req: http.IncomingMessage,
