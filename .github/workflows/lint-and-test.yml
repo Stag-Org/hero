@@ -89,8 +89,9 @@ jobs:
           go-version-file: agent/mitm-socket/go/go.mod
           cache-dependency-path: agent/mitm-socket/go/go.sum
 
-      # Compares the ClientHello Hero sends with captured Chrome hellos (emulate_tls_test.go)
-      - run: go test -v ./...
+      # Compares the ClientHello Hero sends with captured Chrome hellos (emulate_tls_test.go).
+      # -race: the piper's goroutines share state (domain_socket_piper_test.go, #199)
+      - run: go test -race -v ./...
 
       - run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
 

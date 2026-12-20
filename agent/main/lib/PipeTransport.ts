@@ -23,7 +23,9 @@ const { log } = Log(module);
 
 export class PipeTransport implements IConnectionTransport {
   pipeWrite: NodeJS.WritableStream;
-  pendingMessage: string;
+  // raw bytes of the message still being read: decoding a chunk on its own would break a UTF-8
+  // character split across two chunks (#198)
+  pendingChunks: Buffer[] = [];
   events = new EventSubscriber();
   isClosed = false;
   connectedPromise = new Resolvable<void>();
@@ -36,7 +38,6 @@ export class PipeTransport implements IConnectionTransport {
     const pipeWrite = childProcess.stdio[3] as NodeJS.WritableStream;
     const pipeRead = childProcess.stdio[4] as NodeJS.ReadableStream;
     this.pipeWrite = pipeWrite;
-    this.pendingMessage = '';
     this.events.on(pipeRead, 'data', this.onData.bind(this));
     this.events.on(pipeRead, 'close', this.onReadClosed.bind(this));
     this.events.on(pipeRead, 'error', error => {
@@ -90,21 +91,16 @@ export class PipeTransport implements IConnectionTransport {
 
   private onData(buffer: Buffer): void {
     this.connectedPromise.resolve();
-    let end = buffer.indexOf('\0');
-    if (end === -1) {
-      this.pendingMessage += buffer.toString();
-      return;
-    }
-    const message = this.pendingMessage + buffer.toString(undefined, 0, end);
-    this.emit(message);
-
-    let start = end + 1;
-    end = buffer.indexOf('\0', start);
+    let start = 0;
+    let end = buffer.indexOf(0);
     while (end !== -1) {
-      this.emit(buffer.toString(undefined, start, end));
+      const tail = buffer.subarray(start, end);
+      const bytes = this.pendingChunks.length ? Buffer.concat([...this.pendingChunks, tail]) : tail;
+      this.pendingChunks.length = 0;
+      this.emit(bytes.toString('utf8'));
       start = end + 1;
-      end = buffer.indexOf('\0', start);
+      end = buffer.indexOf(0, start);
     }
-    this.pendingMessage = buffer.toString(undefined, start);
+    if (start < buffer.length) this.pendingChunks.push(buffer.subarray(start));
   }
 }

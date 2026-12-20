@@ -1104,6 +1104,15 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
   empty body is sent to the page. Before, an empty body sent the request to the live network:
   Time Travel replays fetched empty resources, and scripts it means to skip, from the real site.
   _Unreleased, #196._
+- With the MITM cache on (`ULX_MITM_ENABLED_CACHE`), a `304` is answered from the cached copy whose
+  etag was sent, even if the shared cache dropped that entry while the request was out. Before,
+  the page got an empty `200`. _Unreleased, #197._
+- Plugins with an asynchronous `configure` finish it before the browser, browser context or
+  browserless network stack starts. Before, startup did not wait for it. A `configure` that fails
+  is logged. _Unreleased, #202._
+- Messages from Chrome's pipe and from the TLS helper are decoded as whole messages, so a UTF-8
+  character split across two reads stays intact; the helper's connection state is now safe across
+  its threads. Neither problem was seen in practice. _Unreleased, #198, #199, #200._
 - WebGL `getParameter()` and `getShaderPrecisionFormat()` read their arguments as Chrome does
   (WebIDL `unsigned long`), so `getParameter(37446.5)`, `getParameter('37446')` or
   `getParameter(new Number(37446))` return the emulated GPU. Before, only a plain number did, and
