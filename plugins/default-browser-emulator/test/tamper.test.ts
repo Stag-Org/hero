@@ -14,6 +14,7 @@ import Pool from '@stag-org/unblocked-agent/lib/Pool';
 import { LoadStatus } from '@stag-org/unblocked-specification/agent/browser/Location';
 import BrowserEmulator, { defaultBrowserEngine as emulatorBrowserEngine } from '../index';
 import { needsHeapSizeLimitPatch } from '../lib/Devices';
+import mediaAnswers from '../lib/helpers/mediaAnswers';
 import {
   ITamperReport,
   tamperProbePageScript,
@@ -27,6 +28,16 @@ const nativeRtt = chromeMajor >= 142;
 // Chrome before 139 can't set every client hint natively, so navigator.userAgentData comes from the injected script
 // (lib/loadDomOverrides canDevtoolsSetEveryClientHint); the weekly Chrome 130 and 135 runs go that way
 const nativeClientHints = chromeMajor >= 139;
+
+// lib/helpers/mediaAnswers: what the emulated machine answers about media (#269)
+const mediaAnswerFunctions = [
+  'AudioDecoder.isConfigSupported',
+  'AudioEncoder.isConfigSupported',
+  'MediaCapabilities.prototype.decodingInfo',
+  'MediaCapabilities.prototype.encodingInfo',
+  'VideoDecoder.isConfigSupported',
+  'VideoEncoder.isConfigSupported',
+];
 
 let server: ITestHttpServer<any>;
 
@@ -50,6 +61,8 @@ async function probe(
   worker: ITamperReport;
   patchesHeapSizeLimit: boolean;
   modifiesCanvasFormat: boolean;
+  answersMedia: boolean;
+  polyfillsWorkers: boolean;
 }> {
   const agent = pool.createAgent({
     logger,
@@ -75,7 +88,17 @@ async function probe(
         profile.deviceProfile.maxHeapSize,
         Number(profile.browserEngine!.fullVersion.split('.')[0]),
       );
-    return { ...reports, patchesHeapSizeLimit, modifiesCanvasFormat };
+    // data built from references that recorded media answers (Chrome 158 and later) replaces the media questions
+    const answersMedia = !!mediaAnswers((agent.plugins.instances[0] as any)?.data?.codecs);
+    // data built from Linux worker dumps (#271) gives workers the emulated system's objects
+    const polyfillsWorkers = !!(agent.plugins.instances[0] as any)?.data?.workerDomPolyfill;
+    return {
+      ...reports,
+      patchesHeapSizeLimit,
+      modifiesCanvasFormat,
+      answersMedia,
+      polyfillsWorkers,
+    };
   } finally {
     await agent.close();
   }
@@ -203,6 +226,8 @@ describeOnLinux('a session with the default emulator', () => {
       'Object.keys',
       // macOS and Windows prefer bgra8unorm, Linux rgba8unorm
       ...(reports.modifiesCanvasFormat ? ['GPU.prototype.getPreferredCanvasFormat'] : []),
+      // the emulated machine's media answers (#269)
+      ...(reports.answersMedia ? mediaAnswerFunctions : []),
       // emulated camera and microphone ids
       'MediaDevices.prototype.enumerateDevices',
       // emulated memory (the heap size limit only on a machine whose own limit rounds differently)
@@ -231,6 +256,20 @@ describeOnLinux('a session with the default emulator', () => {
       'WorkerNavigator.prototype.deviceMemory (get)',
       'WorkerNavigator.prototype.platform (get)',
       'WorkerNavigator.prototype.userAgent (get)',
+      // the worker polyfill (#271): macOS workers have BarcodeDetector, put where macOS has it in the key order
+      ...(reports.polyfillsWorkers
+        ? [
+            'BarcodeDetector.getSupportedFormats',
+            'BarcodeDetector.prototype.detect',
+            'Object.getOwnPropertyDescriptors',
+            'Object.getOwnPropertyNames',
+            'Object.keys',
+          ]
+        : []),
+      // WebCodecs isn't there yet when Hero's worker scripts run in a dedicated worker, so only these (#269)
+      ...(reports.answersMedia
+        ? ['MediaCapabilities.prototype.decodingInfo', 'MediaCapabilities.prototype.encodingInfo']
+        : []),
       ...olderChromeReplacements,
     ];
     expect([...new Set(names(reports.page))].sort()).toEqual(expectedPage.sort());

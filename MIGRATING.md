@@ -1067,7 +1067,13 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
   each codec (H.264, HEVC, VP8, VP9, AV1, AAC, Opus, FLAC, MP3), in pages and workers. A Linux server
   says it can't decode or encode HEVC, encode AAC, or decode H.264 power-efficiently, where a Mac
   says it can. Only the answer changes: a page that then decodes HEVC on a Linux host still fails.
-  Needs emulator data built from references that recorded the answers. _Unreleased, #269._
+  In a dedicated worker the WebCodecs methods keep the host's answer: Chrome adds WebCodecs there
+  after Hero's worker scripts have run. _Unreleased, #269._
+- Dedicated, shared and service workers get the emulated system's objects: a macOS profile's
+  workers have `BarcodeDetector` and no `Notification.prototype.image`, in macOS's key order. Each
+  kind of worker has its own polyfill (`dom-polyfill-workers-when-runtime-linux.json` in the
+  emulator data), built from the references' worker dumps against Linux Chrome's. Before, workers
+  showed the Linux host's objects. _Unreleased, #271._
 
 ### Reliability
 
