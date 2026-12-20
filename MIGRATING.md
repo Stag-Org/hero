@@ -1134,6 +1134,11 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
 - An exported user profile keeps the IndexedDB records of origins the session has left. Hero keeps a
   copy of an origin's records as they change, since Chrome reads them only through a page of that
   origin. Before, those origins were exported with no records. _Unreleased, #204._
+- A chained read of `content`, `rows`, `sizes` or `host` resolves by the element type in the page:
+  `await document.querySelector('meta').content` is the meta's string and a `<template>`'s
+  `content` a fragment you can query. Before, the chain used one element type's getter for all of
+  them, so the meta read (and `table.rows.length`, `link.sizes.length`, and an anchor's `host` read
+  through a generic node) returned `null` or `undefined`. _Unreleased, #205._
 - WebGL `getParameter()` and `getShaderPrecisionFormat()` read their arguments as Chrome does
   (WebIDL `unsigned long`), so `getParameter(37446.5)`, `getParameter('37446')` or
   `getParameter(new Number(37446))` return the emulated GPU. Before, only a plain number did, and

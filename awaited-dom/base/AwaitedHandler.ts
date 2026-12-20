@@ -33,6 +33,10 @@ export default class AwaitedHandler<TClass> {
     return await AwaitedHandler.delegate?.createNodePointer(this, instance);
   }
 
+  public async getValueOrNodePointer<T>(instance: TClass): Promise<IValueOrNodePointer<T>> {
+    return await AwaitedHandler.delegate?.getValueOrNodePointer(this, instance);
+  }
+
   public async runMethod<T>(instance: TClass, name: string, args: any[]): Promise<T> {
     return await AwaitedHandler.delegate?.runMethod(this, instance, name, args);
   }
@@ -60,6 +64,10 @@ export interface IAwaitedHandlerDelegate {
     self: AwaitedHandler<TClass>,
     instance: TClass,
   ): Promise<INodePointer | undefined>;
+  getValueOrNodePointer<T, TClass>(
+    self: AwaitedHandler<TClass>,
+    instance: TClass,
+  ): Promise<IValueOrNodePointer<T>>;
   runMethod<T, TClass>(self: AwaitedHandler<TClass>, instance: TClass, name: string, args: any[]): Promise<T>;
   runStatic<T, TClass>(
     self: AwaitedHandler<TClass>,
@@ -67,4 +75,9 @@ export interface IAwaitedHandlerDelegate {
     name: string,
     args: any[],
   ): Promise<T>;
+}
+
+export interface IValueOrNodePointer<T> {
+  value?: T;
+  nodePointer?: INodePointer;
 }

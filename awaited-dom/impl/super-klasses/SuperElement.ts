@@ -1,8 +1,9 @@
 import StateMachine from '../../base/StateMachine';
+import valueOrNode from '../../base/ValueOrNode';
 import { ISuperElement, ISuperHTMLCollection } from '../../base/interfaces/super';
-import { INamedNodeMap, IDOMTokenList, IShadowRoot } from '../../base/interfaces/official';
+import { INamedNodeMap, IDOMTokenList, IShadowRoot, IDocumentFragment } from '../../base/interfaces/official';
 import { SuperElementGenerator, ISuperElementProperties } from '../../base/super-klasses/SuperElement';
-import { createNamedNodeMap, createDOMTokenList, createShadowRoot, createSuperElement, createSuperHTMLCollection } from '../create';
+import { createNamedNodeMap, createDOMTokenList, createShadowRoot, createSuperElement, createSuperHTMLCollection, createDocumentFragment } from '../create';
 import ElementCSSInlineStyle from '../official-mixins/ElementCSSInlineStyle';
 import ElementContentEditable from '../official-mixins/ElementContentEditable';
 import ElementIsolate from '../isolate-mixins/ElementIsolate';
@@ -90,6 +91,22 @@ export default class SuperElement extends SuperElementBaseClass implements ISupe
   }
 
   // properties
+
+  // Names that are an object on one element type and a value on another resolve by the type in the page (#205).
+  public get content(): Promise<string> | IDocumentFragment {
+    const { awaitedPath, awaitedOptions } = getState(this);
+    return valueOrNode(createDocumentFragment(awaitedPath.addProperty(this, 'content'), awaitedOptions));
+  }
+
+  public get rows(): Promise<string> | ISuperHTMLCollection | Promise<number> {
+    const { awaitedPath, awaitedOptions } = getState(this);
+    return valueOrNode(createSuperHTMLCollection(awaitedPath.addProperty(this, 'rows'), awaitedOptions));
+  }
+
+  public get sizes(): Promise<string> | IDOMTokenList {
+    const { awaitedPath, awaitedOptions } = getState(this);
+    return valueOrNode(createDOMTokenList(awaitedPath.addProperty(this, 'sizes'), awaitedOptions));
+  }
 
   public get attributes(): INamedNodeMap {
     const { awaitedPath, awaitedOptions } = getState(this);

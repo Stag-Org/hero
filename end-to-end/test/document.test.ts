@@ -4,6 +4,8 @@ import { ITestKoaServer } from '@stag-org/hero-testing/helpers';
 import { FrameEnvironment, LocationStatus } from '@stag-org/hero';
 import Dialog from '@stag-org/hero/lib/Dialog';
 import HTMLIFrameElement from '@stag-org/awaited-dom/impl/official-klasses/HTMLIFrameElement';
+import { IDocumentFragment, IDOMTokenList } from '@stag-org/awaited-dom/base/interfaces/official';
+import { ISuperHTMLCollection } from '@stag-org/awaited-dom/base/interfaces/super';
 import HTMLHeadingElement from '@stag-org/awaited-dom/impl/official-klasses/HTMLHeadingElement';
 
 let koaServer: ITestKoaServer;
@@ -580,6 +582,62 @@ describe('tab.querySelector', () => {
 
     await expect(hero.querySelectorAll('.inner').length).resolves.toBe(2);
     await expect(hero.querySelectorAll('.outer > div').length).resolves.toBe(2);
+    await hero.close();
+  });
+});
+
+describe('properties shared by several element types (#205)', () => {
+  it('resolves chained reads by the element type found in the page', async () => {
+    koaServer.get('/shared-properties', ctx => {
+      ctx.body = `
+        <head>
+          <meta name="description" content="A page about tests">
+          <link rel="icon" sizes="16x16 32x32" href="/favicon.ico">
+        </head>
+        <body>
+          <template id="tpl"><p class="inside">From the template</p></template>
+          <table><tr><td>1</td></tr><tr><td>2</td></tr></table>
+          <textarea rows="7"></textarea>
+          <img sizes="(max-width: 600px) 480px, 800px" srcset="/a.png 480w, /b.png 800w">
+          <div id="links"><a href="https://example.test:8080/path">Link</a></div>
+        </body>
+      `;
+    });
+    const hero = await openBrowser('/shared-properties');
+    const { document } = hero;
+
+    const meta = document.querySelector('meta[name="description"]');
+    await expect(meta.content).resolves.toBe('A page about tests');
+    await expect(meta.getAttribute('content')).resolves.toBe('A page about tests');
+    const resolvedMeta = await meta;
+    await expect(resolvedMeta.content).resolves.toBe('A page about tests');
+
+    const content = document.querySelector('template').content as IDocumentFragment;
+    await expect(content.querySelector('.inside').textContent).resolves.toBe('From the template');
+    const fragment = await content;
+    expect(fragment).toBeTruthy();
+    await expect(fragment.childNodes.length).resolves.toBe(1);
+    await expect(fragment.querySelector('p').className).resolves.toBe('inside');
+
+    const tableRows = document.querySelector('table').rows as ISuperHTMLCollection;
+    await expect(tableRows.length).resolves.toBe(2);
+    const rows = await tableRows;
+    expect(rows).toBeTruthy();
+    await expect(rows.length).resolves.toBe(2);
+    await expect(document.querySelector('textarea').rows).resolves.toBe(7);
+
+    await expect((document.querySelector('link').sizes as IDOMTokenList).length).resolves.toBe(2);
+    await expect(document.querySelector('img').sizes).resolves.toBe(
+      '(max-width: 600px) 480px, 800px',
+    );
+
+    // a generic node (firstElementChild of a div) mixes in ShadowRoot.host too
+    const link = document.querySelector('#links').firstChild;
+    await expect(link.host).resolves.toBe('example.test:8080');
+
+    // a missing element fails like any other read
+    await expect(document.querySelector('#missing').content).rejects.toThrow("reading 'content'");
+
     await hero.close();
   });
 });
