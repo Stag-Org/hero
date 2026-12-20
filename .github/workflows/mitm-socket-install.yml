@@ -15,7 +15,7 @@ on:
       - 'agent/mitm-socket/install.js'
       - 'agent/mitm-socket/package.dist.json'
       - '.github/workflows/mitm-socket-install.yml'
-      - '.github/workflows/new-version.yml'
+      - '.github/workflows/release.yml'
       - '.github/scripts/mitm-socket-smoke.js'
 
 permissions:
