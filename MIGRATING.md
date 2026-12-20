@@ -1128,6 +1128,12 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
   named `constructor` got a 504, a response header `constructor: x` reached the page as
   `function Object() { [native code] }, x`, and `__proto__` headers were dropped. Header objects
   from `parseRawHeaders` and `cleanResponseHeaders` now have no prototype. _Unreleased, #180._
+- A `SharedWorker` built from a `blob:` URL behaves as in Chrome on Chrome 158: Hero no longer wraps
+  its script, so two constructions with the same URL share one worker, the worker's `location` is
+  the page's URL, module workers load, and top-level declarations are globals. Chrome 158 holds the
+  worker until the emulator ran. Chrome 135 and 130 don't, so there Hero still wraps it, now once
+  per URL (so it is still shared) and with the script's top-level scope kept; the worker's
+  `location` is the wrapper's. _Unreleased, #182._
 
 ### Reliability
 

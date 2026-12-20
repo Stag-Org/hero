@@ -149,9 +149,13 @@ export default function loadDomOverrides(
     );
   }
 
-  domOverrides.addOverrideAndUseConfig(InjectedScript.SHAREDWORKER_PROTOTYPE, undefined, {
-    registerWorkerOverride: true,
-  });
+  // Chrome 158 holds a shared worker built from a blob: URL until the emulator's commands ran, like any other
+  // worker. Older Chrome starts it at once, so there the script wraps the worker's source to wait (#182).
+  if (needsSharedWorkerBlobWrapper(emulationProfile)) {
+    domOverrides.addOverrideAndUseConfig(InjectedScript.SHAREDWORKER_PROTOTYPE, undefined, {
+      registerWorkerOverride: true,
+    });
+  }
 
   domOverrides.addOverrideAndUseConfig(InjectedScript.SPEECH_SYNTHESIS_GETVOICES, { voices });
 
@@ -209,4 +213,14 @@ export function canDevtoolsSetEveryClientHint(
 ): boolean {
   const major = Number.parseInt(emulationProfile.browserEngine?.fullVersion?.split('.')[0], 10);
   return !Number.isFinite(major) || major >= 139;
+}
+
+/**
+ * Chrome before 158 runs a shared worker built from a blob: URL before Hero's DevTools commands reach it (measured
+ * on Chrome 130 and 135; a line-0 breakpoint doesn't hold it either). Chrome 158 holds it until
+ * Runtime.runIfWaitingForDebugger, so the page needs no SharedWorker wrapper, which a page can notice (#182).
+ */
+export function needsSharedWorkerBlobWrapper(emulationProfile: IResolvedEmulationProfile): boolean {
+  const major = Number.parseInt(emulationProfile.browserEngine?.fullVersion?.split('.')[0], 10);
+  return Number.isFinite(major) && major < 158;
 }
