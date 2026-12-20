@@ -88,12 +88,19 @@ test('fetches what a 103 Early Hints response preloads, as Chrome does (#259)', 
       res.stream.end('window.hinted = true;');
       return;
     }
+    if (req.url !== '/') {
+      res.stream.respond({ ':status': 404 });
+      res.stream.end();
+      return;
+    }
     res.stream.additionalHeaders({
       ':status': 103,
       link: '</hinted.js>; rel=preload; as=script',
     });
     // the final response comes later, as from a server that is still rendering the page
     setTimeout(() => {
+      // the session may be closed by now (the test is over)
+      if (res.stream.destroyed || res.stream.closed) return;
       sentFinalResponse = true;
       res.stream.respond({ ':status': 200, 'content-type': 'text/html' });
       res.stream.end(`<html><body><script src="/hinted.js"></script></body></html>`);

@@ -62,7 +62,7 @@ describe('basic resource tests', () => {
       'Upgrade-Insecure-Requests': '1',
       'User-Agent': expect.any(String),
       Accept: expect.any(String),
-      'Accept-Encoding': 'gzip, deflate',
+      'Accept-Encoding': 'gzip, deflate, br, zstd', // Chrome advertises br and zstd to localhost too
       'Accept-Language': 'en-US,en;q=0.9',
     });
     expect(await request.url).toBe(exampleUrl);
