@@ -322,13 +322,13 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
         profile.upstreamProxyUrl,
       );
       if (upstreamProxyIpMask.proxyIp === upstreamProxyIpMask.publicIp) {
-        this.logger.error(
-          'upstreamProxyIpMask Lookup showing same IP for Proxy and Machine IP. Please check these settings.',
-          {
-            ...upstreamProxyIpMask,
-          },
+        // the exit check still runs first: when it fails, its error says more
+        await this.checkUpstreamProxyExit(agent);
+        throw new UpstreamProxyExitError(
+          'host-ip',
+          `The proxy exits from this host's own public IP (${upstreamProxyIpMask.proxyIp}), so upstreamProxyIpMask can't hide it. Check upstreamProxyUrl and upstreamProxyIpMask.`,
+          upstreamProxyIpMask.proxyIp,
         );
-        return;
       }
       this.logger.info('PublicIp Lookup', {
         ...upstreamProxyIpMask,
