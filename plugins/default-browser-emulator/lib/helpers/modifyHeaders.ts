@@ -358,15 +358,10 @@ export function clientHintHeaderValue(
   }
 }
 
-const lowerCaseMap = new Map<string, string>();
-
+// Nothing is cached: request header names come from pages (fetch and XMLHttpRequest headers), so a cache would keep
+// every name a page sends. Lower-casing a name is cheap, and one already in lower case comes back as the same string.
 function toLowerCase(header: string): string {
-  let lower = lowerCaseMap.get(header);
-  if (lower === undefined) {
-    lower = header.toLowerCase();
-    lowerCaseMap.set(header, lower);
-  }
-  return lower;
+  return header.toLowerCase();
 }
 
 type IHeaderOrderWithKeys = IDataHeaderOrder & { orderKeys: Set<string> };

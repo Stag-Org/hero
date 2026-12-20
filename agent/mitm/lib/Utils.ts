@@ -25,16 +25,35 @@ export function parseRawHeaders(rawHeaders: string[]): IHttpHeaders {
   return headers;
 }
 
-// lower-cased header names: a Map, so 'constructor' isn't Object.prototype's (#180), and bounded, since names come
-// from websites
-const lowerCaseMap = new Map<string, string>();
-
+/**
+ * A header name in lower case. Nothing is cached: names come from websites, so a cache would keep every name a
+ * website sends (however long). Lower-casing a name is cheap, and one already in lower case comes back as the same
+ * string.
+ */
 export function toLowerCase(header: string): string {
-  let lower = lowerCaseMap.get(header);
-  if (lower === undefined) {
-    lower = header.toLowerCase();
-    if (lowerCaseMap.size >= 10_000) lowerCaseMap.clear();
-    lowerCaseMap.set(header, lower);
-  }
-  return lower;
+  return header.toLowerCase();
+}
+
+/**
+ * Resolves once a stream whose write() returned false can take more, or once it closes or fails (the stream's own
+ * error listeners handle the error). Waiting here before writing more reads a body only as fast as the other side
+ * takes it, instead of buffering the rest in memory.
+ */
+export function waitForDrain(stream: NodeJS.WritableStream): Promise<void> {
+  const { destroyed, closed } = stream as NodeJS.WritableStream & {
+    destroyed?: boolean;
+    closed?: boolean;
+  };
+  if (destroyed || closed) return Promise.resolve();
+  return new Promise(resolve => {
+    const done = (): void => {
+      stream.off('drain', done);
+      stream.off('close', done);
+      stream.off('error', done);
+      resolve();
+    };
+    stream.on('drain', done);
+    stream.on('close', done);
+    stream.on('error', done);
+  });
 }

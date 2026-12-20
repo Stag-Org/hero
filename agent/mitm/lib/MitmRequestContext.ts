@@ -216,6 +216,7 @@ export default class MitmRequestContext {
       method: ctx.method,
       timestamp: ctx.requestTime,
     };
+    if (ctx.requestPostDataTooLargeToRecord) request.postDataTooLargeToRecord = true;
 
     const response = <IResourceResponse>{
       url: ctx.responseUrl,
@@ -230,6 +231,7 @@ export default class MitmRequestContext {
       remoteAddress: ctx.remoteAddress,
       bodyBytes: ctx.responseBodySize,
     };
+    if (ctx.cacheHandler?.bodyTooLargeToRecord) response.bodyTooLargeToRecord = true;
 
     return <IRequestSessionResponseEvent>{
       id: ctx.id,

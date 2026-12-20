@@ -8,6 +8,9 @@ import IResourceProcessingDetails from '@stag-org/unblocked-agent/interfaces/IRe
 import { decompressBuffer } from '@stag-org/commons/lib/bufferUtils';
 
 export default class ResourcesTable extends SqliteTable<IResourcesRecord> {
+  // the columns of the stored table, which can be a session recorded by an older version
+  private storedColumns?: Set<string>;
+
   constructor(db: SqliteDatabase) {
     super(
       db,
@@ -52,6 +55,8 @@ export default class ResourcesTable extends SqliteTable<IResourcesRecord> {
         ['browserCanceled', 'INTEGER'],
         ['documentUrl', 'TEXT'],
         ['blockedBy', 'TEXT'],
+        ['responseBodyTooLargeToRecord', 'INTEGER'],
+        ['requestPostDataTooLargeToRecord', 'INTEGER'],
       ],
       true,
     );
@@ -128,6 +133,13 @@ export default class ResourcesTable extends SqliteTable<IResourcesRecord> {
     if (includeBody) {
       columns.push('responseData', 'requestPostData', 'responseEncoding');
     }
+    // a session recorded by an older version (opened read-only) has no such columns
+    for (const column of [
+      'responseBodyTooLargeToRecord',
+      'requestPostDataTooLargeToRecord',
+    ] as const) {
+      if (this.hasColumn(column)) columns.push(column);
+    }
     const record = <IResourcesRecord>this.db
       .prepare(
         `select ${columns.toString()}
@@ -157,6 +169,7 @@ export default class ResourcesTable extends SqliteTable<IResourcesRecord> {
         timestamp: record.requestTimestamp,
         trailers: record.requestTrailers ? JSON.parse(record.requestTrailers) : null,
         postData: 'requestPostData' in record ? Buffer.from(record.requestPostData ?? []) : null,
+        postDataTooLargeToRecord: record.requestPostDataTooLargeToRecord ? true : undefined,
       },
       response: {
         url: record.responseUrl,
@@ -169,6 +182,7 @@ export default class ResourcesTable extends SqliteTable<IResourcesRecord> {
         statusCode: record.statusCode,
         statusMessage: record.statusMessage,
         bodyBytes: record.responseDataBytes,
+        bodyTooLargeToRecord: record.responseBodyTooLargeToRecord ? true : undefined,
         remoteAddress: null,
         buffer,
       },
@@ -216,6 +230,8 @@ export default class ResourcesTable extends SqliteTable<IResourcesRecord> {
       record.browserCanceled ? 1 : 0,
       record.documentUrl,
       record.blockedBy,
+      record.responseBodyTooLargeToRecord ? 1 : 0,
+      record.requestPostDataTooLargeToRecord ? 1 : 0,
     ]);
   }
 
@@ -325,6 +341,8 @@ export default class ResourcesTable extends SqliteTable<IResourcesRecord> {
       extras.browserCanceled ? 1 : 0,
       meta.documentUrl,
       extras.blockedBy,
+      meta.response?.bodyTooLargeToRecord ? 1 : 0,
+      meta.request.postDataTooLargeToRecord ? 1 : 0,
     ]);
   }
 
@@ -432,6 +450,16 @@ from ${this.tableName}${whereClause}`,
     return await decompressBuffer(responseData, responseEncoding);
   }
 
+  private hasColumn(name: keyof IResourcesRecord): boolean {
+    this.storedColumns ??= new Set(
+      this.db
+        .prepare(`select * from ${this.tableName} limit 0`)
+        .columns()
+        .map(x => x.name),
+    );
+    return this.storedColumns.has(name);
+  }
+
   public static toResourceSummary(record: IResourceSummaryRecord): IResourceSummary {
     const headers =
       (typeof record.responseHeaders === 'string'
@@ -507,6 +535,8 @@ export interface IResourcesRecord {
   browserCanceled?: boolean;
   documentUrl: string;
   blockedBy?: string;
+  responseBodyTooLargeToRecord?: boolean;
+  requestPostDataTooLargeToRecord?: boolean;
 }
 
 /** The columns that the resource summary queries select. */

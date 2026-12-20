@@ -5,6 +5,7 @@ import { IBoundLog } from '@stag-org/commons/interfaces/ILog';
 import { CanceledPromiseError } from '@stag-org/commons/interfaces/IPendingWaitEvent';
 import IMitmRequestContext from '../interfaces/IMitmRequestContext';
 import MitmRequestContext from '../lib/MitmRequestContext';
+import { waitForDrain } from '../lib/Utils';
 import InterceptorHandler from './InterceptorHandler';
 import HeadersHandler from './HeadersHandler';
 import ResourceState from '../interfaces/ResourceState';
@@ -156,9 +157,11 @@ export default class Http2PushPromiseHandler {
         for await (const chunk of serverToProxyPushStream) {
           if (proxyToClientPushStream.destroyed || serverToProxyPushStream.destroyed) return;
           cache.onResponseData(chunk);
-          proxyToClientPushStream.write(chunk, err => {
+          const canWriteMore = proxyToClientPushStream.write(chunk, err => {
             if (err) this.onHttp2PushError('Http2PushProxyToClient.WriteError', err);
           });
+          // read the pushed body only as fast as the browser takes it
+          if (!canWriteMore) await waitForDrain(proxyToClientPushStream);
         }
         if (!serverToProxyPushStream.destroyed) serverToProxyPushStream.end();
       }

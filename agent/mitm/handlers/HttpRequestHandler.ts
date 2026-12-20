@@ -6,8 +6,9 @@ import { CertificateError } from '@stag-org/unblocked-agent-mitm-socket';
 import IMitmRequestContext, { IMitmRequestStart } from '../interfaces/IMitmRequestContext';
 import ResourceState from '../interfaces/ResourceState';
 import HttpResponseCache from '../lib/HttpResponseCache';
+import BodyRecorder from '../lib/BodyRecorder';
 import MitmRequestContext from '../lib/MitmRequestContext';
-import { parseRawHeaders } from '../lib/Utils';
+import { parseRawHeaders, waitForDrain } from '../lib/Utils';
 import BaseHttpHandler from './BaseHttpHandler';
 import HeadersHandler from './HeadersHandler';
 
@@ -262,17 +263,29 @@ export default class HttpRequestHandler extends BaseHttpHandler {
     this.context.requestPostDataStream = clientToProxyRequest;
     await this.live('requestSession').willSendHttpRequestBody(this.context);
 
-    const data: Buffer[] = [];
+    const recorder = new BodyRecorder(this.live('requestSession').maxRecordedBodyBytes);
     // a hook can replace the stream
     for await (const chunk of this.live('requestPostDataStream')) {
-      data.push(chunk);
-      proxyToServerRequest.write(chunk, onWriteError);
+      recorder.add(chunk);
+      // read the browser's body only as fast as the website takes it
+      if (!proxyToServerRequest.write(chunk, onWriteError)) {
+        await waitForDrain(proxyToServerRequest);
+      }
     }
     delete this.context.requestPostDataStream;
 
     HeadersHandler.sendRequestTrailers(this.context);
     await new Promise<void>(resolve => proxyToServerRequest.end(() => resolve()));
-    this.context.requestPostData = Buffer.concat(data);
+    if (recorder.isTooLarge) {
+      this.context.requestPostDataTooLargeToRecord = true;
+      log.info('MitmHttpRequest.PostDataTooLargeToRecord', {
+        sessionId: this.context.requestSession?.sessionId ?? null,
+        url: this.context.url.href,
+        maxRecordedBodyBytes: this.context.requestSession?.maxRecordedBodyBytes,
+      });
+    } else {
+      this.context.requestPostData = recorder.body ?? undefined;
+    }
   }
 
   private writeResponseHead(): void {
@@ -333,13 +346,13 @@ export default class HttpRequestHandler extends BaseHttpHandler {
       const buffer = chunk as Buffer;
       context.responseBodySize += buffer.length;
       const data = this.live('cacheHandler').onResponseData(buffer);
-      this.safeWriteToClient(data);
+      await this.safeWriteToClient(data);
     }
     delete this.context.responseBodyStream;
 
     const cacheHandler = this.live('cacheHandler');
     if (cacheHandler.shouldServeCachedData) {
-      this.safeWriteToClient(cacheHandler.cacheData);
+      await this.safeWriteToClient(cacheHandler.cacheData);
     }
 
     if (serverToProxyResponse instanceof http.IncomingMessage) {
@@ -358,15 +371,22 @@ export default class HttpRequestHandler extends BaseHttpHandler {
     this.live('requestSession').emit('response', MitmRequestContext.toEmittedResource(context));
   }
 
-  private safeWriteToClient(data: Buffer | null): void {
+  /**
+   * Resolves once the browser can take more, so the website's body is read only as fast as the browser reads it.
+   */
+  private async safeWriteToClient(data: Buffer | null): Promise<void> {
     if (!data || this.isClientConnectionDestroyed()) return;
 
+    const proxyToClientResponse = this.live('proxyToClientResponse');
     // both response types are writable streams
-    const response: NodeJS.WritableStream = this.live('proxyToClientResponse');
-    response.write(data, error => {
+    const response: NodeJS.WritableStream = proxyToClientResponse;
+    const canWriteMore = response.write(data, error => {
       if (error && !this.isClientConnectionDestroyed())
         this.onError('ServerToProxy.WriteResponseError', error);
     });
+    if (canWriteMore || this.isClientConnectionDestroyed()) return;
+    // an HTTP/2 response drains and closes with its stream
+    await waitForDrain((proxyToClientResponse as Http2ServerResponse).stream ?? response);
   }
 
   private isClientConnectionDestroyed(): boolean {

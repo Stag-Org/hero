@@ -62,11 +62,17 @@ A `number` indicating bytes returned in the response body.
 
 #### **Type**: `Promise<number>`
 
+### bodyTooLargeToRecord
+
+True when the body was larger than the most Core records for a body (32 MiB unless changed, see [Recorded Body Size](../overview/configuration.md#recorded-body-size)). The browser received the whole body, but Core kept none of it: `buffer` resolves to `null`, and `bodyBytes` still has the body's size.
+
+#### **Returns** `boolean`
+
 ### buffer
 
-Load the underlying buffer returned by this network response.
+Load the underlying buffer returned by this network response. Resolves to `null` when Core has no body for it, for example when [bodyTooLargeToRecord](#bodytoolargetorecord) is true.
 
-#### **Returns** `Promise<Buffer>`
+#### **Returns** `Promise<Buffer | null>`
 
 ### text<em>()</em>
 

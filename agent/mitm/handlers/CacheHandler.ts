@@ -1,22 +1,38 @@
+import Log from '@stag-org/commons/lib/Logger';
 import HttpResponseCache from '../lib/HttpResponseCache';
+import BodyRecorder from '../lib/BodyRecorder';
 import IMitmRequestContext from '../interfaces/IMitmRequestContext';
 import ResourceState from '../interfaces/ResourceState';
 import HeadersHandler from './HeadersHandler';
 import env from '../env';
 
+const { log } = Log(module);
+
 export default class CacheHandler {
   public static isEnabled = env.enableMitmCache;
   public didProposeCachedResource = false;
   public shouldServeCachedData = false;
-  private readonly data: Buffer[] = [];
+  private recorder: BodyRecorder | null = null;
+  private cachedFile: Buffer | null = null;
 
-  public get buffer(): Buffer {
-    return Buffer.concat(this.data);
+  /**
+   * The response body, still content-encoded. Null when it was larger than the session's maxRecordedBodyBytes: it
+   * was passed on to the browser, but not kept.
+   */
+  public get buffer(): Buffer | null {
+    if (this.cachedFile) return this.cachedFile;
+    if (!this.recorder) return Buffer.alloc(0);
+    return this.recorder.body;
+  }
+
+  /** True when the response body was larger than the session's maxRecordedBodyBytes, so none of it was kept. */
+  public get bodyTooLargeToRecord(): boolean {
+    return this.recorder?.isTooLarge ?? false;
   }
 
   public get cacheData(): Buffer | null {
     if (!this.shouldServeCachedData) return null;
-    return this.buffer;
+    return this.cachedFile;
   }
 
   constructor(
@@ -58,7 +74,7 @@ export default class CacheHandler {
     if (this.shouldServeCachedData) {
       data = null;
     } else if (chunk) {
-      this.data.push(chunk);
+      this.record(chunk);
     }
     return data;
   }
@@ -75,14 +91,31 @@ export default class CacheHandler {
     const ctx = this.ctx;
     ctx.setState(ResourceState.CheckCacheOnResponseEnd);
     if (!CacheHandler.isEnabled) return;
+    const body = this.recorder?.body;
     if (
       ctx.method === 'GET' &&
       !this.didProposeCachedResource &&
       !ctx.didInterceptResource &&
-      this.data.length
+      body?.length
     ) {
       const resHeaders = ctx.responseHeaders;
-      this.responseCache?.add(ctx.url.href, Buffer.concat(this.data), resHeaders ?? {});
+      this.responseCache?.add(ctx.url.href, body, resHeaders ?? {});
+    }
+  }
+
+  private record(chunk: Buffer): void {
+    if (!this.recorder) {
+      const maxBytes = this.ctx.requestSession?.maxRecordedBodyBytes ?? env.maxRecordedBodyBytes;
+      this.recorder = new BodyRecorder(maxBytes);
+    }
+    if (this.recorder.isTooLarge) return;
+    this.recorder.add(chunk);
+    if (this.recorder.isTooLarge) {
+      log.info('MitmHttpRequest.BodyTooLargeToRecord', {
+        sessionId: this.ctx.requestSession?.sessionId ?? null,
+        url: this.ctx.url?.href,
+        maxRecordedBodyBytes: this.ctx.requestSession?.maxRecordedBodyBytes,
+      });
     }
   }
 
@@ -116,6 +149,6 @@ export default class CacheHandler {
     const lengthKey = isLowerKeys ? 'content-length' : 'Content-Length';
     responseHeaders[lengthKey] = String(Buffer.byteLength(cached.file, 'utf8'));
     this.shouldServeCachedData = true;
-    this.data.push(cached.file);
+    this.cachedFile = cached.file;
   }
 }

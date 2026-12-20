@@ -248,6 +248,14 @@ To trust an extra certificate authority (for example a corporate proxy), add it 
 
 Up to version 2.0.0-alpha.35, Hero accepted every certificate unless `ULX_MITM_ALLOW_INSECURE=false` was set.
 
+### Recorded Body Size <div class="specs"><i>Core</i></div> {#recorded-body-size}
+
+Core records each request and response body that passes through its proxy, for [resources](../advanced-client/resource.md) (`resource.response.buffer`, `resource.request.postData`), collected resources and Hero Replay. It keeps at most 32 MiB (33554432 bytes) of each body. A larger body still reaches the browser or the website in full, but Core keeps none of it: the resource is marked [bodyTooLargeToRecord](../advanced-client/resource-response.md#bodytoolargetorecord) (or [postDataTooLargeToRecord](../advanced-client/resource-request.md#postdatatoolargetorecord) for a request body), and its body reads as `null`.
+
+`Environmental variable`: `ULX_MITM_MAX_RECORDED_BODY_BYTES=33554432`
+
+Each body that a page is still loading can use up to this much of Core's memory, so raise it with care. `0` records no body that has any content.
+
 ### Timezone From IP Address <div class="specs"><i>Core</i></div> {#timezone-from-ip}
 
 Websites can compare the browser's timezone with the location of the IP address a request comes from. By default a session uses the timezone of the machine running Core, which is usually `UTC` on a server, whatever IP address websites see.

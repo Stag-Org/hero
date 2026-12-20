@@ -13,5 +13,10 @@ export default interface IResourceResponse {
   statusCode?: number;
   statusMessage?: string;
   bodyBytes?: number;
+  /**
+   * The body was larger than the most a session records (ULX_MITM_MAX_RECORDED_BODY_BYTES): it reached the browser,
+   * but none of it was kept, so the resource has no body.
+   */
+  bodyTooLargeToRecord?: boolean;
   buffer?: Buffer | null;
 }

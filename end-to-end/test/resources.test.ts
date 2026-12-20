@@ -1,3 +1,4 @@
+import { Session } from '@stag-org/hero-core';
 import { Hero, Helpers } from '@stag-org/hero-testing';
 import { ITestKoaServer } from '@stag-org/hero-testing/helpers';
 import { InternalPropertiesSymbol } from '@stag-org/hero/lib/internal';
@@ -225,6 +226,53 @@ describe('basic resource tests', () => {
       expect(collected2[0].resource.response.buffer).toBeTruthy();
     }
   });
+  it('marks a request or response body that was too large to record', async () => {
+    const page = `<html><body>${'x'.repeat(2000)}</body></html>`;
+    koaServer.get('/too-large-to-record', ctx => {
+      ctx.body = page;
+    });
+    let posted = '';
+    koaServer.post('/too-large-to-record', async ctx => {
+      for await (const chunk of ctx.req) posted += chunk.toString();
+      ctx.body = 'ok';
+    });
+    const hero = new Hero();
+    Helpers.needsClosing.push(hero);
+    Session.get(await hero.sessionId)!.agent.mitmRequestSession.maxRecordedBodyBytes = 1000;
+
+    const resource = await hero.goto(`${koaServer.baseUrl}/too-large-to-record`);
+    // the page still gets all of it
+    expect(await hero.document.body.textContent).toBe('x'.repeat(2000));
+    expect(resource.response.bodyTooLargeToRecord).toBe(true);
+    expect(resource.response.bodyBytes).toBe(Buffer.byteLength(page));
+    expect(await resource.response.buffer).toBeNull();
+    expect(resource.request.postDataTooLargeToRecord).toBe(false);
+
+    const response = await hero.fetch(`${koaServer.baseUrl}/too-large-to-record`, {
+      method: 'post',
+      body: 'y'.repeat(2000),
+    });
+    expect(await response.text()).toBe('ok');
+    expect(posted).toBe('y'.repeat(2000));
+    const post = await hero.waitForResource({ url: '/too-large-to-record', type: 'Fetch' });
+    expect(post!.request.postDataTooLargeToRecord).toBe(true);
+    expect(await post!.request.postData).toBeNull();
+    expect(post!.response.bodyTooLargeToRecord).toBe(false);
+    expect(await post!.response.text).toBe('ok');
+
+    // collected resources keep the marks
+    const coreSession = await hero[InternalPropertiesSymbol].coreSessionPromise;
+    const coreTab = await resource[InternalPropertiesSymbol].coreTabPromise;
+    await coreTab.detachResource('page', resource[InternalPropertiesSymbol].resourceMeta.id);
+    await coreTab.detachResource('post', post![InternalPropertiesSymbol].resourceMeta.id);
+    const [collectedPage] = await coreSession.getDetachedResources(await hero.sessionId, 'page');
+    expect(collectedPage.resource.response!.bodyTooLargeToRecord).toBe(true);
+    expect(collectedPage.resource.response!.buffer).toBeNull();
+    const [collectedPost] = await coreSession.getDetachedResources(await hero.sessionId, 'post');
+    expect(collectedPost.resource.request.postDataTooLargeToRecord).toBe(true);
+    expect(collectedPost.resource.response!.bodyTooLargeToRecord).toBeFalsy();
+  });
+
   it('allows you to block resources', async () => {
     koaServer.get('/block', ctx => {
       ctx.body = `<html>

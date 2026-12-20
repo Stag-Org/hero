@@ -17,6 +17,11 @@ export default class ResourceResponse {
   public readonly statusCode?: number;
   public readonly statusMessage?: string;
   public readonly bodyBytes?: number;
+  /**
+   * True when the body was larger than the most Core records (ULX_MITM_MAX_RECORDED_BODY_BYTES): it reached the
+   * browser, but Core kept none of it, so `buffer` resolves to null.
+   */
+  public readonly bodyTooLargeToRecord?: boolean;
 
   #coreTab: Promise<CoreTab>;
   #resourceId: number;
@@ -44,6 +49,7 @@ export default class ResourceResponse {
       this.statusMessage = response.statusMessage;
       this.remoteAddress = response.remoteAddress;
       this.bodyBytes = response.bodyBytes;
+      this.bodyTooLargeToRecord = response.bodyTooLargeToRecord === true;
     }
   }
 
