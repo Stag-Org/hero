@@ -1283,9 +1283,9 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
   the first failure, `run.sh` no longer kills every Node process on the server, and the DoubleAgent
   build removes compiled files whose source is gone. _Unreleased, #217 to #221, #225, #226, #231,
   #232, #236, #237._
-- The ESM entry points export everything the CommonJS ones do: `import { CoreServer } from
-  '@stag-org/hero-core'` works, as do `LoadStatus` and `HttpResponse` from `@stag-org/hero` and `Core`,
-  `ProxyPool` and the rest from `@stag-org/hero-playground`. `require()` of the agent's
+- The ESM entry points export everything the CommonJS ones do. For example, `CoreServer` can be
+  imported from `@stag-org/hero-core`, `LoadStatus` and `HttpResponse` from `@stag-org/hero`, and
+  `Core`, `ProxyPool` and the rest from `@stag-org/hero-playground`. `require()` of the agent's
   `index.cjs` no longer throws, and `@stag-org/hero-core` no longer lists `./apis/*` and `./dbs`
   exports that had no files. Published packages leave out compiled tests and AwaitedDOM's 14 MB
   `docs.json`. _Unreleased, #246, #247, #255, #256._
