@@ -79,7 +79,7 @@ export function main({
     // stack lines - first line = stackTraces array
     for (let i = 1; i < lines.length; i++) {
       let line = lines[i];
-      let stackTrace = stackTraces.at(i - 1);
+      let stackTrace: NodeJS.CallSite | undefined = stackTraces[i - 1];
 
       // First line doesnt count for limit
       if (safeLines.length > Error.stackTraceLimit && args.applyStackTraceLimit) break;

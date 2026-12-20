@@ -131,6 +131,7 @@ export default class DomOverridesBuilder {
   
   (function newDocumentScript(selfOverride) {
     const originalSelf = self;
+    // Assigning self, even its own value, turns Chrome's self accessor into a plain value a page can see (#178)
     if (selfOverride) self = selfOverride;
 
     try {
@@ -150,7 +151,7 @@ export default class DomOverridesBuilder {
 
       PathToInstanceTracker.updateAllReferences();
     } finally {
-      self = originalSelf;
+      if (selfOverride) self = originalSelf;
       utils.getSharedStorage().ready = true;
     }
   })();
@@ -163,11 +164,7 @@ export default class DomOverridesBuilder {
     for (const name of names) this.workerOverrides.add(name);
   }
 
-  public add<T = undefined>(
-    name: InjectedScript,
-    args?: T,
-    registerWorkerOverride = false,
-  ): void {
+  public add<T = undefined>(name: InjectedScript, args?: T, registerWorkerOverride = false): void {
     let script = cache[name];
     if (!script) {
       if (!fs.existsSync(`${__dirname}/../injected-scripts/${name}.js`)) {

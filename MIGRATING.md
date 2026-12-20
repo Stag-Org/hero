@@ -1111,6 +1111,11 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
   as `frame.evaluate` does. `Page.evaluate` took `isolatedFromWebPageEnvironment`, which
   `Frame.evaluate` never read, so "isolated" code ran in the page's own world. The old name still
   works and is deprecated. _Unreleased, #177._
+- Hero's own page scripts no longer show themselves to a page: an uncaught error or unhandled
+  rejection no longer calls the page's `console.error` with "Default error event prevented", the
+  scripts no longer call `Array.prototype.at` (which a page can replace to watch them), and
+  `self` stays Chrome's accessor (Hero reassigned it, which made it a plain value). Hero no longer
+  logs prevented page errors to the console. _Unreleased, #178._
 
 ### Reliability
 

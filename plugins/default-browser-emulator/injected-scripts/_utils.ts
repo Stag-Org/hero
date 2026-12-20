@@ -25,7 +25,8 @@ export function main({ hiddenKey: givenHiddenKey }: UtilsInput) {
   const sharedStorage: SharedStorage = { ready: false };
 
   replaceFunction(Function.prototype, 'toString', (target, thisArg, argArray) => {
-    if (argArray.at(0) === hiddenKey) return sharedStorage;
+    // index, not .at(): a page can replace Array.prototype.at and see every toString call (#178)
+    if (argArray[0] === hiddenKey) return sharedStorage;
     const originalFn = toOriginalFn.get(thisArg);
     if (typeof originalFn === 'string') return originalFn;
     return ReflectCached.apply(target, originalFn ?? thisArg, argArray);
@@ -201,7 +202,8 @@ function createPolyfillFunction(
   kind: 'get' | 'set' | 'value',
   impl: (thisArg: any, argArray: any[]) => any,
 ): any {
-  const name = path.split('.').at(-1) ?? '';
+  const parts = path.split('.');
+  const name = parts[parts.length - 1] ?? '';
   if (kind === 'get') {
     return ObjectCached.getOwnPropertyDescriptor(
       {
@@ -380,7 +382,7 @@ function internalCreateFnProxy<T extends Function>(opts: {
     ErrorCached.captureStackTrace(temp);
     const stack = temp.stack.split('\n');
 
-    const isFromReflect = stack.at(1)?.includes('Reflect.setPrototypeOf');
+    const isFromReflect = stack[1]?.includes('Reflect.setPrototypeOf');
     try {
       const caller = isFromReflect ? ReflectCached : ObjectCached;
       return caller.setPrototypeOf(target, protoTarget);
@@ -635,7 +637,7 @@ function replaceKeyListings(): void {
     const descriptors = ReflectCached.apply(target, thisArg, argArray) as ReturnType<
       ObjectConstructor['getOwnPropertyDescriptors']
     >;
-    const reorders = reordersByObject.get(thisArg) ?? reordersByObject.get(argArray.at(0));
+    const reorders = reordersByObject.get(thisArg) ?? reordersByObject.get(argArray[0]);
     if (reorders) {
       const keys = ObjectCached.keys(descriptors);
       for (const { propertyName, prevProperty, throughProperty } of reorders) {
@@ -653,7 +655,7 @@ function replaceKeyListings(): void {
   replaceFunction(Object, 'getOwnPropertyNames', (target, thisArg, argArray) => {
     const keys = ReflectCached.apply(target, thisArg!, argArray!);
 
-    const reorders = reordersByObject.get(thisArg) ?? reordersByObject.get(argArray.at(0));
+    const reorders = reordersByObject.get(thisArg) ?? reordersByObject.get(argArray[0]);
     if (reorders) {
       for (const { propertyName, prevProperty, throughProperty } of reorders) {
         adjustKeyOrder(keys, propertyName, prevProperty, throughProperty);
@@ -665,7 +667,7 @@ function replaceKeyListings(): void {
   replaceFunction(Object, 'keys', (target, thisArg, argArray) => {
     const keys = ReflectCached.apply(target, thisArg!, argArray!);
 
-    const reorders = reordersByObject.get(thisArg) ?? reordersByObject.get(argArray.at(0));
+    const reorders = reordersByObject.get(thisArg) ?? reordersByObject.get(argArray[0]);
     if (reorders) {
       for (const { propertyName, prevProperty, throughProperty } of reorders) {
         adjustKeyOrder(keys, propertyName, prevProperty, throughProperty);
