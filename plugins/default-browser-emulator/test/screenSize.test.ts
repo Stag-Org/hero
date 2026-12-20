@@ -168,6 +168,8 @@ describeOnLinux('mouse events', () => {
         }), { once: true });
       });
     })()`);
+    // a headed Chrome drops input sent to a new document before its first frame (PR 109)
+    await page.waitForInputReady();
     await page.devtoolsSession.send('Input.dispatchMouseEvent', {
       type: 'mouseMoved',
       x: 50,

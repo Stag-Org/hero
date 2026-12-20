@@ -1217,6 +1217,15 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
   _Since 2.0.0-alpha.38, #175._
 - A Windows 11 host is read as Windows 11 (build 22000 and up), not Windows 10, so it gets the
   Windows 11 runtime polyfill. Windows hosts stay unsupported. _Since 2.0.0-alpha.38, #184._
+- On a Linux host, a page finds the claimed system's fonts and no others. Before, it found the
+  host's fonts (DejaVu, Liberation, Noto and so on) and none of the Mac or Windows ones. Each claimed
+  name (Helvetica, Calibri, Hiragino Kaku Gothic ProN...) is now answered by a free look-alike font
+  installed under that name, and the host's own fonts are hidden, through a fontconfig file per
+  claimed system. Install the fonts on each Linux host (the Docker image has them):
+  `sudo apt-get install -y $(node -p "require('@stag-org/default-browser-emulator/lib/fonts/lookalikeFonts').lookalikeFontPackages.join(' ')")`.
+  Without them Hero logs a warning with that list and keeps the host's fonts. Sessions that claim
+  different systems no longer share a Chrome, so a pool may start one more Chrome per system.
+  `ULX_DISABLE_FONT_SETS=true` turns this off. _Unreleased, #265._
 
 ### Reliability
 
