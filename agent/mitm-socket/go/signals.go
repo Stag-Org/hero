@@ -4,19 +4,24 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"sync/atomic"
 	"syscall"
 )
 
 type Signals struct {
 	sigc     chan os.Signal
-	IsClosed bool
+	isClosed atomic.Bool
+}
+
+// IsClosed is safe to call from any goroutine (#199)
+func (sigs *Signals) IsClosed() bool {
+	return sigs.isClosed.Load()
 }
 
 func RegisterSignals() *Signals {
 	sigc := make(chan os.Signal, 1)
 	signals := &Signals{
-		IsClosed: false,
-		sigc:     sigc,
+		sigc: sigc,
 	}
 
 	signal.Notify(sigc, os.Interrupt, os.Kill, syscall.SIGINT, syscall.SIGTERM)
@@ -31,7 +36,7 @@ func RegisterSignals() *Signals {
 
 	go func(sigs *Signals) {
 		<-sigc
-		sigs.IsClosed = true
+		sigs.isClosed.Store(true)
 	}(signals)
 
 	return signals

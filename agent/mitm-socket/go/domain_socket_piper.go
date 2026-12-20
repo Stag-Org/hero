@@ -6,13 +6,15 @@ import (
 	"io"
 	"net"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
 type DomainSocketPiper struct {
-	id       int
-	client   net.Conn
-	isClosed bool
+	id     int
+	client net.Conn
+	// written and read by both copy goroutines and Close (#199)
+	isClosed atomic.Bool
 	wg       sync.WaitGroup
 	signals  *Signals
 	debug    bool
@@ -62,7 +64,7 @@ func (piper *DomainSocketPiper) copy(dst net.Conn, src net.Conn, clientHasData c
 			case <-clientHasData:
 				waitForData = false
 			case <-time.After(50 * time.Millisecond):
-				if piper.signals.IsClosed || piper.isClosed {
+				if piper.signals.IsClosed() || piper.isClosed.Load() {
 					return
 				}
 			}
@@ -104,7 +106,7 @@ func (piper *DomainSocketPiper) copy(dst net.Conn, src net.Conn, clientHasData c
 			}
 			if writeErr != nil {
 				SendErrorToIpc(piper.id, "writeErr", writeErr)
-				piper.isClosed = true
+				piper.isClosed.Store(true)
 				return
 			}
 		}
@@ -116,7 +118,7 @@ func (piper *DomainSocketPiper) copy(dst net.Conn, src net.Conn, clientHasData c
 		if n == 0 && readErr == io.EOF {
 			if isReadingFromRemote {
 				if totalBytes == 0 {
-					piper.isClosed = true
+					piper.isClosed.Store(true)
 					return
 				}
 
@@ -127,7 +129,7 @@ func (piper *DomainSocketPiper) copy(dst net.Conn, src net.Conn, clientHasData c
 				}
 				waitForData = true
 			} else {
-				piper.isClosed = true
+				piper.isClosed.Store(true)
 				return
 			}
 		}
@@ -137,12 +139,12 @@ func (piper *DomainSocketPiper) copy(dst net.Conn, src net.Conn, clientHasData c
 			// if not a timeout, stop and return
 			if !ok || !neterr.Timeout() {
 				SendErrorToIpc(piper.id, "readErr", readErr)
-				piper.isClosed = true
+				piper.isClosed.Store(true)
 				return
 			}
 		}
 
-		if piper.signals.IsClosed || piper.isClosed {
+		if piper.signals.IsClosed() || piper.isClosed.Load() {
 			return
 		}
 
@@ -153,5 +155,5 @@ func (piper *DomainSocketPiper) copy(dst net.Conn, src net.Conn, clientHasData c
 }
 
 func (piper *DomainSocketPiper) Close() {
-	piper.isClosed = true
+	piper.isClosed.Store(true)
 }

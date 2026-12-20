@@ -46,7 +46,9 @@ export default abstract class BaseIpcHandler {
   private ipcSocket?: net.Socket;
   private isExited = false;
 
-  private pendingMessage = '';
+  // raw bytes of the line still being read: decoding a chunk on its own would break a UTF-8
+  // character split across two reads (#200)
+  private readonly pendingChunks: Buffer[] = [];
 
   private readonly handlerName: string;
 
@@ -164,22 +166,17 @@ export default abstract class BaseIpcHandler {
 
   private onIpcData(buffer: Buffer): void {
     if (this.isClosing) return;
+    let start = 0;
     let end = buffer.indexOf('\n');
-    if (end === -1) {
-      this.pendingMessage += buffer.toString();
-      return;
-    }
-    const message = this.pendingMessage + buffer.toString(undefined, 0, end);
-    this.onMessage(message);
-
-    let start = end + 1;
-    end = buffer.indexOf('\n', start);
     while (end !== -1) {
-      this.onMessage(buffer.toString(undefined, start, end));
+      const tail = buffer.subarray(start, end);
+      const bytes = this.pendingChunks.length ? Buffer.concat([...this.pendingChunks, tail]) : tail;
+      this.pendingChunks.length = 0;
+      this.onMessage(bytes.toString('utf8'));
       start = end + 1;
       end = buffer.indexOf('\n', start);
     }
-    this.pendingMessage = buffer.toString(undefined, start);
+    if (start < buffer.length) this.pendingChunks.push(buffer.subarray(start));
   }
 
   private onChildProcessMessage(message: string): void {

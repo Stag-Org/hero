@@ -11,6 +11,20 @@ import CallsiteLocator from './CallsiteLocator';
 const { log } = Log(module);
 
 type IListenerFn = (...args: any[]) => void;
+
+// a listener is identified by the function object itself: two bound functions or two closures
+// share their source text, so the text can't tell them apart (#208)
+let listenerIdentityCounter = 0;
+const listenerIdentities = new WeakMap<IListenerFn, number>();
+function getListenerIdentity(listenerFn: IListenerFn): number {
+  let identity = listenerIdentities.get(listenerFn);
+  if (identity === undefined) {
+    listenerIdentityCounter += 1;
+    identity = listenerIdentityCounter;
+    listenerIdentities.set(listenerFn, identity);
+  }
+  return identity;
+}
 type IInterceptorFn = (...args: any[]) => any;
 
 export default class CoreEventHeap {
@@ -114,11 +128,7 @@ export default class CoreEventHeap {
     this.listenerIdByHandle.delete(handle);
   }
 
-  public incomingEvent(
-    meta: ISessionMeta,
-    listenerId: string | undefined,
-    eventArgs: any[],
-  ): void {
+  public incomingEvent(meta: ISessionMeta, listenerId: string | undefined, eventArgs: any[]): void {
     // an event without a listener id has no listener to call
     if (!listenerId) return;
     let waitForPending = Promise.resolve();
@@ -143,7 +153,7 @@ export default class CoreEventHeap {
   ): string {
     const parts = [jsPath ? JSON.stringify(jsPath) : 'BASE'];
     parts.push(type);
-    parts.push(listenerFn.toString());
+    parts.push(String(getListenerIdentity(listenerFn)));
     return parts.join(':');
   }
 

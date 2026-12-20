@@ -11,6 +11,9 @@ import InjectedScripts from './InjectedScripts';
 
 const { log } = Log(module);
 
+// a page's IndexedDB origins with a snapshot scheduled (#204)
+const scheduledIndexedDbSnapshots = new WeakMap<Page, Map<string, NodeJS.Timeout>>();
+
 export default class UserProfile {
   public static async export(session: Session): Promise<IUserProfile> {
     const cookies = await session.requireBrowserContext().getCookies();
@@ -66,6 +69,47 @@ export default class UserProfile {
       userAgentString: session.emulationProfile.userAgentOption?.string,
       deviceProfile: session.emulationProfile.deviceProfile,
     };
+  }
+
+  /**
+   * Chrome only reads an origin's IndexedDB through a document of that origin, so a profile export
+   * after the page left the origin had no records (#204). Keep a copy of the records as they change
+   * instead, as localStorage is kept from its change events.
+   */
+  public static onIndexedDbChanged(page: Page, securityOrigin: string): void {
+    let scheduled = scheduledIndexedDbSnapshots.get(page);
+    if (!scheduled) {
+      scheduled = new Map();
+      scheduledIndexedDbSnapshots.set(page, scheduled);
+    }
+    if (scheduled.has(securityOrigin)) return;
+    const timer = setTimeout(() => {
+      scheduled.delete(securityOrigin);
+      UserProfile.snapshotIndexedDb(page, securityOrigin).catch(error => {
+        if (error instanceof CanceledPromiseError) return;
+        log.info('UserProfile.snapshotIndexedDbError', { error, sessionId: null });
+      });
+    }, 200).unref();
+    scheduled.set(securityOrigin, timer);
+  }
+
+  public static async snapshotIndexedDb(page: Page, securityOrigin: string): Promise<void> {
+    if (page.isClosed) return;
+    const storage = page.domStorageTracker.storageByOrigin[securityOrigin];
+    if (!storage?.indexedDB.length) return;
+    const frame = page.frames.find(x => x.securityOrigin === securityOrigin && x.isAttached);
+    if (!frame) return;
+
+    const databaseNames = JSON.stringify(storage.indexedDB.map(x => x.name));
+    const liveData = await frame.evaluate<IDomStorageForOrigin>(
+      `window.exportDomStorage(${databaseNames})`,
+      { isolateFromWebPageEnvironment: true },
+    );
+    for (const db of liveData.indexedDB.filter(Boolean)) {
+      const index = storage.indexedDB.findIndex(x => x.name === db.name);
+      if (index >= 0) storage.indexedDB[index] = db;
+      else storage.indexedDB.push(db);
+    }
   }
 
   public static async installCookies(session: Session): Promise<UserProfile> {
@@ -127,14 +171,14 @@ export default class UserProfile {
         const sessionStorage = originStorage?.sessionStorage;
         if (sessionStorage) {
           script += `
-for (const [key,value] of ${JSON.stringify(sessionStorage)}) {
+for (const [key,value] of ${toScriptJson(sessionStorage)}) {
   sessionStorage.setItem(key,value);
 }\n`;
         }
         const localStorage = originStorage?.localStorage;
         if (localStorage) {
           script += `\n
-for (const [key,value] of ${JSON.stringify(localStorage)}) {
+for (const [key,value] of ${toScriptJson(localStorage)}) {
   localStorage.setItem(key,value);
 }\n`;
         }
@@ -145,10 +189,15 @@ for (const [key,value] of ${JSON.stringify(localStorage)}) {
           script += `\n\n 
              ${InjectedScripts.getIndexedDbStorageRestoreScript()}
              
-             const dbs = ${JSON.stringify(originStorage.indexedDB)};
-             restoreUserStorage(dbs).then(() => {
-               document.body.setAttribute('class', 'ready');
-             });`;
+             const dbs = ${toScriptJson(originStorage.indexedDB)};
+             restoreUserStorage(dbs).then(
+               () => document.body.setAttribute('class', 'ready'),
+               error => {
+                 // a failed restore must end the install instead of leaving it waiting (#215)
+                 document.body.setAttribute('data-restore-error', String(error?.message ?? error));
+                 document.body.setAttribute('class', 'ready');
+               },
+             );`;
         }
 
         return {
@@ -167,11 +216,12 @@ ${script}
 
       for (const origin of origins) {
         await page.navigate(origin);
-        await page.mainFrame.evaluate(
+        const restoreError = await page.mainFrame.evaluate<string | null>(
           `(async function() {
             while (!document.querySelector("body.ready")) {
               await new Promise(resolve => setTimeout(resolve, 20));
             }
+            return document.body.getAttribute('data-restore-error');
           })()`,
           {
             isolateFromWebPageEnvironment: false,
@@ -179,6 +229,11 @@ ${script}
             returnByValue: true,
           },
         );
+        if (restoreError) {
+          throw new Error(
+            `The user profile's IndexedDB for ${origin} could not be restored: ${restoreError}`,
+          );
+        }
       }
 
       page.mainFrame.navigations.reset();
@@ -216,4 +271,15 @@ ${script}
       };
     }
   }
+}
+
+/**
+ * JSON for a value written into an inline <script>: a stored "</script>" (or a line separator)
+ * must not end or break the restore script (#214).
+ */
+function toScriptJson(value: unknown): string {
+  return JSON.stringify(value)
+    .replace(/</g, '\\u003c')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
 }

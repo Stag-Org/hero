@@ -1104,6 +1104,36 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
   empty body is sent to the page. Before, an empty body sent the request to the live network:
   Time Travel replays fetched empty resources, and scripts it means to skip, from the real site.
   _Unreleased, #196._
+- With the MITM cache on (`ULX_MITM_ENABLED_CACHE`), a `304` is answered from the cached copy whose
+  etag was sent, even if the shared cache dropped that entry while the request was out. Before,
+  the page got an empty `200`. _Unreleased, #197._
+- Plugins with an asynchronous `configure` finish it before the browser, browser context or
+  browserless network stack starts. Before, startup did not wait for it. A `configure` that fails
+  is logged. _Unreleased, #202._
+- Messages from Chrome's pipe and from the TLS helper are decoded as whole messages, so a UTF-8
+  character split across two reads stays intact; the helper's connection state is now safe across
+  its threads. Neither problem was seen in practice. _Unreleased, #198, #199, #200._
+- `once()` listeners on Hero, tabs, frames and elements fire once. Before, `once()` never removed
+  its listener, so it fired on every event. _Unreleased, #207._
+- Two listeners with the same source text (two closures from one factory, or two bound copies of
+  one function) on the same event both run. Before, the second was silently dropped. _Unreleased, #208._
+- Values a page returns keep their arrays, `Map`s and `Set`s. Before, arrays came back as
+  objects keyed `"0"`, `"1"`, and a `Map` threw. _Unreleased, #209._
+- A system DNS lookup that times out is no longer cached. Before, one lookup slower than 10 seconds
+  made that host fail for every session until Core restarted. _Unreleased, #211._
+- The MITM proxy closes Chrome's CONNECT socket when it gives up on the tunnel (proxy closing,
+  certificate error, connect error). Before, the socket stayed open. _Unreleased, #212._
+- A request fails when its HTTP/2 connection can't be made, instead of waiting forever.
+  _Unreleased, #213._
+- A user profile whose stored values contain `</script>` restores fully. Before, that origin's
+  storage was skipped. An IndexedDB restore error now fails session creation (and frees the session)
+  with the error, where before the session never finished starting. _Unreleased, #214, #215._
+- Commands a script sends while a `waitForState` check runs reach Core. Before, the check's
+  command interception caught them too, and they resolved with the check's values (often
+  `undefined`) without running. _Unreleased, #210._
+- An exported user profile keeps the IndexedDB records of origins the session has left. Hero keeps a
+  copy of an origin's records as they change, since Chrome reads them only through a page of that
+  origin. Before, those origins were exported with no records. _Unreleased, #204._
 - WebGL `getParameter()` and `getShaderPrecisionFormat()` read their arguments as Chrome does
   (WebIDL `unsigned long`), so `getParameter(37446.5)`, `getParameter('37446')` or
   `getParameter(new Number(37446))` return the emulated GPU. Before, only a plain number did, and

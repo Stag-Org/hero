@@ -408,8 +408,8 @@ export default class MitmProxy {
       if (!requestSession) return false;
       if (
         requestSession.bypassAllWithEmptyResponse ||
-        await requestSession.willInterceptRequest(new URL(`https://${hostname}:${port}`)) ||
-        await requestSession.willInterceptRequest(new URL(`https://${hostname}`))
+        (await requestSession.willInterceptRequest(new URL(`https://${hostname}:${port}`))) ||
+        (await requestSession.willInterceptRequest(new URL(`https://${hostname}`)))
       ) {
         return false;
       }
@@ -439,10 +439,13 @@ export default class MitmProxy {
   }
 
   private tryCloseConnectSocket(socket: net.Socket): void {
+    this.serverConnects.delete(socket);
+    // an abandoned CONNECT must not leave Chrome's tunnel socket open (#212)
     try {
-      // socket.end();
-      this.serverConnects.delete(socket);
-    } catch (err) {}
+      if (!socket.destroyed) socket.destroy();
+    } catch {
+      // already closed
+    }
   }
 
   private onClientError(isHttp2: boolean, error: Error, socket: net.Socket): void {

@@ -131,6 +131,7 @@ export default class Agent extends TypedEventEmitter<{ close: void }> {
 
       const pool = this.pool;
       await this.waitForPoolSlot();
+      await this.plugins.waitForConfigured();
       const browser = await pool.getBrowser(
         this.options.browserEngine,
         this.id,
@@ -179,9 +180,11 @@ export default class Agent extends TypedEventEmitter<{ close: void }> {
   public async openHttpOnly(): Promise<void> {
     if (this.isHttpOnlyOpen) return this.isHttpOnlyOpen;
     // counts against the pool's limit like a browser, without a slot in a browser
-    this.isHttpOnlyOpen = this.waitForPoolSlot().then(() =>
-      this.plugins.onHttpAgentInitialized(this.mitmRequestSession.requestAgent),
-    );
+    this.isHttpOnlyOpen = (async () => {
+      await this.waitForPoolSlot();
+      await this.plugins.waitForConfigured();
+      await this.plugins.onHttpAgentInitialized(this.mitmRequestSession.requestAgent);
+    })();
     return this.isHttpOnlyOpen;
   }
 

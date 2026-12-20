@@ -60,6 +60,7 @@ import {
   IDetectedChallenge,
 } from '@stag-org/unblocked-specification/agent/browser/IChallenge';
 import Session from './Session';
+import UserProfile from './UserProfile';
 import TabChallenges, { IWaitForChallengeOptions } from './challenges/TabChallenges';
 import Core from '../index';
 
@@ -1072,6 +1073,7 @@ export default class Tab
 
   private onStorageUpdated(event: Page['EventTypes']['dom-storage-updated']): void {
     this.session.db.storageChanges.insert(this.id, undefined, event);
+    if (event.type === 'indexedDB') UserProfile.onIndexedDbChanged(this.page, event.securityOrigin);
   }
 
   private onFrameCreated(event: IPageEvents['frame-created']): void {

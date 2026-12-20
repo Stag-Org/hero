@@ -19,6 +19,48 @@ beforeEach(() => {
   TestLogger.testNumber += 1;
 });
 describe('Pool tests', () => {
+  it('waits for an asynchronous plugin configure before starting (#202)', async () => {
+    const pool = new Pool({ maxConcurrentAgents: 1, ...BrowserUtils.newPoolOptions });
+    Helpers.needsClosing.push(pool);
+    await pool.start();
+    const configuredAtStart: Record<string, boolean> = {};
+
+    const agent = pool.createAgent({ logger: TestLogger.forTest(module) });
+    Helpers.needsClosing.push(agent);
+    let pluginConfigured = false;
+    agent.hook({
+      async configure() {
+        await new Promise(resolve => setTimeout(resolve, 200));
+        pluginConfigured = true;
+      },
+      onNewBrowserContext() {
+        configuredAtStart.browserContext = pluginConfigured;
+        return Promise.resolve();
+      },
+    } as any);
+    await agent.open();
+    expect(configuredAtStart.browserContext).toBe(true);
+    await agent.close();
+
+    const httpOnly = pool.createAgent({ logger: TestLogger.forTest(module) });
+    Helpers.needsClosing.push(httpOnly);
+    let httpPluginConfigured = false;
+    httpOnly.hook({
+      async configure() {
+        await new Promise(resolve => setTimeout(resolve, 200));
+        httpPluginConfigured = true;
+      },
+      onHttpAgentInitialized() {
+        configuredAtStart.http = httpPluginConfigured;
+        return Promise.resolve();
+      },
+    } as any);
+    await httpOnly.openHttpOnly();
+    expect(configuredAtStart.http).toBe(true);
+    await httpOnly.close();
+    await pool.close();
+  }, 20e3);
+
   it('should be able to get multiple entries out of the pool', async () => {
     const pool = new Pool({ maxConcurrentAgents: 3, ...BrowserUtils.newPoolOptions });
     Helpers.needsClosing.push(pool);

@@ -49,7 +49,7 @@ func main() {
 	reader := bufio.NewReader(conn)
 
 	for {
-		if signals.IsClosed {
+		if signals.IsClosed() {
 			return
 		}
 		conn.SetReadDeadline(time.Now().Add(100 * time.Millisecond)) // Set the deadline

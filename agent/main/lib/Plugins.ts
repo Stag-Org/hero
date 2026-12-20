@@ -1,7 +1,8 @@
 import IEmulationProfile from '@stag-org/unblocked-specification/plugin/IEmulationProfile';
 import IUnblockedPlugins from '@stag-org/unblocked-specification/plugin/IUnblockedPlugins';
 import IUnblockedPlugin, {
-  IUnblockedPluginClass, PluginConfigs,
+  IUnblockedPluginClass,
+  PluginConfigs,
 } from '@stag-org/unblocked-specification/plugin/IUnblockedPlugin';
 import { URL } from 'url';
 import {
@@ -45,6 +46,7 @@ export default class Plugins implements IUnblockedPlugins {
   }
 
   public readonly instances: IUnblockedPlugin[] = [];
+  private readonly configuring: Promise<void>[] = [];
 
   private hooksByName: { [K in keyof IUnblockedPlugin]-?: NonNullable<IUnblockedPlugin[K]>[] } = {
     configure: [],
@@ -115,7 +117,19 @@ export default class Plugins implements IUnblockedPlugins {
       }
     }
 
-    void this.configure(this.profile).catch(() => null);
+    this.trackConfigure(this.configure(this.profile));
+  }
+
+  /**
+   * Resolves once every plugin's configure has finished, including an asynchronous one, so the
+   * agent never starts a plugin before it is configured (#202). A configure that fails is logged.
+   */
+  public async waitForConfigured(): Promise<void> {
+    while (this.configuring.length) {
+      const pending = [...this.configuring];
+      this.configuring.length = 0;
+      await Promise.all(pending);
+    }
   }
 
   public hook(hooksToAdd: IHooksProvider, runConfigure = true): void {
@@ -126,7 +140,8 @@ export default class Plugins implements IUnblockedPlugins {
       const callbackFn = hooksToAdd[name].bind(hooksToAdd);
       this.hooksByName[name].push(callbackFn);
       if (runConfigure && name === 'configure' && !this.isStarted) {
-        callbackFn(this.profile);
+        const result = callbackFn(this.profile);
+        if (result && typeof result.then === 'function') this.trackConfigure(result);
       }
     }
   }
@@ -250,10 +265,15 @@ export default class Plugins implements IUnblockedPlugins {
     return false;
   }
 
-  public async handleInterceptedRequest(url: URL, type: IResourceType, request: IncomingMessage | Http2ServerRequest, response: ServerResponse | Http2ServerResponse): Promise<boolean> {
+  public async handleInterceptedRequest(
+    url: URL,
+    type: IResourceType,
+    request: IncomingMessage | Http2ServerRequest,
+    response: ServerResponse | Http2ServerResponse,
+  ): Promise<boolean> {
     for (const fn of this.hooksByName.handleInterceptedRequest) {
       if (await fn(url, type, request, response)) {
-        return true
+        return true;
       }
     }
     return false;
@@ -281,5 +301,16 @@ export default class Plugins implements IUnblockedPlugins {
 
   public websiteHasFirstPartyInteraction(url: URL): void {
     for (const fn of this.hooksByName.websiteHasFirstPartyInteraction) void fn(url);
+  }
+
+  private trackConfigure(promise: Promise<unknown>): void {
+    this.configuring.push(
+      promise.then(
+        () => undefined,
+        error => {
+          this.profile?.logger?.warn('Plugins.configureError', { error });
+        },
+      ),
+    );
   }
 }

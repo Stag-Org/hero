@@ -402,6 +402,13 @@ export default class MitmRequestAgent {
       },
     );
 
+    // a connect that fails must fail the request, not leave it waiting forever (#213)
+    const onConnectError = (error: Error): void => connectPromise.reject(error, true);
+    const onConnectClose = (): void =>
+      connectPromise.reject(new Error('The HTTP/2 connection closed before it was ready'), true);
+    proxyToServerH2Client.once('error', onConnectError);
+    proxyToServerH2Client.once('close', onConnectClose);
+
     const binding = new Http2SessionBinding(
       clientToProxyH2Session,
       proxyToServerH2Client,
@@ -444,13 +451,14 @@ export default class MitmRequestAgent {
       }
     });
 
-    originSocketPool.registerHttp2Session(
-      proxyToServerH2Client,
-      mitmSocket,
-      binding,
-    );
+    originSocketPool.registerHttp2Session(proxyToServerH2Client, mitmSocket, binding);
 
-    await connectPromise;
+    try {
+      await connectPromise.promise;
+    } finally {
+      proxyToServerH2Client.off('error', onConnectError);
+      proxyToServerH2Client.off('close', onConnectClose);
+    }
     return proxyToServerH2Client;
   }
 }

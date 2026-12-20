@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'async_hooks';
 import ISessionMeta from '@stag-org/hero-interfaces/ISessionMeta';
 import SourceLoader from '@stag-org/commons/lib/SourceLoader';
 import { CanceledPromiseError } from '@stag-org/commons/interfaces/IPendingWaitEvent';
@@ -10,6 +11,15 @@ import ConnectionToHeroCore from '../connections/ConnectionToHeroCore';
 import { convertJsPathArgs } from './SetupAwaitedHandler';
 import ICommandCounter from '../interfaces/ICommandCounter';
 import CallsiteLocator from './CallsiteLocator';
+
+type IInterceptFn = (meta: ISessionMeta, command: string, ...args: any[]) => any;
+
+/**
+ * The command interceptor of the code running inside intercept(): commands from that code (and
+ * anything it awaits) are intercepted, while commands the script sends meanwhile from elsewhere
+ * go to Core as usual (#210).
+ */
+const interceptContext = new AsyncLocalStorage<{ internalState: object; fn: IInterceptFn }>();
 
 export default class CoreCommandQueue {
   public static maxCommandRetries = 3;
@@ -51,7 +61,6 @@ export default class CoreCommandQueue {
   private readonly internalState: {
     queue: Queue;
     commandsToRecord: NonNullable<ICoreCommandRequestPayload['recordCommands']>;
-    interceptFn?: (meta: ISessionMeta, command: string, ...args: any[]) => any;
     interceptQueue?: Queue;
     lastCommand?: Pick<
       ICoreCommandRequestPayload,
@@ -127,14 +136,12 @@ export default class CoreCommandQueue {
   ): Promise<T> {
     this.internalState.interceptQueue ??= new Queue();
 
-    return await this.internalState.interceptQueue.run(async () => {
-      this.internalState.interceptFn = interceptCommandFn;
-      try {
-        return await runCommandsToInterceptFn();
-      } finally {
-        this.internalState.interceptFn = undefined;
-      }
-    });
+    return await this.internalState.interceptQueue.run(() =>
+      interceptContext.run(
+        { internalState: this.internalState, fn: interceptCommandFn },
+        runCommandsToInterceptFn,
+      ),
+    );
   }
 
   public record(command: { command: string; args: any[]; commandId?: number }): void {
@@ -198,9 +205,10 @@ export default class CoreCommandQueue {
       }
     }
 
-    if (this.internalState.interceptFn) {
+    const intercept = interceptContext.getStore();
+    if (intercept && intercept.internalState === this.internalState) {
       // intercepting is only done on tab and frame queues, which have a meta
-      const result = this.internalState.interceptFn(this.meta!, command, ...args);
+      const result = intercept.fn(this.meta!, command, ...args);
       if (result && result instanceof Error) {
         result.stack += `${this.sessionMarker}`;
         throw result;
