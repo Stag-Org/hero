@@ -1,6 +1,6 @@
 {
   "name": "@stag-org/ad-blocker-plugin",
-  "version": "2.0.0-alpha.37",
+  "version": "2.0.0-alpha.38",
   "description": "Opt-in ad and tracker blocking for Hero sessions, from EasyList-syntax filter lists",
   "main": "index.js",
   "bin": {
@@ -8,10 +8,10 @@
   },
   "dependencies": {
     "@ghostery/adblocker": "^2.20.3",
-    "@stag-org/commons": "2.0.0-alpha.37",
-    "@stag-org/hero-interfaces": "2.0.0-alpha.37",
-    "@stag-org/hero-plugin-utils": "2.0.0-alpha.37",
-    "@stag-org/unblocked-specification": "2.0.0-alpha.37"
+    "@stag-org/commons": "2.0.0-alpha.38",
+    "@stag-org/hero-interfaces": "2.0.0-alpha.38",
+    "@stag-org/hero-plugin-utils": "2.0.0-alpha.38",
+    "@stag-org/unblocked-specification": "2.0.0-alpha.38"
   },
   "publishConfig": {
     "registry": "https://npm.pkg.github.com"
