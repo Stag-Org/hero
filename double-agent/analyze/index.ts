@@ -33,6 +33,9 @@ interface IResultsMap {
 export default class Analyze {
   public plugins: Plugin[] = [];
 
+  // per user agent, the plugins it couldn't be scored on: no collected data, or no probes for it (#217)
+  public readonly incompleteByUserAgentId: { [userAgentId: string]: string[] } = {};
+
   private readonly probesDataDir: string;
   private readonly profileCountOverTime: number;
   private resultsMap: IResultsMap = {
@@ -51,25 +54,25 @@ export default class Analyze {
 
   public addIndividual(individualsDir: string, userAgentId: string): IResultFlag[] {
     this.resultsMap.byUserAgentId[userAgentId] = [];
+    const incomplete: string[] = [];
+    this.incompleteByUserAgentId[userAgentId] = incomplete;
     const profileDir = Path.join(individualsDir, userAgentId, 'raw-data');
     const profilePathsMap = extractProfilePathsMap(profileDir, userAgentId);
 
     for (const plugin of this.plugins) {
-      const profilePathsByUserAgentId = profilePathsMap[plugin.id];
-      if (!profilePathsByUserAgentId) {
-        console.log(`${userAgentId} IS MISSING ${plugin.id}`);
+      if (!plugin.runIndividual) continue;
+      const profilePath = profilePathsMap[plugin.id]?.[userAgentId];
+      // no data, or nothing to score it against: the plugin didn't pass, it wasn't scored
+      if (!profilePath || !plugin.hasProbesFor(userAgentId)) {
+        console.log(`${userAgentId} IS MISSING ${plugin.id} ${profilePath ? 'probes' : 'data'}`);
+        incomplete.push(plugin.id);
         continue;
       }
 
-      const profilePath = profilePathsByUserAgentId[userAgentId];
-      if (!profilePath) continue;
-
       const profile = importProfile<IBaseProfile>(profilePath);
 
-      if (plugin.runIndividual) {
-        const flags = plugin.runIndividual(profile);
-        this.resultsMap.byUserAgentId[userAgentId].push(...flags);
-      }
+      const flags = plugin.runIndividual(profile);
+      this.resultsMap.byUserAgentId[userAgentId].push(...flags);
     }
 
     return this.resultsMap.byUserAgentId[userAgentId];
@@ -79,7 +82,7 @@ export default class Analyze {
     const plugins = loadAllPlugins(this.probesDataDir);
     if (!Fs.existsSync(sessionsDir)) return [];
     const dirNames = Fs.readdirSync(sessionsDir)
-      .filter((x) => x.startsWith(pickType))
+      .filter(x => x.startsWith(pickType))
       .sort();
 
     for (const dirName of dirNames) {
@@ -109,6 +112,7 @@ export default class Analyze {
         [UserAgentToTestPickType.random]: 100,
       },
       individualByUserAgentId: {},
+      incompleteByUserAgentId: {},
       sessionsByPickType: {
         [UserAgentToTestPickType.popular]: [],
         [UserAgentToTestPickType.random]: [],
@@ -119,7 +123,10 @@ export default class Analyze {
       const humanScore = this.resultsMap.byUserAgentId[userAgentId].reduce((score, flag) => {
         return Math.min(score, flag.humanScore);
       }, 100);
-      humanScoreMap.individualByUserAgentId[userAgentId] = humanScore;
+      const incomplete = this.incompleteByUserAgentId[userAgentId] ?? [];
+      // a user agent missing a plugin's data or probes has no score: 100 would read as a pass
+      humanScoreMap.individualByUserAgentId[userAgentId] = incomplete.length ? null : humanScore;
+      if (incomplete.length) humanScoreMap.incompleteByUserAgentId[userAgentId] = incomplete;
     }
 
     const pickTypes = [UserAgentToTestPickType.popular, UserAgentToTestPickType.random];
@@ -132,9 +139,12 @@ export default class Analyze {
           (score, flag) => Math.min(score, flag.humanScore),
           100,
         );
-        let humanScoreTotal = humanScoreIndividual + humanScoreOverTime / 2;
-        if (humanScoreTotal > 100) humanScoreTotal = 100;
-        if (humanScoreTotal < 0) humanScoreTotal = 0;
+        let humanScoreTotal: number | null = null;
+        if (humanScoreIndividual !== null && humanScoreIndividual !== undefined) {
+          humanScoreTotal = humanScoreIndividual + humanScoreOverTime / 2;
+          if (humanScoreTotal > 100) humanScoreTotal = 100;
+          if (humanScoreTotal < 0) humanScoreTotal = 0;
+        }
         sessionDetails.push({
           userAgentId,
           humanScore: {
@@ -145,9 +155,10 @@ export default class Analyze {
         });
       }
       humanScoreMap.sessionsByPickType[pickType] = sessionDetails;
-      humanScoreMap.total[pickType] = sessionDetails
-        .map((x) => x.humanScore.total)
-        .reduce((a, b) => Math.min(a, b), 100);
+      const totals = sessionDetails.map(x => x.humanScore.total);
+      humanScoreMap.total[pickType] = totals.includes(null)
+        ? null
+        : totals.reduce((a, b) => Math.min(a, b), 100);
     }
 
     console.log('humanScoreMap: ', humanScoreMap);
@@ -167,29 +178,33 @@ function loadAllPlugins(probesDataDir: string): Plugin[] {
 
     const probesById: { [id: string]: Probe } = {};
     const probeObjs = JSON.parse(Fs.readFileSync(probesPath, 'utf-8'));
-    probeObjs.forEach((probeObj) => {
+    probeObjs.forEach(probeObj => {
       probesById[probeObj.id] = Probe.load(probeObj, plugin.id);
     });
 
     const probeBucketObjs = JSON.parse(Fs.readFileSync(probeBucketsPath, 'utf-8'));
-    plugin.probeBuckets = probeBucketObjs.map((obj) => {
+    plugin.probeBuckets = probeBucketObjs.map(obj => {
       return ProbeBucket.load(obj, probesById);
     });
 
     const layerObjs = JSON.parse(Fs.readFileSync(layersPath, 'utf-8')).filter(
-      (x) => x.pluginId === plugin.id,
+      x => x.pluginId === plugin.id,
     );
-    plugin.layers = layerObjs.map((obj) => Layer.load(obj));
+    plugin.layers = layerObjs.map(obj => Layer.load(obj));
   }
   return plugins;
 }
 
 export interface IAnalyzeScore {
+  // null: a session couldn't be scored on every plugin (see incompleteByUserAgentId)
   total: {
-    [UserAgentToTestPickType.popular]: number;
-    [UserAgentToTestPickType.random]: number;
+    [UserAgentToTestPickType.popular]: number | null;
+    [UserAgentToTestPickType.random]: number | null;
   };
-  individualByUserAgentId: { [userAgentId: string]: number };
+  // null: incomplete
+  individualByUserAgentId: { [userAgentId: string]: number | null };
+  // the plugins each incomplete user agent has no data or no probes for
+  incompleteByUserAgentId: { [userAgentId: string]: string[] };
   sessionsByPickType: {
     [UserAgentToTestPickType.popular]: ISessionScore[];
     [UserAgentToTestPickType.random]: ISessionScore[];
@@ -198,8 +213,8 @@ export interface IAnalyzeScore {
 export interface ISessionScore {
   userAgentId: string;
   humanScore: {
-    individual: number;
+    individual: number | null;
     overTime: number;
-    total: number;
+    total: number | null;
   };
 }

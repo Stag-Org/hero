@@ -182,10 +182,13 @@ describeSuite('Stealth Score', () => {
           if (detector.informational) return;
           // new failures: fix them, or add them to baseline.json with the issue that will fix them.
           // fixed: remove their entries from baseline.json.
-          expect({ newFailures: comparison.newFailures, fixed: comparison.fixed }).toEqual({
-            newFailures: [],
-            fixed: [],
-          });
+          // missing: the detector gave no result for Hero where it had one for the control, or no longer reports a
+          // baseline entry's check
+          expect({
+            newFailures: comparison.newFailures,
+            fixed: comparison.fixed,
+            missing: comparison.missing,
+          }).toEqual({ newFailures: [], fixed: [], missing: [] });
         }, 120e3);
       }
     });

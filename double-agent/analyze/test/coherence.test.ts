@@ -197,3 +197,15 @@ test("voices must be the claimed operating system's", () => {
     scoreAgainst(BrowserSpeech, 'browser-speech', [macVoices], windows).map(x => x.checkId),
   ).toEqual(['voice:Alice:StringCheck', 'voice:Microsoft David - English (United States):Extra']);
 });
+
+test('one fingerprint sample is not a stable session fingerprint (#236)', () => {
+  const tested = fingerprint();
+  expect(fingerprintFlags(tested)).toEqual([]);
+  // the reference reported it on two pages; a browser that reports it once can't show it stayed the same
+  tested.data = [tested.data[0]];
+  expect(fingerprintFlags(tested)).toEqual(['fingerprint-js:SessionFingerprintCheck']);
+  // and a fingerprint that changes between pages fails, as before
+  const changed = fingerprint();
+  changed.data[1] = { ...changed.data[1], browserHash: 'c' };
+  expect(fingerprintFlags(changed)).toContain('fingerprint-js:SessionFingerprintCheck');
+});

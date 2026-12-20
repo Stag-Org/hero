@@ -146,11 +146,13 @@ jobs:
             --runInBand --forceExit --testTimeout=120000
 
       # One run per Chrome. On the plain run, a new failure fails the step. In the gate, each Chrome gets its own
-      # reports folder and the comparison step decides.
+      # reports folder and the comparison step decides for the new Chrome; a failure on the current default still
+      # fails this step (#237).
       - name: Run detectors and DoubleAgent
         working-directory: ./build
         run: |
           status=0
+          default_status=0
           for browser in $BROWSER_IDS; do
             reports=""
             if [ "$IS_GATE" = "true" ]; then reports="$GITHUB_WORKSPACE/stealth-score/reports/$browser"; fi
@@ -164,14 +166,19 @@ jobs:
                 ${reports:+"HERO_STEALTH_SCORE_REPORTS=$reports"} \
                 HERO_STEALTH_SCORE=1 NODE_ENV=test ULX_DATA_DIR=.data NODE_OPTIONS=--max-old-space-size=4096 \
                 xvfb-run -a -s "-screen 0 1920x1080x24" \
-                pnpm exec jest "stealth-score/test/$suite.test.js" --runInBand --forceExit --testTimeout=120000 || status=1
+                pnpm exec jest "stealth-score/test/$suite.test.js" --runInBand --forceExit --testTimeout=120000 || {
+                  status=1
+                  if [ "$browser" = "$DEFAULT_BROWSER_ID" ]; then default_status=1; fi
+                }
               echo "::endgroup::"
             done
           done
           if [ "$IS_GATE" != "true" ]; then exit $status; fi
+          exit $default_status
 
       - name: Compare the Chrome versions
-        if: ${{ env.IS_GATE == 'true' }}
+        # also after the current default's run failed, so the comparison is still shown
+        if: ${{ !cancelled() && env.IS_GATE == 'true' }}
         run: |
           node build/stealth-score/lib/chromeGate.js \
             "stealth-score/reports/$DEFAULT_BROWSER_ID" "stealth-score/reports/$NEW_BROWSER_ID" | tee gate-summary.txt

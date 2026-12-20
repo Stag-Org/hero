@@ -73,14 +73,32 @@ export default class Probe {
 
 function generateId(check: BaseCheck, pluginId: string): string {
   Config.probeIdsMap[pluginId] ??= {};
-  let id = Config.probeIdsMap[pluginId][check.signature];
+  const idsBySignature = Config.probeIdsMap[pluginId];
+  let id = idsBySignature[check.signature];
   if (!id) {
+    // the counter restarts each run, but the saved ids persist: skip the ones a saved probe has, or a new probe
+    // would take another's id and replace it (#218)
+    const used = usedIds(idsBySignature);
     counterByPrefix[check.prefix] ??= COUNTER_START;
-    counterByPrefix[check.prefix] += 1;
-    id = `${check.prefix}-${convertToAlpha(counterByPrefix[check.prefix])}`.toLowerCase();
+    do {
+      counterByPrefix[check.prefix] += 1;
+      id = `${check.prefix}-${convertToAlpha(counterByPrefix[check.prefix])}`.toLowerCase();
+    } while (used.has(id));
+    used.add(id);
   }
-  Config.probeIdsMap[pluginId][check.signature] = id;
+  idsBySignature[check.signature] = id;
   return id;
+}
+
+const usedIdsByMap = new WeakMap<object, Set<string>>();
+
+function usedIds(idsBySignature: { [signature: string]: string }): Set<string> {
+  let used = usedIdsByMap.get(idsBySignature);
+  if (!used) {
+    used = new Set(Object.values(idsBySignature));
+    usedIdsByMap.set(idsBySignature, used);
+  }
+  return used;
 }
 
 function convertToAlpha(num): string {

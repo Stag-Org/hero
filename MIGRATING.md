@@ -1272,5 +1272,16 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
   2.0.0-alpha.36._
 - Many intermittent test failures traced to their root cause and fixed (workers, popups, ICE
   gathering, parallel connections, OOP iframes). _Since 2.0.0-alpha.35._
+- DoubleAgent and the Stealth Score suites no longer pass what they couldn't check. A user agent
+  missing a plugin's data or probes is scored `null` and listed as incomplete (it scored 100), and an
+  analyze plugin that fails to load stops the run. The Stealth Score verdict lists a check Hero gave
+  no result for as missing, not fixed, and the Chrome gate fails when there is nothing to compare.
+  New probes never reuse a saved probe's id; the DOM analyzer no longer flags what the profiler's
+  automation removes (`hrefTranslate`); the TCP analyzer allows the references' own values and
+  current Linux's window; a single fingerprint sample no longer proves a stable session. The
+  profiler reaches BrowserStack over HTTPS only and reads gzip-only profiles; `deploy.sh` stops at
+  the first failure, `run.sh` no longer kills every Node process on the server, and the DoubleAgent
+  build removes compiled files whose source is gone. _Unreleased, #217 to #221, #225, #226, #231,
+  #232, #236, #237._
 
 Full details for each release are in [CHANGELOG.md](CHANGELOG.md).
