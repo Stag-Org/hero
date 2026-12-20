@@ -1104,6 +1104,13 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
   emulated macOS and Windows profile deleted it, because the references come from BrowserStack's
   machines, whose Chrome lacks it, and the step that drops BrowserStack's differences from the
   polyfill skipped deletions. Needs emulator data built after this change. _Unreleased, #174._
+- Windows 10 and 11 profiles get Windows TCP settings (TTL 128, window 64240). The lookup used
+  `windows-10` and the table said `Windows-10`, so Windows sessions kept the host's TCP values.
+  _Unreleased, #176._
+- `page.evaluate(expression, { isolateFromWebPageEnvironment: true })` runs in the isolated world,
+  as `frame.evaluate` does. `Page.evaluate` took `isolatedFromWebPageEnvironment`, which
+  `Frame.evaluate` never read, so "isolated" code ran in the page's own world. The old name still
+  works and is deprecated. _Unreleased, #177._
 
 ### Reliability
 

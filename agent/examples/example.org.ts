@@ -13,11 +13,11 @@ async function run() {
   console.log('-- PRINTING outerHTML ---------------');
   console.log(outerHTML);
   const title = await page.evaluate<string>('document.title', {
-    isolatedFromWebPageEnvironment: true,
+    isolateFromWebPageEnvironment: true,
   });
 
   const intro = await page.evaluate<string>(`document.querySelector('p').textContent`, {
-    isolatedFromWebPageEnvironment: true,
+    isolateFromWebPageEnvironment: true,
   });
 
   console.log('-------------------------------------');

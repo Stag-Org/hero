@@ -267,9 +267,21 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
 
   evaluate<T>(
     expression: string,
-    options?: { timeoutMs?: number; isolatedFromWebPageEnvironment?: boolean },
+    options?: {
+      timeoutMs?: number;
+      isolateFromWebPageEnvironment?: boolean;
+      /** @deprecated use isolateFromWebPageEnvironment, as Frame.evaluate does */
+      isolatedFromWebPageEnvironment?: boolean;
+    },
   ): Promise<T> {
-    return this.mainFrame.evaluate<T>(expression, options);
+    // Frame.evaluate reads isolateFromWebPageEnvironment: the old name here ran "isolated" code in the page's own
+    // world (#177)
+    const isolateFromWebPageEnvironment =
+      options?.isolateFromWebPageEnvironment ?? options?.isolatedFromWebPageEnvironment;
+    return this.mainFrame.evaluate<T>(expression, {
+      timeoutMs: options?.timeoutMs,
+      isolateFromWebPageEnvironment,
+    });
   }
 
   async navigate(url: string, options: { referrer?: string } = {}): Promise<{ loaderId?: string }> {
