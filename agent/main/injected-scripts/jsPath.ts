@@ -266,13 +266,10 @@ class ObjectAtPath {
         this.lookupStep = step;
         if (Array.isArray(step)) {
           const [methodName, ...args] = step;
-          // extract node ids as args
+          // an argument given as { $$jsPath } is the object at that path. Strings are passed as they are.
           const finalArgs = args.map(x => {
-            if (typeof x !== 'string') return x;
-            if (!x.startsWith('$$jsPath=')) return x;
-            // split always returns at least one item
-            const innerPath = JSON.parse(x.split('$$jsPath=').pop()!);
-            const sub = new ObjectAtPath(innerPath, this.containerOffset).lookup();
+            if (!x || typeof x !== 'object' || !Array.isArray(x.$$jsPath)) return x;
+            const sub = new ObjectAtPath(x.$$jsPath, this.containerOffset).lookup();
             return sub.objectAtPath;
           });
           // handlers for getComputedStyle/Visibility/getNodeId/getBoundingRect

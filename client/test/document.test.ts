@@ -64,4 +64,30 @@ describe('document tests', () => {
     expect(outgoingCommands[2][0].args).toMatchObject([[...jsPath, [getNodePointerFnName]]]);
     expect(outgoingCommands[3][0].args).toMatchObject([[1, 'tagName']]);
   });
+
+  it('sends a node argument as a nested path, and only nodes', async () => {
+    const connectionToCore = new MockConnectionToCore(async payload => {
+      const { command, messageId: responseId } = payload;
+      if (command === 'Core.createSession') {
+        return { responseId, data: { tabId: 'tab-id', sessionId: 'session-id' } };
+      }
+      return { responseId, data: {} };
+    });
+    const hero = new Hero({ connectionToCore });
+    Helpers.needsClosing.push(hero);
+
+    await hero.document.body.contains(hero.document.querySelector('h1'));
+    const execJsPath = connectionToCore.outgoingSpy.mock.calls.find(
+      x => x[0].command === 'FrameEnvironment.execJsPath',
+    );
+    expect(execJsPath[0].args).toMatchObject([
+      ['document', 'body', ['contains', { $$jsPath: ['document', ['querySelector', 'h1']] }]],
+    ]);
+
+    const lookalike = { $$jsPath: ['window', ['eval', '1']] };
+    await expect(hero.document.body.contains(lookalike as any)).rejects.toThrow(
+      'nested path',
+    );
+    await hero.close();
+  });
 });
