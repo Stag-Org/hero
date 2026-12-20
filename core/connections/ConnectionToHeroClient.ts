@@ -224,7 +224,12 @@ export default class ConnectionToHeroClient
       readableSessionIds.push(otherSessionId);
     }
 
-    const { session, tab } = await Session.create(options, this.requireCore());
+    const { session, tab, isSessionResume } = await Session.create(options, this.requireCore());
+    if (this.disconnectPromise) {
+      // the client disconnected while the session was created: nobody is left to close a new one
+      if (!isSessionResume) await session.close(true).catch(() => null);
+      throw new CanceledPromiseError('Connection closed');
+    }
     for (const id of readableSessionIds) session.readableSessionIds.add(id);
     const sessionId = session.id;
     this.accessibleSessionIds.add(sessionId);

@@ -1,3 +1,4 @@
+import Resolvable from '@stag-org/commons/lib/Resolvable';
 import { Helpers } from '@stag-org/hero-testing/index';
 import Core, { Session } from '../index';
 
@@ -98,6 +99,41 @@ describe('session lifecycle with one session slot', () => {
     // no cleanup by the test or the first client: the second client must get the only slot
     await expect(within(second.createSession(), 20e3)).resolves.toHaveProperty('tabId');
     expect(Session.get('rollback-tab')?.id).toBeUndefined();
+    expect(core.pool.activeAgentsCount).toBe(1);
+  });
+
+  it('closes a session whose client disconnected while it was created (#185)', async () => {
+    const core = await startCoreWithOneSlot();
+    const first = core.addConnection();
+    const second = core.addConnection();
+    Helpers.onClose(() => first.disconnect());
+    Helpers.onClose(() => second.disconnect());
+
+    // hold the first session after its browser and first tab are open
+    const tabCreated = new Resolvable<void>();
+    const resume = new Resolvable<void>();
+    Helpers.onClose(() => resume.resolve());
+    const createTab = Session.prototype.createTab;
+    jest.spyOn(Session.prototype, 'createTab').mockImplementationOnce(async function (
+      this: Session,
+    ) {
+      const tab = await createTab.call(this);
+      tabCreated.resolve();
+      await resume.promise;
+      return tab;
+    });
+    const creating = first.createSession({ sessionId: 'late-session' }).then(
+      () => 'created',
+      (error: Error) => error.message,
+    );
+    await tabCreated.promise;
+    await first.disconnect();
+    resume.resolve();
+
+    // no cleanup by the test or the first client: the second client must get the only slot
+    await expect(within(second.createSession(), 20e3)).resolves.toHaveProperty('tabId');
+    await expect(creating).resolves.toBe('Connection closed');
+    expect(Session.get('late-session')?.id).toBeUndefined();
     expect(core.pool.activeAgentsCount).toBe(1);
   });
 });
