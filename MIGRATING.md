@@ -1047,6 +1047,13 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
 - A page whose server sends `103 Early Hints` gets its hinted resources fetched early, as in Chrome.
   Hero's MITM didn't pass the 103 on, so Chrome only fetched them once the final response arrived,
   and the website could tell from its logs that the hint was ignored. _Unreleased, #259._
+- Request headers match Chrome's on the request kinds Hero's recorded orders don't cover: downloads,
+  workers' scripts and requests, `<link rel=prefetch>`, speculation rules prefetch and prerender,
+  EventSource, `sendBeacon`, reloads and early hints. Hero no longer adds a header Chrome didn't send
+  (client hints on a download or a worker's request, a navigation's `Accept` on a download,
+  `Sec-Fetch-User` on a reload), no longer replaces a speculative navigation's `Accept` with a
+  normal one, and puts `User-Agent` and `Accept-Language` where Chrome does. `hero.request` sends the
+  client hints itself. _Unreleased, #258._
 
 ### Reliability
 

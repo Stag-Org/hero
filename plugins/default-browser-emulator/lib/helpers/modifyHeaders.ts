@@ -46,7 +46,7 @@ export default function modifyHeaders(
       newHeaders.Connection = 'keep-alive';
     }
 
-    resource.requestHeaders = newHeaders;
+    resource.requestHeaders = isNative ? newHeaders : inChromeWireOrder(newHeaders);
 
     return true;
   }
@@ -65,6 +65,11 @@ export default function modifyHeaders(
     const defaults = defaultOrder.defaults[headerName];
     const lowerName = toLowerCase(headerName);
     let value: string | string[] | undefined = requestLowerHeaders[lowerName];
+    // Only send what Chrome sent: a recorded order can have headers this request doesn't (Sec-Fetch-User on a
+    // reload), and adding them shows (#258).
+    if (value === undefined && lowerName !== 'connection' && !addsFetchUser(lowerName, resource.method, requestLowerHeaders)) {
+      continue;
+    }
 
     // Overwrite was here to fix wrong behaviour in chrome headless mode, but this appears to have been
     // fixed for a while, and was actually causing issues. (https://github.com/ulixee/unblocked/issues/57)
@@ -154,7 +159,17 @@ function getResourceHeaderDefaults(
   }
   if (!profiles) return null;
 
+  // Speculative requests (Sec-Purpose: prefetch, prerender) have no recorded order or values: the recorded Document
+  // ones would swap in a navigation's Accept and move headers (#258). Chrome's own are right.
+  if (headers['sec-purpose'] !== undefined || headers['Sec-Purpose'] !== undefined) return null;
+
   let defaultOrders = profiles.map(withOrderKeys).filter(x => x.method === method);
+
+  // Chrome leaves the client hints off some requests (downloads, workers' scripts and requests, early hints), and
+  // then orders the rest differently (#258). An order recorded with hints doesn't fit those, nor one without hints a
+  // request that has them.
+  const hasClientHints = headers['sec-ch-ua'] !== undefined || headers['Sec-CH-UA'] !== undefined;
+  defaultOrders = defaultOrders.filter(x => x.orderKeys.has('sec-ch-ua') === hasClientHints);
 
   if (defaultOrders.length > 1) {
     const filtered = defaultOrders.filter(x => !!originType && x.originTypes.includes(originType));
@@ -193,6 +208,56 @@ function getResourceHeaderDefaults(
   }
 
   return closestToRequestOrder(defaultOrders, Object.keys(headers));
+}
+
+/**
+ * Hero's Chrome leaves Sec-Fetch-User off some script navigations where Chrome started plainly sends it (a
+ * `location.href` change on a page that a click opened), so Hero adds it where the recorded order has it. Not on a
+ * reload (`Cache-Control: max-age=0` on a GET), which real Chrome sends without it.
+ */
+function addsFetchUser(
+  lowerName: string,
+  method: string,
+  requestLowerHeaders: IHttpHeaders,
+): boolean {
+  if (lowerName !== 'sec-fetch-user') return false;
+  const isReload = method === 'GET' && requestLowerHeaders['cache-control'] !== undefined;
+  return !isReload;
+}
+
+/**
+ * A request with no recorded order keeps the order Chrome gave it, except where Hero's user-agent override moved
+ * headers (#258). Real Chrome sends Accept-Language right after Accept-Encoding, and puts User-Agent right before
+ * Accept-Encoding on the requests it starts itself (downloads, speculative navigations, workers' scripts). The
+ * override gives Chrome both headers up front, so Chrome hands them to Hero next to each other, early.
+ */
+function inChromeWireOrder(headers: IHttpHeaders): IHttpHeaders {
+  const entries = Object.entries(headers);
+  const lowerNames = (): string[] => entries.map(x => toLowerCase(x[0]));
+  const move = (name: string, place: 'before' | 'after', anchor: string): void => {
+    const from = lowerNames().indexOf(name);
+    if (from === -1 || !lowerNames().includes(anchor)) return;
+    const [entry] = entries.splice(from, 1);
+    const to = lowerNames().indexOf(anchor);
+    entries.splice(place === 'after' ? to + 1 : to, 0, entry);
+  };
+
+  const lowerHeaders: IHttpHeaders = {};
+  for (const [name, value] of entries) lowerHeaders[toLowerCase(name)] = value;
+  const fetchMode = lowerHeaders['sec-fetch-mode'];
+  const fetchDest = lowerHeaders['sec-fetch-dest'];
+  const isStartedByBrowser =
+    (fetchMode === 'navigate' && (fetchDest === 'empty' || lowerHeaders['sec-purpose'] !== undefined)) ||
+    fetchDest === 'worker' ||
+    fetchDest === 'sharedworker' ||
+    fetchDest === 'serviceworker';
+
+  if (isStartedByBrowser) move('user-agent', 'before', 'accept-encoding');
+  move('accept-language', 'after', 'accept-encoding');
+
+  const ordered: IHttpHeaders = {};
+  for (const [name, value] of entries) ordered[name] = value;
+  return ordered;
 }
 
 /**

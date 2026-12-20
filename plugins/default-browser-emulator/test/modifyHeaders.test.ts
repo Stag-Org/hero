@@ -193,3 +193,201 @@ describe('request header order', () => {
     }
   });
 });
+
+// #258: request kinds Chrome builds differently from the recorded ones. Each pair is what Hero's Chrome hands the
+// proxy (the user-agent override puts User-Agent and Accept-Language early) and what real Chrome 158 sends
+// (DoubleAgent's request-type pages, BrowserStack and real-Mac profiles).
+describe('request kinds the recorded orders do not cover', () => {
+  const sent = (names: string[], details: Partial<IHttpResourceLoadDetails>): string[] => {
+    const resource = request(names, details);
+    modifyHeaders(emulationProfile, data, userAgentData, resource);
+    return Object.keys(resource.requestHeaders).map(x => x.toLowerCase());
+  };
+
+  test.each([
+    [
+      'a download',
+      { resourceType: 'Fetch' },
+      [
+        'Host',
+        'Connection',
+        'User-Agent',
+        'Accept-Language',
+        'Sec-Fetch-Site',
+        'Sec-Fetch-Mode',
+        'Sec-Fetch-Dest',
+        'Referer',
+        'Accept-Encoding',
+      ],
+      [
+        'host',
+        'connection',
+        'sec-fetch-site',
+        'sec-fetch-mode',
+        'sec-fetch-dest',
+        'referer',
+        'user-agent',
+        'accept-encoding',
+        'accept-language',
+      ],
+      { 'Sec-Fetch-Mode': 'navigate', 'Sec-Fetch-Dest': 'empty' },
+    ],
+    [
+      "a dedicated worker's script",
+      { resourceType: 'Other' },
+      [
+        'Host',
+        'Connection',
+        'Accept',
+        'User-Agent',
+        'Accept-Language',
+        'Sec-Fetch-Site',
+        'Sec-Fetch-Mode',
+        'Sec-Fetch-Dest',
+        'Referer',
+        'Accept-Encoding',
+      ],
+      [
+        'host',
+        'connection',
+        'accept',
+        'sec-fetch-site',
+        'sec-fetch-mode',
+        'sec-fetch-dest',
+        'referer',
+        'user-agent',
+        'accept-encoding',
+        'accept-language',
+      ],
+      { 'Sec-Fetch-Mode': 'same-origin', 'Sec-Fetch-Dest': 'worker' },
+    ],
+    [
+      "a worker's fetch",
+      { resourceType: 'Fetch' },
+      [
+        'Host',
+        'Connection',
+        'User-Agent',
+        'Accept-Language',
+        'Accept',
+        'Sec-Fetch-Site',
+        'Sec-Fetch-Mode',
+        'Sec-Fetch-Dest',
+        'Referer',
+        'Accept-Encoding',
+      ],
+      [
+        'host',
+        'connection',
+        'user-agent',
+        'accept',
+        'sec-fetch-site',
+        'sec-fetch-mode',
+        'sec-fetch-dest',
+        'referer',
+        'accept-encoding',
+        'accept-language',
+      ],
+      { 'Sec-Fetch-Mode': 'cors', 'Sec-Fetch-Dest': 'empty' },
+    ],
+    [
+      'a speculation rules prefetch',
+      { resourceType: 'Document' },
+      [
+        'Host',
+        'Connection',
+        'Upgrade-Insecure-Requests',
+        'Sec-Purpose',
+        'Sec-Speculation-Tags',
+        'Accept',
+        'sec-ch-ua',
+        'sec-ch-ua-mobile',
+        'sec-ch-ua-platform',
+        'User-Agent',
+        'Accept-Language',
+        'Sec-Fetch-Site',
+        'Sec-Fetch-Mode',
+        'Sec-Fetch-Dest',
+        'Referer',
+        'Accept-Encoding',
+      ],
+      [
+        'host',
+        'connection',
+        'upgrade-insecure-requests',
+        'sec-purpose',
+        'sec-speculation-tags',
+        'accept',
+        'sec-ch-ua',
+        'sec-ch-ua-mobile',
+        'sec-ch-ua-platform',
+        'sec-fetch-site',
+        'sec-fetch-mode',
+        'sec-fetch-dest',
+        'referer',
+        'user-agent',
+        'accept-encoding',
+        'accept-language',
+      ],
+      { 'Sec-Purpose': 'prefetch', 'Sec-Fetch-Mode': 'navigate', 'Sec-Fetch-Dest': 'document' },
+    ],
+    [
+      'an EventSource',
+      { resourceType: 'EventSource' },
+      [
+        'Host',
+        'Connection',
+        'Pragma',
+        'Cache-Control',
+        'sec-ch-ua-platform',
+        'User-Agent',
+        'Accept',
+        'sec-ch-ua',
+        'Accept-Language',
+        'sec-ch-ua-mobile',
+        'Sec-Fetch-Site',
+        'Sec-Fetch-Mode',
+        'Sec-Fetch-Dest',
+        'Referer',
+        'Accept-Encoding',
+      ],
+      [
+        'host',
+        'connection',
+        'pragma',
+        'cache-control',
+        'sec-ch-ua-platform',
+        'user-agent',
+        'accept',
+        'sec-ch-ua',
+        'sec-ch-ua-mobile',
+        'sec-fetch-site',
+        'sec-fetch-mode',
+        'sec-fetch-dest',
+        'referer',
+        'accept-encoding',
+        'accept-language',
+      ],
+      { 'Sec-Fetch-Mode': 'cors', 'Sec-Fetch-Dest': 'empty' },
+    ],
+  ])(
+    '%s keeps the headers Chrome sent, in real Chrome order',
+    (_, details, names, expected, values) => {
+      const resource = request(names, details as Partial<IHttpResourceLoadDetails>);
+      Object.assign(resource.requestHeaders, values);
+      const accept = resource.requestHeaders.Accept;
+      modifyHeaders(emulationProfile, data, userAgentData, resource);
+      expect(Object.keys(resource.requestHeaders).map(x => x.toLowerCase())).toEqual(expected);
+      // no recorded value replaces Chrome's (a prefetch's Accept isn't a navigation's)
+      expect(resource.requestHeaders.Accept).toBe(accept);
+      expect(resource.requestHeaders['User-Agent']).toBe(userAgentOption.string);
+    },
+  );
+
+  test("a reload gets no Sec-Fetch-User, which Chrome doesn't send on one", () => {
+    const names = ['Host', 'Connection', 'Cache-Control', ...navigation.slice(2)].filter(
+      x => x !== 'Sec-Fetch-User',
+    );
+    expect(sent(names, {})).not.toContain('sec-fetch-user');
+  });
+});

@@ -205,15 +205,29 @@ export default class DirectRequests {
       Connection: 'keep-alive',
     };
     if (hasBody) headers['Content-Length'] = String(body?.length ?? 0);
+    // Chrome sends the user-agent client hints to secure origins. The browser emulator fills in the session's values
+    // and puts them where Chrome does; it doesn't add headers a request lacks (#258).
+    const sendsClientHints = isPotentiallyTrustworthy(url);
+    if (sendsClientHints && mode === 'navigate') {
+      headers['sec-ch-ua'] = '';
+      headers['sec-ch-ua-mobile'] = '?0';
+      headers['sec-ch-ua-platform'] = '';
+    }
     if (mode === 'navigate') headers['Upgrade-Insecure-Requests'] = '1';
     const userAgent = profile.userAgentOption?.string;
     if (!userAgent) throw new Error('The session has no user agent to send.');
+    if (sendsClientHints && mode !== 'navigate') headers['sec-ch-ua-platform'] = '';
     headers['User-Agent'] = userAgent;
+    if (sendsClientHints && mode !== 'navigate') {
+      headers['sec-ch-ua'] = '';
+      headers['sec-ch-ua-mobile'] = '?0';
+    }
     if (hasBody) {
       headers['Content-Type'] =
         userHeaders['content-type'] ?? (body?.length ? 'text/plain;charset=UTF-8' : undefined);
     }
-    headers.Accept = userHeaders.accept ?? (mode === 'fetch' ? '*/*' : undefined);
+    // a navigation's Accept is the one the emulated Chrome sends: the browser emulator replaces this with it
+    headers.Accept = userHeaders.accept ?? (mode === 'fetch' ? '*/*' : navigationAccept);
 
     // Origin: on cross-origin cors requests and on every request that isn't a GET or HEAD
     const isCrossOrigin = initiatorOrigin && initiatorOrigin !== url.origin;
@@ -362,6 +376,18 @@ export function getReferer(referrer: URL | null, url: URL): string | undefined {
     return full.href;
   }
   return `${referrer.origin}/`;
+}
+
+const navigationAccept =
+  'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7';
+
+// https, or a local host (Chrome treats both as secure contexts)
+function isPotentiallyTrustworthy(url: URL): boolean {
+  if (url.protocol === 'https:' || url.protocol === 'wss:') return true;
+  const host = url.hostname.replace(/^\[|\]$/g, '');
+  return (
+    host === 'localhost' || host.endsWith('.localhost') || host === '::1' || host.startsWith('127.')
+  );
 }
 
 function isSameSite(a: URL, b: URL): boolean {
