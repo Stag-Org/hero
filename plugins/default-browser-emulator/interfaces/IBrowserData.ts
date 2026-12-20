@@ -81,6 +81,12 @@ export interface IDataCodecs {
   videoSupport: any;
   webRtcAudioCodecs: any;
   webRtcVideoCodecs: any;
+  // recorded since #147 step 4: answers by test name, see lib/helpers/mediaAnswers
+  mediaCapabilities?:
+    | { decoding?: Record<string, string>; encoding?: Record<string, string> }
+    | string;
+  webCodecs?: Record<string, Record<string, string>>;
+  keySystems?: Record<string, string>;
 }
 
 export interface IDataFonts {

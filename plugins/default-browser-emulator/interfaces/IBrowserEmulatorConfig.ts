@@ -2,6 +2,7 @@ import type { Args as ConsoleArgs } from '../injected-scripts/console';
 import type { Args as CookieArgs } from '../injected-scripts/Document.prototype.cookie';
 import type { Args as ErrorArgs } from '../injected-scripts/error';
 import type { Args as JSONArgs } from '../injected-scripts/JSON.stringify';
+import type { Args as MediaCapabilitiesArgs } from '../injected-scripts/mediaCapabilities';
 import type { Args as MediaDevicesArgs } from '../injected-scripts/MediaDevices.prototype.enumerateDevices';
 import type { Args as DeviceMemoryArgs } from '../injected-scripts/navigator.deviceMemory';
 import type { Args as HardwareConcurrencyArgs } from '../injected-scripts/navigator.hardwareConcurrency';
@@ -31,6 +32,7 @@ export default interface IBrowserEmulatorConfig {
   [InjectedScript.DOCUMENT_PROTOTYPE_COOKIE]: InjectedScriptConfig<CookieArgs>;
   [InjectedScript.ERROR]: InjectedScriptConfig<ErrorArgs>;
   [InjectedScript.JSON_STRINGIFY]: InjectedScriptConfig<JSONArgs>;
+  [InjectedScript.MEDIA_CAPABILITIES]: InjectedScriptConfig<MediaCapabilitiesArgs>;
   [InjectedScript.MEDIA_DEVICES_PROTOTYPE_ENUMERATE_DEVICES]: InjectedScriptConfig<MediaDevicesArgs>;
   [InjectedScript.NAVIGATOR_DEVICE_MEMORY]: InjectedScriptConfig<DeviceMemoryArgs>;
   [InjectedScript.NAVIGATOR_HARDWARE_CONCURRENCY]: InjectedScriptConfig<HardwareConcurrencyArgs>;
@@ -56,6 +58,7 @@ export enum InjectedScript {
   DOCUMENT_PROTOTYPE_COOKIE = 'Document.prototype.cookie',
   ERROR = 'error',
   JSON_STRINGIFY = 'JSON.stringify',
+  MEDIA_CAPABILITIES = 'mediaCapabilities',
   MEDIA_DEVICES_PROTOTYPE_ENUMERATE_DEVICES = 'MediaDevices.prototype.enumerateDevices',
   NAVIGATOR_DEVICE_MEMORY = 'navigator.deviceMemory',
   NAVIGATOR_HARDWARE_CONCURRENCY = 'navigator.hardwareConcurrency',

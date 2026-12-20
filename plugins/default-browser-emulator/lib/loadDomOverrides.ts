@@ -5,6 +5,7 @@ import DomOverridesBuilder from './DomOverridesBuilder';
 import { canDevtoolsOverrideNetworkState } from './helpers/setNativeDeviceOverrides';
 import { memorySizeBuckets, needsHeapSizeLimitPatch } from './Devices';
 import voicesForLocale from './helpers/voicesForLocale';
+import mediaAnswers from './helpers/mediaAnswers';
 import {
   shouldEnableLinuxFlaggedFeatures,
   splitPolyfillForNativeFeatures,
@@ -58,6 +59,14 @@ export default function loadDomOverrides(
     groupId: deviceProfile.videoDevice?.groupId,
     deviceId: deviceProfile.videoDevice?.deviceId,
   });
+
+  // Media questions get the emulated machine's recorded answers, not the host's (#269)
+  const media = mediaAnswers(data.codecs);
+  if (media) {
+    domOverrides.addOverrideAndUseConfig(InjectedScript.MEDIA_CAPABILITIES, media, {
+      registerWorkerOverride: true,
+    });
+  }
 
   domOverrides.addOverrideAndUseConfig(
     InjectedScript.NAVIGATOR,
