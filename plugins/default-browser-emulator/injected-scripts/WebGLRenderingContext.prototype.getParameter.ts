@@ -36,11 +36,20 @@ export function main({
   const activatedDebugInfo = new WeakSet<object>();
   const precisionFormats = new WeakMap<object, [number, number, number]>();
 
-  function toEnum(value: unknown): number {
-    if (typeof value === 'number') return value;
-    // Chrome converts the argument to a number. Strings convert without side effects.
-    if (typeof value === 'string') return +value;
-    return NaN;
+  /**
+   * The arguments as Chrome reads them: a GLenum is a WebIDL unsigned long, so 37446.5, '37446', new Number(37446) and
+   * 37446 + 2 ** 32 all ask for 37446 (#172). Converting an object calls its valueOf, so each argument is converted
+   * here once and Chrome gets the numbers. Returns undefined when a conversion throws: Chrome then gets the original
+   * arguments and throws its own error.
+   */
+  function toEnums(argArray: unknown[], count: number): number[] | undefined {
+    const enums: number[] = [];
+    try {
+      for (let i = 0; i < count; i += 1) enums[i] = (argArray[i] as number) >>> 0;
+    } catch {
+      return undefined;
+    }
+    return enums;
   }
 
   function nameSet(names: string[] | undefined): Set<string> | null {
@@ -99,13 +108,16 @@ export function main({
     }
 
     replaceFunction(context.prototype, 'getParameter', (target, thisArg, argArray) => {
+      // too few arguments, or one that can't be converted: Chrome throws
+      const enums = argArray.length >= 1 ? toEnums(argArray, 1) : undefined;
+      if (!enums) return ReflectCached.apply(target, thisArg, argArray);
       // call Chrome first: it checks the arguments and records errors as usual
-      const result = ReflectCached.apply(target, thisArg, argArray);
+      const result = ReflectCached.apply(target, thisArg, enums);
       // null where the parameter isn't available, eg an extension's parameter before the extension
       // is enabled
       if (result === null || result === undefined) return result;
 
-      const parameter = toEnum(argArray[0]);
+      const parameter = enums[0];
       if (
         (parameter === UNMASKED_VENDOR_WEBGL || parameter === UNMASKED_RENDERER_WEBGL) &&
         !activatedDebugInfo.has(thisArg)
@@ -130,9 +142,11 @@ export function main({
         context.prototype,
         'getShaderPrecisionFormat',
         (target, thisArg, argArray) => {
-          const result = ReflectCached.apply(target, thisArg, argArray);
+          const enums = argArray.length >= 2 ? toEnums(argArray, 2) : undefined;
+          if (!enums) return ReflectCached.apply(target, thisArg, argArray);
+          const result = ReflectCached.apply(target, thisArg, enums);
           if (result) {
-            const format = formats[`${toEnum(argArray[0])},${toEnum(argArray[1])}`];
+            const format = formats[`${enums[0]},${enums[1]}`];
             if (format) precisionFormats.set(result, format);
           }
           return result;
