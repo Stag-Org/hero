@@ -211,8 +211,12 @@ export default class FrameNavigationsObserver {
       });
     }
 
-    clearTimeout(trigger.waitingForLoadTimeout);
     trigger.resolvable.resolve(navigation);
+    this.removeTrigger(trigger);
+  }
+
+  private removeTrigger(trigger: IStatusTrigger): void {
+    clearTimeout(trigger.waitingForLoadTimeout);
     const index = this.statusTriggers.indexOf(trigger);
     if (index >= 0) this.statusTriggers.splice(index, 1);
   }
@@ -297,11 +301,14 @@ export default class FrameNavigationsObserver {
       timeoutMs ?? 60e3,
       `Timeout waiting for navigation "${status}"`,
     );
-    this.statusTriggers.push({
+    const trigger: IStatusTrigger = {
       status,
       startCommandId,
       resolvable,
-    });
+    };
+    this.statusTriggers.push(trigger);
+    // a trigger that times out is settled: remove it, or a later wait for the same status gets its rejection
+    void resolvable.promise.catch(() => this.removeTrigger(trigger));
 
     return resolvable.promise;
   }
