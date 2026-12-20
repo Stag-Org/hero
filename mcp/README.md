@@ -85,7 +85,8 @@ Claude Desktop (`claude_desktop_config.json`), or any client that starts stdio s
 
 The HTTP transport refuses any request without `Authorization: Bearer <HERO_MCP_TOKEN>` (at least 16
 characters) and listens on 127.0.0.1 unless you pass `--host`. Each MCP session gets its own Hero
-session, closed when the MCP session ends.
+session, closed when the MCP session ends. Over HTTP the agent can't open private network addresses
+unless you set `allowPrivateNetwork` (see below).
 
 ## Configuration (operator only)
 
@@ -100,6 +101,7 @@ The model can't change any of this. `--config` takes a JSON file:
   },
   "allowDomains": ["example.com"],
   "denyDomains": ["accounts.example.com"],
+  "allowPrivateNetwork": false,
   "maxPages": 50,
   "maxSnapshotChars": 15000,
   "maxMarkdownChars": 40000,
@@ -109,9 +111,18 @@ The model can't change any of this. `--config` takes a JSON file:
 ```
 
 - `heroOptions`: any Hero create option (proxy, user profile, locale, timezone, `blockAds`...).
-- `allowDomains` / `denyDomains`: a domain matches itself and its subdomains. They apply to
-  `navigate`, to navigations a click causes (the tab goes back and the tool returns an error), to new
-  tabs (closed) and to `switch_tab`.
+- `allowDomains` / `denyDomains`: a domain matches itself and its subdomains, compared without case,
+  without a trailing dot and in punycode. They apply to `navigate` and where its redirects end, to
+  `back`, to navigations a click or a key causes (the tab goes back and the tool returns an error), to
+  new tabs (closed), to `switch_tab`, and to a page that navigates by itself. A tool that finds its tab
+  on a page they don't allow returns an error instead of the page, and replaces the tab with a blank
+  one. Only http and https pages are allowed.
+- `allowPrivateNetwork`: whether the agent may open loopback, private, link-local and cloud metadata
+  addresses (`127.0.0.1`, `10.0.0.0/8`, `192.168.0.0/16`, `169.254.169.254`, `fd00::/8`...) and local
+  names (`localhost`, `*.local`, `*.internal`, names without a dot). Default `false` with `--http` and
+  `startHttpServer`, `true` otherwise. Like the domain rules, it applies to the pages the agent opens,
+  by the host in their URL: to keep a page's frames and requests, or public names that resolve to
+  private addresses, off your network, also restrict the network the server runs in.
 - `maxPages`: top-level page loads one session may make.
 
 ## From code
