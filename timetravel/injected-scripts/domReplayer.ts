@@ -201,6 +201,8 @@ class DomReplayer {
         replayer.setChildFrameIsReady(ev.source as Window);
         return;
       }
+      // dom changes only come from the parent frame's replayer
+      if (window.parent === window || ev.source !== window.parent) return;
       if (ev.data.recipientFrameIdPath && !window.selfFrameIdPath) {
         window.selfFrameIdPath = ev.data.recipientFrameIdPath;
       }

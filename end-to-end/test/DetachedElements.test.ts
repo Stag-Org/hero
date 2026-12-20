@@ -80,6 +80,50 @@ describe('basic Element tests', () => {
 
     await expect(heroReplay.detachedElements.names).resolves.toMatchObject(['valid']);
   });
+
+  it('does not run page scripts when collecting element html', async () => {
+    // each script changes its target only when it runs outside the live page
+    const change = (id: number): string =>
+      `if (!window.isLivePage) document.getElementById('target${id}').textContent = 'changed';`;
+    koaServer.get('/element-scripts', ctx => {
+      ctx.body = `<!DOCTYPE html>
+<html>
+<head><script>window.isLivePage = true;</script></head>
+<body>
+  <div id="content">
+    <div id="target1">original 1</div>
+    <div id="target2">original 2</div>
+    <div id="target3">original 3</div>
+    <div id="target4">original 4</div>
+    <script>${change(2)}</script>
+    <img src="/element-scripts-missing.png" onerror="${change(3)}">
+  </div>
+  <div id="nonce-scripts">
+    <script nonce="hero-timetravel">${change(1)}</script>
+    <svg><script nonce="hero-timetravel">${change(4)}</script></svg>
+  </div>
+</body>
+</html>`;
+    });
+    const [hero] = await openBrowser(`/element-scripts`);
+
+    for (let id = 1; id <= 4; id += 1) {
+      const target = await hero.document.querySelector(`#target${id}`).$detach();
+      expect(target.outerHTML).toBe(`<div id="target${id}">original ${id}</div>`);
+    }
+
+    // scripts and handlers come back as recorded
+    const liveContent = await hero.document.querySelector('#content').outerHTML;
+    await hero.document.querySelector('#content').$addToDetachedElements('content');
+    const [content] = await hero.detachedElements.getAll('content');
+    expect(content.outerHTML).toBe(liveContent);
+
+    const liveNonceScripts = await hero.document.querySelector('#nonce-scripts').outerHTML;
+    await hero.document.querySelector('#nonce-scripts').$addToDetachedElements('nonce-scripts');
+    const [nonceScripts] = await hero.detachedElements.getAll('nonce-scripts');
+    // Chrome empties nonce attributes in a document served with a security policy header
+    expect(nonceScripts.outerHTML).toBe(liveNonceScripts.replace(/nonce="[^"]*"/g, 'nonce=""'));
+  });
 });
 
 async function openBrowser(path: string): Promise<[Hero, CoreSession]> {

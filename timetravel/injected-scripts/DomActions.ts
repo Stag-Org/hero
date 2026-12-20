@@ -18,6 +18,7 @@ enum DomActionType {
   property = 6,
 }
 const preserveElements = new Set<string>(['HTML', 'HEAD', 'BODY']);
+const svgNamespace = 'http://www.w3.org/2000/svg';
 
 class DomActions {
   public static onFrameModifiedCallbacks: ((
@@ -336,7 +337,9 @@ class DomActions {
     } else if (data.nodeType === Node.TEXT_NODE) {
       node = document.createTextNode(data.textContent ?? '');
     } else if (data.nodeType === Node.ELEMENT_NODE && data.tagName) {
-      if (data.namespaceUri) {
+      if (data.tagName.toLowerCase() === 'script') {
+        node = this.createInertScript(data.namespaceUri);
+      } else if (data.namespaceUri) {
         node = document.createElementNS(data.namespaceUri, data.tagName);
       } else {
         node = document.createElement(data.tagName);
@@ -370,6 +373,17 @@ class DomActions {
     NodeTracker.restore(data.nodeId, node);
 
     return node;
+  }
+
+  private static createInertScript(namespaceUri?: string): Element {
+    // the fragment parser marks a script as already started, so it never runs once inserted
+    const container = document.createElement('div');
+    container.innerHTML =
+      namespaceUri === svgNamespace ? '<svg><script></script></svg>' : '<script></script>';
+    const script = container.querySelector('script') as Element;
+    if (!namespaceUri || script.namespaceURI === namespaceUri) return script;
+    // other namespaces have no runnable script element
+    return document.createElementNS(namespaceUri, 'script');
   }
 }
 window.DomActions = DomActions;
