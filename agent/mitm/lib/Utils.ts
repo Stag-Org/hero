@@ -38,3 +38,27 @@ export function toLowerCase(header: string): string {
   }
   return lower;
 }
+
+/**
+ * Resolves once a stream whose write() returned false can take more, or once it closes or fails (the stream's own
+ * error listeners handle the error). Waiting here before writing more reads a body only as fast as the other side
+ * takes it, instead of buffering the rest in memory.
+ */
+export function waitForDrain(stream: NodeJS.WritableStream): Promise<void> {
+  const { destroyed, closed } = stream as NodeJS.WritableStream & {
+    destroyed?: boolean;
+    closed?: boolean;
+  };
+  if (destroyed || closed) return Promise.resolve();
+  return new Promise(resolve => {
+    const done = (): void => {
+      stream.off('drain', done);
+      stream.off('close', done);
+      stream.off('error', done);
+      resolve();
+    };
+    stream.on('drain', done);
+    stream.on('close', done);
+    stream.on('error', done);
+  });
+}

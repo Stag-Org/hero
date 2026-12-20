@@ -453,6 +453,103 @@ describe('basic MitM tests', () => {
     expect(recorder.body).toEqual(Buffer.concat(expected));
   });
 
+  it('reads a response body only as fast as the client reads it', async () => {
+    const chunk = Buffer.alloc(64 * 1024, 'a');
+    const totalBytes = 64 * 1024 * 1024;
+    const sent = { bytes: 0, isDone: false };
+    const httpServer = await Helpers.runHttpServer({
+      async handler(req, res) {
+        res.setHeader('content-length', totalBytes);
+        while (sent.bytes < totalBytes && !res.destroyed) {
+          sent.bytes += chunk.length;
+          if (!res.write(chunk)) await new Promise(resolve => res.once('drain', resolve));
+        }
+        res.end();
+        sent.isDone = true;
+      },
+    });
+    const mitmServer = await MitmServer.start(certificateGenerator);
+    Helpers.needsClosing.push(mitmServer);
+    const proxyHost = `http://localhost:${mitmServer.port}`;
+    const session = createSession(mitmServer);
+
+    const url = new URL(`${httpServer.url}large`);
+    const agent = Helpers.getProxyAgent(url, proxyHost, session.getProxyCredentials());
+    // a client that doesn't read the body yet
+    const response = await new Promise<http.IncomingMessage>((resolve, reject) => {
+      http.get(url, { agent }, resolve).on('error', reject);
+    });
+    const sentWhileNotReading = await waitForSteadyCount(() => sent.bytes);
+    expect(sent.isDone).toBe(false);
+    expect(sentWhileNotReading).toBeLessThan(totalBytes / 2);
+
+    let receivedBytes = 0;
+    for await (const received of response) receivedBytes += received.length;
+    expect(receivedBytes).toBe(totalBytes);
+    expect(sent.isDone).toBe(true);
+
+    await httpServer.close();
+    await mitmServer.close();
+  });
+
+  it('reads a request body only as fast as the website reads it', async () => {
+    const totalBytes = 64 * 1024 * 1024;
+    const canRead = createPromise<void>();
+    let receivedBytes = 0;
+    const httpServer = await Helpers.runHttpServer({
+      async handler(req, res) {
+        // the website doesn't read the body yet
+        await canRead.promise;
+        for await (const received of req) receivedBytes += received.length;
+        res.end('ok');
+      },
+    });
+    const mitmServer = await MitmServer.start(certificateGenerator);
+    Helpers.needsClosing.push(mitmServer);
+    const session = createSession(mitmServer);
+
+    const url = new URL(`${httpServer.url}upload`);
+    // straight to the proxy: http-proxy-agent rewrites the start of what was written before it connected
+    const request = http.request({
+      host: 'localhost',
+      port: mitmServer.port,
+      method: 'POST',
+      path: url.href,
+      headers: {
+        host: url.host,
+        'proxy-authorization': `Basic ${Buffer.from(session.getProxyCredentials()).toString('base64')}`,
+        'content-length': totalBytes,
+      },
+    });
+    const responsePromise = new Promise<http.IncomingMessage>((resolve, reject) => {
+      request.on('response', resolve).on('error', reject);
+    });
+    const chunk = Buffer.alloc(64 * 1024, 'a');
+    const sent = { bytes: 0, isDone: false };
+    void (async () => {
+      while (sent.bytes < totalBytes && !request.destroyed) {
+        sent.bytes += chunk.length;
+        if (!request.write(chunk)) await new Promise(resolve => request.once('drain', resolve));
+      }
+      request.end();
+      sent.isDone = true;
+    })();
+
+    const sentWhileNotReading = await waitForSteadyCount(() => sent.bytes);
+    expect(sent.isDone).toBe(false);
+    expect(sentWhileNotReading).toBeLessThan(totalBytes / 2);
+
+    canRead.resolve();
+    const response = await responsePromise;
+    let body = '';
+    for await (const received of response) body += received;
+    expect(body).toBe('ok');
+    expect(receivedBytes).toBe(totalBytes);
+
+    await httpServer.close();
+    await mitmServer.close();
+  });
+
   it('should modify websocket upgrade headers', async () => {
     const httpServer = await Helpers.runHttpServer();
     const mitmServer = await MitmServer.start(certificateGenerator);
@@ -596,6 +693,18 @@ describe('basic MitM tests', () => {
     },
   );
 });
+
+/** The count once it has stopped changing for half a second (or after 20 seconds). */
+async function waitForSteadyCount(getCount: () => number): Promise<number> {
+  let last = -1;
+  for (let i = 0; i < 100; i += 1) {
+    const count = getCount();
+    if (count === last) return count;
+    last = count;
+    await new Promise(resolve => setTimeout(resolve, 500));
+  }
+  return getCount();
+}
 
 function createSession(
   mitmProxy: MitmServer,
