@@ -140,7 +140,8 @@ async function runDockerChromes(
 
 async function localDomsExist(folder: string, i: number): Promise<boolean> {
   if (!(await existsAsync(folder))) return false;
-  return (await Fs.readdir(folder)).length >= i * 2;
+  // a run from before DoubleAgent dumped workers has no worker files: run it again (#271)
+  return existsAsync(`${folder}/browser-dom-environment--https-dedicated-worker--${i}.json.gz`);
 }
 
 async function runLocalChromes(

@@ -11,6 +11,8 @@ export default interface IBrowserData
   windowNavigator: IDataWindowNavigator;
   http2Settings: IDataHttp2Settings;
   domPolyfill: IDataDomPolyfill | undefined;
+  // one polyfill per kind of worker; undefined when the data has none for this host (#271)
+  workerDomPolyfill: IDataWorkerDomPolyfill | undefined;
   windowBaseFraming: IDataWindowFraming;
   headers: IDataHeaders;
   speech: IDataSpeechVoices;
@@ -54,6 +56,12 @@ export interface IDataDomPolyfill {
   remove?: any[];
   modify?: any[];
   reorder?: any[];
+}
+
+export interface IDataWorkerDomPolyfill {
+  'dedicated-worker'?: IDataDomPolyfill;
+  'shared-worker'?: IDataDomPolyfill;
+  'service-worker'?: IDataDomPolyfill;
 }
 
 export interface IDataWindowChrome {

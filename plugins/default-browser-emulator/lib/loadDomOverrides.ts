@@ -122,6 +122,17 @@ export default function loadDomOverrides(
     itemsToReorder: domPolyfill?.reorder ?? [],
   });
 
+  // Workers get their own polyfill: the window's would add window-only interfaces and put globals in the window's
+  // order (#271)
+  const workerDomPolyfill = data.workerDomPolyfill;
+  if (workerDomPolyfill) {
+    domOverrides.addOverrideAndUseConfig(
+      InjectedScript.WORKER_POLYFILL,
+      { byWorkerType: workerDomPolyfill },
+      { registerWorkerOverride: true },
+    );
+  }
+
   domOverrides.addOverrideAndUseConfig(InjectedScript.SHAREDWORKER_PROTOTYPE, undefined, {
     registerWorkerOverride: true,
   });

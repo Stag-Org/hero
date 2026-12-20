@@ -22,10 +22,15 @@ function log(message: string, ...args: any[]): void {
 
 export default class DomPolyfillJson {
   private readonly dataMap: { [osId: string]: { [osId: string]: IDomPolyfill } } = {};
+  // emulated os -> runtime os -> worker kind -> polyfill (#271)
+  private readonly workerDataMap: {
+    [osId: string]: { [osId: string]: { [workerKind: string]: IDomPolyfill } };
+  } = {};
 
   constructor(config: Config, userAgentIds: string[]) {
     if (!config.browserEngineOption) return;
     const foundationDomsByOsId = getFoundationDoms(config.browserId);
+    const foundationWorkerDomsByOsId = getFoundationWorkerDoms(config.browserId);
 
     for (const userAgentId of userAgentIds) {
       const profile = BrowserProfiler.getProfile<IBaseProfile<IProfileDataByProtocol>>(
@@ -49,6 +54,34 @@ export default class DomPolyfillJson {
 
         this.dataMap[emulateOsId] = this.dataMap[emulateOsId] || {};
         this.dataMap[emulateOsId][runtimeOsId] = polyfill;
+      }
+
+      for (const [runtimeOsId, workerDoms] of Object.entries(foundationWorkerDomsByOsId)) {
+        for (const [workerKind, runtimeWorkerDom] of Object.entries(workerDoms)) {
+          const emulatedWorkerDom = (profile.data as any)[`https-${workerKind}`];
+          if (!emulatedWorkerDom) continue;
+          const polyfill = generatePolyfill(
+            asWindowScope(emulatedWorkerDom),
+            asWindowScope(runtimeWorkerDom),
+          );
+          DomBridger.removeDevtoolsFromPolyfill(polyfill);
+          DomBridger.removeBrowserstackFromPolyfill(polyfill);
+          DomBridger.removeHeadlessFromPolyfill(polyfill);
+          DomBridger.removeVariationsFromPolyfill(polyfill);
+          DomBridger.removeCustomCallbackFromPolyfill(polyfill, filterNotSupportedByPolyfillPlugin);
+          // Only what the worker has or lacks, and the order. Values that differ come from the machine, the session
+          // (user agent, time zone, the page's address) or the DoubleAgent page itself, not the operating system.
+          const { add, remove, reorder } = polyfill;
+          for (const item of add) useWindowConstruction(item, profile.data.https.window);
+          this.workerDataMap[emulateOsId] ??= {};
+          this.workerDataMap[emulateOsId][runtimeOsId] ??= {};
+          this.workerDataMap[emulateOsId][runtimeOsId][workerKind] = {
+            add,
+            remove,
+            reorder,
+            modify: [],
+          };
+        }
       }
     }
   }
@@ -91,6 +124,21 @@ export default class DomPolyfillJson {
         }
 
         Fs.writeFileSync(domDiffsPath, `${dataString}\n`);
+      }
+    }
+
+    for (const [emulateOsId, dataByRuntimeOsId] of Object.entries(this.workerDataMap)) {
+      const dataOsDir = EmulatorData.getEmulatorDataOsDir(dataDir, emulateOsId);
+      if (!Fs.existsSync(dataOsDir)) Fs.mkdirSync(dataOsDir, { recursive: true });
+      for (const [runtimeOsId, byWorkerKind] of Object.entries(dataByRuntimeOsId)) {
+        const path = Path.join(dataOsDir, `dom-polyfill-workers-when-runtime-${runtimeOsId}.json`);
+        for (const [workerKind, { add, remove }] of Object.entries(byWorkerKind)) {
+          if (!add.length && !remove.length) continue;
+          log(`\n${path} (${workerKind})`);
+          for (const item of add) log(`- ADD ${item.path}.${item.propertyName}`);
+          for (const item of remove) log(`- REMOVE ${item.path}.${item.propertyName}`);
+        }
+        Fs.writeFileSync(path, `${JSON.stringify(byWorkerKind, null, 2)}\n`);
       }
     }
   }
@@ -205,6 +253,57 @@ function getFoundationDoms(forBrowserId: string): { [operatingSystemId: string]:
     domPathsByOsId[osId] = startingDomPath;
   }
   return domsByOsId;
+}
+
+const workerKinds = ['dedicated-worker', 'shared-worker', 'service-worker'];
+
+/**
+ * The workers of the Linux runtime, from the local DOM profiles (`browser-dom-environment--https-<kind>--1`). Only
+ * Linux: that's where Hero runs, and the only host whose workers are profiled.
+ */
+function getFoundationWorkerDoms(forBrowserId: string): {
+  [operatingSystemId: string]: { [workerKind: string]: any };
+} {
+  const result: { [operatingSystemId: string]: { [workerKind: string]: any } } = {};
+  if (!Fs.existsSync(localProfilesDir)) return result;
+  for (const dirName of Fs.readdirSync(localProfilesDir)) {
+    const [osId, browserId, features] = dirName.split('--');
+    if (browserId !== forBrowserId || osId !== 'linux' || features !== 'headless-devtools')
+      continue;
+    for (const workerKind of workerKinds) {
+      const path = `${localProfilesDir}/${dirName}/browser-dom-environment--https-${workerKind}--1.json.gz`;
+      if (!Fs.existsSync(path)) continue;
+      const { data } = JSON.parse(gunzipSync(Fs.readFileSync(path)).toString());
+      result[osId] ??= {};
+      result[osId][workerKind] = data;
+    }
+  }
+  return result;
+}
+
+/**
+ * DoubleAgent's DOM extractor reads an object it constructed in a worker with window-only interfaces (eg
+ * `instanceof HTMLElement`), so a worker's dump records `new()` as `ReferenceError: HTMLElement is not defined`
+ * where the constructor itself works. Building that error into the polyfill would make `new X()` throw. Use what the
+ * same constructor builds in the window instead.
+ */
+function useWindowConstruction(
+  item: { path: string; propertyName: string; property: any },
+  windowDom: any,
+): void {
+  const constructed = item.property?.['new()'];
+  if (item.path !== 'window' || typeof constructed !== 'string') return;
+  if (!/^ReferenceError: \w+ is not defined$/.test(constructed)) return;
+  const fromWindow = windowDom?.[item.propertyName]?.['new()'];
+  if (fromWindow && typeof fromWindow === 'object') item.property['new()'] = fromWindow;
+}
+
+/**
+ * A worker's dump starts at `self`. The polyfill tools and the emulator read paths from `window` (which in a worker
+ * resolves to its global scope), so the same bridges and helpers apply.
+ */
+function asWindowScope(dom: any): any {
+  return { window: dom.self ?? dom.window, detached: dom.detached };
 }
 
 function formatBytes(bytes, decimals = 2): string {

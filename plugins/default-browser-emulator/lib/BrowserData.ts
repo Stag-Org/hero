@@ -8,6 +8,7 @@ import IBrowserData, {
   IDataClienthello,
   IDataCodecs,
   IDataDomPolyfill,
+  IDataWorkerDomPolyfill,
   IDataFonts,
   IDataHeaders,
   IDataHttp2Settings,
@@ -98,6 +99,16 @@ export default class BrowserData implements IBrowserData {
 
   public get windowNavigator(): IDataWindowNavigator {
     return loadData(`${this.osDataDir}/window-navigator.json`);
+  }
+
+  /**
+   * The workers' polyfill for this host (#271): dom-polyfill-workers-when-runtime-<os>.json, made only from hosts that
+   * have their workers profiled (Linux).
+   */
+  public get workerDomPolyfill(): IDataWorkerDomPolyfill | undefined {
+    const path = `${this.osDataDir}/dom-polyfill-workers-when-runtime-${BrowserData.localOsMeta.name}.json`;
+    if (!Fs.existsSync(path)) return undefined;
+    return loadData(path);
   }
 
   public get domPolyfill(): IDataDomPolyfill | undefined {
