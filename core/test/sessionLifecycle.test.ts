@@ -137,3 +137,22 @@ describe('session lifecycle with one session slot', () => {
     expect(core.pool.activeAgentsCount).toBe(1);
   });
 });
+
+describe('a session that fails while it is built', () => {
+  it('releases its id, logs and pool slot, so the id can be used again', async () => {
+    const core = await startCoreWithOneSlot();
+    const connection = core.addConnection();
+    Helpers.onClose(() => connection.disconnect());
+
+    // no browser matches this user agent selector, so the session fails once its id is taken
+    await expect(
+      connection.createSession({ sessionId: 'rollback-build', userAgent: '~ chrome = 1' }),
+    ).rejects.toThrow();
+    expect(Session.get('rollback-build')).toBeUndefined();
+    expect(core.pool.activeAgentsCount).toBe(0);
+
+    await expect(
+      connection.createSession({ sessionId: 'rollback-build', mode: 'browserless' }),
+    ).resolves.toHaveProperty('sessionId', 'rollback-build');
+  });
+});
