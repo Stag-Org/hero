@@ -116,8 +116,8 @@ describe('session database directory', () => {
   });
 });
 
-async function connect(): Promise<ConnectionToHeroClient> {
-  const connection = core.addConnection();
+async function connect(options: { trusted?: boolean } = {}): Promise<ConnectionToHeroClient> {
+  const connection = core.addConnection(undefined, options);
   Helpers.onClose(() => connection.disconnect());
   await connection.connect();
   return connection;
@@ -285,6 +285,47 @@ describe('launch options', () => {
     }
   });
 
+  it.each([
+    ['executablePath', '/bin/sh'],
+    ['launchArguments', ['--no-sandbox']],
+    ['proxyPort', 9],
+    ['noChromeSandbox', true],
+    ['useRemoteDebuggingPort', true],
+    ['allowExternalDriver', true],
+  ])('takes %s from a trusted connection in the same process', async (key, value) => {
+    const options = {
+      mode: 'browserless',
+      sessionPersistence: false,
+      [key]: value,
+    } as ISessionCreateOptions;
+    const trusted = await connect({ trusted: true });
+    const meta = await trusted.createSession({ ...options });
+    const session = Session.get(meta.sessionId)!;
+    Helpers.needsClosing.push(session);
+    expect(session.options[key]).toEqual(value);
+
+    // other connections to the same Core are still refused
+    const untrusted = await connect();
+    await expect(untrusted.createSession({ ...options })).rejects.toThrow(
+      'HeroCore.allowClientLaunchOptions',
+    );
+  });
+
+  it('takes launch options when a trusted connection resumes a session', async () => {
+    const trusted = await connect({ trusted: true });
+    const meta = await trusted.createSession({ mode: 'browserless', sessionPersistence: false });
+    const session = Session.get(meta.sessionId)!;
+    Helpers.needsClosing.push(session);
+
+    const resumed = await trusted.createSession({
+      resumeSessionId: meta.sessionId,
+      allowExternalDriver: true,
+    });
+    expect(resumed.sessionId).toBe(meta.sessionId);
+    // the browser is already running: it keeps the options it was launched with
+    expect(session.options.allowExternalDriver).toBeFalsy();
+  });
+
   it('keeps the launch options a session was created with when it resumes', async () => {
     const connection = await connect();
     const meta = await connection.createSession({ mode: 'browserless', sessionPersistence: false });
@@ -379,6 +420,21 @@ describe('navigation', () => {
     expect(Session.getTab({ sessionId: meta.sessionId, tabId: meta.tabId! })!.url).not.toMatch(
       /^file:/,
     );
+  });
+
+  it('refuses to open a file in a tab for a trusted connection too', async () => {
+    const connection = await connect({ trusted: true });
+    const meta = await connection.createSession({ sessionPersistence: false });
+    Helpers.needsClosing.push(Session.get(meta.sessionId)!);
+
+    // eslint-disable-next-line @typescript-eslint/dot-notation
+    const goto = connection['executeCommand'](
+      'Tab.goto',
+      ['file:///etc/hosts'],
+      { sessionId: meta.sessionId, tabId: meta.tabId!, frameId: meta.frameId! },
+      null as any,
+    );
+    await expect(goto).rejects.toThrow('A tab opens only http, https, data and about:blank urls');
   });
 
   it('refuses a user profile whose storage is for a file', async () => {

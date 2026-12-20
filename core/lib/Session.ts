@@ -52,8 +52,9 @@ const { version } = require('../package.json');
 
 const { log } = Log(module);
 
-// Session options that choose what Core launches and how. Core takes them from a client only when the operator
-// sets HeroCore.allowClientLaunchOptions, and they cannot change once the session has started.
+// Session options that choose what Core launches and how. Core takes them from a client only when the client is the
+// program that runs Core (a trusted connection) or the operator sets HeroCore.allowClientLaunchOptions, and they
+// cannot change once the session has started.
 const launchOptionKeys = [
   'browserEngine',
   'executablePath',
@@ -64,13 +65,13 @@ const launchOptionKeys = [
   'allowExternalDriver',
 ];
 
-function assertNoLaunchOptions(options: ISessionCreateOptions): void {
-  if (Core.allowClientLaunchOptions) return;
+function assertNoLaunchOptions(options: ISessionCreateOptions, isTrustedClient: boolean): void {
+  if (isTrustedClient || Core.allowClientLaunchOptions) return;
   for (const key of launchOptionKeys) {
     const value = (options as Record<string, unknown>)[key];
     if (value === undefined || value === null || value === false) continue;
     throw new Error(
-      `Core does not take the ${key} option from a client, because it chooses how Core launches Chrome. An operator can allow it with HeroCore.allowClientLaunchOptions = true.`,
+      `Core does not take the ${key} option from a client, because it chooses how Core launches Chrome. An operator can allow it with HeroCore.allowClientLaunchOptions = true, and a script that runs Core in its own process can add its connection with { trusted: true }.`,
     );
   }
 }
@@ -184,6 +185,8 @@ export default class Session
   protected constructor(
     readonly options: ISessionCreateOptions,
     public core: Core,
+    // the client is the program that runs Core (see ConnectionToHeroClient.isTrusted)
+    isTrustedClient = false,
   ) {
     super();
 
@@ -203,7 +206,7 @@ export default class Session
     }
     options.sessionPersistence ??= core.options.disableSessionPersistence !== true;
 
-    assertNoLaunchOptions(options);
+    assertNoLaunchOptions(options, isTrustedClient);
     if (options.extensions?.length) {
       options.extensions = core.resolveExtensionPaths(options.extensions);
     } else {
@@ -692,7 +695,7 @@ export default class Session
 
     this.agent = this.core.pool.createAgent({
       options,
-      // a client's own browserEngine got past assertNoLaunchOptions only if the operator allows it
+      // a client's browserEngine passed assertNoLaunchOptions only from a trusted client or with the operator's switch
       browserEngine: (options as { browserEngine?: IBrowserEngine }).browserEngine,
       customEmulatorConfig,
       logger: this.logger,
@@ -760,9 +763,9 @@ export default class Session
     return result;
   }
 
-  private async resume(options: ISessionCreateOptions): Promise<void> {
+  private async resume(options: ISessionCreateOptions, isTrustedClient: boolean): Promise<void> {
     // the same checks as the options of a new session
-    assertNoLaunchOptions(options);
+    assertNoLaunchOptions(options, isTrustedClient);
     if (options.sessionDbDirectory) {
       options.sessionDbDirectory = this.core.resolveSessionDbDirectory(options.sessionDbDirectory);
     }
@@ -1060,9 +1063,14 @@ ${data}`,
     return options;
   }
 
+  /**
+   * Creates or resumes a session. isTrustedClient: the client is the program that runs Core, so it may choose how
+   * Chrome launches (see ConnectionToHeroClient.isTrusted).
+   */
   public static async create(
     options: ISessionCreateOptions,
     core: Core,
+    isTrustedClient = false,
   ): Promise<{ session: Session; tab: Tab | null; isSessionResume: boolean }> {
     let session: Session | undefined;
     let tab: Tab | null = null;
@@ -1078,7 +1086,7 @@ ${data}`,
       if (resumeSessionStartLocation !== 'sessionStart') {
         session = Session.get(resumeSessionId);
         if (session) {
-          await session.resume(options);
+          await session.resume(options, isTrustedClient);
           tab = session.getLastActiveTab();
           isSessionResume = true;
           session.logger.info('Continuing session', { options: redactSessionOptions(options) });
@@ -1093,7 +1101,7 @@ ${data}`,
     try {
       if (!session) {
         await core.start();
-        session = new Session(options, core);
+        session = new Session(options, core, isTrustedClient);
         createdSession = session;
 
         await session.openBrowser();

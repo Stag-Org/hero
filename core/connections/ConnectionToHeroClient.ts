@@ -240,7 +240,11 @@ export default class ConnectionToHeroClient
       readableSessionIds.push(otherSessionId);
     }
 
-    const { session, tab, isSessionResume } = await Session.create(options, this.requireCore());
+    const { session, tab, isSessionResume } = await Session.create(
+      options,
+      this.requireCore(),
+      this.isTrusted,
+    );
     if (this.disconnectPromise) {
       // the client disconnected while the session was created: nobody is left to close a new one
       if (!isSessionResume) await session.close(true).catch(() => null);
