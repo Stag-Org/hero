@@ -51,6 +51,7 @@ export default class Agent extends TypedEventEmitter<{ close: void }> {
 
   private isOpen?: Resolvable<BrowserContext>;
   private isHttpOnlyOpen?: Promise<void>;
+  private poolSlot?: Promise<void>;
   private isClosing?: Resolvable<void>;
   private events = new EventSubscriber();
   private readonly enableMitm: boolean = true;
@@ -129,7 +130,7 @@ export default class Agent extends TypedEventEmitter<{ close: void }> {
         throw new Error('A browserEngine is required to create a new Agent instance.');
 
       const pool = this.pool;
-      await pool.waitForAvailability(this);
+      await this.waitForPoolSlot();
       const browser = await pool.getBrowser(
         this.options.browserEngine,
         this.id,
@@ -177,7 +178,10 @@ export default class Agent extends TypedEventEmitter<{ close: void }> {
    */
   public async openHttpOnly(): Promise<void> {
     if (this.isHttpOnlyOpen) return this.isHttpOnlyOpen;
-    this.isHttpOnlyOpen = this.plugins.onHttpAgentInitialized(this.mitmRequestSession.requestAgent);
+    // counts against the pool's limit like a browser, without a slot in a browser
+    this.isHttpOnlyOpen = this.waitForPoolSlot().then(() =>
+      this.plugins.onHttpAgentInitialized(this.mitmRequestSession.requestAgent),
+    );
     return this.isHttpOnlyOpen;
   }
 
@@ -252,6 +256,12 @@ export default class Agent extends TypedEventEmitter<{ close: void }> {
     }
 
     return browserContext;
+  }
+
+  // one slot per agent, whether it opens a browser or only its network stack
+  private waitForPoolSlot(): Promise<void> {
+    this.poolSlot ??= this.pool.waitForAvailability(this);
+    return this.poolSlot;
   }
 
   private cleanup(): void {

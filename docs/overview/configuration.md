@@ -314,7 +314,7 @@ Update existing settings.
 #### **Arguments**:
 
 - options `object` Accepts any of the following:
-  - maxConcurrentClientCount `number` defaults to `10`. Limit concurrent Hero sessions running at any given time.
+  - maxConcurrentClientCount `number` defaults to `10`. Limit concurrent Hero sessions running at any given time. A `browserless` session counts against this limit, but not against `maxConcurrentClientsPerBrowser`.
   - maxConcurrentClientsPerBrowser `number` defaults to `10`. Limit concurrent Hero sessions running per Chrome instance at any given time.
   - dataDir `string` defaults to `os.tmpdir()/.ulixee`. Directory to store session databases and mitm certificates.
   - defaultUnblockedPlugins `IAgentPluginClass[]`. A list of [Unblocked Plugin](https://github.com/ulixee/hero/tree/main/specification) classes to be installed by default in new Agents.

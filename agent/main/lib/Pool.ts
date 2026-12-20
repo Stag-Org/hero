@@ -103,6 +103,8 @@ export default class Pool extends TypedEventEmitter<{
     options.pluginConfigs ??= structuredClone(this.pluginConfigs);
     const agent = new Agent(options, this);
     this.agentsById.set(agent.id, agent);
+    // also for an agent that never held a slot (browserless, or closed while it waited)
+    this.events.once(agent, 'close', () => this.agentsById.delete(agent.id));
     this.emit('agent-created', { agent });
     return agent;
   }
@@ -120,11 +122,22 @@ export default class Pool extends TypedEventEmitter<{
     }
 
     const resolvablePromise = new Resolvable<void>();
-    this.#waitingForAvailability.push({
-      agent,
-      promise: resolvablePromise,
+    const waiting = { agent, promise: resolvablePromise };
+    this.#waitingForAvailability.push(waiting);
+    // an agent that closes while it waits gives up its place: admitted later, it would never release the slot
+    const closeListener = this.events.once(agent, 'close', () => {
+      const index = this.#waitingForAvailability.indexOf(waiting);
+      if (index >= 0) this.#waitingForAvailability.splice(index, 1);
+      resolvablePromise.reject(
+        new CanceledPromiseError('The agent closed while it waited for availability'),
+        true,
+      );
     });
-    await resolvablePromise.promise;
+    try {
+      await resolvablePromise.promise;
+    } finally {
+      this.events.off(closeListener);
+    }
   }
 
   public async createMitmProxy(): Promise<MitmProxy> {
@@ -268,7 +281,6 @@ export default class Pool extends TypedEventEmitter<{
 
   private onAgentClosed(closedAgentId: string): void {
     this.#activeAgentsCount -= 1;
-    this.agentsById.delete(closedAgentId);
     const browserId = this.browserIdByAgentId[closedAgentId];
     if (this.agentsByBrowserId[browserId]) {
       this.agentsByBrowserId[browserId] -= 1;

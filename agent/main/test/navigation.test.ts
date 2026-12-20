@@ -1,4 +1,5 @@
 import * as Fs from 'fs';
+import Resolvable from '@stag-org/commons/lib/Resolvable';
 import { BrowserUtils, Helpers, TestLogger } from '@stag-org/unblocked-agent-testing';
 import {
   LoadStatus,
@@ -780,6 +781,36 @@ describe.each([
       'length',
     ]);
     expect(trs2.value).toBe(200 * 4);
+  });
+});
+
+describe('waitForLoad timeouts', () => {
+  it('does not hand the rejection of a timed-out wait to a later wait (#192)', async () => {
+    const { page } = await createAgent(true);
+    // routes are unique to each attempt (this file retries tests)
+    const prefix = `/load-timeout-${TestLogger.testNumber}-${Date.now()}`;
+    const imageGates = [new Resolvable<void>(), new Resolvable<void>()];
+    Helpers.onClose(() => imageGates.forEach(x => x.resolve()));
+    for (const index of [0, 1]) {
+      koaServer.get(`${prefix}-img${index}`, async ctx => {
+        await imageGates[index].promise;
+        ctx.set('content-type', 'image/png');
+        ctx.body = getLogo();
+      });
+      koaServer.get(`${prefix}-page${index}`, ctx => {
+        ctx.body = `<html><body><img src="${prefix}-img${index}" /></body></html>`;
+      });
+    }
+
+    await page.goto(`${koaServer.baseUrl}${prefix}-page0`);
+    await expect(page.waitForLoad(LoadStatus.AllContentLoaded, { timeoutMs: 100 })).rejects.toThrow(
+      'Timeout waiting for navigation',
+    );
+
+    await page.goto(`${koaServer.baseUrl}${prefix}-page1`);
+    const nextWait = page.waitForLoad(LoadStatus.AllContentLoaded, { timeoutMs: 10e3 });
+    imageGates[1].resolve();
+    await expect(nextWait).resolves.toBeTruthy();
   });
 });
 

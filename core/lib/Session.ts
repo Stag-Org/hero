@@ -186,12 +186,13 @@ export default class Session
       delete options.extensions;
     }
 
-    this.createdTime = Date.now();
-    this.id = this.assignId(options.sessionId);
+    // check the directory before the id is taken: a refused directory must not leave the id in use
     if (options.sessionDbDirectory) {
       options.sessionDbDirectory = core.resolveSessionDbDirectory(options.sessionDbDirectory);
       Fs.mkdirSync(options.sessionDbDirectory, { recursive: true });
     }
+    this.createdTime = Date.now();
+    this.id = this.assignId(options.sessionId);
     const customPath = options.sessionDbDirectory
       ? Path.join(options.sessionDbDirectory, `${this.id}.db`)
       : undefined;
@@ -1054,13 +1055,21 @@ ${data}`,
       }
     }
 
-    if (!session) {
-      await core.start();
-      session = new Session(options, core);
+    let createdSession: Session | undefined;
+    try {
+      if (!session) {
+        await core.start();
+        session = new Session(options, core);
+        createdSession = session;
 
-      await session.openBrowser();
+        await session.openBrowser();
+      }
+      tab ??= await session.createTab();
+    } catch (error) {
+      // roll back a session this call created: release its id, pool slot, browser context, database and logs
+      await createdSession?.close(true).catch(() => null);
+      throw error;
     }
-    tab ??= await session.createTab();
 
     if (resumeSessionId) {
       if (resumeSessionStartLocation === 'sessionStart' && session.id !== resumeSessionId) {

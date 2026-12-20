@@ -15,6 +15,8 @@ declare global {
   var UlxLoggerSessionIdNames: Map<string, string>;
   // eslint-disable-next-line no-var,vars-on-top
   var UlxSubscriptions: Map<number, (log: ILogEntry) => any>;
+  // eslint-disable-next-line no-var,vars-on-top
+  var UlxSubscriptionIdCounter: number;
 }
 
 const hasBeenLoggedSymbol = Symbol.for('UlxHasBeenLogged');
@@ -239,6 +241,7 @@ export default function logger(module: NodeModule): ILogBuilder {
 
 global.UlxLoggerSessionIdNames ??= new Map<string, string>();
 global.UlxSubscriptions ??= new Map();
+global.UlxSubscriptionIdCounter ??= 0;
 const loggerSessionIdNames = global.UlxLoggerSessionIdNames;
 
 class LogEvents {
@@ -247,7 +250,9 @@ class LogEvents {
   }
 
   public static subscribe(onLogFn: (log: ILogEntry) => any): number {
-    const id = global.UlxSubscriptions.size + 1;
+    // never reuse an id: the size of the map repeats a live id once an earlier subscriber unsubscribes
+    global.UlxSubscriptionIdCounter += 1;
+    const id = global.UlxSubscriptionIdCounter;
     global.UlxSubscriptions.set(id, onLogFn);
     return id;
   }
