@@ -56,6 +56,16 @@ export default class BrowserDomPlugin extends Plugin {
     this.registerPages(...pages);
   }
 
+  // A closed session's pages won't save: its waits end with an error
+  public override async closeServersForSession(sessionId: string): Promise<void> {
+    await super.closeServersForSession(sessionId);
+    for (const key of Object.keys(this.pendingByKey)) {
+      if (!key.startsWith(`${sessionId}:`)) continue;
+      this.pendingByKey[key].reject(new Error('The session closed before the page saved'));
+      delete this.pendingByKey[key];
+    }
+  }
+
   private loadScript(ctx: IRequestContext) {
     const document = new Document(ctx);
     const pageMeta: IDomExtractorPageMeta = {
