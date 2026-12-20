@@ -93,8 +93,8 @@ export function main({
         const hostLimit = ReflectCached.apply(target, thisArg, argArray);
         // Rounded read: report the emulated limit rounded the same way
         if (typeof hostLimit !== 'number' || isBucket(hostLimit)) return emulatedRounded;
-        // Precise read: the host's own limit is right when it rounds to the emulated one (eg, 4 GiB heaps)
-        if (quantize(hostLimit) === emulatedRounded) return hostLimit;
+        // Precise read: the emulated limit. (Chrome on Linux reports V8's own limit, 4395630592 on a 16 GB machine,
+        // where macOS and Windows Chrome report 3760000000: #270.)
         return args.maxHeapSize;
       });
     }

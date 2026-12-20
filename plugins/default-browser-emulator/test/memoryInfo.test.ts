@@ -79,6 +79,22 @@ test('a page that reads console.memory first gets rounded values, as in Chrome',
   expect(roundMemorySize(preciseLimit)).toBe(roundedLimit);
 });
 
+test("performance.memory reports the device's heap limit, not Linux Chrome's (#270)", async () => {
+  const agent = pool.createAgent({ logger });
+  Helpers.needsClosing.push(agent);
+  const page = await agent.newPage();
+  await page.goto(`${server.baseUrl}/memory`);
+  await page.waitForLoad(LoadStatus.DomContentLoaded);
+  await new Promise(resolve => setTimeout(resolve, 500));
+  const reads = await page.evaluate<Record<string, IRead>>(`window.memoryReads`);
+  const maxHeapSize = agent.emulationProfile.deviceProfile!.maxHeapSize!;
+  // Chrome on a 16 GB Linux machine reports 4395630592 here; every macOS and Windows Chrome 158 reference reports
+  // 3760000000 for 8, 16 and 32 GB machines
+  expect(reads.performanceLater.limit).toBe(maxHeapSize);
+  expect(reads.consoleLater.limit).toBe(maxHeapSize);
+  expect(reads.console.limit).toBe(roundMemorySize(maxHeapSize));
+});
+
 test('a page that reads performance.memory first gets precise values, as in Chrome', async () => {
   const agent = pool.createAgent({ logger });
   Helpers.needsClosing.push(agent);

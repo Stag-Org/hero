@@ -208,16 +208,22 @@ export function roundMemorySize(size: number): number {
 
 /**
  * Whether a session must patch MemoryInfo.prototype.jsHeapSizeLimit: only when the limit Chrome reports on this machine
- * (from its memory, the same table as for devices) rounds to another bucket than the emulated device's limit. The patch
- * needs a MemoryInfo object, and making one fills Chrome's per-thread heap size cache at document start (#72): a page
- * that reads performance.memory in the next 50 ms then gets rounded values where Chrome reports precise ones.
+ * differs from the emulated device's. The patch needs a MemoryInfo object, and making one fills Chrome's per-thread
+ * heap size cache at document start (#72): a page that reads performance.memory in the next 50 ms then gets rounded
+ * values where Chrome reports precise ones.
+ *
+ * On macOS and Windows the limit follows the machine's memory (the same table as for devices). Chrome on Linux reports
+ * V8's own limit (4395630592 on a 16 GB machine) where every macOS and Windows Chrome 158 reference reports 3760000000,
+ * so a Linux machine always patches (#270).
  */
 export function needsHeapSizeLimitPatch(
   maxHeapSize: number | undefined,
   chromeMajor: number,
   hostMemoryBytes = Os.totalmem(),
+  hostPlatform: NodeJS.Platform = Os.platform(),
 ): boolean {
   if (!maxHeapSize) return false;
+  if (hostPlatform === 'linux') return true;
   const hostLimit = jsHeapSizeLimit(Math.round(hostMemoryBytes / 2 ** 30), chromeMajor);
   return roundMemorySize(hostLimit) !== roundMemorySize(maxHeapSize);
 }

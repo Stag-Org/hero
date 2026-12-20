@@ -1058,6 +1058,10 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
   default when it speaks the session's language, else the first voice for that language. Hero
   marked every voice in the session's language as the default (30 voices on macOS for en-US), and
   changed the shared voice data, so one session's locale reached the next. _Unreleased, #264._
+- `performance.memory.jsHeapSizeLimit` reports the emulated device's limit on Linux hosts. Chrome on
+  Linux reports V8's own limit (4395630592 on a 16 GB machine), where every macOS and Windows Chrome
+  158 reports 3760000000, and Hero left it alone because it assumed the host was a Mac or Windows
+  machine. _Unreleased, #270._
 
 ### Reliability
 
