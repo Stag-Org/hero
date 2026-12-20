@@ -99,6 +99,34 @@ describe('BrowserContext', () => {
       await expect(page.navigate(server.emptyPage)).resolves.toBeTruthy();
       await expect(context.close()).resolves.toBe(undefined);
     });
+
+    it('can create a page after a newPage fails (#194)', async () => {
+      const logger = TestLogger.forTest(module);
+      const context = await browser.newContext({ logger });
+      needsClosing.push(context);
+      const send = (context as any).sendWithBrowserDevtoolsSession.bind(context);
+      let failCreateTarget = true;
+      jest
+        .spyOn<any, any>(context, 'sendWithBrowserDevtoolsSession')
+        .mockImplementation((...args: unknown[]) => {
+          if (args[0] === 'Target.createTarget' && failCreateTarget) {
+            failCreateTarget = false;
+            return Promise.reject(new Error('Simulated createTarget failure'));
+          }
+          return send(...args);
+        });
+      await expect(context.newPage()).rejects.toThrow('Simulated createTarget failure');
+
+      let timeout: NodeJS.Timeout | undefined;
+      const page = await Promise.race([
+        context.newPage(),
+        new Promise<never>((_resolve, reject) => {
+          timeout = setTimeout(() => reject(new Error('newPage is still blocked')), 10e3);
+        }),
+      ]).finally(() => clearTimeout(timeout));
+      needsClosing.push(page);
+      await expect(page.navigate(server.emptyPage)).resolves.toBeTruthy();
+    });
   });
 
   describe('cookies', () => {
