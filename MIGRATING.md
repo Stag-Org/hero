@@ -1128,6 +1128,9 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
 - A user profile whose stored values contain `</script>` restores fully. Before, that origin's
   storage was skipped. An IndexedDB restore error now fails session creation (and frees the session)
   with the error, where before the session never finished starting. _Unreleased, #214, #215._
+- Commands a script sends while a `waitForState` check runs reach Core. Before, the check's
+  command interception caught them too, and they resolved with the check's values (often
+  `undefined`) without running. _Unreleased, #210._
 - WebGL `getParameter()` and `getShaderPrecisionFormat()` read their arguments as Chrome does
   (WebIDL `unsigned long`), so `getParameter(37446.5)`, `getParameter('37446')` or
   `getParameter(new Number(37446))` return the emulated GPU. Before, only a plain number did, and
