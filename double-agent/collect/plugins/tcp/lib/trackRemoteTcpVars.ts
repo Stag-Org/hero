@@ -20,16 +20,26 @@ const isDebug = !!Config.collect.tcpDebug;
 
 type IPacket = Partial<ITcpSyn> & { windowSize: number; ttl: number };
 
+// A request follows its SYN within moments: SYNs are kept this long, and at most this many
+const synTtlMs = 60e3;
+const maxSyns = 20e3;
+
 /**
  * Records each client's SYN on the server's port. Uses tcpdump when it is installed and allowed to capture (it reads
  * the options, MSS and window scale too, over IPv4 and IPv6), else the pcap module, which doesn't build on Node 26.
  */
 export default function trackRemoteTcpVars(serverPort: string | number) {
-  const packets: { [source: string]: IPacket } = {};
+  // by "address:port" of the client, oldest first
+  const packets = new Map<string, { packet: IPacket; time: number }>();
   const emitter = new EventEmitter();
   const record = (addr: string, packet: IPacket): void => {
-    if (packets[addr]) return;
-    packets[addr] = packet;
+    if (packets.has(addr)) return;
+    const now = Date.now();
+    for (const [oldAddr, entry] of packets) {
+      if (packets.size < maxSyns && now - entry.time < synTtlMs) break;
+      packets.delete(oldAddr);
+    }
+    packets.set(addr, { packet, time: now });
     emitter.emit(addr, packet);
   };
 
@@ -44,16 +54,18 @@ export default function trackRemoteTcpVars(serverPort: string | number) {
 
   // the SYN arrives before the request, so a missing one (capture not allowed, or stopped) won't come later
   async function waitForPacket(addr: string): Promise<IPacket | null> {
-    if (packets[addr]) return packets[addr];
+    const entry = packets.get(addr);
+    if (entry) return entry.packet;
     return await new Promise(resolve => {
-      const timeout = setTimeout(() => {
-        emitter.off(addr, resolve);
-        resolve(null);
-      }, 5e3);
-      emitter.once(addr, packet => {
+      const onPacket = (packet: IPacket): void => {
         clearTimeout(timeout);
         resolve(packet);
-      });
+      };
+      const timeout = setTimeout(() => {
+        emitter.off(addr, onPacket);
+        resolve(null);
+      }, 5e3);
+      emitter.once(addr, onPacket);
     });
   }
 

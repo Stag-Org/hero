@@ -44,6 +44,64 @@ Promise.all(workerData.sources.map(x => tracker.getPacket(x))).then(packets => {
 });
 `;
 
+// The same, with a clock the test moves and timers cut to 20ms, to check what the capture keeps.
+const tableWorkerCode = `
+const { parentPort, workerData } = require('worker_threads');
+const { EventEmitter } = require('events');
+const childProcess = require('child_process');
+childProcess.spawnSync = () => ({ error: new Error('tcpdump is not used here') });
+let now = Date.now();
+Date.now = () => now;
+const realSetTimeout = setTimeout;
+global.setTimeout = (fn, ms, ...args) => realSetTimeout(fn, Math.min(ms, 20), ...args);
+// the emitters the capture waits on
+const waitEmitters = new Set();
+const once = EventEmitter.prototype.once;
+EventEmitter.prototype.once = function (...args) {
+  waitEmitters.add(this);
+  return once.apply(this, args);
+};
+
+const sessions = [];
+class PcapSession extends EventEmitter {
+  constructor() { super(); sessions.push(this); }
+  close() {}
+}
+const paths = { paths: [workerData.libDir] };
+const pcapPath = require.resolve('pcap', paths);
+const { decode } = require(require.resolve('pcap/decode', paths));
+require.cache[pcapPath] = { id: pcapPath, filename: pcapPath, loaded: true, exports: { decode, PcapSession, TCPTracker: EventEmitter } };
+const tracker = require(workerData.trackPath).default(workerData.serverPort);
+
+// a SYN from 10.<a>.<b>.<c>:<port>
+function send(a, b, c, port) {
+  const frame = Buffer.from(workerData.template);
+  frame.set([10, a, b, c], 14 + 12);
+  frame.writeUInt16BE(port, 14 + 20);
+  const header = Buffer.alloc(16);
+  header.writeUInt32LE(frame.length, 8);
+  sessions[0].emit('packet', { buf: frame, header, link_type: 'LINKTYPE_ETHERNET' });
+}
+
+(async () => {
+  const result = {};
+  result.missing = await tracker.getPacket('10.9.9.9:1');
+  result.listenersLeft = [...waitEmitters].reduce((sum, x) => sum + x.listenerCount('10.9.9.9:1'), 0);
+
+  send(1, 2, 3, 1000);
+  now += 61e3;
+  send(1, 2, 3, 1001);
+  result.expired = await tracker.getPacket('10.1.2.3:1000');
+  result.fresh = await tracker.getPacket('10.1.2.3:1001');
+
+  for (let i = 0; i < 25000; i += 1) send(2, i >> 8, i & 255, 2000);
+  result.oldest = await tracker.getPacket('10.2.0.0:2000');
+  result.newest = await tracker.getPacket('10.2.97.167:2000');
+  tracker.stop();
+  parentPort.postMessage(result);
+})();
+`;
+
 test('records a SYN with TCP options the pcap decoder does not know', async () => {
   const frame = synFrame({
     // MSS, then kinds 30 (multipath TCP) and 34 (TCP Fast Open)
@@ -81,13 +139,31 @@ test('skips cut-off and malformed frames', async () => {
   expect(result.errors).toEqual([]);
 });
 
+test('keeps a bounded number of recent SYNs, and no listener for a SYN that never came', async () => {
+  const result = await runInWorker(tableWorkerCode, {
+    template: synFrame({ options: [2, 4, 0x05, 0xb4] }),
+  });
+  expect(result).toEqual({
+    missing: null,
+    listenersLeft: 0,
+    expired: null,
+    fresh: { ttl: 64, windowSize: 64240 },
+    oldest: null,
+    newest: { ttl: 64, windowSize: 64240 },
+  });
+});
+
 function capture(
   frames: Buffer[],
   sources: string[],
 ): Promise<{ errors: string[]; packets: { ttl: number; windowSize: number }[] }> {
-  const worker = new Worker(workerCode, {
+  return runInWorker(workerCode, { frames, sources });
+}
+
+function runInWorker(code: string, data: object): Promise<any> {
+  const worker = new Worker(code, {
     eval: true,
-    workerData: { frames, sources, trackPath, libDir: Path.dirname(trackPath), serverPort },
+    workerData: { ...data, trackPath, libDir: Path.dirname(trackPath), serverPort },
   });
   return new Promise((resolve, reject) => {
     const timeout = setTimeout(() => {
