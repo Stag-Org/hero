@@ -16,10 +16,14 @@ if (!fs.existsSync(outDir)) {
 }
 const { version } = packageJson;
 // Stag-Org builds its own binaries (new-version.yml publishes them when a v<version> tag is pushed). Ulixee's
-// releases don't have the Chrome 155+ ClientHello. ULX_MITM_SOCKET_RELEASES_URL points at another release.
+// releases don't have the Chrome 155+ ClientHello. ULX_MITM_SOCKET_RELEASES_URL points at a mirror of the release.
 const releasesAssetsUrl =
   process.env.ULX_MITM_SOCKET_RELEASES_URL ||
   `https://github.com/Stag-Org/hero/releases/download/v${version}`;
+// The published package has the release's connect.checksum ("Publish Packages" adds it), so a download is checked
+// against checksums that were not downloaded with it. A package without it (eg, installed from the repository) only
+// downloads when ULX_MITM_SOCKET_RELEASES_URL names the release whose connect.checksum to use.
+const packagedChecksumsPath = `${__dirname}/connect.checksum`;
 
 const forceBuild = Boolean(JSON.parse(process.env.ULX_MITM_REBUILD_SOCKET || 'false'));
 
@@ -75,8 +79,9 @@ const forceBuild = Boolean(JSON.parse(process.env.ULX_MITM_REBUILD_SOCKET || 'fa
       );
     } else {
       console.log(
-        `The architecture file you need for the Agent connect library is not available (${filepath}).\n\n
-You can install golang ${goVersionNeeded} (https://golang.org/) and run "go build" from the mitm-socket/go directory\n\n`,
+        `The architecture file you need for the Agent connect library (${filepath}) is not available, or there is no checksum to check it against.\n\n
+You can install golang ${goVersionNeeded} (https://golang.org/) and run "go build" from the mitm-socket/go directory,
+or set ULX_MITM_SOCKET_RELEASES_URL to the release to download it from and use its connect.checksum (eg, https://github.com/Stag-Org/hero/releases/download/v${version})\n\n`,
       );
     }
     process.exit(1);
@@ -87,7 +92,7 @@ You can install golang ${goVersionNeeded} (https://golang.org/) and run "go buil
 
   const downloadedChecksum = getFileChecksum(zippedFile);
   if (downloadedChecksum !== checksum) {
-    console.log('WARN!! Checksum mismatch for the Agent connect library', {
+    console.log('WARN!! Checksum mismatch for the Agent connect library. It was not installed.', {
       checksum,
       downloadedChecksum,
     });
@@ -185,27 +190,34 @@ function getFileChecksum(file) {
 
 async function getSourceChecksum(filename) {
   if (forceBuild) return null;
-  let buffer;
-  try {
-    buffer = await download(`${releasesAssetsUrl}/connect.checksum`);
-  } catch (err) {
-    // No release for this version yet (or no network): build with Go if it's installed.
+  let checksum;
+  if (fs.existsSync(packagedChecksumsPath)) {
+    checksum = fs.readFileSync(packagedChecksumsPath, 'utf8');
+  } else if (process.env.ULX_MITM_SOCKET_RELEASES_URL) {
+    try {
+      checksum = (await download(`${releasesAssetsUrl}/connect.checksum`)).toString('utf8');
+    } catch (err) {
+      // No release for this version yet (or no network): build with Go if it's installed.
+      console.log(
+        'Could not download %s/connect.checksum (%s). Will try to build with Go instead.',
+        releasesAssetsUrl,
+        err.message,
+      );
+      return null;
+    }
+  } else {
     console.log(
-      'Could not download %s/connect.checksum (%s). Will try to build with Go instead.',
-      releasesAssetsUrl,
-      err.message,
+      'This package has no connect.checksum to check a downloaded Agent connect library against. Will try to build with Go instead.',
     );
     return null;
   }
-
-  const checksum = buffer.toString('utf8');
 
   const match = checksum.split(/\r?\n/).find(x => x.endsWith(filename));
 
   const expectedChecksum = match ? match.split(/\s+/).shift() : undefined;
 
   if (!expectedChecksum) {
-    throw new Error('Invalid checksum found for Agent MitmSocket library');
+    throw new Error(`connect.checksum has no checksum for ${filename}`);
   }
 
   return expectedChecksum;

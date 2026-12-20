@@ -1,7 +1,8 @@
 name: 'Publish Packages'
 
 # Publishes the public @stag-org packages to GitHub Packages from a release tag. Run it after the
-# tag's "New Version" run has created the release with the connect binaries (install.js downloads them).
+# tag's "New Version" run has created the release with the connect binaries (install.js downloads them,
+# and checks them against the release's connect.checksum, which this workflow adds to the mitm-socket package).
 # Versions that are already published are skipped, so a failed run can be run again.
 # It also publishes @stag-org/repo-tools (tools/repo-tools, its own version) through "Publish repo-tools".
 
@@ -72,6 +73,27 @@ jobs:
             echo "::error::lerna.json has version $version, but the tag is $REF"
             exit 1
           fi
+
+      - name: Add connect.checksum to the mitm-socket package
+        # install.js checks the connect binary it downloads against this file, so the checksums don't come
+        # from the same place as the binary. It must list the release's six binaries, and match them.
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          REF: ${{ inputs.ref }}
+        run: |
+          set -euo pipefail
+          assets=$(mktemp -d)
+          gh release download "$REF" --dir "$assets" --pattern 'connect_*.gz' --pattern connect.checksum
+          (cd "$assets" && sha256sum --check --strict connect.checksum)
+          for name in mac_x86_64 mac_arm64 linux_x86_64 linux_arm64 win_x86_64 win_arm64; do
+            file="connect_${REF#v}_${name}.gz"
+            if ! awk -v file="$file" '$2 == file { found = 1 } END { exit !found }' "$assets/connect.checksum"; then
+              echo "::error::The $REF release's connect.checksum has no $file"
+              exit 1
+            fi
+          done
+          cp "$assets/connect.checksum" build-dist/agent/mitm-socket/connect.checksum
 
       - name: Publish
         working-directory: build-dist
