@@ -13,6 +13,7 @@ import type { Args as PolyfillAddArgs } from '../injected-scripts/polyfill.add';
 import type { Args as PolyfillModifyArgs } from '../injected-scripts/polyfill.modify';
 import type { Args as PolyfillRemoveArgs } from '../injected-scripts/polyfill.remove';
 import type { Args as PolyfillReorderArgs } from '../injected-scripts/polyfill.reorder';
+import type { Args as MediaTypesArgs } from '../injected-scripts/mediaTypes';
 import type { Args as RTCRtpSenderArgs } from '../injected-scripts/RTCRtpSender.getCapabilities';
 import type { Args as SharedWorkerArgs } from '../injected-scripts/SharedWorker.prototype';
 import type { Args as GetVoicesArgs } from '../injected-scripts/speechSynthesis.getVoices';
@@ -33,6 +34,7 @@ export default interface IBrowserEmulatorConfig {
   [InjectedScript.ERROR]: InjectedScriptConfig<ErrorArgs>;
   [InjectedScript.JSON_STRINGIFY]: InjectedScriptConfig<JSONArgs>;
   [InjectedScript.MEDIA_CAPABILITIES]: InjectedScriptConfig<MediaCapabilitiesArgs>;
+  [InjectedScript.MEDIA_TYPES]: InjectedScriptConfig<MediaTypesArgs>;
   [InjectedScript.MEDIA_DEVICES_PROTOTYPE_ENUMERATE_DEVICES]: InjectedScriptConfig<MediaDevicesArgs>;
   [InjectedScript.NAVIGATOR_DEVICE_MEMORY]: InjectedScriptConfig<DeviceMemoryArgs>;
   [InjectedScript.NAVIGATOR_HARDWARE_CONCURRENCY]: InjectedScriptConfig<HardwareConcurrencyArgs>;
@@ -59,6 +61,7 @@ export enum InjectedScript {
   ERROR = 'error',
   JSON_STRINGIFY = 'JSON.stringify',
   MEDIA_CAPABILITIES = 'mediaCapabilities',
+  MEDIA_TYPES = 'mediaTypes',
   MEDIA_DEVICES_PROTOTYPE_ENUMERATE_DEVICES = 'MediaDevices.prototype.enumerateDevices',
   NAVIGATOR_DEVICE_MEMORY = 'navigator.deviceMemory',
   NAVIGATOR_HARDWARE_CONCURRENCY = 'navigator.hardwareConcurrency',

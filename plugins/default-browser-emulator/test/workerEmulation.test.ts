@@ -125,10 +125,19 @@ const readMacScope = `(async () => {
         ? 'not checked'
         : (await VideoDecoder.isConfigSupported({ codec: 'hvc1.1.6.L120.90', codedWidth: 1920, codedHeight: 1080 }))
             .supported,
+    // window-only questions (#282)
+    windowMedia:
+      typeof document === 'undefined'
+        ? 'not checked'
+        : [
+            document.createElement('video').canPlayType(hevc),
+            MediaRecorder.isTypeSupported('audio/mp4;codecs=mp4a.40.2'),
+            RTCRtpSender.getCapabilities('video').codecs.some(x => x.mimeType === 'video/H265'),
+          ].join(','),
   };
 })()`;
 
-test('every scope gets the emulated macOS objects and media answers (#271, #269)', async () => {
+test('every scope gets the emulated macOS objects and media answers (#271, #269, #282)', async () => {
   const chromeMajor = Number(defaultBrowserEngine!.version.major);
   // the emulator data has worker polyfills and media answers from Chrome 158's references on
   if (chromeMajor < 158) return;
@@ -176,8 +185,9 @@ self.addEventListener('message', event => ${readMacScope}.then(x => event.source
     await new Promise(resolve => setTimeout(resolve, 100));
   }
   const mac = { barcodeDetector: 'function', notificationImage: false, hevcFile: true };
-  expect(results.page).toEqual({ ...mac, hevcDecoder: true });
-  expect(results.dedicated).toEqual({ ...mac, hevcDecoder: 'not checked' });
-  expect(results.shared).toEqual({ ...mac, hevcDecoder: 'not checked' });
-  expect(results.service).toEqual({ ...mac, hevcDecoder: 'not checked' });
+  expect(results.page).toEqual({ ...mac, hevcDecoder: true, windowMedia: 'probably,true,true' });
+  const worker = { ...mac, hevcDecoder: 'not checked', windowMedia: 'not checked' };
+  expect(results.dedicated).toEqual(worker);
+  expect(results.shared).toEqual(worker);
+  expect(results.service).toEqual(worker);
 }, 60e3);

@@ -1,11 +1,12 @@
 import IResolvedEmulationProfile from './IResolvedEmulationProfile';
-import IBrowserData from '../interfaces/IBrowserData';
+import IBrowserData, { IDataCodecs } from '../interfaces/IBrowserData';
 import IUserAgentData from '../interfaces/IUserAgentData';
 import DomOverridesBuilder from './DomOverridesBuilder';
 import { canDevtoolsOverrideNetworkState } from './helpers/setNativeDeviceOverrides';
 import { memorySizeBuckets, needsHeapSizeLimitPatch } from './Devices';
 import voicesForLocale from './helpers/voicesForLocale';
 import mediaAnswers from './helpers/mediaAnswers';
+import mediaTypes from './helpers/mediaTypes';
 import {
   shouldEnableLinuxFlaggedFeatures,
   splitPolyfillForNativeFeatures,
@@ -65,6 +66,16 @@ export default function loadDomOverrides(
   if (media) {
     domOverrides.addOverrideAndUseConfig(InjectedScript.MEDIA_CAPABILITIES, media, {
       registerWorkerOverride: true,
+    });
+  }
+  // and so do the media types it can play, record and send over WebRTC (#282). These are window-only
+  const types = mediaTypes(data.codecs);
+  if (types) domOverrides.addOverrideAndUseConfig(InjectedScript.MEDIA_TYPES, types);
+  const { webRtcAudioCodecs, webRtcVideoCodecs } = data.codecs ?? ({} as IDataCodecs);
+  if (Array.isArray(webRtcAudioCodecs) || Array.isArray(webRtcVideoCodecs)) {
+    domOverrides.addOverrideAndUseConfig(InjectedScript.RTC_RTP_SENDER_GETCAPABILITIES, {
+      audioCodecs: Array.isArray(webRtcAudioCodecs) ? webRtcAudioCodecs : [],
+      videoCodecs: Array.isArray(webRtcVideoCodecs) ? webRtcVideoCodecs : [],
     });
   }
 
