@@ -174,12 +174,18 @@ export default class BrowserDomPlugin extends Plugin {
     ctx.res.end();
   }
 
+  // Answers once the page saves its dump. Only the pages above save one: a wait for another name gets 400.
   private async waitUntilFinished(ctx: IRequestContext) {
-    const pendingKey = this.getPendingKey(
-      ctx,
-      ctx.url.searchParams.get('pageName') || PageNames.BrowserDom,
-    );
-    this.pendingByKey[pendingKey] = createPromise();
+    const pageName = ctx.url.searchParams.get('pageName') || PageNames.BrowserDom;
+    if (!(Object.values(PageNames) as string[]).includes(pageName)) {
+      ctx.res.writeHead(400).end();
+      return;
+    }
+    const pendingKey = this.getPendingKey(ctx, pageName);
+    // a second wait for the same page ends with the first
+    if (!this.pendingByKey[pendingKey] || this.pendingByKey[pendingKey].isResolved) {
+      this.pendingByKey[pendingKey] = createPromise();
+    }
     await this.pendingByKey[pendingKey].promise;
     ctx.res.end();
   }
