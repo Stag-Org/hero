@@ -1,0 +1,322 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+const IPendingWaitEvent_1 = require("@stag-org/commons/interfaces/IPendingWaitEvent");
+const Logger_1 = require("@stag-org/commons/lib/Logger");
+const http = require("http");
+const http2_1 = require("http2");
+const unblocked_agent_mitm_socket_1 = require("@stag-org/unblocked-agent-mitm-socket");
+const ResourceState_1 = require("../interfaces/ResourceState");
+const HttpResponseCache_1 = require("../lib/HttpResponseCache");
+const MitmRequestContext_1 = require("../lib/MitmRequestContext");
+const Utils_1 = require("../lib/Utils");
+const BaseHttpHandler_1 = require("./BaseHttpHandler");
+const HeadersHandler_1 = require("./HeadersHandler");
+const { log } = (0, Logger_1.default)(module);
+class HttpRequestHandler extends BaseHttpHandler_1.default {
+    constructor(request) {
+        super(request, false, HttpRequestHandler.responseCache);
+        this.context.setState(ResourceState_1.default.ClientToProxyRequest);
+        // register error listeners first
+        this.bindErrorListeners();
+    }
+    async onRequest() {
+        try {
+            const clientToProxyRequest = this.live('clientToProxyRequest');
+            clientToProxyRequest.pause();
+            const proxyToServerRequest = await this.createProxyToServerRequest();
+            if (!proxyToServerRequest) {
+                clientToProxyRequest.resume();
+                this.cleanup();
+                return;
+            }
+            this.forwardEarlyHints(proxyToServerRequest);
+            const responsePromise = new Promise(resolve => this.context.events.once(proxyToServerRequest, 'response', (r, flags, headers) => resolve([r, flags, headers])));
+            clientToProxyRequest.resume();
+            const socketClosedPromise = this.live('proxyToServerMitmSocket').closedPromise.promise;
+            // now write request - make sure socket doesn't exit before writing
+            const didWriteRequest = await Promise.race([this.writeRequest(), socketClosedPromise]);
+            if (didWriteRequest instanceof Date) {
+                throw new Error('Socket closed before request written');
+            }
+            // wait for response and make sure socket doesn't exit before writing
+            const response = await Promise.race([responsePromise, socketClosedPromise]);
+            if (response instanceof Date) {
+                throw new Error('Socket closed before response received');
+            }
+            await this.onResponse(...response);
+        }
+        catch (err) {
+            this.onError('ClientToProxy.HandlerError', err);
+        }
+    }
+    async onResponse(response, flags, rawHeaders) {
+        const context = this.context;
+        context.setState(ResourceState_1.default.ServerToProxyOnResponse);
+        if (response instanceof http.IncomingMessage) {
+            MitmRequestContext_1.default.readHttp1Response(context, response);
+        }
+        else {
+            MitmRequestContext_1.default.readHttp2Response(context, context.proxyToServerRequest, response[':status'], rawHeaders ?? []);
+        }
+        // wait for MitmRequestContext to read this
+        context.events.on(this.live('serverToProxyResponse'), 'error', this.onError.bind(this, 'ServerToProxy.ResponseError'));
+        try {
+            this.live('cacheHandler').onResponseHeaders();
+        }
+        catch (err) {
+            return this.onError('ServerToProxy.ResponseHeadersHandlerError', err);
+        }
+        /////// WRITE CLIENT RESPONSE //////////////////
+        if (!context.proxyToClientResponse) {
+            log.warn('Error.NoProxyToClientResponse', {
+                sessionId: context.requestSession?.sessionId ?? null,
+            });
+            context.setState(ResourceState_1.default.PrematurelyClosed);
+            return;
+        }
+        await this.live('requestSession').willSendHttpResponse(context);
+        try {
+            this.writeResponseHead();
+        }
+        catch (err) {
+            return this.onError('ServerToProxyToClient.WriteResponseHeadError', err);
+        }
+        try {
+            await this.writeResponse();
+        }
+        catch (err) {
+            return this.onError('ServerToProxyToClient.ReadWriteResponseError', err);
+        }
+        await this.live('requestSession').didSendHttpResponse(context);
+        context.setState(ResourceState_1.default.End);
+        this.cleanup();
+    }
+    onError(kind, error) {
+        const isCanceled = error instanceof IPendingWaitEvent_1.CanceledPromiseError;
+        const url = this.context.url.href;
+        const { method, requestSession, proxyToClientResponse } = this.context;
+        // already cleaned up
+        if (!requestSession || !proxyToClientResponse)
+            return;
+        const sessionId = requestSession.sessionId;
+        this.context.setState(ResourceState_1.default.Error);
+        requestSession.emit('http-error', {
+            request: MitmRequestContext_1.default.toEmittedResource(this.context),
+            error,
+        });
+        let status = 504;
+        if (isCanceled) {
+            status = 444;
+        }
+        if (!isCanceled && !requestSession.isClosing && !error[Logger_1.hasBeenLoggedSymbol]) {
+            log.info(`MitmHttpRequest.${kind}`, {
+                sessionId,
+                request: `${method}: ${url}`,
+                error,
+            });
+        }
+        try {
+            if (error?.name === unblocked_agent_mitm_socket_1.CertificateError.name && !proxyToClientResponse.headersSent) {
+                // Chrome gets no response for a website whose certificate fails verification. Close the request without
+                // one, so the page sees a network error (as in Chrome) instead of an HTTP status.
+                const http2Stream = proxyToClientResponse.stream;
+                if (http2Stream)
+                    http2Stream.close(http2_1.constants.NGHTTP2_INTERNAL_ERROR);
+                else
+                    proxyToClientResponse.socket?.destroy();
+            }
+            else if (!proxyToClientResponse.headersSent) {
+                proxyToClientResponse.sendDate = false;
+                proxyToClientResponse.writeHead(status);
+                const errorText = (requestSession.respondWithHttpErrorStacks ? error.stack : '') ?? '';
+                proxyToClientResponse.end(errorText);
+            }
+            else if (!proxyToClientResponse.finished) {
+                proxyToClientResponse.end();
+            }
+        }
+        catch (e) {
+            // drown errors
+        }
+        this.cleanup();
+    }
+    /**
+     * Passes a server's 103 Early Hints on to Chrome, which starts fetching the hinted resources before the final
+     * response (over HTTP/2 and HTTP/3; Chrome ignores them on HTTP/1.1). Without this, a website could tell from its
+     * logs that the hint was never acted on (#259).
+     */
+    forwardEarlyHints(proxyToServerRequest) {
+        const events = this.context.events;
+        if (proxyToServerRequest instanceof http.ClientRequest) {
+            events.on(proxyToServerRequest, 'information', info => {
+                if (info.statusCode === 103)
+                    this.writeEarlyHints(info.headers);
+            });
+        }
+        else {
+            // an HTTP/2 stream emits 'headers' for each block of 1xx informational headers
+            events.on(proxyToServerRequest, 'headers', headers => {
+                if (Number(headers[':status']) === 103)
+                    this.writeEarlyHints(headers);
+            });
+        }
+    }
+    writeEarlyHints(headers) {
+        const response = this.context.proxyToClientResponse;
+        if (!response || response.headersSent)
+            return;
+        const hints = {};
+        for (const [name, value] of Object.entries(headers)) {
+            if (name.startsWith(':') || value === undefined)
+                continue;
+            hints[name] = value;
+        }
+        // Node sends early hints only with a Link header, as they have no other use
+        if (!hints.link)
+            return;
+        try {
+            response.writeEarlyHints(hints);
+        }
+        catch (error) {
+            log.info('MitmHttpRequest.EarlyHintsError', {
+                sessionId: this.context.requestSession?.sessionId ?? null,
+                url: this.context.url.href,
+                error,
+            });
+        }
+    }
+    bindErrorListeners() {
+        const { events } = this.context;
+        const clientToProxyRequest = this.live('clientToProxyRequest');
+        const proxyToClientResponse = this.live('proxyToClientResponse');
+        events.on(clientToProxyRequest, 'error', this.onError.bind(this, 'ClientToProxy.RequestError'));
+        events.on(proxyToClientResponse, 'error', this.onError.bind(this, 'ProxyToClient.ResponseError'));
+        if (clientToProxyRequest instanceof http2_1.Http2ServerRequest) {
+            const stream = clientToProxyRequest.stream;
+            this.bindHttp2ErrorListeners('ClientToProxy', stream, stream.session ?? null);
+        }
+        if (proxyToClientResponse instanceof http2_1.Http2ServerResponse) {
+            const stream = proxyToClientResponse.stream;
+            this.bindHttp2ErrorListeners('ProxyToClient', stream, stream.session ?? null);
+        }
+    }
+    async writeRequest() {
+        this.context.setState(ResourceState_1.default.WriteProxyToServerRequestBody);
+        const proxyToServerRequest = this.live('proxyToServerRequest');
+        const clientToProxyRequest = this.live('clientToProxyRequest');
+        const onWriteError = (error) => {
+            if (error) {
+                this.onError('ProxyToServer.WriteError', error);
+            }
+        };
+        this.context.requestPostDataStream = clientToProxyRequest;
+        await this.live('requestSession').willSendHttpRequestBody(this.context);
+        const data = [];
+        // a hook can replace the stream
+        for await (const chunk of this.live('requestPostDataStream')) {
+            data.push(chunk);
+            proxyToServerRequest.write(chunk, onWriteError);
+        }
+        delete this.context.requestPostDataStream;
+        HeadersHandler_1.default.sendRequestTrailers(this.context);
+        await new Promise(resolve => proxyToServerRequest.end(() => resolve()));
+        this.context.requestPostData = Buffer.concat(data);
+    }
+    writeResponseHead() {
+        const context = this.context;
+        const { events } = context;
+        const serverToProxyResponse = this.live('serverToProxyResponse');
+        const proxyToClientResponse = this.live('proxyToClientResponse');
+        const requestSession = this.live('requestSession');
+        if (context.status === undefined)
+            throw new Error('No response status to write');
+        // NOTE: nodejs won't allow an invalid status, but chrome will.
+        // TODO: we should find a way to keep this status
+        if (context.status > 599) {
+            log.info(`MitmHttpRequest.modifyStatusResponseCode`, {
+                sessionId: requestSession.sessionId,
+                request: `${context.method}: ${context.url.href}`,
+                actualStatus: context.status,
+                responseStatus: 599,
+            });
+            context.status = 599;
+        }
+        proxyToClientResponse.statusCode = context.status;
+        // write individually so we properly write header-lists
+        for (const [key, value] of Object.entries(context.responseHeaders ?? {})) {
+            try {
+                proxyToClientResponse.setHeader(key, value);
+            }
+            catch (error) {
+                log.info(`MitmHttpRequest.writeResponseHeadError`, {
+                    sessionId: requestSession.sessionId,
+                    request: `${context.method}: ${context.url.href}`,
+                    error,
+                    header: [key, value],
+                });
+            }
+        }
+        events.once(serverToProxyResponse, 'trailers', headers => {
+            context.responseTrailers = headers;
+        });
+        proxyToClientResponse.writeHead(proxyToClientResponse.statusCode);
+    }
+    async writeResponse() {
+        const context = this.context;
+        const serverToProxyResponse = this.live('serverToProxyResponse');
+        const proxyToClientResponse = this.live('proxyToClientResponse');
+        context.setState(ResourceState_1.default.WriteProxyToClientResponseBody);
+        context.responseBodySize = 0;
+        context.responseBodyStream = serverToProxyResponse;
+        await this.live('requestSession').willSendHttpResponseBody(this.context);
+        // a hook can replace the stream
+        for await (const chunk of this.live('responseBodyStream')) {
+            const buffer = chunk;
+            context.responseBodySize += buffer.length;
+            const data = this.live('cacheHandler').onResponseData(buffer);
+            this.safeWriteToClient(data);
+        }
+        delete this.context.responseBodyStream;
+        const cacheHandler = this.live('cacheHandler');
+        if (cacheHandler.shouldServeCachedData) {
+            this.safeWriteToClient(cacheHandler.cacheData);
+        }
+        if (serverToProxyResponse instanceof http.IncomingMessage) {
+            context.responseTrailers = (0, Utils_1.parseRawHeaders)(serverToProxyResponse.rawTrailers);
+        }
+        if (context.responseTrailers) {
+            proxyToClientResponse.addTrailers(context.responseTrailers);
+        }
+        await new Promise(resolve => proxyToClientResponse.end(resolve));
+        this.live('requestSession').requestAgent.freeSocket(context);
+        this.live('cacheHandler').onResponseEnd();
+        // wait for browser request id before resolving
+        await context.browserHasRequested;
+        this.live('requestSession').emit('response', MitmRequestContext_1.default.toEmittedResource(context));
+    }
+    safeWriteToClient(data) {
+        if (!data || this.isClientConnectionDestroyed())
+            return;
+        // both response types are writable streams
+        const response = this.live('proxyToClientResponse');
+        response.write(data, error => {
+            if (error && !this.isClientConnectionDestroyed())
+                this.onError('ServerToProxy.WriteResponseError', error);
+        });
+    }
+    isClientConnectionDestroyed() {
+        const proxyToClientResponse = this.context.proxyToClientResponse;
+        if (!proxyToClientResponse)
+            return true;
+        return !!(proxyToClientResponse.stream?.destroyed ||
+            proxyToClientResponse.socket?.destroyed ||
+            proxyToClientResponse.connection?.destroyed);
+    }
+    static async onRequest(request) {
+        const handler = new HttpRequestHandler(request);
+        await handler.onRequest();
+    }
+}
+HttpRequestHandler.responseCache = new HttpResponseCache_1.default();
+exports.default = HttpRequestHandler;
+//# sourceMappingURL=HttpRequestHandler.js.map
