@@ -23,6 +23,7 @@ test('reads a SYN over IPv4', () => {
       options: ['mss', 'sackOK', 'TS', 'nop', 'wscale'],
       mss: 65495,
       windowScale: 10,
+      ecn: false,
       ja4t: '65495_2-4-8-1-3_65495_10',
     },
   ]);
@@ -43,9 +44,24 @@ test('reads a SYN over IPv6 and rounds the TTL up to the initial one', () => {
       options: ['mss', 'nop', 'wscale', 'nop', 'nop', 'sackOK'],
       mss: 1440,
       windowScale: 8,
+      ecn: false,
       ja4t: '64800_2-1-3-1-1-4_1440_8',
     },
   ]);
+});
+
+test('reads a SYN that asks for ECN', () => {
+  // macOS 26 sets ECE and CWR on its SYN
+  const [syn] = parse([
+    '03:47:10.000001 IP (tos 0x0, ttl 52, id 0, offset 0, flags [DF], proto TCP (6), length 64)',
+    '    198.51.100.7.53211 > 10.0.0.5.3005: Flags [SEW], cksum 0x1234, seq 1, win 65535, options [mss 1460,nop,wscale 6,nop,nop,TS val 1 ecr 0,sackOK,eol], length 0',
+  ]);
+  expect(syn).toMatchObject({
+    source: '198.51.100.7:53211',
+    ttl: 64,
+    ecn: true,
+    options: ['mss', 'nop', 'wscale', 'nop', 'nop', 'TS', 'sackOK', 'eol'],
+  });
 });
 
 test('ignores packets that are not a SYN', () => {

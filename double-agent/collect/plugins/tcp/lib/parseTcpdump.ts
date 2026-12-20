@@ -18,6 +18,8 @@ export interface ITcpSyn {
   options: string[];
   mss?: number;
   windowScale?: number;
+  // the SYN asks for ECN (ECE and CWR set)
+  ecn: boolean;
   // JA4T: window size, option kinds, MSS and window scale, eg 64240_2-1-3-1-1-4_1460_8
   ja4t: string;
 }
@@ -52,10 +54,13 @@ export function parseSynLine(
   line: string,
   ipHeader: Pick<IIpHeader, 'ipVersion' | 'ttl'>,
 ): ITcpSyn | null {
-  const match = line.match(/^\s*(\S+) > \S+: Flags \[S\],.*\bwin (\d+)(?:, options \[([^\]]*)\])?/);
+  // a SYN without ACK ("." in tcpdump's flags): [S], or [SEW] (and the AccECN bit) when the client asks for ECN
+  const match = line.match(
+    /^\s*(\S+) > \S+: Flags \[S([A-Za-z]*)\],.*\bwin (\d+)(?:, options \[([^\]]*)\])?/,
+  );
   if (!match) return null;
   // tcpdump writes "address.port"; DoubleAgent keys requests by "address:port"
-  const [, sourceDotPort, win, optionList = ''] = match;
+  const [, sourceDotPort, otherFlags, win, optionList = ''] = match;
   const lastDot = sourceDotPort.lastIndexOf('.');
   const source = `${sourceDotPort.slice(0, lastDot)}:${sourceDotPort.slice(lastDot + 1)}`;
 
@@ -79,6 +84,7 @@ export function parseSynLine(
     options,
     mss,
     windowScale,
+    ecn: /[EW]/.test(otherFlags),
     ja4t: `${windowSize}_${kinds || '00'}_${mss ?? '00'}_${windowScale ?? '00'}`,
   };
 }

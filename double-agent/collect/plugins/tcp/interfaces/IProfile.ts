@@ -12,5 +12,7 @@ export interface IProfileData {
   options?: string[];
   mss?: number;
   windowScale?: number;
+  // the SYN asks for ECN (macOS 26 does)
+  ecn?: boolean;
   ja4t?: string;
 }
