@@ -6,6 +6,7 @@ import ExpectedValuesCheck from './checks/ExpectedValuesCheck';
 export default class CheckGenerator {
   public readonly ttlChecks = [];
   public readonly winChecks = [];
+  public readonly optionChecks = [];
 
   private readonly profile: ITcpProfile;
 
@@ -13,6 +14,21 @@ export default class CheckGenerator {
     this.profile = profile;
     this.extractTtlChecks();
     this.extractWindowSizeChecks();
+    this.extractOptionChecks();
+  }
+
+  // The SYN's options and their order are the operating system's (p0f and JA4T read them). Only profiles read
+  // with tcpdump have them.
+  private extractOptionChecks() {
+    const { options } = this.profile.data;
+    if (!options) return;
+    const { userAgentId } = this.profile;
+    const { operatingSystemName } = RealUserAgents.extractMetaFromUserAgentId(userAgentId);
+    const expected = expectedOptionOrders[operatingSystemName];
+    if (!expected) return;
+    this.optionChecks.push(
+      new ExpectedValueCheck({ userAgentId }, { path: 'syn-options' }, expected, options.join(',')),
+    );
   }
 
   private extractTtlChecks() {
@@ -67,4 +83,11 @@ const expectedWindowSizes = {
     7: [8192],
     10: [64240, 65535],
   },
+};
+
+// a SYN's TCP options in order, as tcpdump names them. Window scale and MSS vary with the machine and the network.
+export const expectedOptionOrders = {
+  'mac-os': 'mss,nop,wscale,nop,nop,TS,sackOK,eol',
+  linux: 'mss,sackOK,TS,nop,wscale',
+  windows: 'mss,nop,wscale,nop,nop,sackOK',
 };

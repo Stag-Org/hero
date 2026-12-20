@@ -17,7 +17,8 @@ export default async function extractRequestDetails(
 ): Promise<{ requestDetails: IRequestDetails; requestUrl: URL }> {
   const time = new Date();
   const userAgentString = req.headers['user-agent'];
-  const addr = `${req.socket.remoteAddress.split(':').pop()}:${req.socket.remotePort}`;
+  // an IPv4 client on a dual-stack socket shows as ::ffff:1.2.3.4; keep an IPv6 address whole
+  const addr = `${req.socket.remoteAddress.replace(/^::ffff:/, '')}:${req.socket.remotePort}`;
   const requestUrl = server.getRequestUrl(req);
 
   let body = '';

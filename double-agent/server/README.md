@@ -19,7 +19,9 @@ machines you control: see [`browser-profiler/self-hosted/README.md`](../../brows
 
 ## What the server needs
 
-- **A Linux VM with root.** The TCP plugin captures packets with `pcap`. 2 vCPU and 4 GB is enough to start.
+- **A Linux VM with root.** The TCP plugin captures the client's SYN with `tcpdump` (window, TTL, option order,
+  MSS and window scale, over IPv4 and IPv6), and falls back to `pcap` (window and TTL only, IPv4) when tcpdump is
+  missing. 2 vCPU and 4 GB is enough to start.
 - **Node 24.** The `pcap` module doesn't compile on Node 26. It is an optional dependency, so a failed compile
   doesn't stop `pnpm install`; the deploy checks that it loads.
 - **Four host names**, all pointing at the VM:

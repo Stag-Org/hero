@@ -104,6 +104,8 @@ jobs:
               corepack enable pnpm
               corepack install -g pnpm@12
             fi
+            # the TCP plugin reads SYN options (all of them, IPv6 too) with tcpdump; servers provisioned before #148 lack it
+            command -v tcpdump > /dev/null || { apt-get update -y && apt-get install -y tcpdump; }
             pnpm install --frozen-lockfile
             pnpm run build
             (cd build && node -e "require('pcap')") || { echo "::error::pcap didn't compile on the server, so the TCP plugin can't capture. Is libpcap-dev installed and Node 24 the nvm default?"; exit 1; }

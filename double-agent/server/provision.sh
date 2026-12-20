@@ -10,7 +10,7 @@
 # your shell history. Set NPM_TOKEN instead to run it unattended.
 #
 # What it does:
-#   1. apt packages: build tools (pcap compiles from source), libpcap-dev, rsync, certbot, ufw
+#   1. apt packages: build tools (pcap compiles from source), libpcap-dev, tcpdump, rsync, certbot, ufw
 #   2. nvm + Node 24 (not 26: the pcap module doesn't compile on it), pnpm (through corepack) and pm2, started by systemd
 #   3. ufw: opens 22, 80 (Let's Encrypt), 443, 3000 (collect-controller) and 3001-20000 (plugin servers)
 #   4. ~/double-agent/.env with the four host names and the network device pcap listens on
@@ -45,7 +45,7 @@ fi
 log "Installing system packages"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -y
-apt-get install -y build-essential python3 git curl rsync libpcap-dev certbot ufw dnsutils openssl
+apt-get install -y build-essential python3 git curl rsync libpcap-dev tcpdump certbot ufw dnsutils openssl
 
 #### 2. Node 24, pnpm, pm2 #############################################################################
 log "Installing nvm, Node $NODE_MAJOR, pnpm $PNPM_MAJOR and pm2"

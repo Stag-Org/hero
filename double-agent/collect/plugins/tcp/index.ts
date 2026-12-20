@@ -32,8 +32,12 @@ export default class TcpPlugin extends Plugin {
       return;
     }
 
-    const profileData = await this.tracker.getPacket(ctx.requestDetails.remoteAddress);
-    ctx.session.savePluginProfileData<IProfileData>(this, profileData);
+    const packet = await this.tracker.getPacket(ctx.requestDetails.remoteAddress);
+    if (packet) {
+      // the client's address and port aren't part of the profile
+      const { source: _source, ...profileData } = packet;
+      ctx.session.savePluginProfileData<IProfileData>(this, profileData);
+    }
 
     const document = new Document(ctx);
     ctx.res.end(document.html);
