@@ -269,4 +269,42 @@ describe('Pool tests', () => {
 
     expect(upstreamProxyConnected).toBe(true);
   });
+
+  describe('at a capacity of one', () => {
+    it('cancels an agent that closes while it waits for availability (#188)', async () => {
+      const pool = new Pool({ maxConcurrentAgents: 1 });
+      Helpers.needsClosing.push(pool);
+      const holder = pool.createAgent({ logger: TestLogger.forTest(module) });
+      Helpers.needsClosing.push(holder);
+      await pool.waitForAvailability(holder);
+
+      const waiter = pool.createAgent({ logger: TestLogger.forTest(module) });
+      Helpers.needsClosing.push(waiter);
+      const waited = pool.waitForAvailability(waiter).then(
+        () => 'admitted',
+        () => 'cancelled',
+      );
+      await waiter.close();
+      await expect(within(waited, 500)).resolves.toBe('cancelled');
+
+      await holder.close();
+      expect(pool.activeAgentsCount).toBe(0);
+
+      const next = pool.createAgent({ logger: TestLogger.forTest(module) });
+      Helpers.needsClosing.push(next);
+      const admitted = pool.waitForAvailability(next).then(() => 'admitted');
+      await expect(within(admitted, 500)).resolves.toBe('admitted');
+      expect(pool.activeAgentsCount).toBe(1);
+      await next.close();
+      expect(pool.activeAgentsCount).toBe(0);
+    });
+  });
 });
+
+async function within<T>(promise: Promise<T>, millis: number): Promise<T | 'still waiting'> {
+  let timeout: NodeJS.Timeout | undefined;
+  const expired = new Promise<'still waiting'>(resolve => {
+    timeout = setTimeout(() => resolve('still waiting'), millis);
+  });
+  return await Promise.race([promise, expired]).finally(() => clearTimeout(timeout));
+}

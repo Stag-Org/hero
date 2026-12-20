@@ -120,11 +120,22 @@ export default class Pool extends TypedEventEmitter<{
     }
 
     const resolvablePromise = new Resolvable<void>();
-    this.#waitingForAvailability.push({
-      agent,
-      promise: resolvablePromise,
+    const waiting = { agent, promise: resolvablePromise };
+    this.#waitingForAvailability.push(waiting);
+    // an agent that closes while it waits gives up its place: admitted later, it would never release the slot
+    const closeListener = this.events.once(agent, 'close', () => {
+      const index = this.#waitingForAvailability.indexOf(waiting);
+      if (index >= 0) this.#waitingForAvailability.splice(index, 1);
+      resolvablePromise.reject(
+        new CanceledPromiseError('The agent closed while it waited for availability'),
+        true,
+      );
     });
-    await resolvablePromise.promise;
+    try {
+      await resolvablePromise.promise;
+    } finally {
+      this.events.off(closeListener);
+    }
   }
 
   public async createMitmProxy(): Promise<MitmProxy> {
