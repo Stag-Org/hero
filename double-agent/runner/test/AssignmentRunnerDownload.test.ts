@@ -1,0 +1,90 @@
+import { existsSync, promises as Fs } from 'fs';
+import { AddressInfo } from 'net';
+import * as Os from 'os';
+import * as Path from 'path';
+import Config from '@double-agent/config';
+import Server from '@double-agent/collect-controller/lib/Server';
+import AssignmentRunner from '../lib/AssignmentRunner';
+import { IRunnerFactory } from '../interfaces/IRunnerFactory';
+
+let tmpDir: string;
+
+beforeAll(async () => {
+  tmpDir = await Fs.mkdtemp(Path.join(Os.tmpdir(), 'da-runner-'));
+});
+
+afterAll(async () => {
+  await Fs.rm(tmpDir, { recursive: true, force: true });
+});
+
+test('runs assignments with the token and downloads their profiles into its own folder', async () => {
+  const token = 'runner-test-token-9a8b';
+  const sessions = new Map<string, any>();
+  const collect: any = {
+    async createSession() {
+      const session = {
+        id: `session-${sessions.size + 1}`,
+        requests: [],
+        generatePages: () => ({}),
+      };
+      sessions.set(session.id, session);
+      return session;
+    },
+    getSession: (id: string) => sessions.get(id),
+    async deleteSession(session: any) {
+      if (session) sessions.delete(session.id);
+    },
+    async shutdown() {},
+  };
+  const server = new Server(collect, 0, {
+    token,
+    host: '127.0.0.1',
+    dataDir: Path.join(tmpDir, 'controller'),
+  });
+  await server.start();
+  const { port } = (server as any).httpServer.address() as AddressInfo;
+  const { assignmentsHost, controllerToken } = Config.runner;
+  Config.runner.assignmentsHost = `http://127.0.0.1:${port}`;
+  Config.runner.controllerToken = token;
+
+  try {
+    const userAgentsToTestPath = Path.join(tmpDir, 'userAgentsToTest.json');
+    await Fs.writeFile(
+      userAgentsToTestPath,
+      JSON.stringify([
+        {
+          operatingSystemId: 'mac-os-14',
+          browserId: 'chrome-120-0',
+          string: 'Mozilla/5.0',
+          pickTypes: [],
+          usagePercent: { popular: 0, random: 0 },
+        },
+      ]),
+    );
+    const factory: IRunnerFactory = {
+      runnerId: () => 'test',
+      startFactory: async () => undefined,
+      stopFactory: async () => undefined,
+      spawnRunner: async () => ({
+        async run(assignment) {
+          sessions
+            .get(assignment.sessionId)
+            .onSavePluginProfile({ id: 'http-basic-headers' }, { data: { a: 1 } });
+        },
+        async stop() {},
+      }),
+    };
+    const outDir = Path.join(tmpDir, 'out');
+    await new AssignmentRunner(factory, userAgentsToTestPath, outDir, 1).run();
+
+    const assignmentDir = Path.join(outDir, 'individual', 'mac-os-14--chrome-120-0');
+    expect(existsSync(Path.join(assignmentDir, 'raw-data', 'http-basic-headers.json'))).toBe(true);
+    expect(existsSync(Path.join(assignmentDir, 'assignment.json'))).toBe(true);
+    // finished: nothing is left with collect-controller
+    expect(await Fs.readdir(Path.join(tmpDir, 'controller'))).toEqual([]);
+  } finally {
+    Config.runner.assignmentsHost = assignmentsHost;
+    Config.runner.controllerToken = controllerToken;
+    await server.close();
+  }
+});

@@ -2,8 +2,10 @@
 #
 # Smoke-tests a deployed DoubleAgent server from the outside, the way BrowserStack's browsers will reach it.
 #
-#   double-agent/server/check.sh <MAIN_DOMAIN> <CROSS_DOMAIN> [COLLECT_PORT]
+#   DA_CONTROLLER_TOKEN=<token> double-agent/server/check.sh <MAIN_DOMAIN> <CROSS_DOMAIN> [COLLECT_PORT]
 #
+# DA_CONTROLLER_TOKEN is collect-controller's token (the repository secret of that name, or DA_CONTROLLER_TOKEN in
+# ~/double-agent/.env on the server).
 # SUB_DOMAIN and TLS_DOMAIN default to sub.<MAIN_DOMAIN> and tls.<MAIN_DOMAIN>; set them to override.
 # Needs bash, curl, openssl and dig (or getent). Exits non-zero if anything fails.
 #
@@ -17,6 +19,7 @@ set -uo pipefail
 MAIN_DOMAIN="${1:?Usage: check.sh <MAIN_DOMAIN> <CROSS_DOMAIN> [COLLECT_PORT]}"
 CROSS_DOMAIN="${2:?Usage: check.sh <MAIN_DOMAIN> <CROSS_DOMAIN> [COLLECT_PORT]}"
 COLLECT_PORT="${3:-3000}"
+: "${DA_CONTROLLER_TOKEN:?Set DA_CONTROLLER_TOKEN to the collect-controller token}"
 SUB_DOMAIN="${SUB_DOMAIN:-sub.$MAIN_DOMAIN}"
 TLS_DOMAIN="${TLS_DOMAIN:-tls.$MAIN_DOMAIN}"
 NAMES=("$MAIN_DOMAIN" "$SUB_DOMAIN" "$TLS_DOMAIN" "$CROSS_DOMAIN")
@@ -51,13 +54,26 @@ for name in "${NAMES[@]}"; do
   fi
 done
 
+# GET from collect-controller with its token. The header goes in on stdin, so the token isn't in the process list.
+controller_get() {
+  printf 'Authorization: Bearer %s\n' "$DA_CONTROLLER_TOKEN" | curl -s -H @- "$@"
+}
+
 echo "2. collect-controller on port $COLLECT_PORT"
 controller="http://$MAIN_DOMAIN:$COLLECT_PORT"
-code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$controller/favicon.ico")"
-if [[ "$code" == 200 ]]; then pass "$controller answers"; else fail "$controller/favicon.ico returned '$code'"; fi
+code="$(controller_get -o /dev/null -w '%{http_code}' --max-time 10 "$controller/favicon.ico")"
+if [[ "$code" == 200 ]]; then
+  pass "$controller answers"
+elif [[ "$code" == 401 ]]; then
+  fail "$controller refused the token: DA_CONTROLLER_TOKEN isn't the one in the server's ~/double-agent/.env"
+elif [[ "$code" == 000 ]]; then
+  fail "$controller didn't answer. Is port $COLLECT_PORT open to this machine (CONTROLLER_ALLOW_FROM in server/README.md)?"
+else
+  fail "$controller/favicon.ico returned '$code'"
+fi
 
 echo "3. A basic assignment"
-assignment="$(curl -s --max-time 30 "$controller/?userId=da-check-$(date +%s)")"
+assignment="$(controller_get --max-time 30 "$controller/?userId=da-check-$(date +%s)")"
 mapfile -t urls < <(grep -oE '(https?|wss?)://[^"\\ ]+' <<<"$assignment" | sort -u)
 if [[ ${#urls[@]} -eq 0 ]]; then
   fail "the assignment has no URLs. Response: ${assignment:0:300}"

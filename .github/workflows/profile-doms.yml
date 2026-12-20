@@ -73,6 +73,8 @@ jobs:
         run: pnpm --filter @stag-org/unblocked-browser-profiler run profile:dom-browserstack
         working-directory: ./hero
         env:
+          # collect-controller's token (double-agent/server/README.md)
+          DA_CONTROLLER_TOKEN: ${{ secrets.DA_CONTROLLER_TOKEN }}
           BROWSERSTACK_USER: ${{ secrets.BROWSERSTACK_USER }}
           BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
           BROWSERSTACK_PARALLEL: ${{ vars.BROWSERSTACK_PARALLEL }}
@@ -81,6 +83,7 @@ jobs:
         run: pnpm --filter @stag-org/unblocked-browser-profiler run profile:dom-local
         working-directory: ./hero
         env:
+          DA_CONTROLLER_TOKEN: ${{ secrets.DA_CONTROLLER_TOKEN }}
           NODE_ENV: development
           RUN_DOCKERS: true
           RUN_LOCAL: false

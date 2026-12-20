@@ -38,6 +38,8 @@ beforeEach(() => {
     .spyOn(AssignmentsClient.prototype, 'activate')
     .mockImplementation(async id => ({ id, sessionId: `session-${id}` }) as IAssignment);
   jest.spyOn(AssignmentsClient.prototype, 'finish').mockResolvedValue(undefined);
+  // the runner downloads each finished assignment's profiles from the controller
+  jest.spyOn(AssignmentsClient.prototype, 'downloadAll').mockResolvedValue(undefined);
 });
 
 afterEach(() => {

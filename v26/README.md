@@ -56,6 +56,7 @@ Upstream ran them with Ulixee's own credentials and server, which a fork can't u
 | `CHROME_BUILDS_READ_TOKEN` | A classic token with only `read:packages`, which `@stag-org/chrome-app` uses to download Chrome from `ghcr.io/stag-org/chrome-builds` |
 | `BROWSERSTACK_USER`, `BROWSERSTACK_ACCESS_KEY` | A BrowserStack Automate account (Profiles, Profile:DOM) |
 | `SSH_KEY`, `KNOWN_HOSTS` | A private key that can log in as root on your DoubleAgent server, and that server's host key (Rsync) |
+| `DA_CONTROLLER_TOKEN` | A long random value (`openssl rand -hex 32`). collect-controller answers only requests that carry it; Rsync writes it to the server, and Profiles, Profile:DOM, DA Check and DA Server send it |
 
 **Repository variables:**
 
@@ -67,7 +68,8 @@ Upstream ran them with Ulixee's own credentials and server, which a fork can't u
 **The DoubleAgent server** (the code is `double-agent/` in this repo; `pnpm run prod` runs `collect-controller`).
 [`double-agent/server/README.md`](../double-agent/server/README.md) has the scripts that set it up, deploy it and check it:
 
-- A Linux machine with root (the TCP plugin captures packets) and ports 80, 443, 3000 and 3001–20000 open.
+- A Linux machine with root (the TCP plugin captures packets) and ports 80, 443 and 3001–20000 open, plus 3000 for
+  the machines that run assignments (see the server README's "collect-controller's token").
 - Node 24 via nvm, plus pnpm, pm2 and `libpcap-dev`. Not Node 26: the `pcap` module doesn't compile on it.
 - Four hostnames pointing at it: a main domain, `sub.` and `tls.` names under it, and one on a different
   registrable domain for the cross-site tests. Let's Encrypt certificates in `/etc/letsencrypt/live/<MAIN_DOMAIN>`

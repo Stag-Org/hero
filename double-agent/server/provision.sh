@@ -4,7 +4,8 @@
 # Run it once as root on the server; it is safe to run again (every step checks before it acts).
 #
 #   scp double-agent/server/provision.sh root@<server>:~ && ssh root@<server>
-#   MAIN_DOMAIN=da.example.com CROSS_DOMAIN=da-external.example.net CERT_EMAIL=ops@example.com ./provision.sh
+#   MAIN_DOMAIN=da.example.com CROSS_DOMAIN=da-external.example.net CERT_EMAIL=ops@example.com \
+#     CONTROLLER_ALLOW_FROM=203.0.113.4 ./provision.sh
 #
 # It asks for the GitHub Packages token (read:packages) on the terminal, so the token never lands in
 # your shell history. Set NPM_TOKEN instead to run it unattended.
@@ -12,8 +13,11 @@
 # What it does:
 #   1. apt packages: build tools (pcap compiles from source), libpcap-dev, tcpdump, rsync, certbot, ufw
 #   2. nvm + Node 24 (not 26: the pcap module doesn't compile on it), pnpm (through corepack) and pm2, started by systemd
-#   3. ufw: opens 22, 80 (Let's Encrypt), 443, 3000 (collect-controller), 3001-20000 (plugin servers) and UDP 3478 (STUN)
-#   4. ~/double-agent/.env with the four host names and the network device pcap listens on
+#   3. ufw: opens 22, 80 (Let's Encrypt), 443, 3001-20000 (plugin servers) and UDP 3478 (STUN). Port 3000
+#      (collect-controller) only from the addresses in CONTROLLER_ALLOW_FROM (space or comma separated; `anywhere`
+#      opens it to every address, leaving the token as the only check). Unset, it stays closed.
+#   4. ~/double-agent/.env with the four host names, the network device pcap listens on, and collect-controller's
+#      token (DA_CONTROLLER_TOKEN: kept from an earlier run, else a new random one)
 #   5. ~/.npmrc so `pnpm` can install @stag-org packages from GitHub Packages
 #   6. Let's Encrypt certificates for <MAIN_DOMAIN> (also covering the sub and cross-site names) and for
 #      <TLS_DOMAIN>, plus a renewal hook that restarts the pm2 process `da` so it loads the new certificates.
@@ -78,7 +82,22 @@ log "Opening firewall ports"
 ufw allow OpenSSH
 ufw allow 80/tcp
 ufw allow 443/tcp
-ufw allow 3000:20000/tcp
+# the plugin servers the browsers under test load their pages from
+ufw allow 3001:20000/tcp
+# servers provisioned before collect-controller took a token opened 3000 together with the plugin servers
+ufw delete allow 3000:20000/tcp >/dev/null 2>&1 || true
+# collect-controller hands out the test sessions and the profiles. It answers only callers that send its token;
+# the firewall also limits who can reach it.
+if [[ "${CONTROLLER_ALLOW_FROM:-}" == anywhere ]]; then
+  ufw allow 3000/tcp
+elif [[ -n "${CONTROLLER_ALLOW_FROM:-}" ]]; then
+  for source in ${CONTROLLER_ALLOW_FROM//,/ }; do
+    ufw allow from "$source" to any port 3000 proto tcp
+  done
+else
+  warn "Port 3000 (collect-controller) stays closed to other machines. The Profiles, Profile:DOM, DA Check and
+DA Server workflows call it from GitHub's runners: set CONTROLLER_ALLOW_FROM and run this again (server/README.md)."
+fi
 # the WebRTC plugin's STUN server (STUN_PORT)
 ufw allow 3478/udp
 ufw --force enable
@@ -88,8 +107,15 @@ ufw status
 log "Writing $DA_DIR/.env"
 mkdir -p "$DA_DIR"
 NET_DEVICE="${TCP_NETWORK_DEVICE:-$(ip route show default | awk '{print $5; exit}')}"
+# keep the token an earlier run (or the Rsync workflow) wrote, so the callers that have it keep working
+CONTROLLER_TOKEN="$(sed -n 's/^DA_CONTROLLER_TOKEN=//p' "$DA_DIR/.env" 2>/dev/null | tail -n1 || true)"
+CONTROLLER_TOKEN="${CONTROLLER_TOKEN:-$(openssl rand -hex 32)}"
+# the file holds the token: only root reads it
+touch "$DA_DIR/.env"
+chmod 600 "$DA_DIR/.env"
 cat >"$DA_DIR/.env" <<EOF
-# Written by double-agent/server/provision.sh. Rsync deploys don't overwrite this file.
+# Written by double-agent/server/provision.sh. Rsync deploys don't overwrite this file, except for
+# DA_CONTROLLER_TOKEN, which the Rsync workflow sets to the repository secret of the same name.
 # The build copies it next to the code, where it overrides .env.defaults.
 MAIN_DOMAIN=$MAIN_DOMAIN
 SUB_DOMAIN=$SUB_DOMAIN
@@ -101,8 +127,11 @@ TCP_NETWORK_DEVICE=$NET_DEVICE
 
 # The WebRTC plugin's own STUN server (UDP; the AWS security group must allow it too)
 STUN_PORT=3478
+
+# collect-controller's token: every caller sends it ("Authorization: Bearer <token>")
+DA_CONTROLLER_TOKEN=$CONTROLLER_TOKEN
 EOF
-cat "$DA_DIR/.env"
+grep -v '^DA_CONTROLLER_TOKEN=' "$DA_DIR/.env"
 
 #### 5. ~/.npmrc #######################################################################################
 log "Writing ~/.npmrc for GitHub Packages"
@@ -167,5 +196,7 @@ Next:
   - Add this machine's address as the repository variable DA_SERVER, and its host key as the secret KNOWN_HOSTS:
       ssh-keyscan -t ed25519 ${THIS_IP:-<this machine>}
   - Put the deploy key's public half in /root/.ssh/authorized_keys.
+  - Add the repository secret DA_CONTROLLER_TOKEN (a long random value, e.g. from openssl rand -hex 32). The Rsync
+    workflow writes it into $DA_DIR/.env; deploy.sh uses the token already there.
   - Run the Rsync workflow, then .github/workflows/double-agent-check.yml (or server/check.sh) to test.
 EOF

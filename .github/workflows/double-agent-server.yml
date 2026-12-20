@@ -5,7 +5,8 @@ name: DA Server
 # runs from this repository's main branch, and may only start, stop and describe that one instance.
 # One-time AWS setup and how to use it: double-agent/server/README.md ("Starting and stopping the server").
 # Needs:
-#   secrets   DA_AWS_ROLE_ARN, DA_INSTANCE_ID (secrets, so the account and instance ids are masked in logs)
+#   secrets   DA_AWS_ROLE_ARN, DA_INSTANCE_ID (secrets, so the account and instance ids are masked in logs), plus
+#             DA_CONTROLLER_TOKEN (collect-controller's token) to wait for the server and check it
 #   variables DA_AWS_REGION, plus DA_MAIN_DOMAIN and DA_CROSS_DOMAIN to wait for the server and check it
 
 on:
@@ -64,6 +65,8 @@ jobs:
 
       - name: ${{ inputs.action }}
         id: act
+        env:
+          DA_CONTROLLER_TOKEN: ${{ secrets.DA_CONTROLLER_TOKEN }}
         run: |
           state() {
             aws ec2 describe-instances --instance-ids "$INSTANCE_ID" \
@@ -87,13 +90,24 @@ jobs:
               echo "The instance is running."
               # pm2 starts DoubleAgent at boot; wait until collect-controller answers from outside
               if [ -n "$MAIN_DOMAIN" ]; then
+                if [ -z "$DA_CONTROLLER_TOKEN" ]; then
+                  echo "::error::Set the repository secret DA_CONTROLLER_TOKEN, collect-controller's token (double-agent/server/README.md)."
+                  exit 1
+                fi
                 for i in $(seq 1 60); do
-                  if curl -fs -o /dev/null --max-time 5 "http://$MAIN_DOMAIN:3000/favicon.ico"; then
+                  # the token goes in on stdin, so it isn't in the process list
+                  code="$(printf 'Authorization: Bearer %s\n' "$DA_CONTROLLER_TOKEN" |
+                    curl -s -H @- -o /dev/null -w '%{http_code}' --max-time 5 "http://$MAIN_DOMAIN:3000/favicon.ico" || true)"
+                  if [ "$code" = 200 ]; then
                     echo "collect-controller answers on port 3000 (after about $((i * 5)) seconds)."
                     break
                   fi
+                  if [ "$code" = 401 ]; then
+                    echo "::error::collect-controller refused the token: the secret DA_CONTROLLER_TOKEN isn't the one on the server. Redeploy with the Rsync workflow, which writes the secret to the server."
+                    exit 1
+                  fi
                   if [ "$i" = 60 ]; then
-                    echo "::error::The instance is running, but collect-controller didn't answer on port 3000 within 5 minutes. Look at pm2 logs da on the server, or redeploy with the Rsync workflow."
+                    echo "::error::The instance is running, but collect-controller didn't answer on port 3000 within 5 minutes. Is port 3000 open to GitHub's runners (CONTROLLER_ALLOW_FROM in double-agent/server/README.md)? Otherwise look at pm2 logs da on the server, or redeploy with the Rsync workflow."
                     exit 1
                   fi
                   sleep 5

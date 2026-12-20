@@ -51,7 +51,6 @@ export default class AssignmentRunner {
 
     const assignmentsClient = new AssignmentsClient(`runner-${runnerID}`);
     const assignments = await assignmentsClient.start({
-      dataDir: this.assignmentsDataOutDir,
       userAgentsToTestPath: this.userAgentsToTestPath,
     });
 
@@ -103,6 +102,8 @@ export default class AssignmentRunner {
     }
 
     await this.queue.onIdle();
+    // collect-controller keeps the profiles in its own folder, possibly on another machine
+    await assignmentsClient.downloadAll(this.assignmentsDataOutDir);
     if (this.beforeFinishFn) await this.beforeFinishFn();
     await assignmentsClient.finish();
     if (errors.length) {
