@@ -93,6 +93,43 @@ describe('basic MitM tests', () => {
     await mitmServer.close();
   });
 
+  it('passes headers named like Object.prototype keys through untouched (#180)', async () => {
+    let received: string[] = [];
+    const httpServer = await Helpers.runHttpServer({
+      handler(req, res) {
+        received = req.rawHeaders;
+        res.setHeader('constructor', 'from-server');
+        res.setHeader('toString', 'also-from-server');
+        res.end('Hello');
+      },
+    });
+    const mitmServer = await MitmServer.start(certificateGenerator);
+    Helpers.needsClosing.push(mitmServer);
+    const proxyHost = `http://localhost:${mitmServer.port}`;
+    const session = createSession(mitmServer);
+
+    let rawHeaders: string[] = [];
+    const res = await Helpers.httpRequest(
+      httpServer.url,
+      'GET',
+      proxyHost,
+      session.getProxyCredentials(),
+      { constructor: 'from-client', hasOwnProperty: 'also-from-client' },
+      getRes => {
+        rawHeaders = getRes.rawHeaders;
+      },
+    );
+    expect(res).toBe('Hello');
+    const sent = parseRawHeaders(received);
+    expect(sent.constructor).toBe('from-client');
+    expect(sent.hasOwnProperty).toBe('also-from-client');
+    const headers = parseRawHeaders(rawHeaders);
+    expect(headers.constructor).toBe('from-server');
+    expect(headers.toString).toBe('also-from-server');
+
+    await mitmServer.close();
+  });
+
   it('should be able to man-in-the-middle an https request', async () => {
     const server = await Helpers.runHttpsServer((req, res1) => {
       return res1.end('Secure as anything!');

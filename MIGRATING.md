@@ -1124,6 +1124,10 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
 - `performance.memory.jsHeapSizeLimit` and `console.memory.jsHeapSizeLimit` report the emulated
   device's limit on `http:` pages too; the patch only ran in workers and on `https:` pages.
   _Unreleased, #183._
+- Headers named like `Object.prototype` keys pass through the MITM untouched. A request header
+  named `constructor` got a 504, a response header `constructor: x` reached the page as
+  `function Object() { [native code] }, x`, and `__proto__` headers were dropped. Header objects
+  from `parseRawHeaders` and `cleanResponseHeaders` now have no prototype. _Unreleased, #180._
 
 ### Reliability
 

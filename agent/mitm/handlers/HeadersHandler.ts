@@ -80,7 +80,11 @@ export default class HeadersHandler {
       ctx.browserRequestId = await session.getWebsocketUpgradeRequestId(requestHeaders);
     }
 
-    if (!ctx.resourceType || ctx.resourceType === 'Fetch' || HeadersHandler.isWorkerDest(ctx, 'shared')) {
+    if (
+      !ctx.resourceType ||
+      ctx.resourceType === 'Fetch' ||
+      HeadersHandler.isWorkerDest(ctx, 'shared')
+    ) {
       // if fetch, we need to wait for the browser request so we can see if we should use xhr order or fetch order
       await ctx.browserHasRequested;
     }
@@ -115,7 +119,8 @@ export default class HeadersHandler {
     ctx: IMitmRequestContext,
     originalRawHeaders: IHttpHeaders,
   ): IHttpHeaders {
-    const headers: IHttpHeaders = {};
+    // no prototype, as in parseRawHeaders (#180)
+    const headers: IHttpHeaders = Object.create(null);
     for (const [headerName, value] of Object.entries(originalRawHeaders)) {
       const canonizedKey = headerName.trim();
 
@@ -134,8 +139,7 @@ export default class HeadersHandler {
         if (singleValueHttp2Headers.has(lowerHeaderName)) {
           headers[canonizedKey] = value[0];
         } else {
-          headers[canonizedKey] = [...value];
-          headers[canonizedKey] = [...value].filter(x => !checkInvalidHeaderChar(x));
+          headers[canonizedKey] = value.filter(x => !checkInvalidHeaderChar(x));
         }
       } else {
         if (checkInvalidHeaderChar(value)) continue;
