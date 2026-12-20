@@ -1134,6 +1134,10 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
   worker until the emulator ran. Chrome 135 and 130 don't, so there Hero still wraps it, now once
   per URL (so it is still shared) and with the script's top-level scope kept; the worker's
   `location` is the wrapper's. _Unreleased, #182._
+- A recorded promise answer that is an array or object is replayed as one, a new copy on each call.
+  The emulator data stores it as text (`[aztec,code_128,...]`), and pages got that string: under a
+  macOS profile on a Linux host, `BarcodeDetector.getSupportedFormats()` resolved to a string.
+  _Unreleased, #175._
 
 ### Reliability
 

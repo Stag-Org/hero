@@ -956,9 +956,88 @@ function invocationToMaybeError(invocation: any): Error | undefined {
 function invocationReturnOrThrow(invocation: any, isAsync?: boolean): any | Promise<any> {
   const error = invocationToMaybeError(invocation);
   if (isAsync && error) return Promise.reject(error);
-  if (isAsync) return Promise.resolve(invocation);
+  if (isAsync) return Promise.resolve(decodeRecordedResult(invocation));
   if (error) throw error;
   return invocation;
+}
+
+/**
+ * The DOM extractor records an array or object that a promise resolved to as text: `[a,b]` or `{key: value}`, with
+ * strings unquoted (#175). Replaying that text resolved to a string where Chrome resolves to an array or object, so
+ * it is read back here, a new copy on every call. Inside it, true/false/null/undefined and numbers are read as such;
+ * anything else is a string.
+ */
+function decodeRecordedResult(invocation: any): any {
+  if (typeof invocation !== 'string' || invocation.length < 2) return invocation;
+  const first = invocation[0];
+  const last = invocation[invocation.length - 1];
+  const isArray = first === '[' && last === ']';
+  const isObject = first === '{' && last === '}';
+  if ((!isArray && !isObject) || invocation.startsWith('[object ')) return invocation;
+
+  let index = 0;
+  const readValue = (): any => {
+    const char = invocation[index];
+    if (char === '[') {
+      index += 1;
+      const array: any[] = [];
+      if (invocation[index] === ']') {
+        index += 1;
+        return array;
+      }
+      while (index < invocation.length) {
+        array[array.length] = readValue();
+        const next = invocation[index];
+        index += 1;
+        if (next !== ',') break;
+      }
+      return array;
+    }
+    if (char === '{') {
+      index += 1;
+      const object: Record<string, any> = {};
+      if (invocation[index] === '}') {
+        index += 1;
+        return object;
+      }
+      while (index < invocation.length) {
+        let key = '';
+        while (invocation[index] === ' ') index += 1;
+        while (index < invocation.length && invocation[index] !== ':') {
+          key += invocation[index];
+          index += 1;
+        }
+        index += 1;
+        if (invocation[index] === ' ') index += 1;
+        object[key] = readValue();
+        const next = invocation[index];
+        index += 1;
+        if (next !== ',') break;
+      }
+      return object;
+    }
+    let text = '';
+    while (index < invocation.length) {
+      const c = invocation[index];
+      if (c === ',' || c === ']' || c === '}') break;
+      text += c;
+      index += 1;
+    }
+    if (text === 'true') return true;
+    if (text === 'false') return false;
+    if (text === 'null') return null;
+    if (text === 'undefined') return undefined;
+    if (text !== '' && /^-?\d+(\.\d+)?(e[+-]?\d+)?$/.test(text)) return +text;
+    return text;
+  };
+  try {
+    const value = readValue();
+    // text left over means it wasn't one array or object: keep what was recorded
+    if (index !== invocation.length) return invocation;
+    return value;
+  } catch {
+    return invocation;
+  }
 }
 
 type OtherInvocationInfo = `` | `Async`;

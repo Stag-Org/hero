@@ -374,3 +374,72 @@ async function createPage() {
   }
   return page;
 }
+
+test('async replays resolve to arrays and objects, not their recorded text (#175)', async () => {
+  const method = (name: string, invocation: string) => ({
+    length: { _$type: 'number', _$flags: 'c', _$value: 0 },
+    name: { _$type: 'string', _$flags: 'c', _$value: name },
+    _$type: 'function',
+    _$function: `function ${name}() { [native code] }`,
+    _$invocation: invocation,
+    _$isAsync: true,
+    _$flags: 'cew',
+    _$value: `function ${name}() { [native code] }`,
+  });
+  const page = await createPage();
+  await page.addNewDocumentScript(
+    getOverrideScript(InjectedScript.POLYFILL_ADD, {
+      itemsToAdd: [
+        {
+          path: 'window',
+          propertyName: 'AsyncReplays',
+          prevProperty: 'Atomics',
+          property: {
+            _$type: 'object',
+            _$flags: 'cw',
+            formats: method('formats', '[aztec,code_128,qr_code]'),
+            empty: method('empty', '[]'),
+            emptyObject: method('emptyObject', '{}'),
+            nested: method('nested', '{size: 2,items: [1,true,null,text]}'),
+            notAnArray: method('notAnArray', '[object Navigator]'),
+            fails: method('fails', 'NotAllowedError: denied'),
+          },
+        },
+      ],
+    }).script,
+    false,
+  );
+  await Promise.all([
+    page.navigate(httpServer.baseUrl),
+    page.mainFrame.waitOn('frame-lifecycle', event => event.name === 'load'),
+  ]);
+  const result = await page.mainFrame.evaluate<any>(
+    `(async () => {
+      const formats = await AsyncReplays.formats();
+      formats.push('changed');
+      return {
+        formats,
+        again: await AsyncReplays.formats(),
+        isArray: Array.isArray(await AsyncReplays.empty()),
+        empty: await AsyncReplays.empty(),
+        emptyObject: await AsyncReplays.emptyObject(),
+        nested: await AsyncReplays.nested(),
+        notAnArray: await AsyncReplays.notAnArray(),
+        fails: await AsyncReplays.fails().then(
+          () => 'resolved',
+          () => 'rejected',
+        ),
+      };
+    })()`,
+  );
+  expect(result).toEqual({
+    formats: ['aztec', 'code_128', 'qr_code', 'changed'],
+    again: ['aztec', 'code_128', 'qr_code'],
+    isArray: true,
+    empty: [],
+    emptyObject: {},
+    nested: { size: 2, items: [1, true, null, 'text'] },
+    notAnArray: '[object Navigator]',
+    fails: 'rejected',
+  });
+});
