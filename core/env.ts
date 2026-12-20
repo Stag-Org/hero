@@ -14,4 +14,15 @@ export default {
   enableSqliteWal: parseEnvBool(env.ULX_ENABLE_SQLITE_WAL) ?? false,
   disableSessionPersistence: parseEnvBool(env.ULX_DISABLE_SESSION_PERSISTENCE),
   dataDir: env.ULX_DATA_DIR,
+  // the operator switches of HeroCore (HeroCore.allowClientLaunchOptions and so on). A value set in code wins.
+  allowDynamicPluginLoading: parseEnvBool(env.ULX_ALLOW_DYNAMIC_PLUGIN_LOADING),
+  allowSessionDbDirectoryOutsideDataDir: parseEnvBool(
+    env.ULX_ALLOW_SESSION_DB_DIRECTORY_OUTSIDE_DATA_DIR,
+  ),
+  allowExtensionsOutsideDataDir: parseEnvBool(env.ULX_ALLOW_EXTENSIONS_OUTSIDE_DATA_DIR),
+  allowSessionAccessFromAnyConnection: parseEnvBool(
+    env.ULX_ALLOW_SESSION_ACCESS_FROM_ANY_CONNECTION,
+  ),
+  allowClientLaunchOptions: parseEnvBool(env.ULX_ALLOW_CLIENT_LAUNCH_OPTIONS),
+  allowAnyNavigationScheme: parseEnvBool(env.ULX_ALLOW_ANY_NAVIGATION_SCHEME),
 };

@@ -17,7 +17,7 @@ Core's defaults assume clients are not all trusted. Each default below has an op
 | Proxy passwords are not stored | The password in an `upstreamProxyUrl` is replaced with `redacted` in the stored session record, in `hero.meta` and in logs. A script that resumes a session from its stored record passes `upstreamProxyUrl` again. | none |
 | Website certificates are verified | See [Website Certificates](../overview/configuration.md#website-certificates). | `allowInsecureCertificates` per session, or `ULX_MITM_ALLOW_INSECURE=true` |
 
-Set the switches where Core starts, before any client connects.
+Set the switches where Core starts, before any client connects: in code, or with their environment variables (`ULX_ALLOW_DYNAMIC_PLUGIN_LOADING`, `ULX_ALLOW_SESSION_ACCESS_FROM_ANY_CONNECTION`, `ULX_ALLOW_SESSION_DB_DIRECTORY_OUTSIDE_DATA_DIR`, `ULX_ALLOW_CLIENT_LAUNCH_OPTIONS`, `ULX_ALLOW_ANY_NAVIGATION_SCHEME` and `ULX_ALLOW_EXTENSIONS_OUTSIDE_DATA_DIR`), which Core reads when its module loads. A value set in code wins. `hero-core start` and the Docker service only take the environment variables. See [Operator switches](../overview/configuration.md#operator-switches).
 
 ## Serving Core over the network
 

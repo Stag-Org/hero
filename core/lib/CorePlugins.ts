@@ -131,7 +131,7 @@ export default class CorePlugins implements ICorePlugins {
     dependencyMap: IDependencyMap = {},
   ): void {
     const howToRegister =
-      'Register plugins where Core runs with HeroCore.use(Plugin), or, if every client that connects to this Core is trusted, set HeroCore.allowDynamicPluginLoading = true.';
+      'Register plugins where Core runs with HeroCore.use(Plugin), or, if every client that connects to this Core is trusted, set HeroCore.allowDynamicPluginLoading = true or ULX_ALLOW_DYNAMIC_PLUGIN_LOADING=true.';
 
     // A client sends the module name or path it loaded. Registered plugins are matched by id (a package's id is
     // normally its name), so a path that matches no id might still be registered under another id.

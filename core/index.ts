@@ -46,40 +46,45 @@ import CloudflareChallengeDetector from './lib/challenges/CloudflareChallengeDet
 import { IChallengeHandler } from './lib/challenges/TabChallenges';
 
 export default class HeroCore extends TypedEventEmitter<THeroCoreEvents & { close: void }> {
+  // The allow* switches below start from their ULX_ALLOW_* environment variables (see core/env.ts), read when this
+  // module loads. A value set in code wins.
+
   /**
    * Lets a client ask Core to load (require) plugins by module name or path. Off by default: Core only loads
    * plugins registered on it with HeroCore.use(). Turn it on only when every client that connects to Core is trusted
    * to run code on the machine running Core.
    */
-  public static allowDynamicPluginLoading = false;
+  public static allowDynamicPluginLoading = Env.allowDynamicPluginLoading ?? false;
   /**
    * A session's sessionDbDirectory must be inside Core's dataDir unless this is true.
    * Turn it on only when every client that connects to Core is trusted with the file system of the machine running Core.
    */
-  public static allowSessionDbDirectoryOutsideDataDir = false;
+  public static allowSessionDbDirectoryOutsideDataDir =
+    Env.allowSessionDbDirectoryOutsideDataDir ?? false;
   /**
    * The unpacked Chrome extensions a session loads (its `extensions` option) must be inside Core's dataDir unless this
    * is true. An extension runs code in the browser, so turn it on only when every client that connects to Core is
    * trusted with the file system of the machine running Core.
    */
-  public static allowExtensionsOutsideDataDir = false;
+  public static allowExtensionsOutsideDataDir = Env.allowExtensionsOutsideDataDir ?? false;
   /**
    * A connection can only drive the sessions it created, and resume or read another session only with that
    * session's sessionToken, unless this is true. Turn it on only when every client that connects to Core is trusted
    * with every session.
    */
-  public static allowSessionAccessFromAnyConnection = false;
+  public static allowSessionAccessFromAnyConnection =
+    Env.allowSessionAccessFromAnyConnection ?? false;
   /**
    * A client cannot choose how Core launches Chrome (the browserEngine, its executablePath and launchArguments,
    * proxyPort, noChromeSandbox, useRemoteDebuggingPort and allowExternalDriver) unless this is true. Turn it on only
    * when every client that connects to Core is trusted to run programs on the machine running Core.
    */
-  public static allowClientLaunchOptions = false;
+  public static allowClientLaunchOptions = Env.allowClientLaunchOptions ?? false;
   /**
    * A tab opens only http, https, data and about:blank urls unless this is true. Turn it on only when every client
    * that connects to Core is trusted to read the files of the machine running Core.
    */
-  public static allowAnyNavigationScheme = false;
+  public static allowAnyNavigationScheme = Env.allowAnyNavigationScheme ?? false;
   /** Core plugins every session gets. The ad blocker only activates for a session that sets `blockAds`. */
   public static defaultCorePluginsById: { [id: string]: ICorePluginClass } = {
     [AdBlockerCorePlugin.id]: AdBlockerCorePlugin,
@@ -333,6 +338,10 @@ export default class HeroCore extends TypedEventEmitter<THeroCoreEvents & { clos
     name: string,
     allowFlag: 'allowSessionDbDirectoryOutsideDataDir' | 'allowExtensionsOutsideDataDir',
   ): string {
+    const envName =
+      allowFlag === 'allowExtensionsOutsideDataDir'
+        ? 'ULX_ALLOW_EXTENSIONS_OUTSIDE_DATA_DIR'
+        : 'ULX_ALLOW_SESSION_DB_DIRECTORY_OUTSIDE_DATA_DIR';
     const dataDir = Path.resolve(this.dataDir);
     const resolved = Path.resolve(dataDir, path);
     if (HeroCore[allowFlag]) return resolved;
@@ -348,7 +357,7 @@ export default class HeroCore extends TypedEventEmitter<THeroCoreEvents & { clos
         relative === '' || (relative.split(Path.sep)[0] !== '..' && !Path.isAbsolute(relative));
       if (!isInside) {
         throw new Error(
-          `The ${name} (${path}) must be inside Core's data directory (${dataDir}). An operator can allow other directories with HeroCore.${allowFlag} = true.`,
+          `The ${name} (${path}) must be inside Core's data directory (${dataDir}). An operator can allow other directories with HeroCore.${allowFlag} = true or ${envName}=true.`,
         );
       }
     }

@@ -71,7 +71,7 @@ function assertNoLaunchOptions(options: ISessionCreateOptions, isTrustedClient: 
     const value = (options as Record<string, unknown>)[key];
     if (value === undefined || value === null || value === false) continue;
     throw new Error(
-      `Core does not take the ${key} option from a client, because it chooses how Core launches Chrome. An operator can allow it with HeroCore.allowClientLaunchOptions = true, and a script that runs Core in its own process can add its connection with { trusted: true }.`,
+      `Core does not take the ${key} option from a client, because it chooses how Core launches Chrome. An operator can allow it with HeroCore.allowClientLaunchOptions = true or ULX_ALLOW_CLIENT_LAUNCH_OPTIONS=true, and a script that runs Core in its own process can add its connection with { trusted: true }.`,
     );
   }
 }

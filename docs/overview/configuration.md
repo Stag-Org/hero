@@ -307,6 +307,35 @@ They need a resolver that returns `countryCode` (languages) or `latitude` and `l
 
 Configuration for Core should be performed before initialization.
 
+### Operator switches <div class="specs"><i>Core</i></div> {#operator-switches}
+
+Core's defaults assume that the clients connecting to it are not all trusted (see [Running Core for More Than One Client](../advanced-concepts/multiple-clients.md)). Each switch below turns one default off for every client. Turn one on only when every client that connects to Core is trusted with what it allows.
+
+| Switch | Environment variable | When on |
+| --- | --- | --- |
+| `HeroCore.allowClientLaunchOptions` | `ULX_ALLOW_CLIENT_LAUNCH_OPTIONS` | Clients may choose how Core launches Chrome: `browserEngine` (with an `executablePath` or `launchArguments`), `proxyPort`, `noChromeSandbox`, `useRemoteDebuggingPort` and `allowExternalDriver`. |
+| `HeroCore.allowAnyNavigationScheme` | `ULX_ALLOW_ANY_NAVIGATION_SCHEME` | A tab opens any URL scheme, such as `file:`, not only `http:`, `https:`, `data:` and `about:blank`. |
+| `HeroCore.allowDynamicPluginLoading` | `ULX_ALLOW_DYNAMIC_PLUGIN_LOADING` | Clients may ask Core to load (`require`) plugins by module name or path. |
+| `HeroCore.allowSessionDbDirectoryOutsideDataDir` | `ULX_ALLOW_SESSION_DB_DIRECTORY_OUTSIDE_DATA_DIR` | A `sessionDbDirectory` may be outside Core's [dataDir](#data-dir). |
+| `HeroCore.allowExtensionsOutsideDataDir` | `ULX_ALLOW_EXTENSIONS_OUTSIDE_DATA_DIR` | A session's [extensions](#extensions) may be outside Core's dataDir. |
+| `HeroCore.allowSessionAccessFromAnyConnection` | `ULX_ALLOW_SESSION_ACCESS_FROM_ANY_CONNECTION` | Any connection may drive, resume or read any session, without its `sessionToken`. |
+
+Each switch is off by default. Core reads the environment variables (`true`, `1` or `yes` turn a switch on; `false`, `0` or `no` keep it off) when its module loads, and a value set in code afterwards wins:
+
+```js
+import HeroCore from '@stag-org/hero-core';
+
+HeroCore.allowClientLaunchOptions = true; // whatever ULX_ALLOW_CLIENT_LAUNCH_OPTIONS says
+```
+
+`hero-core start` and the Docker service run no code of yours, so set the environment variables where they start:
+
+```bash
+ULX_ALLOW_CLIENT_LAUNCH_OPTIONS=true pnpm exec hero-core start
+```
+
+A script that runs Core in its own process doesn't need `allowClientLaunchOptions` for its own sessions: it can add its connection as [trusted](../advanced-concepts/multiple-clients.md#a-connection-in-your-own-process).
+
 ### Core.start _(options)_ {#core-start}
 
 Update existing settings.
