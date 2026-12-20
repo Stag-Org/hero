@@ -11,6 +11,7 @@ import saveAssignmentToProfileDir from '@double-agent/runner/lib/saveAssignmentT
 import Config, { createUserAgentIdFromIds } from '@double-agent/config';
 import getLocalOperatingSystemMeta from '@stag-org/real-user-agents/lib/getLocalOperatingSystemMeta';
 import BrowserProfiler from '../index';
+import domWaitUntilFinishedUrl from '../lib/domWaitUntilFinishedUrl';
 import {
   buildChromeDocker,
   getDockerHost,
@@ -260,7 +261,7 @@ function extractDomAssignmentUrl(assignment: IAssignment): string[] {
 }
 
 async function waitUntilDomAssignmentFinishes(assignment: IAssignment, url: string): Promise<void> {
-  const waitUntilFinishedUrl = url.replace('/?', '/wait-until-finished?');
+  const waitUntilFinishedUrl = domWaitUntilFinishedUrl(url);
   console.log('waitUntilDomAssignmentFinishes: ', url);
   await Axios.get(waitUntilFinishedUrl);
 }
