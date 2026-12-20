@@ -1,4 +1,5 @@
 import StringArrayCheck from '@double-agent/analyze/lib/checks/StringArrayCheck';
+import StringCheck from '@double-agent/analyze/lib/checks/StringCheck';
 import ICodecProfile from '@double-agent/collect-browser-codecs/interfaces/IProfile';
 
 enum CodecType {
@@ -26,6 +27,10 @@ export default class CheckGenerator {
     return this.checksByType[CodecType.video];
   }
 
+  // MediaCapabilities, WebCodecs and EME: one check per configuration, so a value that differs from the
+  // reference's is flagged. Older references don't have them, and then no probe expects them.
+  public readonly mediaChecks: StringCheck[] = [];
+
   // if (checksById[check.id]) throw new Error(`check already exists: ${check.id}`);
 
   private extractChecks(): void {
@@ -48,7 +53,7 @@ export default class CheckGenerator {
       const rawCodecs = this.profile.data[path];
       const codecs: string[] = Array.from(
         new Set(
-          rawCodecs.map((codec) => {
+          rawCodecs.map(codec => {
             return `${codec.clockRate}-${codec.mimeType ?? (codec as any).name}`;
           }),
         ),
@@ -58,5 +63,22 @@ export default class CheckGenerator {
         this.checksByType[codecType].push(check);
       }
     }
+
+    const { mediaCapabilities, webCodecs, keySystems } = this.profile.data;
+    this.addMediaChecks('mediaCapabilities', mediaCapabilities);
+    this.addMediaChecks('webCodecs', webCodecs);
+    this.addMediaChecks('keySystems', keySystems);
+  }
+
+  private addMediaChecks(path: string, value: unknown): void {
+    if (value === undefined || value === null) return;
+    if (typeof value === 'object') {
+      for (const [key, child] of Object.entries(value))
+        this.addMediaChecks(`${path}.${key}`, child);
+      return;
+    }
+    this.mediaChecks.push(
+      new StringCheck({ userAgentId: this.profile.userAgentId }, { path }, String(value)),
+    );
   }
 }

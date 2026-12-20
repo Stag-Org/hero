@@ -270,6 +270,24 @@ importers:
         specifier: ^0.5.16
         version: 0.5.21
 
+  analyze/plugins/browser-fonts:
+    dependencies:
+      '@double-agent/analyze':
+        specifier: 2.0.0-alpha.37
+        version: link:../..
+      '@double-agent/collect-browser-fonts':
+        specifier: 2.0.0-alpha.37
+        version: link:../../../collect/plugins/browser-fonts
+
+  analyze/plugins/browser-speech:
+    dependencies:
+      '@double-agent/analyze':
+        specifier: 2.0.0-alpha.37
+        version: link:../..
+      '@double-agent/collect-browser-speech':
+        specifier: 2.0.0-alpha.37
+        version: link:../../../collect/plugins/browser-speech
+
   analyze/plugins/http-assets:
     dependencies:
       '@double-agent/analyze':
@@ -532,9 +550,6 @@ importers:
       cookie:
         specifier: ^0.4.0
         version: 0.4.2
-      fingerprintjs2:
-        specifier: ^2.1.0
-        version: 2.1.4
 
   collect/plugins/browser-fonts:
     dependencies:
@@ -1613,10 +1628,6 @@ packages:
   find-up@5.0.0:
     resolution: {integrity: sha512-78/PXT1wlLLDgTzDs7sjq9hzz0vXD+zn+7wypEe4fXQxCmdmqfGsEPQxmiCSQI3ajFV91bVSsvNtrJRiW6nGng==}
     engines: {node: '>=10'}
-
-  fingerprintjs2@2.1.4:
-    resolution: {integrity: sha512-veP2yVsnYvjDVkzZMyIEwpqCAQfsBLH+U4PK5MlFAnLjZrttbdRqEArE1fPcnJFz5oS5CrdONbsV7J6FGpIJEQ==}
-    deprecated: Package has been renamed to @fingerprintjs/fingerprintjs. Install @fingerprintjs/fingerprintjs to get updates.
 
   flat-cache@3.2.0:
     resolution: {integrity: sha512-CYcENa+FtcUKLmhhqyctpclsq7QF38pKjZHsGNiSQF5r4FtoKDWabFDl3hzaEQMvT1LHEysw5twgLvpYYb4vbw==}
@@ -3529,8 +3540,6 @@ snapshots:
     dependencies:
       locate-path: 6.0.0
       path-exists: 4.0.0
-
-  fingerprintjs2@2.1.4: {}
 
   flat-cache@3.2.0:
     dependencies:

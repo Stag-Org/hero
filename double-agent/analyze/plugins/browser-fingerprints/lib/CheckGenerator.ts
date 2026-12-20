@@ -1,6 +1,7 @@
 import IFingerprintProfile from '@double-agent/collect-browser-fingerprints/interfaces/IProfile';
 import SessionFingerprintCheck from './checks/SessionFingerprintCheck';
 import UniqueFingerprintCheck from './checks/UniqueFingerprintCheck';
+import createCoherenceChecks from './coherence';
 
 export default class CheckGenerator {
   public readonly checks = [];
@@ -26,5 +27,6 @@ export default class CheckGenerator {
         fingerprints[0],
       ),
     );
+    this.checks.push(...createCoherenceChecks(this.profile));
   }
 }

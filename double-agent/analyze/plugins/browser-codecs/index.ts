@@ -8,10 +8,12 @@ export default class BrowserCodecs extends Plugin {
   initialize(profiledProfiles: ICodecProfile[]) {
     const videoChecks: any[] = [];
     const audioChecks: any[] = [];
+    const mediaChecks: any[] = [];
     for (const [profileIndex, profile] of profiledProfiles.entries()) {
       const checkGenerator = new CheckGenerator(profile);
       videoChecks.push(...this.fromProfile(profileIndex, checkGenerator.videoChecks));
       audioChecks.push(...this.fromProfile(profileIndex, checkGenerator.audioChecks));
+      mediaChecks.push(...this.fromProfile(profileIndex, checkGenerator.mediaChecks));
     }
 
     this.initializeProbes({
@@ -31,6 +33,14 @@ export default class BrowserCodecs extends Plugin {
       matcher: PositiveMatcher,
       scorer: DiffGradient,
     });
+
+    this.initializeProbes({
+      layerKey: 'MED',
+      layerName: 'Media Capabilities',
+      checks: mediaChecks,
+      matcher: PositiveMatcher,
+      scorer: DiffGradient,
+    });
   }
 
   override runIndividual(profile: any) {
@@ -38,6 +48,7 @@ export default class BrowserCodecs extends Plugin {
     return [
       ...this.runProbes('VCD', profile.userAgentId, checkGenerator.videoChecks),
       ...this.runProbes('ACD', profile.userAgentId, checkGenerator.audioChecks),
+      ...this.runProbes('MED', profile.userAgentId, checkGenerator.mediaChecks),
     ];
   }
 }
