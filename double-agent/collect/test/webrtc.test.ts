@@ -4,7 +4,10 @@ import {
   compareCandidates,
   parseCandidate,
 } from '../plugins/browser-webrtc/lib/parseCandidate';
-import StunServer, { createBindingResponse } from '../plugins/browser-webrtc/lib/StunServer';
+import UdpProbeServer, {
+  createBindingResponse,
+  readQuicInitialVersion,
+} from '../lib/UdpProbeServer';
 
 const host =
   'candidate:1 1 udp 2122260223 0f1e2d3c-1234-4abc-8def-0123456789ab.local 50000 typ host generation 0';
@@ -66,7 +69,7 @@ test('answers a STUN Binding request with the XOR-mapped address', () => {
 });
 
 test('the STUN server remembers which address each port came from', async () => {
-  const server = new StunServer(0 as any);
+  const server = new UdpProbeServer(0);
   // port 0: let the OS pick; read it back from the socket
   await server.start();
   const port = (server as any).sockets[0].address().port;
@@ -82,4 +85,20 @@ test('the STUN server remembers which address each port came from', async () => 
   expect(server.sourceOfPort(client.address().port)).toBe('127.0.0.1');
   client.close();
   server.stop();
+});
+
+test('recognizes a QUIC Initial packet', () => {
+  // QUIC v1 Initial: long header, fixed bit, type 0
+  const v1 = Buffer.from([0xc3, 0x00, 0x00, 0x00, 0x01, 0x08, 1, 2, 3, 4, 5, 6, 7, 8]);
+  expect(readQuicInitialVersion(v1)).toBe('00000001');
+  // QUIC v2 Initial is type 1
+  const v2 = Buffer.from([0xd3, 0x6b, 0x33, 0x43, 0xcf, 0x08, 1, 2, 3, 4, 5, 6, 7, 8]);
+  expect(readQuicInitialVersion(v2)).toBe('6b3343cf');
+  // a Handshake packet (type 2), a short header packet, and a STUN request are not
+  expect(readQuicInitialVersion(Buffer.from([0xe3, 0, 0, 0, 1, 8, 1, 2]))).toBeUndefined();
+  expect(readQuicInitialVersion(Buffer.from([0x43, 0, 0, 0, 1, 8, 1, 2]))).toBeUndefined();
+  const stun = Buffer.alloc(20);
+  stun.writeUInt16BE(0x0001, 0);
+  stun.writeUInt32BE(0x2112a442, 4);
+  expect(readQuicInitialVersion(stun)).toBeUndefined();
 });
