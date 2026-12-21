@@ -1,0 +1,18 @@
+"use strict";
+var _a;
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.HTMLDataListElementIsolateConstantKeys = exports.HTMLDataListElementIsolatePropertyKeys = exports.awaitedHandler = exports.setState = exports.getState = void 0;
+const AwaitedHandler_1 = require("../AwaitedHandler");
+const StateMachine_1 = require("../StateMachine");
+// tslint:disable:variable-name
+_a = (0, StateMachine_1.default)(), exports.getState = _a.getState, exports.setState = _a.setState;
+exports.awaitedHandler = new AwaitedHandler_1.default('HTMLDataListElementIsolate', exports.getState, exports.setState);
+class HTMLDataListElementIsolate {
+    get options() {
+        return exports.awaitedHandler.getProperty(this, 'options', false);
+    }
+}
+exports.default = HTMLDataListElementIsolate;
+exports.HTMLDataListElementIsolatePropertyKeys = ['options'];
+exports.HTMLDataListElementIsolateConstantKeys = [];
+//# sourceMappingURL=HTMLDataListElementIsolate.js.map
