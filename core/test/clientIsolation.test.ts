@@ -247,6 +247,221 @@ describe('session ownership', () => {
     expect(replayed.map((x: { value: unknown }) => x.value)).toEqual(['from A']);
   });
 
+  describe('a sessionId the client chooses', () => {
+    let count = 0;
+    function newSessionId(name: string): string {
+      count += 1;
+      return `${name}-${process.pid}-${Date.now()}-${count}`;
+    }
+
+    async function createStoredSession(
+      connection: ConnectionToHeroClient,
+      sessionId: string,
+    ): Promise<{ sessionId: string; sessionToken: string }> {
+      const meta = await connection.createSession({ sessionId });
+      const session = Session.get(meta.sessionId)!;
+      await session.setSnippet('secret', 'from A', Date.now());
+      await session.close(true);
+      return meta;
+    }
+
+    it('creates a new session with that id', async () => {
+      const connection = await connect();
+      const sessionId = newSessionId('chosen');
+      const meta = await connection.createSession({ sessionId, sessionPersistence: false });
+      Helpers.needsClosing.push(Session.get(meta.sessionId)!);
+      expect(meta.sessionId).toBe(sessionId);
+      expect(Session.get(sessionId)!.db.path).toBe(
+        Path.join(core.sessionRegistry.defaultDir, `${sessionId}.db`),
+      );
+    });
+
+    it('reuses the id of a stored session only with its token', async () => {
+      const connectionA = await connect();
+      const connectionB = await connect();
+      const sessionId = newSessionId('stored');
+      const metaA = await createStoredSession(connectionA, sessionId);
+
+      await expect(connectionB.createSession({ sessionId })).rejects.toThrow(
+        'Pass its sessionToken as sessionToken',
+      );
+      await expect(
+        connectionB.createSession({ sessionId, sessionToken: 'wrong-token' }),
+      ).rejects.toThrow('Pass its sessionToken as sessionToken');
+      expect(Session.get(sessionId)).toBeFalsy();
+
+      const metaB = await connectionB.createSession({
+        sessionId,
+        sessionToken: metaA.sessionToken,
+      });
+      Helpers.needsClosing.push(Session.get(sessionId)!);
+      expect(metaB.sessionId).toBe(sessionId);
+      // the token is never stored with the session options
+      expect(JSON.stringify(Session.get(sessionId)!.options)).not.toContain(metaA.sessionToken);
+    });
+
+    it('lets the connection that created a stored session reuse its id', async () => {
+      const connection = await connect();
+      const sessionId = newSessionId('own');
+      await createStoredSession(connection, sessionId);
+
+      const meta = await connection.createSession({ sessionId, sessionPersistence: false });
+      Helpers.needsClosing.push(Session.get(sessionId)!);
+      expect(meta.sessionId).toBe(sessionId);
+    });
+
+    it.each([
+      ['while it is built', { userAgent: '~ chrome = 1' }, null],
+      ['when its browser fails to launch', {}, 'getBrowser'],
+    ] as const)(
+      'lets only the connection whose session failed to start %s use its id again',
+      async (_stage, failingOptions, failingPoolMethod) => {
+        const connectionA = await connect();
+        const connectionB = await connect();
+        const sessionId = newSessionId('failed');
+
+        // a userAgent no browser matches fails before the session is recorded; a launch failure after
+        if (failingPoolMethod) {
+          jest
+            .spyOn(core.pool, failingPoolMethod)
+            .mockRejectedValueOnce(new Error('Simulated launch failure'));
+        }
+        await expect(connectionA.createSession({ sessionId, ...failingOptions })).rejects.toThrow();
+        expect(Session.get(sessionId)).toBeFalsy();
+        // the failed session's database stays
+        expect(Fs.existsSync(Path.join(core.sessionRegistry.defaultDir, `${sessionId}.db`))).toBe(
+          true,
+        );
+
+        await expect(connectionB.createSession({ sessionId })).rejects.toThrow(
+          'Pass its sessionToken as sessionToken',
+        );
+        const meta = await connectionA.createSession({ sessionId, sessionPersistence: false });
+        Helpers.needsClosing.push(Session.get(sessionId)!);
+        expect(meta.sessionId).toBe(sessionId);
+      },
+    );
+
+    it('lets a trusted connection in the same process reuse the id of a stored session', async () => {
+      const connectionA = await connect();
+      const sessionId = newSessionId('trusted');
+      await createStoredSession(connectionA, sessionId);
+
+      // other connections still need the token
+      const untrusted = await connect();
+      await expect(untrusted.createSession({ sessionId })).rejects.toThrow(
+        'Pass its sessionToken as sessionToken',
+      );
+
+      const trusted = await connect({ trusted: true });
+      const meta = await trusted.createSession({ sessionId, sessionPersistence: false });
+      Helpers.needsClosing.push(Session.get(sessionId)!);
+      expect(meta.sessionId).toBe(sessionId);
+    });
+
+    it("keeps a trusted connection out of other connections' sessions", async () => {
+      const connectionA = await connect();
+      const trusted = await connect({ trusted: true });
+      const sessionId = newSessionId('trustedreads');
+      await createStoredSession(connectionA, sessionId);
+
+      await expect(trusted.createSession({ replaySessionId: sessionId })).rejects.toThrow(
+        'was created by another connection',
+      );
+      await expect(
+        trusted.createSession({
+          resumeSessionId: sessionId,
+          resumeSessionStartLocation: 'sessionStart',
+        }),
+      ).rejects.toThrow('was created by another connection');
+
+      const live = await connectionA.createSession({ sessionPersistence: false });
+      Helpers.needsClosing.push(Session.get(live.sessionId)!);
+      await expect(sendCommand(trusted, 'Session.getTabs', [], live.sessionId)).rejects.toThrow(
+        'This connection did not create session',
+      );
+    });
+
+    it('refuses an id or directory that resolves outside the sessions directory', async () => {
+      const connection = await connect();
+      for (const sessionId of ['../../escaped', 'abcdef/../../../escaped', 'abcdef.db']) {
+        await expect(connection.createSession({ sessionId })).rejects.toThrow(
+          'Unsupported sessionId format',
+        );
+      }
+      await expect(
+        connection.createSession({
+          sessionId: newSessionId('outside'),
+          sessionDbDirectory: Path.join('..', '..', 'escaped'),
+        }),
+      ).rejects.toThrow('must be inside Core');
+    });
+
+    it('refuses an id whose database path is a stored session, however it is written', async () => {
+      const connectionA = await connect();
+      const connectionB = await connect();
+      const sessionId = newSessionId('samepath');
+      await createStoredSession(connectionA, sessionId);
+
+      // the default directory, named as a sessionDbDirectory
+      const defaultDir = Path.relative(core.dataDir, core.sessionRegistry.defaultDir);
+      for (const sessionDbDirectory of [defaultDir, `./${defaultDir}/../${defaultDir}/`]) {
+        await expect(connectionB.createSession({ sessionId, sessionDbDirectory })).rejects.toThrow(
+          'Pass its sessionToken as sessionToken',
+        );
+      }
+      // on a file system that ignores case, another case names the same file
+      const otherCase = sessionId.toUpperCase();
+      if (Fs.existsSync(Path.join(core.sessionRegistry.defaultDir, `${otherCase}.db`))) {
+        await expect(connectionB.createSession({ sessionId: otherCase })).rejects.toThrow(
+          'Pass its sessionToken as sessionToken',
+        );
+      }
+      expect(Session.get(sessionId)).toBeFalsy();
+    });
+
+    it('keeps sessions with one id in two directories apart', async () => {
+      const connectionA = await connect();
+      const connectionB = await connect();
+      const sessionId = newSessionId('twodirs');
+      await createStoredSession(connectionA, sessionId);
+
+      // B can store a session with the same id in another directory
+      await connectionB.createSession({ sessionId, sessionDbDirectory: 'other-sessions' });
+      const sessionB = Session.get(sessionId)!;
+      Helpers.needsClosing.push(sessionB);
+      expect(sessionB.db.path).toBe(Path.join(core.dataDir, 'other-sessions', `${sessionId}.db`));
+
+      // A still reads its own database for that id
+      const metaA2 = await connectionA.createSession({ sessionPersistence: false });
+      Helpers.needsClosing.push(Session.get(metaA2.sessionId)!);
+      const snippets = await sendCommand(
+        connectionA,
+        'Session.getSnippets',
+        [sessionId, 'secret'],
+        metaA2.sessionId,
+      );
+      expect(snippets.map((x: { value: string }) => x.value)).toEqual(['from A']);
+
+      // and B's session gives B no access to A's
+      await sessionB.close(true);
+      await expect(connectionB.createSession({ replaySessionId: sessionId })).rejects.toThrow(
+        'was created by another connection',
+      );
+      await expect(
+        connectionB.createSession({
+          resumeSessionId: sessionId,
+          resumeSessionStartLocation: 'sessionStart',
+        }),
+      ).rejects.toThrow('was created by another connection');
+      const metaB2 = await connectionB.createSession({ sessionPersistence: false });
+      Helpers.needsClosing.push(Session.get(metaB2.sessionId)!);
+      await expect(
+        sendCommand(connectionB, 'Session.getSnippets', [sessionId, 'secret'], metaB2.sessionId),
+      ).rejects.toThrow('cannot read session');
+    });
+  });
+
   it('allows any connection when the operator turns ownership off', async () => {
     const connectionA = await connect();
     const connectionB = await connect();
@@ -476,6 +691,32 @@ describe('navigation', () => {
         },
       }),
     ).rejects.toThrow('A tab opens only http, https, data and about:blank urls');
+  });
+});
+
+describe('browser pool', () => {
+  it("keeps Core's limit on concurrent sessions when a client asks for another", async () => {
+    const maxConcurrentAgents = core.pool.maxConcurrentAgents;
+    try {
+      const connectionA = core.addConnection();
+      Helpers.onClose(() => connectionA.disconnect());
+      for (const maxConcurrentClientCount of [-1, 0, 1, maxConcurrentAgents + 5]) {
+        await expect(connectionA.connect({ maxConcurrentClientCount })).resolves.toEqual({
+          maxConcurrency: maxConcurrentAgents,
+        });
+        expect(core.pool.maxConcurrentAgents).toBe(maxConcurrentAgents);
+      }
+
+      // another connection still gets a session
+      const connectionB = core.addConnection();
+      Helpers.onClose(() => connectionB.disconnect());
+      await connectionB.connect();
+      const meta = await connectionB.createSession({ sessionPersistence: false });
+      Helpers.needsClosing.push(Session.get(meta.sessionId)!);
+      expect(meta.sessionId).toBeTruthy();
+    } finally {
+      core.pool.maxConcurrentAgents = maxConcurrentAgents;
+    }
   });
 });
 

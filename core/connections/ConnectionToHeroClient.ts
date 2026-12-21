@@ -15,12 +15,14 @@ import ICoreResponsePayload from '@stag-org/net/interfaces/ICoreResponsePayload'
 import ITransport from '@stag-org/net/interfaces/ITransport';
 import EmittingTransportToClient from '@stag-org/net/lib/EmittingTransportToClient';
 import BrowserLaunchError from '@stag-org/unblocked-agent/errors/BrowserLaunchError';
+import * as Path from 'path';
 import HeroCore from '../index';
 import CommandRunner, { ICommandableTarget } from '../lib/CommandRunner';
 import { ICommandPresetMeta } from '../lib/Commands';
 import FrameEnvironment from '../lib/FrameEnvironment';
 import RemoteEvents from '../lib/RemoteEvents';
 import Session from '../lib/Session';
+import { createSessionToken, hashSessionToken, isSessionTokenMatch } from '../lib/SessionTokens';
 import Tab from '../lib/Tab';
 
 const { version } = require('../package.json');
@@ -61,8 +63,12 @@ export default class ConnectionToHeroClient
 
   private autoShutdownTimer?: NodeJS.Timeout;
   private readonly sessionIdToRemoteEvents = new Map<string, RemoteEvents>();
-  // sessions this connection created or was given (with their sessionToken). Kept after they close.
-  private readonly accessibleSessionIds = new Set<string>();
+  // the sessionTokenHash of each session this connection created or was given (with its sessionToken). Kept after the
+  // sessions close. A session id is not enough: a database in another directory, or a later one, can have the same id.
+  private readonly sessionTokenHashes = new Set<string>();
+  // the database path of each sessionId this connection chose for a session that failed to start. A session that fails
+  // before it is recorded can leave a database with no session record, and only this connection may use that id again.
+  private readonly failedSessionDbPaths = new Set<string>();
   private activeCommandMessageIds = new Set<string>();
 
   constructor(
@@ -158,12 +164,8 @@ export default class ConnectionToHeroClient
         );
       }
     }
-    if (
-      options.maxConcurrentClientCount &&
-      options.maxConcurrentClientCount < core.pool.maxConcurrentAgents
-    ) {
-      core.pool.maxConcurrentAgents = options.maxConcurrentClientCount;
-    }
+    // the pool is shared by every connection, so a client's maxConcurrentClientCount does not change it. A client
+    // limits its own sessions (ConnectionToHeroCore queues them).
     this.disconnectPromise = null;
     await core.start();
     return {
@@ -233,31 +235,73 @@ export default class ConnectionToHeroClient
   ): Promise<ISessionMeta & { sessionToken: string }> {
     if (this.disconnectPromise) throw new Error('Connection closed');
     clearTimeout(this.autoShutdownTimer);
+    const core = this.requireCore();
 
-    const readableSessionIds: string[] = [];
+    // a sessionId the client chooses can name a stored session. Using it again opens that database, so it needs that
+    // session's token, unless the client is the program that runs Core (a trusted connection).
+    const { sessionId: chosenId, sessionToken, sessionDbDirectory } = options;
+    let chosenDbPath: string | undefined;
+    if (chosenId && !this.isTrusted) {
+      chosenDbPath = Session.getDbPath(chosenId, core, sessionDbDirectory);
+      await this.assertCanOpenSession(
+        chosenId,
+        chosenDbPath,
+        sessionToken,
+        'sessionToken',
+        true,
+        this.failedSessionDbPaths.has(chosenDbPath),
+      );
+    }
+
+    const readableSessionIds = new Map<string, string | undefined>();
     const sessionsToOpen: [string | undefined, string | undefined, string][] = [
       [options.resumeSessionId, options.resumeSessionToken, 'resumeSessionToken'],
       [options.replaySessionId, options.replaySessionToken, 'replaySessionToken'],
     ];
     for (const [otherSessionId, token, tokenOption] of sessionsToOpen) {
       if (!otherSessionId) continue;
-      await this.assertCanOpenSession(otherSessionId, token, tokenOption, options);
-      readableSessionIds.push(otherSessionId);
+      // the new session reads the database in its sessionDbDirectory. A resume continues the open session with this
+      // id instead, if there is one: check that too, as it can be stored elsewhere (and close before it is resumed).
+      const dbPath = Session.getDbPath(otherSessionId, core, sessionDbDirectory);
+      const openSession =
+        otherSessionId === options.resumeSessionId &&
+        options.resumeSessionStartLocation !== 'sessionStart'
+          ? Session.get(otherSessionId)
+          : undefined;
+      const isOpenElsewhere = !!openSession && openSession.db.path !== dbPath;
+      if (isOpenElsewhere) {
+        await this.assertCanOpenSession(otherSessionId, openSession.db.path, token, tokenOption);
+      }
+      const sessionTokenHash = await this.assertCanOpenSession(
+        otherSessionId,
+        dbPath,
+        token,
+        tokenOption,
+        isOpenElsewhere,
+      );
+      readableSessionIds.set(otherSessionId, sessionTokenHash);
     }
 
-    const { session, tab, isSessionResume } = await Session.create(
-      options,
-      this.requireCore(),
-      this.isTrusted,
-    );
+    // a session that fails to start after it is built keeps its database under its token: make the token here, so
+    // this connection knows its hash and can use the id again
+    const newSessionToken = createSessionToken();
+    this.sessionTokenHashes.add(hashSessionToken(newSessionToken));
+    let created: Awaited<ReturnType<typeof Session.create>>;
+    try {
+      created = await Session.create(options, core, this.isTrusted, newSessionToken);
+    } catch (error) {
+      if (chosenDbPath) this.failedSessionDbPaths.add(chosenDbPath);
+      throw error;
+    }
+    const { session, tab, isSessionResume } = created;
     if (this.disconnectPromise) {
       // the client disconnected while the session was created: nobody is left to close a new one
       if (!isSessionResume) await session.close(true).catch(() => null);
       throw new CanceledPromiseError('Connection closed');
     }
-    for (const id of readableSessionIds) session.readableSessionIds.add(id);
+    for (const [id, hash] of readableSessionIds) session.readableSessionIds.set(id, hash);
     const sessionId = session.id;
-    this.accessibleSessionIds.add(sessionId);
+    this.sessionTokenHashes.add(session.sessionTokenHash);
     if (!this.sessionIdToRemoteEvents.has(sessionId)) {
       const remoteEvents = new RemoteEvents(session, this.sendEvent);
       this.sessionIdToRemoteEvents.set(sessionId, remoteEvents);
@@ -300,35 +344,60 @@ export default class ConnectionToHeroClient
     await Promise.all(promises);
   }
 
-  private canAccessSession(sessionId: string): boolean {
-    return HeroCore.allowSessionAccessFromAnyConnection || this.accessibleSessionIds.has(sessionId);
+  private canAccessSession(sessionTokenHash: string | undefined): boolean {
+    return (
+      HeroCore.allowSessionAccessFromAnyConnection ||
+      (!!sessionTokenHash && this.sessionTokenHashes.has(sessionTokenHash))
+    );
   }
 
-  private assertCanReadSession(session: Session | undefined, fromSessionId: string): void {
+  private async assertCanReadSession(
+    session: Session | undefined,
+    fromSessionId: string,
+  ): Promise<void> {
     if (!fromSessionId || fromSessionId === session?.id) return;
-    if (this.canAccessSession(fromSessionId)) return;
-    if (session?.readableSessionIds.has(fromSessionId)) return;
+    let sessionTokenHash: string | undefined;
+    if (session) {
+      // the database the session reads for that id
+      const core = this.requireCore();
+      const dbPath = Path.resolve(
+        session.getCustomSessionPath(fromSessionId) ?? Session.getDbPath(fromSessionId, core),
+      );
+      sessionTokenHash = (await Session.findSessionTokenHash(fromSessionId, dbPath, core))
+        ?.sessionTokenHash;
+    }
+    if (this.canAccessSession(sessionTokenHash)) return;
+    // a session created with this session's token, and the database still holds it
+    if (sessionTokenHash && session?.readableSessionIds.get(fromSessionId) === sessionTokenHash) {
+      return;
+    }
     throw new Error(
       `This connection cannot read session "${fromSessionId}". Create a session with replaySessionId and replaySessionToken (the sessionToken of that session) to read its data.`,
     );
   }
 
+  /**
+   * Checks that this connection created the session whose database is at dbPath, or presents its sessionToken, and
+   * returns its sessionTokenHash. With `ifStored`, a dbPath that holds no database passes.
+   * With `ifUnrecorded`, so does a database with no session record (one left by this connection's failed session).
+   */
   private async assertCanOpenSession(
     sessionId: string,
+    dbPath: string,
     sessionToken: string | undefined,
     tokenOption: string,
-    options: ISessionCreateOptions,
-  ): Promise<void> {
-    if (this.canAccessSession(sessionId)) return;
-    const isMatch = await Session.isSessionToken(
-      sessionId,
-      sessionToken,
-      this.requireCore(),
-      options.sessionDbDirectory,
-    );
-    if (isMatch) return;
+    ifStored = false,
+    ifUnrecorded = false,
+  ): Promise<string | undefined> {
+    if (HeroCore.allowSessionAccessFromAnyConnection) return undefined;
+    const found = await Session.findSessionTokenHash(sessionId, dbPath, this.requireCore());
+    if (!found && ifStored) return undefined;
+    if (found && !found.isRecorded && ifUnrecorded) return undefined;
+    const sessionTokenHash = found?.sessionTokenHash;
+    if (this.canAccessSession(sessionTokenHash)) return sessionTokenHash;
+    if (isSessionTokenMatch(sessionToken, sessionTokenHash)) return sessionTokenHash;
     throw new Error(
-      `Session "${sessionId}" was created by another connection. Pass its sessionToken as ${tokenOption}. The script that created it can read it with "await hero.sessionToken".`,
+      `Session "${sessionId}" was not found, or was created by another connection. Pass its sessionToken as ${tokenOption}. The script that created it can read it with "await hero.sessionToken".`,
     );
   }
 
@@ -338,14 +407,14 @@ export default class ConnectionToHeroClient
     meta: ISessionMeta | undefined,
     commandMeta: ICommandPresetMeta,
   ): Promise<any> {
-    if (meta?.sessionId && !this.canAccessSession(meta.sessionId)) {
+    const session = Session.get(meta?.sessionId);
+    if (session && !this.canAccessSession(session.sessionTokenHash)) {
       throw new Error(
-        `This connection did not create session "${meta.sessionId}", so it cannot send it commands. To continue a session from a new connection, create a session with its resumeSessionId and resumeSessionToken.`,
+        `This connection did not create session "${session.id}", so it cannot send it commands. To continue a session from a new connection, create a session with its resumeSessionId and resumeSessionToken.`,
       );
     }
-    const session = Session.get(meta?.sessionId);
     if (readsFromSessionCommands.has(command)) {
-      this.assertCanReadSession(session, args[0]);
+      await this.assertCanReadSession(session, args[0]);
     }
     const tab = meta ? Session.getTab(meta) : undefined;
     const frame = tab?.getFrameEnvironment(meta?.frameId);

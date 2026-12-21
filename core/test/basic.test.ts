@@ -7,11 +7,11 @@ afterAll(Helpers.afterAll);
 
 describe('basic Core tests', () => {
   it('starts, configures, and shuts down', async () => {
-    const core = new Core();
+    const core = new Core({ maxConcurrentClientCount: 5 });
     Helpers.onClose(core.close);
     const connection = core.addConnection();
     Helpers.onClose(() => connection.disconnect());
-    await connection.connect({ maxConcurrentClientCount: 5 });
+    await connection.connect();
 
     expect(core.pool.maxConcurrentAgents).toBe(5);
     expect(core.pool.activeAgentsCount).toBe(0);
@@ -20,11 +20,11 @@ describe('basic Core tests', () => {
   });
 
   it('runs createTab', async () => {
-    const core = new Core();
+    const core = new Core({ maxConcurrentClientCount: 2 });
     Helpers.onClose(core.close);
     const connection = core.addConnection();
     Helpers.onClose(() => connection.disconnect());
-    await connection.connect({ maxConcurrentClientCount: 2 });
+    await connection.connect();
     await connection.createSession();
 
     expect(core.pool.maxConcurrentAgents).toBe(2);

@@ -50,7 +50,11 @@ Issue and pull request numbers (#n) refer to
    move the setting to where Core runs, allow it there, or add your in-process connection as trusted
    ([details](#13-core-decides-how-chrome-launches)). If it opens `file:` URLs, allow them where Core
    runs ([details](#14-a-tab-opens-only-web-pages)).
-9. Read [smaller behaviour changes](#15-smaller-behaviour-changes) for anything your scripts measure
+9. If a new connection creates a session with a stored session's `sessionId`, pass that session's
+   `sessionToken`. Resume or replay a stored session with the `sessionDbDirectory` it is stored in
+   ([details](#15-reusing-a-stored-sessions-id-needs-its-token)). Set Core's limit on concurrent
+   sessions where Core runs ([details](#16-a-clients-maxconcurrency-no-longer-lowers-cores-limit)).
+10. Read [smaller behaviour changes](#17-smaller-behaviour-changes) for anything your scripts measure
    (screen size, screenshots, timers in background tabs, error names).
 
 ---
@@ -636,7 +640,88 @@ or, where Core starts (for `hero-core start` and the Docker service):
 ULX_ALLOW_ANY_NAVIGATION_SCHEME=true pnpm exec hero-core start
 ```
 
-### 15. Smaller behaviour changes
+### 15. Reusing a stored session's id needs its token
+
+_Unreleased._
+
+A `sessionId` you choose can name a session whose database is already stored. Creating a session
+with it opens that database again, so Core now treats it like a resume: the connection that created
+the stored session can use the id again, and any other connection must pass that session's token as
+the new `sessionToken` option. An id with no stored database works as before.
+
+Core also tells stored sessions apart by their database, not by their id alone. Resume and replay
+read the stored session in the new session's `sessionDbDirectory` (Core's default directory if you
+give none), and check its token there. Core used to find an open session's database by its id,
+whatever directory the later session named.
+
+Before:
+
+```js
+// the next run, on a new connection, uses the id of yesterday's stored session again
+const hero = new Hero({ sessionId: 'nightly-report' });
+
+// another connection reads a session stored in 'reports' while it is open
+const replay = new Hero({ replaySessionId, replaySessionToken });
+```
+
+After:
+
+```js
+// with the stored session's token (await hero.sessionToken in the run that created it)
+const hero = new Hero({ sessionId: 'nightly-report', sessionToken });
+// or give each run a new id
+const hero = new Hero({ sessionId: `nightly-report-${date}` });
+
+// with the directory the session is stored in
+const replay = new Hero({ replaySessionId, replaySessionToken, sessionDbDirectory: 'reports' });
+```
+
+A script that runs Core in its own process and adds its connection with `{ trusted: true }` can
+create a session with a stored session's `sessionId` without its token. `@stag-org/hero-playground`
+does this. Resuming or replaying another connection's session still needs its token. See
+[A connection in your own process](docs/advanced-concepts/multiple-clients.md#a-connection-in-your-own-process).
+
+**Old behaviour**, where every client is trusted with every session. It turns off the token checks;
+resume and replay still read the `sessionDbDirectory` you give:
+
+```js
+import HeroCore from '@stag-org/hero-core';
+
+HeroCore.allowSessionAccessFromAnyConnection = true;
+```
+
+or, where Core starts (for example with `hero-core start`), `ULX_ALLOW_SESSION_ACCESS_FROM_ANY_CONNECTION=true`.
+
+### 16. A client's `maxConcurrency` no longer lowers Core's limit
+
+_Unreleased._
+
+Core's limit on concurrent sessions applies to all its connections. A client's `maxConcurrency`,
+which it sends when it connects, used to lower that limit for every connection until Core restarted.
+Core now keeps the limit it starts with (`maxConcurrentClientCount`, default 10), and a client's
+`maxConcurrency` limits only that client's own sessions.
+
+Before:
+
+```js
+// also lowered Core's limit to 2, for every client
+const hero = new Hero({ connectionToCore: { host, authToken, maxConcurrency: 2 } });
+```
+
+After, where Core runs:
+
+```js
+import HeroCore from '@stag-org/hero-core';
+
+await HeroCore.start({ maxConcurrentClientCount: 2 });
+```
+
+A client keeps its `maxConcurrency` to limit its own sessions. `hero-core start` and the Docker
+service start Core with the default limit.
+
+**Old behaviour:** none. Set Core's limit where Core runs.
+
+### 17. Smaller behaviour changes
 
 - **Windows hosts aren't supported.** _Since 2.0.0-alpha.38 (decided 2026-12-19)._ Hero is tested on
   Linux (every pull request) and macOS (on demand) only. The Windows code is still there, but
@@ -1073,7 +1158,9 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
   [Operator switches](docs/overview/configuration.md#operator-switches).
 - **Trusted in-process connections**: _Unreleased._ `HeroCore.addConnection(transport, { trusted: true })`
   marks a connection your script makes to a Core in its own process. Such a connection may set
-  launch options ([breaking change 13](#13-core-decides-how-chrome-launches)). `CoreServer` never
+  launch options ([breaking change 13](#13-core-decides-how-chrome-launches)) and create a session
+  with a stored session's `sessionId` without its token
+  ([breaking change 15](#15-reusing-a-stored-sessions-id-needs-its-token)). `CoreServer` never
   sets it. See
   [A connection in your own process](docs/advanced-concepts/multiple-clients.md#a-connection-in-your-own-process).
 - **Stealth Score** (`stealth-score/`, the "Stealth Score" workflow): runs Hero and a plain Chrome

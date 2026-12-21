@@ -1,4 +1,4 @@
-import Hero from '@stag-org/hero';
+import Hero, { ConnectionToHeroCore } from '@stag-org/hero';
 import HeroCore, { CoreServer } from '@stag-org/hero-core';
 import { Helpers } from '@stag-org/hero-testing';
 import { ITestKoaServer } from '@stag-org/hero-testing/helpers';
@@ -6,6 +6,7 @@ import DefaultBrowserEmulator from '@stag-org/default-browser-emulator';
 import * as Fs from 'fs';
 import * as Os from 'os';
 import * as Path from 'path';
+import WsTransportToCore from '@stag-org/net/lib/WsTransportToCore';
 import WebSocket = require('ws');
 
 const authToken = 'test-secret-0123456789abcdef';
@@ -132,6 +133,49 @@ describe('CoreServer', () => {
     await expect(openRawSocket({ authorization: `Bearer ${authToken}` })).resolves.toEqual({
       status: 'open',
     });
+  });
+
+  it("reuses the sessionId of another client's stored session only with its token", async () => {
+    const connectionToCore = { host: address, authToken };
+    const sessionId = `core-server-${process.pid}-${Date.now()}`;
+    const hero1 = new Hero({ connectionToCore, sessionId, mode: 'browserless' });
+    Helpers.needsClosing.push(hero1);
+    await expect(hero1.sessionId).resolves.toBe(sessionId);
+    await hero1.setSnippet('secret', 'from hero1');
+    const sessionToken = await hero1.sessionToken;
+    await hero1.close();
+
+    const hero2 = new Hero({ connectionToCore, sessionId, mode: 'browserless' });
+    Helpers.needsClosing.push(hero2);
+    await expect(hero2.sessionId).rejects.toThrow('Pass its sessionToken as sessionToken');
+
+    const hero3 = new Hero({ connectionToCore, sessionId, sessionToken, mode: 'browserless' });
+    Helpers.needsClosing.push(hero3);
+    await expect(hero3.sessionId).resolves.toBe(sessionId);
+    await expect(hero3.getSnippet('secret')).resolves.toBe('from hero1');
+
+    const newSessionId = `${sessionId}-new`;
+    const hero4 = new Hero({ connectionToCore, sessionId: newSessionId, mode: 'browserless' });
+    Helpers.needsClosing.push(hero4);
+    await expect(hero4.sessionId).resolves.toBe(newSessionId);
+  });
+
+  it("keeps Core's limit on concurrent sessions when a client asks for a lower one", async () => {
+    const maxConcurrentAgents = core.pool.maxConcurrentAgents;
+    try {
+      // the client sends its maxConcurrency when it connects
+      const connectionToCore = new ConnectionToHeroCore(
+        new WsTransportToCore(address, { authToken }),
+        { maxConcurrency: 1 },
+      );
+      Helpers.onClose(() => connectionToCore.disconnect());
+      const hero = new Hero({ connectionToCore, mode: 'browserless' });
+      Helpers.needsClosing.push(hero);
+      await expect(hero.sessionId).resolves.toBeTruthy();
+      expect(core.pool.maxConcurrentAgents).toBe(maxConcurrentAgents);
+    } finally {
+      core.pool.maxConcurrentAgents = maxConcurrentAgents;
+    }
   });
 
   it('closes a connection that sends a message larger than maxPayloadBytes', async () => {

@@ -20,7 +20,7 @@ Without `connectionToCore`, Hero connects to the Core named by the environment v
 
 Limit concurrent Heroes operating at any given time across all [connections](../advanced-client/connection-to-core.md) to a "Core". Defaults to `10`.
 
-Configurable via [`Core.start()`](#core-start.md) or [`ConnectionToCore`](../advanced-client/connection-to-core.md#configuration).
+Configurable via [`Core.start()`](#core-start.md), where Core runs. A [`ConnectionToCore`](../advanced-client/connection-to-core.md#configuration)'s `maxConcurrency` limits only the Heroes of that connection: it does not change Core's limit.
 
 ### Data Dir <div class="specs"><i>Connection</i><i>Core</i></div> {#data-dir}
 
