@@ -229,19 +229,8 @@ export default class MitmSocket
           ? Buffer.from(message.alps.AcceptChPayload, 'base64')
           : null;
 
-        let acceptCh: { domain: string; headers: string[] } | undefined;
-        if (acceptChFrame) {
-          const originLength = acceptChFrame.readUint16BE();
-          const origin = acceptChFrame.subarray(2, originLength + 2).toString('utf8');
-          const headerLength = acceptChFrame.readUint16BE(3 + originLength);
-          const headers = acceptChFrame
-            .subarray(originLength + 4, originLength + 4 + headerLength)
-            .toString('utf8');
-          acceptCh = { domain: origin, headers: headers.split(',').map(x => x.trim()) };
-        }
-
         this.alps = {
-          acceptCh,
+          acceptCh: acceptChFrame ? readAcceptChEntry(acceptChFrame) : undefined,
           settings: message.alps?.Settings?.map((x: { id: number; Val: number }) => {
             return {
               id: x.id,
@@ -335,6 +324,27 @@ class HttpProxyConnectError extends Error {
 }
 class SocketConnectError extends Error {
   override name = 'SocketConnectError';
+}
+
+/**
+ * Reads the first entry of an ACCEPT_CH frame: a 2-byte origin length, the origin, a 2-byte value length and the
+ * value. Returns undefined if the frame is too short to hold the entry.
+ */
+function readAcceptChEntry(frame: Buffer): { domain: string; headers: string[] } | undefined {
+  if (frame.length < 2) return undefined;
+  const valueLengthOffset = 2 + frame.readUint16BE(0);
+  if (frame.length < valueLengthOffset + 2) return undefined;
+  const valueOffset = valueLengthOffset + 2;
+  const valueEnd = valueOffset + frame.readUint16BE(valueLengthOffset);
+  if (frame.length < valueEnd) return undefined;
+  const value = frame.subarray(valueOffset, valueEnd).toString('utf8');
+  return {
+    domain: frame.subarray(2, valueLengthOffset).toString('utf8'),
+    headers: value
+      .split(',')
+      .map(x => x.trim())
+      .filter(Boolean),
+  };
 }
 
 function buildConnectError(connectError: string, callStack: string, host?: string): Error {

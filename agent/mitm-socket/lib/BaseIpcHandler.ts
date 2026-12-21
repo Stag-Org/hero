@@ -172,11 +172,20 @@ export default abstract class BaseIpcHandler {
       const tail = buffer.subarray(start, end);
       const bytes = this.pendingChunks.length ? Buffer.concat([...this.pendingChunks, tail]) : tail;
       this.pendingChunks.length = 0;
-      this.onMessage(bytes.toString('utf8'));
+      this.handleMessage(bytes.toString('utf8'));
       start = end + 1;
       end = buffer.indexOf('\n', start);
     }
     if (start < buffer.length) this.pendingChunks.push(buffer.subarray(start));
+  }
+
+  // a message that fails is logged and skipped, so the messages after it are still handled
+  private handleMessage(message: string): void {
+    try {
+      this.onMessage(message);
+    } catch (error) {
+      this.logger.error(`${this.handlerName}.onMessageError`, { error });
+    }
   }
 
   private onChildProcessMessage(message: string): void {

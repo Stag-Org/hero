@@ -6,6 +6,7 @@ import WebSocket = require('ws');
 import { getTlsConnection, httpGetWithSocket } from '@stag-org/unblocked-agent-testing/helpers';
 import * as https from 'https';
 import { IncomingMessage } from 'http';
+import * as net from 'net';
 import MitmSocket from '../index';
 import MitmSocketSession from '../lib/MitmSocketSession';
 
@@ -246,6 +247,132 @@ test('should handle upstream disconnects', async () => {
     httpGetWithSocket(`${server.baseUrl}/any`, {}, tlsConnection.socket!),
   ).rejects.toThrow();
 });
+
+describe('connected messages', () => {
+  test('should read the first entry of an ACCEPT_CH frame', () => {
+    const tlsConnection = getTlsConnection(443, 'example.com');
+    tlsConnection.onMessage(
+      connectedMessage(
+        Buffer.concat([
+          acceptChEntry('https://a.example', 'Sec-CH-UA-Model, Sec-CH-UA-Platform-Version'),
+          acceptChEntry('https://b.example', 'DPR'),
+        ]),
+      ),
+    );
+    expect(tlsConnection.alps?.acceptCh).toEqual({
+      domain: 'https://a.example',
+      headers: ['Sec-CH-UA-Model', 'Sec-CH-UA-Platform-Version'],
+    });
+  });
+
+  test('should connect when an ACCEPT_CH frame has an empty value', () => {
+    const tlsConnection = getTlsConnection(443, 'example.com');
+    const onConnect = jest.fn();
+    tlsConnection.on('connect', onConnect);
+    expect(() =>
+      tlsConnection.onMessage(connectedMessage(acceptChEntry('https://example.com', ''))),
+    ).not.toThrow();
+    expect(onConnect).toHaveBeenCalledTimes(1);
+    expect(tlsConnection.alps?.acceptCh).toEqual({ domain: 'https://example.com', headers: [] });
+  });
+
+  test('should connect when an ACCEPT_CH frame is truncated', () => {
+    for (const frame of [
+      Buffer.from([0]),
+      acceptChEntry('https://example.com', 'DPR').subarray(0, 20),
+      acceptChEntry('https://example.com', 'DPR').subarray(0, 23),
+    ]) {
+      const tlsConnection = getTlsConnection(443, 'example.com');
+      const onConnect = jest.fn();
+      tlsConnection.on('connect', onConnect);
+      expect(() => tlsConnection.onMessage(connectedMessage(frame))).not.toThrow();
+      expect(onConnect).toHaveBeenCalledTimes(1);
+      expect(tlsConnection.alpn).toBe('h2');
+      expect(tlsConnection.alps?.acceptCh).toBeUndefined();
+    }
+  });
+});
+
+describe('ipc messages', () => {
+  let socketSession: MitmSocketSession;
+  let ipcSocket: net.Socket;
+  beforeAll(async () => {
+    socketSession = new MitmSocketSession(TestLogger.forTest(module), {
+      clientHelloId: 'chrome-115',
+      rejectUnauthorized: false,
+    });
+    Helpers.onClose(() => socketSession.close(), true);
+    await socketSession.waitForConnected;
+    ipcSocket = (socketSession as any).ipcSocket;
+  });
+
+  function addSocket(): MitmSocket {
+    const tlsConnection = getTlsConnection(443, 'example.com');
+    // requestSocket would ask the connect process to dial the host
+    const socketsById: Map<number, MitmSocket> = (socketSession as any).socketsById;
+    socketsById.set(tlsConnection.id, tlsConnection);
+    Helpers.onClose(() => socketsById.delete(tlsConnection.id));
+    return tlsConnection;
+  }
+
+  test('should skip an ipc message that is not json', () => {
+    const tlsConnection = addSocket();
+    const onMessage = jest.spyOn(tlsConnection, 'onMessage');
+    const data = `{"id":${tlsConnection.id},\nnot json\n{"id":${tlsConnection.id},"status":"eof"}\n`;
+    expect(() => ipcSocket.emit('data', Buffer.from(data))).not.toThrow();
+    expect(onMessage).toHaveBeenCalledTimes(1);
+    expect(tlsConnection.receivedEOF).toBe(true);
+    expect(socketSession.isClosing).toBe(false);
+  });
+
+  test('should keep handling ipc messages after one fails', () => {
+    const tlsConnection = addSocket();
+    const onMessage = jest.spyOn(socketSession as any, 'onMessage').mockImplementationOnce(() => {
+      throw new Error('Unexpected message');
+    });
+    Helpers.onClose(() => onMessage.mockRestore());
+    const data = `{"id":${tlsConnection.id},"status":"eof"}\n`.repeat(2);
+    expect(() => ipcSocket.emit('data', Buffer.from(data))).not.toThrow();
+    expect(onMessage).toHaveBeenCalledTimes(2);
+    expect(tlsConnection.receivedEOF).toBe(true);
+    expect(socketSession.isClosing).toBe(false);
+  });
+
+  test('should close only the socket whose ipc message fails', () => {
+    const failing = addSocket();
+    const working = addSocket();
+    jest.spyOn(failing, 'onMessage').mockImplementation(() => {
+      throw new Error('Unexpected message');
+    });
+    const data = [failing.id, working.id].map(id => `{"id":${id},"status":"eof"}\n`).join('');
+    expect(() => ipcSocket.emit('data', Buffer.from(data))).not.toThrow();
+    expect(failing.isClosing).toBe(true);
+    expect(working.isClosing).toBe(false);
+    expect(working.receivedEOF).toBe(true);
+    expect(socketSession.isClosing).toBe(false);
+  });
+});
+
+function acceptChEntry(origin: string, value: string): Buffer {
+  const originBytes = Buffer.from(origin);
+  const valueBytes = Buffer.from(value);
+  const entry = Buffer.alloc(4 + originBytes.length + valueBytes.length);
+  entry.writeUInt16BE(originBytes.length, 0);
+  originBytes.copy(entry, 2);
+  entry.writeUInt16BE(valueBytes.length, 2 + originBytes.length);
+  valueBytes.copy(entry, 4 + originBytes.length);
+  return entry;
+}
+
+// the message the connect process sends once it has connected to a server that sent ALPS settings
+function connectedMessage(acceptChFrame: Buffer): any {
+  return {
+    status: 'connected',
+    alpn: 'h2',
+    rawApplicationSettings: Buffer.from([0]).toString('base64'),
+    alps: { AcceptChPayload: acceptChFrame.toString('base64'), Settings: [] },
+  };
+}
 
 function closeAfterTest(session: http2.ClientHttp2Session) {
   Helpers.onClose(() => {
