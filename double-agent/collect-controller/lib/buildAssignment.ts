@@ -16,8 +16,9 @@ export default function buildAssignment(
   try {
     // can't load browser meta for a regular user
     browserMeta = RealUserAgents.extractMetaFromUserAgentId(userAgentId);
-    browserMeta.browserVersion.replace('-', '.');
-    browserMeta.operatingSystemVersion.replace('-', '.');
+    // versions are written with dots in an assignment (the ids use dashes): #233
+    browserMeta.browserVersion = browserMeta.browserVersion.replace('-', '.');
+    browserMeta.operatingSystemVersion = browserMeta.operatingSystemVersion.replace('-', '.');
   } catch (error) {}
 
   return {

@@ -12,20 +12,25 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}${{ github.ref == 'refs/heads/main' && format('-{0}', github.sha) || '' }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   links:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - name: Check README
-        uses: becheran/mlc@v0.21.0
+        uses: becheran/mlc@c925f90a9a25e16e4c4bfa29058f6f9ffa9f0d8c # v0.21.0
         with:
           args: ./README.md -i "https://ulixee.org/*"
 
       - name: Check Docs
-        uses: becheran/mlc@v0.21.0
+        uses: becheran/mlc@c925f90a9a25e16e4c4bfa29058f6f9ffa9f0d8c # v0.21.0
         with:
           args: ./docs -i "https://ulixee.org/*"
 
@@ -35,12 +40,14 @@ jobs:
     timeout-minutes: 5
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       # the script lists the emulator data's Chrome versions; a shallow clone of that submodule is enough
       - run: git submodule update --init --depth 1 browser-emulator-builder/data
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 26
 

@@ -79,3 +79,27 @@ test("what the profiler's automation removes is not flagged as automation (#219)
     scoreAgainst(BrowserDom, 'browser-dom-environment', [withHrefTranslate], withHrefTranslate),
   ).toEqual([]);
 });
+
+test('a failed over-time check lowers the session total (#228)', () => {
+  const dir = Fs.mkdtempSync(Path.join(Os.tmpdir(), 'da-analyze-'));
+  try {
+    const probesDir = Path.join(dir, 'probes-data');
+    Fs.mkdirSync(Path.join(probesDir, 'probes'), { recursive: true });
+    Fs.mkdirSync(Path.join(probesDir, 'probe-buckets'));
+    Fs.writeFileSync(Path.join(probesDir, 'layers.json'), '[]');
+    for (const plugin of getAllPlugins()) {
+      Fs.writeFileSync(Path.join(probesDir, 'probes', `${plugin.id}.json`), '[]');
+      Fs.writeFileSync(Path.join(probesDir, 'probe-buckets', `${plugin.id}.json`), '[]');
+    }
+    const analyze = new Analyze(1, probesDir) as any;
+    analyze.resultsMap.byUserAgentId[userAgentId] = [];
+    analyze.resultsMap.byPickType.popular = [
+      { userAgentId, flags: [{ humanScore: 0 }] },
+      { userAgentId, flags: [] },
+    ];
+    const scores = analyze.generateTestResults();
+    expect(scores.sessionsByPickType.popular.map((x: any) => x.humanScore.total)).toEqual([0, 100]);
+  } finally {
+    Fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

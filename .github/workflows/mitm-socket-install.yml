@@ -2,7 +2,8 @@ name: MITM socket install (no Go)
 
 # Installs the published @stag-org/unblocked-agent-mitm-socket package from GitHub Packages on runners with Go
 # removed from PATH, so install.js must download connect from this repository's release. Then it makes a real
-# Chrome-emulated TLS + HTTP/2 request with the downloaded binary. macOS is left out on purpose: it is run
+# Chrome-emulated TLS + HTTP/2 request with the downloaded binary. It does both again with this commit's install.js
+# in place of the published one. macOS is left out on purpose: it is run
 # on demand only (see lint-and-test.yml).
 on:
   workflow_dispatch:
@@ -32,13 +33,16 @@ jobs:
         os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest"]' || '["windows-latest","windows-11-arm","ubuntu-latest"]') }}
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          sparse-checkout: .github/scripts
+          persist-credentials: false
+          sparse-checkout: |
+            .github/scripts
+            agent/mitm-socket/install.js
 
-      - uses: pnpm/action-setup@v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
           registry-url: https://npm.pkg.github.com
@@ -76,6 +80,32 @@ jobs:
           pnpm add "@stag-org/unblocked-agent-mitm-socket@$VERSION" --allow-build=@stag-org/unblocked-agent-mitm-socket
 
       - name: Connect with the downloaded binary
+        shell: bash
+        working-directory: ${{ runner.temp }}/smoke
+        run: node "$GITHUB_WORKSPACE/.github/scripts/mitm-socket-smoke.js"
+
+      # The steps above check the install.js that was published. These check this commit's (on a pull request, the
+      # one being changed): it replaces the published one, and the binary is downloaded again (#243).
+      - name: Install again with this commit's install.js
+        shell: bash
+        working-directory: ${{ runner.temp }}/smoke
+        run: |
+          package_dir="$(node -p "require('path').dirname(require.resolve('@stag-org/unblocked-agent-mitm-socket/package.json'))")"
+          # pnpm links the installed files to its store: remove the file rather than write through the link
+          rm -f "$package_dir/install.js"
+          cp "$GITHUB_WORKSPACE/agent/mitm-socket/install.js" "$package_dir/install.js"
+          rm -rf "$package_dir/dist"
+          # packages published before install.js read connect.checksum from the package have none: add the
+          # release's, as "Publish Packages" now does
+          if [ ! -f "$package_dir/connect.checksum" ]; then
+            version="$(node -p 'require(process.argv[1]).version' "$package_dir/package.json" | tr -d '\r')"
+            curl -fsSL -o "$package_dir/connect.checksum" \
+              "https://github.com/$GITHUB_REPOSITORY/releases/download/v$version/connect.checksum"
+          fi
+          (cd "$package_dir" && node install.js)
+          ls -la "$package_dir"/dist/*/
+
+      - name: Connect with the binary this commit's install.js downloaded
         shell: bash
         working-directory: ${{ runner.temp }}/smoke
         run: node "$GITHUB_WORKSPACE/.github/scripts/mitm-socket-smoke.js"

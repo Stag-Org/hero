@@ -141,6 +141,43 @@ test('keeps profiles in its own folder, readable by its user only, until they ar
   expect(existsSync(singleDir)).toBe(false);
 });
 
+test("downloading one assignment keeps the user's other assignments (#234)", async () => {
+  const userAgents = ['mac-os-14', 'windows-11'].map(operatingSystemId => ({
+    operatingSystemId,
+    browserId: 'chrome-120-0',
+    string: 'Mozilla/5.0',
+    pickTypes: [],
+    usagePercent: { popular: 0, random: 0 },
+  }));
+  const created = await request('/create?userId=several', {
+    method: 'POST',
+    body: { userAgentsToTest: userAgents },
+  });
+  const ids: string[] = JSON.parse(created.body.toString()).assignments.map(x => x.id);
+  expect(ids).toHaveLength(2);
+  for (const id of ids) {
+    const { assignment } = JSON.parse(
+      (await request(`/activate/${id}?userId=several`)).body.toString(),
+    );
+    collect.getSession(assignment.sessionId).onSavePluginProfile({ id: 'tcp' }, { id });
+  }
+
+  const first = await request(`/download/${ids[0]}?userId=several`);
+  expect(first.status).toBe(200);
+  expect(await listArchive(first.body)).toEqual(['tcp.json']);
+  const second = await request(`/download/${ids[1]}?userId=several`);
+  expect(second.status).toBe(200);
+  expect(await listArchive(second.body)).toEqual(['tcp.json']);
+
+  // the last download removes the user
+  expect((await request(`/download/${ids[1]}?userId=several`)).status).toBe(500);
+  const userDir = Path.join(profilesDir, 'several');
+  for (let i = 0; i < 50 && existsSync(userDir); i += 1) {
+    await new Promise(resolve => setTimeout(resolve, 20));
+  }
+  expect(existsSync(userDir)).toBe(false);
+});
+
 function createCollect(): any {
   const sessions = new Map<string, any>();
   let count = 0;
