@@ -11,3 +11,6 @@ docs
 stacks/data
 sessions/*
 server
+# written on the server (server/provision.sh, the Rsync workflow, the build): never sent, never deleted (#254)
+.env
+*.pem

@@ -5,6 +5,11 @@ on:
   schedule:
     - cron: '0 1 * * *'
 
+# pushes go to the data repositories with DATA_REPOS_PUSH_TOKEN, not with this workflow's token
+permissions:
+  contents: read
+  packages: read # install @stag-org packages from GitHub Packages
+
 jobs:
   profiler:
     # Scheduled runs are off until the data pipeline is set up (issue #3): set repository variable DATA_PIPELINE_ENABLED=true to turn them on.
@@ -25,7 +30,7 @@ jobs:
         run: git clone https://github.com/Stag-Org/browser-profile-data.git
         working-directory: ..
 
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ github.head_ref }}
           token: ${{ secrets.DATA_REPOS_PUSH_TOKEN }}
@@ -34,11 +39,13 @@ jobs:
       - name: Authenticate to GitHub Packages
         # @stag-org/chrome-app comes from GitHub Packages (see .npmrc); the package must allow this repository's Actions to read it
         shell: bash
-        run: echo "//npm.pkg.github.com/:_authToken=${{ secrets.GITHUB_TOKEN }}" >> ~/.npmrc
+        run: echo "//npm.pkg.github.com/:_authToken=$NODE_AUTH_TOKEN" >> ~/.npmrc
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - uses: pnpm/action-setup@v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 26
           cache: pnpm
@@ -62,14 +69,14 @@ jobs:
         run: test "$(git rev-parse --show-toplevel)" = "$(pwd -P)"
         working-directory: double-agent/probe-data
 
-      - uses: stefanzweifel/git-auto-commit-action@v7
+      - uses: stefanzweifel/git-auto-commit-action@ba8f12b1ba51822476f48735ae8e6308bd9f8be6 # v7
         id: probe-data-checkin
         with:
           repository: ./double-agent/probe-data
           branch: main
           commit_message: "chore: automatic probe data"
 
-      - uses: stefanzweifel/git-auto-commit-action@v7
+      - uses: stefanzweifel/git-auto-commit-action@ba8f12b1ba51822476f48735ae8e6308bd9f8be6 # v7
         if: steps.probe-data-checkin.outputs.changes_detected == 'true'
         with:
           branch: main

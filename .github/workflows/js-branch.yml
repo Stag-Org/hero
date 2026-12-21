@@ -14,6 +14,10 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}${{ github.ref == 'refs/heads/main' && format('-{0}', github.sha) || '' }}
   cancel-in-progress: true
 
+# the build job asks for what it needs
+permissions:
+  contents: read
+
 jobs:
   build:
     name: Build Javascript
@@ -27,18 +31,21 @@ jobs:
       # this job only builds Javascript; it doesn't need Chrome (downloads come from the private chrome-versions repo)
       HERO_SKIP_CHROME_DOWNLOAD: '1'
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          persist-credentials: false
           submodules: 'true'
 
       - name: Authenticate to GitHub Packages
         # @stag-org/chrome-app comes from GitHub Packages (see .npmrc); the package must allow this repository's Actions to read it
         shell: bash
-        run: echo "//npm.pkg.github.com/:_authToken=${{ secrets.GITHUB_TOKEN }}" >> ~/.npmrc
+        run: echo "//npm.pkg.github.com/:_authToken=$NODE_AUTH_TOKEN" >> ~/.npmrc
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - uses: pnpm/action-setup@v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 26
           cache: pnpm
@@ -49,14 +56,14 @@ jobs:
         run: pnpm install --frozen-lockfile --allow-build='!pcap' && pnpm run build:dist
 
       - name: Set up Go 1.x
-        uses: actions/setup-go@v7
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           # the newest patch release of go.mod's version (security fixes), not the runner's cached one
           check-latest: true
           go-version-file: agent/mitm-socket/go/go.mod
 
       - name: Build Sockets
-        uses: goreleaser/goreleaser-action@v7
+        uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7
         with:
           version: '~> v2'
           args: build --clean --skip=validate --snapshot
@@ -87,7 +94,8 @@ jobs:
           git add plugins/default-browser-emulator/data/** -f
           git add -A
           git commit -m 'Auto-build Javascript files'
-          git push -f https://x-access-token:${{ env.GH_TOKEN }}@github.com/${{ github.repository }}.git main:${{ github.ref_name }}-built-js
+          # the branch name comes through the environment, so it is never read as shell code (#249)
+          git push -f "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git" "main:$GITHUB_REF_NAME-built-js"
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

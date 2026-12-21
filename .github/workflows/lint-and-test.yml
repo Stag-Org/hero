@@ -75,6 +75,10 @@ env:
   # chrome-app a classic token with read:packages only.
   CHROME_VERSIONS_TOKEN: ${{ secrets.CHROME_BUILDS_READ_TOKEN }}
 
+permissions:
+  contents: read
+  packages: read # install @stag-org packages from GitHub Packages
+
 jobs:
   mitm-socket-go:
     name: MITM socket (Go tests, govulncheck)
@@ -86,9 +90,11 @@ jobs:
       run:
         working-directory: agent/mitm-socket/go
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-go@v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           # the newest patch release of go.mod's version (security fixes), not the runner's cached one
           check-latest: true
@@ -99,7 +105,7 @@ jobs:
       # -race: the piper's goroutines share state (domain_socket_piper_test.go, #199)
       - run: go test -race -v ./...
 
-      - run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+      - run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
 
   matrix:
     # only the "run-macos" label triggers a run; other labels do nothing
@@ -155,18 +161,21 @@ jobs:
     runs-on: ${{ matrix.os }}
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          persist-credentials: false
           submodules: 'recursive'
 
       - name: Authenticate to GitHub Packages
         # @stag-org/chrome-app comes from GitHub Packages (see .npmrc); the package must allow this repository's Actions to read it
         shell: bash
-        run: echo "//npm.pkg.github.com/:_authToken=${{ secrets.GITHUB_TOKEN }}" >> ~/.npmrc
+        run: echo "//npm.pkg.github.com/:_authToken=$NODE_AUTH_TOKEN" >> ~/.npmrc
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - uses: pnpm/action-setup@v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: ${{ matrix.node-version }}
           cache: pnpm
@@ -178,18 +187,18 @@ jobs:
 
       - name: Chocolatey Install Action
         if: ${{ matrix.os == 'windows-latest' }}
-        uses: crazy-max/ghaction-chocolatey@v4
+        uses: crazy-max/ghaction-chocolatey@643cbda1037b5d642c6a9e3929b929dbf6a859eb # v4
         with:
           args: install python2 visualcpp-build-tools -y
 
-      - uses: actions/setup-go@v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           # the newest patch release of go.mod's version (security fixes), not the runner's cached one
           check-latest: true
           go-version-file: agent/mitm-socket/go/go.mod
 
       - name: Add msbuild to PATH
-        uses: microsoft/setup-msbuild@v3
+        uses: microsoft/setup-msbuild@30375c66a4eea26614e0d39710365f22f8b0af57 # v3
         if: ${{ matrix.os == 'windows-latest' }}
 
       - name: Build modules
@@ -213,7 +222,9 @@ jobs:
         working-directory: ./build
         # Stag-Org/chrome-versions publishes these from Ulixee's builds (Google no longer serves the installers)
         # pnpm runs a dependency's install script (the Chrome download) only when allowed
-        run: pnpm add -w @stag-org/${{ matrix.browser }} --allow-build=@stag-org/${{ matrix.browser }}
+        run: pnpm add -w "@stag-org/$BROWSER" "--allow-build=@stag-org/$BROWSER"
+        env:
+          BROWSER: ${{ matrix.browser }}
 
       - name: Linux - Apt Install Chrome(s)
         if: ${{ matrix.os == 'ubuntu-22.04' }}
@@ -224,10 +235,10 @@ jobs:
         if: ${{ matrix.os == 'ubuntu-22.04' && matrix.node-version == 26 }}
         run: NODE_OPTIONS=--max-old-space-size=4096 pnpm run lint
 
-      - name: Repo tools tests (#248)
-        # tools/repo-tools is not a workspace, so Jest doesn't run its tests
+      - name: Repo tools and workflow tests (#248, #240-#243)
+        # tools/repo-tools is not a workspace, so Jest doesn't run its tests; .github/scripts holds the workflow rules
         if: ${{ matrix.os == 'ubuntu-22.04' && matrix.node-version == 26 }}
-        run: node --test tools/repo-tools/test/*.test.js
+        run: node --test tools/repo-tools/test/*.test.js .github/scripts/*.test.js
 
       - name: Strict TypeScript for the packages that pass it (#59)
         # each package with a tsconfig.strict.json compiles with strict: true; see issue #59 for the rest
@@ -318,7 +329,7 @@ jobs:
 
       - name: Upload Databases
         if: ${{ failure() }}
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: test-dbs-${{matrix.os}}-${{ matrix.node-version }}-${{matrix.browser || 'main'}}
           path: test-dbs.tar

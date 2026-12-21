@@ -56,7 +56,7 @@ jobs:
           # Host names aren't secrets, so mask them by hand to keep them out of this public log
           if [ -n "$MAIN_DOMAIN" ]; then echo "::add-mask::$MAIN_DOMAIN"; fi
 
-      - uses: aws-actions/configure-aws-credentials@v6
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6
         with:
           role-to-assume: ${{ secrets.DA_AWS_ROLE_ARN }}
           aws-region: ${{ vars.DA_AWS_REGION }}

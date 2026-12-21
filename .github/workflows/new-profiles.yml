@@ -17,6 +17,11 @@ env:
   # token that can read it.
   CHROME_VERSIONS_TOKEN: ${{ secrets.CHROME_BUILDS_READ_TOKEN }}
 
+permissions:
+  # the last step commits the profile data's new submodule pointer to main with this workflow's token
+  contents: write
+  packages: read # install @stag-org packages from GitHub Packages
+
 jobs:
   profiler:
     # Scheduled runs are off until the data pipeline is set up (issue #3): set repository variable DATA_PIPELINE_ENABLED=true to turn them on.
@@ -35,14 +40,14 @@ jobs:
       - name: Install pcap
         run: sudo apt-get update && sudo apt-get install -y libpcap-dev
 
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: main
           token: ${{ secrets.DATA_REPOS_PUSH_TOKEN }}
           repository: Stag-Org/browser-profile-data
           path: browser-profile-data
 
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: main
           submodules: 'recursive'
@@ -51,19 +56,21 @@ jobs:
       - name: Authenticate to GitHub Packages
         # @stag-org/chrome-app comes from GitHub Packages (see .npmrc); the package must allow this repository's Actions to read it
         shell: bash
-        run: echo "//npm.pkg.github.com/:_authToken=${{ secrets.GITHUB_TOKEN }}" >> ~/.npmrc
+        run: echo "//npm.pkg.github.com/:_authToken=$NODE_AUTH_TOKEN" >> ~/.npmrc
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - uses: pnpm/action-setup@v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
         with:
           package_json_file: hero/package.json
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 26
           cache: pnpm
           cache-dependency-path: hero/pnpm-lock.yaml
 
-      - uses: actions/setup-go@v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           # the newest patch release of go.mod's version (security fixes), not the runner's cached one
           check-latest: true
@@ -91,8 +98,11 @@ jobs:
 
       - name: 'Clear plugin-ids from manual'
         if: ${{ github.event.inputs.clearPlugins }}
-        run: pnpm --filter @stag-org/unblocked-browser-profiler run profile:clean ${{ github.event.inputs.clearPlugins }}
+        # through env, so the input is never read as shell code (#240)
+        run: pnpm --filter @stag-org/unblocked-browser-profiler run profile:clean "$CLEAR_PLUGINS"
         working-directory: ./hero
+        env:
+          CLEAR_PLUGINS: ${{ github.event.inputs.clearPlugins }}
 
       - name: 'Collect new Browserstack Profiles'
         run: pnpm --filter @stag-org/unblocked-browser-profiler run profile:browserstack
@@ -104,14 +114,14 @@ jobs:
           BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
           BROWSERSTACK_PARALLEL: ${{ vars.BROWSERSTACK_PARALLEL }}
 
-      - uses: stefanzweifel/git-auto-commit-action@v7
+      - uses: stefanzweifel/git-auto-commit-action@ba8f12b1ba51822476f48735ae8e6308bd9f8be6 # v7
         if: ${{ always() }}
         with:
           branch: main
           repository: ./browser-profile-data
           commit_message: "chore(profiles): automatic updates"
 
-      - uses: stefanzweifel/git-auto-commit-action@v7
+      - uses: stefanzweifel/git-auto-commit-action@ba8f12b1ba51822476f48735ae8e6308bd9f8be6 # v7
         if: ${{ always() }}
         with:
           branch: main

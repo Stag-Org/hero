@@ -7,7 +7,9 @@ cd "$CURRENT_DIR"
 SERVER_PEM="${DA_SSH_KEY:-$HOME/.ssh/id_da_server}"
 : "${REMOTE:?Set REMOTE to the DoubleAgent server address (the DA_SERVER repository variable)}"
 
-rsync -avzhm -e "ssh -i $SERVER_PEM" --exclude-from '.rsyncignore' . "root@$REMOTE:~/double-agent"
+# --delete: a file removed here is removed on the server too (#254). What .rsyncignore lists (.env, installed
+# packages, collected data) is never deleted there.
+rsync -avzhm -e "ssh -i $SERVER_PEM" --delete --exclude-from '.rsyncignore' . "root@$REMOTE:~/double-agent"
 
 echo "-- REMOTE SCRIPT ---------------------------------------------------------------"
 ssh -i "$SERVER_PEM" "root@$REMOTE" /bin/bash << EOF

@@ -50,16 +50,17 @@ jobs:
       - name: Install pcap
         run: sudo apt-get update && sudo apt-get install -y libpcap-dev
 
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          persist-credentials: false
           submodules: 'true'
 
       # The server runs Node 24 (the pcap module doesn't compile on 26), so build with the same version
-      - uses: pnpm/action-setup@v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
         with:
           package_json_file: double-agent/package.json
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
 
@@ -80,15 +81,17 @@ jobs:
         working-directory: ./double-agent/build
 
       - name: Install SSH key
-        uses: shimataro/ssh-key-action@v2
+        uses: shimataro/ssh-key-action@87a8f067114a8ce263df83e9ed5c849953548bc3 # v2.8.1
         with:
           key: ${{ secrets.SSH_KEY }}
           name: id_da_server
           known_hosts: ${{ secrets.KNOWN_HOSTS }}
 
+      # --delete: a file removed here is removed on the server too (#254). What .rsyncignore lists (.env, installed
+      # packages, collected data) is never deleted there.
       - name: rsync over ssh
         working-directory: ./double-agent
-        run: rsync -avzhm -e "ssh -i ~/.ssh/id_da_server" --exclude-from '.rsyncignore' . "root@$REMOTE:~/double-agent"
+        run: rsync -avzhm -e "ssh -i ~/.ssh/id_da_server" --delete --exclude-from '.rsyncignore' . "root@$REMOTE:~/double-agent"
 
       # collect-controller answers only callers that send this token. It goes over ssh on stdin, so it isn't in the
       # process list of either machine.

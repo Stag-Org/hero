@@ -18,6 +18,11 @@ env:
   # token that can read it.
   CHROME_VERSIONS_TOKEN: ${{ secrets.CHROME_BUILDS_READ_TOKEN }}
 
+# pushes go to the data repository with DATA_REPOS_PUSH_TOKEN, not with this workflow's token
+permissions:
+  contents: read
+  packages: read # install @stag-org packages from GitHub Packages
+
 jobs:
   doms:
     # Scheduled runs are off until the data pipeline is set up (issue #3): set repository variable DATA_PIPELINE_ENABLED=true to turn them on.
@@ -36,29 +41,33 @@ jobs:
       - name: Install pcap
         run: sudo apt-get update && sudo apt-get install -y libpcap-dev
 
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: main
           token: ${{ secrets.DATA_REPOS_PUSH_TOKEN }}
           repository: Stag-Org/browser-profile-data
           path: browser-profile-data
 
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ github.head_ref }}
           submodules: 'true'
           path: hero
+          # nothing is pushed to this repository
+          persist-credentials: false
 
       - name: Authenticate to GitHub Packages
         # @stag-org/chrome-app comes from GitHub Packages (see .npmrc); the package must allow this repository's Actions to read it
         shell: bash
-        run: echo "//npm.pkg.github.com/:_authToken=${{ secrets.GITHUB_TOKEN }}" >> ~/.npmrc
+        run: echo "//npm.pkg.github.com/:_authToken=$NODE_AUTH_TOKEN" >> ~/.npmrc
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - uses: pnpm/action-setup@v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
         with:
           package_json_file: hero/package.json
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 26
           cache: pnpm
@@ -88,7 +97,7 @@ jobs:
           RUN_DOCKERS: true
           RUN_LOCAL: false
 
-      - uses: stefanzweifel/git-auto-commit-action@v7
+      - uses: stefanzweifel/git-auto-commit-action@ba8f12b1ba51822476f48735ae8e6308bd9f8be6 # v7
         if: ${{ always() }}
         with:
           branch: main
