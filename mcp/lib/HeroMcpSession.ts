@@ -1,3 +1,5 @@
+import { BlockList, isIP } from 'net';
+import { domainToASCII } from 'url';
 import Hero, {
   ConnectionToHeroCore,
   IHeroCreateOptions,
@@ -25,6 +27,12 @@ export interface IHeroMcpOptions {
   allowDomains?: string[];
   /** Hosts the agent may never open, also when a page navigates there. */
   denyDomains?: string[];
+  /**
+   * Whether the agent may open loopback, private, link-local and cloud metadata addresses (127.0.0.1, 10.0.0.0/8,
+   * 169.254.169.254, fd00::/8...) and local names (localhost, *.internal, names without a dot). Default true, except
+   * over the HTTP transport (startHttpServer), where it's false.
+   */
+  allowPrivateNetwork?: boolean;
   /** Pages (top-level documents) one session may load. Default: no limit. */
   maxPages?: number;
   /** Characters a snapshot may return. Default 15000. */
@@ -113,6 +121,7 @@ export default class HeroMcpSession {
     this.pagesLoaded += 1;
     await hero.goto(parsed.href, { timeoutMs: this.timeoutMs });
     await this.waitForPage(hero.activeTab);
+    // describePage applies the domain rules to where the tab ended up (after redirects)
     return await this.describePage(hero.activeTab);
   }
 
@@ -120,6 +129,7 @@ export default class HeroMcpSession {
     const hero = await this.getHero();
     await hero.goBack({ timeoutMs: this.timeoutMs });
     await this.waitForPage(hero.activeTab);
+    // describePage applies the domain rules to the page the history went back to
     return await this.describePage(hero.activeTab);
   }
 
@@ -134,6 +144,8 @@ export default class HeroMcpSession {
       })})`,
     );
     if (result.error) throw new ToolError(result.error);
+    // the URL of the document the outline came from
+    await this.leaveIfNotAllowed(tab, result.url);
     const header = `Page: ${result.title || '(no title)'} (${result.url})\n${result.refs} elements with a ref${
       result.truncated ? '; shortened to fit the size limit' : ''
     }.`;
@@ -143,13 +155,17 @@ export default class HeroMcpSession {
   public async readMarkdown(fullPage = false): Promise<string> {
     const tab = await this.getTab();
     const page = await tab.getJsValue<IPageHtml>(`${pageHtmlScript}(${!fullPage})`);
+    await this.leaveIfNotAllowed(tab, page.url);
     const markdown = pageToMarkdown(page, this.options.maxMarkdownChars ?? 40e3);
     return `Source: ${page.url}\n\n${markdown}`;
   }
 
   public async screenshot(): Promise<Buffer> {
     const tab = await this.getTab();
-    return await tab.takeScreenshot({ format: 'png' });
+    const png = await tab.takeScreenshot({ format: 'png' });
+    // the page may have navigated since getTab checked it
+    await this.leaveIfNotAllowed(tab);
+    return png;
   }
 
   public async evaluate(expression: string): Promise<string> {
@@ -263,7 +279,10 @@ export default class HeroMcpSession {
         )}, false); return !!el && el.isConnected; })()`;
     const started = Date.now();
     while (Date.now() - started < timeoutMs) {
-      if (await tab.getJsValue<boolean>(check)) return `Found after ${Date.now() - started} ms.`;
+      if (await tab.getJsValue<boolean>(check)) {
+        await this.leaveIfNotAllowed(tab);
+        return `Found after ${Date.now() - started} ms.`;
+      }
       await tab.waitForMillis(250);
     }
     throw new ToolError(`Not found within ${timeoutMs} ms.`);
@@ -305,17 +324,19 @@ export default class HeroMcpSession {
 
   // HELPERS //////////////////////////////////////////////////////////////////////////////////////
 
+  /** Whether the agent may open a URL: http(s) only, on a host the domain rules allow. */
   public isDomainAllowed(url: string): boolean {
     let host: string;
     try {
       const parsed = new URL(url);
-      if (!['http:', 'https:'].includes(parsed.protocol)) return true;
-      host = parsed.hostname.toLowerCase();
+      if (!['http:', 'https:'].includes(parsed.protocol)) return false;
+      host = normalizeHost(parsed.hostname);
     } catch {
-      return true;
+      return false;
     }
+    if (this.options.allowPrivateNetwork === false && isPrivateHost(host)) return false;
     const matches = (pattern: string): boolean => {
-      const domain = pattern.toLowerCase().replace(/^\*?\./, '');
+      const domain = normalizeHost(pattern.replace(/^\*?\./, ''));
       return host === domain || host.endsWith(`.${domain}`);
     };
     if (this.options.denyDomains?.some(matches)) return false;
@@ -323,9 +344,17 @@ export default class HeroMcpSession {
     return true;
   }
 
+  /**
+   * Where a tab may be: a URL the agent may open, about:blank (a new tab) or Chrome's own page for a load that
+   * failed (its document's URL; the tab keeps the URL that failed).
+   */
+  private isLocationAllowed(url: string): boolean {
+    return url === 'about:blank' || url.startsWith('chrome-error:') || this.isDomainAllowed(url);
+  }
+
   private assertDomainAllowed(url: string): void {
-    if (!this.isDomainAllowed(url)) {
-      throw new ToolError(`${new URL(url).hostname} is not allowed by this server's domain rules.`);
+    if (!this.isLocationAllowed(url)) {
+      throw new ToolError(`${placeOf(url)} is not allowed by this server's domain rules.`);
     }
   }
 
@@ -338,7 +367,10 @@ export default class HeroMcpSession {
 
   private async getTab(): Promise<Tab> {
     const hero = await this.getHero();
-    return hero.activeTab;
+    const tab = hero.activeTab;
+    // a page can also navigate by itself (a timer, a meta refresh)
+    await this.leaveIfNotAllowed(tab);
+    return tab;
   }
 
   private async getElement(tab: Tab, ref: number): Promise<ISuperElement> {
@@ -366,7 +398,7 @@ export default class HeroMcpSession {
     ref: number,
   ): Promise<string> {
     const hero = await this.getHero();
-    const tab = hero.activeTab;
+    const tab = await this.getTab();
     const element = await this.getElement(tab, Number(ref));
     const urlBefore = withoutHash(await tab.url);
     const tabsBefore = (await hero.tabs).length;
@@ -381,7 +413,7 @@ export default class HeroMcpSession {
       const newTab = tabs[tabs.length - 1];
       await newTab.waitForPaintingStable({ timeoutMs: this.timeoutMs }).catch(() => null);
       const newUrl = await newTab.url;
-      if (!this.isDomainAllowed(newUrl)) {
+      if (!this.isLocationAllowed(newUrl)) {
         await newTab.close();
         notes.push(`A new tab to ${newUrl} was closed: not allowed by the domain rules.`);
       } else {
@@ -403,10 +435,12 @@ export default class HeroMcpSession {
   private async checkLocation(tab: Tab): Promise<void> {
     const url = await tab.url;
     const max = this.options.maxPages;
-    if (!this.isDomainAllowed(url)) {
+    if (!this.isLocationAllowed(url)) {
       await tab.goBack({ timeoutMs: this.timeoutMs }).catch(() => null);
+      // going back can fail, or land on a page the rules don't allow either
+      await this.leaveIfNotAllowed(tab);
       throw new ToolError(
-        `The page went to ${new URL(url).hostname}, which this server's domain rules don't allow, so it went back.`,
+        `The page went to ${placeOf(url)}, which this server's domain rules don't allow, so it went back.`,
       );
     }
     if (max !== undefined && this.pagesLoaded > max) {
@@ -416,16 +450,81 @@ export default class HeroMcpSession {
     }
   }
 
+  /**
+   * If the tab is on a page the domain rules don't allow, closes it for a new blank tab (so the page isn't in any
+   * tab's history either) and throws.
+   */
+  private async leaveIfNotAllowed(tab: Tab, url?: string): Promise<void> {
+    const location = url ?? (await tab.url);
+    if (this.isLocationAllowed(location)) return;
+    const hero = await this.getHero();
+    const blank = await hero.newTab();
+    await tab.close().catch(() => null);
+    await hero.focusTab(blank);
+    throw new ToolError(
+      `The page went to ${placeOf(location)}, which this server's domain rules don't allow, so its tab was replaced by a blank one.`,
+    );
+  }
+
   private async waitForPage(tab: Tab): Promise<void> {
     await tab.waitForPaintingStable({ timeoutMs: this.timeoutMs }).catch(() => null);
   }
 
+  /** Every tool that reports a page ends here, so this applies the domain rules to where the tab is now. */
   private async describePage(tab: Tab): Promise<string> {
     const [url, title] = await Promise.all([tab.url, tab.document.title]);
+    await this.leaveIfNotAllowed(tab, url);
     return `Page: ${title || '(no title)'} (${url})`;
   }
 }
 
 function withoutHash(url: string): string {
   return url.split('#')[0];
+}
+
+/** The host of an http(s) URL, else its scheme, for messages. */
+function placeOf(url: string): string {
+  try {
+    const { protocol, hostname } = new URL(url);
+    return hostname && ['http:', 'https:'].includes(protocol) ? hostname : protocol;
+  } catch {
+    return 'an invalid URL';
+  }
+}
+
+/** Lowercase and punycode, without the trailing dot of a fully qualified name. */
+function normalizeHost(host: string): string {
+  const name = host.toLowerCase().replace(/\.+$/, '');
+  return domainToASCII(name) || name;
+}
+
+const privateAddresses = new BlockList();
+for (const [address, prefix] of [
+  ['0.0.0.0', 8],
+  ['10.0.0.0', 8],
+  ['100.64.0.0', 10],
+  ['127.0.0.0', 8],
+  ['169.254.0.0', 16],
+  ['172.16.0.0', 12],
+  ['192.0.0.0', 24],
+  ['192.168.0.0', 16],
+] as const) {
+  privateAddresses.addSubnet(address, prefix, 'ipv4');
+}
+// IPv4-mapped IPv6 addresses (::ffff:127.0.0.1) match the IPv4 subnets
+for (const [address, prefix] of [
+  ['::', 96],
+  ['fc00::', 7],
+  ['fe80::', 10],
+] as const) {
+  privateAddresses.addSubnet(address, prefix, 'ipv6');
+}
+const privateNames = ['localhost', 'local', 'internal', 'home.arpa'];
+
+/** Loopback, private, link-local and metadata addresses, and names that only resolve on a local network. */
+function isPrivateHost(host: string): boolean {
+  const address = host.replace(/^\[(.*)]$/, '$1');
+  const family = isIP(address);
+  if (family) return privateAddresses.check(address, family === 4 ? 'ipv4' : 'ipv6');
+  return !host.includes('.') || privateNames.some(x => host === x || host.endsWith(`.${x}`));
 }

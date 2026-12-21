@@ -7,6 +7,7 @@ import { isInitializeRequest } from '@modelcontextprotocol/sdk/types.js';
 import createHeroMcpServer from './createServer';
 import { IHeroMcpOptions } from './HeroMcpSession';
 
+/** The MCP server's options (allowPrivateNetwork defaults to false here) and the transport's. */
 export interface IHttpOptions extends IHeroMcpOptions {
   /** Required: clients must send `Authorization: Bearer <token>`. */
   token: string;
@@ -70,7 +71,11 @@ export default async function startHttpServer(
           );
           return;
         }
-        const { server: mcpServer } = createHeroMcpServer(options);
+        // remote clients don't reach this machine's or its network's services unless the operator allows it
+        const { server: mcpServer } = createHeroMcpServer({
+          ...options,
+          allowPrivateNetwork: options.allowPrivateNetwork ?? false,
+        });
         const newTransport = new StreamableHTTPServerTransport({
           sessionIdGenerator: () => randomUUID(),
           onsessioninitialized: id => {

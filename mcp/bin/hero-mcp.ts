@@ -11,8 +11,8 @@ const usage = `Usage: hero-mcp [--config <file.json>] [--core <host:port>] [--ht
 Serves Hero's browsing tools over MCP. stdio by default (for a local MCP client); --http serves
 Streamable HTTP at /mcp and needs HERO_MCP_TOKEN (clients send "Authorization: Bearer <token>").
 
-  --config  JSON with heroOptions, allowDomains, denyDomains, maxPages, maxSnapshotChars,
-            maxMarkdownChars, allowJavaScript, timeoutMs.
+  --config  JSON with heroOptions, allowDomains, denyDomains, allowPrivateNetwork, maxPages,
+            maxSnapshotChars, maxMarkdownChars, allowJavaScript, timeoutMs.
   --core    Use a running Hero Core (ws host) instead of starting one in this process.`;
 
 async function main(argv: string[]): Promise<void> {

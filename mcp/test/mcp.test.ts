@@ -1,4 +1,4 @@
-import { AddressInfo } from 'net';
+import { AddressInfo, createServer } from 'net';
 // eslint-disable-next-line import/no-unresolved -- resolved through the SDK's package exports
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 // eslint-disable-next-line import/no-unresolved -- resolved through the SDK's package exports
@@ -51,6 +51,7 @@ beforeAll(async () => {
   port = (koaServer.server.address() as AddressInfo).port;
   baseUrl = koaServer.baseUrl;
   resolveInHeroDns('denied.test');
+  resolveInHeroDns('denied.test.');
   resolveInHeroDns('allowed.test');
   koaServer.get('/article', ctx => {
     ctx.body = articleHtml;
@@ -105,6 +106,28 @@ beforeAll(async () => {
   koaServer.get('/leaves', ctx => {
     ctx.body = `<html><body><a href="http://denied.test:${port}/next">Leave</a>
       <a href="http://allowed.test:${port}/next">Stay</a></body></html>`;
+  });
+  koaServer.get('/to-blob', ctx => {
+    ctx.body = `<html><body><script>
+      window.addEventListener('message', () => {
+        const page = new Blob(['<p>A blob page</p>'], { type: 'text/html' });
+        location.href = URL.createObjectURL(page);
+      });
+    </script></body></html>`;
+  });
+  koaServer.get('/redirect', ctx => {
+    ctx.redirect(String(ctx.query.to));
+  });
+  koaServer.get('/later', ctx => {
+    ctx.body = `<html><head><title>Leaves later</title></head><body><script>
+      window.addEventListener('message', () => (location.href = ${JSON.stringify(ctx.query.to)}));
+    </script></body></html>`;
+  });
+  koaServer.get('/login', ctx => {
+    ctx.body = `<html><body>
+      <label for="user">User</label><input id="user" value="ada">
+      <label for="pw">Password</label><input id="pw" type="password" value="initial-pass-value">
+    </body></html>`;
   });
 });
 afterAll(Helpers.afterAll);
@@ -319,10 +342,183 @@ test('domain rules and the page budget are enforced', async () => {
   );
 });
 
+test('a redirect to a denied host is refused and its page is not read', async () => {
+  const client = await connect({ denyDomains: ['denied.test'] });
+  const redirect = `http://allowed.test:${port}/redirect?to=${encodeURIComponent(
+    `http://denied.test:${port}/next`,
+  )}`;
+  await expect(call(client, 'navigate', { url: redirect })).rejects.toThrow(
+    "denied.test, which this server's domain rules don't allow, so its tab was replaced by a blank one",
+  );
+  const snapshot = await call(client, 'snapshot');
+  expect(snapshot).toContain('(about:blank)');
+  expect(snapshot).not.toContain('Second page');
+  expect(await call(client, 'read_markdown')).not.toContain('You followed the link');
+});
+
+test('back to a denied page is refused', async () => {
+  const { client, session } = await connectWithSession({ denyDomains: ['denied.test'] });
+  // a denied page in the history, opened outside the tools
+  const hero = await session.getHero();
+  await hero.goto(`http://denied.test:${port}/next`);
+  await hero.goto(`${baseUrl}/article`);
+  await expect(call(client, 'back')).rejects.toThrow(
+    "denied.test, which this server's domain rules don't allow",
+  );
+  expect(await call(client, 'snapshot')).not.toContain('Second page');
+});
+
+test('a page that goes to a denied host by itself is not read', async () => {
+  const { client, session } = await connectWithSession({ denyDomains: ['denied.test'] });
+  const to = `http://denied.test:${port}/next`;
+  expect(
+    await call(client, 'navigate', { url: `${baseUrl}/later?to=${encodeURIComponent(to)}` }),
+  ).toContain('Leaves later');
+  // the page's own listener navigates
+  const hero = await session.getHero();
+  await hero.activeTab.getJsValue('window.postMessage("leave", "*")');
+  await hero.activeTab.waitForLocation('change');
+  await hero.activeTab.waitForPaintingStable();
+  await expect(call(client, 'read_markdown')).rejects.toThrow('denied.test');
+  expect(await call(client, 'snapshot')).not.toContain('Second page');
+});
+
+test('hosts match without case or a trailing dot, and in punycode', async () => {
+  const client = await connect({ denyDomains: ['denied.test'] });
+  await expect(
+    call(client, 'navigate', { url: `http://denied.test.:${port}/next` }),
+  ).rejects.toThrow('not allowed');
+  await expect(
+    call(client, 'navigate', { url: `http://DENIED.Test:${port}/next` }),
+  ).rejects.toThrow('not allowed');
+
+  const denied = new HeroMcpSession({ denyDomains: ['Bücher.TEST.'] });
+  expect(denied.isDomainAllowed('http://xn--bcher-kva.test/')).toBe(false);
+  expect(denied.isDomainAllowed('http://www.bücher.test./')).toBe(false);
+  expect(denied.isDomainAllowed('http://buecher.test/')).toBe(true);
+  const allowed = new HeroMcpSession({ allowDomains: ['*.Example.COM.'] });
+  expect(allowed.isDomainAllowed('http://example.com./')).toBe(true);
+  expect(allowed.isDomainAllowed('https://www.EXAMPLE.com/')).toBe(true);
+  expect(allowed.isDomainAllowed('https://notexample.com/')).toBe(false);
+});
+
+test('only http and https pages are allowed', async () => {
+  const { client, session } = await connectWithSession();
+  await expect(call(client, 'navigate', { url: 'file:///etc/hosts' })).rejects.toThrow(
+    'Only http and https',
+  );
+  await expect(call(client, 'navigate', { url: 'javascript:alert(1)' })).rejects.toThrow(
+    'Only http and https',
+  );
+  for (const url of [
+    'file:///etc/hosts',
+    'javascript:alert(1)',
+    'data:text/html,hi',
+    'about:blank',
+    'not a url',
+  ]) {
+    expect(session.isDomainAllowed(url)).toBe(false);
+  }
+});
+
+test("a tab opened outside the tools can't be switched to on a page that isn't http or https", async () => {
+  const { client, session } = await connectWithSession();
+  const hero = await session.getHero();
+  const otherTab = await hero.newTab();
+  await otherTab.goto(`${baseUrl}/to-blob`);
+  // the page's own listener navigates to a blob: URL it made
+  await otherTab.getJsValue('window.postMessage("go", "*")');
+  await otherTab.waitForLocation('change');
+  expect(await otherTab.url).toMatch(/^blob:/);
+  await expect(call(client, 'switch_tab', { index: 1 })).rejects.toThrow('blob: is not allowed');
+});
+
+test('over HTTP, private network addresses are refused unless the operator allows them', async () => {
+  const token = 'a-test-token-that-is-long-enough';
+  const http = await startHttpServer({ token, createHero: x => new Hero(x) });
+  Helpers.needsClosing.push({ close: () => http.close() });
+  const client = new Client({ name: 'test', version: '1.0.0' });
+  await client.connect(
+    new StreamableHTTPClientTransport(new URL(http.url), {
+      requestInit: { headers: { authorization: `Bearer ${token}` } },
+    }),
+  );
+  Helpers.needsClosing.push({ close: () => client.close() });
+
+  await expect(call(client, 'navigate', { url: `${baseUrl}/next` })).rejects.toThrow(
+    'localhost is not allowed',
+  );
+  await expect(call(client, 'navigate', { url: `http://127.0.0.1:${port}/next` })).rejects.toThrow(
+    '127.0.0.1 is not allowed',
+  );
+  const redirect = `http://allowed.test:${port}/redirect?to=${encodeURIComponent(
+    `http://127.0.0.1:${port}/next`,
+  )}`;
+  await expect(call(client, 'navigate', { url: redirect })).rejects.toThrow(
+    "127.0.0.1, which this server's domain rules don't allow",
+  );
+
+  const blocked = new HeroMcpSession({ allowPrivateNetwork: false });
+  for (const host of [
+    '169.254.169.254',
+    '[fd00:ec2::254]',
+    '[::ffff:169.254.169.254]',
+    '[::1]',
+    '[fe80::1]',
+    '10.0.0.1',
+    '172.16.0.1',
+    '192.168.1.1',
+    '100.100.100.200',
+    '0.0.0.0',
+    '0x7f.1',
+    'metadata.google.internal',
+    'metadata',
+    'app.localhost',
+    'printer.local',
+  ]) {
+    expect([host, blocked.isDomainAllowed(`http://${host}/`)]).toEqual([host, false]);
+  }
+  for (const host of ['example.com', '8.8.8.8', '172.32.0.1', '[2001:db8::1]']) {
+    expect([host, blocked.isDomainAllowed(`http://${host}/`)]).toEqual([host, true]);
+  }
+  // the default outside the HTTP transport
+  expect(new HeroMcpSession().isDomainAllowed('http://127.0.0.1/')).toBe(true);
+});
+
+test("Chrome's page for a load that failed can still be read", async () => {
+  const resets = createServer(socket => socket.destroy());
+  await new Promise<void>(resolve => resets.listen(0, '127.0.0.1', resolve));
+  Helpers.needsClosing.push({ close: () => new Promise(resolve => resets.close(resolve)) });
+  const client = await connect({ denyDomains: ['denied.test'] });
+  const url = `http://127.0.0.1:${(resets.address() as AddressInfo).port}/`;
+  await expect(call(client, 'navigate', { url })).rejects.toThrow();
+  expect(await call(client, 'snapshot')).toContain('Page: ');
+  expect(await call(client, 'read_markdown')).toContain('Source: ');
+});
+
+test('a snapshot shows a password field without its value', async () => {
+  const client = await connect();
+  await call(client, 'navigate', { url: `${baseUrl}/login` });
+  let snapshot = await call(client, 'snapshot');
+  expect(snapshot).toMatch(/textbox "User" \[ref=\d+] value="ada"/);
+  expect(snapshot).toMatch(/textbox "Password" \[ref=\d+] type=password filled/);
+  expect(snapshot).not.toContain('initial-pass-value');
+
+  await call(client, 'type', { ref: refOf(snapshot, 'Password'), text: 'typed-pass-value' });
+  snapshot = await call(client, 'snapshot');
+  expect(snapshot).toMatch(/textbox "Password" \[ref=\d+] type=password filled/);
+  expect(snapshot).not.toContain('typed-pass-value');
+});
+
 test('the HTTP transport refuses a connection without the token', async () => {
   await expect(startHttpServer({ token: 'short' })).rejects.toThrow('token');
   const token = 'a-test-token-that-is-long-enough';
-  const http = await startHttpServer({ token, createHero: x => new Hero(x) });
+  const http = await startHttpServer({
+    token,
+    createHero: x => new Hero(x),
+    // the test pages are on localhost
+    allowPrivateNetwork: true,
+  });
   Helpers.needsClosing.push({ close: () => http.close() });
 
   const initialize = {

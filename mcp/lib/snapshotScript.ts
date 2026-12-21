@@ -108,7 +108,11 @@ export const snapshotScript = `(function heroMcpSnapshot(options) {
       state.push('selected');
     }
     if (el.required) state.push('required');
-    if (['textbox', 'searchbox', 'spinbutton', 'slider'].includes(role)) {
+    if (el.tagName === 'INPUT' && el.type === 'password') {
+      // never the value: only whether the field is filled
+      state.push('type=password');
+      if (el.value) state.push('filled');
+    } else if (['textbox', 'searchbox', 'spinbutton', 'slider'].includes(role)) {
       const value = el.isContentEditable ? el.innerText : el.value;
       if (value) state.push('value=' + quote(clean(value, 60)));
     }
