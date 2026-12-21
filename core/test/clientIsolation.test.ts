@@ -441,7 +441,7 @@ describe('session ownership', () => {
         [sessionId, 'secret'],
         metaA2.sessionId,
       );
-      expect(snippets.map(x => x.value)).toEqual(['from A']);
+      expect(snippets.map((x: { value: string }) => x.value)).toEqual(['from A']);
 
       // and B's session gives B no access to A's
       await sessionB.close(true);
