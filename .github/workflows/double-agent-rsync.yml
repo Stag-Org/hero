@@ -2,7 +2,8 @@ name: Rsync
 
 # Deploys double-agent/ to the DoubleAgent collect server and restarts it under pm2 as `da`.
 # Server setup: double-agent/server/README.md. Needs:
-#   secrets   SSH_KEY, KNOWN_HOSTS (and optionally PACKAGES_TOKEN, see below)
+#   secrets   SSH_KEY, KNOWN_HOSTS, DA_CONTROLLER_TOKEN (collect-controller's token, written to the server's .env),
+#             and optionally PACKAGES_TOKEN, see below
 #   variables DA_SERVER, plus DA_MAIN_DOMAIN and DA_CROSS_DOMAIN for the smoke test
 
 on:
@@ -34,11 +35,13 @@ jobs:
         env:
           HAS_SSH_KEY: ${{ secrets.SSH_KEY != '' }}
           HAS_KNOWN_HOSTS: ${{ secrets.KNOWN_HOSTS != '' }}
+          HAS_CONTROLLER_TOKEN: ${{ secrets.DA_CONTROLLER_TOKEN != '' }}
         run: |
           missing=()
           [ -n "$REMOTE" ] || missing+=("variable DA_SERVER")
           [ "$HAS_SSH_KEY" = true ] || missing+=("secret SSH_KEY")
           [ "$HAS_KNOWN_HOSTS" = true ] || missing+=("secret KNOWN_HOSTS")
+          [ "$HAS_CONTROLLER_TOKEN" = true ] || missing+=("secret DA_CONTROLLER_TOKEN")
           if [ ${#missing[@]} -gt 0 ]; then
             echo "::error::Missing ${missing[*]}. See double-agent/server/README.md."
             exit 1
@@ -87,6 +90,22 @@ jobs:
         working-directory: ./double-agent
         run: rsync -avzhm -e "ssh -i ~/.ssh/id_da_server" --exclude-from '.rsyncignore' . "root@$REMOTE:~/double-agent"
 
+      # collect-controller answers only callers that send this token. It goes over ssh on stdin, so it isn't in the
+      # process list of either machine.
+      - name: Set collect-controller's token
+        env:
+          DA_CONTROLLER_TOKEN: ${{ secrets.DA_CONTROLLER_TOKEN }}
+        run: |
+          printf '%s\n' "$DA_CONTROLLER_TOKEN" | ssh -i ~/.ssh/id_da_server "root@$REMOTE" '
+            set -e
+            read -r token
+            env_file="$HOME/double-agent/.env"
+            test -f "$env_file" || { echo "::error::~/double-agent/.env is missing. Run server/provision.sh first."; exit 1; }
+            umask 077
+            { grep -v "^DA_CONTROLLER_TOKEN=" "$env_file" || true; printf "DA_CONTROLLER_TOKEN=%s\n" "$token"; } > "$env_file.new"
+            mv "$env_file.new" "$env_file"
+            chmod 600 "$env_file"'
+
       - name: Rebuild and restart on the server
         run: |
           ssh -i ~/.ssh/id_da_server "root@$REMOTE" /bin/bash << 'EOF'
@@ -129,8 +148,9 @@ jobs:
             (cd build && node -e "require('pcap')") || { echo "::error::pcap didn't compile on the server, so the TCP plugin can't capture. Is libpcap-dev installed and Node 24 the nvm default?"; exit 1; }
             pm2 start "pnpm run prod" --name=da --time
             pm2 save
+            token="$(sed -n 's/^DA_CONTROLLER_TOKEN=//p' .env | tail -n1)"
             for i in $(seq 1 30); do
-              if curl -fs -o /dev/null http://localhost:3000/favicon.ico; then echo "da is up"; exit 0; fi
+              if printf 'Authorization: Bearer %s\n' "$token" | curl -fs -H @- -o /dev/null http://localhost:3000/favicon.ico; then echo "da is up"; exit 0; fi
               sleep 2
             done
             echo "::error::da didn't answer on port 3000 within 60 seconds"

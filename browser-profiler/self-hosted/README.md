@@ -85,8 +85,14 @@ Leave it running.
 cd ~/stag/hero
 SELENIUM_URLS="http://localhost:9515 http://<windows VM IP>:9515" \
 DA_COLLECT_CONTROLLER_HOST=http://<MAIN_DOMAIN>:3000 \
+DA_CONTROLLER_TOKEN=<collect-controller's token> \
   pnpm --filter @stag-org/unblocked-browser-profiler run profile:self-hosted
 ```
+
+`DA_CONTROLLER_TOKEN` is `DA_CONTROLLER_TOKEN` in the server's `~/double-agent/.env` (the repository secret of the
+same name). collect-controller answers only requests that carry it, and the server's firewall must let your Mac's
+address reach port 3000 (`CONTROLLER_ALLOW_FROM`, see
+[double-agent/server/README.md](../../double-agent/server/README.md#collect-controllers-token)).
 
 For each address it reads the OS from chromedriver (e.g. `windows-11`, `mac-os-15`) and the Chrome version
 from the browser, prints the profile it is making (e.g. `windows-11--chrome-159-0`), runs it, and ends with a

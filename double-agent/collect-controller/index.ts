@@ -30,4 +30,7 @@ Run the suite:
 5. Follow the assignment, and then ask this same url for your next assignment. Assignments will be returned until the test suite is completed.
     `,
   );
-})().catch(console.error);
+})().catch(error => {
+  console.error(error);
+  process.exit(1);
+});

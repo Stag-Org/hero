@@ -76,7 +76,8 @@ export default class Session implements ISession {
   public recordRequest(requestDetails: IRequestDetails): void {
     const { userAgentString } = requestDetails;
 
-    if (!this.userAgentString || this.userAgentString.startsWith('axios')) {
+    // a request may have no User-Agent header
+    if (userAgentString && (!this.userAgentString || this.userAgentString.startsWith('axios'))) {
       this.setUserAgentString(userAgentString);
     }
 

@@ -1,14 +1,20 @@
 import Collect from '@double-agent/collect';
 import Plugin from '@double-agent/collect/lib/Plugin';
 import Session from '@double-agent/collect/lib/Session';
-import IUserAgentToTest from '@double-agent/config/interfaces/IUserAgentToTest';
-import { createWriteStream, existsSync, promises as Fs, rmSync } from 'fs';
+import Config from '@double-agent/config';
+import IUserAgentToTest, {
+  UserAgentToTestPickType,
+} from '@double-agent/config/interfaces/IUserAgentToTest';
+import { createHash, timingSafeEqual } from 'crypto';
+import { createWriteStream, promises as Fs } from 'fs';
 import * as http from 'http';
-import * as Tar from 'tar';
+import { isIP } from 'net';
+import * as Os from 'os';
 import * as Path from 'path';
 import { pathToRegexp } from 'path-to-regexp';
 import { PassThrough } from 'stream';
 import { pipeline } from 'stream/promises';
+import * as Tar from 'tar';
 import * as url from 'url';
 import { createGzip, gzipSync } from 'zlib';
 import IAssignment, { AssignmentType } from '../interfaces/IAssignment';
@@ -19,34 +25,45 @@ interface IRequestParams {
   userId: string;
   userAgentId?: string;
   assignmentId?: string;
-  dataDir?: string;
-  userAgentsToTestPath?: string;
-}
-
-interface IAssignmentsById {
-  [id: string]: IAssignment;
 }
 
 interface IActiveUser {
   id: string;
-  assignmentsById: IAssignmentsById;
-  dataDir?: string;
+  assignmentsById: Map<string, IAssignment>;
   isBasic?: boolean;
+  // files being written: downloads and deletes wait for them
+  pendingWrites: Set<Promise<void>>;
 }
 
-const DOWNLOAD = 'download';
-const downloadDir = '/tmp/double-agent-download-data';
+export interface IServerOptions {
+  // every request must send it as "Authorization: Bearer <token>". Default: DA_CONTROLLER_TOKEN
+  token?: string;
+  // the address to listen on. Default: DA_CONTROLLER_LISTEN_HOST, else every interface when there is a token and
+  // 127.0.0.1 when there isn't
+  host?: string;
+  // where profiles are written, one folder per user id. Emptied when the server starts.
+  dataDir?: string;
+}
+
+// user ids name folders: letters, digits, - and _
+const userIdPattern = /^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/;
+// an assignment id is a user id, or "<pickType>-<n>:<userAgentId>" for an over-time session
+const assignmentIdPattern = /^[A-Za-z0-9][A-Za-z0-9_:-]{0,199}$/;
+const maxRequestBodyBytes = 10 * 1024 * 1024;
 const MB = 1028 * 1028;
 // a gzipped tar archive with no files: two empty 512-byte blocks
 const emptyTarGz = gzipSync(Buffer.alloc(1024));
-if (existsSync(downloadDir)) rmSync(downloadDir, { recursive: true });
 
 export default class Server {
-  private activeUsersById: { [id: string]: IActiveUser } = {};
+  private readonly activeUsersById = new Map<string, IActiveUser>();
   private readonly collect: Collect;
   private readonly httpServer: http.Server;
   private readonly httpServerPort: number;
   private readonly routeMetaByRegexp: Map<RegExp, any> = new Map();
+  private readonly tokenDigest: Buffer | null;
+  private readonly host: string | undefined;
+  private readonly dataDir: string;
+  private realDataDir: string;
   private favicon: Buffer;
 
   private readonly endpointsByRoute = {
@@ -59,9 +76,16 @@ export default class Server {
     '/favicon.ico': this.sendFavicon.bind(this),
   };
 
-  constructor(collect: Collect, httpServerPort: number) {
+  constructor(collect: Collect, httpServerPort: number, options: IServerOptions = {}) {
     this.collect = collect;
     this.httpServerPort = httpServerPort;
+    const token = options.token ?? Config.collect.controllerToken ?? '';
+    this.tokenDigest = token ? sha256(token) : null;
+    this.host =
+      options.host ?? Config.collect.controllerListenHost ?? (token ? undefined : '127.0.0.1');
+    this.dataDir = Path.resolve(
+      options.dataDir ?? Path.join(Os.tmpdir(), 'double-agent-download-data'),
+    );
     this.httpServer = new http.Server(this.handleRequest.bind(this));
 
     Object.keys(this.endpointsByRoute).forEach(route => {
@@ -71,10 +95,28 @@ export default class Server {
     });
   }
 
-  public start(): Promise<void> {
-    return new Promise<void>(resolve => {
-      this.httpServer.listen(this.httpServerPort, resolve).on('error', err => console.log(err));
+  public async start(): Promise<void> {
+    if (!this.tokenDigest && !isLoopback(this.host)) {
+      throw new Error(
+        `collect-controller needs DA_CONTROLLER_TOKEN to listen on ${this.host || 'every interface'}. ` +
+          'Set it, or listen on a loopback address (DA_CONTROLLER_LISTEN_HOST=127.0.0.1).',
+      );
+    }
+    await this.prepareDataDir();
+    await new Promise<void>((resolve, reject) => {
+      this.httpServer.once('error', reject);
+      this.httpServer.listen(this.httpServerPort, this.host, () => {
+        this.httpServer.off('error', reject);
+        this.httpServer.on('error', error => console.log('collect-controller error', error));
+        resolve();
+      });
     });
+    if (!this.tokenDigest) {
+      console.log(
+        'collect-controller listens on %s only: set DA_CONTROLLER_TOKEN to take requests from other machines',
+        this.host,
+      );
+    }
   }
 
   public async close(): Promise<void> {
@@ -97,13 +139,33 @@ export default class Server {
 
     console.log('Assignment %s', `${req.headers.host}${req.url}`);
 
-    let endpoint;
-    const params = {};
+    if (!this.isAuthorized(req)) {
+      return sendJson(
+        res,
+        {
+          message:
+            'Send the collect-controller token: "Authorization: Bearer <DA_CONTROLLER_TOKEN>"',
+        },
+        401,
+      );
+    }
 
-    // pull from url query string
-    Object.entries(requestUrl.query).forEach(([key, value]) => {
-      params[key] = value;
-    });
+    const { query } = requestUrl;
+    if (query.dataDir !== undefined || query.userAgentsToTestPath !== undefined) {
+      return sendJson(
+        res,
+        {
+          message:
+            'dataDir and userAgentsToTestPath are not accepted: download the profiles (/download), and POST the user agents to test to /create',
+        },
+        400,
+      );
+    }
+
+    let endpoint;
+    const params = {} as IRequestParams;
+    if (typeof query.userId === 'string') params.userId = query.userId;
+    if (typeof query.userAgentId === 'string') params.userAgentId = query.userAgentId;
 
     // match endpoint and pull from url parameters
     for (const [regexp, meta] of this.routeMetaByRegexp.entries()) {
@@ -120,8 +182,29 @@ export default class Server {
     if (!endpoint) {
       return sendJson(res, { message: 'Not Found' }, 404);
     }
+    if (params.userId !== undefined && !userIdPattern.test(params.userId)) {
+      return sendJson(
+        res,
+        {
+          message:
+            'A userId has 1 to 100 letters, digits, - and _, and starts with a letter or digit',
+        },
+        400,
+      );
+    }
+    if (params.assignmentId !== undefined && !assignmentIdPattern.test(params.assignmentId)) {
+      return sendJson(res, { message: 'Invalid assignmentId' }, 400);
+    }
 
     await endpoint(req, res, params);
+  }
+
+  private isAuthorized(req: http.IncomingMessage): boolean {
+    if (!this.tokenDigest) return true;
+    const match = /^Bearer (.+)$/.exec(req.headers.authorization ?? '');
+    // both sides are hashed to the same length, so the comparison takes the same time for any token
+    const isMatch = timingSafeEqual(sha256(match?.[1] ?? ''), this.tokenDigest);
+    return isMatch && !!match;
   }
 
   private async sendFavicon(_, res: http.ServerResponse): Promise<void> {
@@ -136,79 +219,64 @@ export default class Server {
     res: http.ServerResponse,
     params: IRequestParams,
   ): Promise<void> {
-    const { userId, dataDir } = params;
+    const { userId } = params;
     if (!userId)
       return sendJson(res, { message: 'Please provide a userId header or query param' }, 500);
 
-    if (!this.activeUsersById[userId]) {
-      this.activeUsersById[userId] = {
-        id: userId,
-        dataDir: dataDir || DOWNLOAD,
-        assignmentsById: {},
-        isBasic: true,
-      };
+    let activeScraper = this.activeUsersById.get(userId);
+    if (!activeScraper) {
+      activeScraper = createActiveUser(userId);
+      activeScraper.isBasic = true;
+      this.activeUsersById.set(userId, activeScraper);
     }
 
-    const activeScraper = this.activeUsersById[userId];
-
-    for (const assignmentId of Object.keys(activeScraper.assignmentsById)) {
-      const assignment = activeScraper.assignmentsById[assignmentId];
+    for (const assignment of activeScraper.assignmentsById.values()) {
       const session = this.collect.getSession(assignment.sessionId);
       await this.collect.deleteSession(session);
-      delete activeScraper.assignmentsById[assignmentId];
     }
 
     const assignment = buildAssignment(userId, 0, params.userAgentId);
-    activeScraper.assignmentsById = { [assignment.id]: assignment };
+    activeScraper.assignmentsById = new Map([[assignment.id, assignment]]);
 
     params.assignmentId = assignment.id.toString();
     await this.activateAssignment(_, res, params);
   }
 
   private async createAssignments(
-    _,
+    req: http.IncomingMessage,
     res: http.ServerResponse,
     params: IRequestParams,
   ): Promise<void> {
     console.log('CREATE ASSIGNMENT');
-    const { userId, dataDir } = params;
+    const { userId } = params;
     if (!userId) {
       return sendJson(res, { message: 'Please provide a userId header or query param' }, 500);
     }
-    if (!params.userAgentsToTestPath) {
-      return sendJson(res, { message: 'Please provide a userAgentsToTestPath query param' }, 500);
+    if (req.method !== 'POST') {
+      return sendJson(
+        res,
+        { message: 'POST the user agents to test as JSON: { "userAgentsToTest": [...] }' },
+        405,
+      );
     }
 
-    const userAgentsToTestData = await Fs.readFile(params.userAgentsToTestPath, 'utf8');
-    const userAgentsToTest = JSON.parse(userAgentsToTestData) as IUserAgentToTest[];
-    this.activeUsersById[userId] = await this.createUser(userId, dataDir, userAgentsToTest);
+    const body = await readJsonBody(req, maxRequestBodyBytes);
+    if ('error' in body) return sendJson(res, { message: body.error }, body.status);
+    const userAgentsToTest = body.value?.userAgentsToTest as IUserAgentToTest[];
+    const invalid = findInvalidUserAgentToTest(userAgentsToTest);
+    if (invalid) return sendJson(res, { message: invalid }, 400);
 
-    const assignments = Object.values(this.activeUsersById[userId].assignmentsById).map(
-      assignment => {
-        return { ...assignment, pagesByPlugin: undefined };
-      },
-    );
+    const activeScraper = createActiveUser(userId);
+    for (const assignment of await buildAllAssignments(userAgentsToTest)) {
+      activeScraper.assignmentsById.set(assignment.id, assignment);
+    }
+    this.activeUsersById.set(userId, activeScraper);
+
+    const assignments = [...activeScraper.assignmentsById.values()].map(assignment => {
+      return { ...assignment, pagesByPlugin: undefined };
+    });
 
     sendJson(res, { assignments });
-  }
-
-  private async createUser(
-    id: string,
-    dataDir: string,
-    userAgentsToTest: IUserAgentToTest[],
-  ): Promise<{ id: string; dataDir: string; assignmentsById: IAssignmentsById }> {
-    const assignments = await buildAllAssignments(userAgentsToTest);
-    const assignmentsById: IAssignmentsById = {};
-
-    for (const assignment of assignments) {
-      assignmentsById[assignment.id] = assignment;
-    }
-
-    return {
-      id,
-      dataDir: dataDir || DOWNLOAD,
-      assignmentsById,
-    };
   }
 
   private async activateAssignment(
@@ -224,9 +292,8 @@ export default class Server {
       return sendJson(res, { message: 'Please provide a assignmentId header or query param' }, 500);
     }
 
-    const activeScraper = this.activeUsersById[userId];
-    const assignmentsById = activeScraper?.assignmentsById;
-    const assignment = assignmentsById ? assignmentsById[assignmentId] : null;
+    const activeScraper = this.activeUsersById.get(userId);
+    const assignment = activeScraper?.assignmentsById.get(assignmentId);
     if (!assignment) return sendJson(res, { message: 'Assignment not found' }, 500);
     if (assignment.sessionId)
       return sendJson(res, { message: 'Assignment already activated' }, 500);
@@ -239,16 +306,17 @@ export default class Server {
     assignment.sessionId = session.id;
     assignment.pagesByPlugin = session.generatePages();
 
-    if (activeScraper.dataDir) {
-      session.onSavePluginProfile = (plugin: Plugin, data: any, filenameSuffix: string) => {
-        const profilesDir = extractAssignmentProfilesDir(activeScraper, assignment);
-        const filename = `${plugin.id}${filenameSuffix ? `--${filenameSuffix}` : ''}`;
-        void this.saveFile(profilesDir, `${filename}.json`, data);
-      };
-    }
+    session.onSavePluginProfile = (plugin: Plugin, data: any, filenameSuffix: string) => {
+      const filename = `${plugin.id}${filenameSuffix ? `--${filenameSuffix}` : ''}`;
+      this.saveFile(
+        activeScraper,
+        [...assignmentDirParts(assignment), 'raw-data'],
+        `${filename}.json`,
+        data,
+      );
+    };
 
-    const dataDir = extractAssignmentDir(activeScraper, assignment);
-    sendJson(res, { assignment: { dataDir, ...assignment } });
+    sendJson(res, { assignment });
   }
 
   private async downloadAssignmentProfiles(
@@ -262,19 +330,31 @@ export default class Server {
     if (!assignmentId)
       return sendJson(res, { message: 'Please provide a assignmentId header or query param' }, 500);
 
-    const activeScraper = this.activeUsersById[userId];
-    const assignmentsById = activeScraper?.assignmentsById;
-    const assignment = assignmentsById ? assignmentsById[assignmentId] : null;
+    const activeScraper = this.activeUsersById.get(userId);
+    const assignment = activeScraper?.assignmentsById.get(assignmentId);
     if (!assignment) return sendJson(res, { message: 'Assignment not found' }, 500);
 
-    await this.saveMetaFiles(activeScraper, assignment);
-    const profilesDir = extractAssignmentProfilesDir(activeScraper, assignment);
+    this.saveMetaFiles(activeScraper, assignment);
+    await waitForWrites(activeScraper);
     const session = this.collect.getSession(assignment.sessionId);
     try {
+      const profilesDir = await this.userPath(
+        activeScraper,
+        ...assignmentDirParts(assignment),
+        'raw-data',
+      );
       await pipeDirToStream(profilesDir, res);
+    } catch (error) {
+      console.error('ERROR sending the profiles of %s', assignmentId, error);
+      res.destroy();
     } finally {
       await this.collect.deleteSession(session);
-      delete this.activeUsersById[userId];
+      this.activeUsersById.delete(userId);
+      // the user is gone, so nothing can download these again
+      await waitForWrites(activeScraper);
+      await Fs.rm(await this.userPath(activeScraper), { recursive: true, force: true }).catch(
+        error => console.error('ERROR removing the profiles of %s', userId, error),
+      );
     }
   }
 
@@ -286,17 +366,21 @@ export default class Server {
     const { userId } = params;
     if (!userId) return sendJson(res, { message: 'Please provide a userId query param' }, 500);
 
-    const activeScraper = this.activeUsersById[userId];
+    const activeScraper = this.activeUsersById.get(userId);
     if (!activeScraper) {
       return sendJson(res, { message: `No assignments were found for ${userId}` }, 404);
     }
-    for (const assignmentId of Object.keys(activeScraper.assignmentsById)) {
-      const assignment = activeScraper.assignmentsById[assignmentId];
-      this.saveMetaFiles(activeScraper, assignment);
+    for (const assignment of activeScraper.assignmentsById.values()) {
+      this.saveMetaFiles(activeScraper, assignment, this.collect.getSession(assignment.sessionId));
     }
+    await waitForWrites(activeScraper);
 
-    const profilesDir = extractBaseDir(activeScraper);
-    await pipeDirToStream(profilesDir, res).catch(console.error);
+    try {
+      await pipeDirToStream(await this.userPath(activeScraper), res);
+    } catch (error) {
+      console.error('ERROR sending the profiles of %s', userId, error);
+      res.destroy();
+    }
   }
 
   private async finishAssignments(
@@ -308,24 +392,21 @@ export default class Server {
     if (!userId)
       return sendJson(res, { message: 'Please provide a userId header or query param' }, 500);
 
-    const activeScraper = this.activeUsersById[userId];
-    const assignments = activeScraper ? Object.values(activeScraper.assignmentsById) : [];
+    const activeScraper = this.activeUsersById.get(userId);
     if (!activeScraper) {
       return sendJson(res, { message: `No assignments were found for ${userId}` }, 500);
     }
     console.log('Finish assignments %s', `${userId}`);
 
-    for (const assignment of assignments) {
+    for (const assignment of activeScraper.assignmentsById.values()) {
       const session = this.collect.getSession(assignment.sessionId);
-      void this.saveMetaFiles(activeScraper, assignment, session);
       await this.collect.deleteSession(session);
     }
-    delete this.activeUsersById[userId];
+    this.activeUsersById.delete(userId);
 
-    if (activeScraper.dataDir === DOWNLOAD) {
-      const dataDir = extractBaseDir(activeScraper);
-      await Fs.rm(dataDir, { recursive: true });
-    }
+    // the profiles were downloaded (/download): nothing stays on this machine
+    await waitForWrites(activeScraper);
+    await Fs.rm(await this.userPath(activeScraper), { recursive: true, force: true });
 
     sendJson(res, { finished: true });
   }
@@ -335,12 +416,13 @@ export default class Server {
     assignment: IAssignment,
     session?: Session,
   ): void {
-    const baseDirPath = extractAssignmentDir(activeScraper, assignment);
-    void this.saveFile(baseDirPath, 'assignment.json', assignment);
+    const dirParts = assignmentDirParts(assignment);
+    this.saveFile(activeScraper, dirParts, 'assignment.json', assignment);
     // when each page was requested, for how fast a scraper goes over time (paths only: no addresses or hosts)
     if (session?.requests?.length) {
-      void this.saveFile(
-        baseDirPath,
+      this.saveFile(
+        activeScraper,
+        dirParts,
         'requests.json',
         session.requests.map(x => ({
           time: x.time,
@@ -354,41 +436,152 @@ export default class Server {
     // this.saveFile(baseDirPath, 'session.json', session.toJSON());
   }
 
-  private async saveFile(dirPath: string, fileName: string, data: any): Promise<void> {
-    try {
-      const prevUmask = process.umask();
-      process.umask(0);
-      if (!(await existsAsync(dirPath))) {
-        await Fs.mkdir(dirPath, { recursive: true, mode: 0o775 });
-      }
-      const json = JSON.stringify(data, null, 2);
-      // greater than 1mb
-      if (Buffer.byteLength(json) > 1 * MB) {
-        fileName += '.gz';
-        const content = new PassThrough().end(json);
-        const writeStream = createWriteStream(`${dirPath}/${fileName}`);
-        await new Promise(resolve =>
-          content.pipe(createGzip()).pipe(writeStream).once('finish', resolve),
-        );
-      } else {
-        await Fs.writeFile(`${dirPath}/${fileName}`, json);
-      }
-      console.log(`SAVED ${dirPath}/${fileName}`);
-      process.umask(prevUmask);
-    } catch (error) {
-      console.log('ERROR trying to save file', { dirPath, fileName, error });
+  private saveFile(
+    activeScraper: IActiveUser,
+    dirParts: string[],
+    fileName: string,
+    data: any,
+  ): void {
+    const write = this.writeFile(activeScraper, dirParts, fileName, data).catch(error => {
+      console.log('ERROR trying to save file', { dirParts, fileName, error });
+    });
+    activeScraper.pendingWrites.add(write);
+    void write.then(() => activeScraper.pendingWrites.delete(write));
+  }
+
+  private async writeFile(
+    activeScraper: IActiveUser,
+    dirParts: string[],
+    fileName: string,
+    data: any,
+  ): Promise<void> {
+    const dirPath = await this.userPath(activeScraper, ...dirParts);
+    // only this user can read the profiles
+    await Fs.mkdir(dirPath, { recursive: true, mode: 0o700 });
+    await this.userPath(activeScraper, ...dirParts);
+
+    const json = JSON.stringify(data, null, 2);
+    // greater than 1mb
+    if (Buffer.byteLength(json) > 1 * MB) fileName += '.gz';
+    const filePath = Path.resolve(dirPath, fileName);
+    assertInside(dirPath, filePath);
+    if (fileName.endsWith('.gz')) {
+      await pipeline(
+        new PassThrough().end(json),
+        createGzip(),
+        createWriteStream(filePath, { mode: 0o600 }),
+      );
+    } else {
+      await Fs.writeFile(filePath, json, { mode: 0o600 });
     }
+    console.log(`SAVED ${filePath}`);
+  }
+
+  // A path in the user's folder. Refuses one outside the data folder, also when links in it point elsewhere.
+  private async userPath(activeScraper: IActiveUser, ...parts: string[]): Promise<string> {
+    const root = this.realDataDir ?? this.dataDir;
+    const path = Path.resolve(root, activeScraper.id, ...parts);
+    assertInside(root, path);
+    const realPath = await Fs.realpath(path).catch(() => null);
+    if (realPath) assertInside(root, realPath);
+    return path;
+  }
+
+  // Empties the data folder (what an earlier run left) and lets only this user read it.
+  private async prepareDataDir(): Promise<void> {
+    await Fs.rm(this.dataDir, { recursive: true, force: true });
+    await Fs.mkdir(this.dataDir, { recursive: true, mode: 0o700 });
+    const stats = await Fs.lstat(this.dataDir);
+    if (!stats.isDirectory() || (process.getuid && stats.uid !== process.getuid())) {
+      throw new Error(`${this.dataDir} must be a folder that this user owns`);
+    }
+    await Fs.chmod(this.dataDir, 0o700);
+    this.realDataDir = await Fs.realpath(this.dataDir);
   }
 }
 
-async function existsAsync(path: string): Promise<boolean> {
-  try {
-    await Fs.access(path);
-    return true;
-  } catch (_) {
-    return false;
+function createActiveUser(id: string): IActiveUser {
+  return { id, assignmentsById: new Map(), pendingWrites: new Set() };
+}
+
+async function waitForWrites(activeScraper: IActiveUser): Promise<void> {
+  await Promise.all([...activeScraper.pendingWrites]);
+}
+
+function sha256(value: string): Buffer {
+  return createHash('sha256').update(value).digest();
+}
+
+function isLoopback(host: string | undefined): boolean {
+  if (!host) return false;
+  if (host === 'localhost' || host === '::1') return true;
+  const ipv4 = host.replace(/^::ffff:/, '');
+  return isIP(ipv4) === 4 && ipv4.startsWith('127.');
+}
+
+function assertInside(root: string, path: string): void {
+  if (path !== root && !path.startsWith(`${root}${Path.sep}`)) {
+    throw new Error(`${path} is outside ${root}`);
   }
 }
+
+function isId(value: unknown): boolean {
+  return typeof value === 'string' && userIdPattern.test(value);
+}
+
+function findInvalidUserAgentToTest(userAgentsToTest: unknown): string | null {
+  if (!Array.isArray(userAgentsToTest) || !userAgentsToTest.length) {
+    return 'userAgentsToTest must be a list of user agents';
+  }
+  const pickTypes = Object.values(UserAgentToTestPickType) as string[];
+  for (const userAgent of userAgentsToTest) {
+    if (!userAgent || typeof userAgent !== 'object') return 'Each user agent to test is an object';
+    if (!isId(userAgent.operatingSystemId) || !isId(userAgent.browserId)) {
+      return 'operatingSystemId and browserId have letters, digits, - and _';
+    }
+    if (typeof userAgent.string !== 'string') return 'Each user agent to test needs its string';
+    if (
+      !Array.isArray(userAgent.pickTypes) ||
+      userAgent.pickTypes.some(x => !pickTypes.includes(x))
+    ) {
+      return `pickTypes may hold ${pickTypes.join(' and ')}`;
+    }
+    const usage = userAgent.usagePercent;
+    if (!usage || typeof usage !== 'object' || pickTypes.some(x => !Number.isFinite(usage[x]))) {
+      return `usagePercent needs a number for ${pickTypes.join(' and ')}`;
+    }
+  }
+  return null;
+}
+
+// Reads a JSON body of at most maxBytes. A larger one is read to its end and dropped, so the caller gets the answer.
+function readJsonBody(
+  req: http.IncomingMessage,
+  maxBytes: number,
+): Promise<{ value: any } | { error: string; status: number }> {
+  return new Promise(resolve => {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    req.on('data', (chunk: Buffer) => {
+      size += chunk.length;
+      if (size <= maxBytes) chunks.push(chunk);
+      else chunks.length = 0;
+    });
+    req.once('end', () => {
+      if (size > maxBytes) {
+        resolve({ error: `The body is over ${maxBytes} bytes`, status: 413 });
+        return;
+      }
+      try {
+        resolve({ value: JSON.parse(Buffer.concat(chunks).toString('utf8')) });
+      } catch {
+        resolve({ error: 'The body is not JSON', status: 400 });
+      }
+    });
+    req.once('error', () => resolve({ error: 'The body could not be read', status: 400 }));
+  });
+}
+
 function sendJson(res: http.ServerResponse, json: any, status = 200): void {
   res.writeHead(status, {
     'content-type': 'application/json',
@@ -396,25 +589,12 @@ function sendJson(res: http.ServerResponse, json: any, status = 200): void {
   res.end(JSON.stringify(json));
 }
 
-function extractBaseDir(activeScraper: IActiveUser): string {
-  if (activeScraper.dataDir === DOWNLOAD) {
-    return Path.join(downloadDir, activeScraper.id);
-  }
-  return activeScraper.dataDir;
-}
-
-function extractAssignmentDir(activeScraper: IActiveUser, assignment: IAssignment): string {
-  const baseDir = extractBaseDir(activeScraper);
+function assignmentDirParts(assignment: IAssignment): string[] {
   const isIndividual = assignment.type === AssignmentType.Individual;
   const folder = (
     isIndividual ? assignment.type : `${assignment.type}-${assignment.pickType}`
   ).toLowerCase();
-  return `${baseDir}/${folder}/${assignment.id}`;
-}
-
-function extractAssignmentProfilesDir(activeScraper: IActiveUser, assignment: IAssignment): string {
-  const baseDirPath = extractAssignmentDir(activeScraper, assignment);
-  return `${baseDirPath}/raw-data`;
+  return [folder, assignment.id];
 }
 
 async function pipeDirToStream(dirPath: string, res: http.ServerResponse): Promise<void> {

@@ -2,7 +2,8 @@ name: DA Check
 
 # Checks the deployed DoubleAgent server from outside: DNS for all four names, collect-controller on
 # port 3000, the plugin servers' ports, and a certificate that verifies for each name.
-# Runs after every Rsync deploy, and by hand. Uses variables DA_MAIN_DOMAIN and DA_CROSS_DOMAIN.
+# Runs after every Rsync deploy, and by hand. Uses variables DA_MAIN_DOMAIN and DA_CROSS_DOMAIN, and the
+# secret DA_CONTROLLER_TOKEN (collect-controller's token).
 
 on:
   workflow_dispatch:
@@ -27,7 +28,12 @@ jobs:
             echo "::error::Set the repository variables DA_MAIN_DOMAIN and DA_CROSS_DOMAIN."
             exit 1
           fi
+          if [ -z "$DA_CONTROLLER_TOKEN" ]; then
+            echo "::error::Set the repository secret DA_CONTROLLER_TOKEN (double-agent/server/README.md)."
+            exit 1
+          fi
           double-agent/server/check.sh "$MAIN" "$CROSS"
         env:
           MAIN: ${{ vars.DA_MAIN_DOMAIN }}
           CROSS: ${{ vars.DA_CROSS_DOMAIN }}
+          DA_CONTROLLER_TOKEN: ${{ secrets.DA_CONTROLLER_TOKEN }}

@@ -29,7 +29,8 @@ To start a `collect-controller`:
 `pnpm run 3-puppeteer` runs Puppeteer.
 
 - If you are operating in a different language, you can see the flow of assignments in the [AssignmentRunner](../double-agent/runner/lib/AssignmentRunner.ts) and [AssignmentsClient](../double-agent/runner/lib/AssignmentsClient.ts) classes.
-- Behind the scenes of the runner class, when you create a new Test suite, you tell the server where to point to your `userAgentsToTest.json` file that you generated during the Setup step above (eg, `./data/external/2-user-agents-to-test/userAgentsToTest.json`).
+- Behind the scenes of the runner class, when you create a new Test suite, the runner sends the contents of the `userAgentsToTest.json` file that you generated during the Setup step above (eg, `./data/external/2-user-agents-to-test/userAgentsToTest.json`) to the server, and downloads the profiles from it when all assignments have run.
+- If collect-controller has a token (`DA_CONTROLLER_TOKEN`), set the same `DA_CONTROLLER_TOKEN` where the runner runs. Without one, collect-controller only listens on 127.0.0.1.
 
 3. As tests run, you will see "profiles" of your raw data downloaded into `./data/external/3-assignments/`.
 4. After all tests are run, you can run `pnpm run 4` to generate `probe-ids` from all your profiles and compare them to real browser `probe-ids`. Under the `./data/external/4-assignment-results`, any entries in the `-signature` files are signatures that differed from the probeId. The corresponding file contains the test details of the failed tests.

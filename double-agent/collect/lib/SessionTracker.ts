@@ -1,12 +1,11 @@
 import { IAssignmentType } from '@double-agent/collect-controller/interfaces/IAssignment';
+import { randomBytes } from 'crypto';
 import * as http from 'http';
 import * as http2 from 'http2';
 import Config from '@double-agent/config';
 import Session from './Session';
 import PluginDelegate from './PluginDelegate';
 import BaseServer from '../servers/BaseServer';
-
-let sessionIdCounter = 0;
 
 export default class SessionTracker {
   private pluginDelegate: PluginDelegate = new PluginDelegate();
@@ -18,7 +17,8 @@ export default class SessionTracker {
     assignmentType: IAssignmentType,
     userAgentId: string,
   ): Promise<Session> {
-    const sessionId = String((sessionIdCounter += 1));
+    // random, so a session's id can't be worked out from another's
+    const sessionId = randomBytes(16).toString('hex');
     console.log('CREATED SESSION ', sessionId, userAgentId);
     const session = new Session(sessionId, userAgentId, assignmentType, this, this.pluginDelegate);
     await session.startServers();

@@ -72,10 +72,18 @@ export default class Config {
 
     // path to letsencrypt certs
     enableLetsEncrypt: parseEnvBool(env.LETSENCRYPT),
+
+    // collect-controller: the token every request must send ("Authorization: Bearer <token>"). Without one it
+    // only listens on a loopback address.
+    controllerToken: env.DA_CONTROLLER_TOKEN || undefined,
+    // the address collect-controller listens on. Unset: every interface with a token, 127.0.0.1 without
+    controllerListenHost: env.DA_CONTROLLER_LISTEN_HOST || undefined,
   };
 
   static runner = {
     assignmentsHost: env.DA_COLLECT_CONTROLLER_HOST,
+    // sent to collect-controller with every request
+    controllerToken: env.DA_CONTROLLER_TOKEN || undefined,
   };
 
   static readonly probesDataDir = probesDataDir;

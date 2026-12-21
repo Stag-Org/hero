@@ -13,7 +13,6 @@ export default interface IAssignment {
   usagePercent: number;
   pagesByPlugin?: { [pluginId: string]: ISessionPage[] };
   sessionId?: string;
-  dataDir?: string;
 }
 
 export enum AssignmentType {

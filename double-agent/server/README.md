@@ -7,7 +7,7 @@ sets the server up, deploys it and checks it. Tracking issue: [#3](https://githu
 | File | What it does |
 |---|---|
 | `provision.sh` | Run once as root on a fresh Ubuntu 24.04 machine: packages, Node 24, pm2, firewall, `.env`, `~/.npmrc`, certificates and their renewal. Safe to run again. |
-| `check.sh` | Tests the server from outside: DNS, port 3000, the plugin ports, and a certificate that verifies for each name. |
+| `check.sh` | Tests the server from outside: DNS, collect-controller on port 3000 (with its token), the plugin ports, and a certificate that verifies for each name. |
 | `env.template` | What `~/double-agent/.env` on the server holds. |
 | `aws-github-role.sh` | One-time AWS setup that lets the DA Server workflow start and stop the server's EC2 instance. |
 | [`../../.github/workflows/double-agent-server.yml`](../../.github/workflows/double-agent-server.yml) | DA Server: starts, stops or reports the server's EC2 instance, from GitHub Actions. |
@@ -34,10 +34,12 @@ machines you control: see [`browser-profiler/self-hosted/README.md`](../../brows
   cross-site names, because the HTTP servers use it for all three. `provision.sh` issues both with certbot's
   standalone server on port 80. DoubleAgent never listens on 80, so renewals need no downtime; a deploy hook
   restarts `da` afterwards so it loads the new certificates.
-- **Open ports:** 22, 80, 3000 (collect-controller, which hands out assignments) and 3001 to 20000 (each test
-  session starts its plugin servers here; check with `check.sh`). 443 is opened too but not used today. UDP 3478
-  is the WebRTC plugin's STUN server (`STUN_PORT`): without it the plugin still runs, but can't compare the
-  address it saw with the page's candidates. `provision.sh` sets up `ufw`; open the same ports in the cloud provider's firewall if it has one.
+- **Open ports:** 22, 80 and 3001 to 20000 (each test session starts its plugin servers here; check with
+  `check.sh`). 443 is opened too but not used today. UDP 3478 is the WebRTC plugin's STUN server (`STUN_PORT`):
+  without it the plugin still runs, but can't compare the address it saw with the page's candidates. Port 3000
+  (collect-controller) only for the machines that run assignments: see
+  [collect-controller's token](#collect-controllers-token). `provision.sh` sets up `ufw`; open the same ports in the
+  cloud provider's firewall if it has one.
 - **`~/.npmrc` with a `read:packages` token.** Built on its own, DoubleAgent installs `@stag-org/commons` and
   `@stag-org/real-user-agents` from GitHub Packages.
 
@@ -48,10 +50,11 @@ machines you control: see [`browser-profiler/self-hosted/README.md`](../../brows
 3. Copy `provision.sh` over and run it as root:
    ```bash
    scp double-agent/server/provision.sh root@<ip>:~
-   ssh root@<ip> 'MAIN_DOMAIN=da.example.com CROSS_DOMAIN=da-external.example.net CERT_EMAIL=ops@example.com ./provision.sh'
+   ssh root@<ip> 'MAIN_DOMAIN=da.example.com CROSS_DOMAIN=da-external.example.net CERT_EMAIL=ops@example.com CONTROLLER_ALLOW_FROM=anywhere ./provision.sh'
    ```
    Without `NPM_TOKEN` set it asks for the GitHub Packages token; use `ssh -t` so it can. If DNS hasn't
-   reached the machine yet, it skips the certificates; run it again later.
+   reached the machine yet, it skips the certificates; run it again later. For `CONTROLLER_ALLOW_FROM`, see
+   [collect-controller's token](#collect-controllers-token).
 4. Create a deploy key and let it log in as root:
    ```bash
    ssh-keygen -t ed25519 -N '' -C da-deploy -f da_deploy
@@ -64,6 +67,7 @@ machines you control: see [`browser-profiler/self-hosted/README.md`](../../brows
    |---|---|---|
    | Secret | `SSH_KEY` | contents of `da_deploy` (the private key) |
    | Secret | `KNOWN_HOSTS` | contents of `da_known_hosts` |
+   | Secret | `DA_CONTROLLER_TOKEN` | collect-controller's token: a long random value (`openssl rand -hex 32`). Rsync writes it to the server |
    | Secret | `PACKAGES_TOKEN` | optional: a `read:packages` token, if the workflow's own `GITHUB_TOKEN` can't read the `@stag-org` packages |
    | Variable | `BROWSERSTACK_PARALLEL` | the BrowserStack plan's parallel sessions (default 5; `1` on the smallest plan) |
    | Variable | `DA_SERVER` | the VM's IP address |
@@ -72,6 +76,36 @@ machines you control: see [`browser-profiler/self-hosted/README.md`](../../brows
    | Variable | `DA_COLLECT_CONTROLLER_HOST` | `http://<MAIN_DOMAIN>:3000` |
 
 6. Run the **Rsync** workflow from the Actions tab. It deploys, waits for port 3000 to answer, and runs the check.
+
+## collect-controller's token
+
+collect-controller (port 3000) creates the test sessions and hands out the profiles they record. It answers only
+requests that carry its token, `DA_CONTROLLER_TOKEN`, in an `Authorization: Bearer <token>` header, and refuses
+others with 401. The runners (`AssignmentsClient`), the browser profiler and `check.sh` send it when
+`DA_CONTROLLER_TOKEN` is set in their environment.
+
+- **On the server** the token is `DA_CONTROLLER_TOKEN` in `~/double-agent/.env` (mode 600). `provision.sh` writes
+  a random one, and the Rsync workflow replaces it with the repository secret `DA_CONTROLLER_TOKEN` on each
+  deploy, so the secret is the one to change. After changing the secret, run Rsync.
+- **Callers:** the Profiles, Profile:DOM, DA Check and DA Server workflows read the same secret. On your own
+  machines (self-hosted runners, `manualProfile`), set `DA_CONTROLLER_TOKEN` in the environment or in
+  `double-agent/.env`.
+- **Without a token** collect-controller listens on 127.0.0.1 only, which is enough on a laptop where the
+  runner and the server are the same machine. With one, it listens on every address;
+  `DA_CONTROLLER_LISTEN_HOST` picks a single address instead. Without a token, it won't start on an address
+  other than loopback.
+- **Firewall:** `provision.sh` opens port 3000 only to `CONTROLLER_ALLOW_FROM`: addresses or ranges, separated by
+  spaces or commas (`203.0.113.4 198.51.100.0/24`), or `anywhere`. GitHub's hosted runners have no fixed
+  addresses, so the Profiles and Profile:DOM workflows need `anywhere`, and the token is then the only check.
+  Without `CONTROLLER_ALLOW_FROM` the port stays closed to other machines.
+- **Profiles on the server** are kept under `/tmp/double-agent-download-data` (readable by root only) until the
+  runner has downloaded them and called `/finish`. Callers can no longer choose that folder.
+
+To move a server provisioned before collect-controller took a token: add the `DA_CONTROLLER_TOKEN` secret,
+run `provision.sh` again with the same names and `CONTROLLER_ALLOW_FROM` (or change the firewall by hand:
+`ufw delete allow 3000:20000/tcp`, `ufw allow 3001:20000/tcp`, `ufw allow 3000/tcp`), then run Rsync.
+
+DoubleAgent still runs as root under pm2: the TCP plugin's capture and the Let's Encrypt certificates need it.
 
 ## Starting and stopping the server
 
@@ -132,9 +166,11 @@ with a customer-managed key, and the role also needs `kms:CreateGrant` on that k
 ## Day to day
 
 - **Redeploy:** start the server if it is stopped (above), then run the Rsync workflow (it also runs on each published release), or `REMOTE=<ip> DA_SSH_KEY=da_deploy ./deploy.sh`
-  from `double-agent/`. `~/double-agent/.env` on the server is never overwritten.
+  from `double-agent/`. `~/double-agent/.env` on the server is never overwritten, except for its
+  `DA_CONTROLLER_TOKEN` line, which the Rsync workflow sets to the repository secret.
 - **Logs:** `REMOTE=<ip> DA_SSH_KEY=da_deploy ./login.sh`, then `pm2 logs da`.
-- **Check:** run the DA Check workflow, or `double-agent/server/check.sh <MAIN_DOMAIN> <CROSS_DOMAIN>`.
+- **Check:** run the DA Check workflow, or
+  `DA_CONTROLLER_TOKEN=<token> double-agent/server/check.sh <MAIN_DOMAIN> <CROSS_DOMAIN>`.
 - **Certificates:** certbot's systemd timer renews them; `certbot renew --dry-run` on the server tests it.
 - **Change a host name:** edit `~/double-agent/.env`, rerun `provision.sh` with the new names to issue
   certificates, redeploy, and update the repository variables.

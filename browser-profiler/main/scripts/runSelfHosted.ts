@@ -44,6 +44,15 @@ export default async function runSelfHosted(): Promise<void> {
   if (!process.env.DA_COLLECT_CONTROLLER_HOST) {
     throw new Error('Set DA_COLLECT_CONTROLLER_HOST, e.g. http://da.example.com:3000');
   }
+  const controllerHost = new URL(process.env.DA_COLLECT_CONTROLLER_HOST).hostname;
+  if (
+    !process.env.DA_CONTROLLER_TOKEN &&
+    !['localhost', '127.0.0.1', '[::1]'].includes(controllerHost)
+  ) {
+    throw new Error(
+      `Set DA_CONTROLLER_TOKEN to the token of the collect-controller at ${controllerHost} (DA_CONTROLLER_TOKEN in its ~/double-agent/.env)`,
+    );
+  }
 
   const runners = new SeleniumRunners();
   const plugins = getAllPlugins();
