@@ -55,14 +55,13 @@ RUN arch="$([ "$TARGETARCH" = arm64 ] && echo arm64 || echo x64)" \
   && tar -xJf "$file" -C /usr/local --strip-components=1 && rm "$file" \
   && node --version
 
-# The newest pnpm ${PNPM_MAJOR} (its latest-N tag on the registry), from its GitHub release (Node 26 doesn't ship corepack)
-RUN arch="$([ "$TARGETARCH" = arm64 ] && echo arm64 || echo x64)" \
-  && version="$(curl -fsSL https://registry.npmjs.org/-/package/pnpm/dist-tags \
+# The newest pnpm ${PNPM_MAJOR} (its latest-N tag on the registry). npm checks each tarball against the registry's
+# sha512 integrity, as the Node.js download above is checked against its checksums (#252). (Node 26 doesn't ship
+# corepack.)
+RUN version="$(curl -fsSL https://registry.npmjs.org/-/package/pnpm/dist-tags \
     | node -p "JSON.parse(require('fs').readFileSync(0, 'utf8'))['latest-${PNPM_MAJOR}']")" \
-  && mkdir -p /usr/local/lib/pnpm \
-  && curl -fsSL "https://github.com/pnpm/pnpm/releases/download/v${version}/pnpm-linux-${arch}.tar.gz" \
-    | tar -xz -C /usr/local/lib/pnpm \
-  && ln -s /usr/local/lib/pnpm/pnpm /usr/local/bin/pnpm \
+  && npm install --global --no-fund --no-audit "pnpm@${version}" \
+  && npm cache clean --force \
   && pnpm --version
 
 # uid 1001: the ubuntu image already has a user "ubuntu" with uid 1000. The secret mount below names it too.

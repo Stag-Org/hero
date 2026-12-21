@@ -63,7 +63,7 @@ class Log implements ILog {
     return this.log('error', action, data);
   }
 
-  public createChild(module, boundContext?: any): ILog {
+  public createChild(module: NodeModule, boundContext?: any): ILog {
     const Constructor = this.constructor;
     // @ts-ignore
     return new Constructor(module, {
@@ -264,7 +264,7 @@ class LogEvents {
   }
 }
 
-global.UlixeeLogInstances ??= { Log, LogEvents };
+(global as any).UlixeeLogInstances ??= { Log, LogEvents };
 export { Log, LogEvents, loggerSessionIdNames, hasBeenLoggedSymbol };
 
 export function injectLogger(builder: (module: NodeModule) => ILogBuilder): void {

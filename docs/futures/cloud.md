@@ -38,6 +38,12 @@ host finds no Core, and `examples/server.ts` starts a `CoreServer` without regis
 
 ## 1. A development-only Core service
 
+> **Status (December 2026):** the Docker route is done: the `server` target of `docker/Dockerfile`,
+> clients that read `HERO_CORE_HOST` and `HERO_CORE_AUTH_TOKEN`, `hero-core start` for a local Core,
+> and a runbook in [docker/README.md](../../docker/README.md#runbook). Hosting it on AWS is on hold;
+> if it is wanted, the machine starts only when used and stops itself when idle, with no load
+> balancer (clients reach it through AWS Session Manager port forwarding). Tracked in issue #153.
+
 ### What we already have
 
 - **`CoreServer`** (exported by `@stag-org/hero-core`) serves a Hero Core over WebSockets. It

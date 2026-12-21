@@ -135,20 +135,30 @@ jobs:
           fi
           echo "No route out, as intended."
 
-      # Hero's own probes for driver traces and replaced built-ins (end-to-end/test/stealth*.test.ts), on the
-      # current default Chrome. They serve their pages on localhost.
+      # Hero's own probes for driver traces and replaced built-ins (end-to-end/test/stealth*.test.ts), and the same
+      # probes on a session Patchright drives (externalDriver.test.ts), on each Chrome: in the gate the new Chrome
+      # must pass them too (#244). They serve their pages on localhost.
       - name: Run the leak probes
         working-directory: ./build
         run: |
-          ULX_DEFAULT_BROWSER_ID="$DEFAULT_BROWSER_ID" HERO_STEALTH_SCORE=1 NODE_ENV=test ULX_DATA_DIR=.data \
-            NODE_OPTIONS=--max-old-space-size=4096 \
-            pnpm exec jest end-to-end/test/stealthLeaks.test.js end-to-end/test/stealthBuiltins.test.js \
-            --runInBand --forceExit --testTimeout=120000
+          status=0
+          for browser in $BROWSER_IDS; do
+            echo "::group::leak probes on $browser"
+            ULX_DEFAULT_BROWSER_ID="$browser" HERO_STEALTH_SCORE=1 NODE_ENV=test ULX_DATA_DIR=.data \
+              NODE_OPTIONS=--max-old-space-size=4096 \
+              pnpm exec jest end-to-end/test/stealthLeaks.test.js end-to-end/test/stealthBuiltins.test.js \
+              end-to-end/test/externalDriver.test.js \
+              --runInBand --forceExit --testTimeout=120000 || status=1
+            echo "::endgroup::"
+          done
+          exit $status
 
       # One run per Chrome. On the plain run, a new failure fails the step. In the gate, each Chrome gets its own
       # reports folder and the comparison step decides for the new Chrome; a failure on the current default still
       # fails this step (#237).
       - name: Run detectors and DoubleAgent
+        # also after a leak probe failed: the detectors' results are reported either way
+        if: ${{ !cancelled() }}
         working-directory: ./build
         run: |
           status=0

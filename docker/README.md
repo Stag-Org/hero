@@ -61,6 +61,55 @@ docker run --rm --init --shm-size=2g -p 1818:1818 -e HERO_CORE_AUTH_TOKEN="$(ope
 - Put TLS in front (a load balancer or a reverse proxy) before it leaves a private network: the
   server itself speaks plain `ws://`.
 
+### Runbook
+
+The service is for development and testing: run it while scripts use it, and stop it after. Keep the
+token in your shell's secrets (not in a file in the repository), for example:
+
+```bash
+export HERO_CORE_AUTH_TOKEN="$(openssl rand -base64 33)"
+```
+
+- **Start it when it's needed.** `-p 127.0.0.1:1818:1818` keeps it on the machine itself; publish
+  it on another address only on a private network or behind TLS.
+
+  ```bash
+  docker run -d --name hero-core --init --shm-size=2g -p 127.0.0.1:1818:1818 \
+    -e HERO_CORE_AUTH_TOKEN="$HERO_CORE_AUTH_TOKEN" hero-core-service
+  docker inspect --format '{{.State.Health.Status}}' hero-core   # "healthy" once Core answers
+  ```
+
+  Clients on that machine then need only `HERO_CORE_HOST=localhost:1818` and the same
+  `HERO_CORE_AUTH_TOKEN`.
+
+- **Stop it when you're done.** `docker stop hero-core` sends SIGTERM: the server closes, Core shuts
+  its browsers down, and the container exits. Open sessions end with the server. To start it again
+  with the same token, run `docker start hero-core`; to remove it, `docker rm hero-core`.
+- **Read the logs.** `docker logs -f hero-core` shows the JSON lines (`started`, `stats` every
+  minute, `stopping`, `stopped`). `refused-to-start` means the token is missing or shorter than 32
+  characters. A client that gets 401 sends the wrong token; one that gets 426 spoke plain HTTP.
+- **Rotate the token.** Make a new one, then restart the container with it. Clients with the old one
+  get 401 until they have the new one.
+
+  ```bash
+  export HERO_CORE_AUTH_TOKEN="$(openssl rand -base64 33)"
+  docker rm -f hero-core
+  docker run -d --name hero-core --init --shm-size=2g -p 127.0.0.1:1818:1818 \
+    -e HERO_CORE_AUTH_TOKEN="$HERO_CORE_AUTH_TOKEN" hero-core-service
+  ```
+
+- **Deploy a new Hero version.** Rebuild the image with that version and replace the container.
+  Clients should use the same Hero version as the server.
+
+  ```bash
+  docker build -f docker/Dockerfile --secret id=npmrc,src=$HOME/.npmrc --target server \
+    --build-arg HERO_VERSION=<version> -t hero-core-service:<version> -t hero-core-service .
+  docker rm -f hero-core   # then start it again as above
+  ```
+
+- **If Chrome crashes or pages go blank**, check that the container has `--shm-size=2g` (Docker's
+  default 64 MB `/dev/shm` is too small for Chrome) and enough memory (about 1 GB per open session).
+
 ## GPU
 
 Not tested yet; see the GPU section of

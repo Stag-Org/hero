@@ -3,7 +3,7 @@ export function filterUndefined<T>(object: T, omitKeys?: string[]): Partial<T> {
   const result: Partial<T> = {};
   for (const [key, value] of Object.entries(object)) {
     if (omitKeys?.includes(key)) continue;
-    if (value !== undefined) result[key] = value;
+    if (value !== undefined) (result as any)[key] = value;
   }
   return result;
 }

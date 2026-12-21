@@ -5,7 +5,6 @@ void (async () => {
   await new Promise(resolve => {
     copyfiles(
       [
-        '-e "node_modules"',
         'browser-profiler/main/chrome-docker/*',
         'browser-profiler/main/chrome-docker/.dockerignore',
         'browser-profiler/.env*',
@@ -13,10 +12,10 @@ void (async () => {
         'double-agent/**/.env*',
         'agent/testing/certs/*.pem',
         'agent/mitm-socket/dist/**',
-        '-a',
         `${__dirname}/build`,
       ],
-      {},
+      // copyfiles' API takes options here: "-e" and "-a" in the list were read as file names (#253)
+      { all: true, exclude: '**/node_modules/**' },
       () => {
         // eslint-disable-next-line no-console
         console.log('Extra Files Copied');

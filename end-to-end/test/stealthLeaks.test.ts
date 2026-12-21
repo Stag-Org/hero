@@ -35,7 +35,10 @@ const describeOnLinux =
 
 // the emulator data for the profile the session claims
 const operatingSystemId = 'windows-11';
-const userAgent = '~ windows = 11';
+// pinned to the default Chrome (ULX_DEFAULT_BROWSER_ID): a selector without a version picks any installed one, and
+// the Chrome gate installs a second (#244)
+const chromeMajor = Number(defaultBrowserEngine!.version.major);
+const userAgent = `~ chrome >= ${chromeMajor} & chrome < ${chromeMajor + 1} & windows = 11`;
 
 interface ISnapshots {
   afterLoad: ILeakProbeState;

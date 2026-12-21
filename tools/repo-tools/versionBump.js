@@ -8,6 +8,14 @@ const workspaces = readWorkspaceGlobs(baseDir).filter(
   x => !x.startsWith('..') && !x.includes('/build'),
 );
 
+// a failed child process fails the bump (#248)
+function check(result, command) {
+  if (result.error) throw result.error;
+  if (result.status !== 0) {
+    throw new Error(`${command} exited with ${result.status ?? result.signal}`);
+  }
+}
+
 function restorePackageJson() {
   console.log('Restoring Package.json'); // eslint-disable-line no-console
   writeFileSync(`${baseDir}/package.json`, pkgJson);
@@ -16,10 +24,13 @@ function restorePackageJson() {
 (async () => {
   if (!workspaces.length) {
     const versionArgs = [process.argv[2] ?? 'patch'];
-    spawnSync('pnpm', ['version', ...versionArgs, '--no-git-tag-version'], {
-      cwd: baseDir,
-      stdio: 'inherit',
-    });
+    check(
+      spawnSync('pnpm', ['version', ...versionArgs, '--no-git-tag-version'], {
+        cwd: baseDir,
+        stdio: 'inherit',
+      }),
+      'pnpm version',
+    );
     return;
   }
 
@@ -33,7 +44,7 @@ function restorePackageJson() {
   process.once('exit', restorePackageJson);
   process.once('SIGINT', restorePackageJson);
   process.once('SIGTERM', restorePackageJson);
-  spawnSync(
+  const result = spawnSync(
     'pnpm',
     [
       'exec',
@@ -50,4 +61,8 @@ function restorePackageJson() {
     { cwd: baseDir, stdio: 'inherit' },
   );
   restorePackageJson();
-})().catch(console.error);
+  check(result, 'lerna version');
+})().catch(error => {
+  console.error(error); // eslint-disable-line no-console
+  process.exitCode = 1;
+});

@@ -39,6 +39,8 @@ const {
   ProxyPool,
   ProxyPoolError,
   redactProxyUrl,
+  LoadStatus,
+  HttpResponse,
 } = cjsImport;
 
 export {
@@ -71,15 +73,17 @@ export {
   ISuperStyleSheet,
   ISuperDocument,
   ISuperText,
+  IUserProfile,
   IElement,
   INode,
   IHTMLElement,
   INodeList,
   IHTMLCollection,
-  IUserProfile,
   ProxyPool,
   ProxyPoolError,
   redactProxyUrl,
+  LoadStatus,
+  HttpResponse,
 };
 
 export default cjsImport.default;

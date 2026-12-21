@@ -17,6 +17,7 @@ import {
   leakProbeServiceWorker,
   leakProbeWorker,
 } from '@stag-org/default-browser-emulator/test/assets/leakProbes';
+import { defaultBrowserEngine } from '@stag-org/default-browser-emulator';
 import { chromium } from 'patchright';
 import type { Browser as PwBrowser, Page as PwPage } from 'patchright';
 import * as http from 'http';
@@ -24,6 +25,11 @@ import * as Os from 'os';
 
 const describeLeaksOnLinux =
   process.env.HERO_STEALTH_SCORE === '1' && process.platform === 'linux' ? describe : describe.skip;
+
+// pinned to the default Chrome (ULX_DEFAULT_BROWSER_ID): a selector without a version picks any installed one, and
+// the Chrome gate installs a second (#244)
+const chromeMajor = Number(defaultBrowserEngine!.version.major);
+const windows11 = `~ chrome >= ${chromeMajor} & chrome < ${chromeMajor + 1} & windows = 11`;
 
 let httpsServer: ITestHttpServer<any>;
 const requests: { path: string; userAgent: string; platformHint: string }[] = [];
@@ -148,7 +154,7 @@ describe('allowExternalDriver', () => {
   it("opens Patchright's pages with the session's identity and network", async () => {
     const hero = new Hero({
       allowExternalDriver: true,
-      userAgent: '~ windows = 11',
+      userAgent: windows11,
       timezoneId: 'Asia/Tokyo',
     });
     Helpers.needsClosing.push(hero);
@@ -193,7 +199,7 @@ describe('allowExternalDriver', () => {
   });
 
   it("gives pages in a context Patchright creates the session's identity too", async () => {
-    const hero = new Hero({ allowExternalDriver: true, userAgent: '~ windows = 11' });
+    const hero = new Hero({ allowExternalDriver: true, userAgent: windows11 });
     Helpers.needsClosing.push(hero);
     const browser = await connect(hero);
     const otherContext = await browser.newContext();
@@ -233,7 +239,7 @@ describeLeaksOnLinux('allowExternalDriver driven by Patchright', () => {
   let afterEvaluation: ILeakProbeState;
 
   beforeAll(async () => {
-    const hero = new Hero({ allowExternalDriver: true, userAgent: '~ windows = 11' });
+    const hero = new Hero({ allowExternalDriver: true, userAgent: windows11 });
     Helpers.needsClosing.push(hero);
     const browser = await connect(hero);
     const page = await browser.contexts()[0].newPage();

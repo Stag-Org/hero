@@ -37,6 +37,7 @@
     "double-agent-stacks/data/external/4-assignment-results",
     "plugins/default-browser-emulator/injected-scripts",
     "tools/repo-tools",
-    "docs"
+    "docs",
+    "**/test/**"
   ]
 }

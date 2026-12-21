@@ -18,11 +18,13 @@ name: Test Matrix
 #
 # Pushes and pull requests that change only documentation (Markdown files and docs/links.yaml) skip this workflow:
 # nothing it builds or tests reads them. The README support matrix check runs in "Check Docs" instead, on every push.
+#
+# Pushes run it on main only; any other branch runs it through its pull request. ('*' also left out every branch
+# with a slash in its name, and a branch with a pull request ran it twice.) (#250)
 on:
   push:
     branches:
-      - '*'
-      - '!gh-pages'
+      - main
     paths-ignore:
       - '**/*.md'
       - 'docs/links.yaml'
@@ -217,6 +219,11 @@ jobs:
       - name: Run Lint
         if: ${{ matrix.os == 'ubuntu-22.04' && matrix.node-version == 26 }}
         run: NODE_OPTIONS=--max-old-space-size=4096 pnpm run lint
+
+      - name: Repo tools tests (#248)
+        # tools/repo-tools is not a workspace, so Jest doesn't run its tests
+        if: ${{ matrix.os == 'ubuntu-22.04' && matrix.node-version == 26 }}
+        run: node --test tools/repo-tools/test/*.test.js
 
       - name: Strict TypeScript for the packages that pass it (#59)
         # each package with a tsconfig.strict.json compiles with strict: true; see issue #59 for the rest

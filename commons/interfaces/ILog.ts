@@ -1,6 +1,6 @@
 export default interface ILog extends IBoundLog<ILogData> {
   level?: string;
-  flush?();
+  flush?(): void;
 }
 
 export interface IBoundLog<Base = any> {
@@ -9,7 +9,7 @@ export interface IBoundLog<Base = any> {
   info<T extends Base>(action: string, data?: T): number;
   warn<T extends Base>(action: string, data?: T): number;
   error<T extends Base>(action: string, data?: T | { error: Error }): number;
-  createChild(module, boundData?: any): IBoundLog;
+  createChild(module: NodeModule, boundData?: any): IBoundLog;
 }
 
 export interface ILogData {

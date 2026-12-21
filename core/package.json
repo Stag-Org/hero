@@ -16,7 +16,6 @@
       "types": "./lib/*.d.ts",
       "require": "./lib/*.js"
     },
-    "./dbs": "./dbs",
     "./dbs/*": {
       "types": "./dbs/*.d.ts",
       "require": "./dbs/*.js"
@@ -28,10 +27,6 @@
     "./connections/*": {
       "types": "./connections/*.d.ts",
       "require": "./connections/*.js"
-    },
-    "./apis/*": {
-      "types": "./apis/*.d.ts",
-      "require": "./apis/*.js"
     }
   },
   "dependencies": {

@@ -56,8 +56,9 @@ export class SourceMapSupport {
     // ts-node does its own translations
     if (process.execArgv?.includes('ts-node')) return;
 
-    if (!Error[Symbol.for('source-map-support')]) {
-      Error[Symbol.for('source-map-support')] = true;
+    const installed = Error as unknown as Record<symbol, boolean>;
+    if (!installed[Symbol.for('source-map-support')]) {
+      installed[Symbol.for('source-map-support')] = true;
       Error.prepareStackTrace = this.prepareStackTrace.bind(this);
     }
   }
@@ -253,7 +254,11 @@ export class SourceMapSupport {
         errorString = ErrorPrototypeToString(error);
       }
     } else {
-      const name = error.name ?? error[Symbol.toStringTag] ?? error.constructor?.name ?? 'Error';
+      const name =
+        error.name ??
+        (error as unknown as Record<symbol, string>)[Symbol.toStringTag] ??
+        error.constructor?.name ??
+        'Error';
       const message = error.message ?? '';
       errorString = message ? `${name}: ${message}` : name;
     }
@@ -291,7 +296,7 @@ export class SourceMapSupport {
                 if (p === 'getColumnNumber') return () => position.column + 1;
                 if (p === 'toString') return CallSiteToString.bind(frame as IV8CallSite);
 
-                return target[p]?.bind(target);
+                return (target as any)[p]?.bind(target);
               },
             });
           }
@@ -307,7 +312,7 @@ export class SourceMapSupport {
 SourceMapSupport.install();
 
 // eslint-disable-next-line @typescript-eslint/explicit-function-return-type
-const ErrorPrototypeToString = err => Error.prototype.toString.call(err);
+const ErrorPrototypeToString = (err: Error): string => Error.prototype.toString.call(err);
 
 // This is copied almost verbatim from the V8 source code at
 // https://code.google.com/p/v8/source/browse/trunk/src/messages.js
