@@ -1,10 +1,10 @@
 {
   "name": "@stag-org/awaited-dom",
-  "version": "2.0.0-alpha.38",
+  "version": "2.0.0-alpha.39",
   "description": "AwaitedDOM: the W3C DOM as promise-returning TypeScript classes, used by Hero's client to query a remote page",
   "license": "MIT",
   "dependencies": {
-    "@stag-org/js-path": "2.0.0-alpha.38"
+    "@stag-org/js-path": "2.0.0-alpha.39"
   },
   "publishConfig": {
     "registry": "https://npm.pkg.github.com"

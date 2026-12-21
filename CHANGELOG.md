@@ -3,6 +3,66 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [2.0.0-alpha.39](https://github.com/Stag-Org/hero/compare/v2.0.0-alpha.38...v2.0.0-alpha.39) (2026-12-21)
+
+### BREAKING CHANGES
+
+* **core:** a client can no longer set the session options that choose what Core launches or how (`browserEngine`, `executablePath`, `launchArguments`, `proxyPort`, `noChromeSandbox`, `useRemoteDebuggingPort`, `allowExternalDriver`): a session that sets one is refused. Allow them where Core runs (`HeroCore.allowClientLaunchOptions` or `ULX_ALLOW_CLIENT_LAUNCH_OPTIONS`), or add your in-process connection with `{ trusted: true }`. See [MIGRATING.md](MIGRATING.md#13-core-decides-how-chrome-launches).
+* **core:** `goto`, and the storage origins of a restored `userProfile`, take `http:`, `https:`, `data:` and `about:blank` URLs only. `HeroCore.allowAnyNavigationScheme` (or `ULX_ALLOW_ANY_NAVIGATION_SCHEME`) allows others, such as `file:`. See [MIGRATING.md](MIGRATING.md#14-a-tab-opens-only-web-pages).
+* **core:** a new connection that creates a session with the `sessionId` of a session stored in the session database directory passes that session's `sessionToken`. See [MIGRATING.md](MIGRATING.md#15-reusing-a-stored-sessions-id-needs-its-token).
+* **core:** a client's `maxConcurrency` limits its own sessions only; Core's limit is `maxConcurrentClientCount`, set where Core starts. See [MIGRATING.md](MIGRATING.md#16-a-clients-maxconcurrency-no-longer-lowers-cores-limit).
+* **mitm-socket:** the package installs a downloaded `connect` only if it matches the `connect.checksum` the package carries, so a mirror (`ULX_MITM_SOCKET_RELEASES_URL`) serves the release's own files. Downloads through `HTTPS_PROXY` verify the server's certificate, and a `NO_PROXY` entry exempts only the hosts it names. See [MIGRATING.md](MIGRATING.md#17-smaller-behaviour-changes).
+* **all:** every strict type check also sets `noImplicitAny`. A navigation loader's `lifecycle` values are numbers, `IConnectionTransport.close()` returns `void`, and listener `options` are typed `unknown`. (#245, PR 299)
+
+### Features
+
+* **core:** each `HeroCore.allow*` switch can be turned on where Core starts: `ULX_ALLOW_CLIENT_LAUNCH_OPTIONS`, `ULX_ALLOW_ANY_NAVIGATION_SCHEME`, `ULX_ALLOW_DYNAMIC_PLUGIN_LOADING`, `ULX_ALLOW_SESSION_DB_DIRECTORY_OUTSIDE_DATA_DIR`, `ULX_ALLOW_EXTENSIONS_OUTSIDE_DATA_DIR` and `ULX_ALLOW_SESSION_ACCESS_FROM_ANY_CONNECTION`. A value set in code wins. See [Operator switches](docs/overview/configuration.md#operator-switches).
+* **core:** `HeroCore.addConnection(transport, { trusted: true })` marks a connection a script makes to a Core in its own process. It may set launch options and create a session with a stored session's `sessionId` without its token. `CoreServer` never sets it. See [A connection in your own process](docs/advanced-concepts/multiple-clients.md#a-connection-in-your-own-process).
+* **default-browser-emulator:** on Linux hosts, a session that claims macOS or Windows shows lookalikes of that system's fonts, from the font packages Hero names; `ULX_DISABLE_FONT_SETS=true` turns this off. Sessions that claim different systems no longer share a Chrome. (#265, PR 295)
+* **docker:** the Core service image builds for amd64 and arm64. (#153, PR 302, PR 307)
+
+### Bug Fixes
+
+* **core:** a session that fails to start, at any stage, or whose client disconnects while it starts, is closed at once and frees its browser context, pool slot, `sessionId`, database and log subscription. A connection can use a `sessionId` again after its session failed to start. (#185, #187, PR 289, PR 293)
+* **core:** browserless sessions count against Core's session limit; a session closed while it waits for a slot leaves the queue; a session whose client gave up waiting is not created, or is closed; every session records its own logs; a load wait that timed out no longer fails the next one; a page that fails to open no longer blocks the next pages; Core restarts in the same process. (#188 to #194, #206, PR 289)
+* **core:** a file set on a file input is written under its base name inside the upload's temp directory, and a name that resolves anywhere else is refused.
+* **core:** a `sessionDbDirectory` must be inside Core's `dataDir` by its real path too, also when a session resumes.
+* **core:** `hero.request` drops the caller's `Authorization`, `Cookie` and `Proxy-Authorization` headers on a redirect to another origin, as `fetch` does, follows only `http:` and `https:` redirects, and limits the decoded size of a response body.
+* **core:** commands a script sends while a `waitForState` check runs reach Core; `once()` listeners fire once; two listeners with the same source text both run; values a page returns keep their arrays, `Map`s and `Set`s. (#207 to #210, PR 292)
+* **core:** a user profile whose stored values contain `</script>` restores fully, an IndexedDB restore error fails session creation, and an exported profile keeps the IndexedDB records of origins the session has left. (#204, #214, #215, PR 292)
+* **core:** plugins with an asynchronous `configure` finish it before the browser or network stack starts. (#202, PR 292)
+* **client:** a chained read of `content`, `rows`, `sizes` or `host` resolves by the element type in the page, so `await document.querySelector('meta').content` is the meta's string. (#205, PR 294)
+* **commons:** plain data with a `__type` key stays plain data through the type serializer, a malformed entry stays data instead of throwing, and an entry one side can't revive is sent back as it came.
+* **net:** a WebSocket connection that sends an unreadable message is closed on its own; the process and its other connections keep running.
+* **agent:** `goBack()` and `goForward()` straight after a `goto()` to another site no longer fail with "Not attached to an active page". (PR 309)
+* **agent:** node redirects that lead back to a node already visited stop at the last node reached, and a nested path argument is looked up only from a `{ $$jsPath }` object.
+* **agent:** the warning about running Chrome as root names `ULX_NO_CHROME_SANDBOX`.
+* **mitm:** the proxy listens on 127.0.0.1 only and uses a password of its own for each session.
+* **mitm:** the proxy keeps at most `ULX_MITM_MAX_RECORDED_BODY_BYTES` of each recorded body (32 MiB by default), reads a body only as fast as the other side takes it, and keeps no cache of lower-cased header names.
+* **mitm:** a `Proxy-Authorization` header with no credentials is answered with a `407`, as a missing one is.
+* **mitm:** with the MITM cache on, a `304` is answered from the cached copy whose etag was sent; a system DNS lookup that times out is not cached; Chrome's CONNECT socket is closed when the proxy gives up on the tunnel; a request fails when its HTTP/2 connection can't be made. (#197, #211 to #213, PR 292)
+* **mitm-socket:** `connect` verifies website certificates unless a session sets `rejectUnauthorized: false`, and verifies an https upstream proxy's certificate separately.
+* **mitm-socket:** an `ACCEPT_CH` frame is read within its length, a message from `connect` that can't be read is skipped, and a socket that fails to handle its message is the only one closed. Pipe and helper messages are decoded whole. (#198 to #200, PR 292)
+* **default-browser-emulator:** with `upstreamProxyIpMask`, a session whose proxy exits from the host's own IP fails with `ERR_UPSTREAM_PROXY_EXIT` (reason `host-ip`). The IP lookup through an `http:` or `https:` proxy uses `https:`, and the host's own IP is looked up again after 5 minutes.
+* **default-browser-emulator:** `Sec-Fetch-User` is sent only when Chrome sends it. (#268, PR 301)
+* **default-browser-emulator:** the heap limit is patched on hosts with more than 32 GB of memory. (#304, PR 306)
+* **default-browser-emulator:** request header names are lower-cased without a cache that grew for the life of the process.
+* **mcp:** the domain rules apply to whatever page a tab ends up on (after redirects, `back`, or a page that navigates by itself), and snapshots show password fields without their value.
+* **timetravel:** the replay page never runs the recorded page's scripts. Replays keep text containing `,null`, and Time Travel's DOM state generator replays the last recorded response of a URL. (#186, #201, #203, PR 288, PR 294)
+* **agent:** a `*` anywhere in a URL pattern matches any text, and a network mock that answers with an empty body is sent to the page. (#195, #196, PR 288)
+* **double-agent:** collect-controller answers only requests that carry `DA_CONTROLLER_TOKEN`, and without one listens on 127.0.0.1 only; session ids are random. Run `server/provision.sh` and the Rsync workflow to set the token.
+* **double-agent:** the collect servers answer request errors instead of exiting, bound what they keep per connection, request and session, keep the UDP probe server running on socket errors, read at most 64 KB of a ClientHello, and hand out only free plugin ports.
+* **double-agent:** probe generation and the assignment runner fail closed; unchecked data is no longer scored as passing; the remaining collect, profiler and deploy fixes from the code review. (#216 to #222, #225 to #234, #236, #237, #240 to #243, #249, #254, PR 290, PR 296, PR 310)
+
+### Build
+
+* `pnpm run build` installs the `build` folder with `--frozen-lockfile`, and tests run without `--forceExit`. (#251, PR 303)
+* The ESM entry points export everything the CommonJS ones do, and published packages leave out compiled tests and AwaitedDOM's `docs.json`. (#246, #247, #255, #256, PR 298)
+* `version-check` fails on a mismatch, `version-bump` fails when `pnpm` or `lerna` does, and the Docker image installs pnpm through npm's integrity check. (#244, #248, #250, #252, #253, PR 298)
+* A re-run of the Release workflow keeps a published version's binaries.
+* Every commit on `main` gets a complete CI run, and only the newest commit's build publishes the built branch. (PR 308)
+* Workflows pin their actions to commits and check out without stored credentials. (PR 310)
+
 # [2.0.0-alpha.38](https://github.com/Stag-Org/hero/compare/v2.0.0-alpha.37...v2.0.0-alpha.38) (2026-12-20)
 
 ### BREAKING CHANGES
