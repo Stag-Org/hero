@@ -6,7 +6,12 @@ import * as Path from 'path';
 import { IProfileData } from './interfaces/IProfile';
 import xhrScript from './xhrScript';
 
-const axiosPath = require.resolve('axios').replace( `dist${Path.sep}node${Path.sep}axios`,`dist${Path.sep}browser${Path.sep}axios`);
+// the UMD build: it defines window.axios from a script tag (dist/browser is CommonJS and throws at module.exports, #230)
+export const axiosPath = Path.join(
+  Path.dirname(require.resolve('axios/package.json')),
+  'dist',
+  'axios.js',
+);
 const axiosJs = Fs.readFileSync(axiosPath);
 const axiosSourceMap = Fs.readFileSync(`${axiosPath}.map`);
 
@@ -15,7 +20,7 @@ export default class HttpHeadersPlugin extends Plugin {
     this.registerRoute('all', '/run', this.run);
 
     this.registerAsset('all', '/axios.js', this.axiosJs);
-    this.registerAsset('all', '/axios.min.map', this.axiosSourceMap);
+    this.registerAsset('all', '/axios.js.map', this.axiosSourceMap);
 
     this.registerRoute(
       'all',

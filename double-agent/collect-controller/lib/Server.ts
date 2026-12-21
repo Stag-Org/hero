@@ -349,11 +349,17 @@ export default class Server {
       res.destroy();
     } finally {
       await this.collect.deleteSession(session);
-      this.activeUsersById.delete(userId);
-      // the user is gone, so nothing can download these again
+      // only this assignment is done: the user's others can still be downloaded (#234)
+      activeScraper.assignmentsById.delete(assignmentId);
+      const isLastAssignment = activeScraper.assignmentsById.size === 0;
+      if (isLastAssignment) this.activeUsersById.delete(userId);
       await waitForWrites(activeScraper);
-      await Fs.rm(await this.userPath(activeScraper), { recursive: true, force: true }).catch(
-        error => console.error('ERROR removing the profiles of %s', userId, error),
+      // what was sent stays on this machine no longer; once the user is gone, nothing can download the rest
+      const removePath = isLastAssignment
+        ? await this.userPath(activeScraper)
+        : await this.userPath(activeScraper, ...assignmentDirParts(assignment));
+      await Fs.rm(removePath, { recursive: true, force: true }).catch(error =>
+        console.error('ERROR removing the profiles of %s', assignmentId, error),
       );
     }
   }
@@ -505,7 +511,8 @@ function createActiveUser(id: string): IActiveUser {
 }
 
 async function waitForWrites(activeScraper: IActiveUser): Promise<void> {
-  await Promise.all([...activeScraper.pendingWrites]);
+  // a write can start while others finish
+  while (activeScraper.pendingWrites.size) await Promise.all([...activeScraper.pendingWrites]);
 }
 
 function sha256(value: string): Buffer {

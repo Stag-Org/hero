@@ -141,7 +141,9 @@ export default class Analyze {
         );
         let humanScoreTotal: number | null = null;
         if (humanScoreIndividual !== null && humanScoreIndividual !== undefined) {
-          humanScoreTotal = humanScoreIndividual + humanScoreOverTime / 2;
+          // the lower of the two, like the scores it is made of: individual + overTime / 2 was never below the
+          // individual score, so failed over-time checks never lowered a session's total (#228)
+          humanScoreTotal = Math.min(humanScoreIndividual, humanScoreOverTime);
           if (humanScoreTotal > 100) humanScoreTotal = 100;
           if (humanScoreTotal < 0) humanScoreTotal = 0;
         }

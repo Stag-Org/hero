@@ -1,6 +1,6 @@
 import Plugin from '@double-agent/collect/lib/Plugin';
 import IRequestContext from '@double-agent/collect/interfaces/IRequestContext';
-import Http2Server from '@double-agent/collect/servers/Http2Server';
+import Http2Server, { IHttp2Connection } from '@double-agent/collect/servers/Http2Server';
 import Document from '@double-agent/collect/lib/Document';
 import Config from '@double-agent/config/index';
 import { IProfileData } from './interfaces/IProfile';
@@ -64,12 +64,11 @@ export default class Http2SessionPlugin extends Plugin {
   private saveSessions(ctx: IRequestContext) {
     const server = ctx.server as Http2Server;
     const id = ctx.session.id;
-    const sessionParam = `sessionId=${id}`;
     const profileData = <IProfileData>{
       sessions: [],
     };
     for (const session of server.sessions) {
-      const isMatch = session.activity.some(x => x.data?.path?.includes(sessionParam));
+      const isMatch = isConnectionForSession(session, id);
 
       if (isMatch) {
         profileData.sessions.push({
@@ -81,4 +80,17 @@ export default class Http2SessionPlugin extends Plugin {
     }
     ctx.session.savePluginProfileData<IProfileData>(this, profileData);
   }
+}
+
+/**
+ * Whether a connection carried requests for this collect session. Compares whole session ids: a substring match
+ * let session "1" claim the connections of sessions "10" to "19" (#227).
+ */
+export function isConnectionForSession(connection: IHttp2Connection, sessionId: string): boolean {
+  if (connection.sessionIds?.has(sessionId)) return true;
+  return connection.activity.some(x => {
+    const path: string | undefined = x.data?.path;
+    if (!path) return false;
+    return new URLSearchParams(path.split('?')[1] ?? '').get('sessionId') === sessionId;
+  });
 }

@@ -1,4 +1,4 @@
-import Plugin from '@double-agent/collect/lib/Plugin';
+import Plugin, { IPluginPage } from '@double-agent/collect/lib/Plugin';
 import IRequestContext from '@double-agent/collect/interfaces/IRequestContext';
 import Document from '@double-agent/collect/lib/Document';
 import { IProfileData, IVoice } from './interfaces/IProfile';
@@ -6,14 +6,14 @@ import script from './script';
 
 export default class BrowserSpeechPlugin extends Plugin {
   public initialize() {
+    const pages: IPluginPage[] = [];
     for (const protocol of ['http', 'https']) {
       this.registerRoute(protocol as any, '/', this.loadScript);
       this.registerRoute(protocol as any, '/save', this.save);
-      this.registerPages({
-        route: this.routes[protocol]['/'],
-        waitForReady: true,
-      });
+      pages.push({ route: this.routes[protocol]['/'], waitForReady: true });
     }
+    // one call: each registerPages replaces the pages before it (#229)
+    this.registerPages(...pages);
   }
 
   private loadScript(ctx: IRequestContext) {
