@@ -45,6 +45,21 @@ abstract class PageRunner implements IRunner {
 
   public abstract stop(): Promise<void>;
   protected abstract runPage(page: ISessionPage): Promise<void>;
+
+  /**
+   * For a page whose script opens the next page (#300): waits until the browser has left it, so the next step finds
+   * the next page already open instead of opening it itself.
+   */
+  protected async waitForUrlChange(
+    page: ISessionPage,
+    currentUrl: () => Promise<string>,
+  ): Promise<void> {
+    const end = Date.now() + pageTimeoutMs;
+    while ((await currentUrl()) === page.url) {
+      if (Date.now() > end) throw new Error('the page did not open the next page itself');
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
+  }
 }
 
 class HeroRunner extends PageRunner {
@@ -81,6 +96,10 @@ class HeroRunner extends PageRunner {
       await hero.waitForElement(element, { waitForVisible: true, timeoutMs: pageTimeoutMs });
       await hero.click(element);
       await hero.waitForLocation('change', { timeoutMs: pageTimeoutMs });
+      await hero.waitForLoad('DomContentLoaded', { timeoutMs: pageTimeoutMs });
+    }
+    if (page.navigatesItself) {
+      await this.waitForUrlChange(page, async () => await hero.url);
       await hero.waitForLoad('DomContentLoaded', { timeoutMs: pageTimeoutMs });
     }
   }
@@ -181,6 +200,7 @@ class ControlRunner extends PageRunner {
       await navigated;
       await loaded;
     }
+    if (page.navigatesItself) await this.waitForUrlChange(page, () => this.currentUrl());
   }
 
   private async currentUrl(): Promise<string> {

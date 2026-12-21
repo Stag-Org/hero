@@ -44,6 +44,22 @@ export default abstract class BaseRunner implements IRunner {
     console.log('--------------------------------------');
   }
 
+  /**
+   * For a page whose script opens the next page (#300): waits until the browser has left it, so the next step finds
+   * the next page already open instead of opening it itself.
+   */
+  protected async waitForUrlChange(
+    page: ISessionPage,
+    currentUrl: () => string | Promise<string>,
+    timeoutMs = 60e3,
+  ): Promise<void> {
+    const end = Date.now() + timeoutMs;
+    while ((await currentUrl()) === page.url) {
+      if (Date.now() > end) throw new Error(`${page.url} did not open the next page itself`);
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
+  }
+
   abstract stop(): Promise<void>;
   abstract runPage(assignment: IAssignment, page: ISessionPage, step: string): Promise<void>;
 }

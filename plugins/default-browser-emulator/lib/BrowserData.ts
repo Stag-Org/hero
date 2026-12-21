@@ -26,6 +26,7 @@ export default class BrowserData implements IBrowserData {
   private readonly baseDataDir: string;
   private readonly osDataDir: string;
   private domPolyfillFilename?: string;
+  private workerDomPolyfillFilename?: string;
 
   constructor(dataLoader: DataLoader, userAgentOption: IUserAgentOption) {
     const browserId = createBrowserId(userAgentOption);
@@ -102,18 +103,27 @@ export default class BrowserData implements IBrowserData {
   }
 
   /**
-   * The workers' polyfill for this host (#271): dom-polyfill-workers-when-runtime-<os>.json, made only from hosts that
-   * have their workers profiled (Linux).
+   * The workers' polyfill for this host (#271): dom-polyfill-workers-when-runtime-<os>[-<version>].json, made from the
+   * hosts whose workers are profiled (Linux; macOS by version, #305). The closest version to this host's is used.
    */
   public get workerDomPolyfill(): IDataWorkerDomPolyfill | undefined {
-    const path = `${this.osDataDir}/dom-polyfill-workers-when-runtime-${BrowserData.localOsMeta.name}.json`;
-    if (!Fs.existsSync(path)) return undefined;
-    return loadData(path);
+    try {
+      this.workerDomPolyfillFilename ??= extractPolyfillFilename(
+        this.osDataDir,
+        'dom-polyfill-workers-when-runtime',
+      );
+      return loadData(`${this.osDataDir}/${this.workerDomPolyfillFilename}`);
+    } catch (e) {
+      return undefined;
+    }
   }
 
   public get domPolyfill(): IDataDomPolyfill | undefined {
     try {
-      this.domPolyfillFilename ??= extractPolyfillFilename(this.osDataDir);
+      this.domPolyfillFilename ??= extractPolyfillFilename(
+        this.osDataDir,
+        'dom-polyfill-when-runtime',
+      );
       return loadData(`${this.osDataDir}/${this.domPolyfillFilename}`);
     } catch (e) {
       return undefined;
@@ -122,17 +132,19 @@ export default class BrowserData implements IBrowserData {
 }
 
 const polyfillFilesByDatadir: {
-  [dataDir: string]: { [osName: string]: { [osVersion: string]: string } };
+  [dataDirAndPrefix: string]: { [osName: string]: { [osVersion: string]: string } };
 } = {};
 
-function extractPolyfillFilename(dataDir: string): string {
-  let filenameMap = polyfillFilesByDatadir[dataDir];
+export function extractPolyfillFilename(dataDir: string, prefix: string): string {
+  const cacheKey = `${dataDir}:${prefix}`;
+  let filenameMap = polyfillFilesByDatadir[cacheKey];
   const localOsMeta = BrowserData.localOsMeta;
   if (!filenameMap) {
     filenameMap = {};
-    polyfillFilesByDatadir[dataDir] = filenameMap;
+    polyfillFilesByDatadir[cacheKey] = filenameMap;
+    const pattern = new RegExp(`^${prefix}-([a-z-]+)(-([0-9-]+))?\\.json$`);
     for (const filename of Fs.readdirSync(dataDir)) {
-      const matches = filename.match(/^dom-polyfill-when-runtime-([a-z-]+)(-([0-9-]+))?.json$/);
+      const matches = filename.match(pattern);
       if (!matches) continue;
 
       const [osName, _, osVersion] = matches.slice(1); // eslint-disable-line @typescript-eslint/naming-convention,@typescript-eslint/no-unused-vars
