@@ -68,9 +68,10 @@ Package these as a Core service for development and testing, run privately on AW
 - Publish to a private registry (Amazon ECR, or GitHub Container Registry under Stag-Org).
 
 **Machine.** One EC2 instance, x86-64 or Graviton (arm64): Stag-Org/chrome-versions has arm64 Linux
-builds from Chrome 156, and `@stag-org/chrome-app` 1.2.0 and later picks them. A `c7i.xlarge` (4
-vCPU, 8 GB) runs several Chrome sessions at once. Run the container with Docker and a systemd unit,
-or on ECS with Fargate. The single instance can be stopped outside working hours.
+builds from Chrome 156, and `@stag-org/chrome-app` 1.2.0 and later picks them. For Chrome 158 that
+takes `@stag-org/chrome-158-0` 8127.109.1 or later. A `c7i.xlarge` (4 vCPU, 8 GB) runs several
+Chrome sessions at once. Run the container with Docker and a systemd unit, or on ECS with Fargate.
+The single instance can be stopped outside working hours.
 
 **Access.**
 
