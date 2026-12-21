@@ -113,6 +113,8 @@ test('answers requests that expect 100-continue on the HTTP/2 port', async () =>
       );
       stream.on('continue', () => stream.end('body'));
       stream.on('response', headers => resolve(headers[':status'] as number));
+      // read the answer's body: a stream with unread data never closes, and client.close() waits for it
+      stream.resume();
       stream.on('error', reject);
       stream.setTimeout(5e3, () => reject(new Error('No answer')));
     });
