@@ -17,6 +17,10 @@ GitHub token that can read Stag-Org's packages:
 
 The token is passed as a build secret and is not kept in the image.
 
+The image builds for **amd64 only** for now: Stag-Org's Chrome downloads have no arm64 Linux build of
+Chrome 158 yet, so an arm64 build stops when it installs Chrome. On an Apple silicon Mac, add
+`--platform linux/amd64` to `docker build` and `docker run` (Docker emulates amd64, which is slower).
+
 ```bash
 docker build -f docker/Dockerfile --secret id=npmrc,src=$HOME/.npmrc -t hero .
 docker run --rm hero
