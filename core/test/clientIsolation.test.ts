@@ -302,7 +302,7 @@ describe('launch options', () => {
     const meta = await trusted.createSession({ ...options });
     const session = Session.get(meta.sessionId)!;
     Helpers.needsClosing.push(session);
-    expect(session.options[key]).toEqual(value);
+    expect(session.options[key as keyof ISessionCreateOptions]).toEqual(value);
 
     // other connections to the same Core are still refused
     const untrusted = await connect();
