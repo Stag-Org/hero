@@ -163,8 +163,8 @@ export default class Session
    * Returned only to the connection that creates this session. Another connection must present it to resume this
    * session or read its data.
    */
-  public readonly sessionToken = createSessionToken();
-  public readonly sessionTokenHash = hashSessionToken(this.sessionToken);
+  public readonly sessionToken: string;
+  public readonly sessionTokenHash: string;
   // other sessions whose data this session may read (eg, the session it resumes or replays), by id, with the
   // sessionTokenHash of the database that was checked
   public readonly readableSessionIds = new Map<string, string | undefined>();
@@ -188,8 +188,11 @@ export default class Session
     public core: Core,
     // the client is the program that runs Core (see ConnectionToHeroClient.isTrusted)
     isTrustedClient = false,
+    sessionToken = createSessionToken(),
   ) {
     super();
+    this.sessionToken = sessionToken;
+    this.sessionTokenHash = hashSessionToken(sessionToken);
 
     for (const key of Object.keys(options)) {
       if (
@@ -1086,12 +1089,14 @@ ${data}`,
 
   /**
    * Creates or resumes a session. isTrustedClient: the client is the program that runs Core, so it may choose how
-   * Chrome launches (see ConnectionToHeroClient.isTrusted).
+   * Chrome launches (see ConnectionToHeroClient.isTrusted). sessionToken: the token of a session this call creates. The
+   * connection makes it first, so it knows it if the session fails.
    */
   public static async create(
     options: ISessionCreateOptions,
     core: Core,
     isTrustedClient = false,
+    sessionToken?: string,
   ): Promise<{ session: Session; tab: Tab | null; isSessionResume: boolean }> {
     let session: Session | undefined;
     let tab: Tab | null = null;
@@ -1123,7 +1128,7 @@ ${data}`,
     try {
       if (!session) {
         await core.start();
-        session = new Session(options, core, isTrustedClient);
+        session = new Session(options, core, isTrustedClient, sessionToken);
         createdSession = session;
 
         await session.openBrowser();
@@ -1173,16 +1178,18 @@ ${data}`,
   }
 
   /**
-   * Finds the session whose database is at dbPath, open or stored, and returns its sessionTokenHash. Returns null if
-   * there is no database at dbPath.
+   * Finds the session whose database is at dbPath, open or stored, and returns its sessionTokenHash and whether the
+   * database has a session record. Returns null if there is no database at dbPath.
    */
   public static async findSessionTokenHash(
     sessionId: string,
     dbPath: string,
     core: Core,
-  ): Promise<{ sessionTokenHash?: string } | null> {
+  ): Promise<{ sessionTokenHash?: string; isRecorded: boolean } | null> {
     const live = Session.get(sessionId);
-    if (live?.db.path === dbPath) return { sessionTokenHash: live.sessionTokenHash };
+    if (live?.db.path === dbPath) {
+      return { sessionTokenHash: live.sessionTokenHash, isRecorded: true };
+    }
 
     let db: SessionDb;
     try {
@@ -1190,7 +1197,8 @@ ${data}`,
     } catch {
       return null;
     }
-    return { sessionTokenHash: db.session.get()?.sessionTokenHash };
+    const record = db.session.get();
+    return { sessionTokenHash: record?.sessionTokenHash, isRecorded: !!record };
   }
 
   public static get(sessionId: string | undefined): Session | undefined {

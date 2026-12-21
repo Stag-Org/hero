@@ -22,7 +22,7 @@ import { ICommandPresetMeta } from '../lib/Commands';
 import FrameEnvironment from '../lib/FrameEnvironment';
 import RemoteEvents from '../lib/RemoteEvents';
 import Session from '../lib/Session';
-import { isSessionTokenMatch } from '../lib/SessionTokens';
+import { createSessionToken, hashSessionToken, isSessionTokenMatch } from '../lib/SessionTokens';
 import Tab from '../lib/Tab';
 
 const { version } = require('../package.json');
@@ -66,6 +66,9 @@ export default class ConnectionToHeroClient
   // the sessionTokenHash of each session this connection created or was given (with its sessionToken). Kept after the
   // sessions close. A session id is not enough: a database in another directory, or a later one, can have the same id.
   private readonly sessionTokenHashes = new Set<string>();
+  // the database path of each sessionId this connection chose for a session that failed to start. A session that fails
+  // before it is recorded can leave a database with no session record, and only this connection may use that id again.
+  private readonly failedSessionDbPaths = new Set<string>();
   private activeCommandMessageIds = new Set<string>();
 
   constructor(
@@ -237,9 +240,17 @@ export default class ConnectionToHeroClient
     // a sessionId the client chooses can name a stored session. Using it again opens that database, so it needs that
     // session's token, unless the client is the program that runs Core (a trusted connection).
     const { sessionId: chosenId, sessionToken, sessionDbDirectory } = options;
+    let chosenDbPath: string | undefined;
     if (chosenId && !this.isTrusted) {
-      const dbPath = Session.getDbPath(chosenId, core, sessionDbDirectory);
-      await this.assertCanOpenSession(chosenId, dbPath, sessionToken, 'sessionToken', true);
+      chosenDbPath = Session.getDbPath(chosenId, core, sessionDbDirectory);
+      await this.assertCanOpenSession(
+        chosenId,
+        chosenDbPath,
+        sessionToken,
+        'sessionToken',
+        true,
+        this.failedSessionDbPaths.has(chosenDbPath),
+      );
     }
 
     const readableSessionIds = new Map<string, string | undefined>();
@@ -271,7 +282,18 @@ export default class ConnectionToHeroClient
       readableSessionIds.set(otherSessionId, sessionTokenHash);
     }
 
-    const { session, tab, isSessionResume } = await Session.create(options, core, this.isTrusted);
+    // a session that fails to start after it is built keeps its database under its token: make the token here, so
+    // this connection knows its hash and can use the id again
+    const newSessionToken = createSessionToken();
+    this.sessionTokenHashes.add(hashSessionToken(newSessionToken));
+    let created: Awaited<ReturnType<typeof Session.create>>;
+    try {
+      created = await Session.create(options, core, this.isTrusted, newSessionToken);
+    } catch (error) {
+      if (chosenDbPath) this.failedSessionDbPaths.add(chosenDbPath);
+      throw error;
+    }
+    const { session, tab, isSessionResume } = created;
     if (this.disconnectPromise) {
       // the client disconnected while the session was created: nobody is left to close a new one
       if (!isSessionResume) await session.close(true).catch(() => null);
@@ -357,6 +379,7 @@ export default class ConnectionToHeroClient
   /**
    * Checks that this connection created the session whose database is at dbPath, or presents its sessionToken, and
    * returns its sessionTokenHash. With `ifStored`, a dbPath that holds no database passes.
+   * With `ifUnrecorded`, so does a database with no session record (one left by this connection's failed session).
    */
   private async assertCanOpenSession(
     sessionId: string,
@@ -364,10 +387,12 @@ export default class ConnectionToHeroClient
     sessionToken: string | undefined,
     tokenOption: string,
     ifStored = false,
+    ifUnrecorded = false,
   ): Promise<string | undefined> {
     if (HeroCore.allowSessionAccessFromAnyConnection) return undefined;
     const found = await Session.findSessionTokenHash(sessionId, dbPath, this.requireCore());
     if (!found && ifStored) return undefined;
+    if (found && !found.isRecorded && ifUnrecorded) return undefined;
     const sessionTokenHash = found?.sessionTokenHash;
     if (this.canAccessSession(sessionTokenHash)) return sessionTokenHash;
     if (isSessionTokenMatch(sessionToken, sessionTokenHash)) return sessionTokenHash;

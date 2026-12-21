@@ -310,6 +310,38 @@ describe('session ownership', () => {
       expect(meta.sessionId).toBe(sessionId);
     });
 
+    it.each([
+      ['while it is built', { userAgent: '~ chrome = 1' }, null],
+      ['when its browser fails to launch', {}, 'getBrowser'],
+    ] as const)(
+      'lets only the connection whose session failed to start %s use its id again',
+      async (_stage, failingOptions, failingPoolMethod) => {
+        const connectionA = await connect();
+        const connectionB = await connect();
+        const sessionId = newSessionId('failed');
+
+        // a userAgent no browser matches fails before the session is recorded; a launch failure after
+        if (failingPoolMethod) {
+          jest
+            .spyOn(core.pool, failingPoolMethod)
+            .mockRejectedValueOnce(new Error('Simulated launch failure'));
+        }
+        await expect(connectionA.createSession({ sessionId, ...failingOptions })).rejects.toThrow();
+        expect(Session.get(sessionId)).toBeFalsy();
+        // the failed session's database stays
+        expect(Fs.existsSync(Path.join(core.sessionRegistry.defaultDir, `${sessionId}.db`))).toBe(
+          true,
+        );
+
+        await expect(connectionB.createSession({ sessionId })).rejects.toThrow(
+          'Pass its sessionToken as sessionToken',
+        );
+        const meta = await connectionA.createSession({ sessionId, sessionPersistence: false });
+        Helpers.needsClosing.push(Session.get(sessionId)!);
+        expect(meta.sessionId).toBe(sessionId);
+      },
+    );
+
     it('lets a trusted connection in the same process reuse the id of a stored session', async () => {
       const connectionA = await connect();
       const sessionId = newSessionId('trusted');
