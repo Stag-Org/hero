@@ -1300,5 +1300,10 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
   `ILifecycleEvents` already said, instead of `Date` objects, and `IConnectionTransport.close()`
   returns `void`. The `options` of `addEventListener`, `on` and `once` are typed `unknown` instead
   of an implicit `any`. _Unreleased, #245._
+- `pnpm run build` installs the `build` folder with `--frozen-lockfile`. The build's copy of
+  `pnpm-lock.yaml` lists only what the build's `package.json` files declare (the root keeps `jest`
+  and `cross-env`), so a dependency the lockfile doesn't pin now fails the build instead of being
+  resolved again. Tests run without `--forceExit`, locally and in CI: a test that leaves a socket,
+  server or process open keeps Jest from exiting instead of being hidden. _Unreleased, #251._
 
 Full details for each release are in [CHANGELOG.md](CHANGELOG.md).

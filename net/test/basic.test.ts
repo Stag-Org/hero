@@ -51,7 +51,10 @@ test('it can transport over websockets', async () => {
       ok: expect.any(Date),
     });
     expect(apiSpy).toHaveBeenCalledTimes(1);
+    await connectionToCore.disconnect();
   } finally {
-    server.close();
+    // close() stops new connections only; the server's side of each open one stays until it's terminated
+    for (const client of server.clients) client.terminate();
+    await new Promise(resolve => server.close(resolve));
   }
 });
