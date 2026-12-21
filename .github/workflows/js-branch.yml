@@ -9,7 +9,9 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # each commit on main gets its own group, so every commit on main is built (see lint-and-test.yml); "Publish
+  # branch" then publishes only the newest one. On other branches a new push cancels the run it replaces.
+  group: ${{ github.workflow }}-${{ github.ref }}${{ github.ref == 'refs/heads/main' && format('-{0}', github.sha) || '' }}
   cancel-in-progress: true
 
 jobs:
@@ -42,7 +44,9 @@ jobs:
           cache: pnpm
 
       - name: Build modules
-        run: pnpm install --frozen-lockfile && pnpm run build:dist
+        # pcap (DoubleAgent's TCP plugin, optional) needs libpcap-dev to compile, and nothing in this job uses it:
+        # don't build it here. The DoubleAgent server and the workflows that capture build it.
+        run: pnpm install --frozen-lockfile --allow-build='!pcap' && pnpm run build:dist
 
       - name: Set up Go 1.x
         uses: actions/setup-go@v7
@@ -66,6 +70,15 @@ jobs:
 
       - name: Publish branch
         run: |
+          # builds on main don't cancel each other, so they can finish out of order: only the build of the branch's
+          # newest commit publishes, so an older build never replaces a newer one
+          if [ "$GITHUB_REF_TYPE" = branch ]; then
+            newest="$(git ls-remote origin "refs/heads/$GITHUB_REF_NAME" | cut -f1)"
+            if [ "$newest" != "$GITHUB_SHA" ]; then
+              echo "::notice::Not publishing: $GITHUB_REF_NAME has a newer commit (${newest:-none}); its build publishes."
+              exit 0
+            fi
+          fi
           cd build-dist
           git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git config --global user.name "github-actions[bot]"

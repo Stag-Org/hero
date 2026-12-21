@@ -60,9 +60,13 @@ on:
         default: 0
 
 concurrency:
-  # a labeling run gets its own group so it doesn't cancel the regular run for the same commit; so does the weekly
-  # run, so it and a push to the default branch don't cancel each other
-  group: ${{ github.workflow }}-${{ github.ref }}${{ github.event.action == 'labeled' && format('-label-{0}', github.event.label.name) || '' }}${{ github.event_name == 'schedule' && '-weekly' || '' }}${{ inputs.worker_stress_rounds > 0 && '-worker-stress' || '' }}
+  # Each commit on main gets its own group, so every commit on main gets a complete run: merges in quick succession
+  # would otherwise cancel each other's runs (GitHub keeps one running and one waiting run per group, and drops the
+  # waiting one when another arrives, even without cancel-in-progress). On other branches and pull requests a new
+  # push cancels the run for the commit it replaces. A labeling run gets its own group so it doesn't cancel the
+  # regular run for the same commit; so does the weekly run, so it and a push to the default branch don't cancel
+  # each other.
+  group: ${{ github.workflow }}-${{ github.ref }}${{ github.ref == 'refs/heads/main' && format('-{0}', github.sha) || '' }}${{ github.event.action == 'labeled' && format('-label-{0}', github.event.label.name) || '' }}${{ github.event_name == 'schedule' && '-weekly' || '' }}${{ inputs.worker_stress_rounds > 0 && '-worker-stress' || '' }}
   cancel-in-progress: true
 
 env:
