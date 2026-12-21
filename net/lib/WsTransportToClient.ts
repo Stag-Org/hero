@@ -74,12 +74,18 @@ export default class WsTransportToClient
     this.isConnected = false;
     clearInterval(this.keepAlive);
     this.emit('disconnected', error);
-    this.events.close();
+    // the socket can still emit errors while it closes, so keep a no-op error listener
+    this.events.close('error');
   }
 
   private onMessage(message: WebSocket.Data): void {
     this.lastActivity = Date.now();
-    const payload = TypeSerializer.parse(message.toString(), 'CLIENT');
-    this.emit('message', payload);
+    try {
+      const payload = TypeSerializer.parse(message.toString(), 'CLIENT');
+      this.emit('message', payload);
+    } catch (error) {
+      // close only the connection that sent an unreadable message
+      this.disconnect(error as Error);
+    }
   }
 }

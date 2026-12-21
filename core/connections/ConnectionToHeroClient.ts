@@ -73,7 +73,12 @@ export default class ConnectionToHeroClient
   ) {
     super();
     this.isTrusted = options.trusted === true;
-    transport.on('message', message => this.handleRequest(message));
+    // a message that isn't a command fails only itself
+    transport.on('message', message =>
+      this.handleRequest(message).catch(error =>
+        log.error('ConnectionToClient.HandleRequestError', { error, sessionId: null }),
+      ),
+    );
     transport.once('disconnected', error => this.disconnect(error ?? undefined));
     this.sendEvent = this.sendEvent.bind(this);
     this.checkForAutoShutdown = this.checkForAutoShutdown.bind(this);

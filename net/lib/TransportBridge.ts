@@ -20,9 +20,15 @@ export default class TransportBridge {
     transport: ITypedEventEmitter<{ message: any }>,
   ): Promise<void> {
     await new Promise(process.nextTick);
-    if (this.shouldSerialize) {
-      message = TypeSerializer.parse(TypeSerializer.stringify(message), this.serializationMarker);
+    try {
+      if (this.shouldSerialize) {
+        message = TypeSerializer.parse(TypeSerializer.stringify(message), this.serializationMarker);
+      }
+      transport.emit('message', message);
+    } catch (error) {
+      // close only this connection when a message can't be delivered
+      this.transportToCore.disconnect();
+      this.transportToClient.emit('disconnected', error as Error);
     }
-    transport.emit('message', message);
   }
 }

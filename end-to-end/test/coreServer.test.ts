@@ -65,6 +65,19 @@ describe('CoreServer', () => {
     await expect(hero.document.querySelector('h1').textContent).resolves.toBe('Served');
   });
 
+  it('returns page data that has a __type key to a client unchanged', async () => {
+    const data = { name: 'Widget', offers: { __type: 'Map', value: 5 } };
+    koaServer.get('/core-server-data', ctx => {
+      ctx.body = `<html><body><script id="data" type="application/json">${JSON.stringify(data)}</script></body></html>`;
+    });
+    const hero = new Hero({ connectionToCore: { host: address, authToken } });
+    Helpers.needsClosing.push(hero);
+    await hero.goto(`${koaServer.baseUrl}/core-server-data`);
+    await expect(
+      hero.getJsValue('JSON.parse(document.getElementById("data").textContent)'),
+    ).resolves.toEqual(data);
+  });
+
   it('refuses a connection without the authToken', async () => {
     await expect(openRawSocket({})).resolves.toEqual({ status: 'refused', code: 401 });
     await expect(
@@ -83,6 +96,39 @@ describe('CoreServer', () => {
     await expect(
       openRawSocket({ authorization: `Bearer ${authToken}`, origin: 'https://evil.example' }),
     ).resolves.toEqual({ status: 'refused', code: 403 });
+    await expect(openRawSocket({ authorization: `Bearer ${authToken}` })).resolves.toEqual({
+      status: 'open',
+    });
+  });
+
+  it.each([
+    ['text that is not JSON', 'not json', 'closed'],
+    [
+      'an error with an unknown name',
+      JSON.stringify({ __type: 'Error', value: { name: 'Function', message: 'x' } }),
+      'answered',
+    ],
+    [
+      'an array with an unknown type',
+      JSON.stringify({ __type: 'ArrayBuffer64', value: 'AAAA', arrayType: 'Function' }),
+      'answered',
+    ],
+  ])('keeps serving after a client sends %s', async (_, message, expected) => {
+    const ws = new WebSocket(`ws://${address}/hero`, {
+      headers: { authorization: `Bearer ${authToken}` },
+    });
+    await new Promise(resolve => ws.once('open', resolve));
+    const outcome = new Promise<string>(resolve => {
+      ws.on('message', data => {
+        if (JSON.parse(String(data)).responseId === 'next') resolve('answered');
+      });
+      ws.once('close', () => resolve('closed'));
+    });
+    ws.send(message);
+    ws.send(JSON.stringify({ command: 'Core.connect', args: [{}], messageId: 'next' }));
+    await expect(outcome).resolves.toBe(expected);
+    ws.close();
+
     await expect(openRawSocket({ authorization: `Bearer ${authToken}` })).resolves.toEqual({
       status: 'open',
     });

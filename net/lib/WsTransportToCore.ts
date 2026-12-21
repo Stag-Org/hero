@@ -126,8 +126,13 @@ export default class WsTransportToCore
   }
 
   private onMessage(message: WebSocket.Data): void {
-    const payload = TypeSerializer.parse(message.toString(), 'REMOTE CORE');
-    this.emit('message', payload);
+    try {
+      const payload = TypeSerializer.parse(message.toString(), 'REMOTE CORE');
+      this.emit('message', payload);
+    } catch (_) {
+      // close only the connection that sent an unreadable message
+      this.disconnect();
+    }
   }
 
   private setHost(host: string): void {

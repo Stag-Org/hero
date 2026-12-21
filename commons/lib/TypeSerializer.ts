@@ -30,29 +30,25 @@ export default class TypeSerializer {
     // @ts-ignore
     typeof process !== 'undefined' && ('release' in process) && process.release?.name === 'node';
 
+  // Entries that parse or revive returned as they came, because this side can't revive them
+  // (a page has no Buffer). Created when first needed: the copy injected into pages has no
+  // static fields.
+  private static unrevivedEntries?: WeakSet<object>;
+
   public static parse(stringified: string, stackMarker = 'SERIALIZER'): any {
     return JSON.parse(stringified, this.reviver.bind(this, stackMarker));
   }
 
   public static revive(object: any, objectKey?: string): any {
-    if (!object || typeof object !== Types.object) return object;
-    // arrays stay arrays, and Map and Set entries are revived before the collection is built (#209)
-    if (Array.isArray(object)) return object.map(x => this.revive(x));
-    if (object.__type === Types.Map && Array.isArray(object.value)) {
-      return new Map(object.value.map((entry: any) => this.revive(entry)));
+    // revive children first, as JSON.parse does, so each value is revived once
+    if (object && typeof object === Types.object) {
+      object = Array.isArray(object)
+        ? object.map(x => this.revive(x))
+        : Object.fromEntries(
+            Object.entries(object).map(([key, value]) => [key, this.revive(value, key)]),
+          );
     }
-    if (object.__type === Types.Set && Array.isArray(object.value)) {
-      return new Set(object.value.map((entry: any) => this.revive(entry)));
-    }
-
-    const revived = this.reviver('SERIALIZER', objectKey, object);
-    if (revived !== object) return revived;
-
-    const response: Record<string, any> = {};
-    for (const [key, value] of Object.entries(object)) {
-      response[key] = this.revive(value, key);
-    }
-    return response;
+    return this.reviver('SERIALIZER', objectKey, object);
   }
 
   public static stringify<T>(
@@ -68,9 +64,11 @@ export default class TypeSerializer {
     options?: { ignoreProperties?: (keyof T)[]; sortKeys?: boolean },
   ): unknown {
     if (object === undefined || object === null) return object;
+    // send an entry this side couldn't revive back as it came, so a reader that can revives it
+    if (this.unrevivedEntries?.has(object as any)) return this.replaceValues(object, options);
 
     const replaced = this.typeReplacer('', object, { sortKeys: options?.sortKeys });
-    if (replaced !== object || (typeof replaced === 'object' && '__type' in replaced)) {
+    if (replaced !== object) {
       return replaced;
     }
 
@@ -78,20 +76,36 @@ export default class TypeSerializer {
       if (Array.isArray(object)) {
         return object.map(x => this.replace(x, options));
       }
-
-      const keys = Object.keys(object);
-
-      if (options?.sortKeys) keys.sort();
-      const response: any = {};
-      for (const key of keys) {
-        if (options?.ignoreProperties) {
-          if (options.ignoreProperties.includes(key as any)) continue;
-        }
-        response[key] = this.replace((object as any)[key], options);
-      }
-      return response;
+      return this.escapeTypeKey(this.replaceValues(object, options));
     }
     return object;
+  }
+
+  private static replaceValues(
+    object: any,
+    options?: { ignoreProperties?: any[]; sortKeys?: boolean },
+  ): Record<string, unknown> {
+    const keys = Object.keys(object);
+
+    if (options?.sortKeys) keys.sort();
+    const response: any = {};
+    for (const key of keys) {
+      if (options?.ignoreProperties) {
+        if (options.ignoreProperties.includes(key as any)) continue;
+      }
+      response[key] = this.replace(object[key], options);
+    }
+    return response;
+  }
+
+  // Data with its own "__type" key is sent as entries, so it parses back to the same plain
+  // data and is never revived as a type.
+  private static escapeTypeKey(object: Record<string, unknown>): object {
+    if (!Object.prototype.hasOwnProperty.call(object, '__type')) return object;
+    return {
+      __type: Types.object,
+      value: Object.entries(object).filter(([, value]) => value !== undefined),
+    };
   }
 
   private static typeReplacer(_: string, value: any, options?: { sortKeys?: boolean }): any {
@@ -137,8 +151,11 @@ export default class TypeSerializer {
         (value.name as string)?.endsWith?.('Error'))
     ) {
       const { name, message, stack, ...data } = value;
-      const extras = this.replace(data, options) as object;
-      return { __type: Types.Error, value: { name, message, stack, ...extras } };
+      const extras = this.replaceValues(data, options);
+      return {
+        __type: Types.Error,
+        value: this.escapeTypeKey({ name, message, stack, ...extras }),
+      };
     }
 
     if (value instanceof Map) {
@@ -224,11 +241,25 @@ export default class TypeSerializer {
   }
 
   private static reviver(stackMarker: string, _key: string | undefined, entry: any): any {
+    const revived = this.reviveEntry(stackMarker, entry);
+    if (revived === entry && entry?.__type && typeof entry === Types.object) {
+      this.unrevivedEntries ??= new WeakSet();
+      this.unrevivedEntries.add(entry);
+    }
+    return revived;
+  }
+
+  private static reviveEntry(stackMarker: string, entry: any): any {
     if (!entry || !entry.__type) return entry;
 
     const { value, __type: type } = entry;
 
     if (type === Types.number || type === Types.string || type === Types.boolean) return value;
+    if (type === Types.object) {
+      // the entries stringify writes; anything else stays as data
+      if (!Array.isArray(value) || !value.every(x => Array.isArray(x))) return entry;
+      return Object.fromEntries(value);
+    }
     if (type === Types.bigint) return BigInt(value);
     if (type === Types.URL) return new URL(value);
     if (type === Types.NaN) return Number.NaN;
@@ -244,7 +275,26 @@ export default class TypeSerializer {
         // case but its impossible for use here to know exactly what the goal is.
         return entry;
       }
-      return new (globalThis as any)[entry.arrayType](buffer.buffer);
+      // only typed array and DataView constructors; any other name stays as data
+      const arrayTypes = [
+        'Int8Array',
+        'Uint8Array',
+        'Uint8ClampedArray',
+        'Int16Array',
+        'Uint16Array',
+        'Int32Array',
+        'Uint32Array',
+        'Float16Array',
+        'Float32Array',
+        'Float64Array',
+        'BigInt64Array',
+        'BigUint64Array',
+        'DataView',
+      ];
+      const ArrayType =
+        arrayTypes.includes(entry.arrayType) && (globalThis as any)[entry.arrayType];
+      if (!ArrayType) return entry;
+      return new ArrayType(buffer.buffer);
     }
     if (type === Types.RegExp) return new RegExp(value[0], value[1]);
     if (type === Types.Map) {
@@ -254,13 +304,23 @@ export default class TypeSerializer {
       return new Set(value);
     }
     if (type === Types.Error) {
-      const { name, message, stack, ...data } = value;
-      const extras = this.revive(data);
+      // JSON.parse and revive have already revived the error's fields
+      const { name, message, stack, ...extras } = value;
       // errorTypes is undefined when this class runs inside a page (it is injected as source)
       let Constructor = this.errorTypes?.get(name);
       if (!Constructor) {
+        // only built-in errors are looked up by name; any other name revives as an Error
+        const builtInErrors = [
+          'Error',
+          'EvalError',
+          'RangeError',
+          'ReferenceError',
+          'SyntaxError',
+          'TypeError',
+          'URIError',
+        ];
         const globalScope: Record<string, unknown> = this.isNodejs ? global : globalThis;
-        Constructor = (globalScope[name] as typeof Error | undefined) || Error;
+        Constructor = builtInErrors.includes(name) ? (globalScope[name] as typeof Error) : Error;
       }
 
       const startStack = new Error('').stack?.slice(8) ?? ''; // "Error: \n" is 8 chars
