@@ -8,8 +8,9 @@ import * as Tar from 'tar';
 import * as Path from 'path';
 import { pathToRegexp } from 'path-to-regexp';
 import { PassThrough } from 'stream';
+import { pipeline } from 'stream/promises';
 import * as url from 'url';
-import { createGzip } from 'zlib';
+import { createGzip, gzipSync } from 'zlib';
 import IAssignment, { AssignmentType } from '../interfaces/IAssignment';
 import buildAllAssignments from './buildAllAssignments';
 import buildAssignment from './buildAssignment';
@@ -36,6 +37,8 @@ interface IActiveUser {
 const DOWNLOAD = 'download';
 const downloadDir = '/tmp/double-agent-download-data';
 const MB = 1028 * 1028;
+// a gzipped tar archive with no files: two empty 512-byte blocks
+const emptyTarGz = gzipSync(Buffer.alloc(1024));
 if (existsSync(downloadDir)) rmSync(downloadDir, { recursive: true });
 
 export default class Server {
@@ -80,6 +83,16 @@ export default class Server {
   }
 
   private async handleRequest(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
+    try {
+      await this.routeRequest(req, res);
+    } catch (error) {
+      console.log('ERROR answering %s', String(req.url).replace(/\n|\r/g, ''), error);
+      if (res.headersSent) res.destroy();
+      else sendJson(res, { message: 'Internal Server Error' }, 500);
+    }
+  }
+
+  private async routeRequest(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
     const requestUrl = url.parse(req.url, true);
 
     console.log('Assignment %s', `${req.headers.host}${req.url}`);
@@ -274,6 +287,9 @@ export default class Server {
     if (!userId) return sendJson(res, { message: 'Please provide a userId query param' }, 500);
 
     const activeScraper = this.activeUsersById[userId];
+    if (!activeScraper) {
+      return sendJson(res, { message: `No assignments were found for ${userId}` }, 404);
+    }
     for (const assignmentId of Object.keys(activeScraper.assignmentsById)) {
       const assignment = activeScraper.assignmentsById[assignmentId];
       this.saveMetaFiles(activeScraper, assignment);
@@ -401,8 +417,16 @@ function extractAssignmentProfilesDir(activeScraper: IActiveUser, assignment: IA
   return `${baseDirPath}/raw-data`;
 }
 
-async function pipeDirToStream(dirPath: string, stream: any): Promise<void> {
-  await new Promise<void>(async (resolve, reject) => {
+async function pipeDirToStream(dirPath: string, res: http.ServerResponse): Promise<void> {
+  const entries = (await Fs.readdir(dirPath).catch(() => [] as string[])).filter(
+    x => !x.startsWith('.'),
+  );
+  res.writeHead(200, { 'content-type': 'application/gzip' });
+  if (!entries.length) {
+    res.end(emptyTarGz);
+    return;
+  }
+  await pipeline(
     Tar.create(
       {
         gzip: true,
@@ -410,10 +434,8 @@ async function pipeDirToStream(dirPath: string, stream: any): Promise<void> {
         portable: true,
         filter: path => !path.startsWith('.'),
       },
-      await Fs.readdir(dirPath),
-    )
-      .pipe(stream)
-      .on('error', reject)
-      .on('finish', resolve);
-  });
+      entries,
+    ),
+    res,
+  );
 }

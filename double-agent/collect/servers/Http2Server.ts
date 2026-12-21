@@ -14,15 +14,28 @@ export interface IHttp2SessionActivity {
   data?: any;
 }
 
+// A connection, with what happened on it
+export interface IHttp2Connection {
+  session: http2.ServerHttp2Session;
+  id: string;
+  activity: IHttp2SessionActivity[];
+  // the collect sessions it carried requests for
+  sessionIds: Set<string>;
+  isClosed?: boolean;
+}
+
+// A browser's connection records a few dozen entries: one records at most this many
+const maxActivityPerConnection = 1000;
+const maxSessionIdsPerConnection = 50;
+// closed connections kept for open sessions, at most
+const maxClosedConnections = 1000;
+
 export default class Http2Server extends BaseServer {
-  public sessions: {
-    session: http2.ServerHttp2Session;
-    id: string;
-    activity: IHttp2SessionActivity[];
-  }[] = [];
+  public sessions: IHttp2Connection[] = [];
 
   private http2Server: http2.Http2SecureServer;
   private connectingFrameTap: Http2FrameTap | null = null;
+  private sessionTracker: IServerContext['sessionTracker'];
 
   constructor(port: number, routesByPath: IRoutesByPath) {
     super('http2', port, routesByPath);
@@ -30,6 +43,7 @@ export default class Http2Server extends BaseServer {
 
   public override async start(context: IServerContext): Promise<this> {
     await super.start(context);
+    this.sessionTracker = context.sessionTracker;
     const httpRequestHandler = createHttpRequestHandler(this, context);
     const websocketHandler = createWebsocketHandler(this, context);
     const options = <http2.SecureServerOptions>{
@@ -37,32 +51,44 @@ export default class Http2Server extends BaseServer {
       allowHTTP1: true, // allow http1 for older browsers
     };
 
-    this.http2Server = await new Promise<http2.Http2SecureServer>(resolve => {
+    {
       const server = http2.createSecureServer(options, httpRequestHandler);
       this.tapHttp2Connections(server);
       server.on('upgrade', websocketHandler);
       server.on('checkContinue', (request, response) => {
-        const session = this.sessions.find(x => x.session === request.stream.session);
-        session.activity.push({
-          type: 'checkContinue',
-          data: {
-            remoteWindowSize: session.session?.state?.remoteWindowSize,
-            headers: request.headers,
-          },
-        });
+        // an HTTP/1.1 request (allowHTTP1) has no stream or session
+        const session = this.sessions.find(x => x.session === request.stream?.session);
+        if (session && session.activity.length < maxActivityPerConnection) {
+          session.activity.push({
+            type: 'checkContinue',
+            data: {
+              remoteWindowSize: session.session?.state?.remoteWindowSize,
+              headers: request.headers,
+            },
+          });
+        }
         response.writeContinue();
+        // with a checkContinue listener, the server doesn't emit 'request': answer it here
+        void httpRequestHandler(request, response);
       });
       server.on('session', session => {
         const frameTap = this.connectingFrameTap;
         this.connectingFrameTap = null;
         if (frameTap) exposeSocketDetails(session, frameTap.socket);
 
-        const sessionActivity = {
+        const sessionActivity: IHttp2Connection = {
           session,
           id: `${session.socket.remoteAddress}:${session.socket.remotePort}`,
-          activity: [] as IHttp2SessionActivity[],
+          activity: [],
+          sessionIds: new Set(),
         };
-        const activity = sessionActivity.activity;
+        const activity = {
+          push(entry: IHttp2SessionActivity): void {
+            if (sessionActivity.activity.length < maxActivityPerConnection) {
+              sessionActivity.activity.push(entry);
+            }
+          },
+        };
         let hasRecordedOpeningFrames = false;
         session.on('connect', () => {
           activity.push({
@@ -87,6 +113,8 @@ export default class Http2Server extends BaseServer {
               remoteWindowSize: session.state?.remoteWindowSize,
             },
           });
+          sessionActivity.isClosed = true;
+          this.removeClosedConnections();
         });
         session.on('frameError', (frameType: number, errorCode: number, streamID: number) => {
           activity.push({
@@ -152,6 +180,7 @@ export default class Http2Server extends BaseServer {
               });
             }
           }
+          this.addSessionId(sessionActivity, headers[':path']);
           const headersFrame = frameTap?.getHeadersFrame(stream.id);
           activity.push({
             type: 'stream',
@@ -193,8 +222,9 @@ export default class Http2Server extends BaseServer {
           });
         });
       });
-      server.listen(this.port, () => resolve(server));
-    });
+      await this.listen(server);
+      this.http2Server = server;
+    }
 
     return this;
   }
@@ -203,6 +233,33 @@ export default class Http2Server extends BaseServer {
     this.sessions.forEach(x => x.session.close());
     this.http2Server.close();
     console.log(`HTTPS Server closed (port: ${this.port}`);
+  }
+
+  // Notes which collect session a request on this connection was for.
+  private addSessionId(connection: IHttp2Connection, path: string | undefined): void {
+    if (!path || connection.sessionIds.size >= maxSessionIdsPerConnection) return;
+    const sessionId = new URLSearchParams(path.split('?')[1] ?? '').get('sessionId');
+    if (sessionId && this.sessionTracker?.getSession(sessionId))
+      connection.sessionIds.add(sessionId);
+  }
+
+  // A closed connection stays while a session it carried requests for is open, as the http2-session plugin saves it
+  // with that session's profile. The others go, and the oldest beyond maxClosedConnections.
+  private removeClosedConnections(): void {
+    let closedCount = 0;
+    const kept: IHttp2Connection[] = [];
+    for (let i = this.sessions.length - 1; i >= 0; i -= 1) {
+      const connection = this.sessions[i];
+      if (connection.isClosed) {
+        const isForOpenSession = [...connection.sessionIds].some(id =>
+          this.sessionTracker?.getSession(id),
+        );
+        if (!isForOpenSession || closedCount >= maxClosedConnections) continue;
+        closedCount += 1;
+      }
+      kept.push(connection);
+    }
+    this.sessions = kept.reverse();
   }
 
   // Hand Node's http2 session a pass-through stream that records the client's frames. HTTP/1.1

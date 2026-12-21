@@ -30,6 +30,10 @@ const Flags = {
 // The frames at the start of a connection are kept, in order, up to the client's SETTINGS ACK (at
 // most this many). Chrome sends SETTINGS, WINDOW_UPDATE, HEADERS, then the ACK.
 const maxOpeningFrames = 6;
+// Browsers send a handful of PRIORITY frames, if any: a connection keeps at most this many
+const maxPriorityFrames = 64;
+// HEADERS frames not yet read by the session's 'stream' listener, at most
+const maxUnreadHeadersFrames = 256;
 
 export interface IHttp2StreamPriority {
   weight: number;
@@ -73,9 +77,11 @@ export default class Http2FrameTap extends Duplex {
     socket.on('error', error => this.destroy(error));
   }
 
-  // The first HEADERS frame of a stream (trailers are not recorded).
+  // The first HEADERS frame of a stream (trailers are not recorded). Each is read once.
   public getHeadersFrame(streamId: number): IHttp2HeadersFrame | undefined {
-    return this.headersByStreamId.get(streamId);
+    const frame = this.headersByStreamId.get(streamId);
+    this.headersByStreamId.delete(streamId);
+    return frame;
   }
 
   public override _read(): void {
@@ -162,7 +168,15 @@ export default class Http2FrameTap extends Duplex {
         if (payload.length >= offset + 5) frame.priority = readPriority(payload, offset);
       }
       this.headersByStreamId.set(streamId, frame);
-    } else if (type === 2 && payload.length >= 5) {
+      // a stream Node didn't open is never read: drop the oldest
+      if (this.headersByStreamId.size > maxUnreadHeadersFrames) {
+        this.headersByStreamId.delete(this.headersByStreamId.keys().next().value);
+      }
+    } else if (
+      type === 2 &&
+      payload.length >= 5 &&
+      this.priorityFrames.length < maxPriorityFrames
+    ) {
       this.priorityFrames.push({ streamId, ...readPriority(payload, 0) });
     }
   }

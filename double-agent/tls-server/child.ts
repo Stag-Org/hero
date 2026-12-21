@@ -15,6 +15,9 @@ let isShuttingDown = false;
 
 const tlsRecordTypeHandshake = 0x16;
 const millisToWaitForClientHello = 10e3;
+// A ClientHello takes a record or two of a few KB: one that isn't complete within these isn't read
+const maxClientHelloBytes = 64 * 1024;
+const maxClientHelloRecords = 16;
 
 process.on('disconnect', () => {
   shutdown('parent disconnect');
@@ -35,8 +38,15 @@ process.on('message', (message: any) => {
       return;
     }
     activeConnections.delete(response.connectionId);
-    if (response.headers) connection.res.writeHead(200, response.headers);
-    connection.res.end(response.body);
+    try {
+      if (response.status || response.headers) {
+        connection.res.writeHead(response.status ?? 200, response.headers);
+      }
+      connection.res.end(response.body);
+    } catch (err) {
+      console.log('Error answering connection %s', response.connectionId, err);
+      connection.res.destroy();
+    }
   }
 });
 
@@ -47,16 +57,16 @@ function start(options: { port: number; key?: string; cert?: string }): void {
 
     Object.assign(options, { sessionTimeout: 10 });
     childServer = https.createServer(options, onConnection);
-    childServer.on('error', err => {
-      process.send({ error: err.message });
+    childServer.on('error', (err: NodeJS.ErrnoException) => {
+      process.send({ error: err.message, code: err.code });
       console.log(err);
     });
 
     // Connections arrive here first: the ClientHello is read off the socket as sent, then the socket (with those bytes
     // put back) goes to the https server.
     frontServer = net.createServer(socket => readClientHello(socket));
-    frontServer.on('error', err => {
-      process.send({ error: err.message });
+    frontServer.on('error', (err: NodeJS.ErrnoException) => {
+      process.send({ error: err.message, code: err.code });
       console.log(err);
     });
     frontServer.listen(port, () => {
@@ -70,22 +80,30 @@ function start(options: { port: number; key?: string; cert?: string }): void {
 }
 
 function readClientHello(socket: net.Socket): void {
-  let received = Buffer.alloc(0);
+  const chunks: Buffer[] = [];
+  let receivedBytes = 0;
+  // the records are read again once this many bytes have arrived
+  let neededBytes = 1;
   const remote = `${socket.remoteAddress}:${socket.remotePort}`;
   const handOver = (): void => {
     clearTimeout(timeout);
     socket.removeListener('data', onData);
     socket.pause();
-    socket.unshift(received);
+    socket.unshift(Buffer.concat(chunks));
     childServer.emit('connection', socket);
   };
   const onData = (data: Buffer): void => {
-    received = Buffer.concat([received, data]);
-    if (received[0] !== tlsRecordTypeHandshake) return handOver();
-    const handshake = getHandshakeMessage(received);
-    if (handshake === undefined) return;
-    if (handshake) clientHellosByRemote.set(remote, handshake);
-    handOver();
+    chunks.push(data);
+    receivedBytes += data.length;
+    if (receivedBytes >= neededBytes) {
+      const handshake = getHandshakeMessage(Buffer.concat(chunks));
+      if (typeof handshake !== 'number') {
+        if (handshake) clientHellosByRemote.set(remote, handshake);
+        return handOver();
+      }
+      neededBytes = handshake;
+    }
+    if (receivedBytes > maxClientHelloBytes) handOver();
   };
   const timeout = setTimeout(handOver, millisToWaitForClientHello);
   socket.on('data', onData);
@@ -97,16 +115,19 @@ function readClientHello(socket: net.Socket): void {
 }
 
 /**
- * The first handshake message in these TLS records (5-byte header, then the fragment), or undefined if more bytes are
- * needed. A ClientHello can span records, so their fragments are joined. Null if the records aren't a handshake.
+ * The first handshake message in these TLS records (5-byte header, then the fragment), or the number of bytes needed
+ * to read further. A ClientHello can span records, so their fragments are joined. Null if the records aren't a
+ * handshake, or it takes more than maxClientHelloRecords.
  */
-function getHandshakeMessage(records: Buffer): Buffer | null | undefined {
+function getHandshakeMessage(records: Buffer): Buffer | null | number {
   const fragments: Buffer[] = [];
   let offset = 0;
-  while (offset + 5 <= records.length) {
+  while (offset < records.length) {
     if (records[offset] !== tlsRecordTypeHandshake) return null;
+    if (fragments.length === maxClientHelloRecords) return null;
+    if (offset + 5 > records.length) return offset + 5;
     const length = records.readUInt16BE(offset + 3);
-    if (offset + 5 + length > records.length) return undefined;
+    if (offset + 5 + length > records.length) return offset + 5 + length;
     fragments.push(records.subarray(offset + 5, offset + 5 + length));
     offset += 5 + length;
     const handshake = Buffer.concat(fragments);
@@ -115,7 +136,7 @@ function getHandshakeMessage(records: Buffer): Buffer | null | undefined {
       if (handshake.length >= messageLength) return handshake.subarray(0, messageLength);
     }
   }
-  return undefined;
+  return offset + 1;
 }
 
 function shutdown(reason?: string): void {

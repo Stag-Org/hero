@@ -9,6 +9,9 @@ import { cleanDomains, DomainType, getDomainType } from './DomainUtils';
 import BaseServer from '../servers/BaseServer';
 import Session from './Session';
 
+// The largest request body read. The biggest the plugins take are DOM exports, of a few MB.
+export const maxRequestBodyBytes = 64 * 1024 * 1024;
+
 export default async function extractRequestDetails(
   server: BaseServer,
   req: http.IncomingMessage | http2.Http2ServerRequest,
@@ -21,12 +24,8 @@ export default async function extractRequestDetails(
   const addr = `${req.socket.remoteAddress.replace(/^::ffff:/, '')}:${req.socket.remotePort}`;
   const requestUrl = server.getRequestUrl(req);
 
-  let body = '';
   let bodyJson: any = {};
-
-  for await (const chunk of req) {
-    body += chunk.toString();
-  }
+  const body = await readBody(req);
 
   if (req.headers['content-type'] === 'application/json') {
     bodyJson = JSON.parse(body);
@@ -69,6 +68,32 @@ export default async function extractRequestDetails(
     requestDetails,
     requestUrl,
   };
+}
+
+// Reads the body as UTF-8, joined before decoding so a character split between chunks stays whole. A body over
+// maxRequestBodyBytes is read to its end and dropped, and then throws an error with status 413, so the client can be
+// answered.
+function readBody(
+  req: http.IncomingMessage | http2.Http2ServerRequest | AsyncIterable<Buffer>,
+): Promise<string> {
+  // the tls-server's copy of a request has no body
+  if (!('on' in req)) return Promise.resolve('');
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    req.on('data', (chunk: Buffer | string) => {
+      size += chunk.length;
+      if (size <= maxRequestBodyBytes) chunks.push(Buffer.from(chunk));
+      else chunks.length = 0;
+    });
+    req.once('end', () => {
+      if (size <= maxRequestBodyBytes) return resolve(Buffer.concat(chunks).toString('utf8'));
+      const error = new Error(`The request body is over ${maxRequestBodyBytes} bytes`);
+      reject(Object.assign(error, { status: 413 }));
+    });
+    req.once('error', reject);
+    req.once('close', () => reject(new Error('The request closed before its end')));
+  });
 }
 
 export function getResourceType(httpMethod: string, pathname: string): ResourceType {

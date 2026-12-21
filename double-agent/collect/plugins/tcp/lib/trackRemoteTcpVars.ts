@@ -4,6 +4,7 @@ import { spawn, spawnSync } from 'child_process';
 import * as readline from 'readline';
 import Config from '@double-agent/config';
 import { createTcpdumpParser, ITcpSyn } from './parseTcpdump';
+import readPcapSyn from './readPcapSyn';
 
 let device = Config.collect.tcpNetworkDevice;
 // .env.defaults sets the macOS loopback (lo0). On Linux, use the configured device, else the first
@@ -19,16 +20,26 @@ const isDebug = !!Config.collect.tcpDebug;
 
 type IPacket = Partial<ITcpSyn> & { windowSize: number; ttl: number };
 
+// A request follows its SYN within moments: SYNs are kept this long, and at most this many
+const synTtlMs = 60e3;
+const maxSyns = 20e3;
+
 /**
  * Records each client's SYN on the server's port. Uses tcpdump when it is installed and allowed to capture (it reads
  * the options, MSS and window scale too, over IPv4 and IPv6), else the pcap module, which doesn't build on Node 26.
  */
 export default function trackRemoteTcpVars(serverPort: string | number) {
-  const packets: { [source: string]: IPacket } = {};
+  // by "address:port" of the client, oldest first
+  const packets = new Map<string, { packet: IPacket; time: number }>();
   const emitter = new EventEmitter();
   const record = (addr: string, packet: IPacket): void => {
-    if (packets[addr]) return;
-    packets[addr] = packet;
+    if (packets.has(addr)) return;
+    const now = Date.now();
+    for (const [oldAddr, entry] of packets) {
+      if (packets.size < maxSyns && now - entry.time < synTtlMs) break;
+      packets.delete(oldAddr);
+    }
+    packets.set(addr, { packet, time: now });
     emitter.emit(addr, packet);
   };
 
@@ -43,16 +54,18 @@ export default function trackRemoteTcpVars(serverPort: string | number) {
 
   // the SYN arrives before the request, so a missing one (capture not allowed, or stopped) won't come later
   async function waitForPacket(addr: string): Promise<IPacket | null> {
-    if (packets[addr]) return packets[addr];
+    const entry = packets.get(addr);
+    if (entry) return entry.packet;
     return await new Promise(resolve => {
-      const timeout = setTimeout(() => {
-        emitter.off(addr, resolve);
-        resolve(null);
-      }, 5e3);
-      emitter.once(addr, packet => {
+      const onPacket = (packet: IPacket): void => {
         clearTimeout(timeout);
         resolve(packet);
-      });
+      };
+      const timeout = setTimeout(() => {
+        emitter.off(addr, onPacket);
+        resolve(null);
+      }, 5e3);
+      emitter.once(addr, onPacket);
     });
   }
 
@@ -61,7 +74,6 @@ export default function trackRemoteTcpVars(serverPort: string | number) {
   try {
     // optional dependency (needs libpcap): when it is missing, this plugin reports an error instead of stopping the server
     const pcap: any = require('pcap'); // has to be 'any' so that it can deploy on windows
-    const tcpTracker = new pcap.TCPTracker();
     // @ts-ignore
     pcapSession = new pcap.PcapSession(
       true,
@@ -69,29 +81,20 @@ export default function trackRemoteTcpVars(serverPort: string | number) {
       `ip proto \\tcp and (tcp port ${serverPort || 443})`,
     );
 
-    if (isDebug) {
-      tcpTracker.on('session', session => {
-        console.log(`Start of session between ${session.src_name} and ${session.dst_name}`);
-      });
-
-      tcpTracker.on('end', session => {
-        console.log(`End of TCP session between ${session.src_name} and ${session.dst_name}`);
-      });
-    }
-
+    // read with readPcapSyn, not pcap.decode: it reads only the fields used here, within the captured bytes
     pcapSession.on('packet', raw_packet => {
-      const packet = pcap.decode.packet(raw_packet);
-      const ethPayload = packet.payload;
-      const ipv4 = ethPayload.payload;
-      const tcpPayload = ipv4.payload;
-      if (!tcpPayload || !ipv4) return;
-      const addr = `${ipv4.saddr}:${tcpPayload.sport}`;
-      record(addr, {
-        // store without hops
-        ttl: 2 ** Math.ceil(Math.log2(ipv4.ttl)),
-        windowSize: tcpPayload.windowSize,
-      });
-      tcpTracker.track_packet(packet);
+      try {
+        const syn = readPcapSyn(raw_packet);
+        if (!syn) return;
+        if (isDebug) console.log('SYN from %s', syn.source);
+        record(syn.source, {
+          // store without hops
+          ttl: 2 ** Math.ceil(Math.log2(syn.ttl)),
+          windowSize: syn.windowSize,
+        });
+      } catch (err) {
+        console.log('Error reading a captured packet', err);
+      }
     });
   } catch (err) {
     hasError = true;

@@ -31,6 +31,11 @@ export default class Http3UpgradePlugin extends Plugin {
     await UdpProbeServer.stopShared();
   }
 
+  public override async closeServersForSession(sessionId: string): Promise<void> {
+    await super.closeServersForSession(sessionId);
+    this.pageTimeBySessionId.delete(sessionId);
+  }
+
   private advertise(ctx: IRequestContext): void {
     ctx.res.setHeader('alt-svc', `h3=":${Config.collect.stunPort}"; ma=3600`);
   }

@@ -1,6 +1,8 @@
 import * as dgram from 'dgram';
 
 const magicCookie = 0x2112a442;
+// what each map of senders keeps at most (the oldest go first)
+const maxEntries = 50e3;
 
 /**
  * One UDP port (STUN_PORT) that DoubleAgent's plugins share:
@@ -47,14 +49,28 @@ export default class UdpProbeServer {
   public async start(): Promise<void> {
     for (const type of ['udp4', 'udp6'] as const) {
       const socket = dgram.createSocket({ type, ipv6Only: type === 'udp6' });
-      socket.on('message', (message, remote) => this.onMessage(socket, message, remote));
+      socket.on('message', (message, remote) => {
+        try {
+          this.onMessage(socket, message, remote);
+        } catch (error) {
+          console.log('UDP probe server: error reading a message from %s', remote.address, error);
+        }
+      });
       const isListening = await new Promise<boolean>(resolve => {
-        socket.once('error', () => resolve(false));
-        socket.bind(this.port, type === 'udp4' ? '0.0.0.0' : '::', () => resolve(true));
+        const onBindError = (): void => resolve(false);
+        socket.once('error', onBindError);
+        socket.bind(this.port, type === 'udp4' ? '0.0.0.0' : '::', () => {
+          socket.off('error', onBindError);
+          resolve(true);
+        });
       });
       // hosts without IPv6 can't bind udp6
-      if (isListening) this.sockets.push(socket);
-      else socket.close();
+      if (isListening) {
+        socket.on('error', error => console.log('UDP probe server error', error));
+        this.sockets.push(socket);
+      } else {
+        socket.close();
+      }
     }
     if (!this.sockets.length) {
       throw new Error(`The UDP probe server couldn't listen on UDP ${this.port}`);
@@ -83,25 +99,31 @@ export default class UdpProbeServer {
     const now = Date.now();
     const quicVersion = readQuicInitialVersion(message);
     if (quicVersion) {
-      this.quicByAddress.set(address, { version: quicVersion, time: now });
-      prune(this.quicByAddress, now);
+      setLatest(this.quicByAddress, address, { version: quicVersion, time: now });
       return;
     }
 
+    // port 0 can't be answered
+    if (!remote.port) return;
     const response = createBindingResponse(message, remote.address, remote.port);
     if (!response) return;
-    this.sourceByPort.set(remote.port, { address, time: now });
-    prune(this.sourceByPort, now);
-    socket.send(response, remote.port, remote.address);
+    setLatest(this.sourceByPort, remote.port, { address, time: now });
+    socket.send(response, remote.port, remote.address, error => {
+      if (error) console.log('UDP probe server: could not answer %s', remote.address, error);
+    });
   }
 }
 
-// keep the last 10 minutes once a map grows large (ports and addresses are reused)
-function prune<K>(map: Map<K, { time: number }>, now: number): void {
+// Sets the entry last, so the map stays in time order. Keeps the last 10 minutes once a map grows large (ports and
+// addresses are reused), and never more than maxEntries.
+function setLatest<K, V extends { time: number }>(map: Map<K, V>, key: K, value: V): void {
+  map.delete(key);
+  map.set(key, value);
   if (map.size <= 10e3) return;
-  const cutoff = now - 10 * 60e3;
-  for (const [key, entry] of map) {
-    if (entry.time < cutoff) map.delete(key);
+  const cutoff = value.time - 10 * 60e3;
+  for (const [oldKey, entry] of map) {
+    if (entry.time >= cutoff && map.size <= maxEntries) break;
+    map.delete(oldKey);
   }
 }
 

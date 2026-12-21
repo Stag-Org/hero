@@ -53,6 +53,8 @@ export interface IPluginPage {
   data?: any;
 }
 
+// The ports plugin servers listen on. Each is handed out once until it is released, also after the counter wraps.
+const portsInUse = new Set<number>();
 const releasedPorts: number[] = [];
 let portCounter = Config.collect.pluginStartingPort;
 
@@ -161,16 +163,24 @@ export default abstract class Plugin extends EventEmitter implements IPlugin {
   }
 
   public async stop(): Promise<void> {
-    await Promise.all([this.http2Server?.stop(), this.httpServer?.stop(), this.httpsServer.stop()]);
+    await Promise.all([
+      this.http2Server?.stop(),
+      this.httpServer?.stop(),
+      this.httpsServer?.stop(),
+    ]);
+    for (const server of [this.http2Server, this.httpServer, this.httpsServer]) {
+      if (server) releasePort(server.port);
+    }
     for (const tls of Object.values(this.tlsServerBySessionId)) {
       await tls.stop();
+      releasePort(tls.port);
     }
   }
 
   public async closeServersForSession(sessionId: string): Promise<void> {
     if (!this.tlsServerBySessionId[sessionId]) return;
     await this.tlsServerBySessionId[sessionId].stop();
-    releasedPorts.push(this.tlsServerBySessionId[sessionId].port);
+    releasePort(this.tlsServerBySessionId[sessionId].port);
     delete this.tlsServerBySessionId[sessionId];
   }
 
@@ -268,36 +278,74 @@ export default abstract class Plugin extends EventEmitter implements IPlugin {
     sessionId: string,
     routesByPath: IRoutesByPath,
   ): Promise<void> {
-    const port = generatePort();
+    // one HTTP, HTTPS and HTTP/2 server for the plugin, and a TLS server for each session
     if (protocol === Protocol.tls) {
-      this.tlsServerBySessionId[sessionId] = await new TlsServer(port, routesByPath).start(
-        serverContext,
+      const server = await startOnFreePort(port =>
+        new TlsServer(port, routesByPath).start(serverContext),
       );
-      console.log(`${this.id} listening on ${port} (TLS)`);
+      this.tlsServerBySessionId[sessionId] = server;
+      console.log(`${this.id} listening on ${server.port} (TLS)`);
     } else if (protocol === Protocol.http) {
       if (this.httpServer) return;
-      this.httpServer = await new HttpServer(port, routesByPath).start(serverContext);
-      console.log(`${this.id} listening on ${port} (HTTP)`);
+      this.httpServer = await startOnFreePort(port =>
+        new HttpServer(port, routesByPath).start(serverContext),
+      );
+      console.log(`${this.id} listening on ${this.httpServer.port} (HTTP)`);
     } else if (protocol === Protocol.https) {
       if (this.httpsServer) return;
-      this.httpsServer = await new HttpsServer(port, routesByPath).start(serverContext);
-      console.log(`${this.id} listening on ${port} (HTTPS)`);
+      this.httpsServer = await startOnFreePort(port =>
+        new HttpsServer(port, routesByPath).start(serverContext),
+      );
+      console.log(`${this.id} listening on ${this.httpsServer.port} (HTTPS)`);
     } else if (protocol === Protocol.http2) {
       if (this.http2Server) return;
-      this.http2Server = await new Http2Server(port, routesByPath).start(serverContext);
-      console.log(`${this.id} listening on ${port} (HTTP2)`);
+      this.http2Server = await startOnFreePort(port =>
+        new Http2Server(port, routesByPath).start(serverContext),
+      );
+      console.log(`${this.id} listening on ${this.http2Server.port} (HTTP2)`);
     }
     this.emit(`${protocol}-started`);
   }
 }
 
-function generatePort(): number {
-  if (releasedPorts.length) {
-    return releasedPorts.shift();
+// Starts a server on the next free plugin port. A port another program listens on is skipped, and not tried again.
+async function startOnFreePort<T extends { port: number }>(
+  start: (port: number) => Promise<T>,
+): Promise<T> {
+  for (let attempt = 1; ; attempt += 1) {
+    const port = takePort();
+    try {
+      return await start(port);
+    } catch (error) {
+      if (error?.code !== 'EADDRINUSE' || attempt >= 10) {
+        releasePort(port);
+        throw error;
+      }
+      console.log(`Plugin port ${port} is taken by another program: trying the next one`);
+    }
   }
-  if (portCounter > Config.collect.pluginMaxPort) {
-    portCounter = Config.collect.pluginStartingPort;
-    return portCounter++;
+}
+
+function takePort(): number {
+  while (releasedPorts.length) {
+    const port = releasedPorts.shift();
+    if (!portsInUse.has(port)) {
+      portsInUse.add(port);
+      return port;
+    }
   }
-  return (portCounter += 1);
+  const { pluginStartingPort, pluginMaxPort } = Config.collect;
+  for (let port = pluginStartingPort; port <= pluginMaxPort; port += 1) {
+    const isWrapping = portCounter >= pluginMaxPort || portCounter < pluginStartingPort;
+    portCounter = isWrapping ? pluginStartingPort : portCounter + 1;
+    if (!portsInUse.has(portCounter)) {
+      portsInUse.add(portCounter);
+      return portCounter;
+    }
+  }
+  throw new Error(`All plugin ports (${pluginStartingPort} to ${pluginMaxPort}) are in use`);
+}
+
+function releasePort(port: number): void {
+  if (portsInUse.delete(port)) releasedPorts.push(port);
 }

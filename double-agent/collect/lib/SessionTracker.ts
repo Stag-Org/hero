@@ -10,8 +10,9 @@ let sessionIdCounter = 0;
 
 export default class SessionTracker {
   private pluginDelegate: PluginDelegate = new PluginDelegate();
-  private sessions: { [sessionId: string]: Session } = {};
-  private sessionExpiryById: { [sessionId: string]: NodeJS.Timeout } = {};
+  // Maps, so only the ids of real sessions match
+  private sessions = new Map<string, Session>();
+  private sessionExpiryById = new Map<string, NodeJS.Timeout>();
 
   public async createSession(
     assignmentType: IAssignmentType,
@@ -22,17 +23,17 @@ export default class SessionTracker {
     const session = new Session(sessionId, userAgentId, assignmentType, this, this.pluginDelegate);
     await session.startServers();
 
-    this.sessions[sessionId] = session;
+    this.sessions.set(sessionId, session);
     this.scheduleSessionExpiry(sessionId);
     return session;
   }
 
-  public getSession(sessionId: string): Session {
-    return this.sessions[sessionId];
+  public getSession(sessionId: string): Session | undefined {
+    return this.sessions.get(sessionId);
   }
 
   public touchSession(sessionId: string): void {
-    this.scheduleSessionExpiry(sessionId);
+    if (this.sessions.has(sessionId)) this.scheduleSessionExpiry(sessionId);
   }
 
   public getSessionIdFromServerRequest(
@@ -48,20 +49,21 @@ export default class SessionTracker {
   public getSessionFromServerRequest(
     server: BaseServer,
     req: http.IncomingMessage | http2.Http2ServerRequest,
-  ): Session {
+  ): Session | undefined {
     const sessionId = this.getSessionIdFromServerRequest(server, req);
-    return this.sessions[sessionId];
+    return this.sessions.get(sessionId);
   }
 
   public async deleteSession(sessionId: string): Promise<void> {
-    if (!this.sessions[sessionId]) return;
+    const session = this.sessions.get(sessionId);
+    if (!session) return;
     this.clearSessionExpiry(sessionId);
-    await this.sessions[sessionId].close();
-    delete this.sessions[sessionId];
+    await session.close();
+    this.sessions.delete(sessionId);
   }
 
   public async shutdown(): Promise<void> {
-    await Promise.allSettled(Object.values(this.sessions).map((x) => x.close()));
+    await Promise.allSettled([...this.sessions.values()].map((x) => x.close()));
     await Promise.allSettled(this.pluginDelegate.plugins.map((x) => x.stop()));
     this.clearAllSessionExpiry();
   }
@@ -72,22 +74,24 @@ export default class SessionTracker {
     this.clearSessionExpiry(sessionId);
     const timeout = setTimeout(() => {
       console.warn('Session expired due to inactivity/ttl', sessionId);
-      void this.deleteSession(sessionId);
+      this.deleteSession(sessionId).catch(error =>
+        console.log('Error closing expired session %s', sessionId, error),
+      );
     }, ttlMs);
     timeout.unref();
-    this.sessionExpiryById[sessionId] = timeout;
+    this.sessionExpiryById.set(sessionId, timeout);
   }
 
   private clearSessionExpiry(sessionId: string): void {
-    const timeout = this.sessionExpiryById[sessionId];
+    const timeout = this.sessionExpiryById.get(sessionId);
     if (timeout) {
       clearTimeout(timeout);
-      delete this.sessionExpiryById[sessionId];
+      this.sessionExpiryById.delete(sessionId);
     }
   }
 
   private clearAllSessionExpiry(): void {
-    for (const sessionId of Object.keys(this.sessionExpiryById)) {
+    for (const sessionId of [...this.sessionExpiryById.keys()]) {
       this.clearSessionExpiry(sessionId);
     }
   }

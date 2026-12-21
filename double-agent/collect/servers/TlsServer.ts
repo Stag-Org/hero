@@ -17,13 +17,16 @@ export default class TlsServer extends BaseServer {
     const tlsRequestHandler = createTlsRequestHandler(this, context);
 
     this.internalServer = new TlsServerBase(tlsCerts(), tlsRequestHandler);
-    await new Promise<void>(resolve => this.internalServer.listen(this.port, resolve));
     this.internalServer.on('error', error => {
       console.log('TlsServer ERROR: ', error);
       if (error.toString().includes('ENOMEM')) {
         process.exit(1);
       }
     });
+    // a failure to listen (such as EADDRINUSE) rejects
+    await new Promise<void>((resolve, reject) =>
+      this.internalServer.listen(this.port, error => (error ? reject(error) : resolve())),
+    );
     return this;
   }
 

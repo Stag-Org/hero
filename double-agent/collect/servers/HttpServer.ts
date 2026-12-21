@@ -16,13 +16,12 @@ export default class HttpServer extends BaseServer {
     await super.start(context);
     const options = {} as http.ServerOptions;
 
-    this.httpServer = await new Promise<http.Server>(resolve => {
-      const httpRequestHandler = createHttpRequestHandler(this, context);
-      const websocketHandler = createWebsocketHandler(this, context);
-      const server = http.createServer(options, httpRequestHandler);
-      server.on('upgrade', websocketHandler);
-      server.listen(this.port, () => resolve(server));
-    });
+    const httpRequestHandler = createHttpRequestHandler(this, context);
+    const websocketHandler = createWebsocketHandler(this, context);
+    const server = http.createServer(options, httpRequestHandler);
+    server.on('upgrade', websocketHandler);
+    await this.listen(server);
+    this.httpServer = server;
 
     return this;
   }

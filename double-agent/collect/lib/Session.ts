@@ -10,6 +10,9 @@ import PluginDelegate from './PluginDelegate';
 import IBaseProfile from '../interfaces/IBaseProfile';
 import ISessionPage from '../interfaces/ISessionPage';
 
+// A browser's assignment makes a few hundred requests: a session records at most this many
+const maxRecordedRequests = 5000;
+
 export default class Session implements ISession {
   public readonly id: string;
   public userAgentId: string;
@@ -77,7 +80,11 @@ export default class Session implements ISession {
       this.setUserAgentString(userAgentString);
     }
 
-    this.requests.push(requestDetails);
+    // the plugin a body is for saves it: the record of requests keeps the rest
+    if (this.requests.length < maxRecordedRequests) {
+      const { bodyJson: _body, ...request } = requestDetails;
+      this.requests.push(request);
+    }
   }
 
   public setUserAgentString(userAgentString: string): void {

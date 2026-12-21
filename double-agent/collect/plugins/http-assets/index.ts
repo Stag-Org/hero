@@ -94,6 +94,13 @@ export default class HttpHeadersPlugin extends Plugin {
 
   private readonly requestCountBySessionPath = new Map<string, number>();
 
+  public override async closeServersForSession(sessionId: string): Promise<void> {
+    await super.closeServersForSession(sessionId);
+    for (const key of this.requestCountBySessionPath.keys()) {
+      if (key.startsWith(`${sessionId}:`)) this.requestCountBySessionPath.delete(key);
+    }
+  }
+
   public saveAndSendRequestType(ctx: IRequestContext): void {
     const pathname = ctx.url.pathname.replace(`/${this.id}`, '');
     saveHeadersToProfile(this, ctx, requestTypes[pathname].type);
