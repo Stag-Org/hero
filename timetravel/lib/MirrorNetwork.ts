@@ -59,15 +59,18 @@ export default class MirrorNetwork {
   ): Promise<Fetch.FulfillRequestRequest> {
     const { url, method } = request.request;
     if (request.resourceType === 'Document' || url === 'about:blank') {
-      const doctype = this.doctypesByUrl[url] ?? '';
+      let doctype = this.doctypesByUrl[url] ?? '';
+      // only a plain doctype goes ahead of the mirror markup
+      if (!/^<!DOCTYPE [^<>]*>$/i.test(doctype)) doctype = '';
       return {
         requestId: request.requestId,
         responseCode: 200,
         responseHeaders: [
           { name: 'Content-Type', value: 'text/html; charset=utf-8' },
           {
+            // Hero's replay scripts are injected through devtools, so no page script may run
             name: 'Content-Security-Policy',
-            value: "script-src 'nonce-hero-timetravel'; connect-src 'self'",
+            value: "script-src 'none'; connect-src 'self'",
           },
           { name: 'Access-Control-Allow-Origin', value: '*' },
         ],
