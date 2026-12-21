@@ -67,8 +67,10 @@ Package these as a Core service for development and testing, run privately on AW
 - A health check opens a WebSocket with the token.
 - Publish to a private registry (Amazon ECR, or GitHub Container Registry under Stag-Org).
 
-**Machine.** One EC2 instance, x86-64 or Graviton (arm64): Stag-Org/chrome-versions has arm64 Linux
-builds from Chrome 156, and `@stag-org/chrome-app` 1.2.0 and later picks them. A `c7i.xlarge` (4
+**Machine.** One x86-64 EC2 instance. `@stag-org/chrome-app` 1.2.0 and later picks an arm64 Linux
+Chrome where there is one (Google publishes them from Chrome 156), but Stag-Org's Chrome downloads
+have no arm64 Linux build of Chrome 158 yet, so the image doesn't build for arm64 (Graviton) until
+one is published (checked 20 Dec 2026). A `c7i.xlarge` (4
 vCPU, 8 GB) runs several Chrome sessions at once. Run the container with Docker and a systemd unit,
 or on ECS with Fargate. The single instance can be stopped outside working hours.
 
