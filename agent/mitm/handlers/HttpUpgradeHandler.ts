@@ -31,11 +31,7 @@ export default class HttpUpgradeHandler extends BaseHttpHandler {
         return;
       }
 
-      this.context.events.once(
-        proxyToServerRequest,
-        'upgrade',
-        this.onResponse.bind(this),
-      );
+      this.context.events.once(proxyToServerRequest, 'upgrade', this.onResponse.bind(this));
       proxyToServerRequest.end();
     } catch (err) {
       this.onError('ClientToProxy.UpgradeHandlerError', err as Error);
@@ -52,7 +48,7 @@ export default class HttpUpgradeHandler extends BaseHttpHandler {
 
     session?.emit('http-error', { request: MitmRequestContext.toEmittedResource(context), error });
 
-    if (!error[hasBeenLoggedSymbol]) {
+    if (!(error as unknown as Record<symbol, boolean | undefined>)[hasBeenLoggedSymbol]) {
       log.info(`MitmWebSocketUpgrade.${errorType}`, {
         sessionId,
         error,
@@ -78,7 +74,10 @@ export default class HttpUpgradeHandler extends BaseHttpHandler {
     const { proxyToServerMitmSocket, requestSession, events } = this.context;
     if (!proxyToServerMitmSocket || !requestSession) {
       serverSocket.destroy();
-      this.onError('ServerToProxy.UpgradeAfterClose', new Error('Upgrade response after the request closed'));
+      this.onError(
+        'ServerToProxy.UpgradeAfterClose',
+        new Error('Upgrade response after the request closed'),
+      );
       return;
     }
 
@@ -120,11 +119,7 @@ export default class HttpUpgradeHandler extends BaseHttpHandler {
         // don't log if error
       }
     }
-    events.on(
-      serverSocket,
-      'error',
-      this.onError.bind(this, 'ServerToProxy.UpgradeSocketError'),
-    );
+    events.on(serverSocket, 'error', this.onError.bind(this, 'ServerToProxy.UpgradeSocketError'));
 
     if (serverResponse.statusCode === 101) {
       clientSocket.setNoDelay(true);

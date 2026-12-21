@@ -2,7 +2,7 @@ import { Helpers, Hero } from '@stag-org/hero-testing';
 import { createPromise } from '@stag-org/commons/lib/utils';
 import * as Fs from 'fs';
 
-let koaServer;
+let koaServer: Helpers.ITestKoaServer;
 beforeAll(async () => {
   koaServer = await Helpers.runKoaServer();
 });
@@ -97,8 +97,9 @@ describe('Filechooser tests', () => {
     koaServer.post('/upload-multi', koaServer.upload.array('sourcefiles'), ctx => {
       ctx.body = 'Ok';
       expect(ctx.files).toHaveLength(2);
-      expect(ctx.files[0].originalname).toBe('filechooser.test.js');
-      expect(ctx.files[0].mimetype).toBe('text/javascript');
+      const files = ctx.files as { originalname: string; mimetype: string }[];
+      expect(files[0].originalname).toBe('filechooser.test.js');
+      expect(files[0].mimetype).toBe('text/javascript');
       didSubmit.resolve();
     });
     koaServer.get('/get-upload-multi', ctx => {

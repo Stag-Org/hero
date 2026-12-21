@@ -19,8 +19,6 @@ declare global {
 // injected into the page ahead of this script
 declare const TypeSerializer: ITypeSerializer;
 
-
-
 class JsPath {
   public static simulateOptionClick(jsPath: IJsPath): IExecJsPathResult<boolean> {
     const objectAtPath = new ObjectAtPath(jsPath);
@@ -173,7 +171,10 @@ class ObjectAtPath {
     return this.objectAtPath?.nodeType === this.objectAtPath?.TEXT_NODE;
   }
 
-  constructor(readonly jsPath: IJsPath, readonly containerOffset: IPoint = lastContainerOffset) {
+  constructor(
+    readonly jsPath: IJsPath,
+    readonly containerOffset: IPoint = lastContainerOffset,
+  ) {
     if (!jsPath?.length) return;
     this.containerOffset = containerOffset ?? { x: 0, y: 0 };
     lastContainerOffset = this.containerOffset;
@@ -183,7 +184,7 @@ class ObjectAtPath {
 
     if (
       Array.isArray(jsPath[jsPath.length - 1]) &&
-      jsPath[jsPath.length - 1][0] === pointerFnName
+      (jsPath[jsPath.length - 1] as unknown[])[0] === pointerFnName
     ) {
       this.hasNodePointerLoad = true;
       jsPath.pop();
@@ -277,7 +278,11 @@ class ObjectAtPath {
           // handlers for getComputedStyle/Visibility/getNodeId/getBoundingRect
           if (methodName.startsWith('__') && methodName.endsWith('__')) {
             this.hasCustomMethodLookup = true;
-            this.objectAtPath = this[`${methodName.substring(2, methodName.length - 2)}`](
+            const customMethods = this as unknown as Record<
+              string,
+              (...args: unknown[]) => unknown
+            >;
+            this.objectAtPath = customMethods[`${methodName.substring(2, methodName.length - 2)}`](
               ...finalArgs,
             );
           } else {
@@ -425,8 +430,8 @@ class ObjectAtPath {
     while (container) {
       // elementFromPoint works incorrectly in Chromium (http://crbug.com/1188919),
       // so we use elementsFromPoint instead.
-      const elements = container.elementsFromPoint(x, y);
-      const innerElement = elements[0];
+      const elements: Element[] = container.elementsFromPoint(x, y);
+      const innerElement: Element | undefined = elements[0];
       if (!innerElement || element === innerElement) break;
       element = innerElement;
       if (innerElement === target) break;
@@ -508,12 +513,12 @@ const emptyElementTags = new Set([
 ]);
 
 // / JS Path Helpers //////
-function isPrimitive(arg) {
+function isPrimitive(arg: unknown): boolean {
   const type = typeof arg;
   return arg == null || (type !== 'object' && type !== 'function');
 }
 
-function isCustomType(object) {
+function isCustomType(object: unknown): boolean {
   return !(
     object instanceof Date ||
     object instanceof ArrayBuffer ||
@@ -527,7 +532,7 @@ function isCustomType(object) {
   );
 }
 
-function isPojo(obj) {
+function isPojo(obj: unknown): boolean {
   if (obj === null || typeof obj !== 'object') {
     return false;
   }
@@ -542,10 +547,10 @@ function propertyName(name: string): string | symbol {
   return name;
 }
 
-function isIterableOrArray(object) {
+function isIterableOrArray(object: unknown): boolean {
   // don't iterate on strings
   if (!object || typeof object === 'string' || object instanceof String) return false;
-  return !!object[Symbol.iterator] || Array.isArray(object);
+  return !!(object as { [Symbol.iterator]?: unknown })[Symbol.iterator] || Array.isArray(object);
 }
 
 function round(num: number): number {

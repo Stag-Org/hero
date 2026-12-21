@@ -23,7 +23,7 @@ const paragraph = '<p>Lorem ipsum dolor sit amet, consectetur adipiscing elit. <
 
 async function main(): Promise<void> {
   if (!onlyMode) {
-    const results = {};
+    const results: Record<string, unknown> = {};
     for (const mode of ['browser', 'request']) {
       const output = execFileSync(process.execPath, [__filename, String(pageCount), mode], {
         encoding: 'utf8',

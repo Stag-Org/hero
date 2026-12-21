@@ -137,10 +137,11 @@ export default class Plugins implements IUnblockedPlugins {
       if (!(name in hooksToAdd)) {
         continue;
       }
-      const callbackFn = hooksToAdd[name].bind(hooksToAdd);
-      this.hooksByName[name].push(callbackFn);
+      type IAnyHook = (...args: unknown[]) => unknown;
+      const callbackFn = (hooksToAdd as unknown as Record<string, IAnyHook>)[name].bind(hooksToAdd);
+      (this.hooksByName as unknown as Record<string, IAnyHook[]>)[name].push(callbackFn);
       if (runConfigure && name === 'configure' && !this.isStarted) {
-        const result = callbackFn(this.profile);
+        const result = callbackFn(this.profile) as Promise<void> | void;
         if (result && typeof result.then === 'function') this.trackConfigure(result);
       }
     }

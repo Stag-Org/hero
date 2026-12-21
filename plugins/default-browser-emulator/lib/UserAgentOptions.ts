@@ -241,7 +241,7 @@ export default class UserAgentOptions {
 }
 
 function isLeftVersionGreater(a: IVersion, b: IVersion, allowEqual = false): boolean {
-  for (const key of ['major', 'minor', 'patch', 'build']) {
+  for (const key of ['major', 'minor', 'patch', 'build'] as const) {
     const aValue = Number(a[key] ?? 0);
     const bValue = Number(b[key] ?? 0);
     if (aValue > bValue) return true;

@@ -14,7 +14,7 @@ const userAgentsPath = getDataFilePath('external-raw/browserstack/userAgents.jso
 const drivers = new Set<WebDriver>();
 const port = 8099;
 const userAgentsData = JSON.parse(Fs.readFileSync(userAgentsPath, 'utf8'));
-const userAgentsIds: Set<string> = new Set(userAgentsData.map(x => x.id));
+const userAgentsIds: Set<string> = new Set(userAgentsData.map((x: { id: string }) => x.id));
 
 let isStopping = false;
 ShutdownHandler.register(() => {
@@ -32,7 +32,7 @@ export default async function importBrowserstackUserAgents(): Promise<void> {
       username: requireEnv('BROWSERSTACK_USER'),
       password: requireEnv('BROWSERSTACK_ACCESS_KEY'),
     },
-  }).then(x => x.data.filter(capability => !capability.real_mobile));
+  }).then(x => x.data.filter((capability: { real_mobile?: boolean }) => !capability.real_mobile));
 
   const todoList: { osId: string; id: string; capability: any }[] = [];
 

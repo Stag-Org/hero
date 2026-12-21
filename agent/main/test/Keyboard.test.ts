@@ -239,7 +239,7 @@ describe('Keyboard', () => {
     await testEnterKey('\n', 'Enter', 'Enter');
     await testEnterKey('\r', 'Enter', 'Enter');
 
-    async function testEnterKey(key, expectedKey, expectedCode) {
+    async function testEnterKey(key: IKeyboardKey, expectedKey: string, expectedCode: string) {
       await page.click('textarea');
       await page.keyboard.press(key);
 

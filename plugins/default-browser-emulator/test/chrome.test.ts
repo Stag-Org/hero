@@ -10,7 +10,7 @@ import BrowserEmulator from '../index';
 import { emulatorDataDir } from '../paths';
 import DomExtractor = require('./DomExtractor');
 
-let chrome;
+let chrome: any;
 let browser: Browser;
 
 beforeEach(Helpers.beforeEach);
@@ -63,7 +63,7 @@ test(
     delete chrome._$type;
     delete chrome._$flags;
 
-    const shouldFilterKey = key => {
+    const shouldFilterKey = (key: string): boolean => {
       return key === '_$value' || key === '_$invocation' || key === '_$isAsync';
     };
 

@@ -200,12 +200,15 @@ describe('basic Full Client tests', () => {
     const warningHandler = jest.fn();
 
     const stdout = process.stdout.write.bind(process.stdout);
-    process.stderr.write = (msg, cb) => {
-      if (msg.includes('MaxListenersExceededWarning')) {
+    process.stderr.write = ((
+      msg: string | Uint8Array,
+      cb?: (err?: Error | null) => void,
+    ): boolean => {
+      if (String(msg).includes('MaxListenersExceededWarning')) {
         warningHandler();
       }
       return stdout(msg, cb);
-    };
+    }) as typeof process.stderr.write;
     const promises = Array(30)
       .fill(0)
       .map(async () => {

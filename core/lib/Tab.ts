@@ -286,7 +286,7 @@ export default class Tab
     if (interceptedResources) {
       for (const resource of interceptedResources) {
         if (resource) {
-          const interceptor = {
+          const interceptor: NonNullable<typeof mitmSession>['interceptorHandlers'][number] = {
             types: [],
             urls: [resource.url],
             handlerFn: async (url, type, request, response): Promise<boolean> => {
@@ -1103,7 +1103,7 @@ export default class Tab
   private onConsole(event: IPageEvents['console']): void {
     const { frameId, type, message, location } = event;
 
-    let level = 'info';
+    let level: 'info' | 'error' = 'info';
     if (message.startsWith('ERROR:') && emulatorScriptNamePattern.test(message)) {
       level = 'error';
     }

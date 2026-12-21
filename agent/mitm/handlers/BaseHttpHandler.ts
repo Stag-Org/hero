@@ -14,7 +14,7 @@ const { log } = Log(module);
 export default abstract class BaseHttpHandler {
   public readonly context: IMitmRequestContext;
 
-  protected abstract onError(kind: string, error: Error);
+  protected abstract onError(kind: string, error: Error): void;
 
   protected constructor(
     request: IMitmRequestStart,

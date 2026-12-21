@@ -331,7 +331,7 @@ test('should set user agent on cross origin frames', async () => {
 
   expect(iframe.platform).toBe(data.platform);
   expect(headers['sec-ch-ua-platform']).toBe(
-    { Win32: '"Windows"', MacIntel: '"macOS"' }[data.platform],
+    ({ Win32: '"Windows"', MacIntel: '"macOS"' } as Record<string, string>)[data.platform],
   );
   expect(iframe.userAgent).toBe(data.userAgent);
   await page.close();

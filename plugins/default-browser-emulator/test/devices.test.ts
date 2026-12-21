@@ -368,7 +368,7 @@ describe('configureDeviceProfile', () => {
 
   test('replaces the device of a user profile saved before the catalog, once', () => {
     const logs: any[] = [];
-    const logger = { info: (...args) => logs.push(args), warn: () => null } as any;
+    const logger = { info: (...args: unknown[]) => logs.push(args), warn: () => null } as any;
     // what every session got before: one GPU, and cores and memory drawn one by one
     const deviceProfile: IDeviceProfile = {
       webGlParameters: { 37445: 'Intel Inc.', 37446: 'Intel Iris OpenGL Engine' },

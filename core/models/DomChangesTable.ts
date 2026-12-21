@@ -113,7 +113,7 @@ export default class DomChangesTable extends SqliteTable<IDomChangeRecord> {
 
   public static inflateRecord(record: IDomChangeRecord): IDomChangeRecord {
     for (const [key, value] of Object.entries(record)) {
-      if (value === null) record[key] = undefined;
+      if (value === null) (record as unknown as Record<string, unknown>)[key] = undefined;
     }
     record.attributes = record.attributes ? JSON.parse(record.attributes as any) : undefined;
     record.attributeNamespaces = record.attributeNamespaces

@@ -280,12 +280,12 @@ test('Errors should not leak proxy objects, advanced edition: looking at Error.p
       };
       // Fixing error.stack is one thing, but holly hell this leaks even more, good thing we can hide this
       stackTracesSeen = stackTraces.map(callsite => {
-        const callsiteInfo = {};
+        const callsiteInfo: Record<string, unknown> = {};
         for (const key of Object.getOwnPropertyNames(Object.getPrototypeOf(callsite))) {
           // This doesn't work with JSON.toString, but also doesn't contain anything interesting so just drop it.
           if (key === 'getThis') continue;
           try {
-            callsiteInfo[key] = callsite[key]();
+            callsiteInfo[key] = (callsite as unknown as Record<string, () => unknown>)[key]();
           } catch {
             // dont care
           }
@@ -483,7 +483,7 @@ test('throwing function stacks should be the same', async () => {
 
 test('stacktrace length should be the same', async () => {
   function script() {
-    function recursive(i) {
+    function recursive(i: number): never {
       if (i === 30) throw new Error('bla');
       return recursive(i + 1);
     }

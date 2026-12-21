@@ -293,7 +293,7 @@ export default class MitmRequestAgent {
 
     // we have to rebroadcast because this function is async, so the handlers can register late
     const rebroadcastMissedEvent = (
-      event: string,
+      event: string | symbol,
       handler: (...args: any[]) => void,
     ): http.ClientRequest => {
       if (event === 'response' && responseCallbackArgs) {

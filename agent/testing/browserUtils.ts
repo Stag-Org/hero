@@ -6,6 +6,7 @@ import {
   IBrowserHooks,
 } from '@stag-org/unblocked-specification/agent/hooks/IHooks';
 import IBrowser from '@stag-org/unblocked-specification/agent/browser/IBrowser';
+import { IPage } from '@stag-org/unblocked-specification/agent/browser/IPage';
 import { Helpers } from './index';
 
 // eslint-disable-next-line import/no-dynamic-require
@@ -14,7 +15,7 @@ const ChromeApp = require(ChromeEngine.defaultPackageName);
 export const defaultBrowserEngine = new ChromeEngine(new ChromeApp());
 
 export const defaultHooks = {
-  onNewBrowser(b) {
+  onNewBrowser(b: IBrowser): void {
     b.engine.launchArguments.push('--password-store=basic', '--use-mock-keychain');
   },
 };
@@ -66,7 +67,7 @@ export class PageHooks implements IBrowserHooks, IBrowserContextHooks {
     }
   }
 
-  public async onNewPage(page): Promise<void> {
+  public async onNewPage(page: IPage): Promise<void> {
     const devtools = page.devtoolsSession;
     await Promise.all([
       devtools.send('Network.setUserAgentOverride', {
@@ -82,7 +83,7 @@ export class PageHooks implements IBrowserHooks, IBrowserContextHooks {
           // takes a single locale; Chrome 158+ rejects an Accept-Language list like "en-US,en"
           locale: this.locale?.split(',')[0].split(';')[0].trim() || undefined,
         })
-        .catch(err => err),
+        .catch((err: Error) => err),
       this.viewport
         ? devtools
             .send('Emulation.setDeviceMetricsOverride', {
@@ -97,7 +98,9 @@ export class PageHooks implements IBrowserHooks, IBrowserContextHooks {
             })
             .catch(() => null)
         : null,
-      devtools.send('Emulation.setFocusEmulationEnabled', { enabled: true }).catch(err => err),
+      devtools
+        .send('Emulation.setFocusEmulationEnabled', { enabled: true })
+        .catch((err: Error) => err),
     ]);
   }
 

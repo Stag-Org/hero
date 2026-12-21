@@ -29,6 +29,11 @@ const { log } = Log(module);
 const fulfillSymbol = Symbol('fulfill callback');
 const rejectSymbol = Symbol('reject callback');
 
+type IRequestSubscriber = Promise<IncomingMessage> & {
+  [fulfillSymbol]: (request: IncomingMessage) => void;
+  [rejectSymbol]: (error: Error) => void;
+};
+
 export class TestServer {
   // baseUrl, crossProcessBaseUrl and port are set by start()
   public baseUrl!: string;
@@ -48,7 +53,7 @@ export class TestServer {
   private auths = new Map<string, { username: string; password: string }>();
   private csp = new Map<string, string>();
   private gzipRoutes = new Set<string>();
-  private requestSubscribers = new Map<string, Promise<IncomingMessage>>();
+  private requestSubscribers = new Map<string, IRequestSubscriber>();
   private readonly protocol: string = 'http:';
 
   constructor(sslOptions?: https.ServerOptions) {
@@ -115,18 +120,18 @@ export class TestServer {
   }
 
   waitForRequest(path: string) {
-    let promise = this.requestSubscribers.get(path);
+    const promise = this.requestSubscribers.get(path);
     if (promise) return promise;
-    let fulfill;
-    let onreject;
-    promise = new Promise<IncomingMessage>((resolve, reject) => {
+    let fulfill!: (request: IncomingMessage) => void;
+    let onreject!: (error: Error) => void;
+    const subscriber = new Promise<IncomingMessage>((resolve, reject) => {
       fulfill = resolve;
       onreject = reject;
-    });
-    promise[fulfillSymbol] = fulfill;
-    promise[rejectSymbol] = onreject;
-    this.requestSubscribers.set(path, promise);
-    return promise;
+    }) as IRequestSubscriber;
+    subscriber[fulfillSymbol] = fulfill;
+    subscriber[rejectSymbol] = onreject;
+    this.requestSubscribers.set(path, subscriber);
+    return subscriber;
   }
 
   reset() {
@@ -202,7 +207,8 @@ export class TestServer {
     }
 
     const extension = filePath.substring(filePath.lastIndexOf('.') + 1);
-    const mimeType = extensionToMime[extension] || 'application/octet-stream';
+    const mimeType =
+      (extensionToMime as Record<string, string>)[extension] || 'application/octet-stream';
     const isTextEncoding = /^text\/|^application\/(javascript|json)/.test(mimeType);
     const contentType = isTextEncoding ? `${mimeType}; charset=utf-8` : mimeType;
     response.setHeader('Content-Type', contentType);

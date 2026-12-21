@@ -25,11 +25,12 @@ export default class CommandRecorder {
   ) {
     this.owner = owner;
     this.session = session;
+    const methods = owner as unknown as Record<string, AsyncFunc>;
     for (const fn of fns) {
       // used for bypassing recording
-      owner[`___${fn.name}`] = fn.bind(owner);
+      methods[`___${fn.name}`] = fn.bind(owner);
       this.fnMap.set(fn.name, fn.bind(owner));
-      owner[fn.name] = this.runCommandFn.bind(this, fn.name);
+      methods[fn.name] = this.runCommandFn.bind(this, fn.name);
       this.fnNames.add(fn.name);
     }
     this.logger = log.createChild(module, {

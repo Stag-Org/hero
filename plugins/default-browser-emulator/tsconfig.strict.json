@@ -1,6 +1,12 @@
 {
   "extends": "../../tsconfig.json",
-  "compilerOptions": { "strict": true, "noEmit": true, "composite": false, "incremental": false },
+  "compilerOptions": {
+    "strict": true,
+    "noImplicitAny": true,
+    "noEmit": true,
+    "composite": false,
+    "incremental": false
+  },
   "references": [
     { "path": "../../awaited-dom/tsconfig.json" },
     { "path": "./injected-scripts/tsconfig.json" }

@@ -108,7 +108,8 @@ export default class MirrorPage extends TypedEventEmitter<{
         page.setNetworkRequestInterceptor(this.network.mirrorNetworkRequests),
       ];
 
-      if (page[installedScriptsSymbol]) {
+      const marker = page as unknown as { [installedScriptsSymbol]?: boolean };
+      if (marker[installedScriptsSymbol]) {
         promises.push(
           page.mainFrame.evaluate(`window.domReplayer.reset()`, {
             isolateFromWebPageEnvironment: this.useIsolatedContext,
@@ -122,7 +123,7 @@ export default class MirrorPage extends TypedEventEmitter<{
           page.addNewDocumentScript(injectedScript, this.useIsolatedContext),
           // .then(() => page.reload()),
         );
-        page[installedScriptsSymbol] = true;
+        marker[installedScriptsSymbol] = true;
       }
       await Promise.all(promises);
     } catch (error) {

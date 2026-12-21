@@ -134,7 +134,7 @@ export default class DomStateListener extends TypedEventEmitter<IDomStateEvents>
         if (comparison === '!!' && !storage) failCounts.storage += 1;
 
         if (comparison === '===' && prop) {
-          if (!storage || storage[prop] !== result) failCounts.storage += 1;
+          if (!storage || storage[prop as keyof typeof storage] !== result) failCounts.storage += 1;
         }
       }
     }

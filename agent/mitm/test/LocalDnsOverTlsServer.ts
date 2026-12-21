@@ -1,7 +1,13 @@
 import { Helpers } from '@stag-org/unblocked-agent-testing';
-import * as dnsPacket from 'dns-packet';
 import * as net from 'net';
 import * as tls from 'tls';
+
+// dns-packet ships no types
+const dnsPacket: {
+  RECURSION_DESIRED: number;
+  streamEncode(packet: Record<string, unknown>): Buffer;
+  streamDecode(buffer: Buffer): any;
+} = require('dns-packet');
 
 /**
  * A local DNS-over-TLS resolver, so tests don't depend on public resolvers (#119).

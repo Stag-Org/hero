@@ -85,7 +85,7 @@ You must install data files for "${engine.id}" to support emulating the browser.
   }
 
   public static latestFullVersion(option: IBrowserEngineOption): string {
-    let platform: string = ChromeApp.getOsPlatformName();
+    let platform = ChromeApp.getOsPlatformName() as keyof IBrowserEngineOption['stablePatchesByOs'];
     if (platform.startsWith('mac')) platform = 'mac';
     if (platform.startsWith('win')) platform = 'win';
     // arm64 Linux Chrome has the same versions as x86 Linux Chrome

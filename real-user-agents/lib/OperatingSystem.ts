@@ -11,7 +11,15 @@ export default class OperatingSystem implements IOperatingSystem {
   releaseDate: string;
   description: string;
 
-  constructor(id, name, marketshare, version, deviceCategory, releaseDate, description) {
+  constructor(
+    id: string,
+    name: string,
+    marketshare: number,
+    version: IOperatingSystemVersion,
+    deviceCategory: IDeviceCategory,
+    releaseDate: string,
+    description: string,
+  ) {
     this.id = id;
     this.name = name;
     this.marketshare = marketshare;

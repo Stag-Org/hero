@@ -128,7 +128,9 @@ async function connect(options: IHeroMcpOptions = {}): Promise<Client> {
 
 async function call(client: Client, name: string, args: any = {}): Promise<string> {
   const result = (await client.callTool({ name, arguments: args })) as any;
-  const text = result.content.map(x => x.text ?? `[${x.type}]`).join('\n');
+  const text = result.content
+    .map((x: { text?: string; type: string }) => x.text ?? `[${x.type}]`)
+    .join('\n');
   if (result.isError) throw new Error(text);
   return text;
 }

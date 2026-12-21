@@ -1,5 +1,6 @@
 import IResourceMeta from '@stag-org/unblocked-specification/agent/net/IResourceMeta';
 import Resource from '../lib/Resource';
+import WebsocketResource from '../lib/WebsocketResource';
 import Hero from '../index';
 import MockConnectionToCore from './_MockConnectionToCore';
 
@@ -65,7 +66,7 @@ describe('events', () => {
 
     const hero = new Hero({ connectionToCore: testConnection });
 
-    const onResourceFn = (resource): void => {
+    const onResourceFn = (resource: Resource | WebsocketResource): void => {
       expect(resource).toBeInstanceOf(Resource);
       eventCount += 1;
     };

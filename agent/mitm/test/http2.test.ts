@@ -128,7 +128,7 @@ test('should send response header arrays through proxy', async () => {
     ':path': '/',
   });
   const h2Headers = new Promise<string[]>(resolve => {
-    h2stream.on('response', (headers, flags, rawHeaders) => {
+    h2stream.on('response', (headers: IncomingHttpHeaders, flags: number, rawHeaders: string[]) => {
       resolve(rawHeaders);
     });
   });
@@ -167,13 +167,28 @@ test('should support push streams', async () => {
   const pushRequestHeaders: {
     [path: string]: { requestHeaders: IHttpHeaders; responseHeaders?: IHttpHeaders };
   } = {};
-  client.on('stream', (stream, headers1, flags, rawHeaders) => {
-    const path = headers1[':path'];
-    pushRequestHeaders[path] = { requestHeaders: parseRawHeaders(rawHeaders) };
-    stream.on('push', (responseHeaders, responseFalgs, rawResponseHeaders) => {
-      pushRequestHeaders[path].responseHeaders = parseRawHeaders(rawResponseHeaders);
-    });
-  });
+  client.on(
+    'stream',
+    (
+      stream: http2.ClientHttp2Stream,
+      headers1: IncomingHttpHeaders,
+      flags: number,
+      rawHeaders: string[],
+    ) => {
+      const path = headers1[':path'] as string;
+      pushRequestHeaders[path] = { requestHeaders: parseRawHeaders(rawHeaders) };
+      stream.on(
+        'push',
+        (
+          responseHeaders: IncomingHttpHeaders,
+          responseFalgs: number,
+          rawResponseHeaders: string[],
+        ) => {
+          pushRequestHeaders[path].responseHeaders = parseRawHeaders(rawResponseHeaders);
+        },
+      );
+    },
+  );
   const h2stream = client.request({ ':path': '/' });
   const buffer = await Helpers.readableToBuffer(h2stream);
   expect(buffer.toString()).toBe('H2 response');

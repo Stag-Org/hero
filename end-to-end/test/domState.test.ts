@@ -1,6 +1,7 @@
 import { Helpers, Hero } from '@stag-org/hero-testing';
 import { ITestKoaServer } from '@stag-org/hero-testing/helpers';
 import DomState from '@stag-org/hero/lib/DomState';
+import { IDomStateAssertions } from '@stag-org/hero-interfaces/IDomState';
 
 let koaServer: ITestKoaServer;
 beforeAll(async () => {
@@ -17,14 +18,14 @@ test('can wait for a url', async () => {
 
   await hero.goto(`${koaServer.baseUrl}/waitForDomState1`);
   const state1 = hero.activeTab.waitForState({
-    all(assert) {
+    all(assert: IDomStateAssertions) {
       assert(hero.url, url => url.includes('waitForDomState'));
     },
   });
   await expect(state1).resolves.toBeUndefined();
 
   const state2 = hero.activeTab.validateState({
-    all(assert) {
+    all(assert: IDomStateAssertions) {
       assert(hero.url, url => url.includes('page2'));
     },
   });
@@ -35,7 +36,7 @@ test('does not allow nested "waitFor" commands', async () => {
   const hero = await openBrowser('/');
   await expect(
     hero.activeTab.waitForState({
-      all(assert) {
+      all(assert: IDomStateAssertions) {
         assert(hero.waitForPaintingStable());
       },
     }),
@@ -60,7 +61,7 @@ setInterval(() => {
 
   await hero.goto(`${koaServer.baseUrl}/waitForDomState2`);
   const domState = {
-    all(assert) {
+    all(assert: IDomStateAssertions) {
       assert(hero.document.querySelectorAll('div').length, x => x >= 4);
     },
   };
@@ -93,7 +94,7 @@ setTimeout(() => {
   await newTab.focus();
 
   const domState = {
-    all(assert) {
+    all(assert: IDomStateAssertions) {
       assert(hero.url, x => x.includes('/waitForDomStateTab2'));
       assert(hero.querySelector('h2').$isVisible);
       assert(hero.querySelector('#wait-for-me').$isVisible);
@@ -134,7 +135,7 @@ test('can test for state across redirects', async () => {
   await hero.click(hero.document.querySelector('a'));
 
   const state = new DomState({
-    all(assert) {
+    all(assert: IDomStateAssertions) {
       assert(hero.url, x => x.includes('waitForDomStateRedirectLast'));
       assert(hero.isPaintingStable);
       assert(hero.document.querySelector('h1').dataset, x => x.final === 'true');
@@ -150,7 +151,7 @@ test('surfaces errors in assertions', async () => {
   });
   const hero = await openBrowser('/waitForDomStateError');
   const domState = {
-    all(assert) {
+    all(assert: IDomStateAssertions) {
       // @ts-ignore
       assert(hero.document.querySelector('h1').getAttribute('id'), x => test.includes(x));
     },
@@ -171,7 +172,7 @@ test('can wait for resources', async () => {
   });
   const hero = await openBrowser('/waitForDomStateResource');
   const domState = {
-    all(assert) {
+    all(assert: IDomStateAssertions) {
       assert(hero.findResource({ httpRequest: { statusCode: 200 } }));
     },
   };
@@ -186,7 +187,7 @@ test('surfaces errors in query selectors that are invalid (vs simply not there)'
   const hero = await openBrowser('/waitForDomStateSelectorError');
 
   const state = new DomState({
-    all(assert) {
+    all(assert: IDomStateAssertions) {
       // @ts-ignore
       assert(hero.document.querySelector('h1[id@1]').getAttribute('id'), '1');
     },

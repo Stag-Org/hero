@@ -1,6 +1,8 @@
 import { Helpers, networkTest, TestLogger } from '@stag-org/unblocked-agent-testing';
 import AgentEnv from '@stag-org/unblocked-agent/env'; // eslint-disable-line import/no-extraneous-dependencies
 import { INetworkHooks } from '@stag-org/unblocked-specification/agent/hooks/IHooks';
+import IDnsSettings from '@stag-org/unblocked-specification/agent/net/IDnsSettings';
+import ITlsSettings from '@stag-org/unblocked-specification/agent/net/ITlsSettings';
 import { LookupAddress, promises as nodeDns } from 'dns';
 import RequestSession from '../handlers/RequestSession';
 import { Dns } from '../lib/Dns';
@@ -45,11 +47,11 @@ const OpenDns2 = {
 class CustomPlugin implements INetworkHooks {
   static id = 'test';
 
-  onTlsConfiguration(settings) {
+  onTlsConfiguration(settings: ITlsSettings): void {
     settings.tlsClientHelloId = AgentEnv.defaultChromeId!.replace('-0', '');
   }
 
-  onDnsConfiguration(settings) {
+  onDnsConfiguration(settings: IDnsSettings): void {
     settings.dnsOverTlsConnection = localResolver.dnsOverTlsConnection;
   }
 }

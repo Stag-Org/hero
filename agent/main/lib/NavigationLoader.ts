@@ -1,5 +1,8 @@
 import Resolvable from '@stag-org/commons/lib/Resolvable';
-import { ILifecycleEvents, INavigationLoader } from '@stag-org/unblocked-specification/agent/browser/IFrame';
+import {
+  ILifecycleEvents,
+  INavigationLoader,
+} from '@stag-org/unblocked-specification/agent/browser/IFrame';
 import { IBoundLog } from '@stag-org/commons/interfaces/ILog';
 
 export class NavigationLoader {
@@ -14,7 +17,10 @@ export class NavigationLoader {
   private afterStoppedLoadingTimeout?: NodeJS.Timeout;
   private logger: IBoundLog;
 
-  constructor(readonly id: string, logger: IBoundLog) {
+  constructor(
+    readonly id: string,
+    logger: IBoundLog,
+  ) {
     this.logger = logger.createChild(module, {
       loaderId: this.id,
     });
@@ -47,7 +53,7 @@ export class NavigationLoader {
       this.setNavigationResult();
     }
 
-    this.lifecycle[name] ??= new Date();
+    (this.lifecycle as Record<string, number | undefined>)[name] ??= Date.now();
   }
 
   public markLoaded(): void {

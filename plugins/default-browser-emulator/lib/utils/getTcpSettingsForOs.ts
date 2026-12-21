@@ -6,9 +6,9 @@ export default function getTcpSettingsForOs(
 ): { ttl: number; windowSize: number } | null {
   if (!name) return null;
 
-  const ttl = expectedTtlValues[name] ?? 64;
+  const ttl = (expectedTtlValues as Record<string, number | undefined>)[name] ?? 64;
 
-  let windowSize = expectedWindowSizes[name];
+  let windowSize = (expectedWindowSizes as Record<string, number[] | undefined>)[name];
   if (!windowSize || !windowSize.length) {
     if (name === 'windows') {
       if (parseInt(version.major, 10) >= 10) {

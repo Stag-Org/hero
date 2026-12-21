@@ -121,17 +121,19 @@ function injectedScript(this: { secretKey: string }): void {
   // This will signal to network manager we are trying to make websocket connection
   // This is needed later to map clientId to frameId
 
-  const scheme = location.href.startsWith('chrome://') ? 'data' : 'http'
+  const scheme = location.href.startsWith('chrome://') ? 'data' : 'http';
   const url = `${scheme}://hero.localhost/?secretKey=${this.secretKey}&action=registerConsoleClientId&clientId=${clientId}`;
   if (scheme === 'data') {
     // eslint-disable-next-line no-console
-    console.info('Using fetch with data:// scheme, http:// not supported inside chrome:// urls, ignore fetch errors including data:// scheme')
-  } 
+    console.info(
+      'Using fetch with data:// scheme, http:// not supported inside chrome:// urls, ignore fetch errors including data:// scheme',
+    );
+  }
 
   void fetch(url, { mode: 'no-cors' }).catch(() => undefined);
 
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const callback = (name, payload): void => {
+  const callback = (name: string, payload: unknown): void => {
     const serializedData = JSON.stringify({ name, payload });
     // eslint-disable-next-line no-console
     console.debug(`hero: ${this.secretKey}, ${clientId}, ${serializedData}`);

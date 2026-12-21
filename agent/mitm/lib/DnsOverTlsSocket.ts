@@ -1,5 +1,4 @@
 import { randomBytes } from 'crypto';
-import * as dnsPacket from 'dns-packet';
 import IResolvablePromise from '@stag-org/commons/interfaces/IResolvablePromise';
 import { createPromise } from '@stag-org/commons/lib/utils';
 import MitmSocket from '@stag-org/unblocked-agent-mitm-socket/index';
@@ -8,7 +7,14 @@ import EventSubscriber from '@stag-org/commons/lib/EventSubscriber';
 import IDnsSettings from '@stag-org/unblocked-specification/agent/net/IDnsSettings';
 import { IBoundLog } from '@stag-org/commons/interfaces/ILog';
 import RequestSession from '../handlers/RequestSession';
-import env from "../env";
+import env from '../env';
+
+// dns-packet ships no types
+const dnsPacket: {
+  RECURSION_DESIRED: number;
+  streamEncode(packet: Record<string, unknown>): Buffer;
+  streamDecode(buffer: Buffer): unknown;
+} = require('dns-packet');
 
 export default class DnsOverTlsSocket {
   public get host(): string | undefined {
@@ -80,7 +86,11 @@ export default class DnsOverTlsSocket {
     await mitmSocket.connect(session.requestAgent.socketSession, 10e3);
 
     // connect() resolves only after the socket is ready
-    this.events.on(mitmSocket.socket as NonNullable<MitmSocket['socket']>, 'data', this.onData.bind(this));
+    this.events.on(
+      mitmSocket.socket as NonNullable<MitmSocket['socket']>,
+      'data',
+      this.onData.bind(this),
+    );
 
     const onCloseRegistration = this.events.on(mitmSocket, 'close', () => {
       // The connection broke while queries were in flight. They would wait for their timeout, so

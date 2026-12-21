@@ -10,13 +10,13 @@ declare global {
     debugLogs: any[];
     debugToConsole: boolean;
     showMouseInteractions: boolean;
-    repositionInteractElements();
+    repositionInteractElements(): void;
     replayInteractions(
       resultNodeIds?: IHighlightedNodes,
       mouseEvent?: IFrontendMouseEvent,
       scrollEvent?: IFrontendScrollEvent,
-    );
-    setInteractionDisplay(trackMouse: boolean, hideMouse: boolean, hideOverlays: boolean);
+    ): void;
+    setInteractionDisplay(trackMouse: boolean, hideMouse: boolean, hideOverlays: boolean): void;
     getNodeById(id: number): Node | null | undefined;
   }
 }
@@ -79,7 +79,7 @@ const events = {
 window.addEventListener('message', ev => {
   if (!ev.data.action) return;
   const { action, event } = ev.data;
-  const handler = events[action];
+  const handler = events[action as keyof typeof events];
   if (handler) {
     handler(event);
     if (action.startsWith('clear-')) {

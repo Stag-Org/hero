@@ -37,9 +37,10 @@ function request(
   headerNames: string[],
   details: Partial<IHttpResourceLoadDetails>,
 ): IHttpResourceLoadDetails {
-  const requestHeaders = {};
+  const requestHeaders: Record<string, string> = {};
   for (const name of headerNames) {
-    requestHeaders[name] = clientHints[name.toLowerCase()] ?? `${name} value`;
+    requestHeaders[name] =
+      (clientHints as Record<string, string>)[name.toLowerCase()] ?? `${name} value`;
   }
   return {
     isSSL: true,

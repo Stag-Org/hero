@@ -2,7 +2,7 @@ import '@stag-org/commons/lib/SourceMapSupport';
 import * as Fs from 'fs';
 import axios from 'axios';
 import csvParser = require('csv-parser');
-import *  as moment from 'moment';
+import * as moment from 'moment';
 import { readFileAsJson } from '@stag-org/commons/lib/fileUtils';
 import { getDataFilePath } from '../lib/paths';
 import { IStatcounterMarketshare } from '../data';
@@ -38,7 +38,7 @@ export default async function updateStatcounterData(): Promise<void> {
     const updated = await new Promise<IStatcounterMarketshare>(resolve => {
       response.data
         .pipe(csvParser())
-        .on('data', res => {
+        .on('data', (res: Record<string, string>) => {
           const slot = res.Date === query.fromMonthYear ? 0 : 1;
           for (const [entry, pct] of Object.entries(res)) {
             if (entry === 'Date') continue;

@@ -17,6 +17,8 @@ declare global {
   let NodeTracker: IStaticNodeTracker;
 }
 
+type ITrackedNode = Node & { [key: symbol]: number | undefined };
+
 function NodeTrackerStatics(staticClass: IStaticNodeTracker) {}
 
 @NodeTrackerStatics
@@ -26,12 +28,12 @@ class NodeTracker {
   private static watchedNodesById = new Map<number, Node>();
 
   public static has(node: Node): boolean {
-    return !!node[this.nodeIdSymbol];
+    return !!(node as ITrackedNode)[this.nodeIdSymbol];
   }
 
   public static getNodeId(node: Node | null | undefined): number | undefined {
     if (!node) return undefined;
-    return node[this.nodeIdSymbol] ?? undefined;
+    return (node as ITrackedNode)[this.nodeIdSymbol] ?? undefined;
   }
 
   public static watchNode(node: Node): number | undefined {
@@ -55,12 +57,12 @@ class NodeTracker {
 
   public static track(node: Node): number | undefined {
     if (!node) return;
-    if (node[this.nodeIdSymbol]) {
-      return node[this.nodeIdSymbol];
+    if ((node as ITrackedNode)[this.nodeIdSymbol]) {
+      return (node as ITrackedNode)[this.nodeIdSymbol];
     }
     const id = this.nextId;
     this.nextId += 1;
-    node[this.nodeIdSymbol] = id;
+    (node as ITrackedNode)[this.nodeIdSymbol] = id;
     return id;
   }
 
@@ -72,7 +74,7 @@ class NodeTracker {
   }
 
   public static restore(id: number, node: Node): void {
-    node[this.nodeIdSymbol] = id;
+    (node as ITrackedNode)[this.nodeIdSymbol] = id;
     this.watchedNodesById.set(id, node);
     if (id > this.nextId) this.nextId = id + 1;
   }

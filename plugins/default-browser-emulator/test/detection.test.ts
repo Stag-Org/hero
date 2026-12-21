@@ -3,9 +3,16 @@ import { ITestKoaServer } from '@stag-org/unblocked-agent-testing/helpers';
 import { Helpers, TestLogger, testIfNotOnGithubMac } from '@stag-org/unblocked-agent-testing/index';
 import Pool from '@stag-org/unblocked-agent/lib/Pool';
 import { LocationStatus } from '@stag-org/unblocked-specification/agent/browser/Location';
-import * as fpscanner from 'fpscanner';
 import * as Fs from 'fs';
 import BrowserEmulator from '../index';
+
+// fpscanner ships no types
+const fpscanner: {
+  CONSISTENT: number;
+  analyseFingerprint(
+    fingerprint: unknown,
+  ): Record<string, { name: string; consistent: number; data: unknown }>;
+} = require('fpscanner');
 import { roundMemorySize } from '../lib/Devices';
 
 const fpCollectPath = require.resolve('fpcollect/src/fpCollect.js');
@@ -665,10 +672,10 @@ test('should get correct outerWidth for frame', async () => {
 
 describe('Proxy detections', () => {
   const ProxyDetections = {
-    checkInstanceof(apiFunction, chromeVersion) {
+    checkInstanceof(apiFunction: any, chromeVersion: number) {
       const proxy = new Proxy(apiFunction, {});
 
-      function hasValidStack(error, targetStack) {
+      function hasValidStack(error: any, targetStack: string): boolean {
         if (error.name !== 'TypeError') return false;
         if (error.message !== "Function has non-object prototype 'undefined' in instanceof check")
           return false;
@@ -707,7 +714,7 @@ describe('Proxy detections', () => {
       return 'ok';
     },
 
-    getChainCycleLie(apiFunction, chromeVersion, method = 'setPrototypeOf') {
+    getChainCycleLie(apiFunction: any, chromeVersion: number, method = 'setPrototypeOf') {
       try {
         if (method === 'setPrototypeOf') {
           return `${Object.setPrototypeOf(apiFunction, Object.create(apiFunction))}`;
@@ -815,7 +822,7 @@ describe('Proxy detections', () => {
     page.on('console', console.log);
     await page.goto(`${koaServer.baseUrl}`);
 
-    function getReflectSetProtoLie(apiFunction) {
+    function getReflectSetProtoLie(apiFunction: any) {
       try {
         if (Reflect.setPrototypeOf(apiFunction, Object.create(apiFunction))) {
           return 'setPrototypeOf should have failed';
@@ -1280,8 +1287,10 @@ it('should emulate in a shared worker', async () => {
   const resultWithUnmasked: any[] = [];
 
   for (const result of results) {
-    const hardware = new Set(result.map(x => x.hardwareConcurrency));
-    const ua = new Set(result.map(x => x.userAgent));
+    const hardware = new Set(
+      result.map((x: { hardwareConcurrency: number }) => x.hardwareConcurrency),
+    );
+    const ua = new Set(result.map((x: { userAgent: string }) => x.userAgent));
     if (ua.size > 1 || hardware.size > 1)
       resultWithUnmasked.push({ hardware: [...hardware], ua: [...ua] });
   }
@@ -1379,8 +1388,10 @@ it('should emulate in a blob shared worker', async () => {
   const resultWithUnmasked: any[] = [];
 
   for (const result of results) {
-    const hardware = new Set(result.map(x => x.hardwareConcurrency));
-    const ua = new Set(result.map(x => x.userAgent));
+    const hardware = new Set(
+      result.map((x: { hardwareConcurrency: number }) => x.hardwareConcurrency),
+    );
+    const ua = new Set(result.map((x: { userAgent: string }) => x.userAgent));
     if (ua.size > 1 || hardware.size > 1)
       resultWithUnmasked.push({ hardware: [...hardware], ua: [...ua] });
   }

@@ -9,7 +9,7 @@ export default class CommandFormatter {
     if (!command.args) {
       return `${command.name}()`;
     }
-    const args = command.args.filter(x => x !== null);
+    const args = command.args.filter((x: unknown) => x !== null);
     if (command.name === 'execJsPath') {
       return formatJsPath(args[0]);
     }
@@ -40,9 +40,10 @@ export default class CommandFormatter {
               pathString = y.keyboardCommands
                 .map(keys => {
                   const [keyCommand] = Object.keys(keys);
-                  if (keyCommand === 'string') return `"${keys[keyCommand]}"`;
+                  const keyValue = (keys as Record<string, any>)[keyCommand];
+                  if (keyCommand === 'string') return `"${keyValue}"`;
 
-                  const keyChar = getKeyboardKey(keys[keyCommand]);
+                  const keyChar = getKeyboardKey(keyValue);
                   if (keyCommand === 'keyPress') return `press: '${keyChar}'`;
                   if (keyCommand === 'up') return `up: '${keyChar}'`;
                   if (keyCommand === 'down') return `down: '${keyChar}'`;
@@ -71,7 +72,7 @@ export default class CommandFormatter {
     }
 
     return `${command.name}(${args
-      .map(x =>
+      .map((x: unknown) =>
         JSON.stringify(x, (key, value) => {
           if (value instanceof Error) return `Error(${value.message})`;
           return value;
@@ -126,11 +127,13 @@ export default class CommandFormatter {
           command.result = result.nodePointer.iterableItems;
         }
         if (result.nodePointer.iterableIsNodePointers) {
-          command.resultNodeIds = result.nodePointer.iterableItems.map(x => x.id);
+          command.resultNodeIds = result.nodePointer.iterableItems.map((x: { id: number }) => x.id);
         }
       } else if (meta.resultType === 'Array' && result.length) {
         if (result[0].nodePointerId) {
-          command.resultNodeIds = result.map(x => x.nodePointerId).filter(Boolean);
+          command.resultNodeIds = result
+            .map((x: { nodePointerId?: number }) => x.nodePointerId)
+            .filter(Boolean);
         }
       }
     }
@@ -160,7 +163,7 @@ export default class CommandFormatter {
 
 export function formatJsPath(path: any): string {
   const jsPath = (path ?? [])
-    .map((x, i) => {
+    .map((x: any, i: number) => {
       if (i === 0 && typeof x === 'number') {
         return `getNodeById(${x})`;
       }

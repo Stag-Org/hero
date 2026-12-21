@@ -199,7 +199,7 @@ describe('session ownership', () => {
       [metaA.sessionId, 'secret'],
       metaA2.sessionId,
     );
-    expect(snippets.map(x => x.value)).toEqual(['from A']);
+    expect(snippets.map((x: { value: unknown }) => x.value)).toEqual(['from A']);
 
     // another connection can read it with the token
     const metaB2 = await connectionB.createSession({
@@ -214,7 +214,7 @@ describe('session ownership', () => {
       [metaA.sessionId, 'secret'],
       metaB2.sessionId,
     );
-    expect(replayed.map(x => x.value)).toEqual(['from A']);
+    expect(replayed.map((x: { value: unknown }) => x.value)).toEqual(['from A']);
   });
 
   it('allows any connection when the operator turns ownership off', async () => {

@@ -12,7 +12,7 @@ const pkg = require('../package.json');
 afterAll(Helpers.afterAll);
 afterEach(Helpers.afterEach);
 
-const defaultMockedPayload = payload => {
+const defaultMockedPayload = (payload: { command: string; messageId?: string }): any => {
   if (payload.command === 'Core.createSession') {
     return {
       responseId: payload.messageId,

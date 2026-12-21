@@ -102,7 +102,9 @@ export default class TimetravelTicks {
         const event = events[i];
         this.addTick(type as any, i, event);
 
-        const tabEvents = this.tabsById[event.tabId][type];
+        const tabEvents = (this.tabsById[event.tabId] as unknown as Record<string, unknown[]>)[
+          type
+        ];
         tabEvents.push(event);
       }
     }

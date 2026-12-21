@@ -29,7 +29,10 @@ beforeAll(async () => {
   await pool.start();
   koaServer = await Helpers.runKoaServer();
 
-  const script = (ctx, body: string): void => {
+  const script = (
+    ctx: { set(name: string, value: string): void; body: unknown },
+    body: string,
+  ): void => {
     ctx.set('content-type', 'application/javascript');
     ctx.body = `const firstLine = ${readNavigator};\n${body}`;
   };
