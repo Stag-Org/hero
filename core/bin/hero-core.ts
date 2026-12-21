@@ -17,7 +17,20 @@ Starts a Hero Core with a CoreServer and registers it for this machine, so a Her
   --host   address to listen on (default 127.0.0.1, so only this machine can connect)
 
 The token clients need is HERO_CORE_AUTH_TOKEN if set, otherwise a new random one. It's saved with
-the address in Hero's hosts file, readable only by this user.`;
+the address in Hero's hosts file, readable only by this user.
+
+Core's settings are environment variables of this command. Its clients connect over the network,
+so these switches (off by default) are the way to allow them more:
+
+  ULX_ALLOW_CLIENT_LAUNCH_OPTIONS=true                   clients choose how Chrome launches
+  ULX_ALLOW_ANY_NAVIGATION_SCHEME=true                   tabs open any url scheme, such as file:
+  ULX_ALLOW_DYNAMIC_PLUGIN_LOADING=true                  clients load Core plugins by name or path
+  ULX_ALLOW_SESSION_DB_DIRECTORY_OUTSIDE_DATA_DIR=true   session databases outside the data directory
+  ULX_ALLOW_EXTENSIONS_OUTSIDE_DATA_DIR=true             extensions outside the data directory
+  ULX_ALLOW_SESSION_ACCESS_FROM_ANY_CONNECTION=true      any client uses any session, without its token
+
+For example: ULX_NO_CHROME_SANDBOX=true pnpm exec hero-core start. See
+docs/overview/configuration.md in the Hero repository.`;
 
 function readArgs(argv: string[]): { port: number; host: string } | null {
   const [command, ...rest] = argv;

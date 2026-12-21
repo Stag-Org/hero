@@ -46,7 +46,11 @@ Issue and pull request numbers (#n) refer to
    ([details](#7-a-session-answers-only-the-connection-that-created-it)).
 7. If you scrape sites with broken certificates, opt out per session
    ([details](#5-website-certificates-are-verified)).
-8. Read [smaller behaviour changes](#13-smaller-behaviour-changes) for anything your scripts measure
+8. If a client sets `allowExternalDriver`, `noChromeSandbox`, `useRemoteDebuggingPort` or `proxyPort`,
+   move the setting to where Core runs, allow it there, or add your in-process connection as trusted
+   ([details](#13-core-decides-how-chrome-launches)). If it opens `file:` URLs, allow them where Core
+   runs ([details](#14-a-tab-opens-only-web-pages)).
+9. Read [smaller behaviour changes](#15-smaller-behaviour-changes) for anything your scripts measure
    (screen size, screenshots, timers in background tabs, error names).
 
 ---
@@ -532,7 +536,107 @@ and stays at its version.
 example `CHROME_158_BIN`) at its executable; Hero only changes the copies in its own download
 folder.
 
-### 13. Smaller behaviour changes
+### 13. Core decides how Chrome launches
+
+_Unreleased._
+
+Core no longer takes the session options that choose what it launches, or how, from a client:
+`browserEngine` (or an `executablePath` or `launchArguments` beside it), `proxyPort`,
+`noChromeSandbox`, `useRemoteDebuggingPort` and `allowExternalDriver`. A session that sets one of
+them to anything but `false` is refused with an error that names the option. This applies to every
+connection over the network, including the local Core that `hero-core start` runs, and to a
+connection in your script's own process unless the script adds it as trusted (below).
+
+A resumed session keeps the launch options it was created with, and a `sessionDbDirectory` given
+when it resumes is resolved inside Core's data directory, as it is when a session is created.
+
+Only the emulation settings of a session's options (`viewport`, `timezoneId`, `locale`,
+`geolocation`, `localeFromIp`, `geolocationFromIp`, the `upstreamProxy*` settings,
+`dnsOverTlsProvider` and `allowInsecureCertificates`) are copied onto the emulation profile that
+plugins read. The other options stay in `profile.options`.
+
+Before:
+
+```js
+const hero = new Hero({ noChromeSandbox: true });
+```
+
+After, where Core runs. With `hero-core start` or the Docker service, set it in the environment
+they start in:
+
+```bash
+ULX_NO_CHROME_SANDBOX=true pnpm exec hero-core start
+```
+
+A script that runs Core in its own process and adds its connection with `{ trusted: true }` keeps
+passing launch options. `@stag-org/hero-playground` and the MCP server's own Core (`hero-mcp`
+without `--core`) do this, so they need no change:
+
+```js
+import HeroCore from '@stag-org/hero-core';
+import Hero, { ConnectionToHeroCore } from '@stag-org/hero';
+import { TransportBridge } from '@stag-org/net';
+
+const core = new HeroCore();
+const bridge = new TransportBridge();
+core.addConnection(bridge.transportToClient, { trusted: true });
+const hero = new Hero({
+  connectionToCore: new ConnectionToHeroCore(bridge.transportToCore),
+  noChromeSandbox: true,
+});
+```
+
+See [A connection in your own process](docs/advanced-concepts/multiple-clients.md#a-connection-in-your-own-process).
+
+**Old behaviour**, where every client is trusted to run programs on the Core machine (needed for
+`allowExternalDriver` from a client that isn't trusted, as it has no setting of its own where Core
+runs):
+
+```js
+import HeroCore from '@stag-org/hero-core';
+
+HeroCore.allowClientLaunchOptions = true;
+```
+
+With `hero-core start` or the Docker service, which run no code of yours, set the environment
+variable where Core starts instead. A value set in code wins over it.
+
+```bash
+ULX_ALLOW_CLIENT_LAUNCH_OPTIONS=true pnpm exec hero-core start
+```
+
+### 14. A tab opens only web pages
+
+_Unreleased._
+
+`goto` takes `http:`, `https:`, `data:` and `about:blank` URLs. Other schemes, such as `file:`,
+`chrome:` and `view-source:`, are refused, and so are the storage origins of a restored `userProfile`
+that use them. This applies to trusted connections in your script's own process too, since a script
+can open links it read from web pages.
+
+Before:
+
+```js
+await hero.goto('file:///home/me/page.html');
+```
+
+After: serve the file over HTTP, for example from a local server, or pass its HTML as a `data:` URL.
+
+**Old behaviour**, where every client is trusted to read the files of the Core machine:
+
+```js
+import HeroCore from '@stag-org/hero-core';
+
+HeroCore.allowAnyNavigationScheme = true;
+```
+
+or, where Core starts (for `hero-core start` and the Docker service):
+
+```bash
+ULX_ALLOW_ANY_NAVIGATION_SCHEME=true pnpm exec hero-core start
+```
+
+### 15. Smaller behaviour changes
 
 - **Windows hosts aren't supported.** _Since 2.0.0-alpha.38 (decided 2026-12-19)._ Hero is tested on
   Linux (every pull request) and macOS (on demand) only. The Windows code is still there, but
@@ -916,7 +1020,9 @@ WebSocket URL for Patchright's `chromium.connectOverCDP` or Puppeteer's `connect
 opens get the session's identity and go through Hero's network layer. Use Patchright: stock
 Playwright and Puppeteer switch on the `Runtime` domain, which a page can detect. Also fixed: a tab
 another CDP client opens outside a session's context used to stay paused forever; Hero now lets it
-run, without the session's preparation. See
+run, without the session's preparation. Core takes `allowExternalDriver` only from a trusted
+connection in its own process, or when it sets `HeroCore.allowClientLaunchOptions = true`
+([breaking change 13](#13-core-decides-how-chrome-launches)). See
 [External Drivers](docs/advanced-concepts/external-drivers.md).
 
 ### Headed Chrome on a virtual display
@@ -958,6 +1064,18 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
   a `CoreServer` and registers its address and token in Hero's hosts file (readable only by the
   user), so `new Hero()` with no options finds it. This replaces what `npx @ulixee/cloud start` did.
   The examples use it.
+- **Operator switches from the environment**: _Unreleased._ Each `HeroCore.allow*` switch can be
+  turned on where Core starts, without code: `ULX_ALLOW_CLIENT_LAUNCH_OPTIONS`,
+  `ULX_ALLOW_ANY_NAVIGATION_SCHEME`, `ULX_ALLOW_DYNAMIC_PLUGIN_LOADING`,
+  `ULX_ALLOW_SESSION_DB_DIRECTORY_OUTSIDE_DATA_DIR`, `ULX_ALLOW_EXTENSIONS_OUTSIDE_DATA_DIR` and
+  `ULX_ALLOW_SESSION_ACCESS_FROM_ANY_CONNECTION`. Use them with `hero-core start` and the Docker
+  service. A value set in code wins. See
+  [Operator switches](docs/overview/configuration.md#operator-switches).
+- **Trusted in-process connections**: _Unreleased._ `HeroCore.addConnection(transport, { trusted: true })`
+  marks a connection your script makes to a Core in its own process. Such a connection may set
+  launch options ([breaking change 13](#13-core-decides-how-chrome-launches)). `CoreServer` never
+  sets it. See
+  [A connection in your own process](docs/advanced-concepts/multiple-clients.md#a-connection-in-your-own-process).
 - **Stealth Score** (`stealth-score/`, the "Stealth Score" workflow): runs Hero and a plain Chrome
   through four open bot detectors (rebrowser-bot-detector, CreepJS, BotD, Brotector) and DoubleAgent
   on loopback, and reports where Hero does worse than the plain Chrome. It also gates a new Chrome

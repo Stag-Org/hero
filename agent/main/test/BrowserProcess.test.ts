@@ -36,6 +36,27 @@ describe('launchProcess', () => {
     await expect(browser.launch()).rejects.toThrow('Failed to launch');
   });
 
+  it('tells a root user to set ULX_NO_CHROME_SANDBOX where Core runs', () => {
+    const platform = jest.spyOn(Os, 'platform').mockReturnValue('linux');
+    const geteuid = jest.spyOn(process, 'geteuid').mockReturnValue(0);
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => null);
+    try {
+      const browser = new Browser(
+        { ...BrowserUtils.defaultBrowserEngine, launchArguments: [] },
+        undefined,
+        { noChromeSandbox: false },
+      );
+      expect(browser.engine.launchArguments).toContain('--no-sandbox');
+      const warnings = warn.mock.calls.map(x => String(x[0])).join('\n');
+      expect(warnings).toContain('set ULX_NO_CHROME_SANDBOX=true where Core runs');
+      expect(warnings).not.toContain('noChromeSandbox');
+    } finally {
+      platform.mockRestore();
+      geteuid.mockRestore();
+      warn.mockRestore();
+    }
+  });
+
   it('should be callable twice', async () => {
     const browser = new Browser(BrowserUtils.browserEngineOptions);
     Helpers.needsClosing.push(browser);

@@ -556,6 +556,16 @@ test('the HTTP transport refuses a connection without the token', async () => {
   expect(await call(client, 'navigate', { url: `${baseUrl}/next` })).toContain('Second page');
 });
 
+test("the server's own Core takes its connection as trusted", async () => {
+  // no createHero and no connectionToCore: the session connects to a Core in this process
+  const session = new HeroMcpSession({ heroOptions: { mode: 'browserless' } });
+  Helpers.needsClosing.push(session);
+  const hero = await session.getHero();
+  const { core } = Session.get(await hero.sessionId)!;
+  expect(core.connections.size).toBeGreaterThan(0);
+  for (const connection of core.connections) expect(connection.isTrusted).toBe(true);
+});
+
 test('Markdown conversion keeps tables, code and links', () => {
   expect(
     htmlToMarkdown(

@@ -58,7 +58,8 @@ const bridge = new TransportBridge();
 const connectionToCore = new ConnectionToHeroCore(bridge.transportToCore);
 
 const heroCore = new HeroCore();
-heroCore.addConnection(bridge.transportToClient);
+// this script and Core are one program (see Running Core for More Than One Client)
+heroCore.addConnection(bridge.transportToClient, { trusted: true });
 
 async function main() {
   // hero will connect directly

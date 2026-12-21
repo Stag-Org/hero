@@ -62,6 +62,7 @@ import {
 import Session from './Session';
 import UserProfile from './UserProfile';
 import TabChallenges, { IWaitForChallengeOptions } from './challenges/TabChallenges';
+import { assertNavigationAllowed } from './NavigationUrls';
 import Core from '../index';
 
 const { log } = Log(module);
@@ -548,6 +549,7 @@ export default class Tab
       handleChallenges?: boolean | IWaitForChallengeOptions;
     },
   ): Promise<IResourceMeta | undefined> {
+    assertNavigationAllowed(url);
     const resource = await this.page.goto(url, options);
     if (!resource || !options?.handleChallenges) return resource;
 

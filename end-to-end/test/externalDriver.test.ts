@@ -9,7 +9,7 @@
  */
 import { Helpers, Hero } from '@stag-org/hero-testing';
 import { ITestHttpServer } from '@stag-org/hero-testing/helpers';
-import { Session } from '@stag-org/hero-core';
+import HeroCore, { Session } from '@stag-org/hero-core';
 import {
   ILeakProbeState,
   leakProbeFrame,
@@ -73,6 +73,11 @@ async function readProbes(page: PwPage): Promise<ILeakProbeState> {
 }
 
 beforeAll(async () => {
+  // allowExternalDriver is a launch option
+  HeroCore.allowClientLaunchOptions = true;
+  Helpers.onClose(() => {
+    HeroCore.allowClientLaunchOptions = false;
+  }, true);
   httpsServer = await Helpers.runHttpsServer((req, res) => {
     const url = new URL(req.url ?? '/', 'https://localhost');
     requests.push({

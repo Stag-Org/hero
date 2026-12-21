@@ -1,4 +1,6 @@
-import IEmulationProfile from '@stag-org/unblocked-specification/plugin/IEmulationProfile';
+import IEmulationProfile, {
+  IEmulationOptions,
+} from '@stag-org/unblocked-specification/plugin/IEmulationProfile';
 import IUnblockedPlugins from '@stag-org/unblocked-specification/plugin/IUnblockedPlugins';
 import IUnblockedPlugin, {
   IUnblockedPluginClass,
@@ -35,6 +37,24 @@ import ChromeEngine from './ChromeEngine';
 import Interactor from './Interactor';
 import { IncomingMessage, ServerResponse } from 'http';
 import { Http2ServerRequest, Http2ServerResponse } from 'http2';
+
+// The emulation settings among an agent's options: only these are copied onto the profile. The browser settings
+// stay in profile.options, and no other key of the options can set a key of the profile.
+type IEmulationOptionKey = Exclude<keyof IEmulationOptions, keyof IBrowserUserConfig>;
+const emulationOptionKeys: Record<IEmulationOptionKey, true> = {
+  viewport: true,
+  timezoneId: true,
+  locale: true,
+  upstreamProxyIpMask: true,
+  upstreamProxyUseLocalDns: true,
+  upstreamProxyUrl: true,
+  upstreamProxyExitCheck: true,
+  geolocation: true,
+  localeFromIp: true,
+  geolocationFromIp: true,
+  dnsOverTlsProvider: true,
+  allowInsecureCertificates: true,
+};
 
 export default class Plugins implements IUnblockedPlugins {
   public profile: IEmulationProfile = {};
@@ -83,7 +103,12 @@ export default class Plugins implements IUnblockedPlugins {
   ) {
     this.profile = emulationProfile ?? {};
     this.profile.options ??= {};
-    Object.assign(this.profile, this.profile.options);
+    const options = this.profile.options as Record<string, unknown>;
+    for (const key of Object.keys(emulationOptionKeys)) {
+      if (Object.prototype.hasOwnProperty.call(options, key)) {
+        (this.profile as Record<string, unknown>)[key] = options[key];
+      }
+    }
     pluginClasses ??= [];
     pluginConfigs ??= {};
 

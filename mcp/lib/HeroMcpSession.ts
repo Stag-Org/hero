@@ -57,7 +57,8 @@ function connectToLocalCore(): ConnectionToHeroCore {
     localCore = new Core();
   }
   const bridge = new TransportBridge();
-  localCore.addConnection(bridge.transportToClient);
+  // trusted: the session's options are the operator's heroOptions. No tool passes session options or a sessionId.
+  localCore.addConnection(bridge.transportToClient, { trusted: true });
   return new ConnectionToHeroCore(bridge.transportToCore);
 }
 

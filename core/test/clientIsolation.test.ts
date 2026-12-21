@@ -2,9 +2,11 @@ import { Helpers } from '@stag-org/hero-testing/index';
 import * as Fs from 'fs';
 import * as Os from 'os';
 import * as Path from 'path';
+import ISessionCreateOptions from '@stag-org/hero-interfaces/ISessionCreateOptions';
 import Core, { Session } from '../index';
 import ConnectionToHeroClient from '../connections/ConnectionToHeroClient';
 import { isValidSessionId } from '../lib/SessionIds';
+import { assertNavigationAllowed } from '../lib/NavigationUrls';
 import { redactUrlPassword } from '../lib/redactSecrets';
 
 let core: Core;
@@ -27,6 +29,14 @@ describe('defaults', () => {
 
   it('only stores session databases inside the data directory', () => {
     expect(Core.allowSessionDbDirectoryOutsideDataDir).toBe(false);
+  });
+
+  it('takes no launch options from clients', () => {
+    expect(Core.allowClientLaunchOptions).toBe(false);
+  });
+
+  it('only opens web pages in a tab', () => {
+    expect(Core.allowAnyNavigationScheme).toBe(false);
   });
 });
 
@@ -106,14 +116,14 @@ describe('session database directory', () => {
   });
 });
 
-describe('session ownership', () => {
-  async function connect(): Promise<ConnectionToHeroClient> {
-    const connection = core.addConnection();
-    Helpers.onClose(() => connection.disconnect());
-    await connection.connect();
-    return connection;
-  }
+async function connect(options: { trusted?: boolean } = {}): Promise<ConnectionToHeroClient> {
+  const connection = core.addConnection(undefined, options);
+  Helpers.onClose(() => connection.disconnect());
+  await connection.connect();
+  return connection;
+}
 
+describe('session ownership', () => {
   function sendCommand(
     connection: ConnectionToHeroClient,
     command: string,
@@ -230,6 +240,222 @@ describe('session ownership', () => {
     } finally {
       Core.allowSessionAccessFromAnyConnection = false;
     }
+  });
+});
+
+describe('launch options', () => {
+  it.each([
+    [
+      'browserEngine',
+      { name: 'chrome', fullVersion: '158.0.0.0', executablePath: '/bin/sh', launchArguments: [] },
+    ],
+    ['executablePath', '/bin/sh'],
+    ['launchArguments', ['--no-sandbox']],
+    ['proxyPort', 9],
+    ['noChromeSandbox', true],
+    ['useRemoteDebuggingPort', true],
+    ['allowExternalDriver', true],
+  ])('refuses %s from a client', async (key, value) => {
+    const connection = await connect();
+    await expect(
+      connection.createSession({
+        mode: 'browserless',
+        sessionPersistence: false,
+        [key]: value,
+      } as ISessionCreateOptions),
+    ).rejects.toThrow('HeroCore.allowClientLaunchOptions');
+  });
+
+  it('allows them when the operator turns it on', async () => {
+    const connection = await connect();
+    const options: ISessionCreateOptions = {
+      mode: 'browserless',
+      sessionPersistence: false,
+      noChromeSandbox: true,
+    };
+    await expect(connection.createSession({ ...options })).rejects.toThrow(
+      'HeroCore.allowClientLaunchOptions',
+    );
+    Core.allowClientLaunchOptions = true;
+    try {
+      const meta = await connection.createSession({ ...options });
+      Helpers.needsClosing.push(Session.get(meta.sessionId)!);
+    } finally {
+      Core.allowClientLaunchOptions = false;
+    }
+  });
+
+  it.each([
+    ['executablePath', '/bin/sh'],
+    ['launchArguments', ['--no-sandbox']],
+    ['proxyPort', 9],
+    ['noChromeSandbox', true],
+    ['useRemoteDebuggingPort', true],
+    ['allowExternalDriver', true],
+  ])('takes %s from a trusted connection in the same process', async (key, value) => {
+    const options = {
+      mode: 'browserless',
+      sessionPersistence: false,
+      [key]: value,
+    } as ISessionCreateOptions;
+    const trusted = await connect({ trusted: true });
+    const meta = await trusted.createSession({ ...options });
+    const session = Session.get(meta.sessionId)!;
+    Helpers.needsClosing.push(session);
+    expect(session.options[key as keyof ISessionCreateOptions]).toEqual(value);
+
+    // other connections to the same Core are still refused
+    const untrusted = await connect();
+    await expect(untrusted.createSession({ ...options })).rejects.toThrow(
+      'HeroCore.allowClientLaunchOptions',
+    );
+  });
+
+  it('takes launch options when a trusted connection resumes a session', async () => {
+    const trusted = await connect({ trusted: true });
+    const meta = await trusted.createSession({ mode: 'browserless', sessionPersistence: false });
+    const session = Session.get(meta.sessionId)!;
+    Helpers.needsClosing.push(session);
+
+    const resumed = await trusted.createSession({
+      resumeSessionId: meta.sessionId,
+      allowExternalDriver: true,
+    });
+    expect(resumed.sessionId).toBe(meta.sessionId);
+    // the browser is already running: it keeps the options it was launched with
+    expect(session.options.allowExternalDriver).toBeFalsy();
+  });
+
+  it('keeps the launch options a session was created with when it resumes', async () => {
+    const connection = await connect();
+    const meta = await connection.createSession({ mode: 'browserless', sessionPersistence: false });
+    const session = Session.get(meta.sessionId)!;
+    Helpers.needsClosing.push(session);
+
+    await expect(
+      connection.createSession({ resumeSessionId: meta.sessionId, allowExternalDriver: true }),
+    ).rejects.toThrow('HeroCore.allowClientLaunchOptions');
+    Core.allowClientLaunchOptions = true;
+    try {
+      const resumed = await connection.createSession({
+        resumeSessionId: meta.sessionId,
+        allowExternalDriver: true,
+      });
+      expect(resumed.sessionId).toBe(meta.sessionId);
+    } finally {
+      Core.allowClientLaunchOptions = false;
+    }
+    expect(session.options.allowExternalDriver).toBeFalsy();
+    await expect(session.getCdpEndpoint()).rejects.toThrow(
+      'Create the session with `allowExternalDriver: true`',
+    );
+  });
+
+  it('resolves the sessionDbDirectory of a resumed session inside the data directory', async () => {
+    const outside = Fs.mkdtempSync(Path.join(Os.tmpdir(), 'hero-outside-'));
+    Helpers.onClose(() => Fs.rmSync(outside, { recursive: true, force: true }));
+    const connection = await connect();
+    const meta = await connection.createSession({ mode: 'browserless', sessionPersistence: false });
+    const session = Session.get(meta.sessionId)!;
+    Helpers.needsClosing.push(session);
+
+    await expect(
+      connection.createSession({ resumeSessionId: meta.sessionId, sessionDbDirectory: outside }),
+    ).rejects.toThrow('must be inside Core');
+    expect(session.options.sessionDbDirectory).toBeUndefined();
+
+    await connection.createSession({
+      resumeSessionId: meta.sessionId,
+      sessionDbDirectory: 'resumed-sessions',
+    });
+    expect(session.options.sessionDbDirectory).toBe(Path.join(core.dataDir, 'resumed-sessions'));
+  });
+});
+
+describe('navigation', () => {
+  it.each([
+    'https://example.org/',
+    'http://127.0.0.1:1/x',
+    'data:text/html,<h1>hi</h1>',
+    'about:blank',
+  ])('opens %s', url => {
+    expect(() => assertNavigationAllowed(url)).not.toThrow();
+  });
+
+  it.each([
+    'file:///etc/hosts',
+    'FILE:///etc/hosts',
+    ' file:///etc/hosts',
+    'view-source:https://example.org/',
+    'chrome://version',
+    'javascript:void(0)',
+    'blob:https://example.org/6d1c1f52-8d4b-4bb5-b4d4-0b9d1c1f52aa',
+    'about:version',
+  ])('refuses %s', url => {
+    expect(() => assertNavigationAllowed(url)).toThrow('HeroCore.allowAnyNavigationScheme');
+  });
+
+  it('opens other urls when the operator turns it on', () => {
+    Core.allowAnyNavigationScheme = true;
+    try {
+      expect(() => assertNavigationAllowed('file:///etc/hosts')).not.toThrow();
+    } finally {
+      Core.allowAnyNavigationScheme = false;
+    }
+  });
+
+  it('refuses to open a file in a tab', async () => {
+    const connection = await connect();
+    const meta = await connection.createSession({ sessionPersistence: false });
+    Helpers.needsClosing.push(Session.get(meta.sessionId)!);
+
+    // eslint-disable-next-line @typescript-eslint/dot-notation
+    const goto = connection['executeCommand'](
+      'Tab.goto',
+      ['file:///etc/hosts'],
+      { sessionId: meta.sessionId, tabId: meta.tabId!, frameId: meta.frameId! },
+      null as any,
+    );
+    await expect(goto).rejects.toThrow('A tab opens only http, https, data and about:blank urls');
+    expect(Session.getTab({ sessionId: meta.sessionId, tabId: meta.tabId! })!.url).not.toMatch(
+      /^file:/,
+    );
+  });
+
+  it('refuses to open a file in a tab for a trusted connection too', async () => {
+    const connection = await connect({ trusted: true });
+    const meta = await connection.createSession({ sessionPersistence: false });
+    Helpers.needsClosing.push(Session.get(meta.sessionId)!);
+
+    // eslint-disable-next-line @typescript-eslint/dot-notation
+    const goto = connection['executeCommand'](
+      'Tab.goto',
+      ['file:///etc/hosts'],
+      { sessionId: meta.sessionId, tabId: meta.tabId!, frameId: meta.frameId! },
+      null as any,
+    );
+    await expect(goto).rejects.toThrow('A tab opens only http, https, data and about:blank urls');
+  });
+
+  it('refuses a user profile whose storage is for a file', async () => {
+    const connection = await connect();
+    const sessionId = 'storage-for-a-file';
+    Helpers.onClose(() => Session.get(sessionId)?.close(true));
+    await expect(
+      connection.createSession({
+        sessionId,
+        sessionPersistence: false,
+        userProfile: {
+          storage: {
+            'file:///etc/hosts': {
+              localStorage: [['key', 'value']],
+              sessionStorage: [],
+              indexedDB: [],
+            },
+          },
+        },
+      }),
+    ).rejects.toThrow('A tab opens only http, https, data and about:blank urls');
   });
 });
 

@@ -315,7 +315,7 @@ Executes a navigation request for the document associated with the parent Hero i
 
 #### **Arguments**:
 
-- locationHref `string` The location to navigate to.
+- locationHref `string` The location to navigate to: an `http:`, `https:`, `data:` or `about:blank` URL, unless Core allows others (see [Running Core for More Than One Client](../advanced-concepts/multiple-clients.md)).
 - options `object` Optional object with the options for the navigation.
   - timeoutMs `number`. Optional timeout milliseconds. Default `30,000`. A value of `0` will never timeout.
   - referrer `string`. Optional string containing the referrer you would like to inject.
