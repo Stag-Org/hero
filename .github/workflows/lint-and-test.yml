@@ -232,7 +232,9 @@ jobs:
 
       - name: Run tests
         if: ${{ !(inputs.worker_stress_rounds > 0) }}
-        run: pnpm exec jest --testTimeout=60000 --maxWorkers=1 --forceExit
+        # no --forceExit: a test that leaves a socket, server or process open keeps Jest running until the job's
+        # timeout, instead of being hidden (#251)
+        run: pnpm exec jest --testTimeout=60000 --maxWorkers=1
         working-directory: ./build
         env:
           NODE_ENV: test
@@ -245,7 +247,7 @@ jobs:
       - name: Linux - Run agent and emulator tests on a virtual display (#54)
         # headed Chrome on an Xvfb display that Hero starts (displayMode "virtual")
         if: ${{ matrix.os == 'ubuntu-22.04' && !matrix.browser && !(inputs.worker_stress_rounds > 0) }}
-        run: pnpm exec jest --testTimeout=60000 --maxWorkers=1 --forceExit agent/main/test plugins/default-browser-emulator/test
+        run: pnpm exec jest --testTimeout=60000 --maxWorkers=1 agent/main/test plugins/default-browser-emulator/test
         working-directory: ./build
         env:
           NODE_ENV: test
@@ -278,10 +280,10 @@ jobs:
           for round in $(seq "$ROUNDS"); do
             start=$SECONDS
             ok=yes
-            pnpm exec jest --testTimeout=60000 --maxWorkers=1 --forceExit \
+            pnpm exec jest --testTimeout=60000 --maxWorkers=1 \
               '[/\\]Worker\.test\.js$' '[/\\]workerEmulation\.test\.js$' '[/\\]coherence\.test\.js$' \
               '[/\\]stealthLeaks\.test\.js$' > "round-$round.log" 2>&1 || ok=no
-            pnpm exec jest --testTimeout=60000 --maxWorkers=1 --forceExit '[/\\]detection\.test\.js$' -t 'shared worker' \
+            pnpm exec jest --testTimeout=60000 --maxWorkers=1 '[/\\]detection\.test\.js$' -t 'shared worker' \
               >> "round-$round.log" 2>&1 || ok=no
             echo "Round $round of $ROUNDS: $([ $ok = yes ] && echo pass || echo FAIL) in $((SECONDS - start)) s"
             if [ $ok = no ]; then
