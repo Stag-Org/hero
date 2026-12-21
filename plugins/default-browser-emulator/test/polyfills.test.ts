@@ -305,7 +305,8 @@ test('workers get the polyfill for their kind of worker (#271)', async () => {
           property: { _$type: 'number', _$flags: 'cw', _$value: 7 },
         },
       ],
-      remove: [{ path: 'window.Notification.prototype', propertyName: 'image' }],
+      // a member every worker has on every host (Chrome on macOS has no Notification image) (#304)
+      remove: [{ path: 'window.TextEncoder.prototype', propertyName: 'encodeInto' }],
     },
     'shared-worker': {
       add: [
@@ -321,7 +322,7 @@ test('workers get the polyfill for their kind of worker (#271)', async () => {
   const read = `({
     dedicatedOnly: self.DedicatedOnly,
     sharedOnly: self.SharedOnly,
-    hasImage: 'image' in Notification.prototype,
+    hasEncodeInto: 'encodeInto' in TextEncoder.prototype,
     afterWebAssembly: Object.getOwnPropertyNames(self)[Object.getOwnPropertyNames(self).indexOf('WebAssembly') + 1],
   })`;
   for (const type of ['worker', 'shared_worker'] as const) {
@@ -355,12 +356,12 @@ test('workers get the polyfill for their kind of worker (#271)', async () => {
   }
   expect(results.dedicated).toEqual({
     dedicatedOnly: 7,
-    hasImage: false,
+    hasEncodeInto: false,
     afterWebAssembly: 'DedicatedOnly',
   });
   expect(results.shared).toEqual({
     sharedOnly: 8,
-    hasImage: true,
+    hasEncodeInto: true,
     afterWebAssembly: 'SharedOnly',
   });
 });
