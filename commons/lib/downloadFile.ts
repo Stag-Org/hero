@@ -78,8 +78,8 @@ function getRequestOptionsWithProxy(url: string): RequestOptions {
         port: proxyURL.port,
       };
     }
+    // the proxy tunnels the connection: the server's certificate is verified as without a proxy
     options.agent = new HttpsProxyAgent(proxyURL);
-    options.rejectUnauthorized = false;
   }
   return options;
 }

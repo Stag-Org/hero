@@ -549,6 +549,17 @@ folder.
   `@stag-org/unblocked-agent-mitm-socket` downloads `connect` from Stag-Org/hero releases, not
   ulixee/hero. Set `ULX_MITM_SOCKET_RELEASES_URL` to use a mirror. When no release is reachable, it
   builds with Go if Go is installed (Go 1.27 or newer).
+- **The MITM socket binary is checked against checksums in the package.** _Unreleased._ The
+  published package carries its release's `connect.checksum`, and a downloaded `connect` that
+  doesn't match it is not installed, so a mirror must serve the release's own files. A copy without
+  `connect.checksum` (built from this repository) builds `connect` with Go, or downloads it only when
+  `ULX_MITM_SOCKET_RELEASES_URL` names the release, whose `connect.checksum` it then uses. Downloads
+  through `HTTPS_PROXY` verify the server's certificate: behind a proxy that re-signs TLS, add its
+  CA with `NODE_EXTRA_CA_CERTS`. A `NO_PROXY` entry exempts only the hosts it names (`.example.com`
+  or `*.example.com` for subdomains, an optional `:port`, `*` for all).
+- **IP lookups through a proxy use https.** _Unreleased._ Through an `http:` or `https:` upstream
+  proxy, `upstreamProxyIpMask.ipLookupService` is requested over `https:`, even when its URL starts
+  with `http:`. This host's own IP is looked up again after 5 minutes, instead of once per process.
 - **Locale.** _Since 2.0.0-alpha.36 (PR 24)._ Only the first entry of `locale` is used for
   formatting (`Intl`, dates, numbers). With the default `en-US,en`, `Intl` now resolves to `en-US`
   (it was `en`). The whole list still sets `navigator.languages` and `Accept-Language`.

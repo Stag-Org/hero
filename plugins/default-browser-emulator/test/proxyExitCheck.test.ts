@@ -9,6 +9,7 @@ import BrowserEmulator from '../index';
 import { IGeoIpResolver } from '../lib/GeoIp';
 
 let koaServer: ITestKoaServer;
+let ipLookupServiceUrl: string;
 let pool: Pool;
 let proxyUrl: string;
 let proxiedRequests = 0;
@@ -23,10 +24,12 @@ beforeAll(async () => {
   Helpers.onClose(() => pool.close(), true);
   await pool.start();
   koaServer = await Helpers.runKoaServer();
-  koaServer.get('/ip', ctx => {
+  // a lookup through an http proxy is made over https
+  const ipLookupService = await Helpers.runHttpsServer((req, res) => {
     ipLookups += 1;
-    ctx.body = '203.0.113.7';
-  });
+    res.end('203.0.113.7');
+  }, true);
+  ipLookupServiceUrl = `${ipLookupService.baseUrl}/ip`;
 
   const server = http.createServer();
   const proxy = createProxy(server);
@@ -59,7 +62,7 @@ function createAgent(options: any) {
     options: {
       upstreamProxyUrl: proxyUrl,
       upstreamProxyIpMask: {
-        ipLookupService: `${koaServer.baseUrl}/ip`,
+        ipLookupService: ipLookupServiceUrl,
         publicIp: '198.51.100.200',
       },
       ...options,
@@ -133,7 +136,7 @@ describe('upstreamProxyExitCheck', () => {
     const agent = createAgent({
       upstreamProxyUrl: `http://127.0.0.1:${port}`,
       upstreamProxyIpMask: {
-        ipLookupService: `${koaServer.baseUrl}/ip`,
+        ipLookupService: ipLookupServiceUrl,
         publicIp: '198.51.100.200',
       },
       upstreamProxyExitCheck: { countryCode: 'US' },

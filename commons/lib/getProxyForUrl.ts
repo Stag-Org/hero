@@ -16,7 +16,7 @@ export function getProxyForUrl(url: string): URL | null {
   // sure that the brackets around IPv6 addresses are kept.
   hostname = hostname.replace(/:\d*$/, '');
   let parsedPort = parseInt(parsedUrl.port, 10) || 0;
-  if (!parsedPort) parsedPort = protocol === 'https:' ? 443 : 80;
+  if (!parsedPort) parsedPort = protocol === 'https' ? 443 : 80;
   if (!shouldProxy(hostname, parsedPort)) {
     return null; // Don't proxy URLs that match NO_PROXY.
   }
@@ -57,14 +57,15 @@ function shouldProxy(hostname: string, port: number): boolean {
       if (hostname === parsedProxyHostname) {
         return false;
       }
+      continue;
     }
 
     if (parsedProxyHostname.startsWith('*')) {
       // Remove leading wildcard.
       parsedProxyHostname = parsedProxyHostname.slice(1);
     }
-    // Stop proxying if the hostname ends with the no_proxy host.
-    if (!hostname.endsWith(parsedProxyHostname)) {
+    // Stop proxying if the hostname ends with the no_proxy host (".example.com" matches its subdomains).
+    if (hostname.endsWith(parsedProxyHostname)) {
       return false;
     }
   }
