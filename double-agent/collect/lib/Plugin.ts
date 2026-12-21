@@ -49,6 +49,8 @@ export interface IPluginPage {
   clickNext?: boolean;
   waitForReady?: boolean;
   isRedirect?: boolean;
+  // the page's script opens the next page (see ISessionPage)
+  navigatesItself?: boolean;
   name?: string;
   data?: any;
 }
@@ -135,6 +137,10 @@ export default abstract class Plugin extends EventEmitter implements IPlugin {
 
     if (page.clickNext) {
       sessionPage.clickElementSelector = Document.clickElementSelector;
+    }
+
+    if (page.navigatesItself) {
+      sessionPage.navigatesItself = true;
     }
 
     return sessionPage;

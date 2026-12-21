@@ -50,6 +50,8 @@ export default class HttpHeadersPlugin extends Plugin {
           route: this.routes[protocol]['/useJsToLoadNextPage'],
           domain: SubDomain,
           waitForReady: true,
+          // the runner waits for the script's navigation, so /page2 records it rather than the runner's own (#300)
+          navigatesItself: true,
           name: 'JsLocationFromSameDomain',
         },
         {

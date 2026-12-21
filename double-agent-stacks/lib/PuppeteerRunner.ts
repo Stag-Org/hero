@@ -48,6 +48,11 @@ export default class PuppeteerRunner extends BaseRunner {
       await this.page.waitForNavigation();
       console.log('%s Location Changed -- %s', step, page.url);
     }
+
+    if (page.navigatesItself) {
+      console.log('%s Wait for the page to navigate itself -- %s', step, page.url);
+      await this.waitForUrlChange(page, () => this.page.url());
+    }
   }
 
   async stop(): Promise<void> {

@@ -22,7 +22,10 @@ export default class SeleniumRunner extends BaseRunner {
   needsErrorPageChecks = false;
   lastPage: ISessionPage;
 
-  constructor(public driver: WebDriver, options: ISeleniumRunnerOptions) {
+  constructor(
+    public driver: WebDriver,
+    options: ISeleniumRunnerOptions,
+  ) {
     super();
     this.needsEnterKey = options.needsEnterKey ?? false;
     this.needsErrorPageChecks = options.needsErrorPageChecks ?? false;
@@ -33,8 +36,10 @@ export default class SeleniumRunner extends BaseRunner {
     let currentUrl = await this.driver.getCurrentUrl();
     if (page.isRedirect) return;
 
-    // selenium has to wait for page urls
-    if (!!this.lastPage?.clickElementSelector && currentUrl !== page.url) {
+    // selenium has to wait for page urls: after a click, or a page that navigates itself (#300)
+    const lastPageNavigates =
+      !!this.lastPage?.clickElementSelector || !!this.lastPage?.navigatesItself;
+    if (lastPageNavigates && currentUrl !== page.url) {
       // edge 18 takes forever to test codecs.. so need to wait a long time for page to load
       console.log(`URL ${currentUrl} SHOULD BE ${page.url}`);
       await driver.wait(until.urlIs(page.url), 60e3);

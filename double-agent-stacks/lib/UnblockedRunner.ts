@@ -70,6 +70,12 @@ export default class UnblockedRunner extends BaseRunner {
       await this.page.mainFrame.waitForLoad();
       console.log('%s Location Changed -- %s', step, sessionPage.url);
     }
+
+    if (sessionPage.navigatesItself) {
+      console.log('%s Wait for the page to navigate itself -- %s', step, sessionPage.url);
+      await this.waitForUrlChange(sessionPage, () => this.page.mainFrame.url);
+      await this.page.mainFrame.waitForLoad();
+    }
   }
 
   async stop(): Promise<void> {
@@ -84,7 +90,7 @@ function wait(
   options.timeoutMs ??= 30e3;
   const end = Date.now() + options.timeoutMs;
 
-  return new Promise<boolean>(async (resolve) => {
+  return new Promise<boolean>(async resolve => {
     while (Date.now() <= end) {
       const isComplete = await callbackFn();
       if (isComplete) {
@@ -100,5 +106,5 @@ function wait(
 }
 
 function delay(millis: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, millis));
+  return new Promise(resolve => setTimeout(resolve, millis));
 }
