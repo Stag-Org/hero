@@ -1,4 +1,5 @@
 import * as http from 'http';
+import { randomBytes } from 'crypto';
 import IResolvablePromise from '@stag-org/commons/interfaces/IResolvablePromise';
 import { createPromise } from '@stag-org/commons/lib/utils';
 import IResourceType from '@stag-org/unblocked-specification/agent/net/IResourceType';
@@ -73,6 +74,8 @@ export default class RequestSession
   public logger: IBoundLog;
 
   public readonly hooks: INetworkHooks[] = [];
+  // what a client presents to the MITM proxy to use this session (see getProxyCredentials)
+  public readonly proxyPassword = randomBytes(16).toString('hex');
 
   private readonly dns: Dns;
   private events = new EventSubscriber();
@@ -177,7 +180,7 @@ export default class RequestSession
   }
 
   public getProxyCredentials(): string {
-    return `ulixee:${this.sessionId}`;
+    return `ulixee:${this.proxyPassword}`;
   }
 
   public close(): void {

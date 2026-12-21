@@ -20,6 +20,8 @@ import ICertificateGenerator from '../interfaces/ICertificateGenerator';
 
 const { log } = Log(module);
 const emptyResponse = `<html lang="en"><body></body></html>`;
+// The browser runs on this machine, so the proxy accepts connections from it only
+const listenHost = '127.0.0.1';
 
 /**
  * This module is heavily inspired by 'https://github.com/joeferner/node-http-mitm-proxy'
@@ -47,6 +49,7 @@ export default class MitmProxy {
 
   // shared session params
   private sessionById: { [sessionId: string]: RequestSession } = {};
+  private sessionIdByProxyPassword = new Map<string, string>();
   private sessionIdByPort: { [port: number]: string } = {};
   private portsBySessionId: { [sessionId: string]: Set<number> } = {};
 
@@ -104,6 +107,7 @@ export default class MitmProxy {
       }
     }
     this.sessionById = {};
+    this.sessionIdByProxyPassword.clear();
 
     for (const connect of this.serverConnects) {
       destroyConnection(connect);
@@ -149,6 +153,7 @@ export default class MitmProxy {
   public registerSession(session: RequestSession, isDefault: boolean): void {
     const { sessionId } = session;
     this.sessionById[sessionId] = session;
+    this.sessionIdByProxyPassword.set(session.proxyPassword, sessionId);
     if (isDefault) {
       this.isolatedProxyForSessionId = sessionId;
 
@@ -167,6 +172,8 @@ export default class MitmProxy {
       delete this.sessionIdByPort[port];
     }
     delete this.portsBySessionId[sessionId];
+    const session = this.sessionById[sessionId];
+    if (session) this.sessionIdByProxyPassword.delete(session.proxyPassword);
     delete this.sessionById[sessionId];
   }
 
@@ -191,6 +198,7 @@ export default class MitmProxy {
     const sessionId = this.readSessionId(
       clientToProxyRequest.headers,
       clientToProxyRequest.socket.remotePort,
+      clientToProxyRequest.socket.remoteAddress,
     );
     if (!sessionId) {
       const socket = proxyToClientResponse.socket;
@@ -260,6 +268,7 @@ export default class MitmProxy {
     const sessionId = this.readSessionId(
       clientToProxyRequest.headers,
       clientToProxyRequest.socket.remotePort,
+      clientToProxyRequest.socket.remoteAddress,
     );
     if (!sessionId) {
       return RequestSession.sendNeedsAuth(socket);
@@ -306,7 +315,11 @@ export default class MitmProxy {
     });
     if (this.isClosing) return this.tryCloseConnectSocket(socket);
 
-    const sessionId = this.readSessionId(request.headers, request.socket.remotePort);
+    const sessionId = this.readSessionId(
+      request.headers,
+      request.socket.remotePort,
+      request.socket.remoteAddress,
+    );
     if (!sessionId) {
       return RequestSession.sendNeedsAuth(socket);
     }
@@ -362,7 +375,7 @@ export default class MitmProxy {
     try {
       const connectedPromise = createPromise();
       const proxyConnection = net.connect(
-        { port: proxyToProxyPort, allowHalfOpen: false },
+        { host: listenHost, port: proxyToProxyPort, allowHalfOpen: false },
         connectedPromise.resolve,
       );
       this.serverConnects.add(proxyConnection);
@@ -529,16 +542,19 @@ export default class MitmProxy {
   private readSessionId(
     requestHeaders: { [key: string]: string | string[] | undefined },
     remotePort: number | undefined,
+    remoteAddress: string | undefined,
   ): string | undefined {
     if (this.isolatedProxyForSessionId) return this.isolatedProxyForSessionId;
 
     const authHeader = requestHeaders['proxy-authorization'] as string;
     if (!authHeader) {
-      return remotePort === undefined ? undefined : this.sessionIdByPort[remotePort];
+      // a tunnel this proxy opened to itself (see registerProxySession)
+      if (remotePort === undefined || !isLoopbackAddress(remoteAddress)) return undefined;
+      return this.sessionIdByPort[remotePort];
     }
 
-    const [, sessionId] = Buffer.from(authHeader.split(' ')[1], 'base64').toString().split(':');
-    return sessionId;
+    const [, password] = Buffer.from(authHeader.split(' ')[1], 'base64').toString().split(':');
+    return this.sessionIdByProxyPassword.get(password);
   }
 
   private registerProxySession(loopbackProxySocket: net.Socket, sessionId: string): void {
@@ -581,6 +597,11 @@ function destroyConnection(socket: net.Socket): void {
   }
 }
 
+function isLoopbackAddress(address: string | undefined): boolean {
+  if (address?.startsWith('::ffff:')) address = address.slice('::ffff:'.length);
+  return address === '::1' || !!address?.startsWith('127.');
+}
+
 function startServer(
   server: http.Server | http2.Http2SecureServer,
   listenPort?: number,
@@ -588,7 +609,7 @@ function startServer(
   return new Promise<void>((resolve, reject) => {
     try {
       server.once('error', reject);
-      server.listen(listenPort, resolve);
+      server.listen(listenPort ?? 0, listenHost, resolve);
     } catch (err) {
       reject(err);
     }

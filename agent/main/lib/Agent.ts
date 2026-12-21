@@ -74,9 +74,9 @@ export default class Agent extends TypedEventEmitter<{ close: void }> {
     }
     if (this.isolatedMitm) {
       // don't use password for an isolated mitm proxy
-      return { address: `localhost:${this.isolatedMitm.port}` };
+      return { address: `127.0.0.1:${this.isolatedMitm.port}` };
     }
-    return { address: null, password: this.id };
+    return { address: null, password: this.mitmRequestSession.proxyPassword };
   }
 
   constructor(
