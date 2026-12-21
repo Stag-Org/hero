@@ -553,8 +553,9 @@ export default class MitmProxy {
       return this.sessionIdByPort[remotePort];
     }
 
-    const [, password] = Buffer.from(authHeader.split(' ')[1], 'base64').toString().split(':');
-    return this.sessionIdByProxyPassword.get(password);
+    // a header without credentials ("Basic") reads as none
+    const [, password] = Buffer.from(authHeader.split(' ')[1] ?? '', 'base64').toString().split(':');
+    return password ? this.sessionIdByProxyPassword.get(password) : undefined;
   }
 
   private registerProxySession(loopbackProxySocket: net.Socket, sessionId: string): void {

@@ -346,11 +346,12 @@ export default class HeroCore extends TypedEventEmitter<THeroCoreEvents & { clos
     const resolved = Path.resolve(dataDir, path);
     if (HeroCore[allowFlag]) return resolved;
 
-    const checks = [[dataDir, resolved]];
-    // for extensions (which must exist), compare real paths too, so a symlink inside the dataDir can't point outside
-    if (allowFlag === 'allowExtensionsOutsideDataDir' && Fs.existsSync(resolved)) {
-      checks.push([Fs.realpathSync(dataDir), Fs.realpathSync(resolved)]);
-    }
+    // compare real paths too, so a symlink inside the dataDir can't point outside. A path that doesn't exist yet (a
+    // new sessionDbDirectory) is checked through its closest existing parent.
+    const checks = [
+      [dataDir, resolved],
+      [realpathOfClosestExisting(dataDir), realpathOfClosestExisting(resolved)],
+    ];
     for (const [dir, target] of checks) {
       const relative = Path.relative(dir, target);
       const isInside =
@@ -440,4 +441,16 @@ export default class HeroCore extends TypedEventEmitter<THeroCoreEvents & { clos
       });
     }
   }
+}
+
+/** The real path of a path that may not exist yet: the real path of its closest existing parent, plus the rest. */
+function realpathOfClosestExisting(path: string): string {
+  let existing = path;
+  // lstat, so a symlink that points nowhere is not skipped: realpath then throws
+  while (!Fs.lstatSync(existing, { throwIfNoEntry: false })) {
+    const parent = Path.dirname(existing);
+    if (parent === existing) return path;
+    existing = parent;
+  }
+  return Path.join(Fs.realpathSync(existing), Path.relative(existing, path));
 }

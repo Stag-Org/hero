@@ -99,6 +99,26 @@ describe('session database directory', () => {
     expect(Fs.readdirSync(outside)).toHaveLength(0);
   });
 
+  it('refuses a directory that a symlink inside the data directory points outside of', async () => {
+    const outside = Fs.mkdtempSync(Path.join(Os.tmpdir(), 'hero-outside-'));
+    const link = Fs.mkdtempSync(Path.join(core.dataDir, 'link-'));
+    Fs.rmdirSync(link);
+    Fs.symlinkSync(outside, link, 'dir');
+    Helpers.onClose(() => {
+      Fs.unlinkSync(link);
+      Fs.rmSync(outside, { recursive: true, force: true });
+    });
+
+    const linkName = Path.basename(link);
+    await expect(Session.create({ sessionDbDirectory: linkName }, core)).rejects.toThrow(
+      'must be inside Core',
+    );
+    await expect(
+      Session.create({ sessionDbDirectory: Path.join(linkName, 'sessions') }, core),
+    ).rejects.toThrow('must be inside Core');
+    expect(Fs.readdirSync(outside)).toHaveLength(0);
+  });
+
   it('allows other directories when the operator turns it on', async () => {
     const outside = Fs.mkdtempSync(Path.join(Os.tmpdir(), 'hero-outside-'));
     Helpers.onClose(() => Fs.rmSync(outside, { recursive: true, force: true }));

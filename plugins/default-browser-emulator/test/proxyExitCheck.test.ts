@@ -150,6 +150,35 @@ describe('upstreamProxyExitCheck', () => {
     await expect(agent.newPage()).rejects.toThrow('upstreamProxyExitCheck needs an IP database');
   });
 
+  describe('a proxy that exits from the host IP', () => {
+    const ipMask = (): any => ({
+      ipLookupService: ipLookupServiceUrl,
+      publicIp: '203.0.113.7',
+    });
+
+    it('fails the session', async () => {
+      useResolver(() => ({ countryCode: 'US' }));
+      const agent = createAgent({ upstreamProxyIpMask: ipMask() });
+      await expect(agent.newPage()).rejects.toMatchObject({
+        code: 'ERR_UPSTREAM_PROXY_EXIT',
+        reason: 'host-ip',
+        exitIp: '203.0.113.7',
+      });
+    });
+
+    it('still runs the exit check', async () => {
+      useResolver(() => ({ countryCode: 'DE' }));
+      const agent = createAgent({
+        upstreamProxyIpMask: ipMask(),
+        upstreamProxyExitCheck: { countryCode: 'US' },
+      });
+      await expect(agent.newPage()).rejects.toMatchObject({
+        code: 'ERR_UPSTREAM_PROXY_EXIT',
+        reason: 'country-mismatch',
+      });
+    });
+  });
+
   it('does nothing without a proxy', async () => {
     const lookup = useResolver(() => ({ countryCode: 'DE' }));
     const agent = pool.createAgent({

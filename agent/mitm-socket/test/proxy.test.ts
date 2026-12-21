@@ -44,6 +44,8 @@ beforeAll(() => {
   mitmSocketSession = new MitmSocketSession(TestLogger.forTest(module), {
     clientHelloId: 'chrome-115',
     rejectUnauthorized: false,
+    // the secure proxies below use the test server's self-signed certificate
+    allowInsecureProxy: true,
     userAgent: 'Chrome',
   });
   Helpers.onClose(() => mitmSocketSession.close(), true);

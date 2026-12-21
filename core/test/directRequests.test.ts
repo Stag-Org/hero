@@ -288,6 +288,61 @@ test('follows redirects like Chrome and decodes the body', async () => {
   expect(manual.headers.location).toBe('/gzipped');
 });
 
+test('drops credentials on a redirect to another origin, like fetch', async () => {
+  const seen: ISeenRequest[] = [];
+  const other = await Helpers.runHttpsServer(recordingHandler(seen));
+  const server = await Helpers.runHttpsServer(
+    recordingHandler(seen, (req, res) => {
+      if (req.url === '/same-origin') {
+        res.statusCode = 302;
+        res.setHeader('location', '/landing');
+        return res.end();
+      }
+      if (req.url === '/other-origin') {
+        res.statusCode = 302;
+        res.setHeader('location', `${other.baseUrl}/other-landing`);
+        return res.end();
+      }
+      res.end('ok');
+    }),
+  );
+  const { session } = await createSession({ mode: 'browserless' });
+  const headers = { Authorization: 'Bearer secret' };
+  await session.request(`${server.baseUrl}/same-origin`, { headers });
+  await session.request(`${server.baseUrl}/other-origin`, { headers });
+
+  const headerNames = (url: string): string[] =>
+    comparable(seen.find(x => x.url === url)!.rawHeaders).map(x => x[0].toLowerCase());
+  for (const url of ['/same-origin', '/landing', '/other-origin']) {
+    expect(headerNames(url)).toContain('authorization');
+  }
+  expect(headerNames('/other-landing')).not.toContain('authorization');
+});
+
+test('only follows redirects to http and https urls', async () => {
+  const server = await Helpers.runHttpsServer((req, res) => {
+    res.statusCode = 302;
+    res.setHeader('location', 'file:///etc/hosts');
+    res.end();
+  });
+  const { session } = await createSession({ mode: 'browserless' });
+  await expect(session.request(`${server.baseUrl}/`, { timeoutMs: 5e3 })).rejects.toThrow(
+    'only supports http and https urls (file:)',
+  );
+});
+
+test('refuses a body that decodes to more than the limit', async () => {
+  // 101 gzip members of 1 MiB of zeros: about 100 KB, decoding to 101 MiB
+  const member = zlib.gzipSync(Buffer.alloc(1024 * 1024));
+  const body = Buffer.concat(new Array(101).fill(member));
+  const server = await Helpers.runHttpsServer((req, res) => {
+    res.setHeader('content-encoding', 'gzip');
+    res.end(body);
+  });
+  const { session } = await createSession({ mode: 'browserless' });
+  await expect(session.request(`${server.baseUrl}/`)).rejects.toThrow('decodes to more than');
+});
+
 test('records each request as a session resource', async () => {
   const server = await Helpers.runHttpsServer((req, res) => {
     if (req.url === '/start') {

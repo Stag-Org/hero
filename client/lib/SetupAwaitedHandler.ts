@@ -123,8 +123,13 @@ export async function getAwaitedState<TClass>(
   return { awaitedPath, coreFrame: awaitedCoreFrame, awaitedOptions };
 }
 
-export function getAwaitedPathAsMethodArg(awaitedPath: AwaitedPath): string {
-  return `$$jsPath=${JSON.stringify(awaitedPath.toJSON())}`;
+// the nested paths created here: no other object is sent as one
+const jsPathArgs = new WeakSet<object>();
+
+export function getAwaitedPathAsMethodArg(awaitedPath: AwaitedPath): { $$jsPath: IJsPath } {
+  const arg = { $$jsPath: awaitedPath.toJSON() };
+  jsPathArgs.add(arg);
+  return arg;
 }
 
 export function createInstanceWithNodePointer<TClass>(
@@ -161,6 +166,10 @@ export function convertJsPathArgs(path: IJsPath): void {
           const awaitedPath = getAwaitedPathState(param)?.awaitedPath;
           if (awaitedPath) {
             part[i] = getAwaitedPathAsMethodArg(awaitedPath);
+          } else if (param && '$$jsPath' in param && !jsPathArgs.has(param)) {
+            throw new TypeError(
+              "A method argument can't have a $$jsPath property: Hero uses it to send a node as a nested path.",
+            );
           }
         }
       }

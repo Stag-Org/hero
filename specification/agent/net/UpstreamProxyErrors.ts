@@ -13,7 +13,9 @@ export enum UpstreamProxyErrorCode {
 export type IUpstreamProxyExitFailureReason =
   | 'country-mismatch'
   | 'hosting-network'
-  | 'lookup-failed';
+  | 'lookup-failed'
+  // the proxy exits from the host's own public IP (with upstreamProxyIpMask)
+  | 'host-ip';
 
 export interface IUpstreamProxyConnectError extends Error {
   code: UpstreamProxyErrorCode.Connect;
