@@ -17,9 +17,7 @@ const { log } = Log(module);
 export default class HttpRequestHandler extends BaseHttpHandler {
   protected static responseCache = new HttpResponseCache();
 
-  constructor(
-    request: IMitmRequestStart,
-  ) {
+  constructor(request: IMitmRequestStart) {
     super(request, false, HttpRequestHandler.responseCache);
     this.context.setState(ResourceState.ClientToProxyRequest);
 
@@ -89,7 +87,7 @@ export default class HttpRequestHandler extends BaseHttpHandler {
       MitmRequestContext.readHttp2Response(
         context,
         context.proxyToServerRequest as ClientHttp2Stream,
-        response[':status'],
+        (response as unknown as { ':status': number })[':status'],
         rawHeaders ?? [],
       );
     }
@@ -156,7 +154,11 @@ export default class HttpRequestHandler extends BaseHttpHandler {
     if (isCanceled) {
       status = 444;
     }
-    if (!isCanceled && !requestSession.isClosing && !error[hasBeenLoggedSymbol]) {
+    if (
+      !isCanceled &&
+      !requestSession.isClosing &&
+      !(error as unknown as Record<symbol, boolean | undefined>)[hasBeenLoggedSymbol]
+    ) {
       log.info(`MitmHttpRequest.${kind}`, {
         sessionId,
         request: `${method}: ${url}`,
@@ -399,9 +401,7 @@ export default class HttpRequestHandler extends BaseHttpHandler {
     );
   }
 
-  public static async onRequest(
-    request: IMitmRequestStart,
-  ): Promise<void> {
+  public static async onRequest(request: IMitmRequestStart): Promise<void> {
     const handler = new HttpRequestHandler(request);
     await handler.onRequest();
   }

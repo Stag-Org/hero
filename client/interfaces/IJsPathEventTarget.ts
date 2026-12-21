@@ -5,7 +5,7 @@ export default interface IJsPathEventTarget {
     jsPath: IJsPath | null | undefined,
     eventType: string,
     listenerFn: (...args: any[]) => any,
-    options?,
+    options?: unknown,
   ): Promise<void>;
 
   removeEventListener(

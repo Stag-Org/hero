@@ -79,7 +79,7 @@ export class PipeTransport implements IConnectionTransport {
     this.events.close('error');
   }
 
-  private emit(message): void {
+  private emit(message: string): void {
     if (this.onMessageFn) setImmediate(this.onMessageFn, message);
   }
 

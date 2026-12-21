@@ -9,10 +9,27 @@ import * as http from 'http';
 import * as http2 from 'http2';
 import { AddressInfo } from 'node:net';
 import { createProxy } from 'proxy';
-import * as socks5 from 'simple-socks';
+import * as net from 'net';
 import WebSocket = require('ws');
 import MitmSocket from '../index';
 import MitmSocketSession from '../lib/MitmSocketSession';
+
+// simple-socks ships no types
+const socks5: {
+  createServer(options?: {
+    authenticate?(
+      username: string,
+      password: string,
+      socket: net.Socket,
+      callback: (error?: Error) => void,
+    ): void;
+  }): {
+    listen(port: number, callback: (...args: unknown[]) => void): void;
+    address(): AddressInfo | string | null;
+    close(): void;
+    once(event: string, listener: (...args: any[]) => void): void;
+  };
+} = require('simple-socks');
 
 afterAll(Helpers.afterAll);
 afterEach(Helpers.afterEach);
@@ -145,7 +162,7 @@ test('should be able to use a socks5 proxy with auth', async () => {
   await new Promise(resolve => proxy.listen(0, resolve));
   Helpers.needsClosing.push(proxy);
 
-  const proxyPort = proxy.address().port;
+  const proxyPort = (proxy.address() as AddressInfo).port;
   const connect = jest.fn();
   const auth = jest.fn();
   proxy.once('proxyConnect', connect);
@@ -192,7 +209,7 @@ test('should be able to use a socks5 proxy with auth, using special characters',
   await new Promise(resolve => proxy.listen(0, resolve));
   Helpers.needsClosing.push(proxy);
 
-  const proxyPort = proxy.address().port;
+  const proxyPort = (proxy.address() as AddressInfo).port;
   const connect = jest.fn();
   const auth = jest.fn();
   proxy.once('proxyConnect', connect);

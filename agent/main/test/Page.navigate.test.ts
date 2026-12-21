@@ -150,7 +150,7 @@ describe('Page.navigate', () => {
 
     it('should not leak listeners during navigation of 20 pages', async () => {
       let warning = null;
-      const warningHandler = w => (warning = w);
+      const warningHandler = (w: Error): Error => (warning = w);
       process.on('warning', warningHandler);
       await Promise.all(
         [...Array(20)].map(async () => {
@@ -165,7 +165,7 @@ describe('Page.navigate', () => {
 
     it('should not leak listeners during 20 frameNavigated', async () => {
       let warning = null;
-      const warningHandler = w => (warning = w);
+      const warningHandler = (w: Error): Error => (warning = w);
       process.on('warning', warningHandler);
       const promises = [...Array(20)].map(() => page.mainFrame.waitOn('frame-navigated'));
       await page.goto(server.emptyPage);

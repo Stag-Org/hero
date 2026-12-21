@@ -69,13 +69,14 @@ export default class InjectedScripts {
     showInteractions = false,
     devtoolsSession?: IDevtoolsSession,
   ): Promise<unknown> {
+    type IInstallMarker = { [installedSymbol]?: boolean };
     if (devtoolsSession) {
-      if (devtoolsSession[installedSymbol]) return Promise.resolve();
-      devtoolsSession[installedSymbol] = true;
-    } else if (page[installedSymbol]) {
+      if ((devtoolsSession as IInstallMarker)[installedSymbol]) return Promise.resolve();
+      (devtoolsSession as IInstallMarker)[installedSymbol] = true;
+    } else if ((page as IInstallMarker)[installedSymbol]) {
       return Promise.resolve();
     }
-    page[installedSymbol] = true;
+    (page as IInstallMarker)[installedSymbol] = true;
 
     return Promise.all([
       page.addNewDocumentScript(

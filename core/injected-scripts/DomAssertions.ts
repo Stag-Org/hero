@@ -66,7 +66,7 @@ class DomAssertions {
   public static async run(id: string): Promise<{ failedIndices: Record<number, any> }> {
     const assertions = this.assertionBatchesById[id];
     if (!assertions) throw new Error('This assertion batch has not been installed or is cleared');
-    const results = {};
+    const results: Record<number, any> = {};
     const promises: Promise<any>[] = [];
     for (let i = 0; i < assertions.length; i += 1) {
       const [, type, path, comparison, expectedResult] = assertions[i];

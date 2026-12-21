@@ -399,11 +399,11 @@ export default class HeroCore extends TypedEventEmitter<THeroCoreEvents & { clos
 
     if (process.env.NODE_ENV !== 'test') {
       process.on('uncaughtExceptionMonitor', (error: Error, origin) => {
-        if (!error || error[hasBeenLoggedSymbol]) return;
+        if (!error || (error as unknown as Record<symbol, boolean>)[hasBeenLoggedSymbol]) return;
         log.error('UnhandledError(fatal)', { error, origin, sessionId: null });
       });
       process.on('unhandledRejection', (error: Error) => {
-        if (!error || error[hasBeenLoggedSymbol]) return;
+        if (!error || (error as unknown as Record<symbol, boolean>)[hasBeenLoggedSymbol]) return;
         log.error('UnhandledRejection', { error, sessionId: null });
       });
     }

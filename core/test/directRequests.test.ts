@@ -56,7 +56,10 @@ function cookiesOf(request: ISeenRequest | undefined): string[] {
     .filter(Boolean);
 }
 
-function recordingHandler(seen: ISeenRequest[], respond?: (req, res) => void) {
+function recordingHandler(
+  seen: ISeenRequest[],
+  respond?: (req: http.IncomingMessage | http2.Http2ServerRequest, res: any) => void,
+) {
   return (req: http.IncomingMessage | http2.Http2ServerRequest, res: any): void => {
     const chunks: Buffer[] = [];
     req.on('data', (chunk: Buffer | string) => chunks.push(Buffer.from(chunk)));

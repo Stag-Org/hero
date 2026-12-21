@@ -33,11 +33,12 @@ export default class CommandRunner {
       throw new Error(`Command not allowed (${command}) on ${targetName}`);
     }
 
+    const methods = target as unknown as Record<string, (...fnArgs: any[]) => Promise<any>>;
     this.runFn = async () => {
       if (!this.shouldRecord) {
-        return await target[`___${method}`](...args);
+        return await methods[`___${method}`](...args);
       }
-      return await target[method](...args);
+      return await methods[method](...args);
     };
   }
 }

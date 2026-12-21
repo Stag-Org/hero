@@ -48,7 +48,7 @@ export default class MitmProxy {
   // shared session params
   private sessionById: { [sessionId: string]: RequestSession } = {};
   private sessionIdByPort: { [port: number]: string } = {};
-  private portsBySessionId: { [sessionId: number]: Set<number> } = {};
+  private portsBySessionId: { [sessionId: string]: Set<number> } = {};
 
   private readonly options: IMitmProxyOptions;
   private readonly httpServer: http.Server;

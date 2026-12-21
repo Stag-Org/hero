@@ -122,11 +122,16 @@ export default class IsolatedCallbacks extends TypedEventEmitter<IConsoleEvents>
 function isolatedCallbackWrapper(): void {
   const bindingName = BINDING_NAME;
   const queueName = QUEUE_NAME;
-  if (!window[queueName]) {
+  interface IQueue {
+    send(message: string): void;
+    flush(): void;
+  }
+  const win = window as unknown as Record<string, unknown>;
+  if (!win[queueName]) {
     const pending: string[] = [];
-    window[queueName] = {
+    const newQueue: IQueue = {
       send(message: string): void {
-        const binding = window[bindingName];
+        const binding = win[bindingName];
         if (typeof binding !== 'function' || pending.length) {
           pending.push(message);
           if (typeof binding === 'function') this.flush();
@@ -135,15 +140,16 @@ function isolatedCallbackWrapper(): void {
         binding(message);
       },
       flush(): void {
-        const binding = window[bindingName];
+        const binding = win[bindingName];
         if (typeof binding !== 'function') return;
         while (pending.length) binding(pending.shift());
       },
     };
+    win[queueName] = newQueue;
   }
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const callback = (name, payload): void => {
-    window[queueName].send(JSON.stringify({ name, payload }));
+  const callback = (name: string, payload: unknown): void => {
+    (win[queueName] as IQueue).send(JSON.stringify({ name, payload }));
   };
 
   // eslint-disable-next-line @typescript-eslint/no-unused-expressions

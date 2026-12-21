@@ -4,11 +4,11 @@ import { IFrontendDomChangeEvent } from '@stag-org/hero-interfaces/IDomChangeEve
 
 declare global {
   interface Window {
-    loadPaintEvents(paintEvents: IFrontendDomChangeEvent[][]);
-    applyDomChanges(changes: IFrontendDomChangeEvent[]);
+    loadPaintEvents(paintEvents: IFrontendDomChangeEvent[][]): void;
+    applyDomChanges(changes: IFrontendDomChangeEvent[]): void;
     domReplayer: DomReplayer;
-    setPaintIndex(index: number);
-    repositionInteractElements();
+    setPaintIndex(index: number): void;
+    repositionInteractElements(): void;
     debugLogs: any[];
     isMainFrame: boolean;
     debugToConsole: boolean;

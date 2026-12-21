@@ -22,7 +22,7 @@ export default async function loadData(): Promise<IRealUserAgentsData> {
   const data: IRealUserAgentsData = {} as any;
   await Promise.all(
     datafiles.map(async ([key, dataPromise]) => {
-      data[key] = await dataPromise;
+      (data as unknown as Record<string, unknown>)[key] = await dataPromise;
     }),
   );
   return data;

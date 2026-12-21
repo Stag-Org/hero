@@ -242,7 +242,7 @@ export default class MitmSocket
 
         this.alps = {
           acceptCh,
-          settings: message.alps?.Settings?.map(x => {
+          settings: message.alps?.Settings?.map((x: { id: number; Val: number }) => {
             return {
               id: x.id,
               value: x.Val,

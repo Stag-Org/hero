@@ -90,7 +90,7 @@ export default class ConnectionToHeroClient
       // don't log timeouts when explicitly provided timeout (NOTE: doesn't cover goto)
       if (args && error instanceof TimeoutError) {
         for (const arg of args) {
-          if (arg && !Number.isNaN(arg.timeoutMs)) {
+          if (arg && !Number.isNaN((arg as { timeoutMs?: number }).timeoutMs)) {
             shouldSkipLogging = true;
           }
         }

@@ -19,7 +19,7 @@ const resolvePendingTriggerSpy = jest.spyOn<any, any>(
   'resolvePendingTrigger',
 );
 
-async function createAgent(enableMitm): Promise<{ agent: Agent; page: Page }> {
+async function createAgent(enableMitm: boolean): Promise<{ agent: Agent; page: Page }> {
   const agent = pool.createAgent({
     logger: TestLogger.forTest(module),
     options: { disableMitm: !enableMitm },

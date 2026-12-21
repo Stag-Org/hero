@@ -11,7 +11,7 @@ export default class AwaitedEventTarget<T> implements IAwaitedEventTarget<T> {
   public async addEventListener<K extends keyof T>(
     eventType: K,
     listenerFn: T[K] & Function,
-    options?,
+    options?: unknown,
   ): Promise<void> {
     const { target, jsPath } = await this.getEventTarget();
     const awaitedTarget = await target;
@@ -31,7 +31,11 @@ export default class AwaitedEventTarget<T> implements IAwaitedEventTarget<T> {
 
   // aliases
 
-  public on<K extends keyof T>(eventType: K, listenerFn: T[K] & Function, options?): Promise<void> {
+  public on<K extends keyof T>(
+    eventType: K,
+    listenerFn: T[K] & Function,
+    options?: unknown,
+  ): Promise<void> {
     return this.addEventListener(eventType, listenerFn, options);
   }
 
@@ -42,7 +46,7 @@ export default class AwaitedEventTarget<T> implements IAwaitedEventTarget<T> {
   public once<K extends keyof T>(
     eventType: K,
     listenerFn: T[K] & Function,
-    options?,
+    options?: unknown,
   ): Promise<void> {
     const wrappedListener = (...args: Arguments<T[K]>): Promise<void> | void => {
       listenerFn.call(this, ...args);

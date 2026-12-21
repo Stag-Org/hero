@@ -154,7 +154,7 @@ export default class FrameNavigationsObserver {
   }
 
   private getResolutionStatus(trigger: IStatusTrigger): NavigationStatus | null {
-    const desiredPipeline = LoadStatusPipeline[trigger.status];
+    const desiredPipeline = LoadStatusPipeline[trigger.status as keyof typeof LoadStatusPipeline];
 
     // otherwise just look for state changes > the trigger
     const top = this.navigations.top;
@@ -163,7 +163,8 @@ export default class FrameNavigationsObserver {
       // don't resolve states for redirected
       if (statusChange === LoadStatus.HttpRedirected) continue;
 
-      let pipelineStatus: number = LoadStatusPipeline[statusChange];
+      let pipelineStatus: number =
+        LoadStatusPipeline[statusChange as keyof typeof LoadStatusPipeline];
       if (statusChange === LoadStatus.AllContentLoaded) {
         pipelineStatus = LoadStatusPipeline.AllContentLoaded;
       }

@@ -68,7 +68,10 @@ class DomActions {
     return action === DomActionType.location || action === DomActionType.newDocument;
   }
 
-  private static onFrameModified(node, event) {
+  private static onFrameModified(
+    node: HTMLIFrameElement | HTMLFrameElement,
+    event: IFrontendDomChangeEvent,
+  ): void {
     for (const cb of this.onFrameModifiedCallbacks) {
       cb(node, event);
     }
@@ -298,8 +301,10 @@ class DomActions {
           sheet.insertRule(newRules[i], i);
         }
       } else {
-        if (getPrevious) data.previousProperties[name] = node[name];
-        node[name] = value;
+        const nodeProps = node as unknown as Record<string, unknown>;
+        if (getPrevious)
+          data.previousProperties[name] = nodeProps[name] as string | boolean | number;
+        nodeProps[name] = value;
       }
     }
   }

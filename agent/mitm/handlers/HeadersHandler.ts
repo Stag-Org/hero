@@ -253,7 +253,7 @@ const headerCharRegex = /[^\t\x20-\x7e\x80-\xff]/;
  *  field-content  = field-vchar [ 1*( SP / HTAB ) field-vchar ]
  *  field-vchar    = VCHAR / obs-text
  */
-function checkInvalidHeaderChar(val): boolean {
+function checkInvalidHeaderChar(val: string): boolean {
   return headerCharRegex.test(val);
 }
 

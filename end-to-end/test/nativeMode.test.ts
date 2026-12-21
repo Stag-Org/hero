@@ -50,7 +50,9 @@ describe('emulation: native', () => {
       `({ userAgent: navigator.userAgent, platform: navigator.userAgentData.platform })`,
     );
     expect(readings.userAgent).not.toContain('Headless');
-    const hostPlatform = { win32: 'Windows', darwin: 'macOS' }[process.platform] ?? 'Linux';
+    const hostPlatform =
+      ({ win32: 'Windows', darwin: 'macOS' } as Record<string, string>)[process.platform] ??
+      'Linux';
     expect(readings.platform).toBe(hostPlatform);
     expect(emulatorScriptsSent(sessionId)).toBe(0);
     expect((await hero.meta).userAgentString).toBe(readings.userAgent);

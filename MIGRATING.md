@@ -1295,5 +1295,10 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
   `main` (other branches through their pull request), and the Stealth Score leak probes, now with the
   Patchright session, run on each Chrome the gate compares. _Unreleased, #244, #248, #250, #252,
   #253._
+- Every strict type check now also sets `noImplicitAny`. Two public types changed with it: the
+  values a navigation loader records in `lifecycle` are now numbers (`Date.now()`), as
+  `ILifecycleEvents` already said, instead of `Date` objects, and `IConnectionTransport.close()`
+  returns `void`. The `options` of `addEventListener`, `on` and `once` are typed `unknown` instead
+  of an implicit `any`. _Unreleased, #245._
 
 Full details for each release are in [CHANGELOG.md](CHANGELOG.md).

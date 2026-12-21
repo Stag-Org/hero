@@ -44,9 +44,9 @@ export default function parseNavigatorPlugins(navigator: any): {
   };
 }
 
-function readDomOutput(entry): any {
+function readDomOutput(entry: any): any {
   if (entry._$type === 'object') {
-    const obj = {};
+    const obj: Record<string, unknown> = {};
     const props = Object.entries(entry);
     for (const [prop, value] of props) {
       if (prop.startsWith('_$')) continue;

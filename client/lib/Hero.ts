@@ -95,7 +95,9 @@ const { version } = require('../package.json');
 export type ISessionOptions = ISessionCreateOptions &
   Pick<IHeroCreateOptions, 'connectionToCore'> &
   // set by the Hero constructor
-  Required<Pick<ISessionCreateOptions, 'scriptInvocationMeta' | 'dependencyMap' | 'corePluginPaths'>>;
+  Required<
+    Pick<ISessionCreateOptions, 'scriptInvocationMeta' | 'dependencyMap' | 'corePluginPaths'>
+  >;
 
 interface ISharedInternalProperties {
   clientPlugins: IClientPlugin[];
@@ -691,7 +693,7 @@ export default class Hero extends AwaitedEventTarget<IHeroEvents> {
   public override async addEventListener<K extends keyof IHeroEvents>(
     eventType: K,
     listenerFn: IHeroEvents[K] & Function,
-    options?,
+    options?: unknown,
   ): Promise<void> {
     if (eventType === 'connected') {
       this.#directEventEmitter.addListener(eventType, listenerFn);
@@ -703,7 +705,7 @@ export default class Hero extends AwaitedEventTarget<IHeroEvents> {
   public override on<K extends keyof IHeroEvents>(
     eventType: K,
     listenerFn: IHeroEvents[K] & Function,
-    options?,
+    options?: unknown,
   ): Promise<void> {
     if (eventType === 'connected') {
       this.#directEventEmitter.on(eventType, listenerFn);
@@ -715,7 +717,7 @@ export default class Hero extends AwaitedEventTarget<IHeroEvents> {
   public override once<K extends keyof IHeroEvents>(
     eventType: K,
     listenerFn: IHeroEvents[K] & Function,
-    options?,
+    options?: unknown,
   ): Promise<void> {
     if (eventType === 'connected') {
       this.#directEventEmitter.once(eventType, listenerFn);

@@ -175,9 +175,10 @@ export class Keyboard implements IKeyboard {
 
   /** The code of the key that types this character with Shift held, or null if it needs no Shift. */
   public static shiftedCharacterCode(char: string): IKeyboardKey | null {
-    const definition = keyDefinitions[char];
+    const definitions = keyDefinitions as Readonly<Record<string, IKeyDefinition | undefined>>;
+    const definition = definitions[char];
     if (!definition?.code) return null;
-    const base = keyDefinitions[definition.code];
+    const base = definitions[definition.code];
     return base?.shiftKey === char ? (definition.code as IKeyboardKey) : null;
   }
 

@@ -36,7 +36,7 @@ function extractWindowsVersion(release: string): string {
   // there is no guarantee we have an exact match, so let's get the closest
   const [major, minor, build] = release.split('.');
   if (Number(major) === 10 && Number(minor) === 0 && Number(build) >= firstWindows11Build) {
-    return windowsToWindowsVersionMap['11.0'];
+    return windowsVersionMap['11.0'];
   }
   const majors = Object.keys(windowsVersionTree).map(x => Number(x));
   const majorMatch = getClosestNumberMatch(Number(major), majors);
@@ -46,7 +46,7 @@ function extractWindowsVersion(release: string): string {
   const minorMatch = getClosestNumberMatch(Number(minor), minors);
   versionMatch += `.${minorMatch}`;
 
-  return windowsToWindowsVersionMap[versionMatch];
+  return windowsVersionMap[versionMatch];
 }
 
 function extractMacOsVersion(release: string): string {
@@ -66,11 +66,11 @@ function extractMacOsVersion(release: string): string {
     versionMatch += `.${buildMatch}`;
   }
 
-  const versionString = darwinToMacOsVersionMap[versionMatch];
+  const versionString = (darwinToMacOsVersionMap as Record<string, string>)[versionMatch];
   return convertMacOsVersionString(versionString);
 }
 
-const platformToOsName = {
+const platformToOsName: Record<string, string> = {
   darwin: 'mac-os',
   win32: 'windows',
   linux: 'linux',
@@ -80,5 +80,6 @@ const platformToOsName = {
   sunos: 'linux',
 };
 
+const windowsVersionMap = windowsToWindowsVersionMap as Record<string, string>;
 const darwinVersionTree = convertVersionsToTree(Object.keys(darwinToMacOsVersionMap));
 const windowsVersionTree = convertVersionsToTree(Object.keys(windowsToWindowsVersionMap));

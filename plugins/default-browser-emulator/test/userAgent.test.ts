@@ -113,7 +113,7 @@ describe('user agent and platform', () => {
 </body></html>`;
     });
 
-    const frameXhr = new Promise<object>(resolve => {
+    const frameXhr = new Promise<Record<string, unknown>>(resolve => {
       koaServer.post('/frame-xhr', async ctx => {
         requestUserAgentStrings.push(ctx.get('user-agent'));
         const body = JSON.parse((await Helpers.readableToBuffer(ctx.req)).toString());
@@ -282,7 +282,7 @@ new Worker(blobUrl).postMessage('');
 }`;
     });
 
-    const xhr = new Promise<object>(resolve => {
+    const xhr = new Promise<Record<string, unknown>>(resolve => {
       koaServer.post('/worker-xhr', async ctx => {
         requestUserAgentStrings.push(ctx.get('user-agent'));
         const body = JSON.parse((await Helpers.readableToBuffer(ctx.req)).toString());
@@ -290,7 +290,7 @@ new Worker(blobUrl).postMessage('');
         ctx.body = 'Ok';
       });
     });
-    const blobXhr = new Promise<object>(resolve => {
+    const blobXhr = new Promise<Record<string, unknown>>(resolve => {
       koaServer.post('/worker-blob-xhr', async ctx => {
         requestUserAgentStrings.push(ctx.get('user-agent'));
         const body = JSON.parse((await Helpers.readableToBuffer(ctx.req)).toString());
@@ -373,7 +373,7 @@ self.addEventListener('message', async event => {
 });`;
     });
 
-    const xhr = new Promise<object>(resolve => {
+    const xhr = new Promise<Record<string, unknown>>(resolve => {
       koaServer.post('/service-xhr', async ctx => {
         requestUserAgentStrings.push(ctx.get('user-agent'));
         const body = JSON.parse((await Helpers.readableToBuffer(ctx.req)).toString());

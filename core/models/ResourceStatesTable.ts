@@ -3,7 +3,7 @@ import SqliteTable from '@stag-org/commons/lib/SqliteTable';
 import ResourceState from '@stag-org/unblocked-agent-mitm/interfaces/ResourceState';
 
 const resourceStates = Object.keys(ResourceState).filter(
-  x => ResourceState[x] === x,
+  x => (ResourceState as Record<string, string>)[x] === x,
 ) as ResourceStates[];
 
 export default class ResourceStatesTable extends SqliteTable<IResourceStatesRecord> {

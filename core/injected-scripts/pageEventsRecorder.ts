@@ -340,7 +340,7 @@ class PageEventsRecorder {
     for (const [input, propertyMap] of this.propertyTrackingElements) {
       let properties: INodeData['properties'];
       for (const [propertyName, value] of propertyMap) {
-        const newPropValue = input[propertyName];
+        const newPropValue = (input as unknown as Record<string, string | boolean>)[propertyName];
         if (newPropValue !== value) {
           if (!properties) properties = {};
           properties[propertyName] = newPropValue;
@@ -660,8 +660,9 @@ class PageEventsRecorder {
               data.properties = properties;
               this.propertyTrackingElements.set(node, propertyChecks);
             }
-            propertyChecks.set(prop, element[prop]);
-            properties[prop] = element[prop];
+            const propValue = (element as unknown as Record<string, string | boolean>)[prop];
+            propertyChecks.set(prop, propValue);
+            properties[prop] = propValue;
           }
         }
 

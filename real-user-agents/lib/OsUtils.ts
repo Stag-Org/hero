@@ -112,10 +112,12 @@ export function convertMacOsVersionString(versionString: string): string {
   return newVersionString || versionString;
 }
 
-const macOsVersionToNameMap = Object.entries(macOsNameToVersionMap).reduce((obj, [a, b]) => {
-  return Object.assign(obj, { [b]: a });
-}, {});
+const macOsVersionToNameMap = Object.entries(macOsNameToVersionMap).reduce<Record<string, string>>(
+  (obj, [a, b]) => Object.assign(obj, { [b]: a }),
+  {},
+);
 
-const winOsVersionToNameMap = Object.entries(winOsNameToVersionMap).reduce((obj, [a, b]) => {
-  return Object.assign(obj, { [b]: a });
-}, {});
+const winOsVersionToNameMap = Object.entries(winOsNameToVersionMap).reduce<Record<string, string>>(
+  (obj, [a, b]) => Object.assign(obj, { [b]: a }),
+  {},
+);

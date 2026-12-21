@@ -20,7 +20,11 @@ export default class SocketPool {
   private queue: Queue;
   private logger: IBoundLog;
 
-  constructor(origin: string, readonly maxConnections, readonly session: RequestSession) {
+  constructor(
+    origin: string,
+    readonly maxConnections: number,
+    readonly session: RequestSession,
+  ) {
     this.logger = session.logger.createChild(module, { origin });
     this.queue = new Queue('SOCKET TO ORIGIN');
   }

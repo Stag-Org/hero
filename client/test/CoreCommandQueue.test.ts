@@ -5,7 +5,7 @@ test('commands sent from outside an intercept still reach Core (#210)', async ()
   const sent: string[] = [];
   const connection = {
     disconnectAction: null,
-    sendRequest: async ({ command }) => {
+    sendRequest: async ({ command }: { command: string }) => {
       sent.push(command);
       return `${command}-from-core`;
     },

@@ -1,6 +1,10 @@
 import { Helpers } from '@stag-org/hero-testing';
 import { LocationStatus } from '@stag-org/unblocked-specification/agent/browser/Location';
-import { InteractionCommand } from '@stag-org/unblocked-specification/agent/interact/IInteractions';
+import {
+  IInteractionGroups,
+  IInteractionStep,
+  InteractionCommand,
+} from '@stag-org/unblocked-specification/agent/interact/IInteractions';
 import { ITestKoaServer } from '@stag-org/hero-testing/helpers';
 import { DomActionType } from '@stag-org/hero-interfaces/IDomChangeEvent';
 import ConnectionToHeroClient from '../connections/ConnectionToHeroClient';
@@ -13,7 +17,10 @@ beforeAll(async () => {
   Core.defaultUnblockedPlugins.push(
     class BasicHumanEmulator {
       static id = 'BasicHumanEmulator';
-      async playInteractions(interactionGroups, runFn): Promise<void> {
+      async playInteractions(
+        interactionGroups: IInteractionGroups,
+        runFn: (interaction: IInteractionStep) => Promise<void>,
+      ): Promise<void> {
         for (const group of interactionGroups) {
           for (const step of group) {
             await runFn(step);

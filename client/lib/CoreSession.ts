@@ -214,7 +214,7 @@ export default class CoreSession
     jsPath: IJsPath | null | undefined,
     eventType: string,
     listenerFn: (...args: any[]) => void,
-    options?,
+    options?: unknown,
   ): Promise<void> {
     if (eventType === 'command') {
       this.emitter.on(eventType, listenerFn);

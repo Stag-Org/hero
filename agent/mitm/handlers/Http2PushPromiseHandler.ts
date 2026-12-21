@@ -193,7 +193,11 @@ export default class Http2PushPromiseHandler {
       error,
     });
 
-    if (!isCanceled && !this.session?.isClosing && !error[hasBeenLoggedSymbol]) {
+    if (
+      !isCanceled &&
+      !this.session?.isClosing &&
+      !(error as unknown as Record<symbol, boolean | undefined>)[hasBeenLoggedSymbol]
+    ) {
       this.logger.info(`MitmHttpRequest.${kind}`, {
         request: `H2PUSH: ${this.context.url.href}`,
         error,

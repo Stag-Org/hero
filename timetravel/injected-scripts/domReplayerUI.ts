@@ -3,9 +3,9 @@ import {} from '@stag-org/hero-interfaces/IDomChangeEvent';
 
 declare global {
   interface Window {
-    showReplayStatus(text: string);
-    overlay(options?: { notify?: string; hide?: boolean });
-    reattachUI();
+    showReplayStatus(text: string): void;
+    overlay(options?: { notify?: string; hide?: boolean }): void;
+    reattachUI(): void;
   }
 }
 
