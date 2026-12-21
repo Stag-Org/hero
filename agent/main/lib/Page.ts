@@ -707,14 +707,38 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
   }
 
   private async navigateToHistory(delta: number): Promise<string | null> {
-    const history = await this.devtoolsSession.send('Page.getNavigationHistory');
+    const history = await this.whileDocumentSwaps(() =>
+      this.devtoolsSession.send('Page.getNavigationHistory'),
+    );
     const entry = history.entries[history.currentIndex + delta];
     if (!entry) return null;
     await Promise.all([
-      this.devtoolsSession.send('Page.navigateToHistoryEntry', { entryId: entry.id }),
+      this.whileDocumentSwaps(() =>
+        this.devtoolsSession.send('Page.navigateToHistoryEntry', { entryId: entry.id }),
+      ),
       this.mainFrame.waitOn('frame-navigated'),
     ]);
     return entry.url;
+  }
+
+  // For a while after a navigation to another site commits (so after goto has returned), Chrome can
+  // answer history commands with "Not attached to an active page" while it finishes putting the new
+  // document in place: a goBack straight after such a goto can be refused. Chrome took the command
+  // again within 1.6 seconds in every case measured, so it's sent again until Chrome takes it, for up
+  // to 5 seconds. Other errors are thrown as they come.
+  private async whileDocumentSwaps<T>(command: () => Promise<T>): Promise<T> {
+    const giveUpAt = Date.now() + 5e3;
+    for (;;) {
+      try {
+        return await command();
+      } catch (error) {
+        const message = String((error as Error | undefined)?.message ?? '');
+        if (!message.includes('Not attached to an active page') || Date.now() >= giveUpAt) {
+          throw error;
+        }
+        await new Promise(resolve => setTimeout(resolve, 20));
+      }
+    }
   }
 
   private async initialize(): Promise<void> {
