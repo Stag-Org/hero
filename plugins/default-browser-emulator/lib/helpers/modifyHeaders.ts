@@ -65,9 +65,10 @@ export default function modifyHeaders(
     const defaults = defaultOrder.defaults[headerName];
     const lowerName = toLowerCase(headerName);
     let value: string | string[] | undefined = requestLowerHeaders[lowerName];
-    // Only send what Chrome sent: a recorded order can have headers this request doesn't (Sec-Fetch-User on a
-    // reload), and adding them shows (#258).
-    if (value === undefined && lowerName !== 'connection' && !addsFetchUser(lowerName, resource.method, requestLowerHeaders)) {
+    // Only send what Chrome sent: a recorded order can have headers this request doesn't, and adding them shows
+    // (#258). Sec-Fetch-User is one: Chrome sends it only within 5 seconds of a click on the page, so not on a
+    // reload or a navigation a script starts on its own (#268).
+    if (value === undefined && lowerName !== 'connection') {
       continue;
     }
 
@@ -211,21 +212,6 @@ function getResourceHeaderDefaults(
 }
 
 /**
- * Hero's Chrome leaves Sec-Fetch-User off some script navigations where Chrome started plainly sends it (a
- * `location.href` change on a page that a click opened), so Hero adds it where the recorded order has it. Not on a
- * reload (`Cache-Control: max-age=0` on a GET), which real Chrome sends without it.
- */
-function addsFetchUser(
-  lowerName: string,
-  method: string,
-  requestLowerHeaders: IHttpHeaders,
-): boolean {
-  if (lowerName !== 'sec-fetch-user') return false;
-  const isReload = method === 'GET' && requestLowerHeaders['cache-control'] !== undefined;
-  return !isReload;
-}
-
-/**
  * A request with no recorded order keeps the order Chrome gave it, except where Hero's user-agent override moved
  * headers (#258). Real Chrome sends Accept-Language right after Accept-Encoding, and puts User-Agent right before
  * Accept-Encoding on the requests it starts itself (downloads, speculative navigations, workers' scripts). The
@@ -247,7 +233,8 @@ function inChromeWireOrder(headers: IHttpHeaders): IHttpHeaders {
   const fetchMode = lowerHeaders['sec-fetch-mode'];
   const fetchDest = lowerHeaders['sec-fetch-dest'];
   const isStartedByBrowser =
-    (fetchMode === 'navigate' && (fetchDest === 'empty' || lowerHeaders['sec-purpose'] !== undefined)) ||
+    (fetchMode === 'navigate' &&
+      (fetchDest === 'empty' || lowerHeaders['sec-purpose'] !== undefined)) ||
     fetchDest === 'worker' ||
     fetchDest === 'sharedworker' ||
     fetchDest === 'serviceworker';

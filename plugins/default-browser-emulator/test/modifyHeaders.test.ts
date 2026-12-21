@@ -388,6 +388,13 @@ describe('request kinds the recorded orders do not cover', () => {
     },
   );
 
+  test('a navigation a script starts with no click gets no Sec-Fetch-User, as Chrome sends none (#268)', () => {
+    // the recorded orders for a document navigation have Sec-Fetch-User: Chrome sends it after a click
+    const names = navigation.filter(x => x !== 'Sec-Fetch-User');
+    expect(sent(names, {})).not.toContain('sec-fetch-user');
+    expect(sent(navigation, {})).toContain('sec-fetch-user');
+  });
+
   test("a reload gets no Sec-Fetch-User, which Chrome doesn't send on one", () => {
     const names = ['Host', 'Connection', 'Cache-Control', ...navigation.slice(2)].filter(
       x => x !== 'Sec-Fetch-User',
