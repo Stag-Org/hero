@@ -1,6 +1,8 @@
 import { Helpers, Hero } from '@stag-org/hero-testing';
 import { createPromise } from '@stag-org/commons/lib/utils';
 import * as Fs from 'fs';
+import * as Os from 'os';
+import * as Path from 'path';
 
 let koaServer: Helpers.ITestKoaServer;
 beforeAll(async () => {
@@ -8,6 +10,18 @@ beforeAll(async () => {
 });
 afterAll(Helpers.afterAll);
 afterEach(Helpers.afterEach);
+
+function trackUploadDirs(): () => Promise<string[]> {
+  const mkdtemp = jest.spyOn(Fs.promises, 'mkdtemp');
+  Helpers.onClose(() => mkdtemp.mockRestore());
+  return () =>
+    Promise.all(
+      mkdtemp.mock.calls
+        .map((args, i) => ({ prefix: String(args[0]), dir: mkdtemp.mock.results[i].value }))
+        .filter(x => Path.basename(x.prefix) === 'hero-upload')
+        .map(x => x.dir as Promise<string>),
+    );
+}
 
 describe('Filechooser tests', () => {
   it('can upload a file', async () => {
@@ -137,5 +151,79 @@ describe('Filechooser tests', () => {
 
     await hero.click(hero.document.querySelector('input[type=submit]'));
     await didSubmit.promise;
+  });
+
+  it('keeps uploaded file names inside the temp directory', async () => {
+    koaServer.get('/get-upload-names', ctx => {
+      ctx.body = `<html><body><input type="file" id="files" /></body></html>`;
+    });
+    const name = `hero-upload-name-${process.pid}-${Date.now()}`;
+    const outside = await Fs.promises.mkdtemp(Path.join(Os.tmpdir(), 'hero-outside-'));
+    Helpers.onClose(async () => {
+      await Fs.promises.rm(outside, { recursive: true, force: true });
+      await Fs.promises.rm(Path.join(Os.tmpdir(), name), { force: true });
+    });
+    const uploadDirs = trackUploadDirs();
+
+    const hero = new Hero();
+    Helpers.needsClosing.push(hero);
+    await hero.goto(`${koaServer.baseUrl}/get-upload-names`);
+    await hero.waitForPaintingStable();
+    const input = await hero.document.querySelector('#files');
+
+    for (const fileName of [`../${name}`, Path.join(outside, name), `nested/dir/${name}`]) {
+      await hero.click(input);
+      const chooser = await hero.waitForFileChooser();
+      await chooser.chooseFiles({ data: Buffer.from('upload'), name: fileName });
+      expect(Fs.existsSync(Path.join(Os.tmpdir(), name))).toBe(false);
+      expect(Fs.readdirSync(outside)).toHaveLength(0);
+      await expect(input.files.item(0).name).resolves.toBe(name);
+      await expect(input.files.item(0).text()).resolves.toBe('upload');
+    }
+    const dirs = await uploadDirs();
+    expect(dirs).toHaveLength(3);
+    for (const dir of dirs) {
+      expect(Fs.readdirSync(dir)).toEqual([name]);
+    }
+
+    for (const fileName of ['..', '.', '']) {
+      await hero.click(input);
+      const chooser = await hero.waitForFileChooser();
+      await expect(
+        chooser.chooseFiles({ data: Buffer.from('upload'), name: fileName }),
+      ).rejects.toThrow('Invalid file name');
+    }
+  });
+
+  it('removes uploaded files when the session closes', async () => {
+    koaServer.get('/get-upload-cleanup', ctx => {
+      ctx.body = `<html><body><input type="file" id="files" /></body></html>`;
+    });
+    const uploadDirs = trackUploadDirs();
+
+    const hero = new Hero();
+    Helpers.needsClosing.push(hero);
+    await hero.goto(`${koaServer.baseUrl}/get-upload-cleanup`);
+    await hero.waitForPaintingStable();
+    const input = await hero.document.querySelector('#files');
+
+    await hero.click(input);
+    let chooser = await hero.waitForFileChooser();
+    await chooser.chooseFiles({ data: Buffer.from('upload'), name: 'test.txt' });
+    await hero.click(input);
+    chooser = await hero.waitForFileChooser();
+    await expect(chooser.chooseFiles({ data: Buffer.from('upload'), name: '..' })).rejects.toThrow(
+      'Invalid file name',
+    );
+
+    const dirs = await uploadDirs();
+    expect(dirs).toHaveLength(2);
+    expect(dirs.filter(x => Fs.existsSync(x))).toEqual(dirs);
+
+    await hero.close();
+    for (let i = 0; i < 50 && dirs.some(x => Fs.existsSync(x)); i += 1) {
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
+    expect(dirs.filter(x => Fs.existsSync(x))).toEqual([]);
   });
 });
