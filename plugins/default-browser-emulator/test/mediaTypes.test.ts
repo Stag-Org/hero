@@ -169,9 +169,11 @@ test("pages get the emulated machine's media types (#282)", async () => {
     constructor: '',
     '': '',
   });
-  // plain Chrome on a Linux host has no HEVC
-  expect(plain.canPlay['video/mp4; codecs="hvc1.2.4.L120.90"']).toBe('');
   expect(plain.canPlay['video/webm; codecs="vp9"']).toBe('probably');
+  // plain Chrome on a Linux host has no HEVC; on a Mac it has (#304)
+  if (process.platform === 'linux') {
+    expect(plain.canPlay['video/mp4; codecs="hvc1.2.4.L120.90"']).toBe('');
+  }
   expect(answers.audioElement).toBe('probably');
 
   expect(answers.canRecord).toEqual({
@@ -183,7 +185,9 @@ test("pages get the emulated machine's media types (#282)", async () => {
     constructor: false,
     '': plain.canRecord[''],
   });
-  expect(plain.canRecord['audio/mp4;codecs=mp4a.40.2']).toBe(false);
+  if (process.platform === 'linux') {
+    expect(plain.canRecord['audio/mp4;codecs=mp4a.40.2']).toBe(false);
+  }
 
   expect(answers.webRtcVideo).toEqual(['video/H264', 'video/H265']);
   expect(answers.webRtcAudio).toEqual(['audio/opus']);

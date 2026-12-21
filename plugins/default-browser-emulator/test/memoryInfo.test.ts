@@ -88,8 +88,8 @@ test("performance.memory reports the device's heap limit, not Linux Chrome's (#2
   await new Promise(resolve => setTimeout(resolve, 500));
   const reads = await page.evaluate<Record<string, IRead>>(`window.memoryReads`);
   const maxHeapSize = agent.emulationProfile.deviceProfile!.maxHeapSize!;
-  // Chrome on a 16 GB Linux machine reports 4395630592 here; every macOS and Windows Chrome 158 reference reports
-  // 3760000000 for 8, 16 and 32 GB machines
+  // Chrome on a 16 GB Linux machine or a 48 GB Mac reports 4395630592 here; every macOS and Windows Chrome 158
+  // reference reports 3760000000 for 8, 16 and 32 GB machines (#304)
   expect(reads.performanceLater.limit).toBe(maxHeapSize);
   expect(reads.consoleLater.limit).toBe(maxHeapSize);
   expect(reads.console.limit).toBe(roundMemorySize(maxHeapSize));

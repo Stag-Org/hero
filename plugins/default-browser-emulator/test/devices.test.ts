@@ -172,6 +172,10 @@ describe('device memory and heap limit', () => {
     // Chrome on Linux reports 4395630592 on a 16 GB machine, where macOS and Windows report 3760000000 (#270)
     expect(needsHeapSizeLimitPatch(3_760_000_000, 158, 15.6 * gib, 'linux')).toBe(true);
     expect(needsHeapSizeLimitPatch(undefined, 158, 15.6 * gib, 'linux')).toBe(false);
+    // the references go up to 32 GB; a 48 GB Mac reports 4395630592, as Linux does (#304)
+    expect(needsHeapSizeLimitPatch(3_760_000_000, 158, 32 * gib, 'darwin')).toBe(false);
+    expect(needsHeapSizeLimitPatch(3_760_000_000, 158, 48 * gib, 'darwin')).toBe(true);
+    expect(needsHeapSizeLimitPatch(undefined, 158, 48 * gib, 'darwin')).toBe(false);
   });
 });
 

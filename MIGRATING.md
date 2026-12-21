@@ -1074,6 +1074,11 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
   Linux reports V8's own limit (4395630592 on a 16 GB machine), where every macOS and Windows Chrome
   158 reports 3760000000, and Hero left it alone because it assumed the host was a Mac or Windows
   machine. _Since 2.0.0-alpha.38, #270._
+- `performance.memory.jsHeapSizeLimit` reports the emulated device's limit on macOS hosts with more
+  than 32 GB of memory too. Chrome on a 48 GB Mac reports V8's own limit (4395630592), as on Linux,
+  where Hero expected the 3760000000 of the 8 to 32 GB machines it has references for, so it left
+  the host's limit in place. Hero now patches the limit on any host with more than 32 GB.
+  _Unreleased, #304._
 - `navigator.mediaCapabilities.decodingInfo()` (files and Media Source), `encodingInfo()` (WebRTC) and
   the WebCodecs `isConfigSupported()` methods answer with the emulated machine's recorded answers for
   each codec (H.264, HEVC, VP8, VP9, AV1, AAC, Opus, FLAC, MP3), in pages and workers. A Linux server
