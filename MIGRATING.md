@@ -1320,6 +1320,11 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
   kind of worker has its own polyfill (`dom-polyfill-workers-when-runtime-linux.json` in the
   emulator data), built from the references' worker dumps against Linux Chrome's. Before, workers
   showed the Linux host's objects. _Since 2.0.0-alpha.38, #271._
+- On a macOS host, workers get the emulated system's objects too: a Windows profile's workers have
+  `Notification.prototype.image`, as its pages do. The polyfill
+  (`dom-polyfill-workers-when-runtime-mac-os-<version>.json`) comes from macOS Chrome's own
+  worker dumps, and the host uses the closest macOS version, as for pages. Before, only Linux
+  hosts had a worker polyfill. _Unreleased, #305._
 - Replays (Time Travel, detached elements and their HTML) keep text and attribute values that
   contain `,null`. Replay shortened its recorded rows by rewriting `,null` to `,` in the whole
   text, which also cut it out of strings: `"1,null,2"` came back as `"1,,2"`. _Unreleased, #186._

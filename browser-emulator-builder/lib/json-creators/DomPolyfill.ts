@@ -9,6 +9,7 @@ import DomBridger from '@stag-org/unblocked-browser-profiler-dom-bridger';
 import IBaseProfile from '@double-agent/collect/interfaces/IBaseProfile';
 import { gunzipSync } from 'zlib';
 import generatePolyfill from '../generatePolyfill';
+import getFoundationWorkerDoms from '../getFoundationWorkerDoms';
 import Config from './Config';
 import EmulatorData from '../EmulatorData';
 
@@ -30,7 +31,7 @@ export default class DomPolyfillJson {
   constructor(config: Config, userAgentIds: string[]) {
     if (!config.browserEngineOption) return;
     const foundationDomsByOsId = getFoundationDoms(config.browserId);
-    const foundationWorkerDomsByOsId = getFoundationWorkerDoms(config.browserId);
+    const foundationWorkerDomsByOsId = getFoundationWorkerDoms(config.browserId, localProfilesDir);
 
     for (const userAgentId of userAgentIds) {
       const profile = BrowserProfiler.getProfile<IBaseProfile<IProfileDataByProtocol>>(
@@ -253,32 +254,6 @@ function getFoundationDoms(forBrowserId: string): { [operatingSystemId: string]:
     domPathsByOsId[osId] = startingDomPath;
   }
   return domsByOsId;
-}
-
-const workerKinds = ['dedicated-worker', 'shared-worker', 'service-worker'];
-
-/**
- * The workers of the Linux runtime, from the local DOM profiles (`browser-dom-environment--https-<kind>--1`). Only
- * Linux: that's where Hero runs, and the only host whose workers are profiled.
- */
-function getFoundationWorkerDoms(forBrowserId: string): {
-  [operatingSystemId: string]: { [workerKind: string]: any };
-} {
-  const result: { [operatingSystemId: string]: { [workerKind: string]: any } } = {};
-  if (!Fs.existsSync(localProfilesDir)) return result;
-  for (const dirName of Fs.readdirSync(localProfilesDir)) {
-    const [osId, browserId, features] = dirName.split('--');
-    if (browserId !== forBrowserId || osId !== 'linux' || features !== 'headless-devtools')
-      continue;
-    for (const workerKind of workerKinds) {
-      const path = `${localProfilesDir}/${dirName}/browser-dom-environment--https-${workerKind}--1.json.gz`;
-      if (!Fs.existsSync(path)) continue;
-      const { data } = JSON.parse(gunzipSync(Fs.readFileSync(path)).toString());
-      result[osId] ??= {};
-      result[osId][workerKind] = data;
-    }
-  }
-  return result;
 }
 
 /**
