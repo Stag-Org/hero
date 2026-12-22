@@ -29,6 +29,10 @@ export class Worker extends TypedEventEmitter<IWorkerEvents> implements IWorker 
   private readonly targetInfo: TargetInfo;
   // false when Chrome attached to the worker after it had started, so its script may have run before emulation
   private readonly waitingForDebugger: boolean;
+  // expressions to run once all of the worker's globals exist, before its script (#305)
+  private readonly beforeScriptExecution: string[] = [];
+  // settles once the worker passed the pause before its script, or closed; resolved now when it has no such pause
+  private beforeScriptPause: Promise<void> = Promise.resolve();
 
   private readonly events = new EventSubscriber();
 
@@ -94,7 +98,11 @@ export class Worker extends TypedEventEmitter<IWorkerEvents> implements IWorker 
   }
 
   async evaluate<T>(expression: string, isInitializationScript = false): Promise<T> {
-    if (!isInitializationScript) await this.isReady;
+    if (!isInitializationScript) {
+      await this.isReady;
+      // an expression sent while the breakpoint before the worker's script is set would stop at it itself
+      await this.beforeScriptPause;
+    }
     const result = await this.devtoolsSession.send('Runtime.evaluate', {
       expression,
       // To be able to use awaitPromise the event loop must be running, which is not the
@@ -111,6 +119,10 @@ export class Worker extends TypedEventEmitter<IWorkerEvents> implements IWorker 
     const remote = result.result;
     if (remote.objectId) this.devtoolsSession.disposeRemoteObject(remote);
     return remote.value as T;
+  }
+
+  evaluateBeforeScriptExecution(expression: string): void {
+    this.beforeScriptExecution.push(expression);
   }
 
   close(): void {
@@ -138,7 +150,8 @@ export class Worker extends TypedEventEmitter<IWorkerEvents> implements IWorker 
     // Runtime.runIfWaitingForDebugger. Chrome handles a session's commands in order, so the
     // emulator's Runtime.evaluate runs before the worker's first line, without the Debugger domain
     // (no breakpoint a page could time). Shared workers on Chrome before 158 are the exception (see
-    // needsLineZeroBreakpoint).
+    // needsLineZeroBreakpoint), and so is emulation that needs all of the worker's globals (see
+    // holdBeforeScriptExecution).
     if (!this.waitingForDebugger && !this.url.startsWith('blob:')) {
       this.logger.warn('Worker.emulationMayBeLate', {
         url: this.url,
@@ -149,6 +162,7 @@ export class Worker extends TypedEventEmitter<IWorkerEvents> implements IWorker 
     try {
       const emulationPromises = [hooks.onNewWorker(this)];
       const holdWithBreakpoint = this.needsLineZeroBreakpoint();
+      const holdBeforeScript = this.beforeScriptExecution.length > 0;
       if (holdWithBreakpoint) {
         emulationPromises.push(
           this.devtoolsSession.send('Debugger.enable'),
@@ -164,14 +178,22 @@ export class Worker extends TypedEventEmitter<IWorkerEvents> implements IWorker 
       // The commands queued before it still run first.
       // https://issues.chromium.org/issues/40830027, https://issues.chromium.org/issues/40811832
       if (this.type === 'service_worker') {
+        if (holdBeforeScript) emulationPromises.push(this.evaluateBeforeScriptExpressionsNow());
         emulationPromises.push(this.devtoolsSession.send('Runtime.runIfWaitingForDebugger'));
       }
 
       await Promise.all(emulationPromises);
-      await this.resumeAfterEmulation(holdWithBreakpoint);
+      // after the emulator's own Runtime.evaluate calls: one sent after the breakpoint would stop at it
+      if (holdBeforeScript && this.type !== 'service_worker') {
+        await this.holdBeforeScriptExecution();
+      }
+      // the pause before the script turns the Debugger domain off itself
+      await this.resumeAfterEmulation(holdWithBreakpoint && !holdBeforeScript);
     } catch (error) {
       if (error instanceof CanceledPromiseError) return;
-      await this.resumeAfterEmulation(this.needsLineZeroBreakpoint()).catch(() => null);
+      await this.resumeAfterEmulation(
+        this.needsLineZeroBreakpoint() || this.beforeScriptExecution.length > 0,
+      ).catch(() => null);
       this.logger.warn('Emulator.onNewWorkerError', {
         url: this.url,
         error,
@@ -187,6 +209,73 @@ export class Worker extends TypedEventEmitter<IWorkerEvents> implements IWorker 
     if (this.type !== 'shared_worker' || this.url.startsWith('blob:')) return false;
     const majorVersion = this.browserContext.browser.majorVersion;
     return majorVersion > 0 && majorVersion < 158;
+  }
+
+  /**
+   * A worker waiting for the debugger has only some of its globals: Chrome installs the rest (BarcodeDetector, GPU,
+   * USB, Cache and about 90 others on Chrome 158) when the worker starts, after Runtime.runIfWaitingForDebugger. So
+   * emulation that removes or orders those globals pauses the worker once, at the instrumentation breakpoint before
+   * its script, when they all exist (#305). The Debugger domain is off again before any of the worker's code runs,
+   * so the worker's script can't see it (a `debugger` statement doesn't stop).
+   */
+  private holdBeforeScriptExecution(): Promise<unknown> {
+    const session = this.devtoolsSession;
+    let breakpointId: string | undefined;
+    const passed = createPromise<void>();
+    this.beforeScriptPause = passed.promise;
+    this.events.once(session, 'disconnected', () => passed.resolve());
+    // Only the worker's script should stop here, and it has an absolute url (http:, https:, blob:, data:). An evaluated
+    // expression has none, or the emulator's bare script name: let it run and keep waiting. (The emulator's own
+    // expressions were sent before the breakpoint, and evaluate() waits for this pause.)
+    const listener = this.events.on(session, 'Debugger.paused', event => {
+      const url = (event.data as { url?: string } | undefined)?.url ?? '';
+      if (event.reason === 'instrumentation' && !/^[a-z][a-z0-9+.-]*:/i.test(url)) {
+        session.send('Debugger.resume').catch(() => null);
+        return;
+      }
+      this.events.off(listener);
+      const expressions = this.beforeScriptExecution.splice(0);
+      const ran = expressions.map(async expression => {
+        const result = await session.send('Runtime.evaluate', { expression, returnByValue: true });
+        if (!result.exceptionDetails) return;
+        this.logger.warn('Worker.beforeScriptExecutionError', {
+          url: this.url,
+          error: ConsoleMessage.exceptionToError(result.exceptionDetails),
+        });
+      });
+      // sent in this order: Chrome handles a session's commands in turn, so the expressions run before the resume
+      void Promise.all([
+        ...ran,
+        breakpointId ? session.send('Debugger.removeBreakpoint', { breakpointId }) : null,
+        session.send('Debugger.resume'),
+        session.send('Debugger.disable'),
+      ])
+        .catch(error => {
+          if (error instanceof CanceledPromiseError) return;
+          this.logger.warn('Worker.beforeScriptExecutionError', { url: this.url, error });
+        })
+        .finally(() => passed.resolve());
+    });
+    return Promise.all([
+      session.send('Debugger.enable'),
+      session
+        .send('Debugger.setInstrumentationBreakpoint', { instrumentation: 'beforeScriptExecution' })
+        .then(result => (breakpointId = result.breakpointId)),
+    ]);
+  }
+
+  /**
+   * Service workers aren't held before their script: Hero attaches to one through two sessions (the browser's and its
+   * page's), and the second session's Runtime.runIfWaitingForDebugger can release the first one's pause. They get the
+   * expressions at once, as before #305, so globals Chrome adds when the worker starts are still out of their reach.
+   */
+  private evaluateBeforeScriptExpressionsNow(): Promise<unknown> {
+    const expressions = this.beforeScriptExecution.splice(0);
+    return Promise.all(
+      expressions.map(expression =>
+        this.devtoolsSession.send('Runtime.evaluate', { expression, returnByValue: true }),
+      ),
+    );
   }
 
   private async resumeAfterEmulation(withBreakpoint: boolean): Promise<void> {

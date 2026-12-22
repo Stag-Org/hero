@@ -21,7 +21,8 @@ export function main({ hiddenKey: givenHiddenKey }: UtilsInput) {
   const hiddenKey = typeof givenHiddenKey === 'string' && givenHiddenKey ? givenHiddenKey : {};
   // Storage shared between multiple runs within the same frame/page/worker...
   // Needed to sync in some cases where our scripts run multiple times.
-  type SharedStorage = { ready: boolean };
+  // runBeforeScriptExecution: work a worker's agent runs once Chrome has installed all of the worker's globals (#305)
+  type SharedStorage = { ready: boolean; runBeforeScriptExecution?: () => void };
   const sharedStorage: SharedStorage = { ready: false };
 
   replaceFunction(Function.prototype, 'toString', (target, thisArg, argArray) => {

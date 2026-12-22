@@ -6,6 +6,8 @@ import { Browser } from '@stag-org/unblocked-agent';
 import BrowserContext from '@stag-org/unblocked-agent/lib/BrowserContext';
 import { TestLogger } from '@stag-org/unblocked-agent-testing';
 import DomOverridesBuilder, { getOverrideScript } from '../lib/DomOverridesBuilder';
+import setWorkerDomOverrides from '../lib/setWorkerDomOverrides';
+import IBrowserData from '../interfaces/IBrowserData';
 import DomExtractor = require('./DomExtractor');
 import { InjectedScript } from '../interfaces/IBrowserEmulatorConfig';
 
@@ -365,6 +367,69 @@ test('workers get the polyfill for their kind of worker (#271)', async () => {
     afterWebAssembly: 'SharedOnly',
   });
 });
+
+test('the worker polyfill reaches globals Chrome installs when the worker starts (#305)', async () => {
+  // Cache and CacheStorage are among the ~90 globals a worker waiting for the debugger doesn't have yet
+  const polyfill = {
+    remove: [{ path: 'window', propertyName: 'CacheStorage' }],
+    add: [
+      {
+        path: 'window',
+        propertyName: 'AfterCache',
+        prevProperty: 'Cache',
+        property: { _$type: 'number', _$flags: 'cw', _$value: 9 },
+      },
+    ],
+  };
+  // service workers get their polyfill at once (see Worker.evaluateBeforeScriptExpressionsNow)
+  const byWorkerType = { 'dedicated-worker': polyfill, 'shared-worker': polyfill };
+  const builder = new DomOverridesBuilder();
+  builder.add(
+    InjectedScript.WORKER_POLYFILL,
+    { byWorkerType, deferUntilBeforeScriptExecution: true },
+    true,
+  );
+  const data = { workerDomPolyfill: byWorkerType } as unknown as IBrowserData;
+  const workerContext = await browser.newContext({
+    logger: TestLogger.forTest(module),
+    hooks: { onNewWorker: worker => setWorkerDomOverrides(builder, data, worker) },
+  });
+  Helpers.onClose(() => workerContext.close().catch(), true);
+
+  const read = `({
+    hasCacheStorage: 'CacheStorage' in self,
+    afterCache: Object.getOwnPropertyNames(self)[Object.getOwnPropertyNames(self).indexOf('Cache') + 1],
+  })`;
+  const scripts = {
+    dedicated: `postMessage(${read});`,
+    shared: `onconnect = event => event.ports[0].postMessage(${read});`,
+  };
+  for (const [kind, body] of Object.entries(scripts)) {
+    httpServer.get(`/late-globals/${kind}.js`, ctx => {
+      ctx.set('content-type', 'application/javascript');
+      ctx.body = body;
+    });
+  }
+  httpServer.get('/late-globals/page', ctx => {
+    ctx.body = `<html><body><script>
+  window.results = {};
+  new Worker('/late-globals/dedicated.js').onmessage = event => (results.dedicated = event.data);
+  new SharedWorker('/late-globals/shared.js').port.onmessage = event => (results.shared = event.data);
+</script></body></html>`;
+  });
+
+  const page = await workerContext.newPage();
+  Helpers.onClose(() => page.close());
+  await page.navigate(`${httpServer.baseUrl}/late-globals/page`);
+  await page.mainFrame.waitForLoad();
+  let results: any = {};
+  for (let i = 0; i < 100 && !(results.dedicated && results.shared); i += 1) {
+    await new Promise(resolve => setTimeout(resolve, 100));
+    results = await page.evaluate<any>('window.results');
+  }
+  const expected = { hasCacheStorage: false, afterCache: 'AfterCache' };
+  expect(results).toEqual({ dedicated: expected, shared: expected });
+}, 30e3);
 
 async function createPage() {
   const page = await context.newPage();
