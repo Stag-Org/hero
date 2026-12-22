@@ -1,17 +1,40 @@
 [
   {
+    "id": "chrome-160-0",
+    "name": "chrome",
+    "majorVersion": 160,
+    "buildVersion": 8195,
+    "stablePatchesByOs": {
+      "mac": [
+        19
+      ],
+      "win": [],
+      "linux": []
+    }
+  },
+  {
     "id": "chrome-159-0",
     "name": "chrome",
     "majorVersion": 159,
     "buildVersion": 8154,
     "stablePatchesByOs": {
       "mac": [
-        59
+        113,
+        112,
+        108,
+        107,
+        60,
+        59,
+        58
       ],
       "win": [
+        113,
+        108,
         59
       ],
       "linux": [
+        112,
+        107,
         58
       ]
     }

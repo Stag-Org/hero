@@ -3,7 +3,9 @@
   "removed": [],
   "changed": [],
   "changedOrder": [],
-  "extraAdded": ["window.cdc_adoQpoasnfa76pfcZLmcfl"],
+  "extraAdded": [
+    "window.cdc_adoQpoasnfa76pfcZLmcfl"
+  ],
   "extraChanged": [
     "window.Document.prototype.hasFocus",
     "window.history.length",
