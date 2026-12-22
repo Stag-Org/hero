@@ -8,11 +8,9 @@ A few cool highlights about Hero:
 - [x] **Emulates any modern browser** - Emulators make it easy to disguise your script as practically any browser.
 - [x] **Avoids detection along the entire stack** - Don't be blocked because of TLS fingerprints in your networking stack.
 
-Check out our [website for more details](https://ulixee.org).
+Coming from `@ulixee/hero`? Read [MIGRATING.md](./MIGRATING.md) first: it lists the breaking changes, new features and fixes in this fork.
 
 ## Installation
-
-Coming from `@ulixee/hero`? Read [MIGRATING.md](./MIGRATING.md) first: it lists the breaking changes, new features and fixes in this fork.
 
 The `@stag-org` packages are internal to the Stag-Org organization: they are published to GitHub Packages, and installing them needs a token with `read:packages` from a member account (in `~/.npmrc`, for the `@stag-org` scope). Hero's Chrome builds come from a private repository. The fork isn't published to the public npm registry (see [RELEASING.md](./RELEASING.md#registry)).
 
