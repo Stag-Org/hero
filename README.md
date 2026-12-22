@@ -1,4 +1,4 @@
-# Ulixee Hero
+# Hero
 
 A few cool highlights about Hero:
 
@@ -12,7 +12,7 @@ Check out our [website for more details](https://ulixee.org).
 
 ## Installation
 
-Coming from Ulixee's `@ulixee/hero`? Read [MIGRATING.md](./MIGRATING.md) first: it lists the breaking changes, new features and fixes in this fork.
+Coming from `@ulixee/hero`? Read [MIGRATING.md](./MIGRATING.md) first: it lists the breaking changes, new features and fixes in this fork.
 
 The `@stag-org` packages are internal to the Stag-Org organization: they are published to GitHub Packages, and installing them needs a token with `read:packages` from a member account (in `~/.npmrc`, for the `@stag-org` scope). Hero's Chrome builds come from a private repository. The fork isn't published to the public npm registry (see [RELEASING.md](./RELEASING.md#registry)).
 
@@ -102,18 +102,6 @@ This repository is home to several of the projects needed to create an "unblocke
 - [Browser Profiler](./browser-profiler). Profiler to automatically collect [Browser Profile Data][profiles]. Automation to recreate files is driven from Profile Data project.
 - [Emulator Builder](./browser-emulator-builder). A library to use the collected data from Browser Profile Data to "patch" runtime headless Chrome to match headed Chrome on a home Operating System.
 - [Mission Impossible]. Real world measurement of what DOM Apis are being analyzed on the top websites, and how many are detecting and blocking the Unblocked Agent + Community Plugins. _To be imported_
-
-## Questions
-
-Join us on the [Ulixee Discord](https://discord.gg/tMAycnemHU) for any questions or comments (it's a sister project).
-
-## Contributing
-
-See [How to Contribute](https://ulixee.org/how-to-contribute) for ways to get started.
-
-This project has a [Code of Conduct](https://ulixee.org/code-of-conduct). By interacting with this repository, organization, or community you agree to abide by its terms.
-
-We'd love your help in making Hero a better tool. Please don't hesitate to send a pull request.
 
 ### Tests
 
