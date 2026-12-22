@@ -265,3 +265,10 @@ footer {
     padding: 16px 20px 48px;
   }
 }
+
+/* diagrams keep their natural size (readable text) and scroll sideways when wider than the column */
+pre.mermaid {
+  overflow-x: auto;
+  background: transparent;
+  text-align: center;
+}

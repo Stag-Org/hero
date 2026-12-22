@@ -62,7 +62,7 @@ flowchart LR
 - **Stag-Org/hero** (this repository) is a fork of the upstream Hero repository (`ulixee/hero`). It
   builds the Hero client, Core, the browser agent, the MITM proxy and the emulators, plus the tools
   that collect browser data: DoubleAgent, the browser profiler and the emulator builder. Changes
-  from upstream Hero are listed in [MIGRATING.md](./MIGRATING.md).
+  from upstream Hero are listed in [MIGRATING.md](../../MIGRATING.md).
 - **Stag-Org/chrome-versions** (public) packages Chrome for Hero. Upstream stopped packaging Chrome,
   so this repository builds every new Chrome major for five operating systems, stores the builds in
   the container registry `ghcr.io/stag-org/chrome-builds` (visible to the organization only), and
@@ -114,15 +114,15 @@ flowchart LR
 
 - **Client** (`client/`, `@stag-org/hero`) is the API a script uses: `hero.goto`, the awaited DOM,
   tabs, resources. It sends commands to Core and holds no browser itself. See
-  [Client vs Core](./docs/advanced-concepts/client-vs-core.md).
+  [Client vs Core](../advanced-concepts/client-vs-core.md).
 - **Core** (`core/`, `@stag-org/hero-core`) owns sessions, runs Core plugins and records every
   session to a SQLite database. Core loads only the plugins registered on it, and a session answers
   only the connection that created it. One Core can serve many clients through `CoreServer`; see
-  [Multiple clients](./docs/advanced-concepts/multiple-clients.md).
+  [Multiple clients](../advanced-concepts/multiple-clients.md).
 - **Where Core runs.** By default `new Hero()` starts Core in the same process. `pnpm exec hero-core
 start` runs a local Core that `new Hero()` finds on its own, and the `docker/` image runs Core as a
   service (amd64 and arm64) that clients reach through `HERO_CORE_HOST` and `HERO_CORE_AUTH_TOKEN`
-  ([docker/README.md](./docker/README.md)).
+  ([docker/README.md](../../docker/README.md)).
 - **Unblocked Agent** (`agent/main/`) launches Chrome and drives it over the DevTools protocol:
   pages, frames, workers, input, isolated worlds.
 - **Emulator plugins** (`plugins/`) decide what the browser claims to be. The browser emulator picks
@@ -133,7 +133,7 @@ start` runs a local Core that `new Hero()` finds on its own, and the `docker/` i
   types like a person. The ad blocker (`plugins/ad-blocker/`, opt-in) blocks ads and trackers from
   filter lists.
 - **MCP server** (`mcp/`, `@stag-org/hero-mcp`) is another client: it lets an AI agent drive a Hero
-  session over the Model Context Protocol ([docs](./docs/advanced-concepts/mcp-server.md)).
+  session over the Model Context Protocol ([docs](../advanced-concepts/mcp-server.md)).
 - **MITM proxy** (`agent/mitm/`) sits between Chrome and the network. It puts headers in the real
   browser's order, speaks HTTP/2 the way Chrome does, and lets Hero see every request and response
   body.
@@ -142,7 +142,7 @@ start` runs a local Core that `new Hero()` finds on its own, and the `docker/` i
   does. On HTTP/2 connections it also writes Chrome's stream priority into each HEADERS frame, which
   Node 24+ no longer sends. Each release publishes prebuilt binaries.
 - **Upstream proxy** is optional. With none, websites see the host's own IP address, which on AWS is
-  a datacenter address. [docs/PROXY.md](./docs/PROXY.md) covers single proxies, provider gateways
+  a datacenter address. [docs/PROXY.md](../PROXY.md) covers single proxies, provider gateways
   and the ProxyPool.
 
 ## Keeping Hero current: Chrome, data and releases
@@ -183,7 +183,7 @@ flowchart TB
    macOS) to the DoubleAgent server, which records what each browser sends and exposes: headers,
    TLS, HTTP/2 settings, DOM properties. `profile:self-hosted` does the same with Chrome on machines
    we control, such as a Mac or a Windows VM
-   ([browser-profiler/self-hosted](./browser-profiler/self-hosted/README.md)); a browser can have
+   ([browser-profiler/self-hosted](../../browser-profiler/self-hosted/README.md)); a browser can have
    reference profiles from several machines (`<browser>@<machine>`, for example `@m4-pro`).
    `Profile:DOM` dumps the DOM of Linux Chrome in Docker, and of BrowserStack browsers when asked.
    Results land in `browser-profile-data`. `DA Probes` turns those profiles into DoubleAgent's probe
@@ -200,7 +200,7 @@ flowchart TB
    Matrix passed on the commit's code (for a Markdown-only commit, on the last tested commit before
    it). It then builds the Go connect binaries, pushes the `v<version>` tag, creates the GitHub
    release, and calls `Publish Packages`, which publishes the `@stag-org/*` packages to GitHub
-   Packages and calls `Publish repo-tools`. See [RELEASING.md](./RELEASING.md). The `Rsync` workflow deploys the DoubleAgent server
+   Packages and calls `Publish repo-tools`. See [RELEASING.md](../../RELEASING.md). The `Rsync` workflow deploys the DoubleAgent server
    code. The server's EC2 instance is stopped between uses; the `DA Server` workflow starts and
    stops it through an IAM role that trusts GitHub's OIDC token (`double-agent/server/README.md`).
 

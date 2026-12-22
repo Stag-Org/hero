@@ -7,7 +7,7 @@ module.exports.ignorePatterns.push('DomExtractor.js');
 module.exports.ignorePatterns.push('awaited-dom/base', 'awaited-dom/impl');
 // #59 step 3: the product depends on the research half (DoubleAgent, the profiler, the emulator
 // builder) only through data: the emulator-data folder (plugins/default-browser-emulator/paths.json)
-// and the real-user-agents data and library. Keep code imports from creeping in. See ARCH.md.
+// and the real-user-agents data and library. Keep code imports from creeping in. See docs/overview/arch.md.
 const researchImports = {
   patterns: [
     {
@@ -26,7 +26,7 @@ const researchImports = {
         '**/real-user-agents/data-generators/**',
       ],
       message:
-        'Product code must not import the research tools; use their published data instead (ARCH.md, "The product and the research tools").',
+        'Product code must not import the research tools; use their published data instead (docs/overview/arch.md, "The product and the research tools").',
     },
   ],
 };

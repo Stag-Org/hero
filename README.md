@@ -14,7 +14,7 @@ Coming from `@ulixee/hero`? Read [MIGRATING.md](./MIGRATING.md) first: it lists 
 
 The `@stag-org` packages are internal to the Stag-Org organization: they are published to GitHub Packages, and installing them needs a token with `read:packages` from a member account (in `~/.npmrc`, for the `@stag-org` scope). Hero's Chrome builds come from a private repository. The fork isn't published to the public npm registry (see [RELEASING.md](./RELEASING.md#registry)).
 
-To see how Hero fits with the Chrome and data pipeline and the capture services built on it, read [ARCH.md](./ARCH.md).
+To see how Hero fits with the Chrome and data pipeline and the capture services built on it, read [Architecture](./docs/overview/arch.md).
 
 You can get a playground started with Hero very quickly. A playground is a one-time use hero instance that will shut down once you've run a single script. This is great for quick scripts or testing.
 
