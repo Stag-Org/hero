@@ -8,6 +8,10 @@ name: DA Check
 on:
   workflow_dispatch:
   workflow_call:
+    # a called workflow gets only the secrets its caller passes (DA Server and Rsync pass this one)
+    secrets:
+      DA_CONTROLLER_TOKEN:
+        required: false
 
 permissions:
   contents: read
