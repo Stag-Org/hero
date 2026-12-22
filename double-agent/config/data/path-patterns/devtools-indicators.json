@@ -1,0 +1,17 @@
+{
+    "added": [],
+    "removed": [],
+    "changed": [],
+    "changedOrder": [],
+    "extraAdded": [
+        "window.cdc_adoQpoasnfa76pfcZLmcfl"
+    ],
+    "extraChanged": [
+        "window.Document.prototype.hasFocus",
+        "window.history.length",
+        "window.navigation.activation.navigationType",
+        "window.navigator.userActivation",
+        "window.navigator.webdriver",
+        "window.Clipboard.prototype.readText"
+    ]
+}
