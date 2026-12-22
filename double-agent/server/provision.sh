@@ -193,7 +193,7 @@ fi
 log "Done"
 cat <<EOF
 Next:
-  - Add this machine's address as the repository variable DA_SERVER, and its host key as the secret KNOWN_HOSTS:
+  - Add this machine's address as the repository secret DA_SERVER, and its host key as the secret KNOWN_HOSTS:
       ssh-keyscan -t ed25519 ${THIS_IP:-<this machine>}
   - Put the deploy key's public half in /root/.ssh/authorized_keys.
   - Add the repository secret DA_CONTROLLER_TOKEN (a long random value, e.g. from openssl rand -hex 32). The Rsync

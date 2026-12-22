@@ -28,7 +28,7 @@ that, plus a postinstall patch for people who use upstream's npm-published `@uli
 | Package names | The 17 published packages are now `@stag-org/*`: `commons`, `net`, `js-path`, `hero`, `hero-core`, `hero-interfaces`, `hero-playground`, `hero-plugin-utils`, `hero-timetravel`, `real-user-agents`, `default-browser-emulator`, `default-human-emulator`, `execute-js-plugin`, `unblocked-agent`, `unblocked-agent-mitm`, `unblocked-agent-mitm-socket`, `unblocked-specification` (1,676 references in 485 files). `commons` and `net` count because `package.dist.json` publishes them. Unchanged: the private workspace packages (`@ulixee/hero-testing`, `@ulixee/double-agent-stacks`, …), Ulixee's own packages this repo depends on (`@ulixee/chrome-143-0`, `awaited-dom`, `chrome-app`, `repo-tools`), and the changelogs. |
 | Publishing | Each published `package.json` has `publishConfig.registry` set to `https://npm.pkg.github.com`; the root `package.json`'s `repository` (copied into every published package) is `Stag-Org/hero`; `.npmrc` and `double-agent/.npmrc` map `@stag-org` to GitHub Packages, like other Stag-Org repos. |
 | Data repos | `.gitmodules`, the data workflows, `browser-profiler/main/scripts/cloneData.ts` and `default-browser-emulator/bin/downloadData.ts` use the Stag-Org forks of `browser-profile-data`, `double-agent-probes` and `unblocked-emulator-data`. |
-| Server | `collect-controller`'s `prod` script no longer hardcodes Ulixee's domains, `double-agent/.env.defaults` no longer names Ulixee's server, `browser-profiler/.env.defaults` points at `localhost`, and the workflows take the server from repository variables (below). `js-branch.yml` pushes its `-built-js` branch to this repo instead of `ulixee/hero`. |
+| Server | `collect-controller`'s `prod` script no longer hardcodes Ulixee's domains, `double-agent/.env.defaults` no longer names Ulixee's server, `browser-profiler/.env.defaults` points at `localhost`, and the workflows take the server from repository secrets (below). `js-branch.yml` pushes its `-built-js` branch to this repo instead of `ulixee/hero`. |
 
 ## Known Node 26 issues this branch does not fix
 
@@ -57,13 +57,9 @@ Upstream ran them with Ulixee's own credentials and server, which a fork can't u
 | `BROWSERSTACK_USER`, `BROWSERSTACK_ACCESS_KEY` | A BrowserStack Automate account (Profiles, Profile:DOM) |
 | `SSH_KEY`, `KNOWN_HOSTS` | A private key that can log in as root on your DoubleAgent server, and that server's host key (Rsync) |
 | `DA_CONTROLLER_TOKEN` | A long random value (`openssl rand -hex 32`). collect-controller answers only requests that carry it; Rsync writes it to the server, and Profiles, Profile:DOM, DA Check and DA Server send it |
-
-**Repository variables:**
-
-| Variable | Example | Used by |
-|---|---|---|
-| `DA_SERVER` | `203.0.113.10` | Rsync: where to copy and restart DoubleAgent |
-| `DA_COLLECT_CONTROLLER_HOST` | `http://da.example.com:3000` | Profiles, Profile:DOM: the BrowserStack browsers get their test assignments from it |
+| `DA_SERVER` | Your DoubleAgent server's IP address, e.g. `203.0.113.10` (Rsync: where to copy and restart DoubleAgent) |
+| `DA_COLLECT_CONTROLLER_HOST` | Its collect-controller, e.g. `http://da.example.com:3000` (Profiles, Profile:DOM: the BrowserStack browsers get their test assignments from it) |
+| `DA_MAIN_DOMAIN`, `DA_CROSS_DOMAIN` | Its two domains (DA Server, Rsync and DA Check check them; Profiles and Profile:DOM name them so their logs mask them). The four DoubleAgent addresses are secrets so the public logs show `***` for them |
 
 **The DoubleAgent server** (the code is `double-agent/` in this repo; `pnpm run prod` runs `collect-controller`).
 [`double-agent/server/README.md`](../double-agent/server/README.md) has the scripts that set it up, deploy it and check it:

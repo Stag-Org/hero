@@ -2,15 +2,19 @@ name: DA Check
 
 # Checks the deployed DoubleAgent server from outside: DNS for all four names, collect-controller on
 # port 3000, the plugin servers' ports, and a certificate that verifies for each name.
-# Runs after every Rsync deploy, and by hand. Uses variables DA_MAIN_DOMAIN and DA_CROSS_DOMAIN, and the
-# secret DA_CONTROLLER_TOKEN (collect-controller's token).
+# Runs after every Rsync deploy, and by hand. Uses the secrets DA_MAIN_DOMAIN and DA_CROSS_DOMAIN (secrets, so
+# this public log shows *** for the host names) and DA_CONTROLLER_TOKEN (collect-controller's token).
 
 on:
   workflow_dispatch:
   workflow_call:
-    # a called workflow gets only the secrets its caller passes (DA Server and Rsync pass this one)
+    # a called workflow gets only the secrets its caller passes (DA Server and Rsync pass these)
     secrets:
       DA_CONTROLLER_TOKEN:
+        required: false
+      DA_MAIN_DOMAIN:
+        required: false
+      DA_CROSS_DOMAIN:
         required: false
 
 permissions:
@@ -30,7 +34,7 @@ jobs:
       - name: check.sh
         run: |
           if [ -z "$MAIN" ] || [ -z "$CROSS" ]; then
-            echo "::error::Set the repository variables DA_MAIN_DOMAIN and DA_CROSS_DOMAIN."
+            echo "::error::Set the repository secrets DA_MAIN_DOMAIN and DA_CROSS_DOMAIN."
             exit 1
           fi
           if [ -z "$DA_CONTROLLER_TOKEN" ]; then
@@ -39,6 +43,6 @@ jobs:
           fi
           double-agent/server/check.sh "$MAIN" "$CROSS"
         env:
-          MAIN: ${{ vars.DA_MAIN_DOMAIN }}
-          CROSS: ${{ vars.DA_CROSS_DOMAIN }}
+          MAIN: ${{ secrets.DA_MAIN_DOMAIN }}
+          CROSS: ${{ secrets.DA_CROSS_DOMAIN }}
           DA_CONTROLLER_TOKEN: ${{ secrets.DA_CONTROLLER_TOKEN }}
