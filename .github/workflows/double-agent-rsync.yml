@@ -3,8 +3,8 @@ name: Rsync
 # Deploys double-agent/ to the DoubleAgent collect server and restarts it under pm2 as `da`.
 # Server setup: double-agent/server/README.md. Needs:
 #   secrets   SSH_KEY, KNOWN_HOSTS, DA_CONTROLLER_TOKEN (collect-controller's token, written to the server's .env),
-#             and optionally PACKAGES_TOKEN, see below
-#   variables DA_SERVER, plus DA_MAIN_DOMAIN and DA_CROSS_DOMAIN for the smoke test
+#             DA_SERVER (the server's address), DA_MAIN_DOMAIN and DA_CROSS_DOMAIN for the smoke test, and
+#             optionally PACKAGES_TOKEN, see below. The addresses are secrets so this public log shows *** for them.
 
 on:
   release:
@@ -26,19 +26,23 @@ jobs:
     timeout-minutes: 30
 
     runs-on: ubuntu-latest
+    outputs:
+      domains: ${{ steps.config.outputs.domains }}
     env:
       # puppeteer 23 (used only by DoubleAgent's puppeteer runner) isn't needed to build or deploy
       PUPPETEER_SKIP_DOWNLOAD: 'true'
-      REMOTE: ${{ vars.DA_SERVER }}
+      REMOTE: ${{ secrets.DA_SERVER }}
     steps:
       - name: Check configuration
+        id: config
         env:
+          HAS_DOMAINS: ${{ secrets.DA_MAIN_DOMAIN != '' && secrets.DA_CROSS_DOMAIN != '' }}
           HAS_SSH_KEY: ${{ secrets.SSH_KEY != '' }}
           HAS_KNOWN_HOSTS: ${{ secrets.KNOWN_HOSTS != '' }}
           HAS_CONTROLLER_TOKEN: ${{ secrets.DA_CONTROLLER_TOKEN != '' }}
         run: |
           missing=()
-          [ -n "$REMOTE" ] || missing+=("variable DA_SERVER")
+          [ -n "$REMOTE" ] || missing+=("secret DA_SERVER")
           [ "$HAS_SSH_KEY" = true ] || missing+=("secret SSH_KEY")
           [ "$HAS_KNOWN_HOSTS" = true ] || missing+=("secret KNOWN_HOSTS")
           [ "$HAS_CONTROLLER_TOKEN" = true ] || missing+=("secret DA_CONTROLLER_TOKEN")
@@ -46,6 +50,8 @@ jobs:
             echo "::error::Missing ${missing[*]}. See double-agent/server/README.md."
             exit 1
           fi
+          # a job's if can't read secrets, so the smoke test's condition comes from here
+          echo "domains=$HAS_DOMAINS" >> "$GITHUB_OUTPUT"
 
       - name: Install pcap
         run: sudo apt-get update && sudo apt-get install -y libpcap-dev
@@ -164,7 +170,9 @@ jobs:
   check:
     name: Smoke test
     needs: deploy
-    if: ${{ vars.DA_MAIN_DOMAIN != '' }}
+    if: ${{ needs.deploy.outputs.domains == 'true' }}
     uses: ./.github/workflows/double-agent-check.yml
     secrets:
       DA_CONTROLLER_TOKEN: ${{ secrets.DA_CONTROLLER_TOKEN }}
+      DA_MAIN_DOMAIN: ${{ secrets.DA_MAIN_DOMAIN }}
+      DA_CROSS_DOMAIN: ${{ secrets.DA_CROSS_DOMAIN }}

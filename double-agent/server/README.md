@@ -70,10 +70,13 @@ machines you control: see [`browser-profiler/self-hosted/README.md`](../../brows
    | Secret | `DA_CONTROLLER_TOKEN` | collect-controller's token: a long random value (`openssl rand -hex 32`). Rsync writes it to the server |
    | Secret | `PACKAGES_TOKEN` | optional: a `read:packages` token, if the workflow's own `GITHUB_TOKEN` can't read the `@stag-org` packages |
    | Variable | `BROWSERSTACK_PARALLEL` | the BrowserStack plan's parallel sessions (default 5; `1` on the smallest plan) |
-   | Variable | `DA_SERVER` | the VM's IP address |
-   | Variable | `DA_MAIN_DOMAIN` | `MAIN_DOMAIN` |
-   | Variable | `DA_CROSS_DOMAIN` | `CROSS_DOMAIN` |
-   | Variable | `DA_COLLECT_CONTROLLER_HOST` | `http://<MAIN_DOMAIN>:3000` |
+   | Secret | `DA_SERVER` | the VM's IP address |
+   | Secret | `DA_MAIN_DOMAIN` | `MAIN_DOMAIN` |
+   | Secret | `DA_CROSS_DOMAIN` | `CROSS_DOMAIN` |
+   | Secret | `DA_COLLECT_CONTROLLER_HOST` | `http://<MAIN_DOMAIN>:3000` |
+
+   The server's address and host names are secrets, not variables, so the workflows' public logs show `***` in
+   their place. GitHub shows variables in logs as they are.
 
 6. Run the **Rsync** workflow from the Actions tab. It deploys, waits for port 3000 to answer, and runs the check.
 
@@ -153,7 +156,7 @@ signed in, it also stores the settings below in the repository; otherwise it pri
 | Variable | `DA_AWS_REGION` | the instance's region |
 
 The role ARN and instance id are secrets, not variables, so GitHub masks them in this public repository's logs.
-The workflow masks `DA_MAIN_DOMAIN` in its own log too.
+`DA_MAIN_DOMAIN` and `DA_CROSS_DOMAIN` are secrets for the same reason.
 
 If the run fails at "Configure AWS Credentials" with "Not authorized to perform sts:AssumeRoleWithWebIdentity",
 the run wasn't on `main`, or the token's subject isn't one the role accepts. The role accepts
@@ -173,7 +176,7 @@ with a customer-managed key, and the role also needs `kms:CreateGrant` on that k
   `DA_CONTROLLER_TOKEN=<token> double-agent/server/check.sh <MAIN_DOMAIN> <CROSS_DOMAIN>`.
 - **Certificates:** certbot's systemd timer renews them; `certbot renew --dry-run` on the server tests it.
 - **Change a host name:** edit `~/double-agent/.env`, rerun `provision.sh` with the new names to issue
-  certificates, redeploy, and update the repository variables.
+  certificates, redeploy, and update the repository secrets.
 
 ## Tested so far
 

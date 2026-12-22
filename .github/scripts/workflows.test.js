@@ -224,3 +224,32 @@ void test('a workflow that calls another passes it each secret it reads', () => 
   }
   assert.deepEqual(problems, []);
 });
+
+void test("the DoubleAgent server's addresses come from secrets, so the public logs mask them", () => {
+  // GitHub prints variables in logs as they are, and masks only secrets (and only those the job names)
+  const addresses = [
+    'DA_SERVER',
+    'DA_MAIN_DOMAIN',
+    'DA_CROSS_DOMAIN',
+    'DA_COLLECT_CONTROLLER_HOST',
+  ];
+  const problems = [];
+  for (const { name, lines } of workflows) {
+    lines.forEach((line, index) => {
+      if (line.trimStart().startsWith('#')) return;
+      for (const variable of addresses) {
+        if (line.includes(`vars.${variable}`))
+          problems.push(`${name}:${index + 1}: reads vars.${variable}`);
+      }
+    });
+    // a job that talks to the server through the controller's URL also sees the bare host names
+    const read = secretsRead(lines);
+    if (read.has('DA_COLLECT_CONTROLLER_HOST')) {
+      for (const domain of ['DA_MAIN_DOMAIN', 'DA_CROSS_DOMAIN']) {
+        if (!read.has(domain))
+          problems.push(`${name}: names DA_COLLECT_CONTROLLER_HOST but not ${domain}`);
+      }
+    }
+  }
+  assert.deepEqual(problems, []);
+});

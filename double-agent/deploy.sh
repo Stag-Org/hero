@@ -5,7 +5,7 @@ set -euo pipefail
 CURRENT_DIR=$( cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P )
 cd "$CURRENT_DIR"
 SERVER_PEM="${DA_SSH_KEY:-$HOME/.ssh/id_da_server}"
-: "${REMOTE:?Set REMOTE to the DoubleAgent server address (the DA_SERVER repository variable)}"
+: "${REMOTE:?Set REMOTE to the DoubleAgent server address (stored as the DA_SERVER repository secret)}"
 
 # --delete: a file removed here is removed on the server too (#254). What .rsyncignore lists (.env, installed
 # packages, collected data) is never deleted there.

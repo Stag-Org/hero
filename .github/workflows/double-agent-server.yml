@@ -6,8 +6,9 @@ name: DA Server
 # One-time AWS setup and how to use it: double-agent/server/README.md ("Starting and stopping the server").
 # Needs:
 #   secrets   DA_AWS_ROLE_ARN, DA_INSTANCE_ID (secrets, so the account and instance ids are masked in logs), plus
-#             DA_CONTROLLER_TOKEN (collect-controller's token) to wait for the server and check it
-#   variables DA_AWS_REGION, plus DA_MAIN_DOMAIN and DA_CROSS_DOMAIN to wait for the server and check it
+#             DA_CONTROLLER_TOKEN (collect-controller's token) to wait for the server and check it,
+#             and DA_MAIN_DOMAIN, DA_CROSS_DOMAIN (secrets, so this public log shows *** for the host names)
+#   variables DA_AWS_REGION
 
 on:
   workflow_dispatch:
@@ -35,14 +36,17 @@ jobs:
     timeout-minutes: 20
     outputs:
       state: ${{ steps.act.outputs.state }}
+      domains: ${{ steps.config.outputs.domains }}
     env:
       INSTANCE_ID: ${{ secrets.DA_INSTANCE_ID }}
-      MAIN_DOMAIN: ${{ vars.DA_MAIN_DOMAIN }}
+      MAIN_DOMAIN: ${{ secrets.DA_MAIN_DOMAIN }}
       ACTION: ${{ inputs.action }}
     steps:
       - name: Check configuration
+        id: config
         env:
           HAS_ROLE: ${{ secrets.DA_AWS_ROLE_ARN != '' }}
+          HAS_DOMAINS: ${{ secrets.DA_MAIN_DOMAIN != '' && secrets.DA_CROSS_DOMAIN != '' }}
           REGION: ${{ vars.DA_AWS_REGION }}
         run: |
           missing=()
@@ -53,8 +57,8 @@ jobs:
             echo "::error::Missing ${missing[*]}. Run double-agent/server/aws-github-role.sh once; see double-agent/server/README.md."
             exit 1
           fi
-          # Host names aren't secrets, so mask them by hand to keep them out of this public log
-          if [ -n "$MAIN_DOMAIN" ]; then echo "::add-mask::$MAIN_DOMAIN"; fi
+          # a job's if can't read secrets, so the smoke test's condition comes from here
+          echo "domains=$HAS_DOMAINS" >> "$GITHUB_OUTPUT"
 
       - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6
         with:
@@ -153,7 +157,9 @@ jobs:
   check:
     name: Smoke test
     needs: server
-    if: ${{ inputs.action == 'start' && vars.DA_MAIN_DOMAIN != '' }}
+    if: ${{ inputs.action == 'start' && needs.server.outputs.domains == 'true' }}
     uses: ./.github/workflows/double-agent-check.yml
     secrets:
       DA_CONTROLLER_TOKEN: ${{ secrets.DA_CONTROLLER_TOKEN }}
+      DA_MAIN_DOMAIN: ${{ secrets.DA_MAIN_DOMAIN }}
+      DA_CROSS_DOMAIN: ${{ secrets.DA_CROSS_DOMAIN }}

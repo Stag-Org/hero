@@ -3,7 +3,7 @@
 set -euo pipefail
 
 SERVER_PEM="${DA_SSH_KEY:-$HOME/.ssh/id_da_server}"
-: "${REMOTE:?Set REMOTE to the DoubleAgent server address (the DA_SERVER repository variable)}"
+: "${REMOTE:?Set REMOTE to the DoubleAgent server address (stored as the DA_SERVER repository secret)}"
 PID_FILE=/tmp/double-agent-run.pid
 
 # Stops only the process group this script started, not every node process on the server (pm2 is one) (#231)

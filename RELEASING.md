@@ -71,10 +71,11 @@ and pull request. `MIGRATING.md` tags each item with the release it first shippe
 2. **Dry run.** Start the **Release** workflow on `main` with `dry_run` on (the default). It checks
    that every published package has the version and depends on the others at that version, that
    neither the tag nor the packages exist yet, that `CHANGELOG.md` has the version and `MIGRATING.md`
-   has nothing Unreleased, and that the Test Matrix passed on that commit; then it builds the Go
-   `connect` binaries. Nothing is tagged or published. The published packages are the workspace
-   packages that are not private once their `package.dist.json` is applied (so `commons` and `net`
-   are), except `tools/repo-tools`.
+   has nothing Unreleased, and that the Test Matrix passed on that commit (a commit that changed only
+   files the Test Matrix skips, such as Markdown, has no run of its own: then the last commit before
+   it whose run passed counts); then it builds the Go `connect` binaries. Nothing is tagged or
+   published. The published packages are the workspace packages that are not private once their
+   `package.dist.json` is applied (so `commons` and `net` are), except `tools/repo-tools`.
 3. **Release.** Start it again with `dry_run` off. After the same checks and build it pushes the tag
    `v<version>`, creates the GitHub release with those binaries and the version's `CHANGELOG.md`
    section as its notes, and publishes each `@stag-org` package to GitHub Packages (the "Publish
