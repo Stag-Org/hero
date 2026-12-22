@@ -1,0 +1,162 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.MissingFilterListsError = exports.updateCommand = exports.defaultLists = exports.knownLists = void 0;
+exports.getAdBlockerDir = getAdBlockerDir;
+exports.getListId = getListId;
+exports.loadEngine = loadEngine;
+exports.updateLists = updateLists;
+exports.refreshIfStale = refreshIfStale;
+const Fs = require("fs");
+const Path = require("path");
+const crypto_1 = require("crypto");
+/** Lists a short name stands for. Any other entry must be an http(s) URL of a list in EasyList syntax. */
+exports.knownLists = {
+    easylist: 'https://easylist.to/easylist/easylist.txt',
+    easyprivacy: 'https://easylist.to/easylist/easyprivacy.txt',
+};
+exports.defaultLists = ['easylist', 'easyprivacy'];
+exports.updateCommand = 'pnpm exec hero-ad-blocker update';
+class MissingFilterListsError extends Error {
+    constructor(dataDir, missing) {
+        super(`Ad blocking (blockAds) needs filter lists that have not been downloaded: ${missing.join(', ')}. Download them where Core runs with: ${exports.updateCommand} --data-dir "${dataDir}" ${missing
+            .map(x => (x in exports.knownLists ? x : `"${x}"`))
+            .join(' ')}`);
+        this.name = 'MissingFilterListsError';
+    }
+}
+exports.MissingFilterListsError = MissingFilterListsError;
+function getAdBlockerDir(dataDir) {
+    return Path.join(dataDir, 'ad-blocker');
+}
+/** A file-safe id for a list: its short name, or a name derived from its URL. */
+function getListId(list) {
+    if (list in exports.knownLists)
+        return list;
+    if (!/^https?:\/\//.test(list)) {
+        throw new Error(`"${list}" is not a filter list this plugin knows (${Object.keys(exports.knownLists).join(', ')}) or an http(s) URL.`);
+    }
+    const url = new URL(list);
+    const name = `${url.hostname}${url.pathname}`.replace(/[^a-z0-9.-]+/gi, '_').slice(0, 60);
+    const hash = (0, crypto_1.createHash)('sha1').update(list).digest('hex').slice(0, 8);
+    return `${name}-${hash}`;
+}
+function getListUrl(list) {
+    return exports.knownLists[list] ?? list;
+}
+function getEngineFile(dataDir, lists) {
+    const ids = [...new Set(lists.map(getListId))].sort();
+    const key = (0, crypto_1.createHash)('sha1').update(ids.join('\n')).digest('hex').slice(0, 12);
+    return Path.join(getAdBlockerDir(dataDir), `engine-${key}.bin`);
+}
+function getListFile(dataDir, list) {
+    return Path.join(getAdBlockerDir(dataDir), 'lists', `${getListId(list)}.txt`);
+}
+function getManifestFile(dataDir) {
+    return Path.join(getAdBlockerDir(dataDir), 'lists.json');
+}
+function readManifest(dataDir) {
+    try {
+        return JSON.parse(Fs.readFileSync(getManifestFile(dataDir), 'utf8'));
+    }
+    catch {
+        return {};
+    }
+}
+function adblocker() {
+    // loaded on first use, so a Core that never blocks ads never loads the engine
+    // eslint-disable-next-line global-require
+    return require('@ghostery/adblocker');
+}
+function compile(dataDir, lists) {
+    const text = lists.map(list => Fs.readFileSync(getListFile(dataDir, list), 'utf8')).join('\n');
+    const engine = adblocker().FiltersEngine.parse(text, {
+        loadCosmeticFilters: false,
+        loadNetworkFilters: true,
+        enableCompression: false,
+        enableHtmlFiltering: false,
+        // keeps each filter's line as written in its list, so a blocked resource can say which rule blocked it
+        debug: true,
+    });
+    const engineFile = getEngineFile(dataDir, lists);
+    Fs.writeFileSync(`${engineFile}.tmp`, engine.serialize());
+    Fs.renameSync(`${engineFile}.tmp`, engineFile);
+    return engine;
+}
+const enginesByFile = new Map();
+/**
+ * The compiled engine for these lists, shared by every session of this process (matching is read-only). It is read
+ * from the engine file the update command wrote, or compiled from the downloaded lists. Never downloads anything.
+ */
+function loadEngine(dataDir, lists = exports.defaultLists) {
+    const missing = lists.filter(list => !Fs.existsSync(getListFile(dataDir, list)));
+    if (missing.length)
+        throw new MissingFilterListsError(dataDir, missing);
+    const engineFile = getEngineFile(dataDir, lists);
+    let mtimeMs;
+    try {
+        mtimeMs = Fs.statSync(engineFile).mtimeMs;
+    }
+    catch {
+        const engine = compile(dataDir, lists);
+        enginesByFile.set(engineFile, { mtimeMs: Fs.statSync(engineFile).mtimeMs, engine });
+        return engine;
+    }
+    const cached = enginesByFile.get(engineFile);
+    if (cached?.mtimeMs === mtimeMs)
+        return cached.engine;
+    const engine = adblocker().FiltersEngine.deserialize(Fs.readFileSync(engineFile));
+    enginesByFile.set(engineFile, { mtimeMs, engine });
+    return engine;
+}
+/** Downloads the lists into dataDir and writes the compiled engine beside them. */
+async function updateLists(dataDir, lists = exports.defaultLists) {
+    lists.forEach(getListId); // throws for an entry that is neither a known list nor a URL
+    Fs.mkdirSync(Path.join(getAdBlockerDir(dataDir), 'lists'), { recursive: true });
+    const manifest = readManifest(dataDir);
+    for (const list of lists) {
+        const url = getListUrl(list);
+        const response = await fetch(url);
+        if (!response.ok) {
+            throw new Error(`Could not download ${url}: ${response.status} ${response.statusText}`);
+        }
+        const text = await response.text();
+        const listFile = getListFile(dataDir, list);
+        Fs.writeFileSync(`${listFile}.tmp`, text);
+        Fs.renameSync(`${listFile}.tmp`, listFile);
+        manifest[getListId(list)] = {
+            url,
+            downloadedAt: new Date().toISOString(),
+            bytes: Buffer.byteLength(text),
+        };
+    }
+    Fs.writeFileSync(getManifestFile(dataDir), JSON.stringify(manifest, null, 2));
+    const engine = compile(dataDir, lists);
+    // a later loadEngine reads the new file (its mtime changed)
+    const networkFilters = engine.getFilters().networkFilters.length;
+    return {
+        engineFile: getEngineFile(dataDir, lists),
+        networkFilters,
+        lists: Object.fromEntries(lists.map(x => [getListId(x), manifest[getListId(x)]])),
+    };
+}
+const refreshing = new Map();
+/**
+ * Downloads the lists again in the background when the oldest was downloaded more than refreshHours ago. The
+ * session that triggers it keeps the engine it has; later sessions get the new one.
+ */
+function refreshIfStale(dataDir, lists, refreshHours, onError) {
+    if (!(refreshHours > 0))
+        return;
+    const manifest = readManifest(dataDir);
+    const oldest = Math.min(...lists.map(x => Date.parse(manifest[getListId(x)]?.downloadedAt ?? '') || 0));
+    if (Date.now() - oldest < refreshHours * 60 * 60e3)
+        return;
+    const key = getEngineFile(dataDir, lists);
+    if (refreshing.has(key))
+        return;
+    const promise = updateLists(dataDir, lists)
+        .catch(onError)
+        .finally(() => refreshing.delete(key));
+    refreshing.set(key, promise);
+}
+//# sourceMappingURL=FilterLists.js.map
