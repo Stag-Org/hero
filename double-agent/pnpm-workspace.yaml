@@ -20,3 +20,8 @@ linkWorkspacePackages: true
 # pnpm runs dependencies' install scripts only for the packages listed here
 allowBuilds:
   pcap: true # optional native module for the TCP plugin; needs libpcap-dev
+minimumReleaseAgeExclude:
+  - '@stag-org/commons@2.0.0-alpha.39'
+  - '@stag-org/js-path@2.0.0-alpha.39'
+  - '@stag-org/real-user-agents@2.0.0-alpha.39'
+  - '@stag-org/unblocked-specification@2.0.0-alpha.39'
