@@ -26,6 +26,10 @@ commit.
   Patchright or Puppeteer on a session's browser, Hero Core as a Docker service and
   `hero-core start`, `@stag-org/awaited-dom`, `@stag-org` Chrome packages only, pnpm, strict types,
   media answers and worker objects of the emulated machine, fixes from the December code review.
+- **`2.0.0-alpha.39`** (2026-12-21): Core decides how Chrome launches, tabs open only web pages,
+  a stored session's id needs its token, Core's own session limit, operator switches from the
+  environment, trusted in-process connections, checked MITM socket downloads, sessions that fail
+  to start are released, the claimed system's fonts on Linux, fixes from the December code review.
 - **Unreleased**: on `main`, not yet in a release.
 
 Issue and pull request numbers (#n) refer to
@@ -542,7 +546,7 @@ folder.
 
 ### 13. Core decides how Chrome launches
 
-_Unreleased._
+_Since 2.0.0-alpha.39._
 
 Core no longer takes the session options that choose what it launches, or how, from a client:
 `browserEngine` (or an `executablePath` or `launchArguments` beside it), `proxyPort`,
@@ -611,7 +615,7 @@ ULX_ALLOW_CLIENT_LAUNCH_OPTIONS=true pnpm exec hero-core start
 
 ### 14. A tab opens only web pages
 
-_Unreleased._
+_Since 2.0.0-alpha.39._
 
 `goto` takes `http:`, `https:`, `data:` and `about:blank` URLs. Other schemes, such as `file:`,
 `chrome:` and `view-source:`, are refused, and so are the storage origins of a restored `userProfile`
@@ -642,7 +646,7 @@ ULX_ALLOW_ANY_NAVIGATION_SCHEME=true pnpm exec hero-core start
 
 ### 15. Reusing a stored session's id needs its token
 
-_Unreleased._
+_Since 2.0.0-alpha.39._
 
 A `sessionId` you choose can name a session whose database is already stored. Creating a session
 with it opens that database again, so Core now treats it like a resume: the connection that created
@@ -694,7 +698,7 @@ or, where Core starts (for example with `hero-core start`), `ULX_ALLOW_SESSION_A
 
 ### 16. A client's `maxConcurrency` no longer lowers Core's limit
 
-_Unreleased._
+_Since 2.0.0-alpha.39._
 
 Core's limit on concurrent sessions applies to all its connections. A client's `maxConcurrency`,
 which it sends when it connects, used to lower that limit for every connection until Core restarted.
@@ -738,7 +742,7 @@ service start Core with the default limit.
   `@stag-org/unblocked-agent-mitm-socket` downloads `connect` from Stag-Org/hero releases, not
   ulixee/hero. Set `ULX_MITM_SOCKET_RELEASES_URL` to use a mirror. When no release is reachable, it
   builds with Go if Go is installed (Go 1.27 or newer).
-- **The MITM socket binary is checked against checksums in the package.** _Unreleased._ The
+- **The MITM socket binary is checked against checksums in the package.** _Since 2.0.0-alpha.39._ The
   published package carries its release's `connect.checksum`, and a downloaded `connect` that
   doesn't match it is not installed, so a mirror must serve the release's own files. A copy without
   `connect.checksum` (built from this repository) builds `connect` with Go, or downloads it only when
@@ -746,7 +750,7 @@ service start Core with the default limit.
   through `HTTPS_PROXY` verify the server's certificate: behind a proxy that re-signs TLS, add its
   CA with `NODE_EXTRA_CA_CERTS`. A `NO_PROXY` entry exempts only the hosts it names (`.example.com`
   or `*.example.com` for subdomains, an optional `:port`, `*` for all).
-- **IP lookups through a proxy use https.** _Unreleased._ Through an `http:` or `https:` upstream
+- **IP lookups through a proxy use https.** _Since 2.0.0-alpha.39._ Through an `http:` or `https:` upstream
   proxy, `upstreamProxyIpMask.ipLookupService` is requested over `https:`, even when its URL starts
   with `http:`. This host's own IP is looked up again after 5 minutes, instead of once per process.
 - **Locale.** _Since 2.0.0-alpha.36 (PR 24)._ Only the first entry of `locale` is used for
@@ -1149,14 +1153,14 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
   a `CoreServer` and registers its address and token in Hero's hosts file (readable only by the
   user), so `new Hero()` with no options finds it. This replaces what `npx @ulixee/cloud start` did.
   The examples use it.
-- **Operator switches from the environment**: _Unreleased._ Each `HeroCore.allow*` switch can be
+- **Operator switches from the environment**: _Since 2.0.0-alpha.39._ Each `HeroCore.allow*` switch can be
   turned on where Core starts, without code: `ULX_ALLOW_CLIENT_LAUNCH_OPTIONS`,
   `ULX_ALLOW_ANY_NAVIGATION_SCHEME`, `ULX_ALLOW_DYNAMIC_PLUGIN_LOADING`,
   `ULX_ALLOW_SESSION_DB_DIRECTORY_OUTSIDE_DATA_DIR`, `ULX_ALLOW_EXTENSIONS_OUTSIDE_DATA_DIR` and
   `ULX_ALLOW_SESSION_ACCESS_FROM_ANY_CONNECTION`. Use them with `hero-core start` and the Docker
   service. A value set in code wins. See
   [Operator switches](docs/overview/configuration.md#operator-switches).
-- **Trusted in-process connections**: _Unreleased._ `HeroCore.addConnection(transport, { trusted: true })`
+- **Trusted in-process connections**: _Since 2.0.0-alpha.39._ `HeroCore.addConnection(transport, { trusted: true })`
   marks a connection your script makes to a Core in its own process. Such a connection may set
   launch options ([breaking change 13](#13-core-decides-how-chrome-launches)) and create a session
   with a stored session's `sessionId` without its token
@@ -1287,7 +1291,7 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
   started with no click (for example a `location.href` change when a page loads), where Chrome sends
   none. Hero's Chrome had been sending the header as Chrome does: the real-Chrome recordings that
   seemed to show otherwise came from the DoubleAgent runner opening the next page itself.
-  _Unreleased, #268._
+  _Since 2.0.0-alpha.39, #268._
 - `speechSynthesis.getVoices()` marks one voice as the default, as Chrome does: the recorded
   default when it speaks the session's language, else the first voice for that language. Hero
   marked every voice in the session's language as the default (30 voices on macOS for en-US), and
@@ -1300,7 +1304,7 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
   than 32 GB of memory too. Chrome on a 48 GB Mac reports V8's own limit (4395630592), as on Linux,
   where Hero expected the 3760000000 of the 8 to 32 GB machines it has references for, so it left
   the host's limit in place. Hero now patches the limit on any host with more than 32 GB.
-  _Unreleased, #304._
+  _Since 2.0.0-alpha.39, #304._
 - `navigator.mediaCapabilities.decodingInfo()` (files and Media Source), `encodingInfo()` (WebRTC) and
   the WebCodecs `isConfigSupported()` methods answer with the emulated machine's recorded answers for
   each codec (H.264, HEVC, VP8, VP9, AV1, AAC, Opus, FLAC, MP3), in pages and workers. A Linux server
@@ -1327,79 +1331,79 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
   hosts had a worker polyfill. _Unreleased, #305._
 - Replays (Time Travel, detached elements and their HTML) keep text and attribute values that
   contain `,null`. Replay shortened its recorded rows by rewriting `,null` to `,` in the whole
-  text, which also cut it out of strings: `"1,null,2"` came back as `"1,,2"`. _Unreleased, #186._
+  text, which also cut it out of strings: `"1,null,2"` came back as `"1,,2"`. _Since 2.0.0-alpha.39, #186._
 - A `*` anywhere in a URL pattern given as a string (`blockedResourceUrls`, resource waits,
   interceptors) matches any text, so `https://site.test/api/*/items` works. Before, a `*`
   after a `/` or at the start matched only literal dots, so a wildcard in the middle never matched.
-  _Unreleased, #195._
+  _Since 2.0.0-alpha.39, #195._
 - A network mock (`page.setNetworkRequestInterceptor`, used by Time Travel) that answers with an
   empty body is sent to the page. Before, an empty body sent the request to the live network:
   Time Travel replays fetched empty resources, and scripts it means to skip, from the real site.
-  _Unreleased, #196._
+  _Since 2.0.0-alpha.39, #196._
 - With the MITM cache on (`ULX_MITM_ENABLED_CACHE`), a `304` is answered from the cached copy whose
   etag was sent, even if the shared cache dropped that entry while the request was out. Before,
-  the page got an empty `200`. _Unreleased, #197._
+  the page got an empty `200`. _Since 2.0.0-alpha.39, #197._
 - Plugins with an asynchronous `configure` finish it before the browser, browser context or
   browserless network stack starts. Before, startup did not wait for it. A `configure` that fails
-  is logged. _Unreleased, #202._
+  is logged. _Since 2.0.0-alpha.39, #202._
 - Messages from Chrome's pipe and from the TLS helper are decoded as whole messages, so a UTF-8
   character split across two reads stays intact; the helper's connection state is now safe across
-  its threads. Neither problem was seen in practice. _Unreleased, #198, #199, #200._
+  its threads. Neither problem was seen in practice. _Since 2.0.0-alpha.39, #198, #199, #200._
 - `once()` listeners on Hero, tabs, frames and elements fire once. Before, `once()` never removed
-  its listener, so it fired on every event. _Unreleased, #207._
+  its listener, so it fired on every event. _Since 2.0.0-alpha.39, #207._
 - Two listeners with the same source text (two closures from one factory, or two bound copies of
-  one function) on the same event both run. Before, the second was silently dropped. _Unreleased, #208._
+  one function) on the same event both run. Before, the second was silently dropped. _Since 2.0.0-alpha.39, #208._
 - Values a page returns keep their arrays, `Map`s and `Set`s. Before, arrays came back as
-  objects keyed `"0"`, `"1"`, and a `Map` threw. _Unreleased, #209._
+  objects keyed `"0"`, `"1"`, and a `Map` threw. _Since 2.0.0-alpha.39, #209._
 - A system DNS lookup that times out is no longer cached. Before, one lookup slower than 10 seconds
-  made that host fail for every session until Core restarted. _Unreleased, #211._
+  made that host fail for every session until Core restarted. _Since 2.0.0-alpha.39, #211._
 - The MITM proxy closes Chrome's CONNECT socket when it gives up on the tunnel (proxy closing,
-  certificate error, connect error). Before, the socket stayed open. _Unreleased, #212._
+  certificate error, connect error). Before, the socket stayed open. _Since 2.0.0-alpha.39, #212._
 - A request fails when its HTTP/2 connection can't be made, instead of waiting forever.
-  _Unreleased, #213._
+  _Since 2.0.0-alpha.39, #213._
 - A user profile whose stored values contain `</script>` restores fully. Before, that origin's
   storage was skipped. An IndexedDB restore error now fails session creation (and frees the session)
-  with the error, where before the session never finished starting. _Unreleased, #214, #215._
+  with the error, where before the session never finished starting. _Since 2.0.0-alpha.39, #214, #215._
 - Commands a script sends while a `waitForState` check runs reach Core. Before, the check's
   command interception caught them too, and they resolved with the check's values (often
-  `undefined`) without running. _Unreleased, #210._
+  `undefined`) without running. _Since 2.0.0-alpha.39, #210._
 - An exported user profile keeps the IndexedDB records of origins the session has left. Hero keeps a
   copy of an origin's records as they change, since Chrome reads them only through a page of that
-  origin. Before, those origins were exported with no records. _Unreleased, #204._
+  origin. Before, those origins were exported with no records. _Since 2.0.0-alpha.39, #204._
 - A chained read of `content`, `rows`, `sizes` or `host` resolves by the element type in the page:
   `await document.querySelector('meta').content` is the meta's string and a `<template>`'s
   `content` a fragment you can query. Before, the chain used one element type's getter for all of
   them, so the meta read (and `table.rows.length`, `link.sizes.length`, and an anchor's `host` read
-  through a generic node) returned `null` or `undefined`. _Unreleased, #205._
+  through a generic node) returned `null` or `undefined`. _Since 2.0.0-alpha.39, #205._
 - Time Travel's DOM state generator replays the last recorded response of a URL, and a session
   database it still reads after its session closed now closes cleanly. Before, the last response
   failed with a `TypeError`, and closing that database threw "The database connection is not open".
-  _Unreleased, #201, #203._
+  _Since 2.0.0-alpha.39, #201, #203._
 - A session that fails to start is closed at once, at whatever stage it failed, including while
   it is built (for example a `userAgent` selector that matches no browser), and so is one whose
   client disconnects while it starts; that client's `createSession` rejects with
   `CanceledPromiseError('Connection closed')`. Before, these kept their browser context and pool
   slot until Core shut down, along with the session id (a retry with the same `sessionId` failed),
-  its open database and its log subscription. _Unreleased, #185, #187._
+  its open database and its log subscription. _Since 2.0.0-alpha.39, #185, #187._
 - Browserless sessions count against Core's session limit (`maxConcurrentClientCount`) like any
   other session, but take no browser: at the limit, a new browserless session waits for a slot.
-  Before, they were not counted, so a limit of one allowed any number of them. _Unreleased, #190._
+  Before, they were not counted, so a limit of one allowed any number of them. _Since 2.0.0-alpha.39, #190._
 - A session closed while it waits for a free slot leaves the queue. Before, it was admitted later
   with nothing to release its slot, and the pool lost that slot for good. Sessions that never took a
-  slot are also forgotten when they close. _Unreleased, #188, #189._
+  slot are also forgotten when they close. _Since 2.0.0-alpha.39, #188, #189._
 - A session whose client `instanceTimeoutMillis` passes while it waits in the client's queue is
   never created, and one Core finishes creating after the caller gave up is closed. Before, both
-  went on to run with no owner. _Unreleased, #191._
+  went on to run with no owner. _Since 2.0.0-alpha.39, #191._
 - Every session records its own logs. Log subscriptions reused ids, so one session closing could
-  stop a later session's log recording. _Unreleased, #193._
+  stop a later session's log recording. _Since 2.0.0-alpha.39, #193._
 - A load wait that timed out no longer fails the next wait for the same load status on that frame.
   Before, later waits (and the DOM commands that wait for a load) got the old timeout at once.
-  _Unreleased, #192._
+  _Since 2.0.0-alpha.39, #192._
 - A page that fails to open no longer blocks the next pages and popups in its browser context,
-  which waited for it forever. _Unreleased, #194._
+  which waited for it forever. _Since 2.0.0-alpha.39, #194._
 - Restarting Core in the same process works: `Core.shutdown()` after a second start closes every
   instance, and a signal still shuts Core down. Before, the second shutdown left an instance
-  running and signals no longer stopped it. _Unreleased, #206._
+  running and signals no longer stopped it. _Since 2.0.0-alpha.39, #206._
 - WebGL `getParameter()` and `getShaderPrecisionFormat()` read their arguments as Chrome does
   (WebIDL `unsigned long`), so `getParameter(37446.5)`, `getParameter('37446')` or
   `getParameter(new Number(37446))` return the emulated GPU. Before, only a plain number did, and
@@ -1457,7 +1461,7 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
   `sudo apt-get install -y $(node -p "require('@stag-org/default-browser-emulator/lib/fonts/lookalikeFonts').lookalikeFontPackages.join(' ')")`.
   Without them Hero logs a warning with that list and keeps the host's fonts. Sessions that claim
   different systems no longer share a Chrome, so a pool may start one more Chrome per system.
-  `ULX_DISABLE_FONT_SETS=true` turns this off. _Unreleased, #265._
+  `ULX_DISABLE_FONT_SETS=true` turns this off. _Since 2.0.0-alpha.39, #265._
 
 ### Reliability
 
@@ -1513,29 +1517,29 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
   current Linux's window; a single fingerprint sample no longer proves a stable session. The
   profiler reaches BrowserStack over HTTPS only and reads gzip-only profiles; `deploy.sh` stops at
   the first failure, `run.sh` no longer kills every Node process on the server, and the DoubleAgent
-  build removes compiled files whose source is gone. _Unreleased, #217 to #221, #225, #226, #231,
+  build removes compiled files whose source is gone. _Since 2.0.0-alpha.39, #217 to #221, #225, #226, #231,
   #232, #236, #237._
 - The ESM entry points export everything the CommonJS ones do. For example, `CoreServer` can be
   imported from `@stag-org/hero-core`, `LoadStatus` and `HttpResponse` from `@stag-org/hero`, and
   `Core`, `ProxyPool` and the rest from `@stag-org/hero-playground`. `require()` of the agent's
   `index.cjs` no longer throws, and `@stag-org/hero-core` no longer lists `./apis/*` and `./dbs`
   exports that had no files. Published packages leave out compiled tests and AwaitedDOM's 14 MB
-  `docs.json`. _Unreleased, #246, #247, #255, #256._
+  `docs.json`. _Since 2.0.0-alpha.39, #246, #247, #255, #256._
 - Build and release tooling: `version-check` fails on a mismatch instead of rewriting the manifests,
   `version-bump` fails when `pnpm` or `lerna` does, the build's file copy takes its exclude and
   dotfile options, the Docker image installs pnpm through npm's integrity check, CI runs on pushes to
   `main` (other branches through their pull request), and the Stealth Score leak probes, now with the
-  Patchright session, run on each Chrome the gate compares. _Unreleased, #244, #248, #250, #252,
+  Patchright session, run on each Chrome the gate compares. _Since 2.0.0-alpha.39, #244, #248, #250, #252,
   #253._
 - Every strict type check now also sets `noImplicitAny`. Two public types changed with it: the
   values a navigation loader records in `lifecycle` are now numbers (`Date.now()`), as
   `ILifecycleEvents` already said, instead of `Date` objects, and `IConnectionTransport.close()`
   returns `void`. The `options` of `addEventListener`, `on` and `once` are typed `unknown` instead
-  of an implicit `any`. _Unreleased, #245._
+  of an implicit `any`. _Since 2.0.0-alpha.39, #245._
 - `pnpm run build` installs the `build` folder with `--frozen-lockfile`. The build's copy of
   `pnpm-lock.yaml` lists only what the build's `package.json` files declare (the root keeps `jest`
   and `cross-env`), so a dependency the lockfile doesn't pin now fails the build instead of being
   resolved again. Tests run without `--forceExit`, locally and in CI: a test that leaves a socket,
-  server or process open keeps Jest from exiting instead of being hidden. _Unreleased, #251._
+  server or process open keeps Jest from exiting instead of being hidden. _Since 2.0.0-alpha.39, #251._
 
 Full details for each release are in [CHANGELOG.md](CHANGELOG.md).
