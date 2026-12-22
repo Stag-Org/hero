@@ -44,6 +44,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+          # release-tested-commit.js looks back along main for the last commit the Test Matrix tested
+          fetch-depth: 100
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
 
@@ -101,16 +103,14 @@ jobs:
             exit 1
           fi
 
-      - name: The Test Matrix passed on this commit
+      - name: The Test Matrix passed on this commit's code
+        # On the commit itself; or, when the commit changed only files the Test Matrix ignores (Markdown), on the
+        # last commit before it whose run passed. The test first checks the rule on fixtures.
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          conclusion=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/lint-and-test.yml/runs?head_sha=$GITHUB_SHA&event=push&per_page=1" \
-            --jq '.workflow_runs[0].conclusion // "none"')
-          if [ "$conclusion" != "success" ]; then
-            echo "::error::The Test Matrix run for $GITHUB_SHA on main is '$conclusion', not success"
-            exit 1
-          fi
+          node --test .github/scripts/release-tested-commit.test.js
+          node .github/scripts/release-tested-commit.js "$GITHUB_SHA"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
