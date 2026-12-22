@@ -309,7 +309,7 @@ Core reads these environment variables when it starts. A value a session or Core
 
 | Variable | Default | Effect |
 | --- | --- | --- |
-| `ULX_DISABLE_MITM=true` | off | Chrome connects to websites directly instead of through Hero's proxy. Hero's network-level emulation, such as its TLS fingerprint, is then lost. |
+| `ULX_DISABLE_MITM=true` | off | Chrome connects to websites itself instead of through Hero's proxy. A session with an `upstreamProxyUrl` still uses that proxy: Chrome connects to it directly. Hero's network-level emulation, such as its TLS fingerprint, is then lost. |
 | `ULX_DISABLE_GPU=true` | off | Chrome launches with the GPU disabled. |
 | `ULX_ENABLE_SQLITE_WAL=true` | off | Session and network databases use SQLite's write-ahead log, which writes faster under many sessions at the cost of extra files beside each database. |
 | `ULX_SHOW_CHROME=true` | off | Chrome launches headed. See [Display Modes](../advanced-concepts/display-modes.md) and `ULX_DISPLAY_MODE`. |
