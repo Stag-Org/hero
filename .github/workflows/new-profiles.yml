@@ -51,6 +51,8 @@ jobs:
         with:
           ref: main
           submodules: 'recursive'
+          # the last step pushes to main, which github-actions[bot] may not do (403); emulator-data.yml checks out hero the same way
+          token: ${{ secrets.DATA_REPOS_PUSH_TOKEN }}
           path: hero
 
       - name: Authenticate to GitHub Packages
