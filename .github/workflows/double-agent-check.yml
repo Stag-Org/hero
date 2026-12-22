@@ -2,8 +2,9 @@ name: DA Check
 
 # Checks the deployed DoubleAgent server from outside: DNS for all four names, collect-controller on
 # port 3000, the plugin servers' ports, and a certificate that verifies for each name.
-# Runs after every Rsync deploy, and by hand. Uses the secrets DA_MAIN_DOMAIN and DA_CROSS_DOMAIN (secrets, so
-# this public log shows *** for the host names) and DA_CONTROLLER_TOKEN (collect-controller's token).
+# Runs after every Rsync deploy, and by hand. Uses the secrets DA_MAIN_DOMAIN and DA_CROSS_DOMAIN, DA_SERVER (not
+# read: named so the DNS step's addresses are masked too; secrets, so this public log shows *** for them all) and
+# DA_CONTROLLER_TOKEN (collect-controller's token).
 
 on:
   workflow_dispatch:
@@ -15,6 +16,8 @@ on:
       DA_MAIN_DOMAIN:
         required: false
       DA_CROSS_DOMAIN:
+        required: false
+      DA_SERVER:
         required: false
 
 permissions:
@@ -45,4 +48,6 @@ jobs:
         env:
           MAIN: ${{ secrets.DA_MAIN_DOMAIN }}
           CROSS: ${{ secrets.DA_CROSS_DOMAIN }}
+          # not read: named so the log masks the server's address where check.sh prints what the names resolve to
+          DA_SERVER: ${{ secrets.DA_SERVER }}
           DA_CONTROLLER_TOKEN: ${{ secrets.DA_CONTROLLER_TOKEN }}
