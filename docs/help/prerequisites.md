@@ -23,9 +23,9 @@ Hero's `@stag-org` packages are published to GitHub Packages, not the public npm
 //npm.pkg.github.com/:_authToken=${GITHUB_TOKEN}
 ```
 
-Installing Hero also installs its default Chrome, `@stag-org/chrome-158-0`, which downloads Chrome from the releases of a private Stag-Org repository. The download uses the first token it finds among `CHROME_VERSIONS_TOKEN`, `GITHUB_TOKEN`, `GH_TOKEN`, `NODE_AUTH_TOKEN` and the `.npmrc` line above. The token needs read access to that repository (a classic token with `repo` and `read:packages` works); without one, the Chrome download fails.
+Installing Hero also installs its default Chrome, `@stag-org/chrome-158-0`, which downloads Chrome from `ghcr.io/stag-org/chrome-builds`, a container registry visible only to Stag-Org members (a build missing there is fetched from an archived private repository instead). The download uses the first token it finds among `CHROME_VERSIONS_TOKEN`, `GITHUB_PACKAGES_TOKEN`, `GITHUB_TOKEN`, `GH_TOKEN`, `NODE_AUTH_TOKEN` and the `.npmrc` line above. A classic token with `read:packages` works; without one, the Chrome download fails.
 
-To download Chrome from elsewhere, set `CHROME_VERSIONS_DOWNLOAD_URL` to a mirror that serves `<version>/chrome_<version>_<os>.tar.gz`, or `CHROME_VERSIONS_REPO` to another `owner/repo` whose releases hold the same files.
+To download Chrome from elsewhere, set `CHROME_VERSIONS_DOWNLOAD_URL` to a mirror that serves `<version>/chrome_<version>_<os>.tar.gz`, or `CHROME_BUILDS_IMAGE` to another registry repository, or `CHROME_VERSIONS_REPO` to an `owner/repo` whose releases hold the files. `CHROME_BUILDS_SOURCE=registry` or `releases` uses only that source.
 
 ### A supported machine
 

@@ -106,7 +106,8 @@ into the release.
 
 **Decision: the packages stay internal to Stag-Org** (2026-12-15, #60). They are published to GitHub
 Packages, and installing them needs a token with `read:packages` from a member account. Hero's
-Chrome packages come from the private `Stag-Org/chrome-versions` repository, so packages on the
+Chrome packages download Chrome from a container registry visible only to Stag-Org
+(`ghcr.io/stag-org/chrome-builds`), so packages on the
 public npm registry still wouldn't run for someone outside the organization: they would also need
 Chrome builds they can download. Outside users aren't a goal. If that changes, both the packages
 and the Chrome builds need a public home, and this section records the new decision.

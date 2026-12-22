@@ -25,7 +25,9 @@ Contents:
 flowchart LR
   subgraph github["GitHub: Stag-Org"]
     hero["Stag-Org/hero<br/>this monorepo"]
-    cv["Stag-Org/chrome-versions<br/>Chrome builds"]
+    cv["Stag-Org/chrome-versions<br/>builds Chrome"]
+    cb[["ghcr.io/stag-org/chrome-builds<br/>Chrome builds, org only"]]
+    cv -- "builds" --> cb
     data["Data repos<br/>browser-profile-data<br/>unblocked-emulator-data<br/>double-agent-probes"]
     pkgs[["GitHub Packages<br/>@stag-org/* and<br/>@stag-org/chrome-N-0"]]
     hero -- "Publish Packages" --> pkgs
@@ -61,9 +63,11 @@ flowchart LR
   builds the Hero client, Core, the browser agent, the MITM proxy and the emulators, plus the tools
   that collect browser data: DoubleAgent, the browser profiler and the emulator builder. Changes
   from upstream Hero are listed in [MIGRATING.md](./MIGRATING.md).
-- **Stag-Org/chrome-versions** (private) packages Chrome for Hero. Upstream stopped packaging Chrome,
-  so this repository builds every new Chrome major for five operating systems and publishes
-  `@stag-org/chrome-<major>-0`. It also holds copies of the upstream Chrome 135 and 130 builds, published
+- **Stag-Org/chrome-versions** (public) packages Chrome for Hero. Upstream stopped packaging Chrome,
+  so this repository builds every new Chrome major for five operating systems, stores the builds in
+  the container registry `ghcr.io/stag-org/chrome-builds` (visible to the organization only), and
+  publishes `@stag-org/chrome-<major>-0`. Builds released up to December 2026 stay in the archived
+  private repository `Stag-Org/chrome-versions-private`, which the installer falls back to. It also holds copies of the upstream Chrome 135 and 130 builds, published
   as `@stag-org/chrome-135-0` and `@stag-org/chrome-130-0` for the weekly older-Chrome tests.
 - **The data repositories** hold what real browsers look like: user agents and browser profiles
   (`browser-profile-data`), the per-version data the emulator uses (`unblocked-emulator-data`), and
@@ -170,7 +174,7 @@ flowchart TB
 ```
 
 1. **Package Chrome.** `Stag-Org/chrome-versions` checks every day for new stable Chrome builds,
-   stores the installers for each operating system as release assets, and publishes
+   stores the builds for each operating system in `ghcr.io/stag-org/chrome-builds`, and publishes
    `@stag-org/chrome-<major>-0` once every OS has a build. Google no longer serves installers for
    older Chromes, so its "Mirror Ulixee Releases" workflow copies the upstream builds instead (Chrome
    135 and 130 so far). Hero installs and looks up `@stag-org/chrome-N-0`
@@ -202,7 +206,7 @@ flowchart TB
 
 Installing `@stag-org` packages needs an `.npmrc` that maps `@stag-org` to
 `https://npm.pkg.github.com` and a GitHub token with `read:packages`. Installing a Chrome package
-also needs read access to `Stag-Org/chrome-versions`.
+downloads its build from `ghcr.io/stag-org/chrome-builds` with the same kind of token.
 
 ## The capture lanes and the munger
 
@@ -363,8 +367,9 @@ DoubleAgent.
 - **Wherever Hero runs**: Core in the script's own process by default, as a local Core started with
   `hero-core start`, or as a service in the `docker/` image (amd64 and arm64) that clients reach
   through `HERO_CORE_HOST` and `HERO_CORE_AUTH_TOKEN`.
-- **GitHub releases**: Go connect binaries (this repository) and Chrome installers
-  (`Stag-Org/chrome-versions`).
+- **GitHub releases**: Go connect binaries (this repository), and Chrome builds released up to
+  December 2026 (the archived `Stag-Org/chrome-versions-private`).
+- **GitHub Container Registry**: Chrome builds (`ghcr.io/stag-org/chrome-builds`, organization only).
 - **AWS (EC2, S3)**: the production capture service, and the DoubleAgent server used for profiling,
   which is started only for profiling runs.
 - **BrowserStack**: real Chrome on Windows and macOS for profiling.
