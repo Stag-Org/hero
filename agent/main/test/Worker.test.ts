@@ -215,3 +215,86 @@ describe('Worker test', () => {
     await page2.close();
   });
 });
+
+describe('Worker evaluateBeforeScriptExecution (#305)', () => {
+  let server: TestServer;
+  let browser: Browser;
+  let context: BrowserContext;
+
+  beforeAll(async () => {
+    server = await TestServer.create(0);
+    browser = BrowserUtils.createDefaultBrowser();
+    await browser.launch();
+    context = await browser.newContext({
+      logger: TestLogger.forTest(module),
+      hooks: {
+        onNewWorker(worker) {
+          // Chrome adds CacheStorage (and BarcodeDetector, GPU, USB, ...) only when the worker starts
+          worker.evaluateBeforeScriptExecution(
+            `self.atPause = { hadCacheStorage: 'CacheStorage' in self }; delete self.CacheStorage;`,
+          );
+          return worker.evaluate(`self.early = true`, true);
+        },
+      },
+    });
+  });
+
+  afterAll(async () => {
+    await server.stop();
+    await context.close();
+    await browser.close();
+  });
+
+  // `debugger` would stop the worker for good if the Debugger domain were still on when its script runs
+  const report = `debugger;
+const result = { early: self.early, atPause: self.atPause, hasCacheStorage: 'CacheStorage' in self };`;
+
+  it('runs once the worker has all its globals, before its script, with the debugger off (service workers: at once)', async () => {
+    server.setRoute('/late/dedicated.js', (_req, res) => {
+      res.setHeader('content-type', 'application/javascript');
+      res.end(`${report}\npostMessage(result);`);
+    });
+    server.setRoute('/late/shared.js', (_req, res) => {
+      res.setHeader('content-type', 'application/javascript');
+      res.end(`${report}\nonconnect = event => event.ports[0].postMessage(result);`);
+    });
+    server.setRoute('/late/service.js', (_req, res) => {
+      res.setHeader('content-type', 'application/javascript');
+      res.end(`${report}\nonmessage = event => event.source.postMessage(result);`);
+    });
+    server.setRoute('/late/page.html', (_req, res) => {
+      res.setHeader('content-type', 'text/html');
+      res.end(`<html><body><script>
+  window.results = {};
+  new Worker('/late/dedicated.js').onmessage = event => (results.dedicated = event.data);
+  const shared = new SharedWorker('/late/shared.js');
+  shared.port.onmessage = event => (results.shared = event.data);
+  navigator.serviceWorker.onmessage = event => (results.service = event.data);
+  navigator.serviceWorker.register('/late/service.js', { scope: '/late/' })
+    .then(() => navigator.serviceWorker.ready)
+    .then(registration => registration.active.postMessage('report'));
+</script></body></html>`);
+    });
+
+    const page = await context.newPage();
+    try {
+      await page.goto(`${server.baseUrl}/late/page.html`);
+      let results: Record<string, unknown> = {};
+      for (let i = 0; i < 200; i += 1) {
+        results = await page.evaluate<Record<string, unknown>>('window.results');
+        if (results.dedicated && results.shared && results.service) break;
+        await new Promise(resolve => setTimeout(resolve, 50));
+      }
+      const expected = { early: true, atPause: { hadCacheStorage: true }, hasCacheStorage: false };
+      expect(results).toEqual({
+        dedicated: expected,
+        shared: expected,
+        // not held: Hero attaches to a service worker through two sessions, and either can release it, so it gets the
+        // expression at once, before Chrome adds its late globals
+        service: { early: true, atPause: { hadCacheStorage: false }, hasCacheStorage: true },
+      });
+    } finally {
+      await page.close();
+    }
+  }, 30e3);
+});

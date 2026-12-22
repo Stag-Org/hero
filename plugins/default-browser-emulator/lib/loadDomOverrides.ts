@@ -144,7 +144,8 @@ export default function loadDomOverrides(
   if (workerDomPolyfill) {
     domOverrides.addOverrideAndUseConfig(
       InjectedScript.WORKER_POLYFILL,
-      { byWorkerType: workerDomPolyfill },
+      // the agent runs it once Chrome has installed all of the worker's globals (#305)
+      { byWorkerType: workerDomPolyfill, deferUntilBeforeScriptExecution: true },
       { registerWorkerOverride: true },
     );
   }
