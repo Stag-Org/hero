@@ -72,9 +72,9 @@ import Hero from '@stag-org/hero-playground';
 const hero = new Hero({
   blockedResourceTypes: ['All'],
 });
-await hero.goto('https://ulixee.org');
-// referer will be https://ulixee.org
-const doc = await hero.fetch('https://ulixee.org/docs/hero/overview/configuration');
+await hero.goto('https://example.org');
+// referer will be https://example.org
+const doc = await hero.fetch('https://example.org/docs/hero/overview/configuration');
 ```
 
 Next to `blockedResourceTypes` you can also use `blockedResourceUrls`,
@@ -82,4 +82,4 @@ see [here](../overview/configuration.md#blocked-urls) for more information.
 
 ## Mice and Keyboards Are Human Too
 
-Hero drives mice and keyboards with [Human Emulators](https://github.com/ulixee/hero/tree/main/plugins/default-human-emulator). Human emulators translate your clicks and moves into randomized human-like patterns that can pass bot-blocker checks.
+Hero drives mice and keyboards with [Human Emulators](https://github.com/Stag-Org/hero/tree/main/plugins/default-human-emulator). Human emulators translate your clicks and moves into randomized human-like patterns that can pass bot-blocker checks.

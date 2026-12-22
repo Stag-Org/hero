@@ -14,7 +14,7 @@ docker run -d --name hero-core --init --shm-size=2g -p 127.0.0.1:1818:1818 \
   -e HERO_CORE_AUTH_TOKEN="$HERO_CORE_AUTH_TOKEN" hero-core-service
 ```
 
-> Ulixee Cloud (`@ulixee/cloud`) is not available in this fork: it runs Ulixee's own Hero Core, which a `@stag-org/hero` client doesn't accept, and Ulixee's platform isn't maintained. [Cloud](../futures/cloud.md) discusses what may replace the rest of it.
+> The hosted Cloud service from before the fork (`@ulixee/cloud`) isn't supported: it runs an older Hero Core that a `@stag-org/hero` client doesn't accept, and it is no longer maintained. [Cloud](../futures/cloud.md) discusses what may replace it.
 
 ### Setting Up the Client
 
@@ -64,7 +64,7 @@ heroCore.addConnection(bridge.transportToClient, { trusted: true });
 async function main() {
   // hero will connect directly
   const hero = new Hero({ connectionToCore });
-  await hero.goto('https://ulixee.org');
+  await hero.goto('https://example.org');
 }
 ```
 
@@ -131,7 +131,7 @@ pnpm add @stag-org/hero
 async function runHero(serverIpAndPort: string) {
   // hero will dial your IP:PORT/<OPTIONAL PATH>
   const hero = new Hero({ connectionToCore: { host: `${serverIpAndPort}/hero` } });
-  await hero.goto('https://ulixee.org');
+  await hero.goto('https://example.org');
 }
 ```
 

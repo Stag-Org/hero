@@ -88,7 +88,7 @@ const Hero = require('@stag-org/hero-playground');
   - showChromeInteractions `boolean`. A boolean whether to inject user interactions to mimic headless mouse/keyboard activity. Default `false`.
   - defaultJsWorld `'isolated' | 'main'`. Where [getJsValue](#get-js-value) and the execute-js plugin's `executeJs` run when a call doesn't say. Default `'isolated'`, which the page can't observe. Set `'main'` to keep the behaviour from before this default changed. See [JavaScript Worlds](../advanced-client/frame-environment.md#js-worlds).
   - showDevtools: `boolean` - Automatically show devtools when Chrome is open using `showChrome`. Default `false`.
-  - showChromeAlive `boolean`. A boolean whether to show the ChromeAlive! window in Ulixee Desktop (must be active in Ulixee Cloud). Default `false`.
+  - showChromeAlive `boolean`. Accepted for compatibility; it has no effect in this fork. Default `false`.
   - userProfile `IUserProfile`. A json object matching the format created by [hero.exportUserProfile()](#export-profile). This property allows restoring user storage and cookies from a previous session.
   - upstreamProxyUrl `string | ProxyPool | { pool, tags?, stickyKey? }`. A socks5 or http proxy url (and optional auth) to use for all HTTP requests in this session. The optional "auth" should be included in the UserInfo section of the url, eg: `http://username:password@proxy.com:80`. Or a [ProxyPool](../PROXY.md#4-proxypool) (or any object with an `acquire` method), which leases a proxy when the session is created and gets it back when the session closes. See [Proxies in Hero](../PROXY.md).
   - upstreamProxyExitCheck `object`. Fails the session before its first page unless the proxy exits where expected. A ProxyPool with `verifyExit` sets this for you. Needs an IP database in Core (`ULX_GEOIP_DB`, `ULX_GEOIP_ASN_DB`).
@@ -96,7 +96,7 @@ const Hero = require('@stag-org/hero-playground');
     - rejectHostingNetwork `boolean`. Fail when the exit IP belongs to a hosting or cloud network.
   - upstreamProxyUseSystemDns `boolean`. A variable to indicate DNS should be resolved on the host machine. By default, if a proxy is used, hosts will be resolved by the remote proxy.
   - upstreamProxyIpMask `object`. Optional settings to mask the Public IP Address of a host machine when using a proxy. This is used by the default BrowserEmulator to mask WebRTC IPs. If the proxy exits from the host's own public IP, the session fails with `ERR_UPSTREAM_PROXY_EXIT` (reason `host-ip`).
-    - ipLookupService `string`. The URL of an http based IpLookupService. A list of common options can be found in the [Unblocked Plugin](https://github.com/ulixee/hero/blob/main/plugins/default-browser-emulator/lib/helpers/lookupPublicIp.ts#L81). Through an `http:` or `https:` upstream proxy, the service is always requested over `https:`. This host's own IP is looked up again after 5 minutes.
+    - ipLookupService `string`. The URL of an http based IpLookupService. A list of common options can be found in the [Unblocked Plugin](https://github.com/Stag-Org/hero/blob/main/plugins/default-browser-emulator/lib/helpers/lookupPublicIp.ts#L81). Through an `http:` or `https:` upstream proxy, the service is always requested over `https:`. This host's own IP is looked up again after 5 minutes.
     - proxyIp `string`. The optional IP address of your proxy, if known ahead of time.
     - publicIp `string`. The optional IP address of your host machine, if known ahead of time.
   - allowExternalDriver `boolean`. Let another CDP client (Patchright, Puppeteer) drive this session's browser through [hero.getCdpEndpoint()](#get-cdp-endpoint). The session gets a browser of its own and runs in Chrome's default context. Default `false`. Core refuses it unless the operator sets `HeroCore.allowClientLaunchOptions = true` where Core runs, or the script runs Core in its own process and adds its connection with `{ trusted: true }` (see [Running Core for More Than One Client](../advanced-concepts/multiple-clients.md)). See [External Drivers](../advanced-concepts/external-drivers.md).
@@ -122,13 +122,13 @@ The connectionToCore host address to which this Hero has connected. This is usef
 
 #### **Type**: `Promise<string>`
 
-### hero.detachedElements
+### hero.detachedElements {#detached-elements}
 
 DetachedElements object providing access to all elements that have been detached and tagged with a name.
 
 #### **Returns** [`DetachedElements`](../advanced-client/detached-elements.md)
 
-### hero.detachedResources
+### hero.detachedResources {#detached-resources}
 
 DetachedResources object providing access to all resources that have been detached and tagged with a name.
 
@@ -269,7 +269,7 @@ Returns a constructor for a Request object bound to the `activeTab`. Proxies to 
 
 #### **Type**: [`Request`](../awaited-dom/request.md)
 
-Alias for [Tab.Request](../advanced-client/tab.md#request-tab)
+Alias for [Tab.Request](../advanced-client/tab.md#request-type)
 
 ## Static Properties
 
@@ -292,7 +292,7 @@ Converts an element or resource to a DetachedElement or DetachedResource and add
 
 ```js
 const hero = new Hero();
-await hero.goto('https://ulixee.org');
+await hero.goto('https://example.org');
 await hero.addToDetached('title', hero.querySelector('h1'));
 const h1 = await hero.detachedElements.get('title');
 ```
@@ -349,7 +349,7 @@ Returns an element or resource as a [DetachedElement](./detached-element.md) or 
 
 ```js
 const hero = new Hero();
-await hero.goto('https://ulixee.org');
+await hero.goto('https://example.org');
 const h1Elem = await hero.detach(hero.querySelector('h1'));
 console.log('title: ', h1Elem.getAttribute.get('title'));
 ```
@@ -390,7 +390,7 @@ Retrieves a value you previously stored with setSnippet.
 
 ```js
 const hero = new Hero();
-await hero.goto('https://ulixee.org');
+await hero.goto('https://example.org');
 await hero.setSnippet('time', new Date());
 const when = await hero.getSnippet('time');
 ```
@@ -427,7 +427,7 @@ Stores a JSON-able value in the session database that can be retrieved later wit
 
 ```js
 const hero = new Hero();
-await hero.goto('https://ulixee.org');
+await hero.goto('https://example.org');
 await hero.setSnippet('time', new Date());
 const when = await hero.getSnippet('time');
 ```
@@ -488,7 +488,7 @@ Also, if a string is passed -- regardless of whether it's an npm package or abso
 import Hero from '@stag-org/hero-playground';
 
 const hero = new Hero();
-hero.use('@ulixee/tattle-plugin');
+hero.use('@example/tattle-plugin');
 ```
 
 The following three examples all work:
@@ -528,7 +528,7 @@ Wait for a new tab to be created. This can occur either via a `window.open` from
 #### **Returns**: [`Promise<Tab>`](../advanced-client/tab.md)
 
 ```js
-const url = 'https://ulixee.org/nopost';
+const url = 'https://example.org/nopost';
 const { document, activeTab } = hero;
 
 await hero.goto('http://example.com');
@@ -578,11 +578,11 @@ Alias for [Tab.flowCommand](../advanced-client/tab.md#flow-command)
 
 ### hero.getFrameEnvironment _(frameElement)_ {#get-frame-environment}
 
-Alias for [Tab.getFrameEnvironment()](../advanced-client/tab.md#get-frame-environment.md)
+Alias for [Tab.getFrameEnvironment()](../advanced-client/tab.md#get-frame-environment)
 
 ### hero.getComputedStyle _(element, pseudoElement)_ <div class="specs"><i>W3C</i></div> {#get-computed-style}
 
-Alias for [Tab.getComputedStyle()](../advanced-client/tab.md#get-computed-style)
+Alias for [Tab.getComputedStyle()](../advanced-client/tab.md#computed-style)
 
 ### hero.getJsValue _(path, options?)_ {#get-js-value}
 
@@ -622,7 +622,7 @@ Alias for [Tab.reload](../advanced-client/tab.md#reload)
 
 ### hero.takeScreenshot _(options?)_ {#take-screenshot}
 
-Alias for [Tab.takeScreenshot](../advanced-client/tab.md#take-screenshot.md)
+Alias for [Tab.takeScreenshot](../advanced-client/tab.md#take-screenshot)
 
 ### hero.validateState _(state)_ {#validate-state}
 
@@ -638,7 +638,7 @@ Alias for [Tab.waitForChallenge](../advanced-client/tab.md#wait-for-challenge)
 
 ### hero.waitForElement _(element, options)_ {#wait-for-element}
 
-Alias for [Tab.waitForElement](../advanced-client/tab.md#wait-for-element.md)
+Alias for [Tab.waitForElement](../advanced-client/tab.md#wait-for-element)
 
 ### hero.waitForLocation _(trigger, options)_ {#wait-for-location}
 

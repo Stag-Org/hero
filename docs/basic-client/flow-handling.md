@@ -26,7 +26,7 @@ FlowHandlers are automatically checked anytime an AwaitedDOM error occurs. These
 
 ### Flow Commands
 
-[FlowCommands](../advanced-client/tab.md#flow-commands) are ways to group a series of commands together that should be re-run as a unit when an AwaitedDOM error occurs. This is often useful in more complicated Flow scenarios: eg, where a Form validation has failed that requires re-typing information for an autocomplete list, or the Tab has redirected to an error page and the flow needs to restart. You would want to ensure all steps are run when a failure is encountered.
+[FlowCommands](../advanced-client/tab.md#flow-command) are ways to group a series of commands together that should be re-run as a unit when an AwaitedDOM error occurs. This is often useful in more complicated Flow scenarios: eg, where a Form validation has failed that requires re-typing information for an autocomplete list, or the Tab has redirected to an error page and the flow needs to restart. You would want to ensure all steps are run when a failure is encountered.
 
 ```js
 await hero.flowCommand(async () => {

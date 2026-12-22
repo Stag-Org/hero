@@ -18,7 +18,7 @@ async function run() {
       await resource.$extractLater('xhr');
     }
   });
-  await hero.goto('https://ulixee.org');
+  await hero.goto('https://example.org');
   await hero.waitForPaintingStable();
 }
 

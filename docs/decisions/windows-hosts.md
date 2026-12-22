@@ -5,7 +5,7 @@ tested on pull requests.** Revisit if Stag-Org needs to run Hero on a Windows ma
 
 ## Question
 
-Ulixee Hero supported Windows, Linux and macOS as the machine Hero runs on, and the Test Matrix ran
+Before the fork, Hero supported Windows, Linux and macOS as the machine Hero runs on, and the Test Matrix ran
 the whole Jest suite on Windows (`windows-latest`) for every push and pull request. Does the fork
 need that?
 

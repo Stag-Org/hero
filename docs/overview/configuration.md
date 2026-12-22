@@ -6,13 +6,13 @@ Configuration variables can be defined at a few levels:
 - `Connection` At a connection level, which can be configured when creating a new [ConnectionToCore](../advanced-client/connection-to-core.md#configuration).
 - `Core` At an internal level, using the `@stag-org/hero-core` module of Hero. This must be run in the environment where your Browser Engine(s) and `@stag-org/hero-core` module are running. If you're running remote, this will be your server.
 
-The internal `@stag-org/hero-core` module can receive several configuration options on [start](#core-start.md), or when a new [connection](../advanced-client/connection-to-core.md) is established.
+The internal `@stag-org/hero-core` module can receive several configuration options on [start](#core-start), or when a new [connection](../advanced-client/connection-to-core.md) is established.
 
 ### Connection To Core <div class="specs"><i>Hero</i></div>
 
 The [ConnectionToCore](../advanced-client/connection-to-core.md) to be used by one or more [Hero](../basic-client/hero.md) instances.
 
-All [configurations](../advanced-client/connection-to-core#configurations) accept both an `options` object and a [`ConnectionToCore`](../advanced-client/connection-to-core.md) instance.
+All [configurations](../advanced-client/connection-to-core.md#configuration) accept both an `options` object and a [`ConnectionToCore`](../advanced-client/connection-to-core.md) instance.
 
 Without `connectionToCore`, Hero connects to the Core named by the environment variable `HERO_CORE_HOST` (for example `core.example.com:443`), sending `HERO_CORE_AUTH_TOKEN` as its `authToken` unless the code gives one. Options in code come first, then these variables, then a Core registered on this machine for a compatible version.
 
@@ -20,7 +20,7 @@ Without `connectionToCore`, Hero connects to the Core named by the environment v
 
 Limit concurrent Heroes operating at any given time across all [connections](../advanced-client/connection-to-core.md) to a "Core". Defaults to `10`.
 
-Configurable via [`Core.start()`](#core-start.md), where Core runs. A [`ConnectionToCore`](../advanced-client/connection-to-core.md#configuration)'s `maxConcurrency` limits only the Heroes of that connection: it does not change Core's limit.
+Configurable via [`Core.start()`](#core-start), where Core runs. A [`ConnectionToCore`](../advanced-client/connection-to-core.md#configuration)'s `maxConcurrency` limits only the Heroes of that connection: it does not change Core's limit.
 
 ### Data Dir <div class="specs"><i>Connection</i><i>Core</i></div> {#data-dir}
 
@@ -31,13 +31,13 @@ Configures the storage location for files created by Core.
 
 `Environmental variable`: `ULX_DATA_DIR=/your-absolute-dir-path`
 
-Configurable via [`Core.start()`](#core-start.md) or the first [`ConnectionToCore`](../advanced-client/connection-to-core.md).
+Configurable via [`Core.start()`](#core-start) or the first [`ConnectionToCore`](../advanced-client/connection-to-core.md).
 
 ### Disable Session Persistence <div class="specs"><i>Core</i><i>Hero</i></div>
 
 Configuration to disable session persistence. This will instruct Hero to clean up sessions AFTER they are closed.
 
-Configurable as a Hero Core option via [`Core.start({ disableSessionPersistence: true })`](#core-start.md) or [Hero](../basic-client/hero.md) instances via `sessionPersistence: false`.
+Configurable as a Hero Core option via [`Core.start({ disableSessionPersistence: true })`](#core-start) or [Hero](../basic-client/hero.md) instances via `sessionPersistence: false`.
 
 `Environmental variable`: `ULX_DISABLE_SESSION_PERSISTENCE=true`
 
@@ -346,6 +346,6 @@ Update existing settings.
   - maxConcurrentClientCount `number` defaults to `10`. Limit concurrent Hero sessions running at any given time. A `browserless` session counts against this limit, but not against `maxConcurrentClientsPerBrowser`.
   - maxConcurrentClientsPerBrowser `number` defaults to `10`. Limit concurrent Hero sessions running per Chrome instance at any given time.
   - dataDir `string` defaults to `os.tmpdir()/.ulixee`. Directory to store session databases and mitm certificates.
-  - defaultUnblockedPlugins `IAgentPluginClass[]`. A list of [Unblocked Plugin](https://github.com/ulixee/hero/tree/main/specification) classes to be installed by default in new Agents.
+  - defaultUnblockedPlugins `IAgentPluginClass[]`. A list of [Unblocked Plugin](https://github.com/Stag-Org/hero/tree/main/specification) classes to be installed by default in new Agents.
 
 #### **Returns**: `Promise`

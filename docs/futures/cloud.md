@@ -2,7 +2,7 @@
 
 _Status: a proposal, December 2026. Nothing here is built yet._
 
-Ulixee Hero relied on Ulixee Cloud (`@ulixee/cloud`) to run Hero Core as a service. This fork no
+Before the fork, Hero relied on a Cloud service (`@ulixee/cloud`) to run Hero Core as a service. This fork no
 longer uses it. This document covers two possible replacements:
 
 1. A small, development-only Core service: what this fork needs now.
@@ -10,24 +10,24 @@ longer uses it. This document covers two possible replacements:
 
 ## Where things stand
 
-`@ulixee/cloud` lives in Ulixee's platform monorepo ([ulixee/platform](https://github.com/ulixee/platform)),
+`@ulixee/cloud` lives in the upstream platform monorepo (`ulixee/platform`),
 next to Datastore, Desktop, the CLI and Stream. It's MIT-licensed. Its last release,
 2.0.0-alpha.34, came out in September 2025, and the repository hasn't changed since. It depends on
-nine Ulixee packages, including Ulixee's own `@ulixee/hero-core` 2.0.0-alpha.34.
+nine upstream packages, including the upstream `@ulixee/hero-core` 2.0.0-alpha.34.
 
 That makes it unusable with this fork. A Cloud registers its Core for alpha.34, so a
 `@stag-org/hero` client (alpha.37 or later) doesn't accept it. Even a forced connection would have a
-Stag-Org client driving Ulixee's older Core, which [MIGRATING.md](../../MIGRATING.md) warns against.
+Stag-Org client driving the older upstream Core, which [MIGRATING.md](../../MIGRATING.md) warns against.
 
 ### What this repository used Cloud for
 
-- **Finding a Core.** `new Hero()` with no `host` looks up a Core for its version in Ulixee's hosts
+- **Finding a Core.** `new Hero()` with no `host` looks up a Core for its version in the upstream hosts
   file (`<data dir>/ulixee/hosts/<version>.json`, read by `UlixeeHostsConfig` in
-  `commons/config/hosts.ts`). Only Ulixee Cloud ever wrote that file.
+  `commons/config/hosts.ts`). Only the Cloud ever wrote that file.
 - **Error messages.** When no Core was found, the client told users to install or start
   `@ulixee/cloud` (`client/connections/ConnectionFactory.ts`).
-- **Desktop.** The hosts file recorded the Cloud's module path, so Ulixee Desktop could restart it.
-- **Launch errors.** Core reported "Ulixee Cloud failed to launch Chrome".
+- **Desktop.** The hosts file recorded the Cloud's module path, so the upstream Desktop app could restart it.
+- **Launch errors.** Core reported that the Cloud failed to launch Chrome.
 - **Docs and examples.** The introduction and deployment guides, and the `examples/` scripts,
   assumed a running Cloud.
 
@@ -126,7 +126,7 @@ Two small additions would make this feel like Cloud did:
 - Whether CI's end-to-end jobs should use it (faster, shared) or keep starting Core locally (isolated).
 - Whether `hero-core start` belongs in this repository or in a separate tools package.
 
-## 2. Recreating Ulixee's platform
+## 2. Recreating the upstream platform
 
 Cloud was the hosting layer of a larger commercial idea: turn scrapers into data APIs that anyone
 could query and pay for per query.
@@ -140,19 +140,19 @@ could query and pay for per query.
 | **Packager and deployment**   | Bundles a Datastore and uploads it to a Cloud, which versions and hosts it.                                                                                                                                                             |
 | **Clustering**                | A node registry and tracker for a horizontal cluster, plus "hosted services" on a private port: Datastore registry, stats tracker, storage engine, replay registry.                                                                     |
 | **Identities**                | Key pairs (bech32) for nodes and administrators; admin allow-lists per Cloud and per Datastore.                                                                                                                                         |
-| **Payments**                  | Per-query pricing in "microgons" of Argon, Ulixee's own cryptocurrency, through a "localchain" wallet, notaries and a payment processor. Cloud operators add a per-query hosting fee.                                                   |
+| **Payments**                  | Per-query pricing in "microgons" of Argon, the upstream project's own cryptocurrency, through a "localchain" wallet, notaries and a payment processor. Cloud operators add a per-query hosting fee.                                                   |
 | **Desktop**                   | An Electron app for developers: ChromeAlive! (step through a live Hero session), session replay, a Datastore viewer and error troubleshooting.                                                                                          |
 | **Stream**                    | Query and compose Datastores running on any machine.                                                                                                                                                                                    |
 
 ### Options
 
-**A. Fork ulixee/platform.** Rename it to `@stag-org`, then move it onto this fork's Hero. That
+**A. Fork the upstream platform (`ulixee/platform`).** Rename it to `@stag-org`, then move it onto this fork's Hero. That
 means migrating it to pnpm and Node 26, updating its Hero integration for everything this fork
 changed (the isolated JavaScript world, `CoreServer`, the stricter session rules, the new emulation
 data), and publishing about twenty more packages. The payment system depends on Argon, a
 separate blockchain project, which would have to be kept running, replaced or removed. Desktop is a
 separate Electron app with its own release pipeline. This gives the most features fastest on paper,
-but brings a large, dormant codebase whose design reflects Ulixee's business model. Rough cost:
+but brings a large, dormant codebase whose design reflects the upstream business model. Rough cost:
 several engineer-months to get it working, then ongoing upkeep.
 
 **B. Build a smaller platform on standard services.** Keep the ideas worth having and drop the
@@ -181,13 +181,13 @@ part 1.
 Do part 1 now; it's needed to test the fork properly. Treat part 2 as a product decision, not an
 engineering one. If Stag-Org wants a hosted offering, option B is the better route: it builds on
 part 1, avoids inheriting Argon and Desktop, and matches how Stag-Org already runs things (GitHub
-Actions, Docker, AWS). Use Ulixee's code as a design reference, and copy pieces under its MIT
+Actions, Docker, AWS). Use the upstream code as a design reference, and copy pieces under its MIT
 licence where they fit, rather than forking the whole platform.
 
 ### Decisions needed for part 2
 
 - Is a hosted Hero service, or paid data APIs, a product Stag-Org wants to offer, and to whom?
-- Which Ulixee features matter: hosted runs, scheduled crawls, a query language, replay for
+- Which upstream features matter: hosted runs, scheduled crawls, a query language, replay for
   customers, payments?
 - Who operates it: on-call, abuse handling (a public scraping service attracts misuse), and the
   legal position on the data it collects.
