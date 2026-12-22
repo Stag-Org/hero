@@ -11,10 +11,24 @@
 import * as Fs from 'node:fs';
 import * as Http from 'node:http';
 import * as Path from 'node:path';
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import MarkdownIt from 'markdown-it';
 
 const here = Path.dirname(fileURLToPath(import.meta.url));
+// Mermaid draws ```mermaid blocks; looked up only when a page has one
+function readMermaid() {
+  try {
+    return Fs.readFileSync(
+      createRequire(import.meta.url).resolve('mermaid/dist/mermaid.min.js'),
+      'utf8',
+    );
+  } catch {
+    throw new Error(
+      'A page has a ```mermaid diagram, but mermaid is not installed: run pnpm install',
+    );
+  }
+}
 const root = Path.resolve(here, '..', '..');
 const docsDir = Path.join(root, 'docs');
 const repoUrl = 'https://github.com/Stag-Org/hero/blob/main/';
@@ -30,7 +44,9 @@ export function kebab(title) {
     .replace(/^-|-$/g, '');
 }
 
-// links.yaml is a list of `- title:` sections, each with `items:` of plain strings; no YAML package needed
+// links.yaml is a list of `- title:` sections, each with `items:` of plain strings; no YAML package needed.
+// An item is a title ("Basic concepts" > basic-concepts.md), or "Title: file" to name the file
+// ("Architecture: arch" > arch.md).
 export function parseLinks(text) {
   const sections = [];
   for (const line of text.split('\n')) {
@@ -40,7 +56,12 @@ export function parseLinks(text) {
       continue;
     }
     const item = /^\s+- (.+?)\s*$/.exec(line);
-    if (item && sections.length) sections[sections.length - 1].items.push(item[1]);
+    if (item && sections.length) {
+      const named = /^(.+?):\s*([a-z0-9-]+)$/.exec(item[1]);
+      sections[sections.length - 1].items.push(
+        named ? { title: named[1], file: named[2] } : { title: item[1], file: kebab(item[1]) },
+      );
+    }
   }
   return sections;
 }
@@ -102,13 +123,13 @@ export class DocsSite {
     this.sidebar = this.sections.map(section => ({
       title: section.title,
       pages: section.items.map(item => {
-        const path = `${kebab(section.title)}/${kebab(item)}.md`;
+        const path = `${kebab(section.title)}/${item.file}.md`;
         if (!this.files.includes(path)) {
           this.problems.push(
-            `links.yaml: "${section.title} > ${item}" has no page (expected docs/${path})`,
+            `links.yaml: "${section.title} > ${item.title}" has no page (expected docs/${path})`,
           );
         }
-        return { title: item, path };
+        return { title: item.title, path };
       }),
     }));
     const listed = new Set(this.sidebar.flatMap(s => s.pages.map(p => p.path)));
@@ -175,6 +196,16 @@ export class DocsSite {
       return `${aliases}${defaultHeading(tokens, idx, options, env, self)}<a class="anchor" href="#${escapeHtml(id)}" aria-hidden="true">#</a>`;
     };
 
+    // ```mermaid blocks are drawn in the browser by Mermaid (installed locally, see outputs())
+    const defaultFence = md.renderer.rules.fence;
+    let diagrams = false;
+    md.renderer.rules.fence = (tokens, idx, options, env, self) => {
+      if (tokens[idx].info.trim() !== 'mermaid')
+        return defaultFence(tokens, idx, options, env, self);
+      diagrams = true;
+      return `<pre class="mermaid">${escapeHtml(tokens[idx].content)}</pre>\n`;
+    };
+
     const html = md.render(source);
     const title =
       /^#\s+(.+)$/m.exec(source)?.[1].replace(/[`*]/g, '').trim() ??
@@ -185,7 +216,7 @@ export class DocsSite {
       .replace(/&[a-z#0-9]+;/g, ' ')
       .replace(/\s+/g, ' ')
       .trim();
-    return { file, title, html, headings, ids, links, text };
+    return { file, title, html, headings, ids, links, text, diagrams };
   }
 
   // Relative links to other pages point at their .html; links to files outside docs/ point at the
@@ -300,7 +331,13 @@ export class DocsSite {
 </div>
 <script>window.DOCS_BASE = ${JSON.stringify(base)};</script>
 <script src="${base}assets/search-index.js"></script>
-<script src="${base}assets/client.js"></script>
+<script src="${base}assets/client.js"></script>${
+      page.diagrams
+        ? `
+<script src="${base}assets/mermaid.min.js"></script>
+<script>mermaid.initialize({ startOnLoad: true, securityLevel: 'strict', theme: matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'default' });</script>`
+        : ''
+    }
 </body>
 </html>`;
   }
@@ -319,6 +356,9 @@ export class DocsSite {
     ];
     for (const asset of ['style.css', 'client.js'])
       yield [`assets/${asset}`, Fs.readFileSync(Path.join(here, asset), 'utf8')];
+    // Mermaid, from node_modules: only pages with diagrams load it
+    if ([...this.pages.values()].some(p => p.diagrams))
+      yield ['assets/mermaid.min.js', readMermaid()];
   }
 }
 
