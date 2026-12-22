@@ -19,9 +19,10 @@ name: Test Matrix
 # Pushes and pull requests that change only documentation (Markdown files and docs/links.yaml) skip this workflow:
 # nothing it builds or tests reads them. The README support matrix check runs in "Check Docs" instead, on every push.
 #
-# Pull requests and pushes that change only other workflows (or this one's rule tests) skip the build and Jest: the
-# "What changed" job decides, and "Workflow rules" checks every workflow on every run. A change to this file still
-# runs everything.
+# Pull requests that change only other workflows (or their rule tests) skip the build and Jest: the "What changed"
+# job decides, and "Workflow rules" checks every workflow on every run. A change to this file still runs everything.
+# Pushes to main always run everything: Release ships a commit only if its own run passed, and a run with its tests
+# skipped would pass after a commit whose tests failed.
 #
 # On Linux the default Chrome's suite is split across parallel jobs: Jest's --shard, in three parts headless and two on
 # a virtual display (#54). macOS, Windows, the older Chrome versions and the worker stress rounds stay one job each.
@@ -107,15 +108,16 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           ACTION: ${{ github.event.action }}
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
           # Files no Jest test, lint or build reads: other workflows (Workflow rules checks them), their rule tests,
           # issue templates, and what paths-ignore already skips. This workflow itself is not one of them.
           no_tests='^(\.github/workflows/[^/]+\.ya?ml|\.github/scripts/workflows\.test\.js|\.github/ISSUE_TEMPLATE/.*|.*\.md|docs/links\.yaml)$'
           tests=true
-          # a labeled, scheduled or manual run always tests; so does a diff that fails (e.g. a new branch's push)
-          if { [ "$EVENT" = pull_request ] && [ "$ACTION" != labeled ]; } || [ "$EVENT" = push ]; then
+          # only a pull request's own run may skip: pushes to main, labeled, scheduled and manual runs always test,
+          # and so does a diff that fails
+          if [ "$EVENT" = pull_request ] && [ "$ACTION" != labeled ]; then
             if files=$(git diff --name-only "$BASE...$HEAD") && [ -n "$files" ]; then
               echo "$files"
               if ! grep -vE "$no_tests" <<< "$files" | grep -q . && ! grep -qx '.github/workflows/lint-and-test.yml' <<< "$files"; then
