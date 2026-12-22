@@ -67,6 +67,7 @@
     "json5": "^2.2.3",
     "lint-staged": "^15.2.10",
     "markdown-it": "^14.3.4",
+    "mermaid": "^13.0.0",
     "noderdom-detached": "https://github.com/ulixee/noderdom-detached.git#dist",
     "prettier": "^3.3.3",
     "shx": "^0.3.3",
