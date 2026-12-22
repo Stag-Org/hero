@@ -335,7 +335,7 @@ export class DocsSite {
       page.diagrams
         ? `
 <script src="${base}assets/mermaid.min.js"></script>
-<script>mermaid.initialize({ startOnLoad: true, securityLevel: 'strict', theme: matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'default' });</script>`
+<script>mermaid.initialize({ startOnLoad: true, securityLevel: 'strict', flowchart: { useMaxWidth: false }, theme: matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'default' });</script>`
         : ''
     }
 </body>
