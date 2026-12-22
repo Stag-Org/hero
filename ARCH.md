@@ -58,19 +58,19 @@ flowchart LR
   ext -- "bundle over<br/>native messaging" --> mm
 ```
 
-- **Stag-Org/hero** (this repository) is a fork of [ulixee/hero](https://github.com/ulixee/hero). It
+- **Stag-Org/hero** (this repository) is a fork of the upstream Hero repository (`ulixee/hero`). It
   builds the Hero client, Core, the browser agent, the MITM proxy and the emulators, plus the tools
   that collect browser data: DoubleAgent, the browser profiler and the emulator builder. Changes
-  from Ulixee's Hero are listed in [MIGRATING.md](./MIGRATING.md).
-- **Stag-Org/chrome-versions** (private) packages Chrome for Hero. Ulixee stopped packaging Chrome,
+  from upstream Hero are listed in [MIGRATING.md](./MIGRATING.md).
+- **Stag-Org/chrome-versions** (private) packages Chrome for Hero. Upstream stopped packaging Chrome,
   so this repository builds every new Chrome major for five operating systems and publishes
-  `@stag-org/chrome-<major>-0`. It also holds copies of Ulixee's Chrome 135 and 130 builds, published
+  `@stag-org/chrome-<major>-0`. It also holds copies of the upstream Chrome 135 and 130 builds, published
   as `@stag-org/chrome-135-0` and `@stag-org/chrome-130-0` for the weekly older-Chrome tests.
 - **The data repositories** hold what real browsers look like: user agents and browser profiles
   (`browser-profile-data`), the per-version data the emulator uses (`unblocked-emulator-data`), and
   DoubleAgent's probe data (`double-agent-probes`).
 - **The production capture service** runs on AWS and captures pages for the product. Its scraper
-  instances run Hero today from Ulixee's `@ulixee/*` 2.0.0-alpha.34 packages; the move to the fork
+  instances run Hero today from the upstream `@ulixee/*` 2.0.0-alpha.34 packages; the move to the fork
   follows [MIGRATING.md](./MIGRATING.md).
 - **hero-scrape2** (Stag-Org/hero-scrape2, private) is the next-generation Hero capture service. Its
   `stag-org-hero` branch runs on this fork.
@@ -160,7 +160,7 @@ flowchart TB
 1. **Package Chrome.** `Stag-Org/chrome-versions` checks every day for new stable Chrome builds,
    stores the installers for each operating system as release assets, and publishes
    `@stag-org/chrome-<major>-0` once every OS has a build. Google no longer serves installers for
-   older Chromes, so its "Mirror Ulixee Releases" workflow copies Ulixee's builds instead (Chrome
+   older Chromes, so its "Mirror Ulixee Releases" workflow copies the upstream builds instead (Chrome
    135 and 130 so far). Hero installs and looks up `@stag-org/chrome-N-0`
    packages only.
 2. **Profile real browsers.** The `Profiles` workflow sends real Chrome on BrowserStack (Windows and
@@ -221,7 +221,7 @@ flowchart LR
   page and a list of those resources; the munger workers fetch the resources from the scraper
   instance inside the VPC and save the finished page to S3.
 - The instances are built as AMIs and deployed by AWS pipelines from private repositories.
-- Today they install Ulixee's `@ulixee/*` 2.0.0-alpha.34, and Hero downloads its own Chrome. Because
+- Today they install the upstream `@ulixee/*` 2.0.0-alpha.34, and Hero downloads its own Chrome. Because
   Hero runs on AWS, websites see a datacenter IP address unless an upstream proxy is set.
 
 ### hero-scrape2

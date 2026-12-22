@@ -7,4 +7,4 @@ Unblocked Agent proxies all Browser traffic through a Man-in-the-Middle by defau
 Man-in-the-Middle uses a Socket library built in Golang to:
 
 1. Provision certificates for the Mitm
-2. Create TLS connections mimicking specific versions of Chrome (using the [uTLS](https://github.com/ulixee/utls) library)
+2. Create TLS connections mimicking specific versions of Chrome (using the [uTLS](https://github.com/refraction-networking/utls) library)
