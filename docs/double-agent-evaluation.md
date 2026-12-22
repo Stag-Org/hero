@@ -1,6 +1,7 @@
 # DoubleAgent evaluation: where it has fallen behind
 
-**As of:** 16 December 2026, Stag-Org/hero at `645aee5`.
+**As of:** 16 December 2026, Stag-Org/hero at `645aee5`. **Updated:** 22 December 2026, with what the
+catch-up work has changed since (see [Where things stand](#where-things-stand)).
 
 DoubleAgent's set of checks stopped growing in October 2022 (`2.0.0-alpha.11`, the last release with new
 features in [`double-agent/CHANGELOG.md`](https://github.com/Stag-Org/hero/blob/16af54659/double-agent/CHANGELOG.md), since removed). Since then it has fallen behind
@@ -21,8 +22,50 @@ check that real Chrome fails too, or that nobody can fail, drops out silently.
 The work to catch up is tracked in #143, with one issue per phase of the [plan](#catch-up-plan) below.
 Effort figures in this document are estimates in working days, not measurements.
 
+The findings below describe DoubleAgent on 16 December 2026. Each section ends with a **Status** note
+saying what has changed since.
+
+## Where things stand
+
+On 22 December 2026, four of the five phases are done (#144, #146, #147, #148, all closed with #143).
+Phase 1, the reference data (#145), is partly done.
+
+- **Fixed checks:** HTTP/2 SETTINGS and window, TLS compared as a set with a shuffle check, named
+  extensions, TCP checks that can fail, the `navigator.webdriver` value, and extra items flagged.
+- **New checks:**
+  - TLS read from the raw ClientHello, with JA4 and the new extensions' contents
+  - the combined HTTP/2 fingerprint
+  - current request types, client hints and cookie variants
+  - workers and iframes
+  - values that must agree with each other
+  - fonts, voices, MediaCapabilities, WebCodecs and EME
+  - a JA4T-style TCP fingerprint
+  - WebRTC and IP location
+  - a pool of sessions
+  - HTTP/3 upgrades
+- **Scoring:** a check DoubleAgent never ran no longer counts as a pass (#296).
+- **Reference data:**
+  - every Chrome 158 reference was collected again with the new pages
+  - one real Mac (`@m4-pro`) joined the BrowserStack machines
+  - probes can merge several machines per browser
+  - the committed probes were regenerated on 18 December 2026
+- **Hero leaks found by the new checks, all fixed:** request headers for newer request types (#258),
+  103 Early Hints (#259), voices (#264), fonts (#265), `Sec-Fetch-User` (#268), media capabilities
+  (#269), the heap limit (#270) and worker objects (#271).
+
+Still open:
+
+- **#145:** more real machines (a second Mac, and two Windows PCs).
+- **#5:** the nightly data pipeline, still switched off (`DATA_PIPELINE_ENABLED` is not set).
+- **#300 and #305:** found while re-collecting.
+- **Not changed:**
+  - numbers outside the value-agreement checks are still compared by digit count
+  - the Stealth Score still skips the TCP plugin
+  - scoring is still pass or fail
+
 ## Contents
 
+- [Where things stand](#where-things-stand)
 - [How DoubleAgent works](#how-doubleagent-works)
 - [Coverage at a glance](#coverage-at-a-glance)
 - [Broken or misleading checks](#broken-or-misleading-checks)
@@ -33,6 +76,7 @@ Effort figures in this document are estimates in working days, not measurements.
 - [Network and over-time signals](#network-and-over-time-signals)
 - [Reference data and pipeline](#reference-data-and-pipeline)
 - [Code and tooling](#code-and-tooling)
+- [Reliability fixes since the evaluation](#reliability-fixes-since-the-evaluation)
 - [Catch-up plan](#catch-up-plan)
 - [Sources](#sources)
 
@@ -49,39 +93,42 @@ DoubleAgent has two halves, each made of plugins:
 
 The real-browser profiles live in
 [Stag-Org/browser-profile-data](https://github.com/Stag-Org/browser-profile-data). They are collected by
-sending Chrome, Edge, Firefox and Safari on BrowserStack virtual machines through the collect pages, driven
-by Selenium ([`browser-profiler/`](../browser-profiler/README.md)).
+sending Chrome, Edge, Firefox and Safari on BrowserStack virtual machines through the collect pages, driven by Selenium ([`browser-profiler/`](../browser-profiler/README.md)). Since #145, Chrome on machines we control
+is profiled the same way ([`browser-profiler/self-hosted`](../browser-profiler/self-hosted/README.md)), into
+`<userAgentId>@<machine>` folders.
 
 Scoring walks the probes made from the real browser with the same operating system and browser version
 as the tested profile, and flags each probe the tested profile doesn't match
 ([`analyze/lib/Plugin.ts`](../double-agent/analyze/lib/Plugin.ts), `runProbes`). Each probe scores 0 or
-100: the `DiffGradient` scorer and `PositiveMatcher` matcher are empty classes.
+100: the `DiffGradient` scorer and `PositiveMatcher` matcher are empty classes. Since #296, a plugin with no
+data or no probes for a user agent scores `null` (incomplete) instead of a perfect score.
 
 ## Coverage at a glance
 
 DoubleAgent is strongest at structural comparison of the page's JavaScript objects and at header order.
-It is weakest where detectors have moved most since 2022.
+It is weakest where detectors have moved most since 2022. "DoubleAgent today" is the state on
+16 December 2026; the last column is what has changed since.
 
 "Vendored detectors" are the ones in [`stealth-score/public/`](../stealth-score/public/PROVENANCE.md):
 CreepJS, rebrowser-bot-detector, BotD and Brotector.
 
-| Signal family | DoubleAgent today | Other checks in Hero's kit | Catch-up need |
-| --- | --- | --- | --- |
-| TLS ClientHello | Ciphers, extension ids, groups, signature algorithms, ALPN. The extension order check is noise since Chrome 110; three new extensions read as `UNKNOWN` | None | High |
-| HTTP/2 connection | Opening frames and HEADERS priority (added for #47). SETTINGS are never compared | None | High |
-| HTTP/3 and QUIC | Nothing | None | Low: Hero always runs behind a proxy, and Chrome uses TCP through a proxy |
-| Request headers | Order, case and values for documents, assets, XHR, websockets and cookie pages | None | Medium: many request types missing |
-| Client hints | Collected, never analysed | None | Medium |
-| Page objects, main frame | Deep structural diff: keys, prototypes, function source, getters, setters | CreepJS (lies), BotD | Low: this is DoubleAgent's strength |
-| Workers and iframes | Collection pages written but commented out | CreepJS (worker scope, iframe proxy) | High |
-| Values agreeing with each other | Numbers compared by digit count only | CreepJS, BotD | High |
-| Automation protocol (CDP) | Nothing | rebrowser-bot-detector, Brotector | Leave to the vendored detectors |
-| Canvas, WebGL, audio, WebGPU | fingerprintjs2 hashes, used only to check the hash changes between sessions | CreepJS ("trash", "lies") | Medium |
-| Fonts, voices, codecs | Fonts and voices collected, not analysed. Codecs analysed | CreepJS | Low |
-| TCP/IP | First SYN's TTL and window only. The check can never fail, and the Stealth Score skips the plugin | None | Low behind a proxy |
-| IP, WebRTC, location agreement | Nothing | None | Medium |
-| Behaviour and input | Nothing (planned upstream as plugins, never built) | Brotector (input coordinates, `isTrusted`) | Leave to #53 |
-| Over time and across sessions | Two page loads, checking that the fingerprint hash changes | None | Medium |
+| Signal family | DoubleAgent today | Other checks in Hero's kit | Catch-up need | Status, 22 December 2026 |
+| --- | --- | --- | --- | --- |
+| TLS ClientHello | Ciphers, extension ids, groups, signature algorithms, ALPN. The extension order check is noise since Chrome 110; three new extensions read as `UNKNOWN` | None | High | Done (#144, #146): raw ClientHello, JA4, extension set and shuffle check, named extensions and their contents |
+| HTTP/2 connection | Opening frames and HEADERS priority (added for #47). SETTINGS are never compared | None | High | Done (#144, #146): SETTINGS as sent, WINDOW_UPDATE, pseudo-header order, combined (Akamai) fingerprint |
+| HTTP/3 and QUIC | Nothing | None | Low: Hero always runs behind a proxy, and Chrome uses TCP through a proxy | Observed (#148): whether a client upgrades after `alt-svc: h3` |
+| Request headers | Order, case and values for documents, assets, XHR, websockets and cookie pages | None | Medium: many request types missing | Done (#146): the newer request types, except Private Network Access preflights |
+| Client hints | Collected, never analysed | None | Medium | Done (#146): analysed, including `sec-ch-ua-form-factors` |
+| Page objects, main frame | Deep structural diff: keys, prototypes, function source, getters, setters | CreepJS (lies), BotD | Low: this is DoubleAgent's strength | Unchanged |
+| Workers and iframes | Collection pages written but commented out | CreepJS (worker scope, iframe proxy) | High | Done (#147): three workers and three iframes, each against the reference's same scope |
+| Values agreeing with each other | Numbers compared by digit count only | CreepJS, BotD | High | Done (#147) for screen, window, memory, heap, GPU, language, time zone and locale; other numbers still by digit count |
+| Automation protocol (CDP) | Nothing | rebrowser-bot-detector, Brotector | Leave to the vendored detectors | Unchanged, by plan |
+| Canvas, WebGL, audio, WebGPU | fingerprintjs2 hashes, used only to check the hash changes between sessions | CreepJS ("trash", "lies") | Medium | fingerprintjs2 replaced by DoubleAgent's own readings (#147); plausibility still left to CreepJS |
+| Fonts, voices, codecs | Fonts and voices collected, not analysed. Codecs analysed | CreepJS | Low | Done (#147): fonts and voices analysed; MediaCapabilities, WebCodecs and EME added |
+| TCP/IP | First SYN's TTL and window only. The check can never fail, and the Stealth Score skips the plugin | None | Low behind a proxy | Done (#148): option order, MSS, window scale and JA4T, IPv4 and IPv6; the Stealth Score still skips the plugin |
+| IP, WebRTC, location agreement | Nothing | None | Medium | Done (#148): ICE candidates, and time zone and language against the IP's location |
+| Behaviour and input | Nothing (planned upstream as plugins, never built) | Brotector (input coordinates, `isTrusted`) | Leave to #53 | Unchanged, by plan |
+| Over time and across sessions | Two page loads, checking that the fingerprint hash changes | None | Medium | Done (#148): a pool run of 20 sessions (`doubleAgentPool`) |
 
 ## Broken or misleading checks
 
@@ -91,8 +138,9 @@ confirmed in the committed probes or in the Chrome 158 reference profiles.
 **Status:** #144 fixed the HTTP/2, TLS, TCP, `navigator.webdriver` and extra-item problems below (one check per
 SETTINGS value plus the WINDOW_UPDATE increment; the extension set, GREASE positions and a shuffle check across
 three connections in place of the order checks; named extensions; TCP checks that fail on a mismatch; a value
-check for `navigator.webdriver`; extra TLS extensions, headers and `window` properties flagged directly). Number
-checks and the worker and iframe pages are left for #147. Some new checks need reference profiles collected
+check for `navigator.webdriver`; extra TLS extensions, headers and `window` properties flagged directly). Number checks and the worker and iframe pages were left for #147, which switched the worker and iframe pages
+on and added value-agreement checks; other numbers are still compared by digit count (see
+[below](#numbers-are-compared-by-digit-count)). Some new checks need reference profiles collected
 after the fix (#145): the shuffle check and the SETTINGS frame as sent. #144 also fixed two faults in the TLS server
 that this needed: OpenSSL's trace went through a non-blocking pipe that dropped part of a large ClientHello, and a
 request sent over one of Chrome's spare connections waited forever for a ClientHello that had already gone by
@@ -171,6 +219,10 @@ Paths listed in
 only. So a 1440-pixel screen passes where the reference has 1920, and no value is ever checked against
 another.
 
+**Status:** #147 added checks that judge values against each other (see
+[No check that values agree](#no-check-that-values-agree)), which cover the screen, window, memory and heap.
+Every other number in the page's objects is still compared by digit count.
+
 ### Extra items aren't flagged directly
 
 `runProbes` walks the probes made from the real browser and looks for a matching check in the tested
@@ -183,8 +235,9 @@ order check.
 [`collect/plugins/browser-dom-environment/index.ts`](../double-agent/collect/plugins/browser-dom-environment/index.ts)
 registers routes for a dedicated worker, shared worker, service worker, same-origin iframe, sandboxed iframe
 and cross-site iframe, but the pages that load them (lines 39 to 68) are commented out. The analyser also
-reads only the main page's data (`extractDomEndpoints(profile.data.https)`). Only the main frame's objects
-are compared.
+reads only the main page's data (`extractDomEndpoints(profile.data.https)`). Only the main frame's objects are compared.
+
+**Status:** fixed by #147 (see [Page JavaScript](#page-javascript)).
 
 ### Already fixed this month
 
@@ -277,6 +330,10 @@ look the same here. An HTTP/3 check is only useful for traffic that leaves witho
 `alt-svc: h3` and record whether the client ever upgrades. Cloudflare's per-fingerprint `h2h3_ratio_1h`
 signal measures this share. Effort: about 2 days, observation only.
 
+**Status:** #148 added `http3-upgrade` plugins. The page advertises `alt-svc: h3` on the UDP probe port and
+records whether a QUIC Initial arrives from the page's address. A proxied browser never tries, so for Hero
+this reads as "not upgraded", as plain Chrome behind a proxy does.
+
 ## Request headers, client hints and cookies
 
 Header order and values are DoubleAgent's second strength, but it exercises only the request types that
@@ -339,6 +396,13 @@ Hero's child-frame leak (#38) is caught by the Stealth Score's own leak probes, 
 
 Effort to switch the pages on, teach the analyser to read them, and fix what breaks: about 3 days.
 
+**Status:** #147 (PR 266) switched on all six pages, over https, each saving its own file: a dedicated,
+shared and service worker, and a same-origin, sandboxed and cross-domain sandboxed iframe. The analyser
+checks each scope against the same scope in the references, and checks that a scope's user agent,
+platform, cores, memory and languages match the window's. The worker references found a Hero leak, now
+fixed: workers showed the Linux host's objects under a macOS profile (#271). On a macOS host, workers
+still get no worker polyfill (#305).
+
 ### No check that values agree
 
 DoubleAgent compares numbers by digit count and skips those that vary between machines. Current detectors
@@ -359,6 +423,22 @@ A DoubleAgent version would check, for the profile the browser claims:
 
 Effort: about 5 days.
 
+**Status:** #147 (PR 266) added these checks, each true on a real browser and compared with the
+reference:
+
+- screen against available screen, the window within the screen, and a browser toolbar (headless Chrome
+  has none)
+- `deviceMemory` a power of two, and a JavaScript heap limit a real browser has
+- the WebGL renderer against the operating system (Metal on macOS, Direct3D on Windows, never
+  SwiftShader), and the vendor against the renderer
+- the first of `navigator.languages` against `navigator.language`, Intl's time zone against the offset,
+  and its locale against the language
+
+Fonts and voices are now analysed: each must be one the reference has, and the reference's must be there
+(#238). BrowserStack's Windows machines report an outer window size of 0, so their references don't make
+the window checks (PR 272). The new checks found Hero leaks, all fixed since: every voice in the
+language marked as the default (#264), the host's fonts (#265), and Linux Chrome's heap limit (#270).
+
 ### Stale headless and DevTools markers
 
 The marker lists in
@@ -371,6 +451,11 @@ viewer, and a known default background colour.
 The `browser-profiler/dom-bridger` tool already builds these lists from a headed-against-headless diff.
 Running it again on Chrome 158 takes about 2 days.
 
+**Status:** #147 (PR 272) diffed Chrome 158 on a real Mac, headed against headless and DevTools on
+against off (browser-profile-data `profiled-doms/local/mac-os-26--chrome-158-0--*`). Neither mode adds or
+removes an object in Chrome 158; headless changes only values, which Hero emulates. The lists were
+regenerated from that diff.
+
 ### Fingerprint surfaces
 
 The `browser-fingerprints` plugin runs fingerprintjs2 2.1.4 (last released in 2020) and only checks that its
@@ -381,6 +466,13 @@ Codec checks use `canPlayType`, `MediaRecorder` and WebRTC capabilities only. Th
 `navigator.mediaCapabilities`, WebCodecs or EME (Widevine), which differ between real and headless Chrome.
 
 CreepJS covers most of this already, so DoubleAgent needs only the codec additions. Effort: about 2 days.
+
+**Status:** #147 (PR 266) removed fingerprintjs2. The fingerprint page reads the same canvas, WebGL and
+audio values itself and hashes them with SHA-256. The codecs page now also asks MediaCapabilities
+(decoding, and WebRTC encoding), WebCodecs `isConfigSupported` for video and audio decoders and encoders,
+and EME (`requestMediaKeySystemAccess`). Hero's media answers came from the Linux host; they now come from
+the emulated machine (#269). Checking that canvas, WebGL and audio output is plausible is still left to
+CreepJS.
 
 ### Automation protocol (CDP)
 
@@ -411,6 +503,13 @@ Hero's TCP emulation is off by default.
 
 Effort: about 2 days, keeping `pcap`.
 
+**Status:** #148 (PR 273) reads each client's SYN with `tcpdump`, which works on Node 26, over IPv4 and
+IPv6, and falls back to `pcap` when `tcpdump` is missing. It records the TTL, window, option order, MSS,
+window scale and a JA4T string. SYNs that ask for ECN are read too (PR 278). Since #296 the checks come
+from a table of defaults plus the reference values. The Stealth Score still skips the TCP plugin
+(`skippedPluginIds` in [`stealth-score/lib/doubleAgent.ts`](../stealth-score/lib/doubleAgent.ts)),
+because capturing SYNs needs root.
+
 ### IP and location agreement
 
 Nothing. A detector compares the IP's network (data centre or residential), the WebRTC ICE candidates, and
@@ -419,6 +518,15 @@ gathers ICE candidates, so it can't see a public address that differs from the p
 languages and time zone from the exit IP (#48); DoubleAgent can't confirm they match.
 
 Effort: about 3 days, using a GeoIP database.
+
+**Status:** #148 (PR 273) added two plugins:
+
+- `browser-webrtc`: the page gathers ICE candidates from DoubleAgent's own STUN server (UDP 3478). The
+  server saves only comparisons, never addresses: the kinds of host address (Chrome shows `.local`
+  names), and whether the public address matches the connection's.
+- `ip-location`: the time zone must be the IP's (or share its offset), and the first language one of the
+  country's. It uses DB-IP's free city database, so no licence key is needed. That database has no time
+  zone, so the time zone is checked against the longitude's solar time, within 3.5 hours.
 
 ### Across requests and sessions
 
@@ -432,6 +540,11 @@ browser, and how fast pages are requested. An `http-browsing-speed` plugin was p
 built.
 
 Effort: about 3 days.
+
+**Status:** #148 (PR 273) made over-time sessions load the TLS and HTTP/2 pages too, with a configurable
+number of sessions, each saving when its pages were requested (paths only). The Stealth Score suite
+`doubleAgentPool` runs 20 Hero sessions and checks whether fingerprints repeat and whether TLS and HTTP/2
+stay consistent with the claimed browser.
 
 ### Behaviour
 
@@ -461,6 +574,25 @@ The scheduled `double-agent-probes` and `new-profiles` workflows failed every ni
 repository. They now skip, because the `DATA_PIPELINE_ENABLED` variable is not `true`. Profiles have been
 collected by hand since.
 
+**Status** (#145, still open):
+
+- **Chrome 158, collected again:**
+  - TLS and HTTP/2 with the frame tap (18 December 2026)
+  - every plugin with the new pages from #146 to #148 (20 December 2026)
+  - the request headers again after a Chrome-side change, `same-site` with no `Sec-Fetch-User`
+    (22 December 2026)
+- **Real hardware:** one real Mac, `mac-os-26--chrome-158-0@m4-pro` (macOS 26.5.1, Apple M4 Pro).
+  Probe generation now merges several machines per user agent. A value from any machine passes, and a
+  probe only some machines made is optional (PR 158).
+- **Committed probes:** regenerated on 18 December 2026.
+- **Test list:** [`double-agent-stacks`](../double-agent-stacks/README.md) lists Chrome 158 and 143.
+- **The `PAT` checkout:** replaced by two named tokens. The Profiles workflow's push to `hero` now uses
+  the data push token (#315).
+- **Left:**
+  - a second real Mac and two real Windows PCs (the Windows references are still BrowserStack VMs)
+  - Chrome 160 when it ships
+  - the nightly pipeline, which stays switched off (#5)
+
 ### What catching up takes
 
 - Collect Chrome 158 again with the frame tap, then Chrome 160 when BrowserStack has it.
@@ -480,12 +612,30 @@ in the way of the work above.
 
 | Part | State | Fix |
 | --- | --- | --- |
-| `fingerprintjs2` 2.1.4 | Last released 2020; replaced upstream by `@fingerprintjs/fingerprintjs` | Replace, or drop in favour of the value-agreement checks |
-| `pcap` 3.1.0 (TCP plugin) | Native module; per [`double-agent/server/README.md`](../double-agent/server/README.md) it doesn't compile on Node 26, while the Stealth Score runs Node 26 | Capture with a small raw-socket helper or `tcpdump`, or keep the TCP plugin on Node 24 |
-| TLS parsing | Reads OpenSSL's `--trace-tls` text; names change with Node's OpenSSL | Parse the raw ClientHello (part of the TLS work) |
-| Scoring | `DiffGradient` and `PositiveMatcher` are empty classes; each probe scores 0 or 100 | Fine for the Stealth Score, which counts pass or fail |
+| `fingerprintjs2` 2.1.4 | Last released 2020; replaced upstream by `@fingerprintjs/fingerprintjs` | Done (#147): removed; the page reads the values itself |
+| `pcap` 3.1.0 (TCP plugin) | Native module; per [`double-agent/server/README.md`](../double-agent/server/README.md) it doesn't compile on Node 26, while the Stealth Score runs Node 26 | Done (#148): `tcpdump`, with `pcap` as a fallback |
+| TLS parsing | Reads OpenSSL's `--trace-tls` text; names change with Node's OpenSSL | Done (#146): the raw ClientHello is parsed in DoubleAgent |
+| Scoring | `DiffGradient` and `PositiveMatcher` are empty classes; each probe scores 0 or 100 | Fine for the Stealth Score, which counts pass or fail. Since #296 an unchecked plugin scores `null`, not 100 |
 | Workspace names | Now `@stag-org/double-agent-stacks` and `@stag-org/unblocked-browser-profiler` | Done (renamed with the other private workspace packages) |
-| Planned plugins | 11 folders in `analyze/plugins-in-future` and 2 in `analyze/plugins-in-progress`; all but two hold only a README or `package.json` | Delete the ones the plan doesn't adopt, so the folders show what is real |
+| Planned plugins | 11 folders in `analyze/plugins-in-future` and 2 in `analyze/plugins-in-progress`; all but two hold only a README or `package.json` | Still to do: the folders are unchanged, though `browser-fonts` is now a real plugin in `analyze/plugins` |
+
+## Reliability fixes since the evaluation
+
+The December 2026 code review found DoubleAgent faults that made results look better than they were, or
+made runs fail without saying so. All are fixed on main:
+
+- **Scoring:** a plugin with no data or no probes for a user agent scores `null` instead of 100. Two
+  probes never share an id, and paths that automation removes are skipped rather than checked (#296).
+- **Probe generation:** it writes into a copy and fails on errors, instead of deleting the current
+  probes first and swallowing errors (#216). Building probes from the worker and iframe references no
+  longer overflows the stack (PR 272).
+- **The assignment runner:** it exits with an error when an assignment fails (#222).
+- **The collect servers:**
+  - the controller requires a token, and session ids are random
+  - what they keep per connection and per request is bounded, including at most 64 KB of a ClientHello
+    and 5,000 requests a session, recorded without bodies
+  - a request error is answered instead of stopping the server
+  - plugin ports are handed out free
 
 ## Catch-up plan
 
@@ -494,19 +644,19 @@ Stealth Score run on the default Chrome and an updated
 [`stealth-score/baseline.json`](../stealth-score/baseline.json), so new failures in Hero become issues
 rather than noise.
 
-| Phase (issue) | Work | Effort | What it unlocks |
-| --- | --- | --- | --- |
-| 0. Fix broken checks (#144) | HTTP/2 SETTINGS and window; TLS order compared as a set, plus a shuffle check; names for the new extensions; a TCP check that can fail; the `navigator.webdriver` value; extra items flagged | 3 days | Checks Hero already "passes" start meaning something |
-| 1. Refresh reference data (#145) | Collect Chrome 158 again with the frame tap; real-hardware Windows and macOS references; fix the `PAT` checkout; regenerate probes and the stacks list | 5 days, plus machine time | A real baseline, including GPU and screen |
-| 2. TLS and HTTP (#146) | Raw ClientHello parser, JA4 and new extension contents (5 days); combined HTTP/2 fingerprint (2 days); new request types, client-hints analyser and cookie variants (5 days) | 12 days | The layers no other detector in the kit sees |
-| 3. Page JavaScript (#147) | Worker and iframe pages on (3 days); value-agreement checks (5 days); headless and DevTools markers regenerated (2 days); MediaCapabilities, WebCodecs and EME (2 days) | 12 days | Coherence checks judged against real profiles |
-| 4. Network and over time (#148) | JA4T-style TCP (2 days); WebRTC, IP and location agreement (3 days); consistency across sessions (3 days); HTTP/3 upgrade observation (2 days) | 10 days | Checks of what a pool of Hero sessions looks like from outside |
-| Not planned | CDP and automation-protocol probes, lie detection, behaviour | none | Left to rebrowser-bot-detector, CreepJS and Brotector (refresh them each quarter) and to #53 |
+| Phase (issue) | Work | Effort | What it unlocks | Status |
+| --- | --- | --- | --- | --- |
+| 0. Fix broken checks (#144) | HTTP/2 SETTINGS and window; TLS order compared as a set, plus a shuffle check; names for the new extensions; a TCP check that can fail; the `navigator.webdriver` value; extra items flagged | 3 days | Checks Hero already "passes" start meaning something | Done (closed 17 December 2026) |
+| 1. Refresh reference data (#145) | Collect Chrome 158 again with the frame tap; real-hardware Windows and macOS references; fix the `PAT` checkout; regenerate probes and the stacks list | 5 days, plus machine time | A real baseline, including GPU and screen | Partly done: Chrome 158 collected again, one real Mac, merged probes; more real machines still to come |
+| 2. TLS and HTTP (#146) | Raw ClientHello parser, JA4 and new extension contents (5 days); combined HTTP/2 fingerprint (2 days); new request types, client-hints analyser and cookie variants (5 days) | 12 days | The layers no other detector in the kit sees | Done (closed 20 December 2026) |
+| 3. Page JavaScript (#147) | Worker and iframe pages on (3 days); value-agreement checks (5 days); headless and DevTools markers regenerated (2 days); MediaCapabilities, WebCodecs and EME (2 days) | 12 days | Coherence checks judged against real profiles | Done (closed 20 December 2026) |
+| 4. Network and over time (#148) | JA4T-style TCP (2 days); WebRTC, IP and location agreement (3 days); consistency across sessions (3 days); HTTP/3 upgrade observation (2 days) | 10 days | Checks of what a pool of Hero sessions looks like from outside | Done (closed 20 December 2026); IP location uses DB-IP's free database, so no licence key was needed |
+| Not planned | CDP and automation-protocol probes, lie detection, behaviour | none | Left to rebrowser-bot-detector, CreepJS and Brotector (refresh them each quarter) and to #53 | Unchanged |
 
 Phases 0 to 3 come to about 32 working days; phase 4 adds about 10.
 
-Needed from the repository owner: real machines or BrowserStack minutes for phase 1, and a GeoIP licence
-key for phase 4.
+Needed from the repository owner: real machines for the rest of phase 1. Phase 4 needed no GeoIP licence
+key after all.
 
 ## Sources
 
