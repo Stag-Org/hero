@@ -53,6 +53,8 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 * **double-agent:** collect-controller answers only requests that carry `DA_CONTROLLER_TOKEN`, and without one listens on 127.0.0.1 only; session ids are random. Run `server/provision.sh` and the Rsync workflow to set the token.
 * **double-agent:** the collect servers answer request errors instead of exiting, bound what they keep per connection, request and session, keep the UDP probe server running on socket errors, read at most 64 KB of a ClientHello, and hand out only free plugin ports.
 * **double-agent:** probe generation and the assignment runner fail closed; unchecked data is no longer scored as passing; the remaining collect, profiler and deploy fixes from the code review. (#216 to #222, #225 to #234, #236, #237, #240 to #243, #249, #254, PR 290, PR 296, PR 310)
+* **double-agent:** the runners wait for a page that opens the next page by script, instead of opening it themselves, so `/page2` records the page's own navigation. The references and probes still need re-recording. (part of #300, PR 312)
+* **default-browser-emulator:** on a macOS host, workers use the polyfill for the closest macOS version, as pages do, once the emulator data has one; this release's data doesn't yet. (part of #305, PR 312)
 
 ### Build
 
@@ -62,6 +64,7 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 * A re-run of the Release workflow keeps a published version's binaries.
 * Every commit on `main` gets a complete CI run, and only the newest commit's build publishes the built branch. (PR 308)
 * Workflows pin their actions to commits and check out without stored credentials. (PR 310)
+* The DoubleAgent smoke test run by DA Server and Rsync receives `DA_CONTROLLER_TOKEN`; before, it always stopped with "Set the repository secret".
 
 # [2.0.0-alpha.38](https://github.com/Stag-Org/hero/compare/v2.0.0-alpha.37...v2.0.0-alpha.38) (2026-12-20)
 

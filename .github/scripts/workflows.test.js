@@ -156,3 +156,71 @@ void test('deploys remove what was removed from double-agent/, and keep what the
     Fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+// The secrets a workflow reads, but GITHUB_TOKEN, which every workflow has
+function secretsRead(lines) {
+  const names = new Set();
+  for (const line of lines) {
+    if (line.trimStart().startsWith('#')) continue;
+    for (const [, name] of line.matchAll(/secrets\.([A-Za-z_][A-Za-z0-9_]*)/g)) {
+      if (name !== 'GITHUB_TOKEN') names.add(name);
+    }
+  }
+  return names;
+}
+
+// The keys of the block under the line at `index`: the lines below it that are indented deeper, at the first
+// such indent
+function childKeys(lines, index) {
+  const keys = [];
+  let childIndent;
+  for (let i = index + 1; i < lines.length; i += 1) {
+    if (!lines[i].trim() || lines[i].trimStart().startsWith('#')) continue;
+    const indent = indentOf(lines[i]);
+    if (indent <= indentOf(lines[index])) break;
+    childIndent ??= indent;
+    const match = /^\s*([A-Za-z_][A-Za-z0-9_-]*):/.exec(lines[i]);
+    if (indent === childIndent && match) keys.push({ key: match[1], index: i });
+  }
+  return keys;
+}
+
+void test('a workflow that calls another passes it each secret it reads', () => {
+  // a called workflow sees only the secrets its caller passes, so one it isn't given reads as empty
+  const problems = [];
+  for (const { name, lines } of workflows) {
+    for (let i = 0; i < lines.length; i += 1) {
+      const match = /^(\s*)uses:\s*\.\/\.github\/workflows\/([^\s#]+)/.exec(lines[i]);
+      if (!match) continue;
+      const called = workflows.find(x => x.name === match[2]);
+      if (!called) {
+        problems.push(`${name}:${i + 1}: ${match[2]} isn't in .github/workflows`);
+        continue;
+      }
+      let job = i;
+      while (job > 0 && (!lines[job].trim() || indentOf(lines[job]) >= match[1].length)) job -= 1;
+      const secretsKey = childKeys(lines, job).find(x => x.key === 'secrets');
+      if (secretsKey && /^\s*secrets:\s*inherit\s*(#.*)?$/.test(lines[secretsKey.index])) continue;
+      const passed = secretsKey ? childKeys(lines, secretsKey.index).map(x => x.key) : [];
+
+      const callIndex = called.lines.findIndex(line => /^\s*workflow_call:\s*(#.*)?$/.test(line));
+      const callSecrets =
+        callIndex === -1
+          ? undefined
+          : childKeys(called.lines, callIndex).find(x => x.key === 'secrets');
+      const declared = callSecrets
+        ? childKeys(called.lines, callSecrets.index).map(x => x.key)
+        : [];
+
+      for (const secret of secretsRead(called.lines)) {
+        if (!passed.includes(secret))
+          problems.push(`${name}:${i + 1}: doesn't pass ${secret} to ${match[2]}`);
+      }
+      for (const secret of passed) {
+        if (!declared.includes(secret))
+          problems.push(`${name}:${i + 1}: ${match[2]} doesn't declare ${secret}`);
+      }
+    }
+  }
+  assert.deepEqual(problems, []);
+});

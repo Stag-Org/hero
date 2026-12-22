@@ -155,3 +155,5 @@ jobs:
     needs: server
     if: ${{ inputs.action == 'start' && vars.DA_MAIN_DOMAIN != '' }}
     uses: ./.github/workflows/double-agent-check.yml
+    secrets:
+      DA_CONTROLLER_TOKEN: ${{ secrets.DA_CONTROLLER_TOKEN }}
