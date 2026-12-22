@@ -1,7 +1,7 @@
 # @stag-org/repo-tools
 
-The build, lint and version tools of this repository: a copy of `@ulixee/repo-tools` 1.0.34 (MIT,
-Ulixee; see `LICENSE.md`), whose last release was in October 2024 (issue #59, step 1). The scripts
+The build, lint and version tools of this repository: a copy of `@ulixee/repo-tools` 1.0.34 (MIT;
+see `LICENSE.md`), whose last release was in October 2024 (issue #59, step 1). The scripts
 behave as they did there.
 
 This repository runs them from this folder (the root `package.json` scripts, `.eslintrc.js` and

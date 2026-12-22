@@ -63,19 +63,19 @@ Probe ids for that pattern look like: `http:GET:headers:none:Document:host:Array
 
 ## Updating the Probe "Sources"
 
-Probes are generated from a baseline of browsers. Double Agent comes with some built-in profiles in [probe-data](./probe-data) based on the browsers [here](stacks/data/external/userAgentConfig.json). Double Agent is built to allow testing a single browser, or to generate a massive data set to see how well scrapers can emulate many browsers. As this is very time consuming, we tend to limit the tested browsers to the last couple versions of Chrome, which is what Unblocked Agent can currently emulate.
+Probes are generated from a baseline of browsers. Double Agent comes with some built-in profiles in [probe-data](./probe-data) based on the browsers [here](../double-agent-stacks/data/external/userAgentConfig.json). Double Agent is built to allow testing a single browser, or to generate a massive data set to see how well scrapers can emulate many browsers. As this is very time consuming, we tend to limit the tested browsers to the last couple versions of Chrome, which is what Unblocked Agent can currently emulate.
 
 If you wish to generate probes for different data browsers (or a wider set), you can follow these steps to update the data:
 
-1. Clone the [`ulixee/unblocked`](https://github.com/ulixee/unblocked) monorepo and install git submodules.
-2. Download the `ulixee/browser-profiler-data` data by running `pnpm run downloadData` in that workspace folder.
-3. Modify [double-agent/stacks/data/external/userAgentConfig.json](stacks/data/external/userAgentConfig.json) to include browser ids you wish to test (`<browser.toLowercase()>-<major>-<minor ?? 0>`).
+1. Clone [Stag-Org/browser-profile-data](https://github.com/Stag-Org/browser-profile-data) beside this repository, or set `DA_PROFILES_DATA_DIR` to a clone of it.
+2. Build DoubleAgent (`pnpm build` in `double-agent`), then run the steps below from [`double-agent-stacks`](../double-agent-stacks).
+3. Modify [double-agent-stacks/data/external/userAgentConfig.json](../double-agent-stacks/data/external/userAgentConfig.json) to include browser ids you wish to test (`<browser.toLowercase()>-<major>-<minor ?? 0>`).
 4. Run `pnpm run 0` to copy in the profile data.
 5. Run `pnpm run 1` to create new probes.
 
 ## Setup Test Suite:
 
-1. Modify [double-agent/stacks/data/external/userAgentConfig.json](stacks/data/external/userAgentConfig.json) to include browser ids you wish to test (`<browser.toLowercase()>-<major>-<minor ?? 0>`).
+1. Modify [double-agent-stacks/data/external/userAgentConfig.json](../double-agent-stacks/data/external/userAgentConfig.json) to include browser ids you wish to test (`<browser.toLowercase()>-<major>-<minor ?? 0>`).
 2. Run `pnpm run 2` to create a file called `userAgentsToTest.json` at `stacks/data/external/2-user-agents-to-test`. This file contains all the user agents that DoubleAgent should test. Grow or shrink this list based on how long you are willing to spend testing ;)
 3. Setup your SSL Certificates and Host File entries (follow directions [here](collect/servers/Certs.ts)). `Why? DoubleAgent uses cross domain requests and https domains, so your local setup needs to be able to process these.`
 

@@ -1,6 +1,6 @@
-# Ulixee Net
+# Net
 
-Ulixee networking library with built-in JSON serialization that preserves more complex types.
+Hero's networking library with built-in JSON serialization that preserves more complex types.
 
 ## License
 

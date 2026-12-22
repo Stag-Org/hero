@@ -6,11 +6,11 @@ from these classes, and records each access as a `js-path` that Core runs in the
 
 ## Where it comes from
 
-This is Ulixee's `@ulixee/awaited-dom` 1.4.2 (MIT, see `LICENSE.md`), last published in
+This is the upstream `@ulixee/awaited-dom` 1.4.2 (MIT, see `LICENSE.md`), last published in
 February 2023. The fork doesn't install `@ulixee/*` packages (#128), so the package lives here
 (#130).
 
-`base/` and `impl/` are the TypeScript that Ulixee's generator,
+`base/` and `impl/` are the TypeScript that the upstream generator,
 [noderdom](https://github.com/ulixee/noderdom), wrote to `files/2-finalized/awaited-dom/` (commit
 f8911e3, 2023-06-01). Compiled, they match the published 1.4.2 JavaScript apart from what the newer
 TypeScript emits differently. `docs.json` is the same file as in 1.4.2 (the docs generator in

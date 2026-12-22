@@ -35,8 +35,10 @@ flowchart LR
 
   subgraph profiling["Profiling"]
     bs["BrowserStack<br/>real Chrome on<br/>Windows and macOS"]
+    own["Machines we control<br/>real Chrome on a Mac<br/>or a Windows VM"]
     da["DoubleAgent server<br/>on EC2"]
     bs -- "real browsers<br/>visit probes" --> da
+    own -- "profile:self-hosted" --> da
   end
   da -- "Profiles workflows" --> data
 
@@ -50,28 +52,24 @@ flowchart LR
     mm["mini-munger<br/>Java"]
   end
 
-  npmjs[["npmjs<br/>@ulixee/* 2.0.0-alpha.34"]]
-  npmjs -- "today" --> svc
-  pkgs -. "next: MIGRATING.md" .-> svc
   pkgs -- "stag-org-hero branch" --> hs2
   hs2 -- "bundle over stdin" --> mm
   ext -- "bundle over<br/>native messaging" --> mm
 ```
 
-- **Stag-Org/hero** (this repository) is a fork of [ulixee/hero](https://github.com/ulixee/hero). It
+- **Stag-Org/hero** (this repository) is a fork of the upstream Hero repository (`ulixee/hero`). It
   builds the Hero client, Core, the browser agent, the MITM proxy and the emulators, plus the tools
   that collect browser data: DoubleAgent, the browser profiler and the emulator builder. Changes
-  from Ulixee's Hero are listed in [MIGRATING.md](./MIGRATING.md).
-- **Stag-Org/chrome-versions** (private) packages Chrome for Hero. Ulixee stopped packaging Chrome,
+  from upstream Hero are listed in [MIGRATING.md](./MIGRATING.md).
+- **Stag-Org/chrome-versions** (private) packages Chrome for Hero. Upstream stopped packaging Chrome,
   so this repository builds every new Chrome major for five operating systems and publishes
-  `@stag-org/chrome-<major>-0`. It also holds copies of Ulixee's Chrome 135 and 130 builds, published
+  `@stag-org/chrome-<major>-0`. It also holds copies of the upstream Chrome 135 and 130 builds, published
   as `@stag-org/chrome-135-0` and `@stag-org/chrome-130-0` for the weekly older-Chrome tests.
 - **The data repositories** hold what real browsers look like: user agents and browser profiles
   (`browser-profile-data`), the per-version data the emulator uses (`unblocked-emulator-data`), and
   DoubleAgent's probe data (`double-agent-probes`).
 - **The production capture service** runs on AWS and captures pages for the product. Its scraper
-  instances run Hero today from Ulixee's `@ulixee/*` 2.0.0-alpha.34 packages; the move to the fork
-  follows [MIGRATING.md](./MIGRATING.md).
+  instances run Hero.
 - **hero-scrape2** (Stag-Org/hero-scrape2, private) is the next-generation Hero capture service. Its
   `stag-org-hero` branch runs on this fork.
 - **cdp-snap-ext** (private) is a Chrome extension that captures the page a person is looking at, in
@@ -84,9 +82,11 @@ flowchart LR
 ```mermaid
 flowchart LR
   script["Your script<br/>@stag-org/hero"]
+  mcpc["AI agent<br/>via hero-mcp"]
   core["Hero Core<br/>@stag-org/hero-core<br/>sessions, plugins,<br/>session database"]
   agent["Unblocked Agent<br/>CDP browser driver"]
   emu["Emulator plugins<br/>browser emulator,<br/>human emulator"]
+  ads["Ad blocker<br/>opt-in"]
   chrome["Chrome<br/>@stag-org/chrome-N-0"]
   mitm["MITM proxy<br/>headers, HTTP/2"]
   go["Go connect binary<br/>TLS ClientHello,<br/>certificate checks"]
@@ -94,6 +94,9 @@ flowchart LR
   site[("Website")]
 
   script -- "commands over WebSocket<br/>or an in-process bridge" --> core
+  mcpc -- "MCP tools,<br/>Hero client API" --> core
+  core -.-> ads
+  ads -. "blocks requests" .-> agent
   core --> agent
   core --> emu
   emu -. "configures" .-> agent
@@ -112,12 +115,21 @@ flowchart LR
   session to a SQLite database. Core loads only the plugins registered on it, and a session answers
   only the connection that created it. One Core can serve many clients through `CoreServer`; see
   [Multiple clients](./docs/advanced-concepts/multiple-clients.md).
+- **Where Core runs.** By default `new Hero()` starts Core in the same process. `pnpm exec hero-core
+start` runs a local Core that `new Hero()` finds on its own, and the `docker/` image runs Core as a
+  service (amd64 and arm64) that clients reach through `HERO_CORE_HOST` and `HERO_CORE_AUTH_TOKEN`
+  ([docker/README.md](./docker/README.md)).
 - **Unblocked Agent** (`agent/main/`) launches Chrome and drives it over the DevTools protocol:
   pages, frames, workers, input, isolated worlds.
 - **Emulator plugins** (`plugins/`) decide what the browser claims to be. The browser emulator picks
-  a real user agent and applies that browser's screen, fonts, GPU, client hints, timezone and
-  locale, using the data in `browser-emulator-builder/data`. The human emulator moves the mouse and
-  types like a person.
+  a real user agent and applies that browser's fonts, GPU, client hints, timezone and locale, using
+  the data in `browser-emulator-builder/data`. Each session takes its screen, pixel ratio and window
+  from a real product of the emulated device. Workers get DOM polyfills so they show the emulated
+  machine's objects, and media and codec queries and WebRTC answer as the emulated machine does. The human emulator moves the mouse and
+  types like a person. The ad blocker (`plugins/ad-blocker/`, opt-in) blocks ads and trackers from
+  filter lists.
+- **MCP server** (`mcp/`, `@stag-org/hero-mcp`) is another client: it lets an AI agent drive a Hero
+  session over the Model Context Protocol ([docs](./docs/advanced-concepts/mcp-server.md)).
 - **MITM proxy** (`agent/mitm/`) sits between Chrome and the network. It puts headers in the real
   browser's order, speaks HTTP/2 the way Chrome does, and lets Hero see every request and response
   body.
@@ -160,21 +172,31 @@ flowchart TB
 1. **Package Chrome.** `Stag-Org/chrome-versions` checks every day for new stable Chrome builds,
    stores the installers for each operating system as release assets, and publishes
    `@stag-org/chrome-<major>-0` once every OS has a build. Google no longer serves installers for
-   older Chromes, so its "Mirror Ulixee Releases" workflow copies Ulixee's builds instead (Chrome
+   older Chromes, so its "Mirror Ulixee Releases" workflow copies the upstream builds instead (Chrome
    135 and 130 so far). Hero installs and looks up `@stag-org/chrome-N-0`
    packages only.
 2. **Profile real browsers.** The `Profiles` workflow sends real Chrome on BrowserStack (Windows and
    macOS) to the DoubleAgent server, which records what each browser sends and exposes: headers,
-   TLS, HTTP/2 settings, DOM properties. `Profile:DOM` adds Linux in Docker. Results land in
-   `browser-profile-data`.
+   TLS, HTTP/2 settings, DOM properties. `profile:self-hosted` does the same with Chrome on machines
+   we control, such as a Mac or a Windows VM
+   ([browser-profiler/self-hosted](./browser-profiler/self-hosted/README.md)); a browser can have
+   reference profiles from several machines (`<browser>@<machine>`, for example `@m4-pro`).
+   `Profile:DOM` dumps the DOM of Linux Chrome in Docker, and of BrowserStack browsers when asked.
+   Results land in `browser-profile-data`. `DA Probes` turns those profiles into DoubleAgent's probe
+   data (`double-agent-probes`); it is scheduled nightly but runs on schedule only when the
+   repository variable `DATA_PIPELINE_ENABLED` is `true`, and always when started by hand.
 3. **Build emulator data.** The `Emulator Data` workflow turns those profiles into the per-version
    data in `unblocked-emulator-data`, which this repository includes as a submodule.
 4. **Gate the new default.** The `Stealth Score` workflow runs Hero and a plain Chrome through open
    bot detectors and DoubleAgent on loopback, and fails only where Hero does worse than plain
    Chrome. A new Chrome becomes the default after it passes.
-5. **Release.** Pushing a `v<version>` tag runs `New Version`, which builds the Go connect binaries
-   into a GitHub release. The `Publish Packages` workflow, run with that tag, publishes the
-   `@stag-org/*` packages to GitHub Packages. The `Rsync` workflow deploys the DoubleAgent server
+5. **Release.** The `Release` workflow is started by hand from main (a dry run unless told
+   otherwise). It first checks that the version is new and set in every published package, that
+   `CHANGELOG.md` has it, that `MIGRATING.md` has nothing still marked Unreleased, and that the Test
+   Matrix passed on the commit's code (for a Markdown-only commit, on the last tested commit before
+   it). It then builds the Go connect binaries, pushes the `v<version>` tag, creates the GitHub
+   release, and calls `Publish Packages`, which publishes the `@stag-org/*` packages to GitHub
+   Packages and calls `Publish repo-tools`. See [RELEASING.md](./RELEASING.md). The `Rsync` workflow deploys the DoubleAgent server
    code. The server's EC2 instance is stopped between uses; the `DA Server` workflow starts and
    stops it through an IAM role that trusts GitHub's OIDC token (`double-agent/server/README.md`).
 
@@ -221,8 +243,7 @@ flowchart LR
   page and a list of those resources; the munger workers fetch the resources from the scraper
   instance inside the VPC and save the finished page to S3.
 - The instances are built as AMIs and deployed by AWS pipelines from private repositories.
-- Today they install Ulixee's `@ulixee/*` 2.0.0-alpha.34, and Hero downloads its own Chrome. Because
-  Hero runs on AWS, websites see a datacenter IP address unless an upstream proxy is set.
+- Because Hero runs on AWS, websites see a datacenter IP address unless an upstream proxy is set.
 
 ### hero-scrape2
 
@@ -266,7 +287,9 @@ flowchart LR
 - `agent/mitm-socket/`: `@stag-org/unblocked-agent-mitm-socket`, the Go connect binary and its Node
   wrapper.
 - `plugins/`: `@stag-org/default-browser-emulator`, `@stag-org/default-human-emulator`,
-  `@stag-org/execute-js-plugin`.
+  `@stag-org/execute-js-plugin`, `@stag-org/ad-blocker-plugin`.
+- `mcp/`: `@stag-org/hero-mcp`, the MCP server.
+- `awaited-dom/`: `@stag-org/awaited-dom`, the typed DOM classes the client exposes.
 - `specification/`, `interfaces/`, `commons/`, `net/`, `js-path/`: shared types, utilities and
   transport.
 - `real-user-agents/`: `@stag-org/real-user-agents`, the list of real browsers and operating systems
@@ -280,7 +303,12 @@ flowchart LR
   `probe-data/` is the `double-agent-probes` submodule.
 - `stealth-score/`: the Stealth Score suite.
 - `end-to-end/`: end-to-end tests, including the automation-leak probes.
-- `docs/`: user documentation. `MIGRATING.md`, `CHANGELOG.md` and `SECURITY.md` sit at the root.
+- `docker/`: the Hero image, and Hero Core as a service.
+- `testing/`: shared test helpers and fixtures; `examples/`: example scripts.
+- `tools/`: `repo-tools` (build, lint and version tools) and `docs-server` (the local docs site).
+- `v26/`: the record and check scripts of the move to Node 26 and `@stag-org`.
+- `docs/`: user documentation; `pnpm docs:dev` serves it at http://127.0.0.1:4000. `MIGRATING.md`,
+  `CHANGELOG.md`, `RELEASING.md` and `SECURITY.md` sit at the root.
 
 ## The product and the research tools
 
@@ -311,9 +339,13 @@ DoubleAgent.
 ## Tests and checks
 
 - **Test Matrix** (`lint-and-test.yml`): lint, build and the Jest suites on Linux for every push
-  and pull request; macOS on demand; Windows only when started by hand; older Chrome versions every Monday. Pushes and pull
-  requests that change only documentation (Markdown files, `docs/links.yaml`) skip it, and so does
-  the built-Javascript branch (`js-branch.yml`).
+  and pull request; macOS on demand; Windows only when started by hand; older Chrome versions and
+  the tests that need the public internet every Monday. On Linux, Jest runs in five parallel jobs:
+  three headless and two on a virtual display. A workflow-rules job tests the workflows themselves.
+  Pushes and pull requests that change only documentation (Markdown files, `docs/links.yaml`) skip
+  it, and so does the built-Javascript branch (`js-branch.yml`). A pull request that changes only
+  workflows skips the Jest jobs; a push to main never does, and every commit on main gets a
+  complete run, because a release needs a passing run on its own commit.
 - **Stealth Score** (`stealth-score.yml`): open bot detectors and DoubleAgent against Hero and a
   plain Chrome, all on loopback, plus Hero's leak probes. Runs only when started by hand (also before
   a new Chrome becomes the default). It is never a required check.
@@ -328,6 +360,9 @@ DoubleAgent.
 
 - **GitHub Actions**: builds, tests, Stealth Score, the data workflows and releases.
 - **GitHub Packages**: the `@stag-org/*` packages and `@stag-org/chrome-N-0`.
+- **Wherever Hero runs**: Core in the script's own process by default, as a local Core started with
+  `hero-core start`, or as a service in the `docker/` image (amd64 and arm64) that clients reach
+  through `HERO_CORE_HOST` and `HERO_CORE_AUTH_TOKEN`.
 - **GitHub releases**: Go connect binaries (this repository) and Chrome installers
   (`Stag-Org/chrome-versions`).
 - **AWS (EC2, S3)**: the production capture service, and the DoubleAgent server used for profiling,

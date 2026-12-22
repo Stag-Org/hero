@@ -4,7 +4,7 @@ JsPath is a serializable specification for referencing a path to a DOM node, pro
 
 This library was created as a way to create paths to methods and properties of the DOM remotely. Breaking a path into individual steps allows a library to create references to nested objects (eg, passing a Node into a function) without AST parsing a string of code. It also provides a mechanism for creating "references" to nodes (NodePointer.id), dynamically inspecting properties (appending internal state methods), and more without requiring any parsing.
 
-For a fully-typed implementation of accessing a remote DOM, refer to the [AwaitedDOM](https://docs.ulixee.org/docs/hero/basic-interfaces/awaited-dom).
+For a fully-typed implementation of accessing a remote DOM, refer to the [AwaitedDOM](../docs/basic-client/awaited-dom.md).
 
 ### IJsPath
 

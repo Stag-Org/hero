@@ -1,6 +1,6 @@
 # JsPath
 
-JsPath makes various functions available implementing the [JsPath](https://github.com/ulixee/hero/tree/main/js-path) specification.
+JsPath makes various functions available implementing the [JsPath](https://github.com/Stag-Org/hero/tree/main/js-path) specification.
 
 Concepts:
 
