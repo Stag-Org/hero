@@ -242,12 +242,15 @@ void test("the DoubleAgent server's addresses come from secrets, so the public l
           problems.push(`${name}:${index + 1}: reads vars.${variable}`);
       }
     });
-    // a job that talks to the server through the controller's URL also sees the bare host names
+    // a workflow that reaches the server by name also sees the bare host names and what they resolve to, so it
+    // names those too (GitHub masks only the secrets a job names)
     const read = secretsRead(lines);
-    if (read.has('DA_COLLECT_CONTROLLER_HOST')) {
-      for (const domain of ['DA_MAIN_DOMAIN', 'DA_CROSS_DOMAIN']) {
-        if (!read.has(domain))
-          problems.push(`${name}: names DA_COLLECT_CONTROLLER_HOST but not ${domain}`);
+    const byName = ['DA_COLLECT_CONTROLLER_HOST', 'DA_MAIN_DOMAIN', 'DA_CROSS_DOMAIN'].filter(s =>
+      read.has(s),
+    );
+    if (byName.length) {
+      for (const needed of ['DA_MAIN_DOMAIN', 'DA_CROSS_DOMAIN', 'DA_SERVER']) {
+        if (!read.has(needed)) problems.push(`${name}: names ${byName[0]} but not ${needed}`);
       }
     }
   }

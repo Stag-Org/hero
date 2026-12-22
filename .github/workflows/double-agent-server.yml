@@ -163,3 +163,4 @@ jobs:
       DA_CONTROLLER_TOKEN: ${{ secrets.DA_CONTROLLER_TOKEN }}
       DA_MAIN_DOMAIN: ${{ secrets.DA_MAIN_DOMAIN }}
       DA_CROSS_DOMAIN: ${{ secrets.DA_CROSS_DOMAIN }}
+      DA_SERVER: ${{ secrets.DA_SERVER }}

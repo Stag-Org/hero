@@ -33,10 +33,12 @@ jobs:
       # puppeteer 23 (used only by DoubleAgent's puppeteer runner) cannot unpack its Chrome download on Node 26; this job doesn't use it
       PUPPETEER_SKIP_DOWNLOAD: 'true'
       # address of your DoubleAgent collect-controller, e.g. http://da.example.com:3000. The addresses are secrets so
-      # this public log shows *** for them; the job doesn't read the two domains, it names them so the log masks them.
+      # this public log shows *** for them; the job doesn't read the domains or DA_SERVER, it names them so the log
+      # masks them.
       DA_COLLECT_CONTROLLER_HOST: ${{ secrets.DA_COLLECT_CONTROLLER_HOST }}
       DA_MAIN_DOMAIN: ${{ secrets.DA_MAIN_DOMAIN }}
       DA_CROSS_DOMAIN: ${{ secrets.DA_CROSS_DOMAIN }}
+      DA_SERVER: ${{ secrets.DA_SERVER }}
       BROWSER_ID: ${{ inputs.browserId }}
     timeout-minutes: 180
     steps:
