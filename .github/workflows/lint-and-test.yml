@@ -289,13 +289,25 @@ jobs:
           # puppeteer 23 (used only by DoubleAgent) cannot unpack its Chrome download on Node 26; no Jest test needs it
           PUPPETEER_SKIP_DOWNLOAD: 'true'
 
+      # The fonts are 157 MB, and the Ubuntu mirror once took 23 minutes to serve them to one shard: keep the packages
+      # in the Actions cache, keyed on the package list, so each job downloads only what the cache lacks
+      - name: Linux - Cache look-alike font packages
+        if: ${{ matrix.os == 'ubuntu-22.04' }}
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/lookalike-font-debs
+          key: lookalike-font-debs-ubuntu-22.04-${{ hashFiles('plugins/default-browser-emulator/lib/fonts/lookalikeFonts.ts') }}
+
       - name: Linux - Apt Install look-alike fonts (#265)
         if: ${{ matrix.os == 'ubuntu-22.04' }}
         working-directory: ./build
-        # the free fonts that stand in for the claimed system's own fonts
-        run: >-
-          sudo apt-get install -y --no-install-recommends
-          $(node -p "require('./plugins/default-browser-emulator/lib/fonts/lookalikeFonts').lookalikeFontPackages.join(' ')")
+        # the free fonts that stand in for the claimed system's own fonts; apt downloads only what the cache lacks
+        run: |
+          mkdir -p ~/lookalike-font-debs/partial
+          sudo apt-get install -y --no-install-recommends -o Dir::Cache::Archives="$HOME/lookalike-font-debs" \
+            $(node -p "require('./plugins/default-browser-emulator/lib/fonts/lookalikeFonts').lookalikeFontPackages.join(' ')")
+          # apt leaves its files root's; the cache step saves them as the runner user
+          sudo chown -R "$USER" ~/lookalike-font-debs
 
       - name: Linux - Add Chrome Env
         if: ${{ matrix.browser }}
