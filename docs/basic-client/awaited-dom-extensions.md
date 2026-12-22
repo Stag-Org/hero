@@ -71,7 +71,7 @@ For example, below is a simple hero script that collects the `h1` element:
 
 ```js
 const hero = new Hero();
-await hero.goto('https://ulixee.org');
+await hero.goto('https://example.org');
 await hero.querySelector('h1').$addToDetachedElements('title');
 console.log('Session ID: ', await hero.sessionId);
 ```
@@ -118,7 +118,7 @@ For example, below is a simple hero script that detaches the `h1` element and us
 
 ```js
 const hero = new Hero();
-await hero.goto('https://ulixee.org');
+await hero.goto('https://example.org');
 const h1Elem = await hero.querySelector('h1').$detach();
 console.log('Session ID: ', h1Elem.getAttribute('title'));
 ```
@@ -232,7 +232,7 @@ Adds syntactic sugar to run an `Array.reduce` on the results and await a reduced
 Detaches all elements of a NodeList or HTMLElementCollection and converts them to [DetachedElement](./detached-element.md). Supplying a string as the first argument adds your elements to [hero.detachedElements](./hero.md#detachedElements).
 
 ```js
-await hero.goto('https://ulixee.org');
+await hero.goto('https://example.org');
 await hero.querySelectorAll('h1 div').$addToDetachedElements('h1 divs');
 const h1 = await hero.detachedElements.getAll('h1 divs'); // will have 2 entries
 const h1Divs = h1.map(x => x.textContent);

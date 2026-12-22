@@ -7,7 +7,7 @@ DetachedElements cannot be constructed. You access it through [hero.detachedElem
 Retrieved elements are decendants of the DetachedElement not AwaitedDOM, which means they have no need for promises or awaits.
 
 ```js
-await hero.goto('https://ulixee.org');
+await hero.goto('https://example.org');
 const h1 = await hero.querySelector('h1').$waitForVisible();
 // Extract the DOM Element at this moment in time.
 await h1.$extract('title');

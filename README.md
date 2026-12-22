@@ -35,7 +35,7 @@ Once you're ready to graduate to deploying, check out the docs here: [Deploying 
   - Chrome 158: Windows 10, Windows 11, macOS 13, macOS 14, macOS 15, macOS 26, macOS 27
   - Chrome 143: Windows 10, Windows 11, macOS 12, macOS 13, macOS 14, macOS 15, macOS 26
   - Chrome 142: Windows 10, Windows 11, macOS 12, macOS 13, macOS 14, macOS 15, macOS 26
-  - Chrome 58 to 141: 83 versions with Ulixee's data (see `browser-emulator-builder/data`)
+  - Chrome 58 to 141: 83 versions with data from before the fork (see `browser-emulator-builder/data`)
 
 A Chrome version stays supported until two newer defaults have shipped. See [RELEASING.md](./RELEASING.md).
 
@@ -57,7 +57,7 @@ const Hero = require('@stag-org/hero-playground');
 })();
 ```
 
-Browse the [full API docs](https://ulixee.org/docs/hero).
+Browse the full API docs on your own machine: after `pnpm install`, run `pnpm docs:dev` and open http://127.0.0.1:4000. It serves [`docs/`](./docs) with search, and reloads as you edit. `pnpm docs:build` writes a static copy to `build-docs/`, and `pnpm docs:check` checks every page and link. Nothing is published (see [tools/docs-server](./tools/docs-server/README.md)).
 
 ## Using this Repository
 
@@ -118,5 +118,5 @@ Tests use local servers, never public websites or services, so a test run doesn'
 [double-agent]: ./double-agent
 [spec]: ./specification
 [jspath]: ./js-path
-[profiles]: https://github.com/ulixee/browser-profile-data
+[profiles]: https://github.com/Stag-Org/browser-profile-data
 [real-user-agents]: ./real-user-agents

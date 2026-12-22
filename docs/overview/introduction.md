@@ -29,8 +29,7 @@ pnpm add @stag-org/hero
 it with no options. Its settings, including the [operator switches](./configuration.md#operator-switches),
 are environment variables of that command. For a Core on another machine, start a `CoreServer` (see
 [Running Core for More Than One Client](../advanced-concepts/multiple-clients.md)) and pass its
-address and token as `connectionToCore`, or set `HERO_CORE_HOST` and `HERO_CORE_AUTH_TOKEN`. Ulixee
-Hero used Ulixee Cloud (`@ulixee/cloud`) for this, which this fork doesn't support.
+address and token as `connectionToCore`, or set `HERO_CORE_HOST` and `HERO_CORE_AUTH_TOKEN`.
 
 ## Usage
 
@@ -49,9 +48,5 @@ const Hero = require('@stag-org/hero-playground');
 ```
 
 ## Contributing
-
-See [How to Contribute](https://ulixee.org/how-to-contribute) for ways to get started.
-
-This project has a [Code of Conduct](https://ulixee.org/code-of-conduct). By interacting with this repository, organization, or community you agree to abide by its terms.
 
 We'd love your help in making Hero a better tool. Please don't hesitate to send a pull request.

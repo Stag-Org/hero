@@ -50,3 +50,4 @@ devenv.local.nix
 
 # Stealth Score full reports stay on the machine that ran the suite
 stealth-score/reports/
+build-docs

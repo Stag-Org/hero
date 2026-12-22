@@ -27,12 +27,12 @@ jobs:
       - name: Check README
         uses: becheran/mlc@c925f90a9a25e16e4c4bfa29058f6f9ffa9f0d8c # v0.21.0
         with:
-          args: ./README.md -i "https://ulixee.org/*"
+          args: ./README.md
 
       - name: Check Docs
         uses: becheran/mlc@c925f90a9a25e16e4c4bfa29058f6f9ffa9f0d8c # v0.21.0
         with:
-          args: ./docs -i "https://ulixee.org/*"
+          args: ./docs
 
   support-matrix:
     name: README support matrix (#60)

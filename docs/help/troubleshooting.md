@@ -6,13 +6,20 @@ Hero operates with a few different spawned processes:
 
 #### Browser Emulators
 
-When you install Hero, it also downloads a recent version of Chrome and emulator "data files" to mask automated and headless usage. Details of the underlying [Browser Emulators]](https://github.com/ulixee/hero/tree/main/plugins/default-browser-emulator) can be found in the [Unblocked](https://github.com/ulixee/unblocked) project.
+When you install Hero, it also downloads a recent version of Chrome and emulator "data files" to mask automated and headless usage. Details are in the [Browser Emulator](https://github.com/Stag-Org/hero/tree/main/plugins/default-browser-emulator) plugin.
 
-Browsers will be saved to a shared location on each OS. Each browser version will be downloaded only once and can be shared across multiple Hero npm installations.
+Browsers are saved to a shared folder, so each Chrome version is downloaded once and shared by every Hero installation on the machine:
 
-- Mac: ~/Library/Cache/
-- Linux: ~/.cache (environment variable XDG_CACHE_HOME)
-- Windows: ~/AppData/Local (environment variable LOCALAPPDATA)
+- macOS: `~/Library/Caches/ulixee/chrome`
+- Linux: `~/.cache/ulixee/chrome` (or `$XDG_CACHE_HOME/ulixee/chrome`)
+
+Set `BROWSERS_DIR` to use another folder. To run a Chrome that Hero didn't download, point `CHROME_<major>_BIN` (for example `CHROME_158_BIN`) at its executable.
+
+### Chrome on macOS
+
+On macOS, before Hero first launches a Chrome from its download folder, it changes the app's bundle ID from `com.google.Chrome` to `org.ulixee.chrome` and re-signs it ad hoc. Otherwise Google's updater mistakes it for the Mac's own Chrome and replaces it with the current release partway through a run. A Chrome you point at with `CHROME_<major>_BIN` is not changed.
+
+If a Chrome's major version no longer matches its package (for example after something updated it in place), launching fails with `ChromeVersionMismatchError`. Its message says how to reinstall: delete that version's folder in the download folder and install the package again.
 
 ### Debugging Logs
 
@@ -102,4 +109,4 @@ const HeroCore = require('@stag-org/hero-core');
 
 ### Problems after an upgrade
 
-If you have problems after upgrading, [let us know](https://github.com/ulixee/hero/issues).
+If you have problems after upgrading, [let us know](https://github.com/Stag-Org/hero/issues).

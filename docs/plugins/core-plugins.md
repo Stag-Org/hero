@@ -100,7 +100,7 @@ This tells Hero that the plugin is a CorePlugin. It must always be set.
 
 The following methods are optional. Add them to your plugin as needed. 
 
-NOTE: Many of these API calls allow you to tap into the underlying [Unblocked Plugin](https://github.com/ulixee/hero/tree/main/plugins) Specification ([spec](https://github.com/ulixee/hero/tree/main/specification)). You can find detailed documentation in the two projects listed above.
+NOTE: Many of these API calls allow you to tap into the underlying [Unblocked Plugin](https://github.com/Stag-Org/hero/tree/main/plugins) Specification ([spec](https://github.com/Stag-Org/hero/tree/main/specification)). You can find detailed documentation in the two projects listed above.
 
 ### configure<em>(config)</em>
 
@@ -199,7 +199,7 @@ Alter the object's values per Http2 Session.
 
 ### beforeHttpRequest<em>(request: IHttpResourceLoadDetails)</em>
 
-A callback is provided for each HTTP request where you are given the opportunity to re-order, re-case, and add or remove headers so that they resemble real browser requests. Headless Chrome is known to provide headers in different order on occasion from headed. See [https://github.com/ulixee/double-agent](https://github.com/ulixee/double-agent) for details.
+A callback is provided for each HTTP request where you are given the opportunity to re-order, re-case, and add or remove headers so that they resemble real browser requests. Headless Chrome is known to provide headers in different order on occasion from headed. See [DoubleAgent](https://github.com/Stag-Org/hero/tree/main/double-agent) for details.
 
 #### **Returns** `Promise` | `void`
 

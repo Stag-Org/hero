@@ -107,7 +107,7 @@ function render(data) {
   ];
   if (older.length) {
     lines.push(
-      `  - Chrome ${older[older.length - 1].major} to ${older[0].major}: ${older.length} versions with Ulixee's data (see \`browser-emulator-builder/data\`)`,
+      `  - Chrome ${older[older.length - 1].major} to ${older[0].major}: ${older.length} versions with data from before the fork (see \`browser-emulator-builder/data\`)`,
     );
   }
   lines.push(

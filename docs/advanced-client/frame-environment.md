@@ -100,10 +100,10 @@ Returns a constructor for a [Request](../awaited-dom/request.md) object that can
 
 ```js
 const { Request, fetch } = hero;
-const url = 'https://ulixee.org/docs';
+const url = 'https://example.org/docs';
 const request = new Request(url, {
   headers: {
-    'X-From': 'https://ulixee.org',
+    'X-From': 'https://example.org',
   },
 });
 const response = await fetch(request);
@@ -127,8 +127,8 @@ Perform a native "fetch" request in the current frame environment.
 #### **Returns**: [`Promise<Response>`](../awaited-dom/response)
 
 ```js
-const origin = 'https://ulixee.org/';
-const getUrl = 'https://ulixee.org/docs/hero';
+const origin = 'https://example.org/';
+const getUrl = 'https://example.org/docs/hero';
 
 await hero.goto(origin);
 const mainFrame = hero.mainFrameEnvironment;
@@ -138,8 +138,8 @@ const response = await mainFrame.fetch(getUrl);
 Http Post example with a body:
 
 ```js
-const origin = 'https://ulixee.org/';
-const postUrl = 'https://ulixee.org/nopost';
+const origin = 'https://example.org/';
+const postUrl = 'https://example.org/nopost';
 
 await hero.goto(origin);
 const mainFrame = hero.mainFrameEnvironment;
@@ -186,7 +186,7 @@ Perform a native `Window.getComputedStyle` request in the current frame context 
 #### **Returns**: [`Promise<CssStyleDeclaration>`](../awaited-dom/css-style-declaration.md)
 
 ```js
-await hero.goto('https://ulixee.org');
+await hero.goto('https://example.org');
 const { document, getComputedStyle } = hero.activeTab;
 const selector = document.querySelector('h1');
 const style = await getComputedStyle(selector);
@@ -195,7 +195,7 @@ const opacity = await style.getProperty('opacity');
 
 ### frameEnvironment.getComputedVisibility *(element* {#get-computed-visibility}
 
-Determines if a node from the [mainFrameEnvironment](#main-frame-environment) is visible to an end user. This method checks whether a node (or containing element.md) has:
+Determines if a node from the [mainFrameEnvironment](tab.md#main-frame-environment) is visible to an end user. This method checks whether a node (or containing element.md) has:
 
 - layout: width, height, x and y.
 - opacity: non-zero opacity.
@@ -238,7 +238,7 @@ Evaluate a JavaScript expression in the FrameEnvironment and return its value. P
 #### **Returns**: `Promise<SerializedValue>`
 
 ```js
-await hero.goto('https://ulixee.org');
+await hero.goto('https://example.org');
 const title = await hero.activeFrame.getJsValue(`document.title`);
 // a global the page defined lives in the main world
 const nextData = await hero.activeFrame.getJsValue(`window.__NEXT_DATA__`, { world: 'main' });

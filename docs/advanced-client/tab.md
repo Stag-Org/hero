@@ -139,8 +139,8 @@ Alias for [tab.mainFrameEnvironment.fetch](../advanced-client/frame-environment.
 #### **Returns**: [`Promise<Response>`](../awaited-dom/response)
 
 ```js
-const origin = 'https://ulixee.org/';
-const getUrl = 'https://ulixee.org/mission';
+const origin = 'https://example.org/';
+const getUrl = 'https://example.org/mission';
 
 await hero.goto(origin);
 const response = await hero.fetch(getUrl);
@@ -149,8 +149,8 @@ const response = await hero.fetch(getUrl);
 Http Post example with a body:
 
 ```js
-const origin = 'https://ulixee.org/';
-const postUrl = 'https://ulixee.org/nopost';
+const origin = 'https://example.org/';
+const postUrl = 'https://example.org/nopost';
 
 await hero.goto(origin);
 const response = await hero.fetch(postUrl, {
@@ -261,7 +261,7 @@ Alias for [tab.mainFrameEnvironment.getComputedStyle](../advanced-client/frame-e
 #### **Returns**: [`Promise<CssStyleDeclaration>`](../awaited-dom/css-style-declaration.md)
 
 ```js
-await hero.goto('https://ulixee.org');
+await hero.goto('https://example.org');
 const { document, getComputedStyle } = hero.activeTab;
 const selector = document.querySelector('h1');
 const style = await getComputedStyle(selector);
@@ -285,7 +285,7 @@ Alias for [tab.mainFrameEnvironment.getJsValue](../advanced-client/frame-environ
 #### **Returns**: `Promise<SerializedValue>`
 
 ```js
-await hero.goto('https://ulixee.org');
+await hero.goto('https://example.org');
 const navigatorAgent = await hero.activeTab.getJsValue(`navigator.userAgent`);
 ```
 
@@ -400,9 +400,9 @@ When your script fails to click on `#field1` (line 12 above), the `CookieModal` 
 
 Now your script is no longer obstructed and will re-resume clicking on `#field1` (line 12 above).
 
-You might find it useful to continue to accumulate FlowHandlers as you encounter edge cases in your script. In the default case, your individual commands will be retried when a FlowHandler can resolve your page state. In more advanced cases, you might find that you need to resume a "block" of activities. To handle these cases, we have [FlowCommands](#flow-commands).
+You might find it useful to continue to accumulate FlowHandlers as you encounter edge cases in your script. In the default case, your individual commands will be retried when a FlowHandler can resolve your page state. In more advanced cases, you might find that you need to resume a "block" of activities. To handle these cases, we have [FlowCommands](#flow-command).
 
-[FlowCommands](#flow-commands) are simply ways to group a series of commands together. When an AwaitedDOM error occurs, a Flow Command will re-rerun the entire block. In the example above, your interaction might have many steps. You would want to ensure all steps are run when a failure is encountered.
+[FlowCommands](#flow-command) are simply ways to group a series of commands together. When an AwaitedDOM error occurs, a Flow Command will re-rerun the entire block. In the example above, your interaction might have many steps. You would want to ensure all steps are run when a failure is encountered.
 
 ```js
 await hero.flowCommand(async () => {
@@ -477,7 +477,7 @@ Waits for a challenge page in this tab (an interstitial or a widget such as Clou
 
 Wait until a specific element is present in the dom of the [mainFrameEnvironment](#main-frame-environment).
 
-Alias for [tab.mainFrameEnvironment.waitForElement](../advanced-client/frame-environment.md#wait-for-element.md).
+Alias for [tab.mainFrameEnvironment.waitForElement](../advanced-client/frame-environment.md#wait-for-element).
 
 #### **Arguments**:
 
@@ -528,16 +528,16 @@ NOTE: Null access exceptions are ignored, so you don't need to worry about indiv
 ```js
 await hero.waitForState({
   all(assert) {
-    assert(hero.url, url => url === 'https://ulixee.org'); // once the url is resolved, it will be checked against https://ulixee.org
+    assert(hero.url, url => url === 'https://example.org'); // once the url is resolved, it will be checked against https://example.org
     assert(hero.isPaintingStable); // the default function evaluates if the result is true
   },
 });
 
-await hero.goto('https://ulixee.org');
+await hero.goto('https://example.org');
 
 await hero.waitForState({
   all(assert) {
-    assert(hero.url, 'https://ulixee.org'); // a value will be tested for equality
+    assert(hero.url, 'https://example.org'); // a value will be tested for equality
     assert(hero.isPaintingStable);
     assert(
       hero.document.querySelector('h1').textContent,
@@ -551,7 +551,7 @@ WaitForState can be optionally shortened to the callback:
 
 ```js
 await hero.waitForState(assert => {
-  assert(hero.url, 'https://ulixee.org'); // a value will be tested for equality
+  assert(hero.url, 'https://example.org'); // a value will be tested for equality
   assert(hero.isPaintingStable);
   assert(
     hero.document.querySelector('h1').textContent, 
