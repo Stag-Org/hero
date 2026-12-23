@@ -334,6 +334,12 @@ jobs:
         if: ${{ matrix.os == 'ubuntu-22.04' && matrix.node-version == 26 && (matrix.shard == '' || matrix.shard == '1/3') && matrix.mode != 'virtual' }}
         run: node --test tools/repo-tools/test/*.test.js
 
+      - name: Repo tools match their published version (#59)
+        # a change to tools/repo-tools needs a new version, or DoubleAgent keeps installing the old code under the
+        # same number (1.2.0 was published, then changed three times)
+        if: ${{ matrix.os == 'ubuntu-22.04' && matrix.node-version == 26 && (matrix.shard == '' || matrix.shard == '1/3') && matrix.mode != 'virtual' }}
+        run: node tools/repo-tools/bin/published-check.js
+
       - name: Strict TypeScript for the packages that pass it (#59)
         # each package with a tsconfig.strict.json compiles with strict: true; see issue #59 for the rest
         if: ${{ matrix.os == 'ubuntu-22.04' && matrix.node-version == 26 && (matrix.shard == '' || matrix.shard == '2/3') && matrix.mode != 'virtual' }}
