@@ -10,7 +10,10 @@ const result = undeclaredDependencies(process.cwd());
 const lines = [];
 for (const [dir, names] of Object.entries(result)) {
   for (const [name, files] of Object.entries(names)) {
-    lines.push(`${dir}/package.json: imports ${name} without declaring it (${files.join(', ')})`);
+    const problem = name.startsWith('@types/')
+      ? `needs ${name}: it imports that package, which has no types of its own,`
+      : `imports ${name} without declaring it`;
+    lines.push(`${dir}/package.json: ${problem} (${files.join(', ')})`);
   }
 }
 if (lines.length) {

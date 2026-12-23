@@ -56,3 +56,18 @@ void test('lists undeclared imports per package; declared, @types-typed and opti
     'packages/b': { 'b-missing': ['index.js'] },
   });
 });
+
+void test('a TypeScript import of an untyped package needs its @types package, when the repository has one', () => {
+  const dir = project({
+    'pnpm-workspace.yaml': 'packages:\n  - packages/*\n',
+    'packages/a/package.json': { name: 'a', dependencies: { untyped: '1', typed: '1' } },
+    'packages/a/index.ts': "import u from 'untyped';\nimport t from 'typed';",
+    'packages/a/script.js': "require('untyped');",
+    'packages/a/node_modules/untyped/package.json': { name: 'untyped', main: 'index.js' },
+    'packages/a/node_modules/typed/package.json': { name: 'typed', types: 'index.d.ts' },
+    'packages/b/package.json': { name: 'b', devDependencies: { '@types/untyped': '1' } },
+  });
+  assert.deepEqual(undeclaredDependencies(dir), {
+    'packages/a': { '@types/untyped': ['index.ts'] },
+  });
+});
