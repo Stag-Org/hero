@@ -324,6 +324,9 @@ importers:
       '@stag-org/unblocked-agent-testing':
         specifier: 2.0.0-alpha.40
         version: link:../testing
+      '@types/ws':
+        specifier: ^7.4.7
+        version: 7.4.7
       image-size:
         specifier: ^1.0.1
         version: 1.1.1
@@ -706,6 +709,9 @@ importers:
       '@types/better-sqlite3':
         specifier: ^7.6.11
         version: 7.6.11
+      '@types/ws':
+        specifier: ^7.4.7
+        version: 7.4.7
       proxy:
         specifier: ^2.2.0
         version: 2.2.0(supports-color@8.1.1)
@@ -1521,6 +1527,9 @@ importers:
       '@stag-org/unblocked-specification':
         specifier: 2.0.0-alpha.40
         version: link:../specification
+      '@types/ws':
+        specifier: ^7.4.7
+        version: 7.4.7
       patchright:
         specifier: 1.66.0
         version: 1.66.0
@@ -1747,6 +1756,9 @@ importers:
       '@stag-org/unblocked-agent-testing':
         specifier: 2.0.0-alpha.40
         version: link:../../agent/testing
+      '@types/ua-parser-js':
+        specifier: ^0.7.36
+        version: 0.7.39
       fpcollect:
         specifier: ^1.0.4
         version: 1.0.5

@@ -17,6 +17,7 @@
   },
   "devDependencies": {
     "@stag-org/unblocked-agent-testing": "2.0.0-alpha.40",
+    "@types/ws": "^7.4.7",
     "image-size": "^1.0.1",
     "vue": "^3.4.30"
   },
