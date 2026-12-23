@@ -26,6 +26,7 @@ packages:
   - double-agent/collect/plugins/*
   - double-agent/collect-controller
   - double-agent/config
+  - double-agent/docs
   - double-agent/runner
   - double-agent/tls-server
   - double-agent-stacks

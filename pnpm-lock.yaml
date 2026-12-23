@@ -1418,6 +1418,15 @@ importers:
         specifier: 2.0.0-alpha.40
         version: link:../../real-user-agents
 
+  double-agent/docs:
+    dependencies:
+      '@double-agent/analyze':
+        specifier: 2.0.0-alpha.40
+        version: link:../analyze
+      '@double-agent/collect':
+        specifier: 2.0.0-alpha.40
+        version: link:../collect
+
   double-agent/runner:
     dependencies:
       '@double-agent/analyze':
