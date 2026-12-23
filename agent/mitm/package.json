@@ -1,17 +1,17 @@
 {
   "name": "@stag-org/unblocked-agent-mitm",
-  "version": "2.0.0-alpha.39",
+  "version": "2.0.0-alpha.40",
   "description": "Man-in-the-middle proxy to fix chrome request/response",
   "main": "index.js",
   "dependencies": {
-    "@stag-org/commons": "2.0.0-alpha.39",
-    "@stag-org/unblocked-agent-mitm-socket": "2.0.0-alpha.39",
-    "@stag-org/unblocked-specification": "2.0.0-alpha.39",
+    "@stag-org/commons": "2.0.0-alpha.40",
+    "@stag-org/unblocked-agent-mitm-socket": "2.0.0-alpha.40",
+    "@stag-org/unblocked-specification": "2.0.0-alpha.40",
     "dns-packet": "^5.2.4",
     "moment": "^2.29.4"
   },
   "devDependencies": {
-    "@stag-org/unblocked-agent-testing": "2.0.0-alpha.39",
+    "@stag-org/unblocked-agent-testing": "2.0.0-alpha.40",
     "@types/node": "^18.19.10",
     "@types/ws": "^7.4.7",
     "http-proxy-agent": "^7.0.2",

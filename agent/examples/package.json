@@ -1,9 +1,9 @@
 {
   "name": "@stag-org/unblocked-agent-examples",
   "private": true,
-  "version": "2.0.0-alpha.39",
+  "version": "2.0.0-alpha.40",
   "dependencies": {
-    "@stag-org/js-path": "2.0.0-alpha.39",
-    "@stag-org/unblocked-agent": "2.0.0-alpha.39"
+    "@stag-org/js-path": "2.0.0-alpha.40",
+    "@stag-org/unblocked-agent": "2.0.0-alpha.40"
   }
 }

@@ -3,6 +3,27 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [2.0.0-alpha.40](https://github.com/Stag-Org/hero/compare/v2.0.0-alpha.39...v2.0.0-alpha.40) (2026-12-22)
+
+### Bug Fixes
+
+* **default-browser-emulator:** a worker's DOM polyfill runs once Chrome has given the worker all its globals (Chrome 158 adds about 95, such as `BarcodeDetector`, WebGPU and WebCodecs, when the worker starts) and before any of the worker's own code. Before, a Windows profile on a macOS host kept `BarcodeDetector` in workers, and a macOS profile on Linux placed members in the wrong order. Service workers get the polyfill at once, as before. (part of #305, PR 327)
+* **specification:** `IWorker.evaluateBeforeScriptExecution(expression)` runs an expression in a worker at Chrome's `beforeScriptExecution` breakpoint, after every global exists and before the worker's script. (part of #305, PR 327)
+* **real-user-agents:** the user-agent and stable Chrome version data are up to date, and include Chrome 160. The default Chrome doesn't change.
+* **default-browser-emulator:** the emulator data is up to date.
+
+### Build
+
+* The Release workflow can release a commit on `main` that changed only Markdown, by the last earlier commit whose Test Matrix run passed. The DoubleAgent server's addresses come from repository secrets, and DA Check masks them in its logs. (PR 316, PR 318)
+* The Test Matrix shards Jest, runs the virtual display tests in parallel, and on pull requests skips the tests for changes to workflows only. (PR 317)
+* The profile update workflow pushes to hero with the data push token. (PR 315)
+
+### Documentation
+
+* `pnpm docs:dev` serves the documentation locally (`tools/docs-server`), with diagrams; the docs cover the fork's changes and no longer point to Ulixee. (PR 321, PR 322, PR 325)
+* The Architecture page (`docs/overview/arch.md`, formerly `ARCH.md`) is up to date, and Distributed Parts lists the parts of Hero that live outside this repository. (PR 322, PR 323, PR 324, PR 325, PR 329)
+* The DoubleAgent evaluation is up to date with the work done since it was written. (PR 326)
+
 # [2.0.0-alpha.39](https://github.com/Stag-Org/hero/compare/v2.0.0-alpha.38...v2.0.0-alpha.39) (2026-12-21)
 
 ### BREAKING CHANGES

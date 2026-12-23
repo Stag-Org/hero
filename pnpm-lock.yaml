@@ -279,10 +279,10 @@ importers:
   agent/examples:
     dependencies:
       '@stag-org/js-path':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../js-path
       '@stag-org/unblocked-agent':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../main
 
   agent/main:
@@ -294,16 +294,16 @@ importers:
         specifier: ^1.3.1
         version: 1.3.1(supports-color@8.1.1)
       '@stag-org/commons':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../commons
       '@stag-org/js-path':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../js-path
       '@stag-org/unblocked-agent-mitm':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../mitm
       '@stag-org/unblocked-specification':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../specification
       devtools-protocol:
         specifier: ^0.0.1137505
@@ -319,7 +319,7 @@ importers:
         version: 8.18.0
     devDependencies:
       '@stag-org/unblocked-agent-testing':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../testing
       image-size:
         specifier: ^1.0.1
@@ -331,13 +331,13 @@ importers:
   agent/mitm:
     dependencies:
       '@stag-org/commons':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../commons
       '@stag-org/unblocked-agent-mitm-socket':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../mitm-socket
       '@stag-org/unblocked-specification':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../specification
       dns-packet:
         specifier: ^5.2.4
@@ -347,7 +347,7 @@ importers:
         version: 2.30.1
     devDependencies:
       '@stag-org/unblocked-agent-testing':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../testing
       '@types/node':
         specifier: ^18.19.10
@@ -368,17 +368,17 @@ importers:
   agent/mitm-socket:
     dependencies:
       '@stag-org/commons':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../commons
       '@stag-org/unblocked-specification':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../specification
       nanoid:
         specifier: ^3.3.11
         version: 3.3.11
     devDependencies:
       '@stag-org/unblocked-agent-testing':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../testing
       '@types/ws':
         specifier: ^7.2.4
@@ -402,19 +402,19 @@ importers:
         specifier: ^13.0.0
         version: 13.1.0
       '@stag-org/commons':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../commons
       '@stag-org/unblocked-agent':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../main
       '@stag-org/unblocked-agent-mitm':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../mitm
       '@stag-org/unblocked-agent-mitm-socket':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../mitm-socket
       '@stag-org/unblocked-specification':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../specification
       http-proxy-agent:
         specifier: ^7.0.2
@@ -445,77 +445,77 @@ importers:
   awaited-dom:
     dependencies:
       '@stag-org/js-path':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../js-path
 
   browser-emulator-builder:
     dependencies:
       '@double-agent/analyze':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../double-agent/analyze
       '@double-agent/analyze-http-basic-headers':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../double-agent/analyze/plugins/http-basic-headers
       '@double-agent/collect':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../double-agent/collect
       '@double-agent/collect-browser-codecs':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../double-agent/collect/plugins/browser-codecs
       '@double-agent/collect-browser-dom-environment':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../double-agent/collect/plugins/browser-dom-environment
       '@double-agent/collect-browser-fonts':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../double-agent/collect/plugins/browser-fonts
       '@double-agent/collect-browser-speech':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../double-agent/collect/plugins/browser-speech
       '@double-agent/collect-http-basic-headers':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../double-agent/collect/plugins/http-basic-headers
       '@double-agent/collect-http-ua-hints':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../double-agent/collect/plugins/http-ua-hints
       '@double-agent/collect-http2-session':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../double-agent/collect/plugins/http2-session
       '@double-agent/collect-tls-clienthello':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../double-agent/collect/plugins/tls-clienthello
       '@stag-org/commons':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../commons
       '@stag-org/real-user-agents':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../real-user-agents
       '@stag-org/unblocked-browser-profiler':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../browser-profiler/main
       '@stag-org/unblocked-browser-profiler-dom-bridger':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../browser-profiler/dom-bridger
       '@stag-org/unblocked-specification':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../specification
       lodash:
         specifier: ^4.17.20
         version: 4.17.21
     devDependencies:
       '@stag-org/unblocked-agent-testing':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../agent/testing
 
   browser-profiler/dom-bridger:
     dependencies:
       '@stag-org/commons':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../commons
       '@stag-org/unblocked-browser-profiler':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../main
       '@stag-org/unblocked-specification':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../specification
       lodash:
         specifier: ^4.17.20
@@ -524,25 +524,25 @@ importers:
   browser-profiler/main:
     dependencies:
       '@double-agent/collect':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../double-agent/collect
       '@double-agent/config':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../double-agent/config
       '@double-agent/runner':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../double-agent/runner
       '@stag-org/chrome-app':
         specifier: ^1.3.1
         version: 1.3.1(supports-color@8.1.1)
       '@stag-org/commons':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../commons
       '@stag-org/double-agent-stacks':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../double-agent-stacks
       '@stag-org/real-user-agents':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../real-user-agents
       '@types/selenium-webdriver':
         specifier: ^4.1.5
@@ -575,35 +575,35 @@ importers:
   client:
     dependencies:
       '@stag-org/awaited-dom':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../awaited-dom
       '@stag-org/commons':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../commons
       '@stag-org/hero-interfaces':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../interfaces
       '@stag-org/hero-plugin-utils':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../plugin-utils
       '@stag-org/js-path':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../js-path
       '@stag-org/net':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../net
       '@stag-org/unblocked-specification':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../specification
       linkedom:
         specifier: ^0.14.11
         version: 0.14.26
     devDependencies:
       '@stag-org/hero-core':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../core
       '@stag-org/hero-testing':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../testing
 
   commons:
@@ -634,43 +634,43 @@ importers:
   core:
     dependencies:
       '@stag-org/ad-blocker-plugin':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../plugins/ad-blocker
       '@stag-org/awaited-dom':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../awaited-dom
       '@stag-org/commons':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../commons
       '@stag-org/default-browser-emulator':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../plugins/default-browser-emulator
       '@stag-org/default-human-emulator':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../plugins/default-human-emulator
       '@stag-org/hero-interfaces':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../interfaces
       '@stag-org/hero-plugin-utils':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../plugin-utils
       '@stag-org/hero-timetravel':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../timetravel
       '@stag-org/js-path':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../js-path
       '@stag-org/net':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../net
       '@stag-org/unblocked-agent':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../agent/main
       '@stag-org/unblocked-agent-mitm':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../agent/mitm
       '@stag-org/unblocked-specification':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../specification
       better-sqlite3:
         specifier: ^12.10.0
@@ -692,10 +692,10 @@ importers:
         specifier: ^1.3.1
         version: 1.3.1(supports-color@8.1.1)
       '@stag-org/hero':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../client
       '@stag-org/hero-testing':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../testing
       '@types/better-sqlite3':
         specifier: ^7.6.11
@@ -707,31 +707,31 @@ importers:
   double-agent-stacks:
     dependencies:
       '@double-agent/collect':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../double-agent/collect
       '@double-agent/collect-controller':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../double-agent/collect-controller
       '@double-agent/config':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../double-agent/config
       '@double-agent/runner':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../double-agent/runner
       '@stag-org/commons':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../commons
       '@stag-org/default-browser-emulator':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../plugins/default-browser-emulator
       '@stag-org/default-human-emulator':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../plugins/default-human-emulator
       '@stag-org/real-user-agents':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../real-user-agents
       '@stag-org/unblocked-agent':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../agent/main
       commander:
         specifier: ^9.5.0
@@ -750,16 +750,16 @@ importers:
   double-agent/analyze:
     dependencies:
       '@double-agent/collect':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../collect
       '@double-agent/config':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../config
       '@stag-org/commons':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../commons
       '@stag-org/real-user-agents':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../real-user-agents
       humanize-string:
         specifier: ^2.1.0
@@ -777,10 +777,10 @@ importers:
   double-agent/analyze/plugins/browser-codecs:
     dependencies:
       '@double-agent/analyze':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../..
       '@double-agent/collect-browser-codecs':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../../collect/plugins/browser-codecs
       csv-parse:
         specifier: ^4.8.5
@@ -792,16 +792,16 @@ importers:
   double-agent/analyze/plugins/browser-dom-environment:
     dependencies:
       '@double-agent/analyze':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../..
       '@double-agent/collect':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../../collect
       '@double-agent/collect-browser-dom-environment':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../../collect/plugins/browser-dom-environment
       '@double-agent/config':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../../config
       csv-parse:
         specifier: ^4.8.5
@@ -813,10 +813,10 @@ importers:
   double-agent/analyze/plugins/browser-fingerprints:
     dependencies:
       '@double-agent/analyze':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../..
       '@double-agent/collect-browser-fingerprints':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../../collect/plugins/browser-fingerprints
       source-map-support:
         specifier: ^0.5.16
@@ -825,37 +825,37 @@ importers:
   double-agent/analyze/plugins/browser-fonts:
     dependencies:
       '@double-agent/analyze':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../..
       '@double-agent/collect-browser-fonts':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../../collect/plugins/browser-fonts
 
   double-agent/analyze/plugins/browser-speech:
     dependencies:
       '@double-agent/analyze':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../..
       '@double-agent/collect-browser-speech':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../../collect/plugins/browser-speech
 
   double-agent/analyze/plugins/browser-webrtc:
     dependencies:
       '@double-agent/analyze':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../..
       '@double-agent/collect-browser-webrtc':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../../collect/plugins/browser-webrtc
 
   double-agent/analyze/plugins/http-assets:
     dependencies:
       '@double-agent/analyze':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../..
       '@double-agent/collect-http-assets':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../../collect/plugins/http-assets
       source-map-support:
         specifier: ^0.5.16
@@ -864,10 +864,10 @@ importers:
   double-agent/analyze/plugins/http-basic-cookies:
     dependencies:
       '@double-agent/analyze':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../..
       '@double-agent/collect-http-basic-cookies':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../../collect/plugins/http-basic-cookies
       source-map-support:
         specifier: ^0.5.16
@@ -876,10 +876,10 @@ importers:
   double-agent/analyze/plugins/http-basic-headers:
     dependencies:
       '@double-agent/analyze':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../..
       '@double-agent/collect-http-basic-headers':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../../collect/plugins/http-basic-headers
       source-map-support:
         specifier: ^0.5.16
@@ -888,19 +888,19 @@ importers:
   double-agent/analyze/plugins/http-ua-hints:
     dependencies:
       '@double-agent/analyze':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../..
       '@double-agent/collect-http-ua-hints':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../../collect/plugins/http-ua-hints
 
   double-agent/analyze/plugins/http-websockets:
     dependencies:
       '@double-agent/analyze':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../..
       '@double-agent/collect-http-websockets':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../../collect/plugins/http-websockets
       source-map-support:
         specifier: ^0.5.16
@@ -909,10 +909,10 @@ importers:
   double-agent/analyze/plugins/http-xhr:
     dependencies:
       '@double-agent/analyze':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../..
       '@double-agent/collect-http-basic-headers':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../../collect/plugins/http-basic-headers
       source-map-support:
         specifier: ^0.5.16
@@ -921,10 +921,10 @@ importers:
   double-agent/analyze/plugins/http2-session:
     dependencies:
       '@double-agent/analyze':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../..
       '@double-agent/collect-http2-session':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../../collect/plugins/http2-session
       source-map-support:
         specifier: ^0.5.16
@@ -933,37 +933,37 @@ importers:
   double-agent/analyze/plugins/http3-upgrade:
     dependencies:
       '@double-agent/analyze':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../..
       '@double-agent/collect-http3-upgrade':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../../collect/plugins/http3-upgrade
 
   double-agent/analyze/plugins/ip-location:
     dependencies:
       '@double-agent/analyze':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../..
       '@double-agent/collect-ip-location':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../../collect/plugins/ip-location
 
   double-agent/analyze/plugins/tcp:
     dependencies:
       '@double-agent/analyze':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../..
       '@double-agent/collect':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../../collect
       '@double-agent/collect-tcp':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../../collect/plugins/tcp
       '@double-agent/config':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../../config
       '@stag-org/real-user-agents':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../../../real-user-agents
       source-map-support:
         specifier: ^0.5.16
@@ -972,13 +972,13 @@ importers:
   double-agent/analyze/plugins/tls-clienthello:
     dependencies:
       '@double-agent/analyze':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../..
       '@double-agent/collect-tls-clienthello':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../../collect/plugins/tls-clienthello
       '@double-agent/tls-server':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../../tls-server
       source-map-support:
         specifier: ^0.5.16
@@ -987,16 +987,16 @@ importers:
   double-agent/collect:
     dependencies:
       '@double-agent/collect-controller':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../collect-controller
       '@double-agent/config':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../config
       '@double-agent/tls-server':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../tls-server
       '@stag-org/commons':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../commons
       axios:
         specifier: ^1.7.7
@@ -1042,16 +1042,16 @@ importers:
   double-agent/collect-controller:
     dependencies:
       '@double-agent/collect':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../collect
       '@double-agent/config':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../config
       '@stag-org/commons':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../commons
       '@stag-org/real-user-agents':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../real-user-agents
       axios:
         specifier: ^1.7.7
@@ -1106,7 +1106,7 @@ importers:
   double-agent/collect/plugins/browser-codecs:
     dependencies:
       '@double-agent/collect':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../..
       csv-parse:
         specifier: ^4.8.5
@@ -1118,13 +1118,13 @@ importers:
   double-agent/collect/plugins/browser-dom-environment:
     dependencies:
       '@double-agent/collect':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../..
 
   double-agent/collect/plugins/browser-fingerprints:
     dependencies:
       '@double-agent/collect':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../..
       cookie:
         specifier: ^0.4.0
@@ -1133,16 +1133,16 @@ importers:
   double-agent/collect/plugins/browser-fonts:
     dependencies:
       '@double-agent/collect':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../..
 
   double-agent/collect/plugins/browser-speech:
     dependencies:
       '@double-agent/collect':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../..
       '@double-agent/config':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../../config
     devDependencies:
       '@types/diff':
@@ -1152,19 +1152,19 @@ importers:
   double-agent/collect/plugins/browser-webrtc:
     dependencies:
       '@double-agent/collect':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../..
       '@double-agent/config':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../../config
 
   double-agent/collect/plugins/http-assets:
     dependencies:
       '@double-agent/collect':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../..
       '@double-agent/config':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../../config
       axios:
         specifier: ^1.7.7
@@ -1189,13 +1189,13 @@ importers:
   double-agent/collect/plugins/http-basic-cookies:
     dependencies:
       '@double-agent/collect':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../..
       '@double-agent/config':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../../config
       '@stag-org/real-user-agents':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../../../real-user-agents
       cookie:
         specifier: ^0.4.0
@@ -1223,10 +1223,10 @@ importers:
   double-agent/collect/plugins/http-basic-headers:
     dependencies:
       '@double-agent/collect':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../..
       '@double-agent/config':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../../config
       diff:
         specifier: ^4.0.2
@@ -1248,10 +1248,10 @@ importers:
   double-agent/collect/plugins/http-ua-hints:
     dependencies:
       '@double-agent/collect':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../..
       '@double-agent/config':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../../config
     devDependencies:
       '@types/diff':
@@ -1261,10 +1261,10 @@ importers:
   double-agent/collect/plugins/http-websockets:
     dependencies:
       '@double-agent/collect':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../..
       '@double-agent/config':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../../config
       axios:
         specifier: ^1.7.7
@@ -1289,10 +1289,10 @@ importers:
   double-agent/collect/plugins/http-xhr:
     dependencies:
       '@double-agent/collect':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../..
       '@double-agent/config':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../../config
       axios:
         specifier: ^1.7.7
@@ -1317,28 +1317,28 @@ importers:
   double-agent/collect/plugins/http2-session:
     dependencies:
       '@double-agent/collect':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../..
       '@double-agent/config':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../../config
 
   double-agent/collect/plugins/http3-upgrade:
     dependencies:
       '@double-agent/collect':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../..
       '@double-agent/config':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../../config
 
   double-agent/collect/plugins/ip-location:
     dependencies:
       '@double-agent/collect':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../..
       '@double-agent/config':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../../config
       mmdb-lib:
         specifier: ^3.0.5
@@ -1347,10 +1347,10 @@ importers:
   double-agent/collect/plugins/tcp:
     dependencies:
       '@double-agent/collect':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../..
       '@double-agent/config':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../../config
       source-map-support:
         specifier: ^0.5.16
@@ -1363,49 +1363,49 @@ importers:
   double-agent/collect/plugins/tls-clienthello:
     dependencies:
       '@double-agent/collect':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../..
       '@double-agent/config':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../../config
       '@double-agent/tls-server':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../../tls-server
 
   double-agent/config:
     dependencies:
       '@double-agent/analyze':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../analyze
       '@double-agent/collect':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../collect
       '@stag-org/commons':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../commons
       '@stag-org/real-user-agents':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../real-user-agents
 
   double-agent/runner:
     dependencies:
       '@double-agent/analyze':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../analyze
       '@double-agent/collect':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../collect
       '@double-agent/collect-controller':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../collect-controller
       '@double-agent/config':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../config
       '@stag-org/commons':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../commons
       '@stag-org/real-user-agents':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../real-user-agents
       commander:
         specifier: ^9.5.0
@@ -1427,59 +1427,59 @@ importers:
   double-agent/tls-server:
     dependencies:
       '@double-agent/config':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../config
       '@stag-org/commons':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../commons
 
   end-to-end:
     dependencies:
       '@stag-org/commons':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../commons
       '@stag-org/execute-js-plugin':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../plugins/execute-js
       '@stag-org/hero':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../client
       '@stag-org/hero-core':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../core
       '@stag-org/hero-interfaces':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../interfaces
       '@stag-org/net':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../net
     devDependencies:
       '@stag-org/awaited-dom':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../awaited-dom
       '@stag-org/default-browser-emulator':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../plugins/default-browser-emulator
       '@stag-org/default-human-emulator':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../plugins/default-human-emulator
       '@stag-org/hero-plugin-utils':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../plugin-utils
       '@stag-org/hero-testing':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../testing
       '@stag-org/hero-timetravel':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../timetravel
       '@stag-org/unblocked-agent':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../agent/main
       '@stag-org/unblocked-agent-mitm':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../agent/mitm
       '@stag-org/unblocked-specification':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../specification
       patchright:
         specifier: 1.66.0
@@ -1494,16 +1494,16 @@ importers:
   interfaces:
     dependencies:
       '@stag-org/awaited-dom':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../awaited-dom
       '@stag-org/commons':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../commons
       '@stag-org/js-path':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../js-path
       '@stag-org/unblocked-specification':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../specification
       devtools-protocol:
         specifier: ^0.0.1137505
@@ -1517,16 +1517,16 @@ importers:
         specifier: ^1.32.2
         version: 1.32.2(supports-color@8.1.1)(zod@3.25.76)
       '@stag-org/awaited-dom':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../awaited-dom
       '@stag-org/hero':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../client
       '@stag-org/hero-core':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../core
       '@stag-org/net':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../net
       turndown:
         specifier: ^7.2.5
@@ -1539,13 +1539,13 @@ importers:
         version: 3.25.76
     devDependencies:
       '@stag-org/commons':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../commons
       '@stag-org/hero-testing':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../testing
       '@stag-org/unblocked-agent-mitm':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../agent/mitm
       '@types/turndown':
         specifier: ^5.0.5
@@ -1554,7 +1554,7 @@ importers:
   net:
     dependencies:
       '@stag-org/commons':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../commons
       ws:
         specifier: ^8.18.0
@@ -1567,28 +1567,28 @@ importers:
   playground:
     dependencies:
       '@stag-org/commons':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../commons
       '@stag-org/hero':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../client
       '@stag-org/hero-core':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../core
       '@stag-org/net':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../net
 
   plugin-utils:
     dependencies:
       '@stag-org/commons':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../commons
       '@stag-org/hero-interfaces':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../interfaces
       '@stag-org/unblocked-specification':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../specification
 
   plugins/ad-blocker:
@@ -1597,16 +1597,16 @@ importers:
         specifier: ^2.20.3
         version: 2.20.3
       '@stag-org/commons':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../commons
       '@stag-org/hero-interfaces':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../interfaces
       '@stag-org/hero-plugin-utils':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../plugin-utils
       '@stag-org/unblocked-specification':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../specification
 
   plugins/default-browser-emulator:
@@ -1615,16 +1615,16 @@ importers:
         specifier: ^1.3.1
         version: 1.3.1(supports-color@8.1.1)
       '@stag-org/commons':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../commons
       '@stag-org/real-user-agents':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../real-user-agents
       '@stag-org/unblocked-agent-mitm-socket':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../agent/mitm-socket
       '@stag-org/unblocked-specification':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../specification
       compare-versions:
         specifier: ^6.1.0
@@ -1643,13 +1643,13 @@ importers:
         version: 1.0.39
     devDependencies:
       '@stag-org/unblocked-agent':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../agent/main
       '@stag-org/unblocked-agent-mitm':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../agent/mitm
       '@stag-org/unblocked-agent-testing':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../agent/testing
       fpcollect:
         specifier: ^1.0.4
@@ -1667,57 +1667,57 @@ importers:
   plugins/default-human-emulator:
     dependencies:
       '@stag-org/commons':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../commons
       '@stag-org/unblocked-specification':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../specification
     devDependencies:
       '@stag-org/js-path':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../js-path
       '@stag-org/unblocked-agent':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../agent/main
       '@stag-org/unblocked-agent-testing':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../agent/testing
 
   plugins/execute-js:
     dependencies:
       '@stag-org/hero-interfaces':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../interfaces
       '@stag-org/hero-plugin-utils':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../plugin-utils
     devDependencies:
       '@stag-org/commons':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../commons
       '@stag-org/execute-js-plugin':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: 'link:'
       '@stag-org/hero':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../client
       '@stag-org/hero-core':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../core
       '@stag-org/hero-testing':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../testing
       '@stag-org/net':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../../net
 
   real-user-agents:
     dependencies:
       '@stag-org/commons':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../commons
       '@stag-org/unblocked-specification':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../specification
       compare-versions:
         specifier: ^6.1.0
@@ -1727,7 +1727,7 @@ importers:
         version: 1.0.39
     devDependencies:
       '@stag-org/unblocked-agent':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../agent/main
       '@types/selenium-webdriver':
         specifier: ^4.1.5
@@ -1757,59 +1757,59 @@ importers:
   specification:
     dependencies:
       '@stag-org/js-path':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../js-path
       devtools-protocol:
         specifier: ^0.0.1137505
         version: 0.0.1137505
     devDependencies:
       '@stag-org/commons':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../commons
 
   stealth-score:
     dependencies:
       '@double-agent/analyze':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../double-agent/analyze
       '@double-agent/analyze-http2-session':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../double-agent/analyze/plugins/http2-session
       '@double-agent/collect':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../double-agent/collect
       '@double-agent/collect-browser-fingerprints':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../double-agent/collect/plugins/browser-fingerprints
       '@double-agent/collect-controller':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../double-agent/collect-controller
       '@double-agent/collect-http2-session':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../double-agent/collect/plugins/http2-session
       '@double-agent/collect-tls-clienthello':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../double-agent/collect/plugins/tls-clienthello
       '@double-agent/config':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../double-agent/config
       '@double-agent/runner':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../double-agent/runner
       '@stag-org/commons':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../commons
       '@stag-org/default-browser-emulator':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../plugins/default-browser-emulator
       '@stag-org/hero':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../client
       '@stag-org/hero-core':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../core
       '@stag-org/hero-testing':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../testing
 
   testing:
@@ -1821,28 +1821,28 @@ importers:
         specifier: ^13.0.0
         version: 13.1.0
       '@stag-org/commons':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../commons
       '@stag-org/hero':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../client
       '@stag-org/hero-core':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../core
       '@stag-org/hero-interfaces':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../interfaces
       '@stag-org/js-path':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../js-path
       '@stag-org/net':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../net
       '@stag-org/unblocked-agent-mitm-socket':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../agent/mitm-socket
       '@stag-org/unblocked-specification':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../specification
       koa:
         specifier: ^2.15.3
@@ -1864,26 +1864,26 @@ importers:
   timetravel:
     dependencies:
       '@stag-org/commons':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../commons
       '@stag-org/hero-core':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../core
       '@stag-org/hero-interfaces':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../interfaces
       '@stag-org/unblocked-agent':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../agent/main
       '@stag-org/unblocked-specification':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../specification
       nanoid:
         specifier: ^3.3.11
         version: 3.3.11
     devDependencies:
       '@stag-org/hero-testing':
-        specifier: 2.0.0-alpha.39
+        specifier: 2.0.0-alpha.40
         version: link:../testing
 
 packages:
