@@ -221,6 +221,16 @@ importers:
       slugify:
         specifier: ^1.4.5
         version: 1.6.6
+    devDependencies:
+      '@double-agent/analyze':
+        specifier: 2.0.0-alpha.40
+        version: 'link:'
+      '@double-agent/collect-controller':
+        specifier: 2.0.0-alpha.40
+        version: link:../collect-controller
+      '@double-agent/tls-server':
+        specifier: 2.0.0-alpha.40
+        version: link:../tls-server
 
   analyze/plugins/browser-codecs:
     dependencies:
@@ -338,6 +348,9 @@ importers:
       '@double-agent/analyze':
         specifier: 2.0.0-alpha.40
         version: link:../..
+      '@double-agent/collect':
+        specifier: 2.0.0-alpha.40
+        version: link:../../../collect
       '@double-agent/collect-http-ua-hints':
         specifier: 2.0.0-alpha.40
         version: link:../../../collect/plugins/http-ua-hints
@@ -474,6 +487,18 @@ importers:
         specifier: ^8.18.0
         version: 8.18.0
     devDependencies:
+      '@double-agent/collect-browser-speech':
+        specifier: 2.0.0-alpha.40
+        version: link:plugins/browser-speech
+      '@double-agent/collect-http-basic-headers':
+        specifier: 2.0.0-alpha.40
+        version: link:plugins/http-basic-headers
+      '@double-agent/collect-http-xhr':
+        specifier: 2.0.0-alpha.40
+        version: link:plugins/http-xhr
+      '@double-agent/collect-http2-session':
+        specifier: 2.0.0-alpha.40
+        version: link:plugins/http2-session
       '@types/cookie':
         specifier: ^0.3.3
         version: 0.3.3
