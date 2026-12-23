@@ -1,0 +1,162 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.IpLookupServices = void 0;
+exports.default = lookupPublicIp;
+exports.httpGet = httpGet;
+exports.http2Get = http2Get;
+const http = require("http");
+const https = require("https");
+const url = require("url");
+const unblocked_agent_mitm_socket_1 = require("@stag-org/unblocked-agent-mitm-socket");
+const MitmSocketSession_1 = require("@stag-org/unblocked-agent-mitm-socket/lib/MitmSocketSession");
+const Logger_1 = require("@stag-org/commons/lib/Logger");
+const ShutdownHandler_1 = require("@stag-org/commons/lib/ShutdownHandler");
+const http2 = require("http2");
+let sharedSession;
+// The machine's own IP (a lookup with no proxy and no agent), by lookup service, for a while: it changes when the
+// network does. A lookup through a proxy or an agent is never cached, because its exit IP can change per connection.
+const machineIpCacheMs = 5 * 60e3;
+const cachedMachineIpsByService = new Map();
+const { log } = (0, Logger_1.default)(module);
+async function lookupPublicIp(ipLookupServiceUrl = exports.IpLookupServices.ipify, agent, proxyUrl) {
+    if (!ipLookupServiceUrl.startsWith('http'))
+        ipLookupServiceUrl = `https://${ipLookupServiceUrl}`;
+    if (proxyUrl && proxyUrl.startsWith('http')) {
+        // require https for lookup services over http proxies
+        ipLookupServiceUrl = ipLookupServiceUrl.replace(/^http:\/\//, 'https://');
+    }
+    const isMachineLookup = !proxyUrl && !agent;
+    const cached = isMachineLookup ? cachedMachineIpsByService.get(ipLookupServiceUrl) : undefined;
+    if (cached && cached.expiresAt > Date.now())
+        return cached.ip;
+    const parseLookupServiceUrl = parse(ipLookupServiceUrl);
+    const port = parseLookupServiceUrl.port ?? (ipLookupServiceUrl.startsWith('https') ? 443 : 80);
+    const requestOptions = {
+        method: 'GET',
+    };
+    // hostname, not host: host includes the port of a lookup service url that has one
+    const hostname = parseLookupServiceUrl.hostname;
+    if (!hostname)
+        throw new Error(`Not an IP lookup service URL: ${ipLookupServiceUrl}`);
+    let socketWrapper;
+    const socketOptions = {
+        host: hostname,
+        port: String(port),
+        servername: hostname,
+        keepAlive: false,
+        isSsl: ipLookupServiceUrl.startsWith('https'),
+        proxyUrl,
+    };
+    // create a temp agent if not using a MITM
+    if (proxyUrl && !agent) {
+        if (!sharedSession) {
+            sharedSession = new MitmSocketSession_1.default(log, {
+                // set it: the connect binary doesn't verify certificates when it's left out
+                rejectUnauthorized: true,
+            });
+            const session = sharedSession;
+            ShutdownHandler_1.default.register(() => session.close());
+        }
+        socketWrapper = new unblocked_agent_mitm_socket_1.default(`session${ipLookupServiceUrl}`, log, socketOptions);
+    }
+    if (agent) {
+        socketWrapper = await agent.createSocketConnection(socketOptions);
+    }
+    if (socketWrapper?.isHttp2()) {
+        const wrapper = socketWrapper;
+        const socket = requireSocket(wrapper);
+        const h2Client = http2.connect(`https://${parseLookupServiceUrl.host}`, {
+            createConnection: () => socket,
+        });
+        try {
+            const ip = await http2Get(parseLookupServiceUrl.path ?? '/', h2Client);
+            if (isMachineLookup)
+                cacheMachineIp(ipLookupServiceUrl, ip);
+            return ip;
+        }
+        finally {
+            h2Client.close();
+            wrapper.close();
+        }
+    }
+    try {
+        if (socketWrapper) {
+            const socket = requireSocket(socketWrapper);
+            requestOptions.createConnection = () => socket;
+            // no agent: the request uses createConnection (null and undefined do the same here)
+            requestOptions.agent = undefined;
+        }
+        const ip = await httpGet(ipLookupServiceUrl, requestOptions);
+        if (isMachineLookup)
+            cacheMachineIp(ipLookupServiceUrl, ip);
+        return ip;
+    }
+    finally {
+        if (socketWrapper)
+            socketWrapper.close();
+    }
+}
+function httpGet(requestUrl, requestOptions) {
+    const httpModule = requestUrl.startsWith('https') ? https : http;
+    return new Promise((resolve, reject) => {
+        const request = httpModule.request(requestUrl, requestOptions, async (res) => {
+            const statusCode = res.statusCode ?? 0;
+            if (statusCode >= 300 && statusCode < 400 && res.headers.location) {
+                resolve(httpGet(res.headers.location, requestOptions));
+                return;
+            }
+            res.on('error', reject);
+            res.setEncoding('utf8');
+            let result = '';
+            for await (const chunk of res) {
+                result += chunk;
+            }
+            resolve(result);
+        });
+        request.on('error', reject);
+        request.end();
+    });
+}
+async function http2Get(path, h2Client) {
+    const res = await h2Client.request({ ':path': path });
+    res.setEncoding('utf8');
+    let result = '';
+    for await (const chunk of res) {
+        result += chunk;
+    }
+    return result;
+}
+const parsedLookupServicesByUrl = new Map();
+function parse(requestUrl) {
+    let options = parsedLookupServicesByUrl.get(requestUrl);
+    if (!options) {
+        const parsed = url.parse(requestUrl);
+        parsed.port ||= requestUrl.startsWith('https') ? '443' : '80';
+        options = parsed;
+        parsedLookupServicesByUrl.set(requestUrl, options);
+    }
+    return options;
+}
+function cacheMachineIp(ipLookupServiceUrl, ip) {
+    cachedMachineIpsByService.set(ipLookupServiceUrl, {
+        ip,
+        expiresAt: Date.now() + machineIpCacheMs,
+    });
+}
+function requireSocket(wrapper) {
+    // a socket made without a connection (a proxy and no agent) has none, and the request would hang
+    if (!wrapper.socket)
+        throw new Error('The IP lookup socket is not connected');
+    return wrapper.socket;
+}
+exports.IpLookupServices = {
+    ipify: 'api.ipify.org',
+    icanhazip: 'icanhazip.com', // warn: using cloudflare as of 11/19/21
+    aws: 'checkip.amazonaws.com',
+    identMe: 'ident.me',
+    ifconfigMe: 'ifconfig.me/ip',
+    ipecho: 'ipecho.net/plain',
+    ipinfo: 'ipinfo.io/ip',
+    opendns: 'diagnostic.opendns.com/myip',
+};
+//# sourceMappingURL=lookupPublicIp.js.map

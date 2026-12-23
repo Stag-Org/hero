@@ -1,0 +1,35 @@
+{
+  "name": "@stag-org/unblocked-agent",
+  "version": "2.0.0-alpha.40",
+  "description": "Fully programmable Devtools Protocol based browser",
+  "homepage": "https://github.com/Stag-Org/hero#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Stag-Org/hero.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Stag-Org/hero/issues"
+  },
+  "license": "MIT",
+  "author": "Data Liberation Foundation",
+  "engines": {
+    "node": ">=20"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  },
+  "main": "index.js",
+  "types": "index.d.ts",
+  "dependencies": {
+    "@stag-org/chrome-158-0": "^8127.108.0",
+    "@stag-org/chrome-app": "^1.3.1",
+    "@stag-org/commons": "2.0.0-alpha.40",
+    "@stag-org/js-path": "2.0.0-alpha.40",
+    "@stag-org/unblocked-agent-mitm": "2.0.0-alpha.40",
+    "@stag-org/unblocked-specification": "2.0.0-alpha.40",
+    "devtools-protocol": "^0.0.1137505",
+    "nanoid": "^3.3.11",
+    "tough-cookie": "^5.0.0",
+    "ws": "^8.18.0"
+  }
+}
