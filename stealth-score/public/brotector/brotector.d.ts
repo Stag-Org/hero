@@ -1,0 +1,50 @@
+declare function getDebuggerTiming(): number;
+declare function isEmpty(): boolean;
+declare function getHighEntropyValues(): Promise<any>;
+declare function get_worker_response(fn: any, timeout?: any): Promise<any>;
+declare const chromedriverSourceMatches: string[];
+declare namespace stackScriptInjectionMatches {
+    let pyppeteer: string;
+    let puppeteer: string;
+    let puppeteerPluginStealth: string;
+}
+declare const hookers: string[][];
+declare const brotectorBanner: "\n\n\n    You've been detected by\n    ###################################################################\n    #  ____                   _                   _                   #\n    # | __ )   _ __    ___   | |_    ___    ___  | |_    ___    _ __  #\n    # |  _ \\  | '__|  / _ \\  | __|  / _ \\  / __| | __|  / _ \\  | '__| #\n    # | |_) | | |    | (_) | | |_  |  __/ | (__  | |_  | (_) | | |    #\n    # |____/  |_|     \\___/   \\__|  \\___|  \\___|  \\__|  \\___/  |_|    #\n    ###################################################################\n    https://github.com/kaliiiiiiiiii/brotector\n\n";
+declare const startTime: number;
+declare class Brotector {
+    constructor(on_detection: any, interval?: number, crash?: boolean);
+    _isMouseHooked: boolean;
+    on_detection: any;
+    crash: boolean;
+    detections: any[];
+    mousePos: number[];
+    _detections: any[];
+    interval: number;
+    init_done: Promise<any[]>;
+    _doing_devtoolsTest: boolean;
+    devtools_open: boolean;
+    _runtime_detected: boolean;
+    _canvasMouseVisualizer: boolean;
+    _lastStackLookupCount: number;
+    _nameLookupCount: number;
+    __pwInitScripts: boolean;
+    __playwright__binding__: boolean;
+    log(data: any): void;
+    init(): Promise<any[]>;
+    intervalled(): Promise<void>;
+    hookFunc(obj: any, func: any, callback: any): void;
+    test_stack(hook: any, args: any): void;
+    test_navigator_webdriver(): void;
+    test_popupCrash(): void;
+    test_window_cdc(): void;
+    test_PWinitScripts(): void;
+    test_runtimeEnabled(): Promise<void>;
+    test_HighEntropyValues(): Promise<void>;
+    test_pdfStyle(): Promise<void>;
+    hook_mouseEvents(): void;
+    mouseEventHandler(e: any): void;
+    hook_canvasVisualize(): void;
+    canvasVisualizeHandler(target: any, thisArg: any, argumentsList: any): void;
+    hook_SeleniumScriptInjection(): void;
+    SeleniumScriptInjectionHandler(target: any, thisArg: any, argumentsList: any): void;
+}

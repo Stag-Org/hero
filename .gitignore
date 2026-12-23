@@ -1,0 +1,53 @@
+node_modules
+package-lock.json
+pnpm-debug.log
+
+coverage
+.DS_Store
+tsconfig.tsbuildinfo
+
+.idea/
+
+**/.env
+
+.cache-test
+
+**/build/
+/build-dist/
+
+emulators/data/DOM-*.json
+# emulator data generation stages its output here (left behind only if a run is killed)
+/browser-emulator-builder/.emulator-data-staging-*
+
+/.mitm-ca
+.data
+.gh
+**/dist
+/.eslintcache
+/.network.db
+connect
+
+.history/
+.vscode/
+
+build
+build-dist
+/.data-test
+browserstack.err
+
+agent/mitm-socket/dist
+/real-user-agents/local.log
+
+paths.local.json
+
+# Devenv
+.devenv*
+devenv.local.nix
+
+# direnv
+.direnv
+/double-agent/collect/certs/server.key
+
+# Stealth Score full reports stay on the machine that ran the suite
+stealth-score/reports/
+build-docs
