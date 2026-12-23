@@ -74,7 +74,7 @@ jobs:
       - name: Choose the Chrome versions
         working-directory: ./build
         run: |
-          default_id=$(node -e "console.log(require('@stag-org/default-browser-emulator').defaultBrowserEngine.id)")
+          default_id=$(node -e "console.log(require('./plugins/default-browser-emulator').defaultBrowserEngine.id)")
           echo "Current default: $default_id"
           echo "DEFAULT_BROWSER_ID=$default_id" >> "$GITHUB_ENV"
           if [ -n "$NEW_BROWSER_ID" ] && [ "$NEW_BROWSER_ID" != "$default_id" ]; then
@@ -91,7 +91,7 @@ jobs:
           pnpm add -w "@stag-org/$NEW_BROWSER_ID" --allow-build="@stag-org/$NEW_BROWSER_ID"
           # fails here, with Hero's own message, when the emulator data for that Chrome isn't in this commit
           ULX_DEFAULT_BROWSER_ID="$NEW_BROWSER_ID" \
-            node -e "console.log('Chrome to compare:', require('@stag-org/default-browser-emulator').defaultBrowserEngine.id)"
+            node -e "console.log('Chrome to compare:', require('./plugins/default-browser-emulator').defaultBrowserEngine.id)"
 
       - name: Install Chrome dependencies and Xvfb
         working-directory: ./build
