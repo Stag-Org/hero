@@ -3,7 +3,7 @@ import Logger from '@stag-org/commons/lib/Logger';
 import { createPromise } from '@stag-org/commons/lib/utils';
 import MitmSocket from '@stag-org/unblocked-agent-mitm-socket';
 import MitmSocketSession from '@stag-org/unblocked-agent-mitm-socket/lib/MitmSocketSession';
-import MitmEnv from '@stag-org/unblocked-agent-mitm/env'; // eslint-disable-line import/no-extraneous-dependencies
+import MitmEnv from '@stag-org/unblocked-agent-mitm/env';
 import * as Fs from 'fs';
 import * as http from 'http';
 import { IncomingMessage, RequestListener, Server } from 'http';

@@ -20,6 +20,10 @@
     "ws": "^8.18.0"
   },
   "devDependencies": {
+    "@double-agent/collect-browser-speech": "2.0.0-alpha.40",
+    "@double-agent/collect-http-basic-headers": "2.0.0-alpha.40",
+    "@double-agent/collect-http-xhr": "2.0.0-alpha.40",
+    "@double-agent/collect-http2-session": "2.0.0-alpha.40",
     "@types/cookie": "^0.3.3",
     "@types/diff": "^4.0.2",
     "@types/uuid": "^7.0.2",

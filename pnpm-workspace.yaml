@@ -8,6 +8,7 @@ packages:
   - commons
   - core
   - end-to-end
+  - examples
   - interfaces
   - js-path
   - mcp
@@ -29,9 +30,6 @@ packages:
   - double-agent/tls-server
   - double-agent-stacks
 
-# Yarn 1 put every dependency in one flat node_modules, and some packages still import ones they
-# don't declare. Keep that layout until they do.
-nodeLinker: hoisted
 # Workspace packages depend on each other by exact version ("2.0.0-alpha.37"), not workspace:*
 linkWorkspacePackages: true
 

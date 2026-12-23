@@ -6,10 +6,15 @@
     "@stag-org/awaited-dom": "2.0.0-alpha.40",
     "@stag-org/commons": "2.0.0-alpha.40",
     "@stag-org/js-path": "2.0.0-alpha.40",
+    "@stag-org/net": "2.0.0-alpha.40",
     "@stag-org/unblocked-specification": "2.0.0-alpha.40",
     "devtools-protocol": "^0.0.1137505"
   },
   "publishConfig": {
     "registry": "https://npm.pkg.github.com"
+  },
+  "devDependencies": {
+    "@stag-org/hero": "2.0.0-alpha.40",
+    "@stag-org/hero-core": "2.0.0-alpha.40"
   }
 }

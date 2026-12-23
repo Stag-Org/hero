@@ -89,7 +89,7 @@ jobs:
 
       - name: Linux - Apt Install Chrome(s)
         working-directory: ./hero/build
-        run: sudo $(pnpm exec install-browser-deps)
+        run: sudo $(pnpm --filter @stag-org/unblocked-agent exec install-browser-deps)
 
       - name: 'Collect new Browserstack User Agents'
         run: pnpm --filter @stag-org/real-user-agents run update:agents
@@ -126,7 +126,7 @@ jobs:
         with:
           branch: main
           repository: ./browser-profile-data
-          commit_message: "chore(profiles): automatic updates"
+          commit_message: 'chore(profiles): automatic updates'
 
       - uses: stefanzweifel/git-auto-commit-action@ba8f12b1ba51822476f48735ae8e6308bd9f8be6 # v7
         if: ${{ always() }}
@@ -135,4 +135,4 @@ jobs:
           repository: ./hero
           commit_options: '--no-verify'
           push_options: '--no-verify'
-          commit_message: "chore(profiles): automatic updates"
+          commit_message: 'chore(profiles): automatic updates'

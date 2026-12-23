@@ -23,6 +23,7 @@
     "@stag-org/unblocked-specification": "2.0.0-alpha.40",
     "patchright": "1.66.0",
     "proxy": "^2.2.0",
+    "typescript": "^5.6.3",
     "ws": "^8.18.0"
   }
 }

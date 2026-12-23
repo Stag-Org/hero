@@ -13,5 +13,10 @@
     "initialism": "^1.0.2",
     "lodash": "^4.17.21",
     "slugify": "^1.4.5"
+  },
+  "devDependencies": {
+    "@double-agent/analyze": "2.0.0-alpha.40",
+    "@double-agent/collect-controller": "2.0.0-alpha.40",
+    "@double-agent/tls-server": "2.0.0-alpha.40"
   }
 }

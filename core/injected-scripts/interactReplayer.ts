@@ -1,7 +1,7 @@
 // NOTE: do not use node dependencies
 
-import type { IScrollRecord } from '@stag-org/hero-core/models/ScrollEventsTable';
-import type { IMouseEventRecord } from '@stag-org/hero-core/models/MouseEventsTable';
+import type { IScrollRecord } from '../models/ScrollEventsTable';
+import type { IMouseEventRecord } from '../models/MouseEventsTable';
 
 declare global {
   interface Window {

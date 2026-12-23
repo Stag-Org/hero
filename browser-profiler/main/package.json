@@ -32,5 +32,8 @@
     "node-fetch": "^2.6.1",
     "p-queue": "^6.3.0",
     "selenium-webdriver": "4.4.0"
-  }
+  },
+  "optionalImports": [
+    "playwright"
+  ]
 }

@@ -96,7 +96,7 @@ jobs:
       - name: Install Chrome dependencies and Xvfb
         working-directory: ./build
         run: |
-          sudo $(pnpm exec install-browser-deps)
+          sudo $(pnpm --filter @stag-org/unblocked-agent exec install-browser-deps)
           command -v xvfb-run || (sudo apt-get update && sudo apt-get install -y xvfb)
 
       # real Chrome's profiles for each Chrome scored, from which DoubleAgent's probes are generated (public repo)
