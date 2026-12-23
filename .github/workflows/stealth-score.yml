@@ -72,7 +72,6 @@ jobs:
 
       # Hero's default is the newest installed Chrome that has emulator data, so read it before adding another one
       - name: Choose the Chrome versions
-        working-directory: ./build
         run: |
           default_id=$(node -e "console.log(require('./plugins/default-browser-emulator').defaultBrowserEngine.id)")
           echo "Current default: $default_id"
@@ -86,7 +85,6 @@ jobs:
 
       - name: Install the Chrome to compare
         if: ${{ env.IS_GATE == 'true' }}
-        working-directory: ./build
         run: |
           pnpm add -w "@stag-org/$NEW_BROWSER_ID" --allow-build="@stag-org/$NEW_BROWSER_ID"
           # fails here, with Hero's own message, when the emulator data for that Chrome isn't in this commit
@@ -94,7 +92,6 @@ jobs:
             node -e "console.log('Chrome to compare:', require('./plugins/default-browser-emulator').defaultBrowserEngine.id)"
 
       - name: Install Chrome dependencies and Xvfb
-        working-directory: ./build
         run: |
           sudo $(pnpm --filter @stag-org/unblocked-agent exec install-browser-deps)
           command -v xvfb-run || (sudo apt-get update && sudo apt-get install -y xvfb)
@@ -115,7 +112,7 @@ jobs:
 
       # self-signed: Hero runs with ULX_MITM_ALLOW_INSECURE=true in tests; the control accepts only this key
       - name: Create DoubleAgent's certificate
-        working-directory: ./build/double-agent/collect/certs
+        working-directory: ./double-agent/collect/certs
         run: |
           openssl req -x509 -newkey rsa:2048 -nodes -keyout privkey.pem -out fullchain.pem -days 2 \
             -subj "/CN=double-agent.collect" \
@@ -142,7 +139,6 @@ jobs:
       # probes on a session Patchright drives (externalDriver.test.ts), on each Chrome: in the gate the new Chrome
       # must pass them too (#244). They serve their pages on localhost.
       - name: Run the leak probes
-        working-directory: ./build
         run: |
           status=0
           for browser in $BROWSER_IDS; do
@@ -162,7 +158,6 @@ jobs:
       - name: Run detectors and DoubleAgent
         # also after a leak probe failed: the detectors' results are reported either way
         if: ${{ !cancelled() }}
-        working-directory: ./build
         run: |
           status=0
           default_status=0
@@ -193,7 +188,7 @@ jobs:
         # also after the current default's run failed, so the comparison is still shown
         if: ${{ !cancelled() && env.IS_GATE == 'true' }}
         run: |
-          node build/stealth-score/lib/chromeGate.js \
+          node stealth-score/lib/chromeGate.js \
             "stealth-score/reports/$DEFAULT_BROWSER_ID" "stealth-score/reports/$NEW_BROWSER_ID" | tee gate-summary.txt
           status=${PIPESTATUS[0]}
           { echo '```'; cat gate-summary.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

@@ -1,32 +1,13 @@
 const Fs = require('fs');
 const Path = require('path');
+const { readWorkspaceGlobs } = require('./tools/repo-tools/workspaces');
 
-// The "packages" list of pnpm-workspace.yaml (tools/repo-tools/workspaces.js reads it the same way; this
-// file also runs from build/, which has no tools/ folder)
-function readWorkspaceGlobs() {
-  const lines = Fs.readFileSync(Path.join(__dirname, 'pnpm-workspace.yaml'), 'utf8').split(/\r?\n/);
-  const globs = [];
-  for (const line of lines.slice(lines.findIndex(x => /^packages:\s*$/.test(x)) + 1)) {
-    if (/^\s*(#.*)?$/.test(line)) continue;
-    const item = line.match(/^\s+-\s+(.+?)\s*(#.*)?$/);
-    if (!item) break;
-    globs.push(item[1].replace(/^(['"])(.*)\1$/, '$2'));
-  }
-  return globs;
-}
-
+// Tests run where they are: TypeScript compiles in place, so each test's .js sits beside its .ts (#59)
 const workspaces = [];
-const packages = readWorkspaceGlobs();
-for (const packageGlob of packages) {
+for (const packageGlob of readWorkspaceGlobs(__dirname)) {
   if (packageGlob.startsWith('../')) continue;
-
-  let workspacePath = packageGlob;
-  // if we're not in build already, need to add build
-  if (!__dirname.includes('build') && !workspacePath.includes('build')) {
-    workspacePath = `build/${workspacePath}`;
-  }
-  if (workspacePath.endsWith('/*')) {
-    workspacePath = workspacePath.replace('/*', '');
+  if (packageGlob.endsWith('/*')) {
+    const workspacePath = packageGlob.replace('/*', '');
     for (const subdir of Fs.readdirSync(Path.resolve(__dirname, workspacePath))) {
       if (subdir === 'node_modules') continue;
       if (!Fs.statSync(Path.resolve(__dirname, workspacePath, subdir)).isDirectory()) continue;
@@ -34,7 +15,7 @@ for (const packageGlob of packages) {
       workspaces.push(`${workspacePath}/${subdir}`);
     }
   } else {
-    workspaces.push(workspacePath);
+    workspaces.push(packageGlob);
   }
 }
 
@@ -66,4 +47,6 @@ module.exports = {
   testTimeout: 15e3,
   reporters: ['default', ['github-actions', { silent: false }], 'summary'],
   roots: workspaces.map(x => `${x}/`),
+  // the published tree and DoubleAgent's standalone build hold copies of the packages
+  modulePathIgnorePatterns: ['<rootDir>/build-dist/', '<rootDir>/build/', '<rootDir>/double-agent/build/'],
 };

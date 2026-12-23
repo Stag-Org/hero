@@ -11,3 +11,7 @@
 !api-server.ts
 !timetravel.ts
 !plugins*
+# compiled in place (#59)
+plugins*.js
+plugins*.d.ts
+plugins*.js.map

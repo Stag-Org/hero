@@ -41,7 +41,6 @@ Run workflow), so none of it runs on pull requests or on a schedule.
 From the repository root, after `pnpm run build`:
 
 ```bash
-cd build
 # Linux: a network namespace with only loopback, and a virtual display, as CI runs it
 sudo ip netns add hero-offline
 sudo ip netns exec hero-offline ip link set lo up
@@ -79,7 +78,7 @@ loads every DoubleAgent page in Hero and in the control, and compares their scor
   control accepts only this certificate's public key.
 
   ```bash
-  cd build/double-agent/collect/certs
+  cd double-agent/collect/certs
   openssl req -x509 -newkey rsa:2048 -nodes -keyout privkey.pem -out fullchain.pem -days 30 \
     -subj "/CN=double-agent.collect" \
     -addext "subjectAltName=DNS:double-agent.collect,DNS:sub.double-agent.collect,DNS:tls.double-agent.collect,DNS:double-agent-external.collect"

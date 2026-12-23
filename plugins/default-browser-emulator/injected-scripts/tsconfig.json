@@ -10,6 +10,6 @@
     "strictBindCallApply": false,
     "lib": ["dom", "es2022"]
   },
-  "include": ["*.ts", "*.js", ".eslintrc.js"],
+  "include": ["*.ts"],
   "exclude": ["**/tsconfig*.json", "**/node_modules", "**/dist", "**/build*", "**/injected-scripts"]
 }

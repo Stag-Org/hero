@@ -1204,6 +1204,15 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
   folders `.eslintignore` leaves out). Jest no longer searches every workspace's `node_modules`.
   Run a workspace package's bin through it, for example
   `pnpm --filter @stag-org/unblocked-agent exec install-browser-deps`. `examples/` is a workspace.
+- **No `build/` tree**: _Unreleased, #59._ TypeScript compiles in place: `pnpm run tsc` writes each
+  `x.js`, `x.d.ts` and `x.js.map` beside its `x.ts` (git ignores them), and packages, tests and
+  scripts run from where they are. There is no `copy:build` step, no `package.build.json` and no
+  `cd build`: run `pnpm run test` (or `pnpm exec jest <path>`) from the root, and package scripts
+  such as `pnpm --filter @stag-org/real-user-agents run update` work on the source folders
+  directly. `pnpm run tsc` first deletes compiled files whose `.ts` is gone. A `.js` file you write
+  yourself is ignored too, so add it once with `git add -f`. `pnpm run lint` lints the sources and
+  skips the compiled files. The published packages still come from `pnpm run build:dist` and look
+  the same.
 - **Workspace package names**: _Since 2.0.0-alpha.38._ The private workspace packages are
   `@stag-org/*` too (`@stag-org/hero-testing`, `@stag-org/unblocked-agent-testing`,
   `@stag-org/double-agent-stacks`, `@stag-org/unblocked-browser-profiler` and the rest), so `pnpm

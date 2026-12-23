@@ -3,15 +3,15 @@
   "version": "2.0.0-alpha.40",
   "private": true,
   "scripts": {
-    "0": "cd ../build/double-agent-stacks && pnpm run 0",
-    "1": "cd ../build/double-agent-stacks && pnpm run 1",
-    "2": "cd ../build/double-agent-stacks && pnpm run 2",
-    "3": "cd ../build/double-agent-stacks && pnpm run 3",
-    "4": "cd ../build/double-agent-stacks && pnpm run 4",
-    "sync-config": "cd ../build/double-agent-stacks && pnpm run sync-config",
-    "manual": "cd ../build/double-agent-stacks && pnpm run manual",
-    "3-unblocked": "cd ../build/double-agent-stacks && pnpm run 3-unblocked",
-    "3-puppeteer": "cd ../build/double-agent-stacks && pnpm run 3-puppeteer"
+    "0": "node scripts/0-importFoundationalProfiles.js",
+    "1": "node --max-old-space-size=10000 scripts/1-extractFoundationalProbes.js",
+    "2": "node scripts/2-collectUserAgentsToTest.js",
+    "3": "node scripts/3-runAssignments.js",
+    "4": "node scripts/4-analyzeAssignmentResults.js",
+    "sync-config": "node scripts/syncLatestAgentIds.js",
+    "manual": "node scripts/manualProfile.js",
+    "3-unblocked": "node scripts/3-runAssignments.js --runner=unblocked",
+    "3-puppeteer": "node scripts/3-runAssignments.js --runner=puppeteer"
   },
   "dependencies": {
     "@double-agent/collect": "2.0.0-alpha.40",

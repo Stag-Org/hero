@@ -159,10 +159,13 @@ install pnpm on its own (https://pnpm.io/installation):
 git submodule update --init --depth 1 browser-emulator-builder/data
 PUPPETEER_SKIP_DOWNLOAD=1 pnpm install --frozen-lockfile
 pnpm run tsc
-cd build && PUPPETEER_SKIP_DOWNLOAD=1 pnpm install
+pnpm --filter @stag-org/unblocked-agent-mitm-socket run build
 ```
 
-`pnpm run build` does the same but also rebuilds the MITM socket from source, which needs Go 1.27 (uTLS `master` requires it).
+TypeScript compiles in place: each `.js` is written beside its `.ts`, and everything runs from there. The
+last line downloads the MITM socket, or builds it with Go when there's no download for the version.
+`pnpm run build` does all of this but always rebuilds the MITM socket from source, which needs Go 1.27
+(uTLS `master` requires it).
 
 ## The scripts
 

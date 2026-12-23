@@ -1,0 +1,11 @@
+{
+  // ESLint's typed rules for JavaScript sources: the build compiles in place and leaves them out (#59)
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "allowJs": true,
+    "noEmit": true,
+    "composite": false,
+    "incremental": false
+  },
+  "include": ["**/*.ts", "**/*.js", "**/*.cjs", "**/*.mjs", "**/*.json"]
+}
