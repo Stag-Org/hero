@@ -32,3 +32,7 @@ The package has its own version, not the Hero release version. To publish a chan
 in `package.json` in the same pull request, and after it merges run the "Publish repo-tools"
 workflow (a release's "Publish Packages" run also publishes it). A version that is already published
 is skipped.
+
+Lint and Test runs `bin/published-check.js`, which fails when this folder differs from the published
+package of its version, so a change can't ship under a number DoubleAgent already installs. Not a bin
+of the package.
