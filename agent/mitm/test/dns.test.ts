@@ -1,5 +1,5 @@
 import { Helpers, networkTest, TestLogger } from '@stag-org/unblocked-agent-testing';
-import AgentEnv from '@stag-org/unblocked-agent/env'; // eslint-disable-line import/no-extraneous-dependencies
+import AgentEnv from '@stag-org/unblocked-agent/env';
 import { INetworkHooks } from '@stag-org/unblocked-specification/agent/hooks/IHooks';
 import IDnsSettings from '@stag-org/unblocked-specification/agent/net/IDnsSettings';
 import ITlsSettings from '@stag-org/unblocked-specification/agent/net/ITlsSettings';

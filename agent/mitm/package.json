@@ -11,6 +11,7 @@
     "moment": "^2.29.4"
   },
   "devDependencies": {
+    "@stag-org/unblocked-agent": "2.0.0-alpha.40",
     "@stag-org/unblocked-agent-testing": "2.0.0-alpha.40",
     "@types/node": "^18.19.10",
     "@types/ws": "^7.4.7",

@@ -3,7 +3,8 @@
     "test:build": "cross-env NODE_ENV=test ULX_DATA_DIR=.data-test jest"
   },
   "devDependencies": {
-    "jest": "^29.7.0",
-    "cross-env": "^7.0.3"
+    "@stag-org/execute-js-plugin": "workspace:*",
+    "cross-env": "^7.0.3",
+    "jest": "^29.7.0"
   }
 }

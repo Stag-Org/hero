@@ -1,8 +1,8 @@
 const fs = require('fs');
 
 const rmSync = 'rmSync' in fs ? 'rmSync' : 'rmdirSync';
-// eslint-disable-next-line import/no-extraneous-dependencies
-const CertificateManager = require('@stag-org/unblocked-agent-mitm-socket/lib/CertificateGenerator').default;
+// a file of the build tree, not a dependency: the root package declares none of the workspaces (#59)
+const CertificateManager = require('./agent/mitm-socket/lib/CertificateGenerator').default;
 
 module.exports = async () => {
   try {

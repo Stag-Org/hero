@@ -194,6 +194,9 @@ importers:
       '@lerna-lite/version':
         specifier: ^3.9.1
         version: 3.9.2(supports-color@8.1.1)(typescript@5.6.3)
+      '@stag-org/execute-js-plugin':
+        specifier: workspace:*
+        version: link:plugins/execute-js
       '@types/jest':
         specifier: ^29.5.11
         version: 29.5.13
@@ -321,6 +324,9 @@ importers:
       '@stag-org/unblocked-agent-testing':
         specifier: 2.0.0-alpha.40
         version: link:../testing
+      '@types/ws':
+        specifier: ^7.4.7
+        version: 7.4.7
       image-size:
         specifier: ^1.0.1
         version: 1.1.1
@@ -346,6 +352,9 @@ importers:
         specifier: ^2.29.4
         version: 2.30.1
     devDependencies:
+      '@stag-org/unblocked-agent':
+        specifier: 2.0.0-alpha.40
+        version: link:../main
       '@stag-org/unblocked-agent-testing':
         specifier: 2.0.0-alpha.40
         version: link:../testing
@@ -700,6 +709,9 @@ importers:
       '@types/better-sqlite3':
         specifier: ^7.6.11
         version: 7.6.11
+      '@types/ws':
+        specifier: ^7.4.7
+        version: 7.4.7
       proxy:
         specifier: ^2.2.0
         version: 2.2.0(supports-color@8.1.1)
@@ -773,6 +785,16 @@ importers:
       slugify:
         specifier: ^1.4.5
         version: 1.6.6
+    devDependencies:
+      '@double-agent/analyze':
+        specifier: 2.0.0-alpha.40
+        version: 'link:'
+      '@double-agent/collect-controller':
+        specifier: 2.0.0-alpha.40
+        version: link:../collect-controller
+      '@double-agent/tls-server':
+        specifier: 2.0.0-alpha.40
+        version: link:../tls-server
 
   double-agent/analyze/plugins/browser-codecs:
     dependencies:
@@ -890,6 +912,9 @@ importers:
       '@double-agent/analyze':
         specifier: 2.0.0-alpha.40
         version: link:../..
+      '@double-agent/collect':
+        specifier: 2.0.0-alpha.40
+        version: link:../../../collect
       '@double-agent/collect-http-ua-hints':
         specifier: 2.0.0-alpha.40
         version: link:../../../collect/plugins/http-ua-hints
@@ -1026,6 +1051,18 @@ importers:
         specifier: ^8.18.0
         version: 8.18.0
     devDependencies:
+      '@double-agent/collect-browser-speech':
+        specifier: 2.0.0-alpha.40
+        version: link:plugins/browser-speech
+      '@double-agent/collect-http-basic-headers':
+        specifier: 2.0.0-alpha.40
+        version: link:plugins/http-basic-headers
+      '@double-agent/collect-http-xhr':
+        specifier: 2.0.0-alpha.40
+        version: link:plugins/http-xhr
+      '@double-agent/collect-http2-session':
+        specifier: 2.0.0-alpha.40
+        version: link:plugins/http2-session
       '@types/cookie':
         specifier: ^0.3.3
         version: 0.3.3
@@ -1387,6 +1424,15 @@ importers:
         specifier: 2.0.0-alpha.40
         version: link:../../real-user-agents
 
+  double-agent/docs:
+    dependencies:
+      '@double-agent/analyze':
+        specifier: 2.0.0-alpha.40
+        version: link:../analyze
+      '@double-agent/collect':
+        specifier: 2.0.0-alpha.40
+        version: link:../collect
+
   double-agent/runner:
     dependencies:
       '@double-agent/analyze':
@@ -1481,15 +1527,54 @@ importers:
       '@stag-org/unblocked-specification':
         specifier: 2.0.0-alpha.40
         version: link:../specification
+      '@types/ws':
+        specifier: ^7.4.7
+        version: 7.4.7
       patchright:
         specifier: 1.66.0
         version: 1.66.0
       proxy:
         specifier: ^2.2.0
         version: 2.2.0(supports-color@8.1.1)
+      typescript:
+        specifier: ^5.6.3
+        version: 5.6.3
       ws:
         specifier: ^8.18.0
         version: 8.18.0
+
+  examples:
+    dependencies:
+      '@stag-org/commons':
+        specifier: 2.0.0-alpha.40
+        version: link:../commons
+      '@stag-org/execute-js-plugin':
+        specifier: 2.0.0-alpha.40
+        version: link:../plugins/execute-js
+      '@stag-org/hero':
+        specifier: 2.0.0-alpha.40
+        version: link:../client
+      '@stag-org/hero-core':
+        specifier: 2.0.0-alpha.40
+        version: link:../core
+      '@stag-org/hero-interfaces':
+        specifier: 2.0.0-alpha.40
+        version: link:../interfaces
+      '@stag-org/hero-playground':
+        specifier: 2.0.0-alpha.40
+        version: link:../playground
+      '@stag-org/hero-plugin-utils':
+        specifier: 2.0.0-alpha.40
+        version: link:../plugin-utils
+      '@stag-org/net':
+        specifier: 2.0.0-alpha.40
+        version: link:../net
+      p-queue:
+        specifier: ^6.6.2
+        version: 6.6.2
+      yargs-parser:
+        specifier: ^20.2.9
+        version: 20.2.9
 
   interfaces:
     dependencies:
@@ -1502,12 +1587,22 @@ importers:
       '@stag-org/js-path':
         specifier: 2.0.0-alpha.40
         version: link:../js-path
+      '@stag-org/net':
+        specifier: 2.0.0-alpha.40
+        version: link:../net
       '@stag-org/unblocked-specification':
         specifier: 2.0.0-alpha.40
         version: link:../specification
       devtools-protocol:
         specifier: ^0.0.1137505
         version: 0.0.1137505
+    devDependencies:
+      '@stag-org/hero':
+        specifier: 2.0.0-alpha.40
+        version: link:../client
+      '@stag-org/hero-core':
+        specifier: 2.0.0-alpha.40
+        version: link:../core
 
   js-path: {}
 
@@ -1578,6 +1673,16 @@ importers:
       '@stag-org/net':
         specifier: 2.0.0-alpha.40
         version: link:../net
+    devDependencies:
+      '@stag-org/default-browser-emulator':
+        specifier: 2.0.0-alpha.40
+        version: link:../plugins/default-browser-emulator
+      '@stag-org/execute-js-plugin':
+        specifier: 2.0.0-alpha.40
+        version: link:../plugins/execute-js
+      '@stag-org/hero-playground':
+        specifier: 2.0.0-alpha.40
+        version: 'link:'
 
   plugin-utils:
     dependencies:
@@ -1651,6 +1756,9 @@ importers:
       '@stag-org/unblocked-agent-testing':
         specifier: 2.0.0-alpha.40
         version: link:../../agent/testing
+      '@types/ua-parser-js':
+        specifier: ^0.7.36
+        version: 0.7.39
       fpcollect:
         specifier: ^1.0.4
         version: 1.0.5
@@ -1710,6 +1818,9 @@ importers:
       '@stag-org/net':
         specifier: 2.0.0-alpha.40
         version: link:../../net
+      '@stag-org/unblocked-specification':
+        specifier: 2.0.0-alpha.40
+        version: link:../../specification
 
   real-user-agents:
     dependencies:

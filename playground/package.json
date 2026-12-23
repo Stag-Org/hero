@@ -18,5 +18,10 @@
   },
   "publishConfig": {
     "registry": "https://npm.pkg.github.com"
+  },
+  "devDependencies": {
+    "@stag-org/default-browser-emulator": "2.0.0-alpha.40",
+    "@stag-org/execute-js-plugin": "2.0.0-alpha.40",
+    "@stag-org/hero-playground": "2.0.0-alpha.40"
   }
 }

@@ -66,5 +66,4 @@ module.exports = {
   testTimeout: 15e3,
   reporters: ['default', ['github-actions', { silent: false }], 'summary'],
   roots: workspaces.map(x => `${x}/`),
-  moduleDirectories: ['node_modules', ...workspaces.map(x => `${x}/node_modules`)],
 };
