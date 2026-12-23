@@ -7,10 +7,6 @@ void (async () => {
       [
         'collect/certs/*',
         '.env*',
-        // @stag-org/repo-tools 1.1.0 doesn't copy these two (1.2.0 does). Remove them here once
-        // double-agent installs 1.2.0.
-        'pnpm-workspace.yaml',
-        'pnpm-lock.yaml',
         `${__dirname}/build`,
       ],
       // copyfiles' API takes options here: "-e" and "-a" in the list were read as file names (#253)

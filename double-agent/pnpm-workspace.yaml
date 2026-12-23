@@ -1,5 +1,3 @@
-# Keep in step with "workspaces" in package.json: the published @stag-org/repo-tools 1.1.0 reads that list.
-# Remove it there once double-agent installs repo-tools 1.2.0, which reads this file.
 packages:
   - analyze
   - analyze/plugins/*
@@ -25,3 +23,4 @@ minimumReleaseAgeExclude:
   - '@stag-org/js-path@2.0.0-alpha.40'
   - '@stag-org/real-user-agents@2.0.0-alpha.40'
   - '@stag-org/unblocked-specification@2.0.0-alpha.40'
+  - '@stag-org/repo-tools@1.3.0'
