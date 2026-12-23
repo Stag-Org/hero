@@ -1,12 +1,12 @@
 {
   "name": "@stag-org/hero-interfaces",
-  "version": "2.0.0-alpha.39",
+  "version": "2.0.0-alpha.40",
   "description": "Core interfaces used by Hero",
   "dependencies": {
-    "@stag-org/awaited-dom": "2.0.0-alpha.39",
-    "@stag-org/commons": "2.0.0-alpha.39",
-    "@stag-org/js-path": "2.0.0-alpha.39",
-    "@stag-org/unblocked-specification": "2.0.0-alpha.39",
+    "@stag-org/awaited-dom": "2.0.0-alpha.40",
+    "@stag-org/commons": "2.0.0-alpha.40",
+    "@stag-org/js-path": "2.0.0-alpha.40",
+    "@stag-org/unblocked-specification": "2.0.0-alpha.40",
     "devtools-protocol": "^0.0.1137505"
   },
   "publishConfig": {
