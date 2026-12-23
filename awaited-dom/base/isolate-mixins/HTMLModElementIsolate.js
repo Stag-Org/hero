@@ -1,0 +1,21 @@
+"use strict";
+var _a;
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.HTMLModElementIsolateConstantKeys = exports.HTMLModElementIsolatePropertyKeys = exports.awaitedHandler = exports.setState = exports.getState = void 0;
+const AwaitedHandler_1 = require("../AwaitedHandler");
+const StateMachine_1 = require("../StateMachine");
+// tslint:disable:variable-name
+_a = (0, StateMachine_1.default)(), exports.getState = _a.getState, exports.setState = _a.setState;
+exports.awaitedHandler = new AwaitedHandler_1.default('HTMLModElementIsolate', exports.getState, exports.setState);
+class HTMLModElementIsolate {
+    get cite() {
+        return exports.awaitedHandler.getProperty(this, 'cite', false);
+    }
+    get dateTime() {
+        return exports.awaitedHandler.getProperty(this, 'dateTime', false);
+    }
+}
+exports.default = HTMLModElementIsolate;
+exports.HTMLModElementIsolatePropertyKeys = ['cite', 'dateTime'];
+exports.HTMLModElementIsolateConstantKeys = [];
+//# sourceMappingURL=HTMLModElementIsolate.js.map

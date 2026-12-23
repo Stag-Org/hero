@@ -1,0 +1,6 @@
+{
+  "scripts": {
+    "postinstall": "pnpm run build",
+    "build": "node install.js"
+  }
+}
