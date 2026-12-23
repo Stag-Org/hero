@@ -145,7 +145,7 @@ const describeOnLinux =
 
 describeOnLinux('mouse events', () => {
   // a mouse event's screenX/Y less its clientX/Y is where the page's content area is on the screen (#107)
-  async function readMouseOffsets(userAgentSelector: string): Promise<{
+  interface IMouseOffsets {
     eventX: number;
     eventY: number;
     screenX: number;
@@ -154,28 +154,66 @@ describeOnLinux('mouse events', () => {
     innerWidth: number;
     outerHeight: number;
     innerHeight: number;
-  }> {
+  }
+
+  async function readMouseOffsets(userAgentSelector: string): Promise<IMouseOffsets> {
     const agent = pool.createAgent({ logger, customEmulatorConfig: { userAgentSelector } });
     Helpers.needsClosing.push(agent);
-    const page = await agent.newPage();
-    await page.goto(`${koaServer.baseUrl}`);
-    await page.evaluate(`(() => {
-      window.mouseOffsets = new Promise(resolve => {
-        document.addEventListener('mousemove', event => resolve({
-          eventX: event.screenX - event.clientX,
-          eventY: event.screenY - event.clientY,
-          screenX, screenY, outerWidth, innerWidth, outerHeight, innerHeight,
-        }), { once: true });
-      });
-    })()`);
+    const page = await step('newPage', agent.newPage());
+    await step('goto', page.goto(`${koaServer.baseUrl}`));
+    await step(
+      'add the listener',
+      page.evaluate(`(() => {
+        window.mouseOffsets = new Promise(resolve => {
+          document.addEventListener('mousemove', event => resolve({
+            eventX: event.screenX - event.clientX,
+            eventY: event.screenY - event.clientY,
+            screenX, screenY, outerWidth, innerWidth, outerHeight, innerHeight,
+          }), { once: true });
+        });
+      })()`),
+    );
     // a headed Chrome drops input sent to a new document before its first frame (PR 109)
-    await page.waitForInputReady();
-    await page.devtoolsSession.send('Input.dispatchMouseEvent', {
-      type: 'mouseMoved',
-      x: 50,
-      y: 60,
+    await step('waitForInputReady', page.waitForInputReady());
+    const move = (x: number, y: number): Promise<any> =>
+      page.devtoolsSession.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
+    await step('dispatch the move', move(50, 60));
+    const offsets = await step(
+      'wait for the mousemove event',
+      page.evaluate<IMouseOffsets | null>(`Promise.race([
+        window.mouseOffsets,
+        new Promise(resolve => setTimeout(() => resolve(null), 5000)),
+      ])`),
+    );
+    if (offsets) return offsets;
+    // #319: say whether the page lost that one event or stopped taking input altogether
+    await step('dispatch a second move', move(70, 80));
+    const state = await step(
+      'read the page state',
+      page.evaluate(`Promise.race([window.mouseOffsets, new Promise(r => setTimeout(r, 5000))]).then(event => ({
+        secondMoveArrived: !!event,
+        visibilityState: document.visibilityState,
+        hasFocus: document.hasFocus(),
+        paints: performance.getEntriesByType('paint').map(entry => entry.name),
+      }))`),
+    );
+    throw new Error(`no mousemove event within 5 s of the move (#319): ${JSON.stringify(state)}`);
+  }
+
+  // each step gets its own limit, so a hang names the step instead of using up the test's (#319)
+  async function step<T>(name: string, promise: Promise<T>, timeoutMs = 15e3): Promise<T> {
+    let timer: NodeJS.Timeout | undefined;
+    const timeout = new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(
+        () => reject(new Error(`${name} took over ${timeoutMs} ms (#319)`)),
+        timeoutMs,
+      );
     });
-    return await page.evaluate('window.mouseOffsets');
+    try {
+      return await Promise.race([promise, timeout]);
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   // pinned to the default Chrome: with another Chrome installed (the weekly older-Chrome runs) a selector without a
