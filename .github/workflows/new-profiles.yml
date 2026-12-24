@@ -44,7 +44,8 @@ jobs:
       DA_CROSS_DOMAIN: ${{ secrets.DA_CROSS_DOMAIN }}
       DA_SERVER: ${{ secrets.DA_SERVER }}
       BROWSER_ID: ${{ inputs.browserId }}
-    timeout-minutes: 180
+    # a BrowserStack backlog (new Chrome releases on many OSes) can take more than 3 hours (#59)
+    timeout-minutes: 360
     steps:
       - name: Install pcap
         run: sudo apt-get update && sudo apt-get install -y libpcap-dev
