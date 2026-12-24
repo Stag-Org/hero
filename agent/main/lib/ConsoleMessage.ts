@@ -22,7 +22,11 @@ import ObjectPreview = Protocol.Runtime.ObjectPreview;
 import ConsoleAPICalledEvent = Protocol.Runtime.ConsoleAPICalledEvent;
 
 export default class ConsoleMessage {
-  constructor(readonly message: string, readonly location: string, readonly type: string) {}
+  constructor(
+    readonly message: string,
+    readonly location: string,
+    readonly type: string,
+  ) {}
 
   static create(devtoolsSession: DevtoolsSession, event: ConsoleAPICalledEvent): ConsoleMessage {
     const { args, stackTrace, type, context } = event;

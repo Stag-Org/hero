@@ -600,7 +600,7 @@ describe('Frames', () => {
           return true;
         },
       });
-      // eslint-disable-next-line @typescript-eslint/no-shadow
+      // biome-ignore lint/suspicious/noShadow: the inner name is the one meant here
       const page = await agent.newPage();
       await page.goto(`${koaServer.baseUrl}/iframePage`);
       await page.waitForLoad('DomContentLoaded');

@@ -127,7 +127,7 @@ export default class DevtoolsPreferences {
     if (this.cachedPreferences === undefined) {
       try {
         this.cachedPreferences = await readFileAsJson(this.preferencesPath);
-      } catch (e) {
+      } catch {
         this.cachedPreferences = {};
       }
     }

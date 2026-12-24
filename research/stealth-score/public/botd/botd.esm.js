@@ -296,7 +296,6 @@ function detectDistinctiveProperties({ distinctiveProps }) {
             return bot;
 }
 
-// eslint-disable-next-line @typescript-eslint/explicit-module-boundary-types
 const detectors = {
     detectAppVersion,
     detectDocumentAttributes,
@@ -339,7 +338,6 @@ function getDocumentElementKeys() {
 
 function getErrorTrace() {
     try {
-        // eslint-disable-next-line @typescript-eslint/ban-ts-comment
         // @ts-ignore
         null[0]();
     }
@@ -794,7 +792,6 @@ function monitor() {
     }
     catch (error) {
         // console.error is ok here because it's an unexpected error handler
-        // eslint-disable-next-line no-console
         console.error(error);
     }
 }

@@ -1,39 +1,41 @@
-// pnpm run lint [--fix]: ESLint on the workspace it runs in (the repository root, or research/), as `eslint ./` was
-// before TypeScript compiled in place (#59). The .js that TypeScript writes beside each tracked .ts is not a source,
-// so it is ignored.
-const { execFileSync } = require('child_process');
-// eslint-disable-next-line import/no-extraneous-dependencies
-const { ESLint } = require('eslint');
-
+// pnpm run lint [--fix]: Biome's lint and format check on the workspace it runs in (the repository root, or
+// research/). It is given the tracked sources: TypeScript compiles in place and the .js written beside each .ts is
+// gitignored, but so are the JavaScript sources themselves (tracked with git add -f), so Biome's own .gitignore
+// support would skip them too. The root leaves research/ to its own run. In CI it runs `biome ci`, which reports
+// on the pull request.
+const { execFileSync, spawnSync } = require('child_process');
 const Path = require('path');
 
 const root = process.cwd();
+const repoRoot = Path.resolve(__dirname, '..');
 const fix = process.argv.includes('--fix');
 
-void (async () => {
-  const compiled = execFileSync('git', ['ls-files', '-z', '--', '*.ts'], {
-    cwd: root,
-    encoding: 'utf8',
-    maxBuffer: 64 * 1024 * 1024,
-  })
-    .split('\0')
-    .filter(file => file && !file.endsWith('.d.ts'))
-    .map(file => `/${file.replace(/\.ts$/, '.js')}`);
-  const eslint = new ESLint({
-    cwd: root,
-    cache: true,
-    fix,
-    overrideConfig: { ignorePatterns: compiled },
-    // the plugins are the repository root's, also for research/
-    resolvePluginsRelativeTo: Path.resolve(__dirname, '..'),
-  });
-  const results = await eslint.lintFiles(['./']);
-  if (fix) await ESLint.outputFixes(results);
-  const formatter = await eslint.loadFormatter('stylish');
-  const output = await formatter.format(results);
-  if (output) console.log(output); // eslint-disable-line no-console
-  if (results.some(x => x.errorCount > 0)) process.exitCode = 1;
-})().catch(error => {
-  console.error(error); // eslint-disable-line no-console
-  process.exitCode = 1;
-});
+const files = execFileSync(
+  'git',
+  ['ls-files', '-z', '--', '*.ts', '*.js', '*.cjs', '*.mjs', '*.json', '*.jsonc'],
+  { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
+)
+  .split('\0')
+  .filter(file => file && !file.endsWith('.d.ts'))
+  .filter(file => root !== repoRoot || !file.startsWith('research/'));
+
+// the Biome of the repository root, also for research/
+const biome = require.resolve('@biomejs/biome/bin/biome', { paths: [repoRoot] });
+const command = fix
+  ? ['check', '--write']
+  : process.env.CI
+    ? ['ci', '--reporter=github']
+    : ['check'];
+
+// in batches, as Windows limits the length of a command line
+let failed = false;
+for (let i = 0; i < files.length; i += 200) {
+  const batch = files.slice(i, i + 200);
+  const result = spawnSync(
+    process.execPath,
+    [biome, ...command, '--no-errors-on-unmatched', '--files-ignore-unknown=true', ...batch],
+    { cwd: root, stdio: 'inherit' },
+  );
+  if (result.status !== 0) failed = true;
+}
+if (failed) process.exitCode = 1;

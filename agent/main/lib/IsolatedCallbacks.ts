@@ -6,6 +6,7 @@ import DevtoolsSession from './DevtoolsSession';
 import type Frame from './Frame';
 import { ISOLATED_WORLD } from './FramesManager';
 
+// biome-ignore lint/correctness/noUnusedVariables: named in the text of the function the page runs
 const SCRIPT_PLACEHOLDER = '';
 
 /**
@@ -147,12 +148,11 @@ function isolatedCallbackWrapper(): void {
     };
     win[queueName] = newQueue;
   }
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  // biome-ignore lint/correctness/noUnusedVariables: the script put in below calls it
   const callback = (name: string, payload: unknown): void => {
     (win[queueName] as IQueue).send(JSON.stringify({ name, payload }));
   };
 
-  // eslint-disable-next-line @typescript-eslint/no-unused-expressions
   SCRIPT_PLACEHOLDER;
 }
 

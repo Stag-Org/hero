@@ -1,6 +1,6 @@
 import deepDiff from '@stag-org/unblocked-browser-profiler/lib/deepDiff';
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
+// biome-ignore lint/correctness/noUnusedVariables: kept for its side effect or signature
 function warnForNavigatorOsDifferences(browserNavigators: any, browserKey: string): void {
   const navigators = browserNavigators[browserKey];
   const firstNavigator = navigators[0].navigator;

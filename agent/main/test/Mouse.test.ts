@@ -168,7 +168,7 @@ describe('Mouse', () => {
 
   // PUPPETEER doesn't support drag and drop. Playwright has a solution that dispatches events to the page, a la
   // https://gist.github.com/wardnath/0aa9f293ee964c3a2bc149d9e924822e
-  // eslint-disable-next-line jest/no-disabled-tests
+  // biome-ignore lint/suspicious/noSkippedTests: skipped on purpose
   describe.skip('Drag and Drop', () => {
     it('should work', async () => {
       await page.goto(`${server.baseUrl}/drag-n-drop.html`);

@@ -1,4 +1,3 @@
-// eslint-disable-next-line max-classes-per-file
 import { Database as SqliteDatabase } from 'better-sqlite3';
 import SqliteTable from '@stag-org/commons/lib/SqliteTable';
 import DevtoolsSessionLogger from '@stag-org/unblocked-agent/lib/DevtoolsSessionLogger';

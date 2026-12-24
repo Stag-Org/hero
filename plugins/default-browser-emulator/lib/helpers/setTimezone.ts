@@ -12,8 +12,7 @@ export default async function setTimezone(
   } catch (error) {
     const message = String((error as Error).message);
     if (message.includes('Timezone override is already in effect')) return;
-    if (message.includes('Invalid timezone'))
-      throw new Error(`Invalid timezone ID: ${timezoneId}`);
+    if (message.includes('Invalid timezone')) throw new Error(`Invalid timezone ID: ${timezoneId}`);
     throw error;
   }
 }

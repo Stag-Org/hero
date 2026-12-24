@@ -1,5 +1,4 @@
 import * as Path from 'path';
-// eslint-disable-next-line import/no-extraneous-dependencies
 import * as ts from 'typescript';
 
 // the repository root: tests run from end-to-end/test

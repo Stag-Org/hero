@@ -235,7 +235,7 @@ describe('domStateGenerator', () => {
   }, 20e3);
 
   // TODO Flacky, probably timing issue
-  // eslint-disable-next-line jest/no-disabled-tests
+  // biome-ignore lint/suspicious/noSkippedTests: skipped on purpose
   test.skip('can handle redirects', async () => {
     koaServer.get('/domStateRedirect', ctx => {
       ctx.body = `
@@ -329,7 +329,7 @@ describe('domStateGenerator', () => {
   }, 20e3);
 
   // TODO Flacky, probably timing issue
-  // eslint-disable-next-line jest/no-disabled-tests
+  // biome-ignore lint/suspicious/noSkippedTests: skipped on purpose
   test.skip('can export and re-import states', async () => {
     let changeTitle = false;
     koaServer.get('/restorePage', ctx => {

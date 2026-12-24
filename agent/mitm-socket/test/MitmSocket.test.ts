@@ -40,6 +40,7 @@ test('should be able to send a tls connection', async () => {
 });
 
 test('should handle http2 requests', async () => {
+  // biome-ignore lint/suspicious/noShadow: the outer name is declared after this one
   const httpServer = await Helpers.runHttp2Server((request, response) => {
     response.end('I am h2');
   });
@@ -155,7 +156,7 @@ test('should be able to hit a server that disconnects', async () => {
 });
 
 // only test this manually
-// eslint-disable-next-line jest/no-disabled-tests
+// biome-ignore lint/suspicious/noSkippedTests: skipped on purpose
 test.skip('should be able to get scripts from unpkg using Chrome emulator', async () => {
   const socketSession = new MitmSocketSession(TestLogger.forTest(module), {
     clientHelloId: 'chrome-115',

@@ -313,7 +313,7 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
 
     try {
       formattedUrl = Url.format(new Url.URL(url), { unicode: true });
-    } catch (error) {
+    } catch {
       throw new Error('Cannot navigate to an invalid URL');
     }
     this.browserContext.commandMarker.incrementMark?.('goto');

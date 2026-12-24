@@ -13,6 +13,5 @@ SetupAwaitedHandler.delegate.getProperty = function getProperty(...args) {
   if (parentPath.includes('deepCyclicCopy')) {
     return null;
   }
-  // eslint-disable-next-line prefer-rest-params
   return originGetProperty(...args);
 };

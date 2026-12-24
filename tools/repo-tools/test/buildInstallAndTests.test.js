@@ -92,7 +92,7 @@ void test("the build lockfile keeps only the dependencies the build's package.js
   assert.ok(narrowed.includes("  '@commitlint/cli@18.6.1':\n    resolution:"));
 });
 
-void test("the lockfile pins each dependency of the root package.json with its range (#251)", () => {
+void test('the lockfile pins each dependency of the root package.json with its range (#251)', () => {
   // the repository builds and tests in place (#59), so the root install is the one CI and the hooks use
   const root = JSON.parse(Fs.readFileSync(Path.join(repoRoot, 'package.json'), 'utf8'));
   const narrowed = narrowImporters(

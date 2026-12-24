@@ -28,7 +28,7 @@ const Quad9 = {
   servername: 'dns.quad9.net',
 };
 
-// eslint-disable-next-line @typescript-eslint/naming-convention
+// biome-ignore lint/style/useNamingConvention: Quad9's second resolver
 const Quad9_2 = {
   host: '149.112.112.112',
   servername: 'dns.quad9.net',

@@ -41,10 +41,8 @@ export function applyEnvironmentVariables(path: string, env: Record<string, stri
     /(?:^|^)\s*(?:export\s+)?([\w.-]+)(?:\s*=\s*?|:\s+?)(\s*'(?:\\'|[^'])*'|\s*"(?:\\"|[^"])*"|\s*`(?:\\`|[^`])*`|[^#\r\n]+)?\s*(?:#.*)?(?:$|$)/gm;
 
   let match: RegExpExecArray | null;
-  // eslint-disable-next-line no-cond-assign
   while ((match = LineRegex.exec(lines))) {
     if (!match) continue;
-    // eslint-disable-next-line prefer-const
     let [, key, value] = match;
 
     value = (value ?? '').trim();

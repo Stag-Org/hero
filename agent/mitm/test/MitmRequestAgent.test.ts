@@ -57,18 +57,14 @@ test('should create up to a max number of secure connections per origin', async 
   const proxyCredentials = session.getProxyCredentials();
   const promises: Promise<void>[] = [];
   for (let i = 0; i < 10; i += 1) {
-    // eslint-disable-next-line jest/valid-expect-in-promise
     const p = Helpers.httpGet(
       server.baseUrl,
       `http://localhost:${mitmServer.port}`,
       proxyCredentials,
       { connection: 'keep-alive' },
-    ).then(
-      // eslint-disable-next-line promise/always-return,@typescript-eslint/no-floating-promises
-      res => {
-        expect(res).toBe('I am here');
-      },
-    );
+    ).then(res => {
+      expect(res).toBe('I am here');
+    });
     promises.push(p);
   }
   await Promise.all(promises);
@@ -98,17 +94,13 @@ test('should create new connections as needed when no keepalive', async () => {
   const proxyCredentials = session.getProxyCredentials();
   const promises: Promise<void>[] = [];
   for (let i = 0; i < 4; i += 1) {
-    // eslint-disable-next-line jest/valid-expect-in-promise
     const p = Helpers.httpGet(
       server.baseUrl,
       `http://localhost:${mitmServer.port}`,
       proxyCredentials,
-    ).then(
-      // eslint-disable-next-line promise/always-return,@typescript-eslint/no-floating-promises
-      res => {
-        expect(res).toBe('here 2');
-      },
-    );
+    ).then(res => {
+      expect(res).toBe('here 2');
+    });
 
     promises.push(p);
   }

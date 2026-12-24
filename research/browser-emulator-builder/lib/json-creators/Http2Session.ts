@@ -10,8 +10,12 @@ export default class Http2SessionJson {
 
   constructor(config: Config, userAgentIds: string[]) {
     for (const userAgentId of userAgentIds) {
-      const { browserId, operatingSystemId } = BrowserProfiler.extractMetaFromUserAgentId(userAgentId);
-      const profile = BrowserProfiler.getProfile<IHttp2SessionProfile>('http2-session', userAgentId);
+      const { browserId, operatingSystemId } =
+        BrowserProfiler.extractMetaFromUserAgentId(userAgentId);
+      const profile = BrowserProfiler.getProfile<IHttp2SessionProfile>(
+        'http2-session',
+        userAgentId,
+      );
       this.browserId = browserId;
       let settings: object;
       let ping: string;

@@ -10,7 +10,8 @@ export default class CodecsJson {
 
   constructor(config: Config, userAgentIds: string[]) {
     for (const userAgentId of userAgentIds) {
-      const { browserId, operatingSystemId } = BrowserProfiler.extractMetaFromUserAgentId(userAgentId);
+      const { browserId, operatingSystemId } =
+        BrowserProfiler.extractMetaFromUserAgentId(userAgentId);
       const codecProfile = BrowserProfiler.getProfile<ICodecProfile>('browser-codecs', userAgentId);
       this.browserId = browserId;
       this.dataByOsId[operatingSystemId] = codecProfile.data;

@@ -24,9 +24,7 @@ export function main({
   Error.prepareStackTrace = prepareStackTrace;
 
   ObjectCached.defineProperty(self, 'Error', {
-    // eslint-disable-next-line object-shorthand
     value: function Error(this, msg, opts) {
-      // eslint-disable-next-line strict
       'use strict';
       const argArray = [msg, opts];
       if (!new.target) {

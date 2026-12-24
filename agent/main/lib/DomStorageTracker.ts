@@ -195,7 +195,7 @@ export default class DomStorageTracker extends TypedEventEmitter<IDomStorageEven
           );
           record.databaseNames = databaseNames;
         }
-      } catch (err) {
+      } catch {
         // can throw if document not found in page
         record.frame = undefined;
       }

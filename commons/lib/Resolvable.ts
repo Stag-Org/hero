@@ -3,7 +3,6 @@ import TimeoutError from '../interfaces/TimeoutError';
 
 let idCounter = 0;
 export default class Resolvable<T = any> implements IResolvablePromise<T>, PromiseLike<T> {
-  // eslint-disable-next-line no-multi-assign
   public id = (idCounter += 1);
   public isResolved = false;
   // Set once the promise resolves; read it only after isResolved.
@@ -43,7 +42,6 @@ export default class Resolvable<T = any> implements IResolvablePromise<T>, Promi
     this.clean();
     if (value && typeof value === 'object' && 'then' in value && typeof value.then === 'function') {
       void Promise.resolve(value)
-        // eslint-disable-next-line promise/always-return
         .then(x => {
           this.resolved = x;
         })
@@ -57,7 +55,6 @@ export default class Resolvable<T = any> implements IResolvablePromise<T>, Promi
     if (this.isResolved) return;
     this.isResolved = true;
     if (noUnhandledRejections) {
-      // eslint-disable-next-line promise/no-promise-in-callback
       this.promise.catch(() => null);
     }
     this.rejectFn?.(error);

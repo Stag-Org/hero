@@ -4,7 +4,6 @@ const Paths = require('../paths.json');
 
 let PathsLocal;
 try {
-  // eslint-disable-next-line import/no-unresolved
   PathsLocal = require('../paths.local.json');
 } catch {
   PathsLocal = {};

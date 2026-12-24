@@ -12,7 +12,15 @@ const root = Path.resolve(__dirname, '..');
 
 const ignored = execFileSync(
   'git',
-  ['ls-files', '-z', '--others', '--ignored', '--exclude-standard', '--directory', '--no-empty-directory'],
+  [
+    'ls-files',
+    '-z',
+    '--others',
+    '--ignored',
+    '--exclude-standard',
+    '--directory',
+    '--no-empty-directory',
+  ],
   { cwd: root, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 },
 )
   .split('\0')
@@ -40,5 +48,4 @@ for (const mapFile of ignoredFiles) {
     removed += 1;
   }
 }
-// eslint-disable-next-line no-console
 if (removed) console.log(`Removed ${removed} compiled files whose .ts is gone`);

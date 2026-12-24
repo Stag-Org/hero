@@ -1,4 +1,3 @@
-// eslint-disable-next-line max-classes-per-file
 import * as net from 'net';
 import { unlink } from 'fs';
 import { TypedEventEmitter } from '@stag-org/commons/lib/eventUtils';
@@ -50,7 +49,6 @@ export default class MitmSocket
    */
   public certificateNames?: string[];
 
-  // eslint-disable-next-line no-multi-assign
   public id = (idCounter += 1);
 
   public createTime: Date;

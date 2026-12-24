@@ -30,7 +30,7 @@ export async function stopSafari(): Promise<void> {
 
 export async function startWebKitAndLoadUrl(url: string): Promise<void> {
   // @ts-ignore - not included right now
-  // eslint-disable-next-line import/no-unresolved
+  // biome-ignore lint/correctness/noUndeclaredDependencies: an optional import (optionalImports in package.json)
   const { webkit } = require('playwright');
   browser = await webkit.launch({ headless: false });
   const context = await browser.newContext();

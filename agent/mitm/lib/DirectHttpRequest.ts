@@ -128,6 +128,7 @@ export default class DirectHttpRequest {
     }
 
     const responsePromise = new Promise<[any, number?, string[]?]>((resolve, reject) => {
+      // biome-ignore lint/suspicious/noShadow: the outer name is declared after this one
       ctx.events.once(request, 'response', (response, flags, rawHeaders) =>
         resolve([response, flags, rawHeaders]),
       );

@@ -89,7 +89,7 @@ export default class BrowserData implements IBrowserData {
   public get windowChrome(): IDataWindowChrome | undefined {
     try {
       return loadData(`${this.osDataDir}/window-chrome.json`);
-    } catch (e) {
+    } catch {
       return undefined;
     }
   }
@@ -113,7 +113,7 @@ export default class BrowserData implements IBrowserData {
         'dom-polyfill-workers-when-runtime',
       );
       return loadData(`${this.osDataDir}/${this.workerDomPolyfillFilename}`);
-    } catch (e) {
+    } catch {
       return undefined;
     }
   }
@@ -125,7 +125,7 @@ export default class BrowserData implements IBrowserData {
         'dom-polyfill-when-runtime',
       );
       return loadData(`${this.osDataDir}/${this.domPolyfillFilename}`);
-    } catch (e) {
+    } catch {
       return undefined;
     }
   }
@@ -147,7 +147,7 @@ export function extractPolyfillFilename(dataDir: string, prefix: string): string
       const matches = filename.match(pattern);
       if (!matches) continue;
 
-      const [osName, _, osVersion] = matches.slice(1); // eslint-disable-line @typescript-eslint/naming-convention,@typescript-eslint/no-unused-vars
+      const [osName, _, osVersion] = matches.slice(1);
       filenameMap[osName] = filenameMap[osName] || {};
       filenameMap[osName][osVersion || 'ALL'] = filename;
     }

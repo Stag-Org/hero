@@ -351,7 +351,9 @@ describeOnLinux('Stealth Score: automation leaks a page can observe', () => {
         });
         for (const command of commands) {
           if (command.method === 'Debugger.setInstrumentationBreakpoint') {
-            expect(JSON.parse(command.params!)).toEqual({ instrumentation: 'beforeScriptExecution' });
+            expect(JSON.parse(command.params!)).toEqual({
+              instrumentation: 'beforeScriptExecution',
+            });
           }
           if (command.method === 'Debugger.setBreakpointByUrl') {
             expect(command.params).toContain('?shared');

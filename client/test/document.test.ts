@@ -85,9 +85,7 @@ describe('document tests', () => {
     ]);
 
     const lookalike = { $$jsPath: ['window', ['eval', '1']] };
-    await expect(hero.document.body.contains(lookalike as any)).rejects.toThrow(
-      'nested path',
-    );
+    await expect(hero.document.body.contains(lookalike as any)).rejects.toThrow('nested path');
     await hero.close();
   });
 });

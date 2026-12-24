@@ -21,15 +21,31 @@ import {
 } from '@stag-org/awaited-dom/base/interfaces/official';
 import { BlockedResourceType } from '@stag-org/hero-interfaces/ITabOptions';
 import { KeyboardKey } from '@stag-org/unblocked-specification/agent/interact/IKeyboardLayoutUS';
-import IResourceType, { ResourceType } from '@stag-org/unblocked-specification/agent/net/IResourceType';
-import { InteractionCommand, MouseButton,  } from '@stag-org/unblocked-specification/agent/interact/IInteractions';
+import IResourceType, {
+  ResourceType,
+} from '@stag-org/unblocked-specification/agent/net/IResourceType';
+import {
+  InteractionCommand,
+  MouseButton,
+} from '@stag-org/unblocked-specification/agent/interact/IInteractions';
 import { Node, XPathResult } from '@stag-org/hero-interfaces/AwaitedDom';
-import { LoadStatus, LocationStatus, LocationTrigger } from '@stag-org/unblocked-specification/agent/browser/Location';
+import {
+  LoadStatus,
+  LocationStatus,
+  LocationTrigger,
+} from '@stag-org/unblocked-specification/agent/browser/Location';
 import IHeroCreateOptions, { IHeroProxyPoolOptions } from './interfaces/IHeroCreateOptions';
 import IHeroReplayCreateOptions from './interfaces/IHeroReplayCreateOptions';
 import IConnectionToCoreOptions from './interfaces/IConnectionToCoreOptions';
 import { Command } from './interfaces/IInteractions';
-import { Hero, HeroReplay, FrameEnvironment, Tab, Resource, WebsocketResource } from './lib/extendables';
+import {
+  Hero,
+  HeroReplay,
+  FrameEnvironment,
+  Tab,
+  Resource,
+  WebsocketResource,
+} from './lib/extendables';
 import ConnectionToHeroCore from './connections/ConnectionToHeroCore';
 import DetachedElement from './lib/DetachedElement';
 import ProxyPool, {

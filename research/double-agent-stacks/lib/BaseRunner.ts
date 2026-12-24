@@ -17,7 +17,7 @@ export default abstract class BaseRunner implements IRunner {
       console.log('STARTING ', assignment.id, assignment.userAgentString);
 
       let counter = 1;
-      // eslint-disable-next-line prefer-const
+      // biome-ignore lint/style/useConst: assigned later
       for (let [pluginId, pages] of Object.entries(assignment.pagesByPlugin)) {
         if (filters?.onlyRunPluginIds && !filters?.onlyRunPluginIds.includes(pluginId)) {
           console.log('SKIPPING: ', pluginId);

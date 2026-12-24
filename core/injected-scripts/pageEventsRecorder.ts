@@ -73,7 +73,6 @@ function upload(records: PageRecorderResultSet) {
     lastUploadDate = Date.now();
     return true;
   } catch (err) {
-    // eslint-disable-next-line no-console
     console.log(`ERROR calling page recorder callback: ${String(err)}`, err);
   }
   return false;

@@ -38,7 +38,6 @@ export default async function importBrowserstackUserAgents(): Promise<void> {
 
   for (let i = 0; i < capabilities.length; i += 1) {
     const capability = capabilities[i];
-    // eslint-disable-next-line @typescript-eslint/naming-convention
     const { browser, browser_version, os, os_version } = capability;
     if (browser_version.includes('beta') || os_version.includes('beta')) continue;
 

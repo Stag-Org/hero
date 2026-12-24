@@ -338,9 +338,9 @@ The product depends on the research half only through data:
   JSON data. The library's runtime dependencies are `commons`, `specification`, `compare-versions`
   and `ua-parser-js`, all on the product side.
 
-ESLint enforces this: product files may not import `@double-agent/*`, the profiler, the emulator
-builder, `double-agent-stacks` or the `real-user-agents` scripts (the `no-restricted-imports`
-override in `.eslintrc.js`). `stealth-score` and the tests are not product code and may use
+Biome enforces this: product files may not import `@double-agent/*`, the profiler, the emulator
+builder, `double-agent-stacks` or the `real-user-agents` scripts (the `noRestrictedImports`
+override in `biome.jsonc`). `stealth-score` and the tests are not product code and may use
 DoubleAgent.
 
 ## Tests and checks

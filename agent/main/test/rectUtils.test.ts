@@ -105,7 +105,9 @@ describe('createPointInRect', () => {
     const center = { x: radio.x + radio.width / 2, y: radio.y + radio.height / 2 };
     for (let i = 0; i < 10e3; i += 1) {
       const point = createPointInRect(radio, { paddingPercent: { height: 10, width: 10 } });
-      expect(Math.hypot(point.x - center.x, point.y - center.y)).toBeLessThanOrEqual(radio.width / 2);
+      expect(Math.hypot(point.x - center.x, point.y - center.y)).toBeLessThanOrEqual(
+        radio.width / 2,
+      );
     }
   });
 

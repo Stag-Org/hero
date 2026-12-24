@@ -38,12 +38,12 @@ function packAndExtract(spec, into) {
 
 const view = npm(['view', `${name}@${version}`, 'version'], packageDir);
 if (!view.ok && !view.stderr.includes('E404')) {
-  console.error(`Could not look up ${name}@${version}:\n${view.stderr}`); // eslint-disable-line no-console
+  console.error(`Could not look up ${name}@${version}:\n${view.stderr}`);
   process.exit(1);
 }
 // npm answers an unknown version of a known package with nothing, and an unknown package with E404
 if (!view.ok || !view.stdout.trim()) {
-  console.log(`${name}@${version} is not published yet: nothing to compare`); // eslint-disable-line no-console
+  console.log(`${name}@${version} is not published yet: nothing to compare`);
   process.exit(0);
 }
 
@@ -53,7 +53,6 @@ try {
   const localDir = packAndExtract(packageDir, Path.join(workDir, 'local'));
   const differences = packageDifferences(publishedDir, localDir);
   if (differences.length) {
-    // eslint-disable-next-line no-console
     console.error(
       `${name}@${version} is published, but tools/repo-tools has changed since. Bump its version ` +
         `(tools/repo-tools/package.json) and run the "Publish repo-tools" workflow after merging:\n` +
@@ -61,7 +60,7 @@ try {
     );
     process.exitCode = 1;
   } else {
-    console.log(`tools/repo-tools matches the published ${name}@${version}`); // eslint-disable-line no-console
+    console.log(`tools/repo-tools matches the published ${name}@${version}`);
   }
 } finally {
   Fs.rmSync(workDir, { recursive: true, force: true });

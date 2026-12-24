@@ -96,7 +96,10 @@ void test("the MITM socket install workflow runs this commit's install.js (#243)
 });
 
 void test('deploys remove what was removed from double-agent/, and keep what the server wrote (#254)', t => {
-  const deployScript = Fs.readFileSync(Path.join(root, 'research', 'double-agent', 'deploy.sh'), 'utf8');
+  const deployScript = Fs.readFileSync(
+    Path.join(root, 'research', 'double-agent', 'deploy.sh'),
+    'utf8',
+  );
   const { lines } = workflows.find(x => x.name === 'double-agent-rsync.yml');
   for (const script of [deployScript, ...runScripts(lines).map(x => x.script)]) {
     for (const command of script.split('\n').filter(x => /^\s*rsync /.test(x))) {

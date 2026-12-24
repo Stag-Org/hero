@@ -26,18 +26,8 @@ export default class SnippetsTable extends SqliteTable<IDataSnippet> {
       });
   }
 
-  public insert(
-    name: string,
-    value: any,
-    timestamp: number,
-    commandId: number,
-  ): IDataSnippet {
-    this.queuePendingInsert([
-      name,
-      TypeSerializer.stringify(value),
-      timestamp,
-      commandId,
-    ]);
+  public insert(name: string, value: any, timestamp: number, commandId: number): IDataSnippet {
+    this.queuePendingInsert([name, TypeSerializer.stringify(value), timestamp, commandId]);
     return { name, value, timestamp, commandId };
   }
 }

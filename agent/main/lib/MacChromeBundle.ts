@@ -75,7 +75,10 @@ export async function prepareMacChromeBundle(engine: IBrowserEngine): Promise<vo
  * Changes the bundle ID of the Chrome app at appPath from Google's to Hero's and re-signs it ad hoc, if that hasn't
  * been done yet. Safe to call from several processes at once.
  */
-export async function ensureChromeBundleId(appPath: string, expectedVersion: string): Promise<void> {
+export async function ensureChromeBundleId(
+  appPath: string,
+  expectedVersion: string,
+): Promise<void> {
   const lockPath = `${appPath}.bundle-id-lock`;
 
   // Fast path: done already, and no other process is in the middle of changing it. A process changes Info.plist

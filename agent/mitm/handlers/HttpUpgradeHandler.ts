@@ -90,7 +90,7 @@ export default class HttpUpgradeHandler extends BaseHttpHandler {
         clientSocket.destroy();
         serverSocket.destroy();
         this.cleanup();
-      } catch (err) {
+      } catch {
         // no-operation
       }
     });
@@ -115,7 +115,7 @@ export default class HttpUpgradeHandler extends BaseHttpHandler {
       try {
         serverSocket.destroy();
         return;
-      } catch (error) {
+      } catch {
         // don't log if error
       }
     }

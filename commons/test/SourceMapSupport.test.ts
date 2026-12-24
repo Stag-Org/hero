@@ -176,7 +176,6 @@ it('finds source maps with charset specified', () => {
     }${Buffer.from(sourceMap.toString()).toString('base64')}`,
   );
   try {
-    // eslint-disable-next-line import/no-dynamic-require
     require(file).test();
   } catch (e) {
     const stack = (e as Error).stack!.split(/\r\n|\n/);
@@ -206,7 +205,6 @@ it('allows code/comments after sourceMappingURL', () => {
     )}\n// Some comment below the sourceMappingURL\nvar foo = 0;`,
   );
   try {
-    // eslint-disable-next-line import/no-dynamic-require
     require(file).test();
   } catch (e) {
     const stack = (e as Error).stack!.split(/\r\n|\n/);
@@ -276,7 +274,6 @@ function createStackTraces(
   );
   const response = { full: [] as string[], inline: [] as string[] };
   try {
-    // eslint-disable-next-line import/no-dynamic-require
     require(`./.generated-${counter}`).test();
   } catch (e) {
     response.full = (e as Error).stack!.split(/\r\n|\n/);
@@ -294,7 +291,6 @@ function createStackTraces(
     ).toString('base64')}`,
   );
   try {
-    // eslint-disable-next-line import/no-dynamic-require
     require(`./.generated-${counter}-inline`).test();
   } catch (e) {
     response.inline = (e as Error).stack!.split(/\r\n|\n/);

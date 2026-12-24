@@ -182,7 +182,7 @@ export default class DetectorServer {
       let result: any;
       try {
         result = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-      } catch (error) {
+      } catch {
         this.send(res, 400, 'text/plain', 'invalid json');
         return;
       }

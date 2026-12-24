@@ -1,6 +1,5 @@
 #!/usr/bin/env node
 import * as Fs from 'fs';
-// eslint-disable-next-line import/no-unresolved -- resolved through the SDK's package exports
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import createHeroMcpServer from '../lib/createServer';
 import startHttpServer from '../lib/httpServer';
@@ -51,7 +50,6 @@ async function main(argv: string[]): Promise<void> {
   }
 
   // stdout carries the protocol: send anything else that prints to stderr
-  // eslint-disable-next-line no-console
   console.log = console.error;
   const { server } = createHeroMcpServer(options);
   await server.connect(new StdioServerTransport());

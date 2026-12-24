@@ -38,7 +38,7 @@ export async function startChromeAndLoadUrl(
   url: string,
   headType: string,
   automationType: string,
-  majorVersion: number
+  majorVersion: number,
 ): Promise<void> {
   if (chromeProcess) throw new Error('Chrome already started');
 
@@ -136,9 +136,7 @@ export async function navigateDevtoolsToUrl(
       await Runtime.enable();
       await Log.enable();
       Runtime.consoleAPICalled(event => {
-        const args = (event.args || [])
-          .map(x => x.value ?? x.description ?? x.type)
-          .join(' ');
+        const args = (event.args || []).map(x => x.value ?? x.description ?? x.type).join(' ');
         console.log(`[chrome-console] ${event.type}: ${args}`);
       });
       Runtime.exceptionThrown(event => {

@@ -4,12 +4,14 @@ The build, lint and version tools of this repository: a copy of `@ulixee/repo-to
 see `LICENSE.md`), whose last release was in October 2024 (issue #59, step 1). The scripts
 behave as they did there.
 
-This repository runs them from this folder (the root `package.json` scripts, `.eslintrc.js` and
+This repository runs them from this folder (the root `package.json` scripts, `biome.jsonc` and
 `tsconfig.json`). DoubleAgent installs them as the `@stag-org/repo-tools` package from GitHub
 Packages, because its server builds `research/double-agent/` without the rest of the repository.
 
 - `tsconfig.json`: the base TypeScript config that the root `tsconfig.json` extends.
-- `eslint.js`: the ESLint config (`monorepo(rootDir)`) that the root `.eslintrc.js` builds on.
+- `biome-shared.jsonc`: the Biome config (formatter and lint rules) that the root `biome.jsonc` extends,
+  and `biome-plugins/`, its GritQL rules (`no-object-reflect-members.grit` keeps the browser emulator's
+  page scripts on the references they capture). 2.0.0 replaced `eslint.js` and its ESLint plugins.
 - `bin/after-build.js` (`pnpm run copy:dist`; DoubleAgent's standalone build runs it without `--dist`): copies
   each workspace's non-TypeScript files into `build-dist/` (or `build/`) and writes the packages' final
   `package.json` files (`transformPackageJsons.js`). This repository compiles in place, so its own

@@ -33,7 +33,7 @@ export default class SpeechSynthesisJson {
       const voices =
         data?.length > 0
           ? data
-          : this.osDefaults[osId.startsWith('mac') ? 'mac-os' : 'windows'] ?? [];
+          : (this.osDefaults[osId.startsWith('mac') ? 'mac-os' : 'windows'] ?? []);
       const dataString = JSON.stringify({ voices }, null, 2);
       Fs.writeFileSync(`${dataOsDir}/browser-speech.json`, `${dataString}`);
     }

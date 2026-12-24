@@ -12,7 +12,10 @@ const warnedHostFonts = new Set<string>();
  * True when a page would see the host's fonts under another system's name: font sets work on Linux hosts only
  * (fontconfig), so a macOS or Windows host shows its own fonts whatever system the session claims.
  */
-export function showsHostFontsForOtherSystem(hostPlatform: NodeJS.Platform, osName: string): boolean {
+export function showsHostFontsForOtherSystem(
+  hostPlatform: NodeJS.Platform,
+  osName: string,
+): boolean {
   if (hostPlatform === 'linux') return false;
   const claimed = osName.toLowerCase();
   if (hostPlatform === 'darwin') return !claimed.startsWith('mac');

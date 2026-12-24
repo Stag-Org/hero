@@ -6,7 +6,7 @@ import ConnectionToHeroCore from '../connections/ConnectionToHeroCore';
 
 export default class MockConnectionToCore extends ConnectionToHeroCore {
   public outgoingSpy = jest.fn();
-  public declare transport: EmittingTransportToCore;
+  declare public transport: EmittingTransportToCore;
 
   constructor(
     mockMessageFn: (

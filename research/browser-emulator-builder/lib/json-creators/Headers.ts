@@ -26,7 +26,10 @@ export default class HeadersJson {
     this.browserId = config.browserId;
 
     for (const userAgentId of userAgentIds) {
-      const profile = BrowserProfiler.getProfile<IBasicHeadersProfile>('http-basic-headers', userAgentId);
+      const profile = BrowserProfiler.getProfile<IBasicHeadersProfile>(
+        'http-basic-headers',
+        userAgentId,
+      );
       this.processResources(profile.data);
 
       const ws = BrowserProfiler.getProfile('http-websockets', userAgentId);
@@ -72,7 +75,10 @@ export default class HeadersJson {
       }
 
       const existing = resourceList.find(
-        x => x.method === entry.method && x.isRedirect === entry.isRedirect && x.order.toString() === defaultKeys.toString(),
+        x =>
+          x.method === entry.method &&
+          x.isRedirect === entry.isRedirect &&
+          x.order.toString() === defaultKeys.toString(),
       );
 
       if (!existing) {

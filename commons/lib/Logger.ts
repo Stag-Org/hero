@@ -1,4 +1,3 @@
-// eslint-disable-next-line max-classes-per-file
 import { inspect } from 'util';
 import ILog, { ILogData } from '../interfaces/ILog';
 
@@ -7,15 +6,10 @@ declare global {
     log: ILog;
   };
 
-  // eslint-disable-next-line no-var,vars-on-top
   var UlxLogPrototype: Log;
-  // eslint-disable-next-line no-var,vars-on-top
   var UlxLogFilters: any;
-  // eslint-disable-next-line no-var,vars-on-top
   var UlxLoggerSessionIdNames: Map<string, string>;
-  // eslint-disable-next-line no-var,vars-on-top
   var UlxSubscriptions: Map<number, (log: ILogEntry) => any>;
-  // eslint-disable-next-line no-var,vars-on-top
   var UlxSubscriptionIdCounter: number;
 }
 
@@ -91,7 +85,7 @@ class Log implements ILog {
     if (error) params.push(error);
 
     const millisAddon = entry.millis ? ` ${entry.millis}ms` : '';
-    // eslint-disable-next-line no-console
+    // biome-ignore lint/suspicious/noConsole: prints to the console on purpose
     console.log(
       `${entry.timestamp.toISOString()} ${entry.level.toUpperCase()} [${printablePath}] ${
         entry.action
