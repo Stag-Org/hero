@@ -322,22 +322,58 @@ describeOnLinux('Stealth Score: automation leaks a page can observe', () => {
       expect(workerNumbers.size).toBeGreaterThanOrEqual(3);
     });
 
-    test('no Debugger command is sent to a worker', () => {
-      const debuggerCommands = devtoolsCommands.filter(
-        x => x.workerNumber && x.method!.startsWith('Debugger.'),
-      );
-      if (browserMajorVersion >= 158) {
-        expect(debuggerCommands).toEqual([]);
-        return;
+    // Hero holds a dedicated or shared worker once, at the instrumentation breakpoint before its script, so the worker
+    // polyfill runs after Chrome has added the worker's late globals (#305). The Debugger domain is off again before
+    // the worker's code runs (Worker.test checks that a `debugger` statement doesn't stop), so a page can measure the
+    // pause only (about 3.5 ms a worker, #339). Any other Debugger command, or the domain left on, is a leak.
+    test('a worker gets only the pause before its script, and the Debugger domain is off afterwards', () => {
+      const byWorker = new Map<number, typeof devtoolsCommands>();
+      for (const command of devtoolsCommands) {
+        if (!command.workerNumber || !command.method!.startsWith('Debugger.')) continue;
+        if (!byWorker.has(command.workerNumber)) byWorker.set(command.workerNumber, []);
+        byWorker.get(command.workerNumber)!.push(command);
       }
-      // older Chrome can start a shared worker's script early, so the agent holds shared workers (only) with a
-      // line-0 breakpoint there (Worker.needsLineZeroBreakpoint)
-      const sharedWorkerNumbers = new Set(
-        debuggerCommands
-          .filter(x => x.method === 'Debugger.setBreakpointByUrl' && x.params?.includes('?shared'))
+      const allowed = [
+        'Debugger.enable',
+        'Debugger.setInstrumentationBreakpoint',
+        'Debugger.resume',
+        'Debugger.removeBreakpoint',
+        'Debugger.disable',
+      ];
+      // older Chrome can start a shared worker's script early, so the agent also holds shared workers with a line-0
+      // breakpoint there (Worker.needsLineZeroBreakpoint)
+      if (browserMajorVersion < 158) allowed.push('Debugger.setBreakpointByUrl');
+      for (const [workerNumber, commands] of byWorker) {
+        const methods = commands.map(x => x.method);
+        expect({ workerNumber, others: methods.filter(x => !allowed.includes(x!)) }).toEqual({
+          workerNumber,
+          others: [],
+        });
+        for (const command of commands) {
+          if (command.method === 'Debugger.setInstrumentationBreakpoint') {
+            expect(JSON.parse(command.params!)).toEqual({ instrumentation: 'beforeScriptExecution' });
+          }
+          if (command.method === 'Debugger.setBreakpointByUrl') {
+            expect(command.params).toContain('?shared');
+          }
+        }
+        expect({ workerNumber, last: methods.at(-1) }).toEqual({
+          workerNumber,
+          last: 'Debugger.disable',
+        });
+      }
+    });
+
+    test('a service worker gets no Debugger command', () => {
+      // Hero doesn't hold a service worker (Worker.evaluateBeforeScriptExpressionsNow), so at least one of the
+      // page's workers never saw the Debugger domain
+      const workerNumbers = new Set(devtoolsCommands.map(x => x.workerNumber).filter(Boolean));
+      const withDebugger = new Set(
+        devtoolsCommands
+          .filter(x => x.workerNumber && x.method!.startsWith('Debugger.'))
           .map(x => x.workerNumber),
       );
-      expect(debuggerCommands.filter(x => !sharedWorkerNumbers.has(x.workerNumber))).toEqual([]);
+      expect(workerNumbers.size - withDebugger.size).toBeGreaterThanOrEqual(1);
     });
   });
 });
