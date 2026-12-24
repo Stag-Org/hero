@@ -13,12 +13,18 @@ export interface IBrowserContextHooks {
   onNewFrameProcess?(frame: IFrame): Promise<any>;
   onNewWorker?(worker: IWorker): Promise<any>;
 
-  onDevtoolsPanelAttached?(devtoolsSession: IDevtoolsSession, targetInfo?: TargetInfo): Promise<any>;
+  onDevtoolsPanelAttached?(
+    devtoolsSession: IDevtoolsSession,
+    targetInfo?: TargetInfo,
+  ): Promise<any>;
   onDevtoolsPanelDetached?(devtoolsSession: IDevtoolsSession): Promise<any>;
 }
 
 export default interface IBrowserHooks {
   onNewBrowser?(browser: IBrowser, userConfig: IBrowserUserConfig): void;
   onNewBrowserContext?(context: IBrowserContext): Promise<any>;
-  onDevtoolsPanelAttached?(devtoolsSession: IDevtoolsSession, targetInfo?: TargetInfo): Promise<any>;
+  onDevtoolsPanelAttached?(
+    devtoolsSession: IDevtoolsSession,
+    targetInfo?: TargetInfo,
+  ): Promise<any>;
 }

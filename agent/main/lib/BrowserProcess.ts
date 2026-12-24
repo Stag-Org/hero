@@ -189,7 +189,8 @@ export default class BrowserProcess extends TypedEventEmitter<{ close: void }> {
     let sent = false;
     try {
       const isConnected =
-        this.isProcessFunctionalPromise.isResolved && this.isProcessFunctionalPromise.resolved === true;
+        this.isProcessFunctionalPromise.isResolved &&
+        this.isProcessFunctionalPromise.resolved === true;
       if (this.transport && !this.transport.isClosed) {
         if (isConnected) {
           this.transport.send(JSON.stringify({ method: 'Browser.close', id: -1 }));

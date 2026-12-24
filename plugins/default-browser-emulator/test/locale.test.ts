@@ -28,7 +28,7 @@ describe('basic Locale and Timezone tests', () => {
       },
     });
     Helpers.needsClosing.push(agent);
-    await new Promise((resolve) => setTimeout(resolve, 1e3));
+    await new Promise(resolve => setTimeout(resolve, 1e3));
 
     const page = await agent.newPage();
     await page.goto(`${koaServer.baseUrl}`);
@@ -46,7 +46,7 @@ describe('basic Locale and Timezone tests', () => {
     Helpers.needsClosing.push(agent);
 
     let acceptLanguage = '';
-    koaServer.get('/headers', (ctx) => {
+    koaServer.get('/headers', ctx => {
       acceptLanguage = ctx.get('accept-language');
       ctx.body = '<html></html>';
     });

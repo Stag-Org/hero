@@ -265,5 +265,5 @@ export function getKeyboardKey(keyCode: IKeyboardKeyCode): IKeyboardKey | undefi
 }
 
 export type IKeyboardKey = keyof typeof KeyboardKey;
-export type IKeyboardKeyCode = typeof KeyboardKey[IKeyboardKey];
+export type IKeyboardKeyCode = (typeof KeyboardKey)[IKeyboardKey];
 export type IKeyboardKeyCodes = IKeyboardKeyCode[];

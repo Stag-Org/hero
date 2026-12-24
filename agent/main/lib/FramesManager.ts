@@ -1,7 +1,10 @@
 import Protocol from 'devtools-protocol';
 import { TypedEventEmitter } from '@stag-org/commons/lib/eventUtils';
 import EventSubscriber from '@stag-org/commons/lib/EventSubscriber';
-import { IFrame, IFrameManagerEvents } from '@stag-org/unblocked-specification/agent/browser/IFrame';
+import {
+  IFrame,
+  IFrameManagerEvents,
+} from '@stag-org/unblocked-specification/agent/browser/IFrame';
 import { bindFunctions } from '@stag-org/commons/lib/utils';
 import { IBoundLog } from '@stag-org/commons/interfaces/ILog';
 import { CanceledPromiseError } from '@stag-org/commons/interfaces/IPendingWaitEvent';
@@ -107,12 +110,16 @@ export default class FramesManager extends TypedEventEmitter<IFrameManagerEvents
     this.events.on(this.console, 'callback-received', this.onCallbackReceived);
     this.events.on(this.isolatedCallbacks, 'callback-received', this.onCallbackReceived);
 
-    this.events.on(this.networkManager, 'internal-request', (event: IBrowserNetworkEvents['internal-request']) => {
-      const url = event.request.request.url;
-      if (this.console.isConsoleRegisterUrl(url) && event.request.frameId) {
-        this.console.registerFrameId(url, event.request.frameId);
-      }
-    });
+    this.events.on(
+      this.networkManager,
+      'internal-request',
+      (event: IBrowserNetworkEvents['internal-request']) => {
+        const url = event.request.request.url;
+        if (this.console.isConsoleRegisterUrl(url) && event.request.frameId) {
+          this.console.registerFrameId(url, event.request.frameId);
+        }
+      },
+    );
   }
 
   public initialize(devtoolsSession: DevtoolsSession): Promise<void> {
@@ -197,7 +204,8 @@ export default class FramesManager extends TypedEventEmitter<IFrameManagerEvents
               : readyState === 'complete'
                 ? 'load'
                 : undefined;
-          if (loadName) setImmediate(() => this.main.onLifecycleEvent(loadName, undefined, loaderId));
+          if (loadName)
+            setImmediate(() => this.main.onLifecycleEvent(loadName, undefined, loaderId));
         }
       } catch (error) {
         if (error instanceof CanceledPromiseError) {
@@ -435,7 +443,8 @@ export default class FramesManager extends TypedEventEmitter<IFrameManagerEvents
       // Page.frameDetached arrives after Target.attachedToTarget.
       // We've already handled the new target and frame reattach - nothing to do here.
       (devtoolsSession === this.devtoolsSession ||
-        (parentId !== undefined && devtoolsSession === this.framesById.get(parentId)?.devtoolsSession))
+        (parentId !== undefined &&
+          devtoolsSession === this.framesById.get(parentId)?.devtoolsSession))
     ) {
       this.attachedFrameIds.delete(frameId);
     } else if (reason === 'swap') {
@@ -711,9 +720,7 @@ export default class FramesManager extends TypedEventEmitter<IFrameManagerEvents
     );
   }
 
-  private async onCallbackReceived(
-    event: IConsoleEvents['callback-received'],
-  ): Promise<void> {
+  private async onCallbackReceived(event: IConsoleEvents['callback-received']): Promise<void> {
     const callback = this.pageCallbacks.get(event.name);
     let frame = this.framesById.get(event.id);
     if (!frame) {

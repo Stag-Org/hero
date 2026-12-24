@@ -24,7 +24,12 @@ const clientHelloId = process.env.SMOKE_CLIENT_HELLO_ID || 'chrome-158';
   const binary = path.join(binDir, os.platform() === 'win32' ? 'connect.exe' : 'connect');
   if (!fs.existsSync(binary)) throw new Error(`connect binary not installed at ${binary}`);
   const version = fs.readFileSync(path.join(binDir, 'version'), 'utf8');
-  console.log('Installed %s (version file %s, %d bytes)', binary, version, fs.statSync(binary).size);
+  console.log(
+    'Installed %s (version file %s, %d bytes)',
+    binary,
+    version,
+    fs.statSync(binary).size,
+  );
 
   const session = new MitmSocketSession(log, { clientHelloId, rejectUnauthorized: true });
   const socket = new MitmSocket('smoke', log, {

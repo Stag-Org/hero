@@ -30,9 +30,7 @@ describe('session lifecycle with one session slot', () => {
     Helpers.onClose(() => first.disconnect());
     Helpers.onClose(() => second.disconnect());
 
-    await expect(first.createSession({ mode: 'browserless' })).resolves.toHaveProperty(
-      'sessionId',
-    );
+    await expect(first.createSession({ mode: 'browserless' })).resolves.toHaveProperty('sessionId');
     const secondSession = second.createSession({ mode: 'browserless' });
     await expect(within(secondSession, 500)).resolves.toBe('still waiting');
     expect(core.pool.activeAgentsCount).toBe(1);

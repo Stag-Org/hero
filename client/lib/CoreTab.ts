@@ -198,7 +198,10 @@ export default class CoreTab implements IJsPathEventTarget {
     return false;
   }
 
-  public async triggerFlowHandlers(): Promise<{triggeredFlowHandler?: IFlowHandler; matchedFlowHandlers: IFlowHandler[]}> {
+  public async triggerFlowHandlers(): Promise<{
+    triggeredFlowHandler?: IFlowHandler;
+    matchedFlowHandlers: IFlowHandler[];
+  }> {
     const matchingStates: IFlowHandler[] = [];
     await Promise.all(
       this.flowHandlers.map(async flowHandler => {
@@ -257,7 +260,10 @@ export default class CoreTab implements IJsPathEventTarget {
     await this.commandQueue.run('Tab.configure', options);
   }
 
-  public async detachResource(name: string | undefined, resourceId: number): Promise<IDetachedResource> {
+  public async detachResource(
+    name: string | undefined,
+    resourceId: number,
+  ): Promise<IDetachedResource> {
     return await this.commandQueue.run('Tab.detachResource', name, resourceId, Date.now());
   }
 
@@ -265,7 +271,9 @@ export default class CoreTab implements IJsPathEventTarget {
     return await this.commandQueue.run('Tab.goto', href, options);
   }
 
-  public async waitForChallenge(options?: { timeoutMs?: number }): Promise<IChallengeResult | null> {
+  public async waitForChallenge(options?: {
+    timeoutMs?: number;
+  }): Promise<IChallengeResult | null> {
     return await this.commandQueue.run('Tab.waitForChallenge', options);
   }
 

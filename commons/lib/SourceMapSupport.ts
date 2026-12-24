@@ -120,10 +120,7 @@ export class SourceMapSupport {
     return position;
   }
 
-  static retrieveSourceMap(
-    source: string,
-    overrideSourceRoot?: string,
-  ): ISourceMap {
+  static retrieveSourceMap(source: string, overrideSourceRoot?: string): ISourceMap {
     const cacheKey = this.getCacheKey(source);
     const cached = this.sourceMapCache[cacheKey];
     if (cached) return cached;

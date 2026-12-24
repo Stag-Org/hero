@@ -22,13 +22,7 @@ interface IJsPathSource {
 }
 
 export type ISerializable =
-  | number
-  | string
-  | boolean
-  | null
-  | ISerializable[]
-  | IJSONObject
-  | IPoint;
+  number | string | boolean | null | ISerializable[] | IJSONObject | IPoint;
 interface IJSONObject {
   [key: string]: ISerializable;
 }

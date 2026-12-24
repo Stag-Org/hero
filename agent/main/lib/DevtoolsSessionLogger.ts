@@ -147,7 +147,7 @@ export default class DevtoolsSessionLogger extends TypedEventEmitter<IDevtoolsLo
 
     // Filter out internal communication to prevent lots of duplicate events and data
     if (event.method === 'Console.messageAdded' && params.message.text.startsWith('hero:')) {
-      return
+      return;
     }
 
     if (params) {
@@ -172,11 +172,12 @@ export default class DevtoolsSessionLogger extends TypedEventEmitter<IDevtoolsLo
 
     if (event.direction === 'send') {
       // every sent command has an id
-      if (event.id !== undefined) this.sentMessagesById[event.id] = {
-        method: event.method,
-        frameId,
-        requestId,
-      };
+      if (event.id !== undefined)
+        this.sentMessagesById[event.id] = {
+          method: event.method,
+          frameId,
+          requestId,
+        };
     } else if (event.id) {
       const sentMessage = this.sentMessagesById[event.id];
       delete this.sentMessagesById[event.id];

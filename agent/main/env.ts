@@ -23,7 +23,9 @@ export default {
   useRosettaChromeOnMac: parseEnvBool(env.ULX_USE_CHROME_ROSETTA),
 };
 
-export function parseDisplayMode(value: string | undefined): 'headless' | 'headed' | 'virtual' | undefined {
+export function parseDisplayMode(
+  value: string | undefined,
+): 'headless' | 'headed' | 'virtual' | undefined {
   if (!value) return undefined;
   const mode = value.trim().toLowerCase();
   if (mode === 'headless' || mode === 'headed' || mode === 'virtual') return mode;

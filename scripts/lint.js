@@ -21,7 +21,11 @@ const files = execFileSync(
 
 // the Biome of the repository root, also for research/
 const biome = require.resolve('@biomejs/biome/bin/biome', { paths: [repoRoot] });
-const command = fix ? ['check', '--write'] : process.env.CI ? ['ci', '--reporter=github'] : ['check'];
+const command = fix
+  ? ['check', '--write']
+  : process.env.CI
+    ? ['ci', '--reporter=github']
+    : ['check'];
 
 // in batches, as Windows limits the length of a command line
 let failed = false;

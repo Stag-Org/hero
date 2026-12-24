@@ -32,9 +32,13 @@ function createSignedApp(
   const parentDir = options.parentDir ?? Path.join(tmpDir, `install-${appCounter}`);
   const appPath = Path.join(parentDir, version, 'Google Chrome.app');
   Fs.mkdirSync(Path.join(appPath, 'Contents', 'MacOS'), { recursive: true });
-  Fs.writeFileSync(Path.join(appPath, 'Contents', 'MacOS', 'Google Chrome'), '#!/bin/sh\necho ok\n', {
-    mode: 0o755,
-  });
+  Fs.writeFileSync(
+    Path.join(appPath, 'Contents', 'MacOS', 'Google Chrome'),
+    '#!/bin/sh\necho ok\n',
+    {
+      mode: 0o755,
+    },
+  );
   Fs.writeFileSync(
     Path.join(appPath, 'Contents', 'Info.plist'),
     `<?xml version="1.0" encoding="UTF-8"?>
@@ -80,7 +84,14 @@ function executablePath(appPath: string): string {
 }
 
 test('finds the app bundle of a Mac executable', () => {
-  const appPath = Path.join(Path.sep, 'cache', 'ulixee', 'chrome', '143.0.7499.193', 'Google Chrome.app');
+  const appPath = Path.join(
+    Path.sep,
+    'cache',
+    'ulixee',
+    'chrome',
+    '143.0.7499.193',
+    'Google Chrome.app',
+  );
   expect(getAppBundlePath(executablePath(appPath))).toBe(appPath);
   expect(getAppBundlePath(Path.join(Path.sep, 'cache', 'chrome', 'chrome'))).toBe(null);
   expect(getAppBundlePath('random-invalid-path')).toBe(null);
@@ -104,7 +115,9 @@ describeOnMac('ensureChromeBundleId', () => {
 
   test('can be called by several launches at once', async () => {
     const appPath = createSignedApp();
-    await Promise.all(Array.from({ length: 8 }, () => ensureChromeBundleId(appPath, '143.0.7499.193')));
+    await Promise.all(
+      Array.from({ length: 8 }, () => ensureChromeBundleId(appPath, '143.0.7499.193')),
+    );
     expect(getBundleId(appPath)).toBe(heroChromeBundleId);
     expect(isSignatureValid(appPath)).toBe(true);
     expect(Fs.existsSync(`${appPath}.bundle-id-lock`)).toBe(false);

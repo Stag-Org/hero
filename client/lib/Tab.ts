@@ -208,7 +208,9 @@ export default class Tab extends AwaitedEventTarget<IEventType> {
    * such as Turnstile) to clear. Interstitials are waited out; a widget's checkbox is clicked once with
    * human-emulated input. Resolves with null if the tab shows no challenge. Never retries.
    */
-  public async waitForChallenge(options?: { timeoutMs?: number }): Promise<IChallengeResult | null> {
+  public async waitForChallenge(options?: {
+    timeoutMs?: number;
+  }): Promise<IChallengeResult | null> {
     const coreTab = await this.#coreTabOrReject;
     return await coreTab.waitForChallenge(options);
   }
@@ -273,7 +275,8 @@ export default class Tab extends AwaitedEventTarget<IEventType> {
     const coreTab = await this.#coreTabPromise;
     const prompt = await coreTab.waitForFileChooser(options);
     const coreFrame = coreTab.frameEnvironmentsById.get(prompt.frameId);
-    if (!coreFrame) throw new Error(`The file chooser opened in an unknown frame (${prompt.frameId})`);
+    if (!coreFrame)
+      throw new Error(`The file chooser opened in an unknown frame (${prompt.frameId})`);
     return new FileChooser(Promise.resolve(coreFrame), prompt);
   }
 
@@ -312,12 +315,15 @@ export default class Tab extends AwaitedEventTarget<IEventType> {
     await coreTab.registerFlowHandler(name, state, handlerFn, callsitePath);
   }
 
-  public async triggerFlowHandlers(): Promise<{triggeredFlowHandler?: string; matchedFlowHandlers: string[]}> {
+  public async triggerFlowHandlers(): Promise<{
+    triggeredFlowHandler?: string;
+    matchedFlowHandlers: string[];
+  }> {
     const coreTab = await this.#coreTabPromise;
     const coreResult = await coreTab.triggerFlowHandlers();
     return {
       triggeredFlowHandler: coreResult.triggeredFlowHandler?.name,
-      matchedFlowHandlers: coreResult.matchedFlowHandlers.map((handler) => handler.name),
+      matchedFlowHandlers: coreResult.matchedFlowHandlers.map(handler => handler.name),
     };
   }
 

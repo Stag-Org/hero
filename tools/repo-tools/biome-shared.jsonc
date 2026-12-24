@@ -75,8 +75,16 @@
             "requireAscii": false,
             "conventions": [
               { "selector": { "kind": "function" }, "formats": ["camelCase", "PascalCase"] },
-              { "selector": { "kind": "functionParameter" }, "match": "_?(.+)", "formats": ["camelCase", "PascalCase", "CONSTANT_CASE"] },
-              { "selector": { "kind": "variable" }, "match": "_?(.+)", "formats": ["camelCase", "PascalCase", "CONSTANT_CASE"] },
+              {
+                "selector": { "kind": "functionParameter" },
+                "match": "_?(.+)",
+                "formats": ["camelCase", "PascalCase", "CONSTANT_CASE"]
+              },
+              {
+                "selector": { "kind": "variable" },
+                "match": "_?(.+)",
+                "formats": ["camelCase", "PascalCase", "CONSTANT_CASE"]
+              },
               // typescript-eslint's typeLike: not enum members, which Biome's typeLike includes
               { "selector": { "kind": "class" }, "formats": ["PascalCase"] },
               { "selector": { "kind": "interface" }, "formats": ["PascalCase"] },
@@ -99,7 +107,10 @@
         "noConsole": { "level": "warn", "options": { "allow": ["warn", "error"] } },
         "noShadow": {
           "level": "error",
-          "options": { "ignoreTypeValueShadow": true, "ignoreFunctionTypeParameterNameValueShadow": true }
+          "options": {
+            "ignoreTypeValueShadow": true,
+            "ignoreFunctionTypeParameterNameValueShadow": true
+          }
         },
         "noSkippedTests": "warn",
         "noFocusedTests": "error",

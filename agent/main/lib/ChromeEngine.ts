@@ -70,7 +70,6 @@ ${remedyMessage}`);
     const engine = new Chrome();
     return new ChromeEngine(engine);
   }
-
 }
 
 // A Chrome version other than the default is a dependency of the app, which an isolated install (pnpm) does not

@@ -396,7 +396,15 @@ describe('basic MitM tests', () => {
     const credentials = session.getProxyCredentials();
     for (const body of [atLimit, overLimit]) {
       const responsePromise = new Promise(resolve => session.once('response', resolve));
-      await Helpers.httpRequest(httpServer.url, 'POST', proxyHost, credentials, {}, undefined, body);
+      await Helpers.httpRequest(
+        httpServer.url,
+        'POST',
+        proxyHost,
+        credentials,
+        {},
+        undefined,
+        body,
+      );
       await responsePromise;
     }
 

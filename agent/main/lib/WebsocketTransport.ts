@@ -71,5 +71,3 @@ export class WebsocketTransport implements IConnectionTransport {
     });
   }
 }
-
-

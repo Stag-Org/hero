@@ -25,8 +25,7 @@ async function main(argv: string[]): Promise<void> {
     if (rest[i] === '--data-dir') dataDir = parseEnvPath(rest[(i += 1)]) ?? dataDir;
     else if (rest[i].startsWith('--data-dir=')) {
       dataDir = parseEnvPath(rest[i].split('=')[1]) ?? dataDir;
-    }
-    else lists.push(rest[i]);
+    } else lists.push(rest[i]);
   }
   const result = await updateLists(dataDir, lists.length ? lists : defaultLists);
   console.log(

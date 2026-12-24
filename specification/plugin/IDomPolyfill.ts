@@ -31,4 +31,3 @@ interface IDomPolyfillChangeOrder {
   prevProperty: string;
   throughProperty: string;
 }
-

@@ -553,7 +553,9 @@ export default class MitmProxy {
     }
 
     // a header without credentials ("Basic") reads as none
-    const [, password] = Buffer.from(authHeader.split(' ')[1] ?? '', 'base64').toString().split(':');
+    const [, password] = Buffer.from(authHeader.split(' ')[1] ?? '', 'base64')
+      .toString()
+      .split(':');
     return password ? this.sessionIdByProxyPassword.get(password) : undefined;
   }
 

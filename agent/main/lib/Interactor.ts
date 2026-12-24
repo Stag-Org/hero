@@ -432,7 +432,8 @@ export default class Interactor implements IInteractionsHelper {
   private async getInteractionRect(interactionStep: IInteractionStep): Promise<IRectLookup> {
     const mousePosition = interactionStep.mousePosition;
     // callers only ask for steps that have a mouse position
-    if (!mousePosition) throw new Error(`Interaction step has no mousePosition (${interactionStep.command})`);
+    if (!mousePosition)
+      throw new Error(`Interaction step has no mousePosition (${interactionStep.command})`);
     return await this.lookupBoundingRect(mousePosition, {
       relativeToScrollOffset: interactionStep.relativeToScrollOffset,
       useLastKnownPosition: interactionStep.verification === 'none',

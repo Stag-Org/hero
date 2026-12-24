@@ -62,11 +62,9 @@ test('should create up to a max number of secure connections per origin', async 
       `http://localhost:${mitmServer.port}`,
       proxyCredentials,
       { connection: 'keep-alive' },
-    ).then(
-      res => {
-        expect(res).toBe('I am here');
-      },
-    );
+    ).then(res => {
+      expect(res).toBe('I am here');
+    });
     promises.push(p);
   }
   await Promise.all(promises);
@@ -100,11 +98,9 @@ test('should create new connections as needed when no keepalive', async () => {
       server.baseUrl,
       `http://localhost:${mitmServer.port}`,
       proxyCredentials,
-    ).then(
-      res => {
-        expect(res).toBe('here 2');
-      },
-    );
+    ).then(res => {
+      expect(res).toBe('here 2');
+    });
 
     promises.push(p);
   }

@@ -1,7 +1,7 @@
 import { IElementRect, IJsPath, INodePointer } from '@stag-org/js-path';
 import IExecJsPathResult from './IExecJsPathResult';
 
-import IPoint from "./IPoint";
+import IPoint from './IPoint';
 
 const getNodePointerFnName = '__getNodePointer__';
 const getClientRectFnName = '__getClientRect__';

@@ -31,10 +31,7 @@ const LoadStatusPipeline = {
 export { LoadStatusPipeline };
 
 export type IDomPaintEvent =
-    | 'DomContentLoaded'
-    | 'AllContentLoaded'
-    | 'LargestContentfulPaint'
-    | 'FirstContentfulPaint';
+  'DomContentLoaded' | 'AllContentLoaded' | 'LargestContentfulPaint' | 'FirstContentfulPaint';
 
 export type LocationStatus = keyof typeof LocationStatus;
 export type ILoadStatus = keyof typeof LoadStatus;

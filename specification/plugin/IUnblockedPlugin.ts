@@ -15,14 +15,18 @@ export default interface IUnblockedPlugin<T = any> extends IHooksProvider {
 
 export interface IUnblockedPluginClass<C extends object = any, T = any> {
   id: string;
-  shouldActivate?(emulationProfile: IEmulationProfile<T>, customConfig?: PluginCustomConfig<C>): boolean;
+  shouldActivate?(
+    emulationProfile: IEmulationProfile<T>,
+    customConfig?: PluginCustomConfig<C>,
+  ): boolean;
   new (emulationProfile: IEmulationProfile<T>, customConfig?: C): IUnblockedPlugin<T>;
 }
 
 // True = always enabled -> this will skip shouldEnable
 // False = never enabled
 // Config = passed to shouldEnable and constructor, plugin can handle accordingly
-export type UnblockedPluginConfig<C extends object = any> = PluginIsEnabledOrDisabled | PluginCustomConfig<C>;
+export type UnblockedPluginConfig<C extends object = any> =
+  PluginIsEnabledOrDisabled | PluginCustomConfig<C>;
 export type PluginIsEnabledOrDisabled = boolean;
 export type PluginCustomConfig<C extends object = any> = C;
 
