@@ -1,12 +1,12 @@
 {
   "name": "@double-agent/collect-http3-upgrade",
-  "version": "2.0.0-alpha.41",
+  "version": "2.0.0-alpha.40",
   "main": "index.js",
   "private": true,
   "license": "MIT",
   "description": "Advertises HTTP/3 (alt-svc) and records whether the browser tries it",
   "dependencies": {
-    "@double-agent/collect": "2.0.0-alpha.41",
-    "@double-agent/config": "2.0.0-alpha.41"
+    "@double-agent/collect": "2.0.0-alpha.40",
+    "@double-agent/config": "2.0.0-alpha.40"
   }
 }
