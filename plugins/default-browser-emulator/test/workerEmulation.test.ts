@@ -144,6 +144,8 @@ test('every scope gets the emulated macOS objects and media answers (#271, #269,
   const chromeMajor = Number(defaultBrowserEngine!.version.major);
   // the emulator data has worker polyfills and media answers from Chrome 158's references on
   if (chromeMajor < 158) return;
+  // there is no worker polyfill data for a Windows host yet, so its workers keep the host's objects (#305)
+  if (process.platform === 'win32') return;
 
   koaServer.get('/mac-scope/dedicated.js', ctx => {
     ctx.set('content-type', 'application/javascript');

@@ -4,6 +4,18 @@ import { Worker } from 'worker_threads';
 const trackPath = Path.resolve(__dirname, '../plugins/tcp/lib/trackRemoteTcpVars.js');
 const serverPort = 4430;
 
+// pcap is a native module that does not build on Windows, where the TCP plugin cannot capture. Anywhere else a
+// missing pcap is a broken install, so the tests still run and fail.
+const pcapTest = (() => {
+  if (process.platform !== 'win32') return test;
+  try {
+    require.resolve('pcap', { paths: [Path.dirname(trackPath)] });
+    return test;
+  } catch {
+    return test.skip;
+  }
+})();
+
 // Runs the TCP plugin's pcap capture in a worker, with a stand-in for the pcap session that emits the given frames,
 // so a frame that never finishes decoding can be stopped.
 const workerCode = `
@@ -102,7 +114,7 @@ function send(a, b, c, port) {
 })();
 `;
 
-test('records a SYN with TCP options the pcap decoder does not know', async () => {
+pcapTest('records a SYN with TCP options the pcap decoder does not know', async () => {
   const frame = synFrame({
     // MSS, then kinds 30 (multipath TCP) and 34 (TCP Fast Open)
     options: [2, 4, 0x05, 0xb4, 30, 4, 0x00, 0x81, 34, 2],
@@ -112,13 +124,13 @@ test('records a SYN with TCP options the pcap decoder does not know', async () =
   expect(result.packets).toEqual([{ ttl: 64, windowSize: 64240 }]);
 });
 
-test('records a SYN with an option of length 0', async () => {
+pcapTest('records a SYN with an option of length 0', async () => {
   const result = await capture([synFrame({ options: [254, 0, 0, 0] })], ['10.1.2.3:51000']);
   expect(result.errors).toEqual([]);
   expect(result.packets).toEqual([{ ttl: 64, windowSize: 64240 }]);
 });
 
-test('skips cut-off and malformed frames', async () => {
+pcapTest('skips cut-off and malformed frames', async () => {
   const frame = synFrame({ options: [2, 4, 0x05, 0xb4, 8, 10, 0, 0, 0, 1, 0, 0, 0, 0] });
   const frames: Buffer[] = [];
   for (let length = 0; length < frame.length; length += 1) frames.push(frame.subarray(0, length));
@@ -139,7 +151,7 @@ test('skips cut-off and malformed frames', async () => {
   expect(result.errors).toEqual([]);
 });
 
-test('keeps a bounded number of recent SYNs, and no listener for a SYN that never came', async () => {
+pcapTest('keeps a bounded number of recent SYNs, and no listener for a SYN that never came', async () => {
   const result = await runInWorker(tableWorkerCode, {
     template: synFrame({ options: [2, 4, 0x05, 0xb4] }),
   });

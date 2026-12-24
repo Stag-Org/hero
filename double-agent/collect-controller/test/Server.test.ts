@@ -119,9 +119,12 @@ test('keeps profiles in its own folder, readable by its user only, until they ar
 
   const userDir = Path.join(profilesDir, 'reader');
   const file = Path.join(userDir, 'individual', 'reader', 'raw-data', 'http-basic-headers.json');
-  expect((await Fs.stat(file)).mode & 0o777).toBe(0o600);
-  expect((await Fs.stat(Path.dirname(file))).mode & 0o777).toBe(0o700);
-  expect((await Fs.stat(profilesDir)).mode & 0o777).toBe(0o700);
+  // Windows has no POSIX modes: Node reports 0o666 for every file there
+  if (process.platform !== 'win32') {
+    expect((await Fs.stat(file)).mode & 0o777).toBe(0o600);
+    expect((await Fs.stat(Path.dirname(file))).mode & 0o777).toBe(0o700);
+    expect((await Fs.stat(profilesDir)).mode & 0o777).toBe(0o700);
+  }
 
   expect((await request('/finish?userId=reader')).status).toBe(200);
   expect(existsSync(userDir)).toBe(false);

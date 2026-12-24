@@ -37,6 +37,8 @@ describe('launchProcess', () => {
   });
 
   it('tells a root user to set ULX_NO_CHROME_SANDBOX where Core runs', () => {
+    // Windows has no user ids (process.geteuid), and no root user to warn
+    if (!process.geteuid) return;
     const platform = jest.spyOn(Os, 'platform').mockReturnValue('linux');
     const geteuid = jest.spyOn(process, 'geteuid').mockReturnValue(0);
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => null);
