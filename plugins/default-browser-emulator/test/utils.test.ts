@@ -8,7 +8,12 @@ import DomOverridesBuilder, { getOverrideScript } from '../lib/DomOverridesBuild
 // @ts-ignore
 import { replaceFunction, main } from '../injected-scripts/_utils';
 import BrowserEmulator from '../index';
-import DomExtractor = require('./DomExtractor');
+import DomExtractorFunction = require('./DomExtractor');
+
+// a constructor function, which TypeScript 7 no longer reads as a class (it is also run in pages, so stays one)
+const DomExtractor = DomExtractorFunction as unknown as new (
+  selfName: string,
+) => { run(window: unknown, name: string): Promise<string> };
 import { InjectedScript } from '../interfaces/IBrowserEmulatorConfig';
 
 const { log } = Log(module);

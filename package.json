@@ -5,7 +5,7 @@
   "scripts": {
     "prepare": "husky",
     "build": "pnpm install --frozen-lockfile && pnpm run tsc && cross-env ULX_MITM_REBUILD_SOCKET=1 pnpm --filter @stag-org/unblocked-agent-mitm-socket run build",
-    "build:docs": "ts-node ./docs/scripts/generateAwaitedDOM.ts",
+    "build:docs": "tsx ./docs/scripts/generateAwaitedDOM.ts",
     "docs:dev": "node tools/docs-server/docs-server.mjs serve",
     "docs:build": "node tools/docs-server/docs-server.mjs build",
     "docs:check": "node tools/docs-server/docs-server.mjs check",
@@ -61,7 +61,9 @@
     "mermaid": "^13.0.0",
     "noderdom-detached": "https://github.com/ulixee/noderdom-detached.git#dist",
     "shx": "^0.3.3",
-    "typescript": "~6.0.3"
+    "tsx": "^4.23.16",
+    "typescript": "~7.1.2",
+    "typescript6": "npm:@typescript/typescript6@~6.0.2"
   },
   "lint-staged": {
     "*.{ts,js,cjs,mjs,json,jsonc}": [

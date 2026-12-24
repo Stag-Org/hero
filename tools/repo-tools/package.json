@@ -31,7 +31,8 @@
   },
   "dependencies": {
     "copyfiles": "^2.4.1",
-    "typescript": "~6.0.3"
+    "typescript": "~7.1.2",
+    "typescript6": "npm:@typescript/typescript6@~6.0.2"
   },
   "peerDependencies": {
     "@biomejs/biome": "^2.6.12"

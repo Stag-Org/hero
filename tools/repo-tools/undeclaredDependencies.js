@@ -1,7 +1,8 @@
 const Fs = require('fs');
 const Path = require('path');
 const { builtinModules } = require('module');
-const ts = require('typescript');
+// the TypeScript 5/6 compiler API (preProcessFile), which TypeScript 7 does not have (#340)
+const ts = require('typescript6');
 const { readWorkspaceGlobs } = require('./workspaces');
 
 const builtins = new Set(builtinModules);
