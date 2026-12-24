@@ -1,6 +1,6 @@
 {
   "name": "@stag-org/hero",
-  "version": "2.0.0-alpha.40",
+  "version": "2.0.0-alpha.41",
   "description": "The client interface for Hero",
   "exports": {
     ".": {
@@ -23,18 +23,18 @@
     }
   },
   "dependencies": {
-    "@stag-org/awaited-dom": "2.0.0-alpha.40",
-    "@stag-org/commons": "2.0.0-alpha.40",
-    "@stag-org/hero-interfaces": "2.0.0-alpha.40",
-    "@stag-org/hero-plugin-utils": "2.0.0-alpha.40",
-    "@stag-org/js-path": "2.0.0-alpha.40",
-    "@stag-org/net": "2.0.0-alpha.40",
-    "@stag-org/unblocked-specification": "2.0.0-alpha.40",
+    "@stag-org/awaited-dom": "2.0.0-alpha.41",
+    "@stag-org/commons": "2.0.0-alpha.41",
+    "@stag-org/hero-interfaces": "2.0.0-alpha.41",
+    "@stag-org/hero-plugin-utils": "2.0.0-alpha.41",
+    "@stag-org/js-path": "2.0.0-alpha.41",
+    "@stag-org/net": "2.0.0-alpha.41",
+    "@stag-org/unblocked-specification": "2.0.0-alpha.41",
     "linkedom": "^0.14.11"
   },
   "devDependencies": {
-    "@stag-org/hero-core": "2.0.0-alpha.40",
-    "@stag-org/hero-testing": "2.0.0-alpha.40"
+    "@stag-org/hero-core": "2.0.0-alpha.41",
+    "@stag-org/hero-testing": "2.0.0-alpha.41"
   },
   "publishConfig": {
     "registry": "https://npm.pkg.github.com"

@@ -1,6 +1,6 @@
 {
   "name": "@stag-org/hero-mcp",
-  "version": "2.0.0-alpha.40",
+  "version": "2.0.0-alpha.41",
   "description": "An MCP server that lets AI agents browse with Hero, and page-to-Markdown for models",
   "main": "index.js",
   "bin": {
@@ -8,18 +8,18 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
-    "@stag-org/awaited-dom": "2.0.0-alpha.40",
-    "@stag-org/hero": "2.0.0-alpha.40",
-    "@stag-org/hero-core": "2.0.0-alpha.40",
-    "@stag-org/net": "2.0.0-alpha.40",
+    "@stag-org/awaited-dom": "2.0.0-alpha.41",
+    "@stag-org/hero": "2.0.0-alpha.41",
+    "@stag-org/hero-core": "2.0.0-alpha.41",
+    "@stag-org/net": "2.0.0-alpha.41",
     "turndown": "^7.2.5",
     "turndown-plugin-gfm": "^1.0.2",
     "zod": "^3.25.76"
   },
   "devDependencies": {
-    "@stag-org/commons": "2.0.0-alpha.40",
-    "@stag-org/hero-testing": "2.0.0-alpha.40",
-    "@stag-org/unblocked-agent-mitm": "2.0.0-alpha.40",
+    "@stag-org/commons": "2.0.0-alpha.41",
+    "@stag-org/hero-testing": "2.0.0-alpha.41",
+    "@stag-org/unblocked-agent-mitm": "2.0.0-alpha.41",
     "@types/turndown": "^5.0.5"
   },
   "publishConfig": {

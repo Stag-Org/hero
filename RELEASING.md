@@ -88,8 +88,10 @@ and pull request. `MIGRATING.md` tags each item with the release it first shippe
    workflow install it from `research/double-agent/pnpm-lock.yaml`), and there its `@stag-org` dependencies
    come from GitHub Packages. The release pull request bumps them, so that lockfile can only catch
    up once the packages are published: run `pnpm install` in `research/double-agent/`, merge the lockfile
-   change, then run the Rsync workflow. Until then a DoubleAgent deploy, including the Rsync run
-   that the published release starts, stops at `pnpm install --frozen-lockfile`.
+   change, then start the Rsync workflow by hand. Until then a DoubleAgent deploy stops at
+   `pnpm install --frozen-lockfile`. The release does not start a deploy itself: the Release workflow
+   creates it with the repository's workflow token, and GitHub starts no workflow from an event that
+   token causes, so Rsync's `release: published` trigger fires only for a release made by a person.
 
 Only the repository's own workflow token is used: no step runs on a developer's machine.
 

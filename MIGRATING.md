@@ -30,6 +30,9 @@ commit.
   a stored session's id needs its token, Core's own session limit, operator switches from the
   environment, trusted in-process connections, checked MITM socket downloads, sessions that fail
   to start are released, the claimed system's fonts on Linux, fixes from the December code review.
+- **`2.0.0-alpha.41`** (2026-12-24): the repository installs isolated, compiles in place and keeps
+  the research tools in `research/`; TypeScript 7.1, Biome and Vitest; page console messages on
+  request (`pageConsole`).
 - **Unreleased**: on `main`, not yet in a release.
 
 Issue and pull request numbers (#n) refer to
@@ -1194,26 +1197,26 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
   12 (`devEngines` in `package.json` requires the major version only); `yarn.lock` and the bundled
   Yarn 1 are gone. The workspaces are listed in `pnpm-workspace.yaml`, which also lists the
   dependencies whose install scripts may run (`allowBuilds`). Run `pnpm run build`,
-  `pnpm --filter <package> run <script>` and `pnpm exec jest`. `@stag-org/repo-tools` 1.2.0 reads
+  `pnpm --filter <package> run <script>` and `pnpm exec vitest run`. `@stag-org/repo-tools` 1.2.0 reads
   `pnpm-workspace.yaml`. The DoubleAgent server gets pnpm through corepack: run
   `server/provision.sh` again before the next deploy.
-- **Isolated install**: _Unreleased, #59._ The repository installs with pnpm's default isolated
+- **Isolated install**: _Since 2.0.0-alpha.41, #59._ The repository installs with pnpm's default isolated
   layout instead of `nodeLinker: hoisted`, so a package sees only what its `package.json` declares.
   Lint and Test runs `node tools/repo-tools/bin/undeclared-dependencies-check.js`, which fails when
-  a workspace package imports something it doesn't declare (ESLint misses type-only imports and the
-  folders `.eslintignore` leaves out). Jest no longer searches every workspace's `node_modules`.
+  a workspace package imports something it doesn't declare (the linter misses type-only imports and
+  the folders it leaves out). The tests no longer search every workspace's `node_modules`.
   Run a workspace package's bin through it, for example
   `pnpm --filter @stag-org/unblocked-agent exec install-browser-deps`. `examples/` is a workspace.
-- **No `build/` tree**: _Unreleased, #59._ TypeScript compiles in place: `pnpm run tsc` writes each
+- **No `build/` tree**: _Since 2.0.0-alpha.41, #59._ TypeScript compiles in place: `pnpm run tsc` writes each
   `x.js`, `x.d.ts` and `x.js.map` beside its `x.ts` (git ignores them), and packages, tests and
   scripts run from where they are. There is no `copy:build` step, no `package.build.json` and no
-  `cd build`: run `pnpm run test` (or `pnpm exec jest <path>`) from the root, and package scripts
+  `cd build`: run `pnpm run test` (or `pnpm exec vitest run <path>`) from the root, and package scripts
   such as `pnpm --filter @stag-org/real-user-agents run update` work on the source folders
   directly. `pnpm run tsc` first deletes compiled files whose `.ts` is gone. A `.js` file you write
   yourself is ignored too, so add it once with `git add -f`. `pnpm run lint` lints the sources and
   skips the compiled files. The published packages still come from `pnpm run build:dist` and look
   the same.
-- **Research tools in `research/`**: _Unreleased, #59._ DoubleAgent, `double-agent-stacks`, the
+- **Research tools in `research/`**: _Since 2.0.0-alpha.41, #59._ DoubleAgent, `double-agent-stacks`, the
   browser profiler, the emulator data builder and the Stealth Score moved to `research/`, a
   workspace of its own with its own lockfile. The root install no longer installs Puppeteer, `pcap`
   or anything else only they use, and product changes don't run their tests. To work on them,
@@ -1222,6 +1225,19 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
   `pnpm run test`. They use the product packages from the root's folders, as they are. The emulator
   data submodule is `emulator-data/` (was `browser-emulator-builder/data`): after pulling, run
   `git submodule sync && git submodule update --init`.
+- **TypeScript 7.1, Biome and Vitest**: _Since 2.0.0-alpha.41, #340._ The repository compiles
+  with TypeScript 7.1 (`tsc` is the native compiler; tools that need TypeScript's compiler API get
+  TypeScript 6 as `typescript6`), lints and formats with Biome in place of ESLint and Prettier
+  (`pnpm run lint` checks, `pnpm run lint:fix` fixes and formats; the commit that reformatted the
+  repository is in `.git-blame-ignore-revs`, so run `git config blame.ignoreRevsFile
+  .git-blame-ignore-revs` once), and tests with Vitest in place of Jest. Tests use `vi.fn`,
+  `vi.spyOn` and `vi.useFakeTimers`, and `test.fails` in place of `test.failing`. Vitest runs the
+  compiled `.js` tests in place: `pnpm run test` compiles first, so run `pnpm run tsc` before
+  `pnpm exec vitest run <path>`. Running
+  the tests needs Node 22.12 or newer (Hero itself still runs on Node 20). A test file fails when it
+  leaves a socket, server, child process or other handle open after its last cleanup, which replaces
+  the Jest exit check above. `@stag-org/repo-tools` 2.0.0 carries the shared Biome config and the
+  TypeScript 7 tsconfig: see its README, "Moving to 2.0.0".
 - **Workspace package names**: _Since 2.0.0-alpha.38._ The private workspace packages are
   `@stag-org/*` too (`@stag-org/hero-testing`, `@stag-org/unblocked-agent-testing`,
   `@stag-org/double-agent-stacks`, `@stag-org/unblocked-browser-profiler` and the rest), so `pnpm
@@ -1491,7 +1507,7 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
 - On a macOS or Windows host, a session that claims another system logs `FontSets.hostFontsShow`
   once per claimed system: a page there sees the host's fonts, because only Linux hosts can show
   the claimed system's fonts. To claim another system, run Hero on Linux or in the Docker image.
-  A session claiming the host's own system logs nothing. _Unreleased, #345._
+  A session claiming the host's own system logs nothing. _Since 2.0.0-alpha.41, #345._
 
 ### Reliability
 
@@ -1525,7 +1541,7 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
 - A challenge widget whose frame loads after the page is still found. _Since 2.0.0-alpha.37._
 - With `HeroCore.allowDynamicPluginLoading` on, Core finds a plugin a client names by package from
   your app (its main module's folder, then the working directory) when Hero's own packages can't
-  see it, as with pnpm's default isolated install. _Unreleased, #59._
+  see it, as with pnpm's default isolated install. _Since 2.0.0-alpha.41, #59._
 
 ### Data and tooling
 
