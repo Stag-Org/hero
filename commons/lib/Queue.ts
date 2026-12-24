@@ -91,7 +91,6 @@ export default class Queue<TResult = any> extends TypedEventEmitter<{
       if (!next) continue;
 
       // catch unhandled rejections here
-      // eslint-disable-next-line promise/no-promise-in-callback
       next.promise.promise.catch(() => null);
       this.reject(next, canceledError);
     }

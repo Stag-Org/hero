@@ -150,7 +150,6 @@ describe('session ownership', () => {
     args: any[],
     sessionId: string,
   ): Promise<any> {
-    // eslint-disable-next-line @typescript-eslint/dot-notation
     return connection['executeCommand'](command, args, { sessionId }, null as any);
   }
 
@@ -322,9 +321,9 @@ describe('session ownership', () => {
 
         // a userAgent no browser matches fails before the session is recorded; a launch failure after
         if (failingPoolMethod) {
-          jest
-            .spyOn(core.pool, failingPoolMethod)
-            .mockRejectedValueOnce(new Error('Simulated launch failure'));
+          vi.spyOn(core.pool, failingPoolMethod).mockRejectedValueOnce(
+            new Error('Simulated launch failure'),
+          );
         }
         await expect(connectionA.createSession({ sessionId, ...failingOptions })).rejects.toThrow();
         expect(Session.get(sessionId)).toBeFalsy();
@@ -644,7 +643,6 @@ describe('navigation', () => {
     const meta = await connection.createSession({ sessionPersistence: false });
     Helpers.needsClosing.push(Session.get(meta.sessionId)!);
 
-    // eslint-disable-next-line @typescript-eslint/dot-notation
     const goto = connection['executeCommand'](
       'Tab.goto',
       ['file:///etc/hosts'],
@@ -662,7 +660,6 @@ describe('navigation', () => {
     const meta = await connection.createSession({ sessionPersistence: false });
     Helpers.needsClosing.push(Session.get(meta.sessionId)!);
 
-    // eslint-disable-next-line @typescript-eslint/dot-notation
     const goto = connection['executeCommand'](
       'Tab.goto',
       ['file:///etc/hosts'],

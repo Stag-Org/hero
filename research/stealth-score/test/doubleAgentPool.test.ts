@@ -6,7 +6,6 @@
  * the reports folder, the full report to doubleagent-pool-report.json (local only).
  */
 import '../lib/doubleAgentEnv';
-// eslint-disable-next-line import/order
 import * as Fs from 'fs';
 import * as Os from 'os';
 import * as Path from 'path';
@@ -96,7 +95,6 @@ describeSuite('DoubleAgent pool', () => {
         Path.join(dir, 'doubleagent-pool-report.json'),
         JSON.stringify({ createdAt: new Date().toISOString(), runErrors, report }, null, 2),
       );
-      // eslint-disable-next-line no-console
       console.log(summary);
     }
     await Fs.promises.rm(workDir, { recursive: true, force: true }).catch(() => null);

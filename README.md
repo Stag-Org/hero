@@ -68,6 +68,19 @@ You can work with the project by:
 1. Cloning the repository and installing git submodules (you can add --recursive to your initial clone request).
 2. Run `pnpm run build`. NOTE: you must run this command to build typescript files.
 
+### Tools
+
+- **TypeScript 7** (the native compiler: `tsc` from the `typescript` package). `pnpm run tsc` compiles in place:
+  `x.js` and `x.d.ts` are written beside each `x.ts`. The few tools that need the TypeScript 5/6 compiler API
+  (the packaging test and the undeclared-imports check) use it from `typescript6`, the `@typescript/typescript6`
+  package. In VS Code, use the TypeScript 7 version of the workspace (`node_modules/typescript`), or the editor
+  reports errors the build does not have.
+- **Biome** for lint and formatting: `pnpm run lint` checks, `pnpm run lint:fix` fixes and formats, and the
+  pre-commit hook formats what you commit. The rules are in `biome.jsonc` and `tools/repo-tools/biome-shared.jsonc`.
+  Install the Biome extension for your editor; it replaces ESLint and Prettier.
+- **Vitest** runs the tests: `pnpm run test` compiles and runs them all, one file at a time, and
+  `pnpm exec vitest run <path>` runs some. It needs Node 22.12 or newer (Hero itself runs on Node 20).
+
 ### Using devenv for an isolated development sandbox (using nix)
 
 Using this setup everything will be automatically installed with the exact same versions for everyone: Node 26, pnpm 12, Go 1.27, Python and libpcap. This avoids a lot of installation issues, and can help automate a lot of boring setup jobs.

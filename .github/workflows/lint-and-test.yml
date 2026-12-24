@@ -19,12 +19,12 @@ name: Test Matrix
 # Pushes and pull requests that change only documentation (Markdown files and docs/links.yaml) skip this workflow:
 # nothing it builds or tests reads them. The README support matrix check runs in "Check Docs" instead, on every push.
 #
-# Pull requests that change only other workflows (or their rule tests) skip the build and Jest: the "What changed"
+# Pull requests that change only other workflows (or their rule tests) skip the build and Vitest: the "What changed"
 # job decides, and "Workflow rules" checks every workflow on every run. A change to this file still runs everything.
 # Pushes to main always run everything: Release ships a commit only if its own run passed, and a run with its tests
 # skipped would pass after a commit whose tests failed.
 #
-# On Linux the default Chrome's suite is split across parallel jobs: Jest's --shard, in three parts headless and two on
+# On Linux the default Chrome's suite is split across parallel jobs: Vitest's --shard, in three parts headless and two on
 # a virtual display (#54). macOS, Windows, the older Chrome versions and the worker stress rounds stay one job each.
 #
 # Pushes run it on main only; any other branch runs it through its pull request. ('*' also left out every branch
@@ -112,7 +112,7 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
-          # Files no Jest test, lint or build reads: other workflows (Workflow rules checks them), their rule tests,
+          # Files no Vitest test, lint or build reads: other workflows (Workflow rules checks them), their rule tests,
           # issue templates, and what paths-ignore already skips. This workflow itself is not one of them.
           no_tests='^(\.github/workflows/[^/]+\.ya?ml|\.github/scripts/workflows\.test\.js|\.github/ISSUE_TEMPLATE/.*|.*\.md|docs/links\.yaml)$'
           tests=true
@@ -189,7 +189,7 @@ jobs:
         run: sudo $(pnpm --filter @stag-org/unblocked-agent exec install-browser-deps)
 
       - name: Lint
-        run: NODE_OPTIONS=--max-old-space-size=4096 pnpm run lint
+        run: pnpm run lint
         working-directory: research
 
       - name: Every research package declares what it imports
@@ -202,7 +202,7 @@ jobs:
         working-directory: research/double-agent
 
       - name: Run tests
-        run: xvfb-run -a pnpm exec jest --testTimeout=60000 --maxWorkers=1
+        run: xvfb-run -a pnpm exec vitest run --testTimeout=60000
         working-directory: research
         env:
           NODE_ENV: test
@@ -291,7 +291,7 @@ jobs:
               matrix=$(jq -c --argjson older "$older" '.include = $older' <<< "$matrix")
             fi
           fi
-          # Every job as its own include. The default Chrome on Linux splits into Jest shards: three headless, and two
+          # Every job as its own include. The default Chrome on Linux splits into Vitest shards: three headless, and two
           # for the virtual display run (#54). Everything else, and the worker stress rounds, is one whole job.
           matrix=$(jq -c --arg stress "$STRESS" '
             (if has("include") then .include else [] end)
@@ -367,7 +367,7 @@ jobs:
         env:
           # test the Go connect helper in this commit, not the last release's binary
           ULX_MITM_REBUILD_SOCKET: 'true'
-          # puppeteer 23 (used only by DoubleAgent) cannot unpack its Chrome download on Node 26; no Jest test needs it
+          # puppeteer 23 (used only by DoubleAgent) cannot unpack its Chrome download on Node 26; no Vitest test needs it
           PUPPETEER_SKIP_DOWNLOAD: 'true'
 
       # The fonts are 157 MB, and the Ubuntu mirror once took 23 minutes to serve them to one shard: keep the packages
@@ -405,16 +405,16 @@ jobs:
       # carries all three. Unsplit Linux jobs (the worker stress rounds) run them all.
       - name: Run Lint
         if: ${{ matrix.os == 'ubuntu-22.04' && matrix.node-version == 26 && (matrix.shard == '' || matrix.shard == '1/3') && matrix.mode != 'virtual' }}
-        run: NODE_OPTIONS=--max-old-space-size=4096 pnpm run lint
+        run: pnpm run lint
 
       - name: Repo tools tests (#248)
-        # tools/repo-tools is not a workspace, so Jest doesn't run its tests
+        # tools/repo-tools is not a workspace, so Vitest doesn't run its tests
         if: ${{ matrix.os == 'ubuntu-22.04' && matrix.node-version == 26 && (matrix.shard == '' || matrix.shard == '1/3') && matrix.mode != 'virtual' }}
         run: node --test tools/repo-tools/test/*.test.js
 
       - name: Every workspace package declares what it imports (#59)
-        # the install is isolated, so an undeclared import works by accident or not at all; ESLint misses type-only
-        # imports and the folders .eslintignore leaves out
+        # the install is isolated, so an undeclared import works by accident or not at all; Biome's
+        # noUndeclaredDependencies misses type-only imports and the folders it does not lint
         if: ${{ matrix.os == 'ubuntu-22.04' && matrix.node-version == 26 && (matrix.shard == '' || matrix.shard == '1/3') && matrix.mode != 'virtual' }}
         run: node tools/repo-tools/bin/undeclared-dependencies-check.js
 
@@ -431,9 +431,8 @@ jobs:
 
       - name: Run tests
         if: ${{ !(inputs.worker_stress_rounds > 0) && matrix.mode != 'virtual' }}
-        # no --forceExit: a test that leaves a socket, server or process open keeps Jest running until the job's
-        # timeout, instead of being hidden (#251)
-        run: pnpm exec jest --testTimeout=60000 --maxWorkers=1 ${SHARD:+"--shard=$SHARD"}
+        # a test file that leaves a socket, server or process open fails (vitest.setupPerTest.js, #251)
+        run: pnpm exec vitest run --testTimeout=60000 ${SHARD:+"--shard=$SHARD"}
         env:
           SHARD: ${{ matrix.shard }}
           NODE_ENV: test
@@ -446,7 +445,7 @@ jobs:
       - name: Linux - Run agent and emulator tests on a virtual display (#54)
         # headed Chrome on an Xvfb display that Hero starts (displayMode "virtual")
         if: ${{ matrix.mode == 'virtual' }}
-        run: pnpm exec jest --testTimeout=60000 --maxWorkers=1 "--shard=$SHARD" agent/main/test plugins/default-browser-emulator/test
+        run: pnpm exec vitest run --testTimeout=60000 "--shard=$SHARD" agent/main/test/ plugins/default-browser-emulator/test/
         env:
           SHARD: ${{ matrix.shard }}
           NODE_ENV: test
@@ -478,15 +477,15 @@ jobs:
           for round in $(seq "$ROUNDS"); do
             start=$SECONDS
             ok=yes
-            pnpm exec jest --testTimeout=60000 --maxWorkers=1 \
-              '[/\\]Worker\.test\.js$' '[/\\]workerEmulation\.test\.js$' '[/\\]coherence\.test\.js$' \
-              '[/\\]stealthLeaks\.test\.js$' > "round-$round.log" 2>&1 || ok=no
-            pnpm exec jest --testTimeout=60000 --maxWorkers=1 '[/\\]detection\.test\.js$' -t 'shared worker' \
+            pnpm exec vitest run --testTimeout=60000 \
+              /Worker.test.js /workerEmulation.test.js /coherence.test.js \
+              /stealthLeaks.test.js > "round-$round.log" 2>&1 || ok=no
+            pnpm exec vitest run --testTimeout=60000 /detection.test.js -t 'shared worker' \
               >> "round-$round.log" 2>&1 || ok=no
             echo "Round $round of $ROUNDS: $([ $ok = yes ] && echo pass || echo FAIL) in $((SECONDS - start)) s"
             if [ $ok = no ]; then
               failed=$((failed + 1))
-              grep -E '●|Tests:' "round-$round.log" || true
+              grep -E 'FAIL|Tests ' "round-$round.log" || true
             fi
           done
           echo "Worker stress: $failed of $ROUNDS rounds failed on $RUNNER_OS with $cores busy cores"

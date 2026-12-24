@@ -1,8 +1,6 @@
 import * as http from 'http';
 import { randomUUID, timingSafeEqual } from 'crypto';
-// eslint-disable-next-line import/no-unresolved -- resolved through the SDK's package exports
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
-// eslint-disable-next-line import/no-unresolved -- resolved through the SDK's package exports
 import { isInitializeRequest } from '@modelcontextprotocol/sdk/types.js';
 import createHeroMcpServer from './createServer';
 import { IHeroMcpOptions } from './HeroMcpSession';

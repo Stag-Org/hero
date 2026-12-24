@@ -151,7 +151,7 @@ describe('Multi-tab scenarios', () => {
   }, 30e3);
 
   // NOTE: we need to fix this test.. for some reason, alt+clicking a link will cause the new tab to never load the page scripts..
-  // eslint-disable-next-line jest/no-disabled-tests
+  // biome-ignore lint/suspicious/noSkippedTests: skipped on purpose
   it.skip('can command click on a link to get to a new tab', async () => {
     koaServer.get('/tabTest2', ctx => {
       ctx.body = `<body>

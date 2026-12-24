@@ -180,7 +180,7 @@ export async function runHttpServer(
       for await (const chunk of request) {
         body += chunk;
       }
-      // eslint-disable-next-line no-shadow,@typescript-eslint/no-shadow
+      // biome-ignore lint/suspicious/noShadow: the inner name is the one meant here
       const params = querystring.parse(body);
       pageBody = params.thisText as string;
       if (onPost) onPost(params.thisText as string);
@@ -321,7 +321,6 @@ async function closeAll(isFinal = false): Promise<void> {
   await Promise.all(
     closeList.map(async (toClose, i) => {
       if (!toClose.close) {
-        // eslint-disable-next-line no-console
         console.log('Error closing', { closeIndex: i });
         return;
       }
@@ -334,7 +333,6 @@ async function closeAll(isFinal = false): Promise<void> {
         await toClose.close();
       } catch (err) {
         if (err instanceof CanceledPromiseError) return;
-        // eslint-disable-next-line no-console
         console.log('Error shutting down', err);
       }
     }),
@@ -347,6 +345,10 @@ function bindSslListeners(server: tls.Server): void {
     server.on('keylog', line => logFile.write(line));
   }
 }
+
+// shared with the agent's test helpers, which the browser emulator's tests use
+// a module of its own: the agent's test helpers load Chrome's package
+export { isLocalProxyRequest } from '@stag-org/unblocked-agent-testing/proxyRequests';
 
 export function onClose(closeFn: (() => Promise<any>) | (() => any), onlyCloseOnFinal = false) {
   needsClosing.push({ close: closeFn, onlyCloseOnFinal });

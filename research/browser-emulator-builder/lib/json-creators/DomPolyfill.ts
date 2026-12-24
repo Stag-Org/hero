@@ -17,14 +17,16 @@ const browserstackProfilesDir = Path.join(BrowserProfiler.dataDir, 'profiled-dom
 const localProfilesDir = Path.join(BrowserProfiler.dataDir, 'profiled-doms/local');
 
 function log(message: string, ...args: any[]): void {
-  // eslint-disable-next-line no-console
+  // biome-ignore lint/suspicious/noConsole: prints to the console on purpose
   console.log(message, ...args);
 }
 
 export default class DomPolyfillJson {
+  // biome-ignore lint/suspicious/noShadow: index signature keys, which only label the type
   private readonly dataMap: { [osId: string]: { [osId: string]: IDomPolyfill } } = {};
   // emulated os -> runtime os -> worker kind -> polyfill (#271)
   private readonly workerDataMap: {
+    // biome-ignore lint/suspicious/noShadow: index signature keys, which only label the type
     [osId: string]: { [osId: string]: { [workerKind: string]: IDomPolyfill } };
   } = {};
 
@@ -289,7 +291,6 @@ function formatBytes(bytes, decimals = 2): string {
   const sizes = ['Bytes', 'KB', 'MB', 'GB', 'TB', 'PB', 'EB', 'ZB', 'YB'];
 
   const i = Math.floor(Math.log(bytes) / Math.log(k));
-  // eslint-disable-next-line no-restricted-properties
   const finalSize = parseFloat((bytes / k ** i).toFixed(dm));
   return `${finalSize} ${sizes[i]}`;
 }

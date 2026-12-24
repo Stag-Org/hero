@@ -34,5 +34,6 @@ allowBuilds:
   '@stag-org/chrome-158-0': true
   better-sqlite3: true # native module (Core's session database)
   core-js-pure: false # only prints a funding message
+  esbuild: false # tsx's; its install script only checks the platform binary, which an optional dependency installs
 minimumReleaseAgeExclude:
   - '@stag-org/chrome-app@1.3.1'

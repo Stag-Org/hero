@@ -332,7 +332,6 @@ export default class Resources
 
     mitmResource.browserHasRequested = pendingBrowserRequest.browserRequestedPromise.promise
       .then(() => {
-        // eslint-disable-next-line promise/always-return
         if (!pendingBrowserRequest?.browserRequestId) return;
         mitmResource.resourceType = pendingBrowserRequest.resourceType;
         mitmResource.browserRequestId = pendingBrowserRequest.browserRequestId;
@@ -360,7 +359,8 @@ export default class Resources
     if (!resource) return;
     this.requestIsResolved(resource.id);
     const pageTabId = resource.tabId ?? defaultTabId;
-    const page = pageTabId !== undefined ? this.browserContext.pagesByTabId.get(pageTabId) : undefined;
+    const page =
+      pageTabId !== undefined ? this.browserContext.pagesByTabId.get(pageTabId) : undefined;
     page?.framesManager.checkForResolvedNavigation(event.browserRequestId, resource);
   }
 
@@ -682,7 +682,10 @@ export default class Resources
     return resource;
   }
 
-  private recordCookies(tabId: number | null | undefined, responseEvent: IRequestSessionResponseEvent): void {
+  private recordCookies(
+    tabId: number | null | undefined,
+    responseEvent: IRequestSessionResponseEvent,
+  ): void {
     const { response } = responseEvent;
     if (!response?.headers) return;
 

@@ -1,4 +1,3 @@
-/* eslint jest/expect-expect: ["warn", { "assertFunctionNames": ["expect", "assertChecks"] }] */
 /**
  * Does each session describe one device that exists? Bot detectors don't need to know which value is
  * fake: they read the same fact from several places (the page, an iframe, a worker, the request headers)

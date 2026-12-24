@@ -1,0 +1,109 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  // Lint and format: `pnpm run lint` (scripts/lint.js) checks the tracked sources. TypeScript compiles in place, so
+  // the .js written beside each .ts is not a source; see scripts/lint.js.
+  "root": true,
+  "extends": ["./tools/repo-tools/biome-shared.jsonc"],
+  "files": {
+    "includes": [
+      "**",
+      "!**/node_modules",
+      "!**/build",
+      "!**/build-dist",
+      "!**/dist",
+      "!**/*.d.ts",
+      "!emulator-data",
+      "!v26",
+      "!awaited-dom/base",
+      "!awaited-dom/impl",
+      "!awaited-dom/docs.json",
+      "!**/test/assets",
+      // generated data: the scripts that write it format it
+      "!real-user-agents/data",
+      "!**/testdata",
+      "!**/DomExtractor.js",
+      "!pnpm-lock.yaml"
+    ]
+  },
+  "linter": {
+    // what .eslintignore left out of linting (they are still formatted)
+    "includes": [
+      "**",
+      "!*.js",
+      "!**/*.config.js",
+      "!**/vitest.*.js",
+      "!**/vitest.config.mjs",
+      "!**/install.js",
+      "!**/updateSeccompProfile.js",
+      "!**/prepare-*.js",
+      "!**/copyfiles.js",
+      "!**/versionCheck.ts",
+      "!**/examples",
+      "!docs/**/*.ts",
+      "!stealth-score/public"
+    ]
+  },
+  "overrides": [
+    {
+      // these run in pages before the page's own scripts: Object and Reflect only through what _utils.ts captures
+      "includes": ["plugins/default-browser-emulator/injected-scripts/**"],
+      "plugins": ["./tools/repo-tools/biome-plugins/no-object-reflect-members.grit"]
+    },
+    {
+      // #59: the product depends on the research half (DoubleAgent, the profiler, the emulator builder) only
+      // through data: the emulator-data folder (plugins/default-browser-emulator/paths.json) and the
+      // real-user-agents data and library. Keep code imports from creeping in. See docs/overview/arch.md.
+      "includes": [
+        "agent/**/*.ts",
+        "client/**/*.ts",
+        "commons/**/*.ts",
+        "core/**/*.ts",
+        "interfaces/**/*.ts",
+        "js-path/**/*.ts",
+        "mcp/**/*.ts",
+        "net/**/*.ts",
+        "playground/**/*.ts",
+        "plugin-utils/**/*.ts",
+        "plugins/**/*.ts",
+        "specification/**/*.ts",
+        "timetravel/**/*.ts",
+        "real-user-agents/index.ts",
+        "real-user-agents/lib/**/*.ts",
+        "real-user-agents/data/**/*.ts",
+        "real-user-agents/interfaces/**/*.ts"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@double-agent/*",
+                      "@stag-org/double-agent-stacks",
+                      "@stag-org/double-agent-stacks/**",
+                      "@stag-org/unblocked-browser-profiler*",
+                      "@stag-org/unblocked-browser-emulator-builder",
+                      "@stag-org/unblocked-browser-emulator-builder/**",
+                      "**/double-agent/**",
+                      "**/double-agent-stacks/**",
+                      "**/browser-profiler/**",
+                      "**/browser-emulator-builder/**",
+                      "@stag-org/real-user-agents/scripts/**",
+                      "@stag-org/real-user-agents/data-generators/**",
+                      "**/real-user-agents/scripts/**",
+                      "**/real-user-agents/data-generators/**"
+                    ],
+                    "message": "Product code must not import the research tools; use their published data instead (docs/overview/arch.md, \"The product and the research tools\")."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

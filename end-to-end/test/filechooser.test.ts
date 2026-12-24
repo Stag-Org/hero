@@ -12,7 +12,7 @@ afterAll(Helpers.afterAll);
 afterEach(Helpers.afterEach);
 
 function trackUploadDirs(): () => Promise<string[]> {
-  const mkdtemp = jest.spyOn(Fs.promises, 'mkdtemp');
+  const mkdtemp = vi.spyOn(Fs.promises, 'mkdtemp');
   Helpers.onClose(() => mkdtemp.mockRestore());
   return () =>
     Promise.all(

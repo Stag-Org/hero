@@ -189,7 +189,8 @@ export default class BrowserProcess extends TypedEventEmitter<{ close: void }> {
     let sent = false;
     try {
       const isConnected =
-        this.isProcessFunctionalPromise.isResolved && this.isProcessFunctionalPromise.resolved === true;
+        this.isProcessFunctionalPromise.isResolved &&
+        this.isProcessFunctionalPromise.resolved === true;
       if (this.transport && !this.transport.isClosed) {
         if (isConnected) {
           this.transport.send(JSON.stringify({ method: 'Browser.close', id: -1 }));
@@ -197,7 +198,7 @@ export default class BrowserProcess extends TypedEventEmitter<{ close: void }> {
         }
         this.transport.close();
       }
-    } catch (e) {
+    } catch {
       // this might fail, we want to keep going
     }
     return sent && !this.hasExited();
@@ -244,7 +245,7 @@ export default class BrowserProcess extends TypedEventEmitter<{ close: void }> {
         launchedProcess.unref();
         await closed;
       }
-    } catch (e) {
+    } catch {
       // might have already been kill off
     }
   }
@@ -269,8 +270,15 @@ export default class BrowserProcess extends TypedEventEmitter<{ close: void }> {
         // waiting on Chrome, such as the ones Browser.launch() sends, never settle.
         for (const onClose of transport.onCloseFns) onClose();
       }
-    } catch (e) {
+    } catch {
       // drown
+    }
+
+    // Chrome's helpers inherit its stdout and stderr and can hold them open for seconds after it exits
+    try {
+      for (const io of this.launchedProcess.stdio) io?.destroy();
+    } catch {
+      // already closed
     }
 
     log.info(`${this.browserEngine.name}.ProcessExited`, { exitCode, signal, sessionId: null });
@@ -287,7 +295,7 @@ export default class BrowserProcess extends TypedEventEmitter<{ close: void }> {
       if (Fs.existsSync(datadir)) {
         Fs.rmSync(datadir, { recursive: true });
       }
-    } catch (err) {
+    } catch {
       if (retries >= 0) {
         this.cleanDataDir(retries - 1);
       }

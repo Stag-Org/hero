@@ -273,7 +273,7 @@ export default class Frame extends TypedEventEmitter<IFrameEvents> implements IF
     const cancelMessage = 'Cancel Pending Promise. Frame closed.';
     if (this.isClosing) {
       throw new CanceledPromiseError(cancelMessage);
-    };
+    }
     // can't run javascript if active dialog!
     if (this.page.activeDialog) {
       throw new Error('Cannot run frame.evaluate while an active dialog is present!!');
@@ -319,8 +319,8 @@ export default class Frame extends TypedEventEmitter<IFrameEvents> implements IF
       return remote.value as T;
     } catch (err) {
       if (this.isClosing) {
-        throw new CanceledPromiseError(cancelMessage);;
-      };
+        throw new CanceledPromiseError(cancelMessage);
+      }
 
       const isNotFoundError =
         (err as { code?: number }).code === ContextNotFoundCode ||
@@ -571,14 +571,16 @@ export default class Frame extends TypedEventEmitter<IFrameEvents> implements IF
       this,
     );
     const objectId = result.object.objectId;
-    if (!objectId) throw new Error(`DOM.resolveNode gave no object for backend node ${backendNodeId}`);
+    if (!objectId)
+      throw new Error(`DOM.resolveNode gave no object for backend node ${backendNodeId}`);
     return objectId;
   }
 
   public async trackBackendNodeAsNodePointer(backendNodeId: number): Promise<number | undefined> {
     const devtoolsNodeId = await this.resolveDevtoolsNodeId(backendNodeId);
     const nodePointerId = await this.getNodePointerId(devtoolsNodeId);
-    if (nodePointerId !== undefined) this.devtoolsNodeIdByNodePointerId[nodePointerId] = devtoolsNodeId;
+    if (nodePointerId !== undefined)
+      this.devtoolsNodeIdByNodePointerId[nodePointerId] = devtoolsNodeId;
     return nodePointerId;
   }
 
@@ -840,7 +842,8 @@ export default class Frame extends TypedEventEmitter<IFrameEvents> implements IF
         this,
       );
       const documentObjectId = resolved.object.objectId;
-      if (!documentObjectId) throw new Error('DOM.resolveNode gave no object for the frame document');
+      if (!documentObjectId)
+        throw new Error('DOM.resolveNode gave no object for the frame document');
       objectId = documentObjectId;
     }
     devtoolsSession.send('Runtime.releaseObject', { objectId }).catch(() => null);

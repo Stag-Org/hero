@@ -14,7 +14,7 @@ afterEach(Helpers.afterEach);
 describe('basic Interact tests', () => {
   it('should be able to go to a second page', async () => {
     const text = "hello, is it me you're looking for?";
-    const onPost = jest.fn().mockImplementation(body => {
+    const onPost = vi.fn().mockImplementation(body => {
       expect(body).toBe(text);
     });
     const httpServer = await Helpers.runHttpServer({ onPost });
@@ -265,7 +265,7 @@ describe('basic Interact tests', () => {
     const tabId = await hero.activeTab.tabId;
     const tab = Session.getTab({ tabId, sessionId });
     const interactor = tab!.mainFrameEnvironment.frame.interactor;
-    const reloadSpy = jest.spyOn(interactor, 'reloadJsPath');
+    const reloadSpy = vi.spyOn(interactor, 'reloadJsPath');
     await hero.goto(`${koaServer.baseUrl}/replace-list`);
     await hero.activeTab.waitForLoad(LocationStatus.PaintingStable);
 

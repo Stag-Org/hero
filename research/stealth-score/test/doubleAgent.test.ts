@@ -14,7 +14,6 @@
  * doubleagent-report.json there. The folder is gitignored and never uploaded.
  */
 import '../lib/doubleAgentEnv';
-// eslint-disable-next-line import/order
 import * as Fs from 'fs';
 import * as Os from 'os';
 import * as Path from 'path';
@@ -158,7 +157,6 @@ describeSuite('DoubleAgent', () => {
           2,
         ),
       );
-      // eslint-disable-next-line no-console
       console.log(
         `${summary}\n\nFull report: ${Path.join(dir, 'doubleagent-report.json')} (local only)`,
       );

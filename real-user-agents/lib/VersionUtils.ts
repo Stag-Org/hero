@@ -1,7 +1,4 @@
-export function findClosestVersionMatch(
-  versionToMatch: string,
-  versions: string[],
-): string | null {
+export function findClosestVersionMatch(versionToMatch: string, versions: string[]): string | null {
   if (versions.length === 1 && versions[0] === 'ALL') return 'ALL';
   if (!versions.length) return null;
 

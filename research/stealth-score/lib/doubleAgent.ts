@@ -1,5 +1,4 @@
 import { probesDataDir } from './doubleAgentEnv';
-// eslint-disable-next-line import/order
 import * as Dns from 'dns';
 import * as Fs from 'fs';
 import * as Path from 'path';

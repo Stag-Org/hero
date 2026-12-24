@@ -8,6 +8,18 @@ import ExpectedValueCheck from '../lib/checks/ExpectedValueCheck';
 import BrowserDom from '../plugins/browser-dom-environment';
 import { scoreAgainst } from './testPlugins';
 
+// What jest.isolateModules did: fn requires modules afresh, and they are forgotten afterwards
+function isolateModules(fn: () => void): void {
+  const saved = { ...require.cache };
+  for (const key of Object.keys(require.cache)) delete require.cache[key];
+  try {
+    fn();
+  } finally {
+    for (const key of Object.keys(require.cache)) delete require.cache[key];
+    Object.assign(require.cache, saved);
+  }
+}
+
 const userAgentId = 'mac-os-15--chrome-158-0';
 
 test('a user agent with no data or no probes is incomplete, not 100 (#217)', () => {
@@ -41,14 +53,14 @@ test('a new probe never takes an id a saved probe has (#218)', () => {
   const checkB = new ExpectedValueCheck({ userAgentId }, { path: 'b' }, 1, 1);
   let firstId: string;
   let saved: Record<string, string>;
-  jest.isolateModules(() => {
+  isolateModules(() => {
     const IsolatedProbe = require('../lib/Probe').default;
     firstId = IsolatedProbe.create(checkA, pluginId).id;
     saved = { ...require('@double-agent/config').default.probeIdsMap[pluginId] };
   });
   // a later run: the saved ids are loaded and the counter starts over
   let secondId: string;
-  jest.isolateModules(() => {
+  isolateModules(() => {
     require('@double-agent/config').default.probeIdsMap[pluginId] = { ...saved };
     const IsolatedProbe = require('../lib/Probe').default;
     secondId = IsolatedProbe.create(checkB, pluginId).id;

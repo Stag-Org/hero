@@ -29,8 +29,9 @@ export function resolveChromePackage(packageName: string): string {
  */
 export function requireChromePackage(browserId: string): any {
   try {
-    // eslint-disable-next-line global-require,import/no-dynamic-require
-    const ChromeVersion = require(resolveChromePackage(`${chromePackageScope}/${toBrowserId(browserId)}`));
+    const ChromeVersion = require(
+      resolveChromePackage(`${chromePackageScope}/${toBrowserId(browserId)}`),
+    );
     return ChromeVersion.default ?? ChromeVersion;
   } catch {
     return null;

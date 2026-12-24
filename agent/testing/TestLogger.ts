@@ -99,7 +99,6 @@ export default class TestLogger implements ILog {
       })}\n`,
     );
     if (logLevels[level] >= logLevels[this.level]) {
-      // eslint-disable-next-line no-console
       console.log(
         `${timestamp} ${level.toUpperCase()} [${this.module}] ${action}`,
         ...params.map(x => inspect(x, false, null, env.useLogColors)),

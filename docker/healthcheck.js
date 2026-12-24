@@ -1,4 +1,4 @@
-/* eslint-disable import/no-extraneous-dependencies, no-console, eslint-comments/disable-enable-pair */
+/** biome-ignore-all lint/correctness/noUndeclaredDependencies: runs in the Docker image, which installs the Hero packages it loads */
 // Docker HEALTHCHECK for server.js: opens a WebSocket to the local CoreServer with the token and closes
 // it. Exits 0 if the connection opens within 5 seconds.
 const WebSocket = require('ws');

@@ -11,7 +11,7 @@ import { waitForVisible } from './_pageTestUtils';
 
 const mocks = {
   MitmRequestContext: {
-    create: jest.spyOn(MitmRequestContext, 'create'),
+    create: vi.spyOn(MitmRequestContext, 'create'),
   },
 };
 

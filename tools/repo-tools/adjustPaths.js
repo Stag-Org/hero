@@ -3,7 +3,6 @@ const path = require('path');
 
 let relativeDirectory = process.argv[2] || '/build';
 const isDist = relativeDirectory.includes('build-dist');
-// eslint-disable-next-line no-console
 console.log('Updating paths relative to %s', relativeDirectory);
 if (!relativeDirectory.startsWith('/')) relativeDirectory = `/${relativeDirectory}`;
 
@@ -28,10 +27,8 @@ function processDir(dir) {
         const relativePath = path.join(dir, relative, value);
         if (fs.existsSync(relativePath)) {
           pathsJson[key] = path.join(relative, value);
-          // eslint-disable-next-line no-console
           console.log('Updating relative path from %s to %s', value, pathsJson[key]);
         } else {
-          // eslint-disable-next-line no-console
           console.log('Could not adjust relative path in paths.json', {
             path: value,
             attemptedPath: pathsJson[key],

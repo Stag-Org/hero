@@ -1,5 +1,8 @@
 import { IEmulationOptions } from '@stag-org/unblocked-specification/plugin/IEmulationProfile';
-import { IUnblockedPluginClass, PluginConfigs } from '@stag-org/unblocked-specification/plugin/IUnblockedPlugin';
+import {
+  IUnblockedPluginClass,
+  PluginConfigs,
+} from '@stag-org/unblocked-specification/plugin/IUnblockedPlugin';
 import IUserProfile from './IUserProfile';
 import ISessionOptions from './ISessionOptions';
 import IScriptInvocationMeta from './IScriptInvocationMeta';

@@ -47,7 +47,7 @@ testIfNotOnGithubWindows('can use widevine', async () => {
     return x.constructor.name
   }).catch((error) => 'error: ' + error.toString());`,
     )
-    .catch((err) => err);
+    .catch(err => err);
   expect(accessKey).toBe('MediaKeys');
 });
 
@@ -61,6 +61,6 @@ test('plays m3u8', async () => {
 
   const isSupported = await page
     .evaluate(`MediaSource.isTypeSupported('video/mp4; codecs="avc1.42E01E,mp4a.40.2"')`)
-    .catch((err) => err);
+    .catch(err => err);
   expect(isSupported).toBe(true);
 });

@@ -6,13 +6,12 @@ import TransportBridge from '@stag-org/net/lib/TransportBridge';
 export * from '@stag-org/hero';
 export { Core };
 
-// eslint-disable-next-line @typescript-eslint/naming-convention
 let _heroCore: Core;
 function initCore(): Core {
   if (_heroCore) return _heroCore;
   Core.events.once('browser-has-no-open-windows', ({ browser }) => browser.close());
   Core.events.once('all-browsers-closed', () => {
-    // eslint-disable-next-line no-console
+    // biome-ignore lint/suspicious/noConsole: prints to the console on purpose
     console.log('Automatically shutting down Hero Core (Browser Closed)');
     return Core.shutdown();
   });

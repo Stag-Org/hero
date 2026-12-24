@@ -6,6 +6,7 @@ import EventSubscriber from '@stag-org/commons/lib/EventSubscriber';
 import Protocol from 'devtools-protocol';
 import { IConsoleEvents } from '@stag-org/unblocked-specification/agent/browser/IConsole';
 
+// biome-ignore lint/correctness/noUnusedVariables: named in the text of the function the page runs
 const SCRIPT_PLACEHOLDER = '';
 
 export class Console extends TypedEventEmitter<IConsoleEvents> {
@@ -62,7 +63,6 @@ export class Console extends TypedEventEmitter<IConsoleEvents> {
     // complex over time and we want typescript to be able to check proxyScript();
     const scriptFn = injectedScript
       .toString()
-      // eslint-disable-next-line no-template-curly-in-string
       // a context without a key gets the text "undefined", as before strict types
       .replaceAll('${this.secretKey}', String(this.secretKey))
       // Use function otherwise replace will try todo some magic
@@ -124,7 +124,7 @@ function injectedScript(this: { secretKey: string }): void {
   const scheme = location.href.startsWith('chrome://') ? 'data' : 'http';
   const url = `${scheme}://hero.localhost/?secretKey=${this.secretKey}&action=registerConsoleClientId&clientId=${clientId}`;
   if (scheme === 'data') {
-    // eslint-disable-next-line no-console
+    // biome-ignore lint/suspicious/noConsole: prints to the console on purpose
     console.info(
       'Using fetch with data:// scheme, http:// not supported inside chrome:// urls, ignore fetch errors including data:// scheme',
     );
@@ -132,13 +132,12 @@ function injectedScript(this: { secretKey: string }): void {
 
   void fetch(url, { mode: 'no-cors' }).catch(() => undefined);
 
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  // biome-ignore lint/correctness/noUnusedVariables: the script put in below calls it
   const callback = (name: string, payload: unknown): void => {
     const serializedData = JSON.stringify({ name, payload });
-    // eslint-disable-next-line no-console
+    // biome-ignore lint/suspicious/noConsole: prints to the console on purpose
     console.debug(`hero: ${this.secretKey}, ${clientId}, ${serializedData}`);
   };
 
-  // eslint-disable-next-line @typescript-eslint/no-unused-expressions
   SCRIPT_PLACEHOLDER;
 }

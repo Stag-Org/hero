@@ -13,9 +13,7 @@ interface IState extends IAwaitedOptions {
 
 const { getState, setState } = StateMachine<FetchRequest, IState>();
 
-// eslint-disable-next-line @typescript-eslint/explicit-function-return-type
 export default function RequestGenerator(coreFrame: Promise<CoreFrameEnvironment>) {
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   return class Request extends FetchRequest {
     constructor(input: IRequestInfo, init?: IRequestInit) {
       super(input, init);

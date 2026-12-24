@@ -84,7 +84,7 @@ export default class DevtoolsSession
     const timeout = options?.timeoutMs ?? 60e3;
     const resolvable = createPromise<ProtocolMapping.Commands[T]['returnType']>(
       timeout,
-      `DevtoolsApiMessage did not respond after ${timeout/1000} seconds. (${method}, id=${id})`,
+      `DevtoolsApiMessage did not respond after ${timeout / 1000} seconds. (${method}, id=${id})`,
     );
     resolvable.promise.catch(err => {
       if (err instanceof TimeoutError)

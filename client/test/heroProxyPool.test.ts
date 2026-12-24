@@ -36,7 +36,7 @@ function createConnection(
 }
 
 function createSessionOptions(connection: MockConnectionToCore): any {
-  return connection.outgoingSpy.mock.calls.find(x => x[0].command === 'Core.createSession')[0]
+  return connection.outgoingSpy.mock.calls.find(x => x[0].command === 'Core.createSession')![0]
     .args[0];
 }
 
@@ -85,7 +85,7 @@ describe('Hero with a proxy pool', () => {
         { url: 'http://b.test:2', tags: { country: 'DE' } },
       ],
     });
-    const acquire = jest.spyOn(pool, 'acquire');
+    const acquire = vi.spyOn(pool, 'acquire');
     const connectionToCore = createConnection();
     const hero = new Hero({
       connectionToCore,

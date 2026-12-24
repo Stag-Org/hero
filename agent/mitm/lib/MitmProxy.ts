@@ -245,7 +245,7 @@ export default class MitmProxy {
       try {
         proxyToClientResponse.writeHead(400);
         proxyToClientResponse.end('Bad request');
-      } catch (e) {
+      } catch {
         // don't double throw or log
       }
     }
@@ -274,7 +274,11 @@ export default class MitmProxy {
       return RequestSession.sendNeedsAuth(socket);
     }
     const requestSession = this.sessionById[sessionId];
-    if (requestSession?.isClosing) return;
+    if (requestSession?.isClosing) {
+      // the session's sockets are closing: so must this one, or it stays open, paused, after the browser left
+      socket.destroy();
+      return;
+    }
 
     if (!requestSession) {
       log.warn('MitmProxy.UpgradeRequestWithoutSession', {
@@ -474,7 +478,7 @@ export default class MitmProxy {
 
     try {
       socket.end('HTTP/1.1 400 Bad Request\r\n\r\n');
-    } catch (e) {
+    } catch {
       // just drown these
     }
   }
@@ -522,7 +526,6 @@ export default class MitmProxy {
     this.secureContexts[hostname] ??= this.certificateGenerator
       .getCertificate(hostname)
       .then(cert => {
-        // eslint-disable-next-line promise/always-return
         if (!cert.cert || !cert.key) return;
         const context = { cert: cert.cert, key: cert.key };
         this.http2Server.addContext(hostname, context);
@@ -554,7 +557,9 @@ export default class MitmProxy {
     }
 
     // a header without credentials ("Basic") reads as none
-    const [, password] = Buffer.from(authHeader.split(' ')[1] ?? '', 'base64').toString().split(':');
+    const [, password] = Buffer.from(authHeader.split(' ')[1] ?? '', 'base64')
+      .toString()
+      .split(':');
     return password ? this.sessionIdByProxyPassword.get(password) : undefined;
   }
 
@@ -593,7 +598,7 @@ export default class MitmProxy {
 function destroyConnection(socket: net.Socket): void {
   try {
     socket.unref().destroy();
-  } catch (e) {
+  } catch {
     // nothing to do
   }
 }

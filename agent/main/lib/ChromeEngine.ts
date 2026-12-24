@@ -60,19 +60,16 @@ ${remedyMessage}`);
   }
 
   static fromPackageName(npmPackage: string): ChromeEngine {
-    // eslint-disable-next-line import/no-dynamic-require
     const Chrome = require(resolveFromHereOrApp(npmPackage)) as any;
     const engine = new Chrome();
     return new ChromeEngine(engine);
   }
 
   static default(): ChromeEngine {
-    // eslint-disable-next-line import/no-dynamic-require
     const Chrome = require(this.defaultPackageName) as any;
     const engine = new Chrome();
     return new ChromeEngine(engine);
   }
-
 }
 
 // A Chrome version other than the default is a dependency of the app, which an isolated install (pnpm) does not

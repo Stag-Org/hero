@@ -75,7 +75,9 @@ export default class WebsocketResource extends AwaitedEventTarget<IEventType> {
   }
 
   public async $detach(): Promise<DetachedResource> {
-    const resource = await this.#coreTabPromise.then(x => x.detachResource(undefined, this.#resourceMeta.id));
+    const resource = await this.#coreTabPromise.then(x =>
+      x.detachResource(undefined, this.#resourceMeta.id),
+    );
     return new DetachedResource(resource);
   }
 

@@ -70,7 +70,6 @@ function latestStableChrome(): string {
   const versions = [engine.fullVersion];
   try {
     // from the emulator, which declares the default Chrome: research/ does not (#59)
-    // eslint-disable-next-line global-require,import/no-dynamic-require
     const pkg = require(
       resolveChromePackage(`${chromePackageScope}/${defaultBrowserEngine.id}/package.json`),
     );
@@ -117,7 +116,6 @@ describeSuite('Stealth Score', () => {
         2,
       ),
     );
-    // eslint-disable-next-line no-console
     console.log(`${summary}\n\nFull report: ${Path.join(dir, 'report.json')} (local only)`);
   });
 

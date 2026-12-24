@@ -66,11 +66,7 @@ export default class ConnectionToCore<
   }
 
   public async connect(
-    options: {
-      timeoutMs?: number;
-      isAutoConnect?: boolean;
-      shouldAutoReconnect?: boolean;
-    } = {},
+    options: { timeoutMs?: number; isAutoConnect?: boolean; shouldAutoReconnect?: boolean } = {},
   ): Promise<void> {
     if (this.disconnectAction?.isCallingHook) {
       return;

@@ -12,7 +12,10 @@ export default class WindowNavigatorJson {
     this.browserId = config.browserId;
 
     for (const userAgentId of userAgentIds) {
-      const profile = BrowserProfiler.getProfile<IDomProfile>('browser-dom-environment', userAgentId);
+      const profile = BrowserProfiler.getProfile<IDomProfile>(
+        'browser-dom-environment',
+        userAgentId,
+      );
       const { operatingSystemId } = BrowserProfiler.extractMetaFromUserAgentId(userAgentId);
       const window = (profile.data as any).https.window;
 

@@ -150,7 +150,8 @@ export default class Agent extends TypedEventEmitter<{ close: void }> {
           // register session will automatically close with the request session
           mitmProxy.registerSession(this.mitmRequestSession, true);
         } else {
-          if (!pool.sharedMitmProxy) throw new Error('The pool has no shared MITM proxy (call pool.start() first).');
+          if (!pool.sharedMitmProxy)
+            throw new Error('The pool has no shared MITM proxy (call pool.start() first).');
           pool.sharedMitmProxy.registerSession(this.mitmRequestSession, false);
         }
       }

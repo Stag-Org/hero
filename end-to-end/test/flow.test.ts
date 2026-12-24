@@ -27,7 +27,7 @@ test('will trigger a flow handler when an error occurs', async () => {
 
   const hero = await openBrowser('/flowHandler');
 
-  const spy = jest.fn();
+  const spy = vi.fn();
 
   await hero.registerFlowHandler(
     'flow',
@@ -92,7 +92,7 @@ test('bubbles up handler errors to the line of code that triggers the handlers',
 
   const hero = await openBrowser('/flow-errors');
 
-  const spy = jest.fn();
+  const spy = vi.fn();
 
   await hero.registerFlowHandler(
     'flow',
@@ -138,7 +138,7 @@ test('checks multiple handlers', async () => {
 
   const hero = await openBrowser('/flow-multi');
 
-  const popupSpy = jest.fn();
+  const popupSpy = vi.fn();
 
   await hero.registerFlowHandler(
     'flow',
@@ -153,7 +153,7 @@ test('checks multiple handlers', async () => {
     },
   );
 
-  const linkSpy = jest.fn();
+  const linkSpy = vi.fn();
   await hero.registerFlowHandler(
     'flow',
     {
@@ -209,7 +209,7 @@ describe('flow commands', () => {
   it('can restart a flow command block', async () => {
     const hero = await openBrowser('/flowCommand');
 
-    const flowHandlerSpy = jest.fn();
+    const flowHandlerSpy = vi.fn();
     await hero.registerFlowHandler(
       'FormInvisible',
       assert => {
@@ -223,7 +223,7 @@ describe('flow commands', () => {
       },
     );
 
-    const flowCommandSpy = jest.fn();
+    const flowCommandSpy = vi.fn();
     await hero.flowCommand(async () => {
       flowCommandSpy();
       const field = await hero.querySelector('#text-field');
@@ -246,7 +246,7 @@ describe('flow commands', () => {
   it('can restart a flow command block with waitForVisible', async () => {
     const hero = await openBrowser('/flowCommand');
 
-    const flowHandlerSpy = jest.fn();
+    const flowHandlerSpy = vi.fn();
     await hero.registerFlowHandler(
       'FormInvisible',
       assert => {
@@ -260,7 +260,7 @@ describe('flow commands', () => {
       },
     );
 
-    const flowCommandSpy = jest.fn();
+    const flowCommandSpy = vi.fn();
     await hero.flowCommand(async () => {
       flowCommandSpy();
       const field = await hero.querySelector('#text-field').$waitForVisible({ timeoutMs: 500 });
@@ -310,7 +310,7 @@ describe('flow commands', () => {
       },
     );
 
-    const flowCommandSpy = jest.fn();
+    const flowCommandSpy = vi.fn();
     await hero.flowCommand(
       async () => {
         flowCommandSpy();
@@ -372,9 +372,9 @@ describe('flow commands', () => {
       },
     );
 
-    const outerFlowCommandSpy = jest.fn();
-    const flow1CommandSpy = jest.fn();
-    const flow2CommandSpy = jest.fn();
+    const outerFlowCommandSpy = vi.fn();
+    const flow1CommandSpy = vi.fn();
+    const flow2CommandSpy = vi.fn();
     await hero.flowCommand(
       async () => {
         outerFlowCommandSpy();

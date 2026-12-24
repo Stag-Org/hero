@@ -155,9 +155,9 @@ jobs:
             echo "::group::leak probes on $browser"
             ULX_DEFAULT_BROWSER_ID="$browser" HERO_STEALTH_SCORE=1 NODE_ENV=test ULX_DATA_DIR=.data \
               NODE_OPTIONS=--max-old-space-size=4096 \
-              pnpm exec jest end-to-end/test/stealthLeaks.test.js end-to-end/test/stealthBuiltins.test.js \
+              pnpm exec vitest run end-to-end/test/stealthLeaks.test.js end-to-end/test/stealthBuiltins.test.js \
               end-to-end/test/externalDriver.test.js \
-              --runInBand --forceExit --testTimeout=120000 || status=1
+              --testTimeout=120000 || status=1
             echo "::endgroup::"
           done
           exit $status
@@ -185,7 +185,7 @@ jobs:
                 ${reports:+"HERO_STEALTH_SCORE_REPORTS=$reports"} \
                 HERO_STEALTH_SCORE=1 NODE_ENV=test ULX_DATA_DIR=.data NODE_OPTIONS=--max-old-space-size=4096 \
                 xvfb-run -a -s "-screen 0 1920x1080x24" \
-                pnpm exec jest "stealth-score/test/$suite.test.js" --runInBand --forceExit --testTimeout=120000 || {
+                pnpm exec vitest run "stealth-score/test/$suite.test.js" --testTimeout=120000 || {
                   status=1
                   if [ "$browser" = "$DEFAULT_BROWSER_ID" ]; then default_status=1; fi
                 }

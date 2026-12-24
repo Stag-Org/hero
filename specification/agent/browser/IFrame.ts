@@ -54,7 +54,7 @@ export interface IFrame extends ITypedEventEmitter<IFrameEvents> {
   evaluate<T>(
     expression: string,
     options?: {
-      isolateFromWebPageEnvironment?: boolean,
+      isolateFromWebPageEnvironment?: boolean;
       shouldAwaitExpression?: boolean;
       retriesWaitingForLoad?: number;
       returnByValue?: boolean;

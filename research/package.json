@@ -16,13 +16,12 @@
     "test": "pnpm run tsc && pnpm run test:build",
     "da:start": "pnpm --filter @double-agent/collect-controller run start",
     "lint": "node ../scripts/lint.js",
-    "test:build": "cross-env ULX_DATA_DIR=.data-test NODE_ENV=test jest --testTimeout=60000 --maxWorkers=1"
+    "test:build": "cross-env ULX_DATA_DIR=.data-test NODE_ENV=test vitest run --testTimeout=60000"
   },
   "devDependencies": {
-    "@types/jest": "^29.5.11",
     "@types/node": "^18.19.10",
     "cross-env": "^7.0.3",
-    "jest": "^29.7.0",
-    "typescript": "~6.0.3"
+    "typescript": "~7.1.2",
+    "vitest": "~5.1.2"
   }
 }

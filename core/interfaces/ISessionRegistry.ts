@@ -7,5 +7,5 @@ export default interface ISessionRegistry {
   get(sessionId: string, customPath?: string): Promise<SessionDb>;
   create(sessionId: string, customPath?: string): SessionDb;
   close(sessionId: string, isDeleteRequested: boolean, customPath?: string): Promise<void>;
-  shutdown(): Promise<void>
+  shutdown(): Promise<void>;
 }

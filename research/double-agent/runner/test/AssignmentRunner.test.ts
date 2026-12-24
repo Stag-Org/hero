@@ -8,9 +8,9 @@ let ran: string[];
 function factory(overrides: Partial<IRunnerFactory> = {}, runFails?: string): IRunnerFactory {
   return {
     runnerId: () => 'test',
-    startFactory: jest.fn(async () => null),
-    stopFactory: jest.fn(async () => null),
-    spawnRunner: jest.fn(
+    startFactory: vi.fn(async () => null),
+    stopFactory: vi.fn(async () => null),
+    spawnRunner: vi.fn(
       async (): Promise<IRunner> => ({
         async run(assignment: IAssignment) {
           ran.push(assignment.id);
@@ -29,21 +29,21 @@ function run(runnerFactory: IRunnerFactory): Promise<void> {
 
 beforeEach(() => {
   ran = [];
-  jest.spyOn(console, 'error').mockImplementation(() => null);
-  jest.spyOn(console, 'log').mockImplementation(() => null);
-  jest
+  vi.spyOn(console, 'error').mockImplementation(() => null);
+  vi.spyOn(console, 'log').mockImplementation(() => null);
+  vi
     .spyOn(AssignmentsClient.prototype, 'start')
     .mockResolvedValue([{ id: '1' }, { id: '2' }, { id: '3' }] as IAssignment[]);
-  jest
+  vi
     .spyOn(AssignmentsClient.prototype, 'activate')
     .mockImplementation(async id => ({ id, sessionId: `session-${id}` }) as IAssignment);
-  jest.spyOn(AssignmentsClient.prototype, 'finish').mockResolvedValue(undefined);
+  vi.spyOn(AssignmentsClient.prototype, 'finish').mockResolvedValue(undefined);
   // the runner downloads each finished assignment's profiles from the controller
-  jest.spyOn(AssignmentsClient.prototype, 'downloadAll').mockResolvedValue(undefined);
+  vi.spyOn(AssignmentsClient.prototype, 'downloadAll').mockResolvedValue(undefined);
 });
 
 afterEach(() => {
-  jest.restoreAllMocks();
+  vi.restoreAllMocks();
 });
 
 test('resolves when every assignment runs', async () => {
@@ -63,7 +63,7 @@ test('rejects when a runner fails, after running the other assignments', async (
 
 test('rejects when a runner cannot be created', async () => {
   const runnerFactory = factory({
-    spawnRunner: jest.fn(async () => {
+    spawnRunner: vi.fn(async () => {
       throw new Error('no browser');
     }),
   });
@@ -72,7 +72,7 @@ test('rejects when a runner cannot be created', async () => {
 
 test('rejects when the factory cannot start or stop', async () => {
   const cannotStart = factory({
-    startFactory: jest.fn(async () => {
+    startFactory: vi.fn(async () => {
       throw new Error('cannot start');
     }),
   });
@@ -80,7 +80,7 @@ test('rejects when the factory cannot start or stop', async () => {
   expect(cannotStart.spawnRunner).not.toHaveBeenCalled();
 
   const cannotStop = factory({
-    stopFactory: jest.fn(async () => {
+    stopFactory: vi.fn(async () => {
       throw new Error('cannot stop');
     }),
   });
@@ -88,8 +88,8 @@ test('rejects when the factory cannot start or stop', async () => {
 });
 
 test('rejects, rather than exiting the process, when an assignment cannot be activated', async () => {
-  const exit = jest.spyOn(process, 'exit').mockImplementation((() => null) as () => never);
-  jest
+  const exit = vi.spyOn(process, 'exit').mockImplementation((() => null) as () => never);
+  vi
     .spyOn(AssignmentsClient.prototype, 'activate')
     .mockRejectedValue(new Error('controller is gone'));
   const runnerFactory = factory();

@@ -27,11 +27,20 @@ export default class HttpUpgradeHandler extends BaseHttpHandler {
     try {
       const proxyToServerRequest = await this.createProxyToServerRequest();
       if (!proxyToServerRequest) {
+        // no request to the server (it was blocked, or the session closed): the browser's socket closes too
+        this.clientSocket.destroy();
         this.cleanup();
         return;
       }
 
       this.context.events.once(proxyToServerRequest, 'upgrade', this.onResponse.bind(this));
+      // the browser can leave before the server answers: then nothing else would close either side
+      this.context.events.once(this.clientSocket, 'end', () => {
+        if (this.context.serverToProxyResponse) return;
+        proxyToServerRequest.destroy();
+        this.clientSocket.destroy();
+        this.cleanup();
+      });
       proxyToServerRequest.end();
     } catch (err) {
       this.onError('ClientToProxy.UpgradeHandlerError', err as Error);
@@ -90,7 +99,7 @@ export default class HttpUpgradeHandler extends BaseHttpHandler {
         clientSocket.destroy();
         serverSocket.destroy();
         this.cleanup();
-      } catch (err) {
+      } catch {
         // no-operation
       }
     });
@@ -114,8 +123,10 @@ export default class HttpUpgradeHandler extends BaseHttpHandler {
       this.context.setState(ResourceState.PrematurelyClosed);
       try {
         serverSocket.destroy();
+        clientSocket.destroy();
+        this.cleanup();
         return;
-      } catch (error) {
+      } catch {
         // don't log if error
       }
     }

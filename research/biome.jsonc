@@ -1,0 +1,25 @@
+{
+  // the research tools lint with the product's rules (#59). DoubleAgent is left out, as it was from ESLint: its
+  // server builds it on its own.
+  "root": false,
+  "extends": "//",
+  "files": {
+    "includes": [
+      "**",
+      "!double-agent",
+      "!**/test/assets",
+      "!stealth-score/public",
+      "!double-agent-stacks/data",
+      "!pnpm-lock.yaml"
+    ]
+  },
+  "linter": {
+    "includes": ["**", "!*.js", "!**/*.config.js", "!**/vitest.*.js", "!**/vitest.config.mjs"]
+  },
+  "overrides": [
+    {
+      "includes": ["browser-profiler/**", "double-agent-stacks/**"],
+      "linter": { "rules": { "suspicious": { "noConsole": "off" } } }
+    }
+  ]
+}

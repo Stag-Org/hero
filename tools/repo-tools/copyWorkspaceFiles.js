@@ -1,4 +1,3 @@
-// eslint-disable-next-line import/no-extraneous-dependencies,import/no-self-import
 const copyfiles = require('copyfiles');
 const Fs = require('fs');
 const Path = require('path');
@@ -72,7 +71,6 @@ module.exports = function copyWorkspace(pkg, baseDir, copyToDir) {
 
   return new Promise(resolve => {
     copyfiles([...copyArgs, copyToDir], options, () => {
-      // eslint-disable-next-line no-console
       console.log('Files Copied');
       resolve();
     });

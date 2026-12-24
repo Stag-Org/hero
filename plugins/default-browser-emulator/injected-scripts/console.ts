@@ -52,7 +52,7 @@ export function main({
     NumberParseFloat: Number.parseFloat,
     NumberParseInt: Number.parseInt,
     NumberNaN: Number.NaN,
-    // eslint-disable-next-line no-restricted-properties
+    // biome-ignore lint/plugin: captured with the other references, before any page script runs
     ObjectPrototypeToString: Object.prototype.toString,
   };
 
@@ -156,7 +156,6 @@ export function main({
         !(value instanceof CACHED.RegExp)
       ) {
         try {
-          // eslint-disable-next-line no-restricted-properties
           const string = CACHED.ObjectPrototypeToString.call(value);
           return this.appendString(string);
         } catch {

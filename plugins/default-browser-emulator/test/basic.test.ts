@@ -10,7 +10,7 @@ import BrowserData from '../lib/BrowserData';
 
 const logger = TestLogger.forTest(module);
 
-const tlsSpy = jest.spyOn(BrowserEmulator.prototype, 'onTlsConfiguration');
+const tlsSpy = vi.spyOn(BrowserEmulator.prototype, 'onTlsConfiguration');
 let koaServer: ITestKoaServer;
 let pool: Pool;
 beforeEach(Helpers.beforeEach);

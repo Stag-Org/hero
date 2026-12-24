@@ -1,4 +1,5 @@
-/* eslint-disable import/no-extraneous-dependencies, no-console, eslint-comments/disable-enable-pair */
+/** biome-ignore-all lint/correctness/noUndeclaredDependencies: runs in the Docker image, which installs the Hero packages it loads */
+/** biome-ignore-all lint/suspicious/noConsole: a command-line script: the console is its output */
 // Hero Core as a service: CoreServer on 0.0.0.0:1818 (in the container), for clients that connect with
 // connectionToCore: { host, authToken }. Logs are JSON lines on stdout. See docker/README.md (#153).
 //

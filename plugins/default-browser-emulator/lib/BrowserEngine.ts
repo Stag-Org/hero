@@ -69,7 +69,7 @@ ${remedyMessage}`);
     try {
       const ChromeAtMajorVersion = requireChromePackage(option.id);
       if (ChromeAtMajorVersion) return new ChromeAtMajorVersion();
-    } catch (err) {
+    } catch {
       /* no op */
     }
     const fullVersion = BrowserEngineOptions.latestFullVersion(option);

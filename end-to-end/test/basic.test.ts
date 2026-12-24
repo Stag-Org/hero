@@ -31,7 +31,7 @@ describe('basic Full Client tests', () => {
     const connectionToCore = new ConnectionToHeroCore(bridge.transportToCore);
     core.addConnection(bridge.transportToClient);
     Helpers.onClose(() => connectionToCore.disconnect());
-    const disconnectSpy = jest.spyOn(connectionToCore, 'disconnect');
+    const disconnectSpy = vi.spyOn(connectionToCore, 'disconnect');
 
     const heros: HeroClient[] = [];
     for (let i = 0; i <= 3; i += 1) {
@@ -197,7 +197,7 @@ describe('basic Full Client tests', () => {
   });
 
   it('should not emit max event listeners warning', async () => {
-    const warningHandler = jest.fn();
+    const warningHandler = vi.fn();
 
     const stdout = process.stdout.write.bind(process.stdout);
     process.stderr.write = ((

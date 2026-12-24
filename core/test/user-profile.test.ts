@@ -284,7 +284,7 @@ document.querySelector('#session').innerHTML = [session1,session2,session3].join
   });
 
   it('fails session creation when IndexedDB cannot be restored (#215)', async () => {
-    const restoreScript = jest
+    const restoreScript = vi
       .spyOn(InjectedScripts, 'getIndexedDbStorageRestoreScript')
       .mockReturnValue(
         `async function restoreUserStorage() { throw new Error('forced restore error'); }`,
@@ -408,7 +408,7 @@ localStorage.setItem('Test1', 'value1');
   });
 
   it('should not make requests to end sites during profile "install"', async () => {
-    const mitmSpy = jest.spyOn(MitmRequestAgent.prototype, 'request');
+    const mitmSpy = vi.spyOn(MitmRequestAgent.prototype, 'request');
     await connection.createSession({
       userProfile: {
         cookies: [],

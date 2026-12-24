@@ -43,7 +43,6 @@ export default class SocketPool {
   ): Promise<boolean> {
     if (this.alpn) return this.alpn === 'h2';
     if (this.queue.isActive) {
-      // eslint-disable-next-line require-await
       const alpn = await this.queue.run(() => Promise.resolve(this.alpn));
       if (alpn) return alpn === 'h2';
     }
@@ -110,7 +109,7 @@ export default class SocketPool {
         session.binding.events.close();
         if (!session.client.socket.destroyed) session.client.socket.destroy();
         session.client.close();
-      } catch (err) {
+      } catch {
         // don't need to log closing sessions
       }
     }

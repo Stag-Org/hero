@@ -44,7 +44,6 @@ export function all<T>(source: AsyncIterable<T>): Promise<T[]> {
 
 export function first<T>(source: AsyncIterable<T>): Promise<T | undefined> {
   return (async () => {
-    // eslint-disable-next-line no-unreachable-loop
     for await (const entry of source) return entry;
   })();
 }

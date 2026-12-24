@@ -181,7 +181,7 @@ export default class HttpRequestHandler extends BaseHttpHandler {
       } else if (!proxyToClientResponse.finished) {
         proxyToClientResponse.end();
       }
-    } catch (e) {
+    } catch {
       // drown errors
     }
     this.cleanup();

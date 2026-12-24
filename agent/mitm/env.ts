@@ -4,8 +4,8 @@ loadEnv(__dirname);
 
 const env = process.env;
 const envDebug = env.DEBUG ?? '';
-if(env.ULX_DATA_DIR) env.ULX_DATA_DIR = parseEnvPath(env.ULX_DATA_DIR);
-if(env.ULX_NETWORK_DIR) env.ULX_NETWORK_DIR = parseEnvPath(env.ULX_NETWORK_DIR);
+if (env.ULX_DATA_DIR) env.ULX_DATA_DIR = parseEnvPath(env.ULX_DATA_DIR);
+if (env.ULX_NETWORK_DIR) env.ULX_NETWORK_DIR = parseEnvPath(env.ULX_NETWORK_DIR);
 
 const defaultMaxRecordedBodyBytes = 32 * 1024 * 1024;
 const maxRecordedBodyBytes = parseEnvInt(env.ULX_MITM_MAX_RECORDED_BODY_BYTES);

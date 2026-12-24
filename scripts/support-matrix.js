@@ -130,7 +130,6 @@ function main() {
   const updated = readme.slice(0, startIndex) + section + readme.slice(endIndex + end.length);
   if (process.argv.includes('--check')) {
     if (updated !== readme) {
-      // eslint-disable-next-line no-console
       console.error('README.md support matrix is out of date: run node scripts/support-matrix.js');
       process.exit(1);
     }

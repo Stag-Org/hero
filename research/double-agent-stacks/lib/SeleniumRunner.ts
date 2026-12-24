@@ -104,7 +104,7 @@ export default class SeleniumRunner extends BaseRunner {
         await this.driver.navigate().back();
         return true;
       }
-    } catch (err) {}
+    } catch {}
     return false;
   }
 
@@ -118,12 +118,12 @@ export default class SeleniumRunner extends BaseRunner {
       await this.driver.actions().move({ origin: elem }).click(elem).perform();
       try {
         await elem.click();
-      } catch (error) {
+      } catch {
         console.log('Error: could not click');
       }
       try {
         await elem.sendKeys(Key.RETURN);
-      } catch (error) {
+      } catch {
         console.log('Error: could not sendKeys');
       }
     } else {

@@ -40,7 +40,7 @@ export interface IBrowserContextCreateOptions {
   hooks?: IBrowserContextHooks & IInteractHooks;
   isIncognito?: boolean;
   commandMarker?: ICommandMarker;
-  secretKey?: string,
+  secretKey?: string;
 }
 
 export default class BrowserContext

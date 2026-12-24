@@ -90,7 +90,7 @@ export default abstract class BaseIpcHandler {
         // NOTE: windows writes to stdin
         // MUST SEND SIGNALS BEFORE DISABLING PIPE!!
         this.child.send('disconnect');
-      } catch (err) {
+      } catch {
         // don't log epipes
       }
 
@@ -103,7 +103,7 @@ export default abstract class BaseIpcHandler {
 
     try {
       this.onExit();
-    } catch (err) {
+    } catch {
       // don't log cleanup issue
     }
 

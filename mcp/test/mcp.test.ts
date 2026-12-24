@@ -1,9 +1,6 @@
 import { AddressInfo, createServer } from 'net';
-// eslint-disable-next-line import/no-unresolved -- resolved through the SDK's package exports
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-// eslint-disable-next-line import/no-unresolved -- resolved through the SDK's package exports
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
-// eslint-disable-next-line import/no-unresolved -- resolved through the SDK's package exports
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { Helpers, Hero } from '@stag-org/hero-testing';
 import { ITestKoaServer } from '@stag-org/hero-testing/helpers';

@@ -8,6 +8,18 @@ import HttpServer from '../servers/HttpServer';
 import HttpsServer from '../servers/HttpsServer';
 import TlsServer from '../servers/TlsServer';
 
+// What jest.isolateModules did: fn requires modules afresh, and they are forgotten afterwards
+function isolateModules(fn: () => void): void {
+  const saved = { ...require.cache };
+  for (const key of Object.keys(require.cache)) delete require.cache[key];
+  try {
+    fn();
+  } finally {
+    for (const key of Object.keys(require.cache)) delete require.cache[key];
+    Object.assign(require.cache, saved);
+  }
+}
+
 const certsDir = Path.resolve(__dirname, '../../../../testing/certs');
 const testCerts = {
   key: readFileSync(`${certsDir}/key.pem`),
@@ -88,7 +100,7 @@ let Plugin: typeof PluginBase;
 async function usePluginPorts(count: number): Promise<[number, number]> {
   // and one past the end, where the counter could go
   const ports = await findFreePorts(count + 1);
-  jest.isolateModules(() => {
+  isolateModules(() => {
     // eslint-disable-next-line @typescript-eslint/no-var-requires
     const Config = require('@double-agent/config').default;
     Config.collect.pluginStartingPort = ports[0];

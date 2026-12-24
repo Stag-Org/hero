@@ -62,7 +62,7 @@ describe('Worker test', () => {
   });
 
   // TODO re-enabled when runtime enabled or we have new console logging logic
-  // eslint-disable-next-line jest/no-disabled-tests
+  // biome-ignore lint/suspicious/noSkippedTests: skipped on purpose
   it.skip('should report console logs', async () => {
     const [message] = await Promise.all<{ message: string }>([
       page.waitOn('console'),
@@ -87,7 +87,7 @@ describe('Worker test', () => {
   });
 
   // TODO re-enabled when runtime enabled or we have new console logging logic
-  // eslint-disable-next-line jest/no-disabled-tests
+  // biome-ignore lint/suspicious/noSkippedTests: skipped on purpose
   it.skip('should report errors', async () => {
     const errorPromise = new Promise<{ error: Error }>(resolve => page.on('page-error', resolve));
     await page.evaluate(

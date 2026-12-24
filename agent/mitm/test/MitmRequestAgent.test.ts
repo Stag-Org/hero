@@ -16,7 +16,7 @@ import { MitmProxy } from '../index';
 
 const mocks = {
   HeadersHandler: {
-    determineResourceType: jest.spyOn(HeadersHandler, 'determineResourceType'),
+    determineResourceType: vi.spyOn(HeadersHandler, 'determineResourceType'),
   },
 };
 
@@ -57,18 +57,14 @@ test('should create up to a max number of secure connections per origin', async 
   const proxyCredentials = session.getProxyCredentials();
   const promises: Promise<void>[] = [];
   for (let i = 0; i < 10; i += 1) {
-    // eslint-disable-next-line jest/valid-expect-in-promise
     const p = Helpers.httpGet(
       server.baseUrl,
       `http://localhost:${mitmServer.port}`,
       proxyCredentials,
       { connection: 'keep-alive' },
-    ).then(
-      // eslint-disable-next-line promise/always-return,@typescript-eslint/no-floating-promises
-      res => {
-        expect(res).toBe('I am here');
-      },
-    );
+    ).then(res => {
+      expect(res).toBe('I am here');
+    });
     promises.push(p);
   }
   await Promise.all(promises);
@@ -98,17 +94,13 @@ test('should create new connections as needed when no keepalive', async () => {
   const proxyCredentials = session.getProxyCredentials();
   const promises: Promise<void>[] = [];
   for (let i = 0; i < 4; i += 1) {
-    // eslint-disable-next-line jest/valid-expect-in-promise
     const p = Helpers.httpGet(
       server.baseUrl,
       `http://localhost:${mitmServer.port}`,
       proxyCredentials,
-    ).then(
-      // eslint-disable-next-line promise/always-return,@typescript-eslint/no-floating-promises
-      res => {
-        expect(res).toBe('here 2');
-      },
-    );
+    ).then(res => {
+      expect(res).toBe('here 2');
+    });
 
     promises.push(p);
   }
@@ -160,7 +152,7 @@ test('should be able to handle a reused socket that closes on server', async () 
   // @ts-ignore
   const originalFn = session.requestAgent.http1Request.bind(session.requestAgent);
 
-  const httpRequestSpy = jest.spyOn<any, any>(session.requestAgent, 'http1Request');
+  const httpRequestSpy = vi.spyOn<any, any>(session.requestAgent, 'http1Request');
   httpRequestSpy.mockImplementationOnce(async (ctx, settings) => {
     serverSocket?.destroy();
     await new Promise(setImmediate);
