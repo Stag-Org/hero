@@ -94,7 +94,7 @@ test('keeps a bounded number of HTTP/2 frames it reads', () => {
     destroy() {},
   });
   const tap = new Http2FrameTap(socket);
-  const frames = [Buffer.from('PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n')];
+  const frames: Buffer[] = [Buffer.from('PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n')];
   for (let streamId = 1; streamId < 4000; streamId += 2) {
     frames.push(frame(2, 0, streamId, Buffer.from([0, 0, 0, 0, 15])));
     frames.push(frame(1, 0x4, streamId, Buffer.from([0x82])));

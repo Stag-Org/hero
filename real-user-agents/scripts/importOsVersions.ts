@@ -2,7 +2,7 @@ import '@stag-org/commons/lib/SourceMapSupport';
 import * as Fs from 'fs';
 import { Agent } from '@stag-org/unblocked-agent';
 import { readFileAsJson } from '@stag-org/commons/lib/fileUtils';
-import *  as moment from 'moment';
+import moment from 'moment';
 import { getDataFilePath } from '../lib/paths';
 
 export default async function importOsVersions(): Promise<void> {

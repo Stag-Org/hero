@@ -4,16 +4,19 @@
   "description": "The client interface for Hero",
   "exports": {
     ".": {
+      "hero-source": "./index.ts",
       "types": "./index.d.ts",
       "import": "./index.mjs",
       "require": "./index.cjs"
     },
     "./lib/*": {
+      "hero-source": "./lib/*.ts",
       "types": "./lib/*.d.ts",
       "default": "./lib/*.js",
       "require": "./lib/*.js"
     },
     "./connections/*": {
+      "hero-source": "./connections/*.ts",
       "types": "./connections/*.d.ts",
       "default": "./connections/*.js",
       "require": "./connections/*.js"

@@ -1,6 +1,6 @@
 {
   "name": "@stag-org/repo-tools",
-  "version": "1.6.0",
+  "version": "2.0.0",
   "description": "Build, lint and version tools for the Stag-Org Hero monorepo and DoubleAgent (base tsconfig, ESLint config, after-build and path scripts)",
   "license": "MIT",
   "repository": {
@@ -41,6 +41,6 @@
     "eslint-plugin-prettier": "^5.2.1",
     "eslint-plugin-promise": "^7.1.0",
     "prettier": "^3.3.3",
-    "typescript": "^5.6.3"
+    "typescript": "~6.0.3"
   }
 }

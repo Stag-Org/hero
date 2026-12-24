@@ -1,8 +1,6 @@
 {
   "extends": "../tsconfig.json",
   "compilerOptions": {
-    "module": "ES2021",
-    "esModuleInterop": false,
     "skipDefaultLibCheck": true,
     "skipLibCheck": true
   },

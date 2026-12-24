@@ -4,7 +4,10 @@
     "noImplicitOverride": true,
     // compiled in place: x.js and x.d.ts are written beside x.ts (gitignored), so packages, tests and
     // scripts run where they are, with no build/ copy (#59). JavaScript sources are used as they are.
-    "allowJs": false
+    "allowJs": false,
+    // the "hero-source" export condition of client, core and playground: their .ts sources, not the .d.ts
+    // written beside them, which a clean tree does not have yet
+    "customConditions": ["hero-source"]
   },
   "references": [
     {

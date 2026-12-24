@@ -1,6 +1,7 @@
 import { BrowserUtils, TestLogger, Helpers } from '@stag-org/unblocked-agent-testing/index';
 import * as Fs from 'fs';
-import * as Os from 'os';
+// the module itself, not an esModuleInterop copy, so the spy below is what BrowserProcess reads
+import Os = require('os');
 import * as Path from 'path';
 import { Browser } from '../index';
 import BrowserLaunchError from '../errors/BrowserLaunchError';

@@ -66,6 +66,9 @@ tsconfig*
       }
     }
 
+    // "hero-source" points TypeScript at the .ts sources inside this repository; published packages have none
+    if (isDist && finalPackageJson.exports) removeSourceCondition(finalPackageJson.exports);
+
     if (!finalPackageJson.types && fs.existsSync(`${packagePath}/index.d.ts`)) {
       if (finalPackageJson.main)
         finalPackageJson.types = finalPackageJson.main.replace('.js', '.d.ts');
@@ -140,4 +143,10 @@ function lookForPackageJsons(path, processFn) {
       processFn(path);
     }
   }
+}
+
+function removeSourceCondition(exports) {
+  if (!exports || typeof exports !== 'object') return;
+  delete exports['hero-source'];
+  for (const value of Object.values(exports)) removeSourceCondition(value);
 }
