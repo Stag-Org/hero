@@ -1,12 +1,12 @@
 {
   "name": "@double-agent/analyze-http3-upgrade",
-  "version": "2.0.0-alpha.40",
+  "version": "2.0.0-alpha.41",
   "main": "index.js",
   "private": true,
   "license": "MIT",
   "description": "Analyzes whether the browser tries HTTP/3 when a site advertises it, as the reference browser did",
   "dependencies": {
-    "@double-agent/analyze": "2.0.0-alpha.40",
-    "@double-agent/collect-http3-upgrade": "2.0.0-alpha.40"
+    "@double-agent/analyze": "2.0.0-alpha.41",
+    "@double-agent/collect-http3-upgrade": "2.0.0-alpha.41"
   }
 }
