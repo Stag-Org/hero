@@ -2,6 +2,11 @@ name: 'Emulator Data'
 
 on:
   workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Test run (#59): check out this branch, write nothing (no commits, pushes or deploy)'
+        type: boolean
+        default: false
   schedule:
     - cron: '0 10 * * *'
 
@@ -32,7 +37,8 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: main
+          # main, except on a dry run (#59), which tests the branch it runs on
+          ref: ${{ inputs.dry_run && github.ref || 'main' }}
           token: ${{ secrets.DATA_REPOS_PUSH_TOKEN }}
           submodules: 'recursive'
           path: hero
@@ -96,6 +102,7 @@ jobs:
         working-directory: hero/research
 
       - uses: stefanzweifel/git-auto-commit-action@ba8f12b1ba51822476f48735ae8e6308bd9f8be6 # v7
+        if: ${{ !inputs.dry_run }}
         with:
           branch: main
           repository: browser-profile-data
@@ -103,13 +110,14 @@ jobs:
 
       - id: browser-data-checkin
         uses: stefanzweifel/git-auto-commit-action@ba8f12b1ba51822476f48735ae8e6308bd9f8be6 # v7
+        if: ${{ !inputs.dry_run }}
         with:
           repository: hero/emulator-data
           branch: main
           commit_message: 'chore(browser-emulator-builder): automatic emulator data update'
 
       - uses: stefanzweifel/git-auto-commit-action@ba8f12b1ba51822476f48735ae8e6308bd9f8be6 # v7
-        if: steps.browser-data-checkin.outputs.changes_detected == 'true'
+        if: ${{ !inputs.dry_run && (steps.browser-data-checkin.outputs.changes_detected == 'true') }}
         with:
           branch: main
           repository: hero

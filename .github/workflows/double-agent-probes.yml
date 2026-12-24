@@ -2,6 +2,11 @@ name: 'DA Probes'
 
 on:
   workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Test run (#59): check out this branch, write nothing (no commits, pushes or deploy)'
+        type: boolean
+        default: false
   schedule:
     - cron: '0 1 * * *'
 
@@ -80,6 +85,7 @@ jobs:
         working-directory: research/double-agent/probe-data
 
       - uses: stefanzweifel/git-auto-commit-action@ba8f12b1ba51822476f48735ae8e6308bd9f8be6 # v7
+        if: ${{ !inputs.dry_run }}
         id: probe-data-checkin
         with:
           repository: ./research/double-agent/probe-data
@@ -87,7 +93,7 @@ jobs:
           commit_message: "chore: automatic probe data"
 
       - uses: stefanzweifel/git-auto-commit-action@ba8f12b1ba51822476f48735ae8e6308bd9f8be6 # v7
-        if: steps.probe-data-checkin.outputs.changes_detected == 'true'
+        if: ${{ !inputs.dry_run && (steps.probe-data-checkin.outputs.changes_detected == 'true') }}
         with:
           branch: main
           commit_message: "chore(probes): point at new double agent"

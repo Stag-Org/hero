@@ -3,6 +3,10 @@ name: 'Profiles'
 on:
   workflow_dispatch:
     inputs:
+      dry_run:
+        description: 'Test run (#59): check out this branch, write nothing (no commits, pushes or deploy)'
+        type: boolean
+        default: false
       clearPlugins:
         description: 'Redo any plugin-ids (comma separated)'
         required: false
@@ -54,7 +58,8 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: main
+          # main, except on a dry run (#59), which tests the branch it runs on
+          ref: ${{ inputs.dry_run && github.ref || 'main' }}
           submodules: 'recursive'
           # the last step pushes to main, which github-actions[bot] may not do (403); emulator-data.yml checks out hero the same way
           token: ${{ secrets.DATA_REPOS_PUSH_TOKEN }}
@@ -128,14 +133,14 @@ jobs:
           BROWSERSTACK_PARALLEL: ${{ vars.BROWSERSTACK_PARALLEL }}
 
       - uses: stefanzweifel/git-auto-commit-action@ba8f12b1ba51822476f48735ae8e6308bd9f8be6 # v7
-        if: ${{ always() }}
+        if: ${{ always() && !inputs.dry_run }}
         with:
           branch: main
           repository: ./browser-profile-data
           commit_message: 'chore(profiles): automatic updates'
 
       - uses: stefanzweifel/git-auto-commit-action@ba8f12b1ba51822476f48735ae8e6308bd9f8be6 # v7
-        if: ${{ always() }}
+        if: ${{ always() && !inputs.dry_run }}
         with:
           branch: main
           repository: ./hero
