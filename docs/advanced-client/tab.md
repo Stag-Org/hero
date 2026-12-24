@@ -758,6 +758,18 @@ NOTE: this API will iterate through the results to return an array of all matchi
 
 Hero's [EventTarget](../awaited-dom/event-target) interface deviates from the official W3C implementation in that it adds several additional method aliases such as `on` and `off`. [Learn more](../awaited-dom/event-target).
 
+### 'console' {#console}
+
+Emitted for each message a page's own code logs to its console, when the session sets [`pageConsole`](../overview/configuration.md#page-console). Without it, this event never fires. Turning `pageConsole` on can get a session detected: it switches on Chrome's Console domain, which a real browser never has.
+
+#### **Arguments in callback**:
+
+- message `object`
+  - type `string`. `log`, `warning`, `error`, `info` or `debug`.
+  - message `string`. The arguments as Chrome formats them; an object shows as `[object Object]`.
+  - location `string`. The document or script that logged it, as `url:line:column`.
+  - frameId `number`. The frame showing that document, else the main frame.
+
 ### 'dialog' {#dialog}
 
 Emitted when a dialog is prompted on the screen

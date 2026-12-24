@@ -1110,6 +1110,7 @@ export default class Tab
     }
     this.logger[level]('Window.console', { message });
     this.session.db.pageLogs.insert(this.id, frameId, type, message, new Date(), location);
+    this.emit('console', { frameId, type, message, location });
   }
 
   private onTargetCrashed(event: IPageEvents['crashed']): void {
@@ -1161,6 +1162,8 @@ export interface ITabEventParams {
   'child-tab-created': Tab;
   close: null;
   dialog: IDialog;
+  // a message the page logged, reported only when the session sets pageConsole
+  console: IPageEvents['console'];
   'page-events': {
     frame: FrameEnvironment;
     records: {

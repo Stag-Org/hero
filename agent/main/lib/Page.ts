@@ -252,6 +252,15 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
     );
   }
 
+  /**
+   * Emit the page's own console messages as 'console' events. Off by default: it switches on Chrome's Console
+   * domain, which a real browser never has and which a page may be able to detect (#41). Messages logged in an
+   * out-of-process iframe are not relayed.
+   */
+  relayConsoleMessages(): Promise<void> {
+    return this.framesManager.relayConsoleMessages();
+  }
+
   removeDocumentScript(identifier: string, devtoolsSession?: DevtoolsSession): Promise<void> {
     return (devtoolsSession ?? this.devtoolsSession).send(
       'Page.removeScriptToEvaluateOnNewDocument',

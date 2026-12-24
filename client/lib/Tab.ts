@@ -45,6 +45,7 @@ import FrameEnvironment from './FrameEnvironment';
 import CoreFrameEnvironment from './CoreFrameEnvironment';
 import IAwaitedOptions from '../interfaces/IAwaitedOptions';
 import Dialog from './Dialog';
+import IPageConsoleMessage from '@stag-org/hero-interfaces/IPageConsoleMessage';
 import FileChooser from './FileChooser';
 import DomState from './DomState';
 import { InternalPropertiesSymbol } from './internal';
@@ -63,6 +64,8 @@ interface ISharedInternalProperties {
 interface IEventType {
   resource: (resource: Resource | WebsocketResource) => void;
   dialog: (dialog: Dialog) => void;
+  // only when the session sets pageConsole, which can get it detected
+  console: (message: IPageConsoleMessage) => void;
 }
 
 export default class Tab extends AwaitedEventTarget<IEventType> {
