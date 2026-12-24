@@ -4,7 +4,7 @@
  * emulator, because some traces come from Core's injected scripts) through the steps a script typically takes, and
  * reads the probes' state through Hero's isolated world after each step.
  *
- * Known gaps are marked test.failing and name the issue that fixes them (#36 tracks them all). Such a test passes
+ * Known gaps are marked test.fails and name the issue that fixes them (#36 tracks them all). Such a test passes
  * while its body fails. When a fix makes the body pass, the test fails until the marker is removed.
  *
  * Part of the Stealth Score tests (stealth-score/README.md). Opt-in: set HERO_STEALTH_SCORE=1. The "Stealth Score"

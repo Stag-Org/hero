@@ -1,7 +1,6 @@
 <div>beforeunload demo.</div>
 <script>
 window.addEventListener('beforeunload', event => {
-  console.log('Before called');
+  navigator.sendBeacon('/beforeunload-beacon');
 });
 </script>
-

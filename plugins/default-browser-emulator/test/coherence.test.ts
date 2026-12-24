@@ -6,7 +6,7 @@
  * One session runs for each operating system the default Chrome has emulator data for. Its page, iframe
  * and worker are read with test/assets/identityCollector.ts.
  *
- * A known gap is marked test.failing and names the issue that fixes it (#18 tracks them all). Such a test
+ * A known gap is marked test.fails and names the issue that fixes it (#18 tracks them all). Such a test
  * passes while its body fails. When a fix makes the body pass, the test fails until the marker is removed.
  *
  * Linux only (one page load per operating system). v26/coherence.cjs prints the same values for any url.
