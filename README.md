@@ -115,7 +115,7 @@ Tests use local servers, never public websites or services, so a test run doesn'
 [MIT](LICENSE.md)
 
 [agent]: ./agent
-[double-agent]: ./double-agent
+[double-agent]: ./research/double-agent
 [spec]: ./specification
 [jspath]: ./js-path
 [profiles]: https://github.com/Stag-Org/browser-profile-data
