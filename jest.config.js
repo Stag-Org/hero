@@ -48,5 +48,5 @@ module.exports = {
   reporters: ['default', ['github-actions', { silent: false }], 'summary'],
   roots: workspaces.map(x => `${x}/`),
   // the published tree and DoubleAgent's standalone build hold copies of the packages
-  modulePathIgnorePatterns: ['<rootDir>/build-dist/', '<rootDir>/build/', '<rootDir>/double-agent/build/'],
+  modulePathIgnorePatterns: ['<rootDir>/build-dist/', '<rootDir>/build/', '<rootDir>/research/double-agent/build/'],
 };

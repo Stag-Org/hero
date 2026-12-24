@@ -151,7 +151,7 @@ This project has a [code of conduct](../CODE_OF_CONDUCT.md). By interacting with
 [MIT](LICENSE.md)
 
 [agent]: ../agent
-[double-agent]: ../double-agent
+[double-agent]: ../research/double-agent
 [spec]: ../specification
 [jspath]: ../jspath
 [vault]: https://github.com/Stag-Org/chrome-versions

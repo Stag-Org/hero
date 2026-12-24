@@ -6,7 +6,7 @@ behave as they did there.
 
 This repository runs them from this folder (the root `package.json` scripts, `.eslintrc.js` and
 `tsconfig.json`). DoubleAgent installs them as the `@stag-org/repo-tools` package from GitHub
-Packages, because its server builds `double-agent/` without the rest of the repository.
+Packages, because its server builds `research/double-agent/` without the rest of the repository.
 
 - `tsconfig.json`: the base TypeScript config that the root `tsconfig.json` extends.
 - `eslint.js`: the ESLint config (`monorepo(rootDir)`) that the root `.eslintrc.js` builds on.

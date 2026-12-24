@@ -13,7 +13,7 @@ import Http2Server from '../servers/Http2Server';
 import HttpServer from '../servers/HttpServer';
 
 const { MainDomain } = Config.collect.domains;
-const certsDir = Path.resolve(__dirname, '../../../testing/certs');
+const certsDir = Path.resolve(__dirname, '../../../../testing/certs');
 // the servers read their certificates from Certs: use the test ones
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 require('../servers/Certs').default = () => ({

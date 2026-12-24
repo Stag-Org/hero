@@ -2,9 +2,8 @@
 *.config.js
 tsconfig*.json
 build
-double-agent
+research
 jest.*.js
 **/install.js
 **/updateSeccompProfile.js
 docs/**/*.ts
-stealth-score/public

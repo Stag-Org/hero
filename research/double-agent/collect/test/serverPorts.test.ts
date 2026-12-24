@@ -8,7 +8,7 @@ import HttpServer from '../servers/HttpServer';
 import HttpsServer from '../servers/HttpsServer';
 import TlsServer from '../servers/TlsServer';
 
-const certsDir = Path.resolve(__dirname, '../../../testing/certs');
+const certsDir = Path.resolve(__dirname, '../../../../testing/certs');
 const testCerts = {
   key: readFileSync(`${certsDir}/key.pem`),
   cert: readFileSync(`${certsDir}/cert.pem`),

@@ -2,6 +2,11 @@ name: 'DA Probes'
 
 on:
   workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Test run (#59): check out this branch, write nothing (no commits, pushes or deploy)'
+        type: boolean
+        default: false
   schedule:
     - cron: '0 1 * * *'
 
@@ -49,35 +54,53 @@ jobs:
         with:
           node-version: 26
           cache: pnpm
+          cache-dependency-path: |
+            pnpm-lock.yaml
+            research/pnpm-lock.yaml
+
+      # the build compiles mitm-socket's connect library with Go: the repository has no connect.checksum for a
+      # downloaded one (#335 builds it explicitly)
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          check-latest: true
+          go-version-file: agent/mitm-socket/go/go.mod
 
       - name: Build
         run: pnpm run build:simple
 
+      - name: Install the research tools (#59)
+        run: pnpm run build
+        working-directory: research
+
       - name: Import Profiles
         run: pnpm --filter @stag-org/double-agent-stacks run sync-config
+        working-directory: research
 
       - name: Import Profiles
         run: pnpm --filter @stag-org/double-agent-stacks run 0
+        working-directory: research
 
       # Writes into a copy of probe-data and swaps it in only once every plugin's files are written and parse; on
       # any error it exits non-zero, so the commits below don't run
       - name: Create Probes
         run: pnpm --filter @stag-org/double-agent-stacks run 1
+        working-directory: research
 
       - name: Check probe-data is still the submodule
         # the swap moves the submodule's .git across: without it, the commit below would land in Hero
         run: test "$(git rev-parse --show-toplevel)" = "$(pwd -P)"
-        working-directory: double-agent/probe-data
+        working-directory: research/double-agent/probe-data
 
       - uses: stefanzweifel/git-auto-commit-action@ba8f12b1ba51822476f48735ae8e6308bd9f8be6 # v7
+        if: ${{ !inputs.dry_run }}
         id: probe-data-checkin
         with:
-          repository: ./double-agent/probe-data
+          repository: ./research/double-agent/probe-data
           branch: main
           commit_message: "chore: automatic probe data"
 
       - uses: stefanzweifel/git-auto-commit-action@ba8f12b1ba51822476f48735ae8e6308bd9f8be6 # v7
-        if: steps.probe-data-checkin.outputs.changes_detected == 'true'
+        if: ${{ !inputs.dry_run && (steps.probe-data-checkin.outputs.changes_detected == 'true') }}
         with:
           branch: main
           commit_message: "chore(probes): point at new double agent"

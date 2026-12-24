@@ -12,7 +12,7 @@ The **public surface** is what code outside this repository can depend on:
   `CoreServer`, and the session options a client sends;
 - the plugin interfaces in `@stag-org/unblocked-specification` and `@stag-org/hero-interfaces` (Core
   plugins, client plugins, emulator and human-emulator plugins, network hooks);
-- the emulator data layout (`browser-emulator-builder/data/as-chrome-N-0/as-<os>/`) that
+- the emulator data layout (`emulator-data/as-chrome-N-0/as-<os>/`) that
   `@stag-org/default-browser-emulator` reads;
 - environment variables (`ULX_*`, `HERO_*`) and command-line tools (`hero-ad-blocker`, `hero-mcp`);
 - the Node.js versions and operating systems in the README's support matrix.
@@ -84,10 +84,10 @@ and pull request. `MIGRATING.md` tags each item with the release it first shippe
    run stops at the existing tag, but a re-run of the failed job accepts the tag at the same commit
    and finishes the release. If only publishing fails part way, run "Publish Packages" with the tag:
    it skips versions that are already published.
-4. **DoubleAgent.** `double-agent/` also builds on its own (the DoubleAgent server and the Rsync
-   workflow install it from `double-agent/pnpm-lock.yaml`), and there its `@stag-org` dependencies
+4. **DoubleAgent.** `research/double-agent/` also builds on its own (the DoubleAgent server and the Rsync
+   workflow install it from `research/double-agent/pnpm-lock.yaml`), and there its `@stag-org` dependencies
    come from GitHub Packages. The release pull request bumps them, so that lockfile can only catch
-   up once the packages are published: run `pnpm install` in `double-agent/`, merge the lockfile
+   up once the packages are published: run `pnpm install` in `research/double-agent/`, merge the lockfile
    change, then run the Rsync workflow. Until then a DoubleAgent deploy, including the Rsync run
    that the published release starts, stops at `pnpm install --frozen-lockfile`.
 

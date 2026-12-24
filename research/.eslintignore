@@ -1,0 +1,9 @@
+.eslintrc.js
+*.config.js
+tsconfig*.json
+build
+# DoubleAgent lints with its own configuration, for its standalone server build
+double-agent
+jest.*.js
+stealth-score/public
+**/build/

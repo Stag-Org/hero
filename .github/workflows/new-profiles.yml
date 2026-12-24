@@ -3,6 +3,10 @@ name: 'Profiles'
 on:
   workflow_dispatch:
     inputs:
+      dry_run:
+        description: 'Test run (#59): check out this branch, write nothing (no commits, pushes or deploy)'
+        type: boolean
+        default: false
       clearPlugins:
         description: 'Redo any plugin-ids (comma separated)'
         required: false
@@ -54,7 +58,8 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: main
+          # main, except on a dry run (#59), which tests the branch it runs on
+          ref: ${{ inputs.dry_run && github.ref || 'main' }}
           submodules: 'recursive'
           # the last step pushes to main, which github-actions[bot] may not do (403); emulator-data.yml checks out hero the same way
           token: ${{ secrets.DATA_REPOS_PUSH_TOKEN }}
@@ -75,7 +80,9 @@ jobs:
         with:
           node-version: 26
           cache: pnpm
-          cache-dependency-path: hero/pnpm-lock.yaml
+          cache-dependency-path: |
+            hero/pnpm-lock.yaml
+            hero/research/pnpm-lock.yaml
 
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
@@ -86,6 +93,10 @@ jobs:
       - name: Install hero
         run: pnpm run build:simple
         working-directory: ./hero
+
+      - name: Install the research tools (#59)
+        run: pnpm run build
+        working-directory: ./hero/research
 
       - name: Linux - Apt Install Chrome(s)
         working-directory: ./hero
@@ -107,29 +118,29 @@ jobs:
         if: ${{ github.event.inputs.clearPlugins }}
         # through env, so the input is never read as shell code (#240)
         run: pnpm --filter @stag-org/unblocked-browser-profiler run profile:clean "$CLEAR_PLUGINS"
-        working-directory: ./hero
+        working-directory: ./hero/research
         env:
           CLEAR_PLUGINS: ${{ github.event.inputs.clearPlugins }}
 
       - name: 'Collect new Browserstack Profiles'
         run: pnpm --filter @stag-org/unblocked-browser-profiler run profile:browserstack
-        working-directory: ./hero
+        working-directory: ./hero/research
         env:
-          # collect-controller's token (double-agent/server/README.md)
+          # collect-controller's token (research/double-agent/server/README.md)
           DA_CONTROLLER_TOKEN: ${{ secrets.DA_CONTROLLER_TOKEN }}
           BROWSERSTACK_USER: ${{ secrets.BROWSERSTACK_USER }}
           BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
           BROWSERSTACK_PARALLEL: ${{ vars.BROWSERSTACK_PARALLEL }}
 
       - uses: stefanzweifel/git-auto-commit-action@ba8f12b1ba51822476f48735ae8e6308bd9f8be6 # v7
-        if: ${{ always() }}
+        if: ${{ always() && !inputs.dry_run }}
         with:
           branch: main
           repository: ./browser-profile-data
           commit_message: 'chore(profiles): automatic updates'
 
       - uses: stefanzweifel/git-auto-commit-action@ba8f12b1ba51822476f48735ae8e6308bd9f8be6 # v7
-        if: ${{ always() }}
+        if: ${{ always() && !inputs.dry_run }}
         with:
           branch: main
           repository: ./hero

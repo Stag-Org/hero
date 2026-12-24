@@ -103,7 +103,7 @@ We'd love your help in making Unblocked Agent a better tool. Please don't hesita
 [MIT](LICENSE.md)
 
 [agent]: .
-[double-agent]: ../double-agent
+[double-agent]: ../research/double-agent
 [plugins]: ../plugins
 [human]: ../plugins/default-human-emulator
 [spec]: ../specification

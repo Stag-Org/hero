@@ -1,7 +1,7 @@
 # Default browser emulator
 
 The emulator makes each Hero session report one real device: a user agent, operating system, screen,
-GPU, cores and memory taken from real Chrome profiles (`browser-emulator-builder/data`) and from the
+GPU, cores and memory taken from real Chrome profiles (`emulator-data`) and from the
 device catalog (`devices/`). It sets these values in three ways:
 
 1. **Launch flags and DevTools commands.** Chrome reports the value itself, in every frame and

@@ -1,6 +1,6 @@
 name: Stealth Score
 
-# Runs Hero, and the same Chrome launched plainly, through open bot detectors and DoubleAgent (stealth-score/README.md).
+# Runs Hero, and the same Chrome launched plainly, through open bot detectors and DoubleAgent (research/stealth-score/README.md).
 # - Everything runs inside a network namespace that has only a loopback interface: the detector pages and
 #   DoubleAgent's servers are run by the tests on loopback, and nothing can reach the internet. The job checks that
 #   first. Only the steps before it (checkout, install, the profile data) use the network.
@@ -56,6 +56,9 @@ jobs:
         with:
           node-version: 26
           cache: pnpm
+          cache-dependency-path: |
+            pnpm-lock.yaml
+            research/pnpm-lock.yaml
 
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
@@ -68,6 +71,13 @@ jobs:
         env:
           # test the Go connect helper in this commit, not the last release's binary
           ULX_MITM_REBUILD_SOCKET: 'true'
+          PUPPETEER_SKIP_DOWNLOAD: 'true'
+
+      # the detectors and DoubleAgent suites are research tools (#59), with their own install
+      - name: Install the research tools
+        run: pnpm run build
+        working-directory: research
+        env:
           PUPPETEER_SKIP_DOWNLOAD: 'true'
 
       # Hero's default is the newest installed Chrome that has emulator data, so read it before adding another one
@@ -112,7 +122,7 @@ jobs:
 
       # self-signed: Hero runs with ULX_MITM_ALLOW_INSECURE=true in tests; the control accepts only this key
       - name: Create DoubleAgent's certificate
-        working-directory: ./double-agent/collect/certs
+        working-directory: ./research/double-agent/collect/certs
         run: |
           openssl req -x509 -newkey rsa:2048 -nodes -keyout privkey.pem -out fullchain.pem -days 2 \
             -subj "/CN=double-agent.collect" \
@@ -158,12 +168,13 @@ jobs:
       - name: Run detectors and DoubleAgent
         # also after a leak probe failed: the detectors' results are reported either way
         if: ${{ !cancelled() }}
+        working-directory: research
         run: |
           status=0
           default_status=0
           for browser in $BROWSER_IDS; do
             reports=""
-            if [ "$IS_GATE" = "true" ]; then reports="$GITHUB_WORKSPACE/stealth-score/reports/$browser"; fi
+            if [ "$IS_GATE" = "true" ]; then reports="$GITHUB_WORKSPACE/research/stealth-score/reports/$browser"; fi
             suites="detectors doubleAgent"
             # the pool run (#148) reports what a detector sees across sessions; the gate compares single sessions
             if [ "$IS_GATE" != "true" ]; then suites="$suites doubleAgentPool"; fi
@@ -188,8 +199,8 @@ jobs:
         # also after the current default's run failed, so the comparison is still shown
         if: ${{ !cancelled() && env.IS_GATE == 'true' }}
         run: |
-          node stealth-score/lib/chromeGate.js \
-            "stealth-score/reports/$DEFAULT_BROWSER_ID" "stealth-score/reports/$NEW_BROWSER_ID" | tee gate-summary.txt
+          node research/stealth-score/lib/chromeGate.js \
+            "research/stealth-score/reports/$DEFAULT_BROWSER_ID" "research/stealth-score/reports/$NEW_BROWSER_ID" | tee gate-summary.txt
           status=${PIPESTATUS[0]}
           { echo '```'; cat gate-summary.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           exit $status
@@ -197,7 +208,7 @@ jobs:
       - name: Summary
         if: ${{ always() }}
         run: |
-          for dir in stealth-score/reports $(for id in $BROWSER_IDS; do echo "stealth-score/reports/$id"; done); do
+          for dir in research/stealth-score/reports $(for id in $BROWSER_IDS; do echo "research/stealth-score/reports/$id"; done); do
             for file in summary.txt doubleagent-summary.txt doubleagent-pool-summary.txt; do
               if [ -f "$dir/$file" ]; then
                 { echo '```'; cat "$dir/$file"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

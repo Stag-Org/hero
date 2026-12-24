@@ -1,0 +1,21 @@
+{
+  // The research tools compile in place like the product (#59), against the product's compiled declarations: the
+  // reference to the root project builds it first, and imports of product packages read its .d.ts files.
+  "extends": "../tsconfig.json",
+  "references": [{ "path": "../tsconfig.json" }],
+  "include": ["**/*.ts", "**/*.json"],
+  "exclude": [
+    "**/tsconfig*.json",
+    "node_modules",
+    "**/node_modules",
+    "**/dist",
+    "**/build",
+    "double-agent/probe-data",
+    "double-agent-stacks/data/local/3-assignments",
+    "double-agent-stacks/data/local/4-assignment-results",
+    "double-agent-stacks/data/external/0-foundational-profiles",
+    "double-agent-stacks/data/external/3-assignments",
+    "double-agent-stacks/data/external/4-assignment-results",
+    "stealth-score/public"
+  ]
+}
