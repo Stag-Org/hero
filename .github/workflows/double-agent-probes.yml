@@ -58,6 +58,13 @@ jobs:
             pnpm-lock.yaml
             research/pnpm-lock.yaml
 
+      # the build compiles mitm-socket's connect library with Go: the repository has no connect.checksum for a
+      # downloaded one (#335 builds it explicitly)
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          check-latest: true
+          go-version-file: agent/mitm-socket/go/go.mod
+
       - name: Build
         run: pnpm run build:simple
 
