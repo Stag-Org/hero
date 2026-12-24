@@ -27,10 +27,12 @@ const command = fix
     ? ['ci', '--reporter=github']
     : ['check'];
 
-// in batches, as Windows limits the length of a command line
+// In batches on Windows, which limits the length of a command line. Elsewhere in one run: each run of Biome scans
+// the whole project first (its type-aware rules need the module graph), so batches cost a scan each.
+const batchSize = process.platform === 'win32' ? 200 : files.length;
 let failed = false;
-for (let i = 0; i < files.length; i += 200) {
-  const batch = files.slice(i, i + 200);
+for (let i = 0; i < files.length; i += batchSize) {
+  const batch = files.slice(i, i + batchSize);
   const result = spawnSync(
     process.execPath,
     [biome, ...command, '--no-errors-on-unmatched', '--files-ignore-unknown=true', ...batch],
