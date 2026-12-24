@@ -1716,6 +1716,9 @@ importers:
 
   plugins/default-browser-emulator:
     dependencies:
+      '@stag-org/chrome-158-0':
+        specifier: ^8127.108.0
+        version: 8127.109.0(supports-color@8.1.1)
       '@stag-org/chrome-app':
         specifier: ^1.3.1
         version: 1.3.1(supports-color@8.1.1)
