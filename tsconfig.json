@@ -1,9 +1,10 @@
 {
   "extends": "./tools/repo-tools/tsconfig.json",
   "compilerOptions": {
-    "rootDir": ".",
-    "outDir": "./build",
-    "noImplicitOverride": true
+    "noImplicitOverride": true,
+    // compiled in place: x.js and x.d.ts are written beside x.ts (gitignored), so packages, tests and
+    // scripts run where they are, with no build/ copy (#59). JavaScript sources are used as they are.
+    "allowJs": false
   },
   "references": [
     {
@@ -16,7 +17,7 @@
       "path": "awaited-dom/tsconfig.json"
     }
   ],
-  "include": ["**/*.ts", "**/*.js", "**/*.json", ".eslintrc.js"],
+  "include": ["**/*.ts", "**/*.json"],
   "exclude": [
     "**/tsconfig*.json",
     "node_modules",

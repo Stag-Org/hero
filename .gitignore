@@ -32,6 +32,13 @@ connect
 
 build
 build-dist
+
+# TypeScript compiles in place (#59): x.js, x.d.ts and x.js.map are written beside x.ts. A JavaScript or
+# declaration file you write yourself needs "git add -f" once; after that git tracks it as usual.
+*.js
+*.js.map
+*.d.ts
+*.tsbuildinfo
 /.data-test
 browserstack.err
 

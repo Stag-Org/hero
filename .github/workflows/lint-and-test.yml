@@ -300,7 +300,6 @@ jobs:
 
       - name: Linux - Apt Install look-alike fonts (#265)
         if: ${{ matrix.os == 'ubuntu-22.04' }}
-        working-directory: ./build
         # the free fonts that stand in for the claimed system's own fonts; apt downloads only what the cache lacks
         run: |
           mkdir -p ~/lookalike-font-debs/partial
@@ -311,7 +310,6 @@ jobs:
 
       - name: Linux - Add Chrome Env
         if: ${{ matrix.browser }}
-        working-directory: ./build
         # Stag-Org/chrome-versions publishes these from Ulixee's builds (Google no longer serves the installers)
         # pnpm runs a dependency's install script (the Chrome download) only when allowed
         run: pnpm add -w "@stag-org/$BROWSER" "--allow-build=@stag-org/$BROWSER"
@@ -320,7 +318,6 @@ jobs:
 
       - name: Linux - Apt Install Chrome(s)
         if: ${{ matrix.os == 'ubuntu-22.04' }}
-        working-directory: ./build
         run: sudo $(pnpm --filter @stag-org/unblocked-agent exec install-browser-deps)
 
       # Lint and the repo tool tests run in the first headless shard, strict TypeScript in the second, so no shard
@@ -356,7 +353,6 @@ jobs:
         # no --forceExit: a test that leaves a socket, server or process open keeps Jest running until the job's
         # timeout, instead of being hidden (#251)
         run: pnpm exec jest --testTimeout=60000 --maxWorkers=1 ${SHARD:+"--shard=$SHARD"}
-        working-directory: ./build
         env:
           SHARD: ${{ matrix.shard }}
           NODE_ENV: test
@@ -370,7 +366,6 @@ jobs:
         # headed Chrome on an Xvfb display that Hero starts (displayMode "virtual")
         if: ${{ matrix.mode == 'virtual' }}
         run: pnpm exec jest --testTimeout=60000 --maxWorkers=1 "--shard=$SHARD" agent/main/test plugins/default-browser-emulator/test
-        working-directory: ./build
         env:
           SHARD: ${{ matrix.shard }}
           NODE_ENV: test
@@ -381,7 +376,6 @@ jobs:
       - name: Worker stress rounds (#44)
         if: ${{ inputs.worker_stress_rounds > 0 }}
         shell: bash
-        working-directory: ./build
         env:
           NODE_ENV: test
           ULX_DATA_DIR: .data
@@ -433,7 +427,7 @@ jobs:
 
       - name: 'Tar files'
         if: ${{ failure() }}
-        run: tar -cvf test-dbs.tar ./build/.data
+        run: tar -cvf test-dbs.tar ./.data
 
       - name: Upload Databases
         if: ${{ failure() }}

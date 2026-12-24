@@ -88,7 +88,7 @@ jobs:
         working-directory: ./hero
 
       - name: Linux - Apt Install Chrome(s)
-        working-directory: ./hero/build
+        working-directory: ./hero
         run: sudo $(pnpm --filter @stag-org/unblocked-agent exec install-browser-deps)
 
       - name: 'Collect new Browserstack User Agents'

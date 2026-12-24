@@ -3,7 +3,7 @@ import * as Path from 'path';
 import * as ts from 'typescript';
 
 // the repository root: tests run from build/end-to-end/test
-const rootDir = Path.resolve(__dirname, '../../..');
+const rootDir = Path.resolve(__dirname, '../..');
 
 function parseConfig(configPath: string): ts.ParsedCommandLine {
   const parsed = ts.getParsedCommandLineOfConfigFile(

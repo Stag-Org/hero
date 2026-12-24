@@ -1,7 +1,12 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": {
+    "rootDir": ".",
     "outDir": "./build-dist",
+    // the development build compiles in place and leaves JavaScript sources alone; the published one
+    // compiles them too (eg agent/mitm-socket/install.js). Where x.ts and its compiled x.js are both
+    // present, TypeScript takes x.ts
+    "allowJs": true,
     "sourceMap": true,
     "inlineSourceMap": false
   },
@@ -37,6 +42,8 @@
     "double-agent-stacks/data/external/4-assignment-results",
     "plugins/default-browser-emulator/injected-scripts",
     "tools/repo-tools",
+    "*.js",
+    "scripts",
     "docs",
     "**/test/**"
   ]

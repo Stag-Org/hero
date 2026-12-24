@@ -92,17 +92,15 @@ void test("the build lockfile keeps only the dependencies the build's package.js
   assert.ok(narrowed.includes("  '@commitlint/cli@18.6.1':\n    resolution:"));
 });
 
-void test("the lockfile pins each dependency of the build's root package.json with its range (#251)", () => {
+void test("the lockfile pins each dependency of the root package.json with its range (#251)", () => {
+  // the repository builds and tests in place (#59), so the root install is the one CI and the hooks use
   const root = JSON.parse(Fs.readFileSync(Path.join(repoRoot, 'package.json'), 'utf8'));
-  const overrides = JSON.parse(Fs.readFileSync(Path.join(repoRoot, 'package.build.json'), 'utf8'));
-  // as transformPackageJsons writes build/package.json
-  const buildRoot = { ...root, ...overrides };
   const narrowed = narrowImporters(
     Fs.readFileSync(Path.join(repoRoot, 'pnpm-lock.yaml'), 'utf8'),
-    importer => (importer === '.' ? buildRoot : undefined),
+    importer => (importer === '.' ? root : undefined),
   );
   for (const section of ['dependencies', 'devDependencies']) {
-    for (const [name, range] of Object.entries(buildRoot[section] ?? {})) {
+    for (const [name, range] of Object.entries(root[section] ?? {})) {
       const key = /^[\w-]+$/.test(name) ? name : `'${name}'`;
       assert.ok(
         narrowed.includes(`      ${key}:\n        specifier: ${range}\n`),
@@ -112,13 +110,11 @@ void test("the lockfile pins each dependency of the build's root package.json wi
   }
 });
 
-void test('the build folder installs exactly what the lockfile pins (#251)', () => {
+void test('the build installs exactly what the lockfile pins (#251)', () => {
   const { scripts } = JSON.parse(Fs.readFileSync(Path.join(repoRoot, 'package.json'), 'utf8'));
   for (const name of ['build', 'build:simple']) {
-    const inBuild = scripts[name].split('cd ./build')[1];
-    assert.ok(inBuild, `${name} installs in ./build`);
-    assert.match(inBuild, /pnpm install --frozen-lockfile/, name);
-    assert.doesNotMatch(inBuild, /--no-frozen-lockfile/, name);
+    assert.match(scripts[name], /^pnpm install --frozen-lockfile &&/, name);
+    assert.doesNotMatch(scripts[name], /--no-frozen-lockfile/, name);
   }
 });
 

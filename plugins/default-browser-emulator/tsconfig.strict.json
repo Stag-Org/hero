@@ -4,6 +4,8 @@
     "strict": true,
     "noImplicitAny": true,
     "noEmit": true,
+    // the tests import test/DomExtractor.js, which the in-place build leaves uncompiled (#59)
+    "allowJs": true,
     "composite": false,
     "incremental": false
   },
