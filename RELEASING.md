@@ -64,8 +64,9 @@ and pull request. `MIGRATING.md` tags each item with the release it first shippe
 ## Steps
 
 1. **Prepare.** In a pull request: bump every package to the new version (`lerna.json`, each
-   `package.json` version and the `@stag-org/*` dependency versions), add the `CHANGELOG.md` entry,
-   and move the `MIGRATING.md` items from Unreleased to the new version. Merge it when its checks
+   `package.json` version and the `@stag-org/*` dependency versions) except DoubleAgent's (step 4),
+   add the `CHANGELOG.md` entry, and move the `MIGRATING.md` items from Unreleased to the new
+   version. Merge it when its checks
    pass, and wait for the Test Matrix run on `main` to pass.
    `node tools/repo-tools/bin/release-version-check.js` checks the versions locally (step 2 runs it).
 2. **Dry run.** Start the **Release** workflow on `main` with `dry_run` on (the default). It checks
@@ -86,10 +87,17 @@ and pull request. `MIGRATING.md` tags each item with the release it first shippe
    it skips versions that are already published.
 4. **DoubleAgent.** `research/double-agent/` also builds on its own (the DoubleAgent server and the Rsync
    workflow install it from `research/double-agent/pnpm-lock.yaml`), and there its `@stag-org` dependencies
-   come from GitHub Packages. The release pull request bumps them, so that lockfile can only catch
-   up once the packages are published: run `pnpm install` in `research/double-agent/`, merge the lockfile
-   change, then run the Rsync workflow. Until then a DoubleAgent deploy, including the Rsync run
-   that the published release starts, stops at `pnpm install --frozen-lockfile`.
+   come from GitHub Packages. Its lockfile can name a version only once that version is published,
+   and Lint and Test fails when the lockfile doesn't match the `package.json` files, so the release
+   pull request leaves DoubleAgent at the previous version. Once the packages are published, in a
+   second pull request: bump the `package.json` files in `research/double-agent/` and the
+   `@double-agent/*` versions the other research packages depend on, add the new `@stag-org`
+   versions to `minimumReleaseAgeExclude` in `research/double-agent/pnpm-workspace.yaml` (they are
+   newer than pnpm's minimum release age), run `pnpm install` in `research/double-agent/` and
+   `pnpm install --lockfile-only` in `research/`, merge it, then start the Rsync workflow by hand.
+   The release does not start a deploy itself: the Release workflow creates it with the
+   repository's workflow token, and GitHub starts no workflow from an event that token causes, so
+   Rsync's `release: published` trigger fires only for a release made by a person.
 
 Only the repository's own workflow token is used: no step runs on a developer's machine.
 

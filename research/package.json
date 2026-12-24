@@ -1,6 +1,6 @@
 {
   "name": "@stag-org/hero-research",
-  "version": "2.0.0-alpha.40",
+  "version": "2.0.0-alpha.41",
   "private": true,
   "description": "The research and data tools: DoubleAgent, the browser profiler, the emulator builder and the Stealth Score (#59)",
   "devEngines": {

@@ -93,7 +93,9 @@ for (const [key, enableMitm] of [
       await expect(page.goto(startingUrl, { timeoutMs: 100 })).rejects.toThrow('Timeout');
       timeoutResolve();
       if (enableMitm) {
-        expect(connectSpy.mock.calls[0][1]).toEqual(100);
+        // the goto's timeout reaches the connection for its request; an HTTP/2 probe of the host can come first,
+        // with the default timeout
+        expect(connectSpy.mock.calls.map(call => call[1])).toContain(100);
       }
     });
 

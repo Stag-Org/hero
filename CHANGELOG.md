@@ -3,6 +3,35 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [2.0.0-alpha.41](https://github.com/Stag-Org/hero/compare/v2.0.0-alpha.40...v2.0.0-alpha.41) (2026-12-24)
+
+### Features
+
+* **core:** `pageConsole: true` reports each page's own console messages, as the tab's new `console` event (`tab.on('console', ({ type, message, location, frameId }) => ...)`) and in the session's page logs. It is off by default, because turning it on can get a session detected: it switches on Chrome's Console domain, which a real browser never has. See [Page Console](docs/overview/configuration.md#page-console). (#41, PR 354)
+* **specification:** `IPage.relayConsoleMessages()` switches the page console relay on for one page. (PR 354)
+
+### Bug Fixes
+
+* **mitm:** when a browser leaves a WebSocket upgrade before the server answers, the proxy closes the browser's socket at once instead of holding it open for about 30 seconds. (#340, PR 350)
+* **agent:** when Chrome exits, its output pipes are closed instead of staying open for about 20 seconds. (#340, PR 350)
+* **client:** on Windows, the callsites Hero records for a script's commands leave out the frames of ES modules in `node_modules`, as they already did elsewhere. (#340, PR 350)
+* **default-browser-emulator:** on a macOS or Windows host, a session that claims another system logs `FontSets.hostFontsShow` once per claimed system: only Linux hosts can show the claimed system's fonts, so a page there sees the host's. (#345, PR 346)
+* **default-browser-emulator:** the emulator declares the default Chrome package it loads, and finds other Chrome versions from the app, so the default engine resolves under the isolated install. Windows hosts always patch the heap size limit, as Linux hosts do. (#59, PR 336, PR 337)
+* **core:** with `HeroCore.allowDynamicPluginLoading` on, Core finds a plugin a client names by package from your app when Hero's own packages can't see it. (#59, PR 334)
+
+### Build
+
+* The repository compiles with TypeScript 7.1, lints and formats with Biome in place of ESLint and Prettier, and tests with Vitest in place of Jest. Running the tests needs Node 22.12; Hero itself still runs on Node 20. A test file fails when it leaves a socket, server or process open. `@stag-org/repo-tools` 2.0.0 carries the shared Biome config and the TypeScript 7 tsconfig. See [MIGRATING.md](MIGRATING.md#for-operators-and-contributors). (#340, PR 347, PR 348, PR 349, PR 350, PR 351)
+* The repository installs with pnpm's isolated layout, and CI fails on an import a package doesn't declare. TypeScript compiles in place, with no `build/` copy. The research tools (DoubleAgent, the Stealth Score, the browser profiler, the emulator data builder) are their own workspace in `research/`, and the emulator data submodule is `emulator-data/`. (#59, PR 334, PR 335, PR 338)
+* DoubleAgent's standalone build uses `@stag-org/repo-tools` 2.0.0 and TypeScript 7.1. (#340, PR 332, PR 333, PR 352)
+* The Windows test job passes again, the tests that expected to fail are gone (three now run, two that tested a dropped feature are removed), and the tests' upstream proxies forward only requests for this machine. (#119, #340, PR 336, PR 350, PR 353)
+* The Stealth Score reads the latest stable Chrome through the emulator, and its worker probe accepts the pause a worker gets before its script. The profile update workflow may run for 6 hours. (#59, #339, PR 341, PR 344)
+
+### Documentation
+
+* `RELEASING.md`: a release does not start the DoubleAgent deploy; run Rsync by hand once the DoubleAgent lockfile is updated.
+* The docs follow DoubleAgent's move to `research/double-agent`. (#59, PR 343)
+
 # [2.0.0-alpha.40](https://github.com/Stag-Org/hero/compare/v2.0.0-alpha.39...v2.0.0-alpha.40) (2026-12-22)
 
 ### Bug Fixes

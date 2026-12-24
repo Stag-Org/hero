@@ -1,6 +1,6 @@
 {
   "name": "@stag-org/double-agent-stacks",
-  "version": "2.0.0-alpha.40",
+  "version": "2.0.0-alpha.41",
   "private": true,
   "scripts": {
     "0": "node scripts/0-importFoundationalProfiles.js",
@@ -18,11 +18,11 @@
     "@double-agent/collect-controller": "2.0.0-alpha.40",
     "@double-agent/config": "2.0.0-alpha.40",
     "@double-agent/runner": "2.0.0-alpha.40",
-    "@stag-org/commons": "2.0.0-alpha.40",
-    "@stag-org/default-browser-emulator": "2.0.0-alpha.40",
-    "@stag-org/default-human-emulator": "2.0.0-alpha.40",
-    "@stag-org/real-user-agents": "2.0.0-alpha.40",
-    "@stag-org/unblocked-agent": "2.0.0-alpha.40",
+    "@stag-org/commons": "2.0.0-alpha.41",
+    "@stag-org/default-browser-emulator": "2.0.0-alpha.41",
+    "@stag-org/default-human-emulator": "2.0.0-alpha.41",
+    "@stag-org/real-user-agents": "2.0.0-alpha.41",
+    "@stag-org/unblocked-agent": "2.0.0-alpha.41",
     "commander": "^9.5.0",
     "puppeteer": "^23.5.1",
     "selenium-webdriver": "4.4.0"

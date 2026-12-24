@@ -252,10 +252,10 @@ importers:
         specifier: link:../../real-user-agents
         version: link:../../real-user-agents
       '@stag-org/unblocked-browser-profiler':
-        specifier: 2.0.0-alpha.40
+        specifier: 2.0.0-alpha.41
         version: link:../browser-profiler/main
       '@stag-org/unblocked-browser-profiler-dom-bridger':
-        specifier: 2.0.0-alpha.40
+        specifier: 2.0.0-alpha.41
         version: link:../browser-profiler/dom-bridger
       '@stag-org/unblocked-specification':
         specifier: link:../../specification
@@ -274,7 +274,7 @@ importers:
         specifier: link:../../../commons
         version: link:../../../commons
       '@stag-org/unblocked-browser-profiler':
-        specifier: 2.0.0-alpha.40
+        specifier: 2.0.0-alpha.41
         version: link:../main
       '@stag-org/unblocked-specification':
         specifier: link:../../../specification
@@ -301,7 +301,7 @@ importers:
         specifier: link:../../../commons
         version: link:../../../commons
       '@stag-org/double-agent-stacks':
-        specifier: 2.0.0-alpha.40
+        specifier: 2.0.0-alpha.41
         version: link:../../double-agent-stacks
       '@stag-org/real-user-agents':
         specifier: link:../../../real-user-agents

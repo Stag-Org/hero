@@ -1,6 +1,6 @@
 {
   "name": "@stag-org/hero-stealth-score",
-  "version": "2.0.0-alpha.40",
+  "version": "2.0.0-alpha.41",
   "description": "Runs Hero and a plain Chrome through open bot detectors and DoubleAgent on loopback, and compares them",
   "private": true,
   "dependencies": {
@@ -13,10 +13,10 @@
     "@double-agent/collect-tls-clienthello": "2.0.0-alpha.40",
     "@double-agent/config": "2.0.0-alpha.40",
     "@double-agent/runner": "2.0.0-alpha.40",
-    "@stag-org/commons": "2.0.0-alpha.40",
-    "@stag-org/default-browser-emulator": "2.0.0-alpha.40",
-    "@stag-org/hero": "2.0.0-alpha.40",
-    "@stag-org/hero-core": "2.0.0-alpha.40",
-    "@stag-org/hero-testing": "2.0.0-alpha.40"
+    "@stag-org/commons": "2.0.0-alpha.41",
+    "@stag-org/default-browser-emulator": "2.0.0-alpha.41",
+    "@stag-org/hero": "2.0.0-alpha.41",
+    "@stag-org/hero-core": "2.0.0-alpha.41",
+    "@stag-org/hero-testing": "2.0.0-alpha.41"
   }
 }
