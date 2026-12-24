@@ -1,12 +1,12 @@
 {
   "name": "@double-agent/analyze-browser-webrtc",
-  "version": "2.0.0-alpha.40",
+  "version": "2.0.0-alpha.41",
   "main": "index.js",
   "private": true,
   "license": "MIT",
   "description": "Analyzes whether WebRTC's public address agrees with the connection's, and the kinds of local address it shows",
   "dependencies": {
-    "@double-agent/analyze": "2.0.0-alpha.40",
-    "@double-agent/collect-browser-webrtc": "2.0.0-alpha.40"
+    "@double-agent/analyze": "2.0.0-alpha.41",
+    "@double-agent/collect-browser-webrtc": "2.0.0-alpha.41"
   }
 }
