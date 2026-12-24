@@ -108,6 +108,7 @@ export default class FramesManager extends TypedEventEmitter<IFrameManagerEvents
     this.events.on(page, 'resource-failed', this.onResourceFailed);
     this.events.on(page, 'navigation-response', this.onNavigationResourceResponse);
     this.events.on(this.console, 'callback-received', this.onCallbackReceived);
+    this.events.on(this.console, 'page-message', this.onPageConsoleMessage);
     this.events.on(this.isolatedCallbacks, 'callback-received', this.onCallbackReceived);
 
     this.events.on(
@@ -718,6 +719,39 @@ export default class FramesManager extends TypedEventEmitter<IFrameManagerEvents
       event.loaderId,
       event.timestamp,
     );
+  }
+
+  /**
+   * Emit the page's own console messages as the page's 'console' event. Off unless called: it switches on the
+   * Console domain, which a real browser never has and which a page may be able to detect (#41).
+   */
+  public async relayConsoleMessages(): Promise<void> {
+    this.console.relayPageMessages = true;
+    await this.console.initialize();
+  }
+
+  private onPageConsoleMessage(message: IConsoleEvents['page-message']): void {
+    // Chrome's Console domain doesn't say which frame logged a message, only the document or script it came from:
+    // use the frame showing that document, else the main frame
+    let frame = this.main;
+    if (message.url) {
+      for (const candidate of this.framesById.values()) {
+        if (candidate.url === message.url && candidate.devtoolsSession === this.devtoolsSession) {
+          frame = candidate;
+          break;
+        }
+      }
+    }
+    if (!frame) return;
+    const location = message.url
+      ? `${message.url}:${message.line ?? 0}:${message.column ?? 0}`
+      : '';
+    this.page.emit('console', {
+      frameId: frame.frameId,
+      type: message.level,
+      message: message.text,
+      location,
+    });
   }
 
   private async onCallbackReceived(event: IConsoleEvents['callback-received']): Promise<void> {

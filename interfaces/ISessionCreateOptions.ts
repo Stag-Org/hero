@@ -47,6 +47,12 @@ export default interface ISessionCreateOptions extends ISessionOptions, IEmulati
    * Core runs: `pnpm exec hero-ad-blocker update`.
    */
   blockAds?: boolean | IBlockAdsOptions;
+  /**
+   * Report each page's own console messages, as the tab's `console` event and in the session's page logs. Off by
+   * default. Turning it on can get a session detected: it switches on Chrome's Console domain, which a real browser
+   * never has, and a page may be able to tell.
+   */
+  pageConsole?: boolean;
   // Config use to configure all unblocked, and hero core plugins
   pluginConfigs?: PluginConfigs;
   unblockedPlugins?: IUnblockedPluginClass[];

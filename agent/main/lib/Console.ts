@@ -11,6 +11,11 @@ const SCRIPT_PLACEHOLDER = '';
 
 export class Console extends TypedEventEmitter<IConsoleEvents> {
   isReady?: Resolvable<void>;
+  /**
+   * Also emit the page's own console messages, as 'page-message'. Off by default: it needs the Console domain
+   * switched on, which a real browser never has and which a page may be able to detect (#41).
+   */
+  relayPageMessages = false;
 
   private readonly events = new EventSubscriber();
   // We store resolvable when we received websocket message before, receiving
@@ -73,7 +78,20 @@ export class Console extends TypedEventEmitter<IConsoleEvents> {
   }
 
   private async handleConsoleMessage(msgAdded: Protocol.Console.MessageAddedEvent): Promise<void> {
-    if (msgAdded.message.source !== 'console-api' || msgAdded.message.level !== 'debug') return;
+    const { message } = msgAdded;
+    if (message.source !== 'console-api') return;
+    if (message.level !== 'debug' || !this.isCallbackMessage(message.text)) {
+      if (this.relayPageMessages) {
+        this.emit('page-message', {
+          level: message.level,
+          text: message.text,
+          url: message.url,
+          line: message.line,
+          column: message.column,
+        });
+      }
+      return;
+    }
 
     let clientId: string;
     let name: string;
@@ -107,6 +125,10 @@ export class Console extends TypedEventEmitter<IConsoleEvents> {
     }
 
     this.emit('callback-received', { id: frameId, name, payload });
+  }
+
+  private isCallbackMessage(text: string): boolean {
+    return text.startsWith('hero: ') && text.slice(6, 27) === this.secretKey;
   }
 }
 

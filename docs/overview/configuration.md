@@ -135,6 +135,34 @@ The blocking runs in Core's MITM proxy, so it covers requests from workers and
 [`hero.request`](../advanced-concepts/http-requests.md) too, and it needs the MITM (it does nothing with
 `disableMitm`).
 
+### Page Console <div class="specs"><i>Connection</i><i>Hero</i></div> {#page-console}
+
+`pageConsole` reports each page's own console messages (`console.log`, `console.error` and the rest). It
+is off by default.
+
+```js
+const hero = new Hero({ pageConsole: true });
+await hero.activeTab.on('console', ({ type, message, location }) => {
+  console.log(`page ${type}: ${message} (${location})`);
+});
+```
+
+Each message also goes into the session's page logs, which Hero's own logs show as `Window.console`.
+
+**Turning it on can get a session detected.** It switches on Chrome's Console domain, which a real
+browser never has. Chrome then hands every console message of the page to Hero. Seven probes run on
+Chrome 158 (#41) found no way for a page to tell, but the same kind of switch, the Runtime domain,
+gives automation away: a page logs an object whose getters run when Chrome reads it. One Chrome change
+could make the Console domain do the same. Use `pageConsole` while you build or debug a script, or
+against sites that don't look for automation, and leave it off where being detected matters.
+
+**What a message holds.** `type` is `log`, `warning`, `error`, `info` or `debug`. `message` is the
+text Chrome formats from the arguments, so an object shows as `[object Object]`: log
+`JSON.stringify(value)` to see its content. `location` is the document or script and the place in it,
+as `url:line:column`. `frameId` is the frame showing that document, or the main frame when Chrome
+names a script no frame shows. Messages from out-of-process iframes (iframes from another site, which
+Chrome runs in their own process) and from workers are not reported.
+
 ### Unpacked Extensions <div class="specs"><i>Connection</i><i>Hero</i><i>Core</i></div> {#extensions}
 
 `extensions` loads unpacked Chrome extensions (folders that hold a `manifest.json`) into the
