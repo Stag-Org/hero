@@ -33,6 +33,7 @@ beforeAll(async () => {
 
   const server = http.createServer();
   const proxy = createProxy(server);
+  proxy.authenticate = Helpers.isLocalProxyRequest;
   proxy.on('connect', () => (proxiedRequests += 1));
   proxy.on('request', () => (proxiedRequests += 1));
   await new Promise<void>(resolve => proxy.listen(0, resolve));
@@ -50,8 +51,8 @@ afterEach(async () => {
   await Helpers.afterEach();
 });
 
-function useResolver(lookup: IGeoIpResolver['lookup']): jest.Mock {
-  const mock = jest.fn(lookup);
+function useResolver(lookup: IGeoIpResolver['lookup']): ReturnType<typeof vi.fn> {
+  const mock = vi.fn(lookup);
   BrowserEmulator.geoIpResolver = { lookup: mock };
   return mock;
 }

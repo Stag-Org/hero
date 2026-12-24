@@ -506,3 +506,5 @@ function destroyServerFn(
       });
     });
 }
+
+export { isLocalProxyRequest } from './proxyRequests';

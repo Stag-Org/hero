@@ -56,7 +56,7 @@ describe('basic interaction tests', () => {
     const page = await agent.newPage();
     await page.goto(`${koaServer.baseUrl}/mouse`);
 
-    const spy = jest.spyOn<any, any>(page.mainFrame.interactor, 'playAllInteractions');
+    const spy = vi.spyOn<any, any>(page.mainFrame.interactor, 'playAllInteractions');
     await page.interact([
       {
         command: InteractionCommand.click,

@@ -26,10 +26,10 @@ import { parseRawHeaders } from '../lib/Utils';
 
 const mocks = {
   httpRequestHandler: {
-    onRequest: jest.spyOn<any, any>(HttpRequestHandler.prototype, 'onRequest'),
+    onRequest: vi.spyOn<any, any>(HttpRequestHandler.prototype, 'onRequest'),
   },
   HeadersHandler: {
-    determineResourceType: jest.spyOn(HeadersHandler, 'determineResourceType'),
+    determineResourceType: vi.spyOn(HeadersHandler, 'determineResourceType'),
   },
 };
 let certificateGenerator: CertificateGenerator;
@@ -247,7 +247,7 @@ describe('basic MitM tests', () => {
     const proxyHost = `http://localhost:${mitmServer.port}`;
     const session = createSession(mitmServer);
 
-    const requestFn = jest.fn();
+    const requestFn = vi.fn();
     session.on('request', requestFn);
     const resourcePromise = new Promise<IRequestSessionRequestEvent>(resolve =>
       session.on('response', resolve),
@@ -284,7 +284,7 @@ describe('basic MitM tests', () => {
 
     const session = createSession(mitmServer);
 
-    const requestFn = jest.fn();
+    const requestFn = vi.fn();
     session.on('request', requestFn);
     const proxyCredentials = session.getProxyCredentials();
     const buffers: Buffer[] = [];
@@ -563,8 +563,8 @@ describe('basic MitM tests', () => {
   it('should modify websocket upgrade headers', async () => {
     const httpServer = await Helpers.runHttpServer();
     const mitmServer = await MitmServer.start(certificateGenerator);
-    const upgradeSpy = jest.spyOn(HttpUpgradeHandler.prototype, 'onUpgrade');
-    const requestSpy = jest.spyOn(HttpRequestHandler.prototype, 'onRequest');
+    const upgradeSpy = vi.spyOn(HttpUpgradeHandler.prototype, 'onUpgrade');
+    const requestSpy = vi.spyOn(HttpRequestHandler.prototype, 'onRequest');
     Helpers.needsClosing.push(mitmServer);
 
     const serverMessages: WebSocket.Data[] = [];
@@ -635,10 +635,10 @@ describe('basic MitM tests', () => {
       cancelPending() {},
       onInitialize() {},
     });
-    const beforeHttpHook = jest.fn();
+    const beforeHttpHook = vi.fn();
     session.hook({ beforeHttpRequest: beforeHttpHook });
-    const onresponse = jest.fn();
-    const onError = jest.fn();
+    const onresponse = vi.fn();
+    const onError = vi.fn();
     session.on('response', onresponse);
     session.on('http-error', onError);
 
@@ -749,7 +749,7 @@ async function waitForSteadyCount(getCount: () => number): Promise<number> {
 
 describe('MitM proxy access', () => {
   it('should listen on the loopback address only', async () => {
-    const listenSpy = jest.spyOn(Server.prototype, 'listen');
+    const listenSpy = vi.spyOn(Server.prototype, 'listen');
     const mitmServer = await MitmServer.start(certificateGenerator);
     Helpers.needsClosing.push(mitmServer);
     // the host the proxy asks for, whatever the test environment does with the call

@@ -8,7 +8,7 @@ import Core, { Tab } from '../index';
 import ConnectionToHeroClient from '../connections/ConnectionToHeroClient';
 import Session from '../lib/Session';
 
-const playInteractionSpy = jest.spyOn(Interactor.prototype, 'play');
+const playInteractionSpy = vi.spyOn(Interactor.prototype, 'play');
 let koaServer: ITestKoaServer;
 let connectionToClient: ConnectionToHeroClient;
 beforeAll(async () => {

@@ -159,7 +159,7 @@ describe('Frames Out of Process', () => {
   it('finds an oop iframe main world without enabling Runtime (#38)', async () => {
     const send = DevtoolsSession.prototype.send;
     const sentMethods: string[] = [];
-    const sendSpy = jest.spyOn(DevtoolsSession.prototype, 'send').mockImplementation(function (
+    const sendSpy = vi.spyOn(DevtoolsSession.prototype, 'send').mockImplementation(function (
       this: DevtoolsSession,
       method: any,
       ...args: any[]

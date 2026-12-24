@@ -24,13 +24,13 @@ import { createPromise } from '@stag-org/commons/lib/utils';
 
 const mocks = {
   httpRequestHandler: {
-    onRequest: jest.spyOn<any, any>(HttpRequestHandler.prototype, 'onRequest'),
+    onRequest: vi.spyOn<any, any>(HttpRequestHandler.prototype, 'onRequest'),
   },
   MitmRequestContext: {
-    create: jest.spyOn(MitmRequestContext, 'create'),
+    create: vi.spyOn(MitmRequestContext, 'create'),
   },
   HeadersHandler: {
-    determineResourceType: jest.spyOn(HeadersHandler, 'determineResourceType'),
+    determineResourceType: vi.spyOn(HeadersHandler, 'determineResourceType'),
   },
 };
 

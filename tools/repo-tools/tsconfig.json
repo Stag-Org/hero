@@ -11,7 +11,7 @@
     // TypeScript 6 and 7 default to strict and to no @types; the strict checks are the tsconfig.strict.json projects
     "strict": false,
     "noImplicitAny": false,
-    "types": ["node", "jest"],
+    "types": ["node", "vitest/globals"],
     "sourceMap": true,
     "declaration": true,
     "skipLibCheck": true,

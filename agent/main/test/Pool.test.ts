@@ -189,7 +189,7 @@ describe('Pool tests', () => {
     Helpers.needsClosing.push(agent);
     const page = await agent.newPage();
     await page.goto(`${httpServer.baseUrl}/context-events`);
-    const allPagesClosed = jest.fn();
+    const allPagesClosed = vi.fn();
     page.browserContext.on('all-pages-closed', allPagesClosed);
 
     await page.close();
@@ -212,7 +212,7 @@ describe('Pool tests', () => {
     const page2 = await agent2.newPage();
     await page2.goto(`${httpServer.baseUrl}/no-windows2`);
 
-    const browserWindowsClosed = jest.fn();
+    const browserWindowsClosed = vi.fn();
     const didCallPromise = new Resolvable<void>();
 
     pool.on('browser-has-no-open-windows', () => {
@@ -238,7 +238,7 @@ describe('Pool tests', () => {
     const page = await agent.newPage();
 
     const allBrowsersTriggered = new Resolvable<void>();
-    const allBrowsersClosedEvent = jest.fn();
+    const allBrowsersClosedEvent = vi.fn();
     pool.on('all-browsers-closed', () => {
       allBrowsersTriggered.resolve();
       allBrowsersClosedEvent();

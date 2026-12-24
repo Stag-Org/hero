@@ -4,10 +4,10 @@ import BrowserStack from '../lib/BrowserStack';
 const agent = { browser: 'chrome', browser_version: '158.0', os: 'Windows', os_version: '11' };
 
 test('connects to BrowserStack over HTTPS and never logs the capabilities (#226)', async () => {
-  const createDriver = jest
+  const createDriver = vi
     .spyOn(SeleniumRunner, 'createDriver')
     .mockRejectedValue(new Error('no session'));
-  const log = jest.spyOn(console, 'log').mockImplementation(() => null);
+  const log = vi.spyOn(console, 'log').mockImplementation(() => null);
   try {
     expect(await BrowserStack.buildWebDriver(agent)).toBe(null);
     expect(createDriver.mock.calls[0][0]).toMatch(/^https:\/\//);

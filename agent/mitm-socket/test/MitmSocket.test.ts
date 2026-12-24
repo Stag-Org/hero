@@ -268,7 +268,7 @@ describe('connected messages', () => {
 
   test('should connect when an ACCEPT_CH frame has an empty value', () => {
     const tlsConnection = getTlsConnection(443, 'example.com');
-    const onConnect = jest.fn();
+    const onConnect = vi.fn();
     tlsConnection.on('connect', onConnect);
     expect(() =>
       tlsConnection.onMessage(connectedMessage(acceptChEntry('https://example.com', ''))),
@@ -284,7 +284,7 @@ describe('connected messages', () => {
       acceptChEntry('https://example.com', 'DPR').subarray(0, 23),
     ]) {
       const tlsConnection = getTlsConnection(443, 'example.com');
-      const onConnect = jest.fn();
+      const onConnect = vi.fn();
       tlsConnection.on('connect', onConnect);
       expect(() => tlsConnection.onMessage(connectedMessage(frame))).not.toThrow();
       expect(onConnect).toHaveBeenCalledTimes(1);
@@ -318,7 +318,7 @@ describe('ipc messages', () => {
 
   test('should skip an ipc message that is not json', () => {
     const tlsConnection = addSocket();
-    const onMessage = jest.spyOn(tlsConnection, 'onMessage');
+    const onMessage = vi.spyOn(tlsConnection, 'onMessage');
     const data = `{"id":${tlsConnection.id},\nnot json\n{"id":${tlsConnection.id},"status":"eof"}\n`;
     expect(() => ipcSocket.emit('data', Buffer.from(data))).not.toThrow();
     expect(onMessage).toHaveBeenCalledTimes(1);
@@ -328,7 +328,7 @@ describe('ipc messages', () => {
 
   test('should keep handling ipc messages after one fails', () => {
     const tlsConnection = addSocket();
-    const onMessage = jest.spyOn(socketSession as any, 'onMessage').mockImplementationOnce(() => {
+    const onMessage = vi.spyOn(socketSession as any, 'onMessage').mockImplementationOnce(() => {
       throw new Error('Unexpected message');
     });
     Helpers.onClose(() => onMessage.mockRestore());
@@ -342,7 +342,7 @@ describe('ipc messages', () => {
   test('should close only the socket whose ipc message fails', () => {
     const failing = addSocket();
     const working = addSocket();
-    jest.spyOn(failing, 'onMessage').mockImplementation(() => {
+    vi.spyOn(failing, 'onMessage').mockImplementation(() => {
       throw new Error('Unexpected message');
     });
     const data = [failing.id, working.id].map(id => `{"id":${id},"status":"eof"}\n`).join('');

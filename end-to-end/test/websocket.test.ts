@@ -23,7 +23,7 @@ describe('Websocket tests', () => {
     const mitmServer = await MitmServer.start(
       null as unknown as Parameters<typeof MitmServer.start>[0],
     );
-    const upgradeSpy = jest.spyOn(HttpUpgradeHandler.prototype, 'onUpgrade');
+    const upgradeSpy = vi.spyOn(HttpUpgradeHandler.prototype, 'onUpgrade');
     Helpers.needsClosing.push(mitmServer);
 
     const serverMessagePromise = createPromise();

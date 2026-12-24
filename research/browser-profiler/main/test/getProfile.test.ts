@@ -7,7 +7,7 @@ import BrowserProfiler from '../index';
 let profilesDir: string;
 beforeAll(() => {
   profilesDir = Fs.mkdtempSync(Path.join(Os.tmpdir(), 'profiles-'));
-  jest.spyOn(BrowserProfiler, 'profilesDir', 'get').mockReturnValue(profilesDir);
+  vi.spyOn(BrowserProfiler, 'profilesDir', 'get').mockReturnValue(profilesDir);
 });
 afterAll(() => Fs.rmSync(profilesDir, { recursive: true, force: true }));
 

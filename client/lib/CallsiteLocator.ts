@@ -9,7 +9,10 @@ const HeroLibPath = require.resolve('./Hero').replace(/\/Hero\.(?:ts|js)/, '');
 
 export default class CallsiteLocator {
   public static readonly ignoreModulePaths = ['node:internal', AwaitedDomPath, HeroLibPath];
-  public static readonly ignoreModulePathFragments = [`${Path.sep}node_modules`];
+  // an ES module's frames are file URLs, with / on Windows too
+  public static readonly ignoreModulePathFragments = [
+    ...new Set([`${Path.sep}node_modules`, '/node_modules']),
+  ];
 
   constructor(readonly entrypoint: string = Callsite.getEntrypoint()) {}
 

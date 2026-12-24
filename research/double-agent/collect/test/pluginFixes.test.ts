@@ -43,7 +43,7 @@ test('the http-basic-headers page that navigates by script is flagged', () => {
   const flagged = pages.filter(x => x.navigatesItself).map(x => x.route.path);
   expect(flagged).toEqual(['/useJsToLoadNextPage', '/useJsToLoadNextPage', '/useJsToLoadNextPage']);
   // the plugin's servers start with a session; the page only needs a port
-  jest.spyOn(plugin as any, 'getServer').mockReturnValue({ port: 1 });
+  vi.spyOn(plugin as any, 'getServer').mockReturnValue({ port: 1 });
   const sessionPage = plugin.convertToSessionPage(
     pages.find(x => x.navigatesItself),
     'session-1',

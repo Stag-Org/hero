@@ -5,7 +5,7 @@ import IEmulationProfile from '@stag-org/unblocked-specification/plugin/IEmulati
 import Plugins from '../lib/Plugins';
 
 test('each plugin should be given a chance to pre-configure the profile', () => {
-  const plugin1Activate = jest.fn();
+  const plugin1Activate = vi.fn();
 
   @UnblockedPluginClassDecorator
   class Plugins1 {
@@ -16,7 +16,7 @@ test('each plugin should be given a chance to pre-configure the profile', () => 
       return true;
     }
   }
-  const plugin2Activate = jest.fn();
+  const plugin2Activate = vi.fn();
 
   @UnblockedPluginClassDecorator
   class Plugins2 {
@@ -29,7 +29,7 @@ test('each plugin should be given a chance to pre-configure the profile', () => 
     }
   }
 
-  const plugin3Activate = jest.fn();
+  const plugin3Activate = vi.fn();
   // It should not include Pluginss that choose not to participate
   @UnblockedPluginClassDecorator
   class Plugins3 {
@@ -57,7 +57,7 @@ test('each plugin should be given a chance to pre-configure the profile', () => 
 });
 
 test('should only allow take the last implementation of playInteractions', async () => {
-  const play1Fn = jest.fn();
+  const play1Fn = vi.fn();
 
   @UnblockedPluginClassDecorator
   class Plugins1 {
@@ -68,7 +68,7 @@ test('should only allow take the last implementation of playInteractions', async
     }
   }
 
-  const play2Fn = jest.fn();
+  const play2Fn = vi.fn();
   @UnblockedPluginClassDecorator
   class Plugins2 {
     static id = 'Plugins2';
@@ -81,7 +81,7 @@ test('should only allow take the last implementation of playInteractions', async
   const plugins = new Plugins({}, [Plugins1, Plugins2], {});
   await plugins.playInteractions(
     [],
-    jest.fn(),
+    vi.fn(),
     null as unknown as Parameters<typeof plugins.playInteractions>[2],
   );
   expect(play1Fn).not.toHaveBeenCalled();
@@ -89,9 +89,9 @@ test('should only allow take the last implementation of playInteractions', async
 });
 
 test("plugin implementations should be called in the order they're installed", async () => {
-  const newPage1Fn = jest.fn();
+  const newPage1Fn = vi.fn();
 
-  const callOrder: jest.Mock[] = [];
+  const callOrder: ReturnType<typeof vi.fn>[] = [];
   @UnblockedPluginClassDecorator
   class Plugins1 {
     static id = 'Plugins1';
@@ -101,7 +101,7 @@ test("plugin implementations should be called in the order they're installed", a
       return Promise.resolve();
     }
   }
-  const newPage2Fn = jest.fn();
+  const newPage2Fn = vi.fn();
   @UnblockedPluginClassDecorator
   class Plugins2 {
     static id = 'Plugins2';
@@ -166,8 +166,8 @@ test('should disable plugin if config = false', async () => {
 });
 
 test('should skip shouldEnabled if config = true', async () => {
-  const shouldActivate1 = jest.fn();
-  const shouldActivate2 = jest.fn();
+  const shouldActivate1 = vi.fn();
+  const shouldActivate2 = vi.fn();
 
   @UnblockedPluginClassDecorator
   class Plugins1 {

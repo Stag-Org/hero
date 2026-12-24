@@ -52,8 +52,8 @@ describe('basic Core tests', () => {
   it('can subscribe to Sessions created and closed', async () => {
     const core = new Core();
     Helpers.onClose(core.close);
-    const newSession = jest.fn();
-    const closedSession = jest.fn();
+    const newSession = vi.fn();
+    const closedSession = vi.fn();
     Session.events.on('new', newSession);
     Session.events.on('closed', closedSession);
     const { session } = await Session.create({}, core);

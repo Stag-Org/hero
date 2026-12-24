@@ -16,7 +16,7 @@ import { MitmProxy } from '../index';
 
 const mocks = {
   HeadersHandler: {
-    determineResourceType: jest.spyOn(HeadersHandler, 'determineResourceType'),
+    determineResourceType: vi.spyOn(HeadersHandler, 'determineResourceType'),
   },
 };
 
@@ -152,7 +152,7 @@ test('should be able to handle a reused socket that closes on server', async () 
   // @ts-ignore
   const originalFn = session.requestAgent.http1Request.bind(session.requestAgent);
 
-  const httpRequestSpy = jest.spyOn<any, any>(session.requestAgent, 'http1Request');
+  const httpRequestSpy = vi.spyOn<any, any>(session.requestAgent, 'http1Request');
   httpRequestSpy.mockImplementationOnce(async (ctx, settings) => {
     serverSocket?.destroy();
     await new Promise(setImmediate);

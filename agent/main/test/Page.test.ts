@@ -79,7 +79,7 @@ describe('Pages', () => {
     });
 
     // TODO re-enable once we support console logging
-    it.failing('should run beforeunload', async () => {
+    it.fails('should run beforeunload', async () => {
       const waitForConsole = page.waitOn('console', event => {
         return event.message === 'Before called';
       });
@@ -127,7 +127,7 @@ describe('Pages', () => {
       expect(page.mainFrame.url).toBe(`${server.emptyPage}#dynamic`);
     });
     // TODO: popups don't open, so refactor test or remove
-    it.failing('page.close should work with window.close', async () => {
+    it.fails('page.close should work with window.close', async () => {
       const newPagePromise = new Promise<Page>(resolve => {
         page.popupInitializeFn = async page1 => {
           resolve(page1);
@@ -208,7 +208,7 @@ describe('Pages', () => {
     }
 
     it('delivers isolated-world callbacks without the console or a page-visible binding', async () => {
-      const sendSpy = jest.spyOn(DevtoolsSession.prototype, 'send');
+      const sendSpy = vi.spyOn(DevtoolsSession.prototype, 'send');
       try {
         const tracked = trackCallbacks('isolatedPing');
         await page.addNewDocumentScript(`callback('isolatedPing', location.pathname)`, true, {
@@ -295,7 +295,7 @@ describe('Pages', () => {
 
   // TODO re-enable once runtime or console domain is enabled...
   describe('console', () => {
-    it.failing('should print out nested objects', async () => {
+    it.fails('should print out nested objects', async () => {
       const [message] = await Promise.all([
         page.waitOn('console'),
         page.evaluate(`console.log('hello', 5, { foo: 'bar' })`),
@@ -303,7 +303,7 @@ describe('Pages', () => {
       expect((message as ConsoleMessage).message).toEqual(`hello 5 "{ foo: bar }"`);
     });
 
-    it.failing('should emit same log twice', async () => {
+    it.fails('should emit same log twice', async () => {
       const messages: string[] = [];
       page.on('console', m => messages.push(m.message));
       await page.evaluate(`
