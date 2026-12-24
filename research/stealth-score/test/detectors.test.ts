@@ -17,7 +17,10 @@ import * as Path from 'path';
 import { Helpers, Hero } from '@stag-org/hero-testing';
 import { defaultBrowserEngine } from '@stag-org/default-browser-emulator';
 import BrowserEngine from '@stag-org/default-browser-emulator/lib/BrowserEngine';
-import { chromePackageScope } from '@stag-org/default-browser-emulator/lib/chromePackages';
+import {
+  chromePackageScope,
+  resolveChromePackage,
+} from '@stag-org/default-browser-emulator/lib/chromePackages';
 import ControlBrowser from '../lib/ControlBrowser';
 import DetectorServer from '../lib/DetectorServer';
 import { detectors, ICheckResult, IDetector } from '../lib/detectors';
@@ -66,8 +69,11 @@ function newRunId(label: string): string {
 function latestStableChrome(): string {
   const versions = [engine.fullVersion];
   try {
+    // from the emulator, which declares the default Chrome: research/ does not (#59)
     // eslint-disable-next-line global-require,import/no-dynamic-require
-    const pkg = require(`${chromePackageScope}/${defaultBrowserEngine.id}/package.json`);
+    const pkg = require(
+      resolveChromePackage(`${chromePackageScope}/${defaultBrowserEngine.id}/package.json`),
+    );
     versions.push(pkg.fullVersion, ...Object.values<string>(pkg.fullVersionOverridesByOs ?? {}));
   } catch {
     // not installed: the engine's own version is all there is
