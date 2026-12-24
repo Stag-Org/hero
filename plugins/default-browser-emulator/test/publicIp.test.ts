@@ -214,6 +214,7 @@ async function startProxy() {
   const proxyPromise = createPromise();
   const server = http.createServer();
   const proxy = createProxy(server);
+  proxy.authenticate = Helpers.isLocalProxyRequest;
   proxy.listen(0, () => {
     proxyPromise.resolve();
   });

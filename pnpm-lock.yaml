@@ -993,6 +993,9 @@ importers:
       '@stag-org/unblocked-agent-mitm-socket':
         specifier: 2.0.0-alpha.40
         version: link:../agent/mitm-socket
+      '@stag-org/unblocked-agent-testing':
+        specifier: 2.0.0-alpha.40
+        version: link:../agent/testing
       '@stag-org/unblocked-specification':
         specifier: 2.0.0-alpha.40
         version: link:../specification

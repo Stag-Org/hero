@@ -221,6 +221,7 @@ describe('timezone from the public IP of a session', () => {
 async function startProxy(): Promise<http.Server> {
   const server = http.createServer();
   const proxy = createProxy(server);
+  proxy.authenticate = Helpers.isLocalProxyRequest;
   await new Promise<void>(resolve => {
     proxy.listen(0, resolve);
   });

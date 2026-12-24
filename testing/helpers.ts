@@ -346,6 +346,10 @@ function bindSslListeners(server: tls.Server): void {
   }
 }
 
+// shared with the agent's test helpers, which the browser emulator's tests use
+// a module of its own: the agent's test helpers load Chrome's package
+export { isLocalProxyRequest } from '@stag-org/unblocked-agent-testing/proxyRequests';
+
 export function onClose(closeFn: (() => Promise<any>) | (() => any), onlyCloseOnFinal = false) {
   needsClosing.push({ close: closeFn, onlyCloseOnFinal });
 }

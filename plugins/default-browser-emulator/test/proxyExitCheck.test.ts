@@ -33,6 +33,7 @@ beforeAll(async () => {
 
   const server = http.createServer();
   const proxy = createProxy(server);
+  proxy.authenticate = Helpers.isLocalProxyRequest;
   proxy.on('connect', () => (proxiedRequests += 1));
   proxy.on('request', () => (proxiedRequests += 1));
   await new Promise<void>(resolve => proxy.listen(0, resolve));
