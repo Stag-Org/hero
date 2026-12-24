@@ -21,6 +21,7 @@ const researchImports = {
         '@stag-org/double-agent-stacks',
         '@stag-org/unblocked-browser-profiler*',
         '@stag-org/unblocked-browser-emulator-builder',
+        '**/research/**',
         '**/double-agent/**',
         '**/double-agent-stacks/**',
         '**/browser-profiler/**',
@@ -37,12 +38,6 @@ const researchImports = {
 };
 
 module.exports.overrides.push(
-  {
-    files: ['browser-profiler/**/*', 'double-agent-stacks/**/*'],
-    rules: {
-      'no-console': 'off',
-    },
-  },
   {
     files: [
       'agent/**/*.ts',

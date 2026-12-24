@@ -253,7 +253,7 @@ describeOnLinux('Stealth Score: automation leaks a page can observe', () => {
     test('window.chrome has the keys of the emulated Chrome', () => {
       const dataPath = Path.join(
         __dirname,
-        '../../browser-emulator-builder/data',
+        '../../emulator-data',
         `as-${defaultBrowserEngine!.id}`,
         `as-${operatingSystemId}`,
         'window-chrome.json',

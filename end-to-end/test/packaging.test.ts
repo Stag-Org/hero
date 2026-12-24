@@ -2,7 +2,7 @@ import * as Path from 'path';
 // eslint-disable-next-line import/no-extraneous-dependencies
 import * as ts from 'typescript';
 
-// the repository root: tests run from build/end-to-end/test
+// the repository root: tests run from end-to-end/test
 const rootDir = Path.resolve(__dirname, '../..');
 
 function parseConfig(configPath: string): ts.ParsedCommandLine {
@@ -43,4 +43,15 @@ test('every strict type check turns on noImplicitAny (#245)', () => {
     config => parseConfig(config).options.noImplicitAny !== true,
   );
   expect(withoutNoImplicitAny).toEqual([]);
+});
+
+test('the published emulator finds its data where copy:dist puts it (#59)', () => {
+  const scripts: Record<string, string> = require(Path.join(rootDir, 'package.json')).scripts;
+  const copy = scripts['copy:dist'].match(
+    /cp -r "emulator-data" "build-dist\/plugins\/default-browser-emulator\/([^"]+)"/,
+  );
+  expect(copy).toBeTruthy();
+  // build-dist's paths.json is paths.dist.json (tools/repo-tools/adjustPaths)
+  const distPaths = require(Path.join(rootDir, 'plugins/default-browser-emulator/paths.dist.json'));
+  expect(Path.normalize(distPaths['emulator-data'])).toBe(Path.normalize(copy![1]));
 });

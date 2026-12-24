@@ -96,6 +96,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       tests: ${{ steps.diff.outputs.tests }}
+      research: ${{ steps.diff.outputs.research }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -115,6 +116,7 @@ jobs:
           # issue templates, and what paths-ignore already skips. This workflow itself is not one of them.
           no_tests='^(\.github/workflows/[^/]+\.ya?ml|\.github/scripts/workflows\.test\.js|\.github/ISSUE_TEMPLATE/.*|.*\.md|docs/links\.yaml)$'
           tests=true
+          research=true
           # only a pull request's own run may skip: pushes to main, labeled, scheduled and manual runs always test,
           # and so does a diff that fails
           if [ "$EVENT" = pull_request ] && [ "$ACTION" != labeled ]; then
@@ -123,10 +125,88 @@ jobs:
               if ! grep -vE "$no_tests" <<< "$files" | grep -q . && ! grep -qx '.github/workflows/lint-and-test.yml' <<< "$files"; then
                 tests=false
               fi
+              # the research tools' job: only for research/ or the product code it uses (#59)
+              research=$(node .github/scripts/research-affected.js <<< "$files")
             fi
           fi
+          if [ "$tests" = false ]; then research=false; fi
           echo "tests=$tests" >> "$GITHUB_OUTPUT"
+          echo "research=$research" >> "$GITHUB_OUTPUT"
           echo "Run the build and tests: $tests" >> "$GITHUB_STEP_SUMMARY"
+          echo "Run the research tools' tests: $research" >> "$GITHUB_STEP_SUMMARY"
+
+  research:
+    name: Research tools (DoubleAgent, profiler, emulator builder, Stealth Score)
+    needs: changes
+    # research/ is its own workspace (#59): its own install, lint and tests, on Linux, when the change can affect it
+    if: ${{ needs.changes.outputs.research == 'true' && github.event.action != 'labeled' && !(inputs.worker_stress_rounds > 0) }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          submodules: 'recursive'
+
+      - name: Authenticate to GitHub Packages
+        shell: bash
+        run: echo "//npm.pkg.github.com/:_authToken=$NODE_AUTH_TOKEN" >> ~/.npmrc
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 26
+          cache: pnpm
+          cache-dependency-path: |
+            pnpm-lock.yaml
+            research/pnpm-lock.yaml
+
+      - name: Install pcap and Xvfb
+        # pcap: DoubleAgent's TCP plugin
+        run: sudo apt-get update && sudo apt-get install -y libpcap-dev xvfb
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          check-latest: true
+          go-version-file: agent/mitm-socket/go/go.mod
+
+      - name: Build the product
+        run: pnpm run build
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: 'true'
+
+      - name: Build the research tools
+        run: pnpm run build
+        working-directory: research
+        env:
+          # puppeteer 23 (DoubleAgent's runner) cannot unpack its Chrome download on Node 26; no test needs it
+          PUPPETEER_SKIP_DOWNLOAD: 'true'
+
+      - name: Install Chrome's dependencies
+        run: sudo $(pnpm --filter @stag-org/unblocked-agent exec install-browser-deps)
+
+      - name: Lint
+        run: NODE_OPTIONS=--max-old-space-size=4096 pnpm run lint
+        working-directory: research
+
+      - name: Every research package declares what it imports
+        run: node ../tools/repo-tools/bin/undeclared-dependencies-check.js
+        working-directory: research
+
+      # DoubleAgent's standalone server build (the Rsync deploy) has its own lockfile, which no other job installs
+      - name: DoubleAgent's standalone lockfile matches its package.json files
+        run: pnpm install --frozen-lockfile --lockfile-only
+        working-directory: research/double-agent
+
+      - name: Run tests
+        run: xvfb-run -a pnpm exec jest --testTimeout=60000 --maxWorkers=1
+        working-directory: research
+        env:
+          NODE_ENV: test
+          ULX_DATA_DIR: .data-test
 
   workflow-rules:
     name: Workflow rules
@@ -260,10 +340,11 @@ jobs:
           node-version: ${{ matrix.node-version }}
           cache: pnpm
 
-      - name: Install pcap and Xvfb
+      - name: Install Xvfb
         if: ${{ matrix.os == 'ubuntu-22.04' }}
-        # the runner image's apt index goes stale (404 on superseded packages), so refresh it first
-        run: sudo apt-get update && sudo apt-get install -y libpcap-dev xvfb
+        # the runner image's apt index goes stale (404 on superseded packages), so refresh it first. pcap is the
+        # research tools' (#59), not the product's.
+        run: sudo apt-get update && sudo apt-get install -y xvfb
 
       - name: Chocolatey Install Action
         if: ${{ matrix.os == 'windows-latest' }}

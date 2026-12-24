@@ -3,21 +3,22 @@
 # On a Mac, the macOS profile runs on the OS it claims, so the checks that depend on the OS count for it too.
 # For Windows, use run-on-this-machine.ps1.
 #
-# Usage, from the repository root after `pnpm run build`:  stealth-score/scripts/run-on-this-machine.sh
+# Usage, after `pnpm run build` in the repository root and in research/ (#59):
+#   research/stealth-score/scripts/run-on-this-machine.sh
 #
 # - Everything is served by the tests on this machine (127.0.0.1); no bot-protected site is contacted.
-# - Reports go to stealth-score/reports/<date>-<os>/ (gitignored). Keep them local.
+# - Reports go to research/stealth-score/reports/<date>-<os>/ (gitignored). Keep them local.
 # - Needs: openssl, git, and DoubleAgent's four host names on 127.0.0.1 (the script prints the line to add).
 set -euo pipefail
 
-repo="$(cd "$(dirname "$0")/../.." && pwd)"
-build="$repo/build"
-if [ ! -d "$build/stealth-score" ]; then
-  echo "Build first: run \`pnpm run build\` in $repo" >&2
+research="$(cd "$(dirname "$0")/../.." && pwd)"
+repo="$(dirname "$research")"
+if [ ! -f "$research/stealth-score/lib/doubleAgent.js" ] || [ ! -d "$research/node_modules" ]; then
+  echo "Build first: run \`pnpm run build\` in $repo, then in $research" >&2
   exit 1
 fi
 
-browser_id=$(cd "$build" && node -e "console.log(require('@stag-org/default-browser-emulator').defaultBrowserEngine.id)")
+browser_id=$(cd "$research/stealth-score" && node -e "console.log(require('@stag-org/default-browser-emulator').defaultBrowserEngine.id)")
 echo "Default Chrome: $browser_id"
 
 # 1. Real Chrome profiles for that Chrome (a clone beside this repository, DA_PROFILES_DATA_DIR, or a cached sparse
@@ -42,7 +43,7 @@ echo "Real Chrome profiles: $profiles"
 
 # 2. A self-signed certificate for DoubleAgent's host names. Hero accepts it in tests (ULX_MITM_ALLOW_INSECURE);
 #    the control accepts only this certificate's key. -config works with OpenSSL and macOS's LibreSSL alike.
-certs="$build/double-agent/collect/certs"
+certs="$research/double-agent/collect/certs"
 if [ ! -f "$certs/fullchain.pem" ] || [ ! -f "$certs/privkey.pem" ]; then
   config="$(mktemp)"
   printf '[req]\ndistinguished_name=dn\n[dn]\n[san]\nsubjectAltName=%s\n' \
@@ -55,7 +56,7 @@ fi
 
 # 3. DoubleAgent's host names must resolve to this machine. The script doesn't edit /etc/hosts itself.
 hosts="double-agent.collect sub.double-agent.collect tls.double-agent.collect double-agent-external.collect"
-wrong=$(cd "$build" && node -e "
+wrong=$(node -e "
   const dns = require('dns').promises;
   Promise.all(process.argv.slice(1).map(h => dns.lookup(h).then(x => x.address, () => 'nothing')
     .then(a => (a === '127.0.0.1' || a === '::1' ? '' : h)))).then(x => console.log(x.filter(Boolean).join(' ')));
@@ -68,9 +69,9 @@ if [ -n "$wrong" ]; then
 fi
 
 # 4. Run both suites.
-reports="$repo/stealth-score/reports/$(date +%Y-%m-%d)-$(uname -s | tr '[:upper:]' '[:lower:]')"
+reports="$research/stealth-score/reports/$(date +%Y-%m-%d)-$(uname -s | tr '[:upper:]' '[:lower:]')"
 status=0
-cd "$build"
+cd "$research"
 for suite in detectors doubleAgent; do
   HERO_STEALTH_SCORE=1 NODE_ENV=test ULX_DATA_DIR=.data-test NODE_OPTIONS=--max-old-space-size=4096 \
     HERO_STEALTH_SCORE_REPORTS="$reports" DA_PROFILES_DATA_DIR="$profiles" \

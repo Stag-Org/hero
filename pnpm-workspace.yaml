@@ -1,9 +1,8 @@
+# The product. The research and data tools (DoubleAgent, the profiler, the emulator builder, the Stealth
+# Score) are their own workspace in research/ (#59), so installing the product installs none of them.
 packages:
   - agent/*
   - awaited-dom
-  - stealth-score
-  - browser-emulator-builder
-  - browser-profiler/*
   - client
   - commons
   - core
@@ -20,16 +19,6 @@ packages:
   - specification
   - testing
   - timetravel
-  - double-agent/analyze
-  - double-agent/analyze/plugins/*
-  - double-agent/collect
-  - double-agent/collect/plugins/*
-  - double-agent/collect-controller
-  - double-agent/config
-  - double-agent/docs
-  - double-agent/runner
-  - double-agent/tls-server
-  - double-agent-stacks
 
 # Workspace packages depend on each other by exact version ("2.0.0-alpha.37"), not workspace:*
 linkWorkspacePackages: true
@@ -44,8 +33,6 @@ allowBuilds:
   # downloads Hero's Chrome. Names only (no globs): CI's older-Chrome jobs pass --allow-build
   '@stag-org/chrome-158-0': true
   better-sqlite3: true # native module (Core's session database)
-  pcap: true # optional native module for DoubleAgent's TCP plugin; needs libpcap-dev
-  puppeteer: true # DoubleAgent's runner; CI sets PUPPETEER_SKIP_DOWNLOAD
   core-js-pure: false # only prints a funding message
 minimumReleaseAgeExclude:
   - '@stag-org/chrome-app@1.3.1'

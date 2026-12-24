@@ -1167,7 +1167,7 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
   ([breaking change 15](#15-reusing-a-stored-sessions-id-needs-its-token)). `CoreServer` never
   sets it. See
   [A connection in your own process](docs/advanced-concepts/multiple-clients.md#a-connection-in-your-own-process).
-- **Stealth Score** (`stealth-score/`, the "Stealth Score" workflow): runs Hero and a plain Chrome
+- **Stealth Score** (`research/stealth-score/`, the "Stealth Score" workflow): runs Hero and a plain Chrome
   through four open bot detectors (rebrowser-bot-detector, CreepJS, BotD, Brotector) and DoubleAgent
   on loopback, and reports where Hero does worse than the plain Chrome. It also gates a new Chrome
   before it becomes the default. `scripts/run-on-this-machine.sh` and `.ps1` run it on a Mac or
@@ -1213,6 +1213,15 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
   yourself is ignored too, so add it once with `git add -f`. `pnpm run lint` lints the sources and
   skips the compiled files. The published packages still come from `pnpm run build:dist` and look
   the same.
+- **Research tools in `research/`**: _Unreleased, #59._ DoubleAgent, `double-agent-stacks`, the
+  browser profiler, the emulator data builder and the Stealth Score moved to `research/`, a
+  workspace of its own with its own lockfile. The root install no longer installs Puppeteer, `pcap`
+  or anything else only they use, and product changes don't run their tests. To work on them,
+  build the root, then `cd research && pnpm run build`; run their scripts from there (`pnpm
+  --filter @stag-org/unblocked-browser-profiler run profile:dom-local`) and their tests with
+  `pnpm run test`. They use the product packages from the root's folders, as they are. The emulator
+  data submodule is `emulator-data/` (was `browser-emulator-builder/data`): after pulling, run
+  `git submodule sync && git submodule update --init`.
 - **Workspace package names**: _Since 2.0.0-alpha.38._ The private workspace packages are
   `@stag-org/*` too (`@stag-org/hero-testing`, `@stag-org/unblocked-agent-testing`,
   `@stag-org/double-agent-stacks`, `@stag-org/unblocked-browser-profiler` and the rest), so `pnpm

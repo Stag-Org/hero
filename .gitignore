@@ -17,7 +17,7 @@ tsconfig.tsbuildinfo
 
 emulators/data/DOM-*.json
 # emulator data generation stages its output here (left behind only if a run is killed)
-/browser-emulator-builder/.emulator-data-staging-*
+/research/browser-emulator-builder/.emulator-data-staging-*
 
 /.mitm-ca
 .data
@@ -40,6 +40,8 @@ build-dist
 *.d.ts
 *.tsbuildinfo
 /.data-test
+/research/.data-test
+/research/.data
 browserstack.err
 
 agent/mitm-socket/dist
@@ -53,8 +55,8 @@ devenv.local.nix
 
 # direnv
 .direnv
-/double-agent/collect/certs/server.key
+/research/double-agent/collect/certs/server.key
 
 # Stealth Score full reports stay on the machine that ran the suite
-stealth-score/reports/
+research/stealth-score/reports/
 build-docs

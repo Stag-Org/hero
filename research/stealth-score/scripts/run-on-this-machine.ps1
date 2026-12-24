@@ -2,21 +2,22 @@
 # hardware". The Windows profile runs on the OS it claims, so the checks that depend on the OS count for it too.
 # For macOS, use run-on-this-machine.sh.
 #
-# Usage, from the repository root after `pnpm run build`:  powershell -File stealth-score\scripts\run-on-this-machine.ps1
+# Usage, after `pnpm run build` in the repository root and in research\ (#59):
+#   powershell -File research\stealth-score\scripts\run-on-this-machine.ps1
 #
 # - Everything is served by the tests on this machine (127.0.0.1); no bot-protected site is contacted.
-# - Reports go to stealth-score\reports\<date>-windows\ (gitignored). Keep them local.
+# - Reports go to research\stealth-score\reports\<date>-windows\ (gitignored). Keep them local.
 # - Needs: git, openssl (Git for Windows has one), and DoubleAgent's four host names on 127.0.0.1 (the script prints
 #   the line to add).
 $ErrorActionPreference = 'Stop'
 
-$repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
-$build = Join-Path $repo 'build'
-if (-not (Test-Path (Join-Path $build 'stealth-score'))) {
-  Write-Error "Build first: run ``pnpm run build`` in $repo"
+$research = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
+$repo = Split-Path $research -Parent
+if (-not (Test-Path (Join-Path $research 'stealth-score\lib\doubleAgent.js')) -or -not (Test-Path (Join-Path $research 'node_modules'))) {
+  Write-Error "Build first: run ``pnpm run build`` in $repo, then in $research"
 }
 
-Push-Location $build
+Push-Location (Join-Path $research 'stealth-score')
 try {
   $browserId = (node -e "console.log(require('@stag-org/default-browser-emulator').defaultBrowserEngine.id)").Trim()
 } finally {
@@ -48,7 +49,7 @@ Write-Host "Real Chrome profiles: $profiles"
 
 # 2. A self-signed certificate for DoubleAgent's host names. Hero accepts it in tests (ULX_MITM_ALLOW_INSECURE);
 #    the control accepts only this certificate's key.
-$certs = Join-Path $build 'double-agent\collect\certs'
+$certs = Join-Path $research 'double-agent\collect\certs'
 if (-not (Test-Path (Join-Path $certs 'fullchain.pem')) -or -not (Test-Path (Join-Path $certs 'privkey.pem'))) {
   $openssl = (Get-Command openssl -ErrorAction SilentlyContinue).Source
   if (-not $openssl -and (Test-Path 'C:\Program Files\Git\usr\bin\openssl.exe')) {
@@ -86,7 +87,7 @@ if ($wrong.Count) {
 }
 
 # 4. Run both suites.
-$reports = Join-Path $repo ("stealth-score\reports\{0}-windows" -f (Get-Date -Format 'yyyy-MM-dd'))
+$reports = Join-Path $research ("stealth-score\reports\{0}-windows" -f (Get-Date -Format 'yyyy-MM-dd'))
 $status = 0
 $env:HERO_STEALTH_SCORE = '1'
 $env:NODE_ENV = 'test'
@@ -94,7 +95,7 @@ $env:ULX_DATA_DIR = '.data-test'
 $env:NODE_OPTIONS = '--max-old-space-size=4096'
 $env:HERO_STEALTH_SCORE_REPORTS = $reports
 $env:DA_PROFILES_DATA_DIR = $profiles
-Push-Location $build
+Push-Location $research
 try {
   foreach ($suite in @('detectors', 'doubleAgent')) {
     pnpm exec jest "stealth-score/test/$suite.test.js" --runInBand --forceExit --testTimeout=120000

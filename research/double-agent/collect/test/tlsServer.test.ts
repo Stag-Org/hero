@@ -8,7 +8,7 @@ import * as tls from 'tls';
 import TlsServer from '../servers/TlsServer';
 
 const { TlsDomain } = Config.collect.domains;
-const certsDir = Path.resolve(__dirname, '../../../testing/certs');
+const certsDir = Path.resolve(__dirname, '../../../../testing/certs');
 const testCerts = {
   key: readFileSync(`${certsDir}/key.pem`),
   cert: readFileSync(`${certsDir}/cert.pem`),

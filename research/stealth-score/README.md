@@ -38,7 +38,7 @@ Run workflow), so none of it runs on pull requests or on a schedule.
 
 ## Running it
 
-From the repository root, after `pnpm run build`:
+From `research/`, after `pnpm run build` in the repository root and then in `research/` (#59):
 
 ```bash
 # Linux: a network namespace with only loopback, and a virtual display, as CI runs it
@@ -102,17 +102,17 @@ suites on the current default and then on the new Chrome, each with its own cont
 `lib/chromeGate.ts`. It fails when Hero does worse than the control on a check where it didn't with the current
 default, or when a run of the new Chrome is missing or had page errors. Checks the new Chrome fixes are counted.
 
-The new Chrome needs its emulator data in this commit (`browser-emulator-builder/data/as-<browser_id>`) and its real
+The new Chrome needs its emulator data in this commit (`emulator-data/as-<browser_id>`) and its real
 Chrome profiles in Stag-Org/browser-profile-data; the job stops early, saying which, when either is missing.
 
 ## On matching hardware
 
 On a Mac or a Windows machine, the profile for that OS runs on the OS it claims, so the OS-bound checks count for it.
-From the repository root, after `pnpm run build`:
+From the repository root, after `pnpm run build` there and in `research/`:
 
 ```bash
-stealth-score/scripts/run-on-this-machine.sh                        # macOS
-powershell -File stealth-score\scripts\run-on-this-machine.ps1      # Windows
+research/stealth-score/scripts/run-on-this-machine.sh                        # macOS
+powershell -File research\stealth-score\scripts\run-on-this-machine.ps1      # Windows
 ```
 
 The script finds or fetches the real Chrome profiles, creates DoubleAgent's certificate, checks the four host names

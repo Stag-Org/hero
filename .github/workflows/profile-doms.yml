@@ -76,18 +76,24 @@ jobs:
         with:
           node-version: 26
           cache: pnpm
-          cache-dependency-path: hero/pnpm-lock.yaml
+          cache-dependency-path: |
+            hero/pnpm-lock.yaml
+            hero/research/pnpm-lock.yaml
 
       - name: Install hero
         run: pnpm run build:simple
         working-directory: ./hero
 
+      - name: Install the research tools (#59)
+        run: pnpm run build
+        working-directory: ./hero/research
+
       - name: 'Collect new Browserstack Profiles'
         if: ${{ github.event_name != 'workflow_dispatch' || inputs.browserstack }}
         run: pnpm --filter @stag-org/unblocked-browser-profiler run profile:dom-browserstack
-        working-directory: ./hero
+        working-directory: ./hero/research
         env:
-          # collect-controller's token (double-agent/server/README.md)
+          # collect-controller's token (research/double-agent/server/README.md)
           DA_CONTROLLER_TOKEN: ${{ secrets.DA_CONTROLLER_TOKEN }}
           BROWSERSTACK_USER: ${{ secrets.BROWSERSTACK_USER }}
           BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
@@ -95,7 +101,7 @@ jobs:
 
       - name: 'Collect Local Doms'
         run: pnpm --filter @stag-org/unblocked-browser-profiler run profile:dom-local
-        working-directory: ./hero
+        working-directory: ./hero/research
         env:
           DA_CONTROLLER_TOKEN: ${{ secrets.DA_CONTROLLER_TOKEN }}
           NODE_ENV: development
