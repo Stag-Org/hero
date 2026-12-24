@@ -274,6 +274,13 @@ export default class BrowserProcess extends TypedEventEmitter<{ close: void }> {
       // drown
     }
 
+    // Chrome's helpers inherit its stdout and stderr and can hold them open for seconds after it exits
+    try {
+      for (const io of this.launchedProcess.stdio) io?.destroy();
+    } catch {
+      // already closed
+    }
+
     log.info(`${this.browserEngine.name}.ProcessExited`, { exitCode, signal, sessionId: null });
 
     this.emit('close');
