@@ -215,7 +215,9 @@ export function roundMemorySize(size: number): number {
  * On macOS and Windows the limit follows the machine's memory (the same table as for devices). Chrome on Linux reports
  * V8's own limit (4395630592 on a 16 GB machine) where every macOS and Windows Chrome 158 reference reports 3760000000,
  * so a Linux machine always patches (#270). The references cover machines up to 32 GB, and a 48 GB Mac reports V8's
- * limit too, so a larger machine always patches as well (#304).
+ * limit too, so a larger machine always patches as well (#304). Windows always patches: the 16 GB GitHub Windows
+ * runner's Chrome 158 reports V8's limit, where the Windows references report the table's, so the table can't tell
+ * what a Windows machine reports.
  */
 export function needsHeapSizeLimitPatch(
   maxHeapSize: number | undefined,
@@ -224,7 +226,7 @@ export function needsHeapSizeLimitPatch(
   hostPlatform: NodeJS.Platform = Os.platform(),
 ): boolean {
   if (!maxHeapSize) return false;
-  if (hostPlatform === 'linux') return true;
+  if (hostPlatform === 'linux' || hostPlatform === 'win32') return true;
   const hostMemoryGb = Math.round(hostMemoryBytes / 2 ** 30);
   if (hostMemoryGb > 32) return true;
   const hostLimit = jsHeapSizeLimit(hostMemoryGb, chromeMajor);

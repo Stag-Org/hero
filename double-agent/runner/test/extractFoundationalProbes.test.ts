@@ -16,7 +16,8 @@ function readTree(dir: string): Record<string, string> {
   for (const entry of Fs.readdirSync(dir, { withFileTypes: true, recursive: true })) {
     if (!entry.isFile()) continue;
     const path = Path.join(entry.parentPath, entry.name);
-    files[Path.relative(dir, path)] = Fs.readFileSync(path, 'utf8');
+    // the same keys on Windows
+    files[Path.relative(dir, path).split(Path.sep).join('/')] = Fs.readFileSync(path, 'utf8');
   }
   return files;
 }
