@@ -17,7 +17,7 @@ tsconfig.tsbuildinfo
 
 emulators/data/DOM-*.json
 # emulator data generation stages its output here (left behind only if a run is killed)
-/research/browser-emulator-builder/.emulator-data-staging-*
+/.emulator-data-staging-*
 
 /.mitm-ca
 .data
