@@ -56,7 +56,7 @@ Phase 1, the reference data (#145), is partly done.
 Still open:
 
 - **#145:** more real machines (a second Mac, and two Windows PCs).
-- **#5:** the nightly data pipeline, still switched off (`DATA_PIPELINE_ENABLED` is not set).
+- **#342:** the nightly data pipeline, still switched off (`DATA_PIPELINE_ENABLED` is not set).
 - **#300 and #305:** found while re-collecting.
 - **Not changed:**
   - numbers outside the value-agreement checks are still compared by digit count
@@ -591,7 +591,7 @@ collected by hand since.
 - **Left:**
   - a second real Mac and two real Windows PCs (the Windows references are still BrowserStack VMs)
   - Chrome 160 when it ships
-  - the nightly pipeline, which stays switched off (#5)
+  - the nightly pipeline, which stays switched off (#342)
 
 ### What catching up takes
 
