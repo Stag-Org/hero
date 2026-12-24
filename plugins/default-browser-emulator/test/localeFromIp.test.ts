@@ -74,7 +74,7 @@ beforeAll(async () => {
 });
 afterAll(Helpers.afterAll);
 afterEach(async () => {
-  jest.restoreAllMocks();
+  vi.restoreAllMocks();
   acceptLanguages = {};
   BrowserEmulator.geoIpResolver = originalResolver;
   BrowserEmulator.geoIpLookupTimeoutMs = originalTimeoutMs;
@@ -83,8 +83,8 @@ afterEach(async () => {
   await Helpers.afterEach();
 });
 
-function useResolver(lookup: IGeoIpResolver['lookup']): jest.Mock {
-  const mock = jest.fn(lookup);
+function useResolver(lookup: IGeoIpResolver['lookup']): ReturnType<typeof vi.fn> {
+  const mock = vi.fn(lookup);
   BrowserEmulator.geoIpResolver = { lookup: mock };
   return mock;
 }

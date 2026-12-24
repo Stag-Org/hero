@@ -55,7 +55,7 @@ test('should be able to send a request through a proxy', async () => {
   const htmlString = 'Proxy proxy echo echo';
   const proxy = await startProxy();
   const proxyPort = (proxy.address() as AddressInfo).port;
-  const connect = jest.fn();
+  const connect = vi.fn();
   proxy.once('connect', connect);
 
   const server = await Helpers.runHttpsServer((req, res) => res.end(htmlString));
@@ -86,7 +86,7 @@ test('should be able to send a request through a secure proxy with auth', async 
     const auth = req.headers['proxy-authorization'];
     return auth === `Basic ${pass64}`;
   };
-  const connect = jest.fn();
+  const connect = vi.fn();
   proxy.once('connect', connect);
 
   const server = await Helpers.runHttpsServer((req, res) => res.end(htmlString));
@@ -109,7 +109,7 @@ test('should be able to send a request through a secure proxy with auth using sp
     const auth = req.headers['proxy-authorization'];
     return auth === `Basic ${pass64}`;
   };
-  const connect = jest.fn();
+  const connect = vi.fn();
   proxy.once('connect', connect);
 
   const server = await Helpers.runHttpsServer((req, res) => res.end(htmlString));
@@ -129,7 +129,7 @@ test('should be able to use a socks5 proxy', async () => {
 
   const proxyPort = (proxy.address() as AddressInfo).port;
   const htmlString = 'Proxy proxy echo echo';
-  const connect = jest.fn();
+  const connect = vi.fn();
   proxy.once('proxyConnect', connect);
 
   const server = await Helpers.runHttpsServer((req, res) => res.end(htmlString));
@@ -165,8 +165,8 @@ test('should be able to use a socks5 proxy with auth', async () => {
   Helpers.needsClosing.push(proxy);
 
   const proxyPort = (proxy.address() as AddressInfo).port;
-  const connect = jest.fn();
-  const auth = jest.fn();
+  const connect = vi.fn();
+  const auth = vi.fn();
   proxy.once('proxyConnect', connect);
   proxy.once('authenticate', auth);
 
@@ -212,8 +212,8 @@ test('should be able to use a socks5 proxy with auth, using special characters',
   Helpers.needsClosing.push(proxy);
 
   const proxyPort = (proxy.address() as AddressInfo).port;
-  const connect = jest.fn();
-  const auth = jest.fn();
+  const connect = vi.fn();
+  const auth = vi.fn();
   proxy.once('proxyConnect', connect);
   proxy.once('authenticate', auth);
 
@@ -245,7 +245,7 @@ test('should be able to use a socks5 proxy with auth, using special characters',
 test('should handle websockets over proxies', async () => {
   const proxy = await startProxy();
   const proxyPort = (proxy.address() as AddressInfo).port;
-  const connect = jest.fn();
+  const connect = vi.fn();
   proxy.once('connect', connect);
 
   const server = await Helpers.runHttpsServer((req, res) => res.end(''));

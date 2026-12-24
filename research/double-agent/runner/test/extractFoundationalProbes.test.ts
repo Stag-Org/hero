@@ -56,14 +56,14 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  jest.restoreAllMocks();
+  vi.restoreAllMocks();
   (Config as { probesDataDir: string }).probesDataDir = originalProbesDataDir;
   Fs.rmSync(tmpDir, { recursive: true, force: true });
 });
 
 test('keeps the current probes when a plugin fails', async () => {
   const before = readTree(probesDataDir);
-  jest.spyOn(GetAllPlugins, 'default').mockReturnValue([
+  vi.spyOn(GetAllPlugins, 'default').mockReturnValue([
     plugin('http', 2),
     plugin('tls', 1, () => {
       throw new Error('tls failed');
@@ -78,7 +78,7 @@ test('keeps the current probes when a plugin fails', async () => {
 
 test('keeps the current probes when the profiles make no checks', async () => {
   const before = readTree(probesDataDir);
-  jest.spyOn(GetAllPlugins, 'default').mockReturnValue([plugin('http', 0)]);
+  vi.spyOn(GetAllPlugins, 'default').mockReturnValue([plugin('http', 0)]);
 
   await expect(extractFoundationalProbes(profilesDir)).rejects.toThrow('No probes were generated');
 
@@ -87,7 +87,7 @@ test('keeps the current probes when the profiles make no checks', async () => {
 });
 
 test('replaces the probes once every plugin has saved them', async () => {
-  jest.spyOn(GetAllPlugins, 'default').mockReturnValue([plugin('tls', 1)]);
+  vi.spyOn(GetAllPlugins, 'default').mockReturnValue([plugin('tls', 1)]);
 
   await extractFoundationalProbes(profilesDir);
 

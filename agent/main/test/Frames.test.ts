@@ -57,7 +57,7 @@ describe('Frames', () => {
       await page.waitForLoad('AllContentLoaded');
       const mainFrame = page.mainFrame;
 
-      const spy = jest.spyOn<any, any>(mainFrame, 'waitForContextId');
+      const spy = vi.spyOn<any, any>(mainFrame, 'waitForContextId');
       await mainFrame.evaluate('window.location.href');
       expect(spy).toHaveBeenCalledTimes(0);
     });
@@ -149,11 +149,11 @@ describe('Frames', () => {
   // #38: Hero finds a frame's main-world context from a handle, never by switching the Runtime domain on
   describe('main-world context lookup', () => {
     let sentMethods: string[];
-    let sendSpy: jest.SpyInstance;
+    let sendSpy: ReturnType<typeof vi.spyOn>;
     beforeEach(() => {
       sentMethods = [];
       const send = DevtoolsSession.prototype.send;
-      sendSpy = jest.spyOn(DevtoolsSession.prototype, 'send').mockImplementation(function (
+      sendSpy = vi.spyOn(DevtoolsSession.prototype, 'send').mockImplementation(function (
         this: DevtoolsSession,
         method: any,
         ...args: any[]

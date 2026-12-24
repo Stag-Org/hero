@@ -106,15 +106,15 @@ describe('BrowserContext', () => {
       needsClosing.push(context);
       const send = (context as any).sendWithBrowserDevtoolsSession.bind(context);
       let failCreateTarget = true;
-      jest
-        .spyOn<any, any>(context, 'sendWithBrowserDevtoolsSession')
-        .mockImplementation((...args: unknown[]) => {
+      vi.spyOn<any, any>(context, 'sendWithBrowserDevtoolsSession').mockImplementation(
+        (...args: unknown[]) => {
           if (args[0] === 'Target.createTarget' && failCreateTarget) {
             failCreateTarget = false;
             return Promise.reject(new Error('Simulated createTarget failure'));
           }
           return send(...args);
-        });
+        },
+      );
       await expect(context.newPage()).rejects.toThrow('Simulated createTarget failure');
 
       let timeout: NodeJS.Timeout | undefined;

@@ -203,7 +203,7 @@ test('custom detectors and an onChallenge handler can be registered', async () =
         : null,
   };
   Core.challengeDetectors = [new CloudflareChallengeDetector(), detector];
-  const handler = jest.fn(async () => 'passed' as const);
+  const handler = vi.fn(async () => 'passed' as const);
   Core.onChallenge = handler;
 
   const { tab } = await createTab();

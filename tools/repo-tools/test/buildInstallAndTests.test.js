@@ -118,16 +118,20 @@ void test('the build installs exactly what the lockfile pins (#251)', () => {
   }
 });
 
-void test('tests run without --forceExit, so a handle a test leaves open shows (#251)', () => {
-  const { scripts } = JSON.parse(Fs.readFileSync(Path.join(repoRoot, 'package.json'), 'utf8'));
-  assert.doesNotMatch(scripts['test:build'], /--forceExit/);
+void test('a test file that leaves a handle open fails (#251)', () => {
+  // Under Jest the runs went without --forceExit, so an open socket kept CI running. Vitest ends each file's
+  // process regardless, so the per-test setup fails the file instead.
+  const setup = Fs.readFileSync(Path.join(repoRoot, 'vitest.setupPerTest.js'), 'utf8');
+  assert.match(setup, /getActiveResourcesInfo/);
+  assert.match(setup, /The test file left open/);
   const workflow = Fs.readFileSync(
     Path.join(repoRoot, '.github/workflows/lint-and-test.yml'),
     'utf8',
   );
-  const jestRuns = workflow
+  const runs = workflow
     .split('\n')
-    .filter(line => /\bjest\b/.test(line) && !line.trim().startsWith('#'));
-  assert.ok(jestRuns.length >= 3, 'lint-and-test.yml runs Jest');
-  for (const line of jestRuns) assert.doesNotMatch(line, /--forceExit/, line.trim());
+    .filter(line => /\bvitest\b/.test(line) && !line.trim().startsWith('#'));
+  assert.ok(runs.length >= 3, 'lint-and-test.yml runs Vitest');
+  for (const line of runs)
+    assert.doesNotMatch(line, /--dangerouslyIgnoreUnhandledErrors|--passWithNoTests/, line.trim());
 });

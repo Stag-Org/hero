@@ -46,10 +46,10 @@ sudo ip netns add hero-offline
 sudo ip netns exec hero-offline ip link set lo up
 sudo ip netns exec hero-offline sudo -u "$USER" env "PATH=$PATH" HERO_STEALTH_SCORE=1 NODE_ENV=test \
   ULX_DATA_DIR=.data-test xvfb-run -a -s "-screen 0 1920x1080x24" \
-  pnpm exec jest stealth-score/test/detectors.test.js --runInBand
+  pnpm exec vitest run stealth-score/test/detectors.test.js
 
 # macOS and Windows: no namespace; the control runs headed
-HERO_STEALTH_SCORE=1 NODE_ENV=test ULX_DATA_DIR=.data-test pnpm exec jest stealth-score/test/detectors.test.js --runInBand
+HERO_STEALTH_SCORE=1 NODE_ENV=test ULX_DATA_DIR=.data-test pnpm exec vitest run stealth-score/test/detectors.test.js
 ```
 
 For DoubleAgent, also see the next section. `HERO_STEALTH_SCORE_REPORTS` changes where reports go. `ULX_DEFAULT_BROWSER_ID` picks another installed Chrome, as

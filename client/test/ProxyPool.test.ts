@@ -10,8 +10,8 @@ function createPool(options: ConstructorParameters<typeof ProxyPool>[0]): ProxyP
 }
 
 afterEach(() => {
-  jest.useRealTimers();
-  jest.restoreAllMocks();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
   for (const pool of pools) pool.close();
   pools.length = 0;
 });
@@ -59,7 +59,7 @@ describe('strategies', () => {
       ],
       strategy: 'random',
     });
-    const random = jest.spyOn(Math, 'random');
+    const random = vi.spyOn(Math, 'random');
     random.mockReturnValueOnce(0.2); // 0.8 of 4 -> first
     random.mockReturnValueOnce(0.3); // 1.2 of 4 -> second
     random.mockReturnValueOnce(0.99); // 3.96 of 4 -> second
@@ -71,13 +71,13 @@ describe('strategies', () => {
   });
 
   it('picks the least recently used proxy', async () => {
-    jest.useFakeTimers({ now: 1e6 });
+    vi.useFakeTimers({ now: 1e6 });
     const pool = createPool({ proxies: urls, strategy: 'least-recently-used' });
     const names: string[] = [];
     for (let i = 0; i < 4; i += 1) {
       const lease = await pool.acquire();
       names.push(lease.name);
-      jest.advanceTimersByTime(10);
+      vi.advanceTimersByTime(10);
     }
     expect(names).toEqual([urls[0], urls[1], urls[2], urls[0]]);
   });
@@ -188,11 +188,11 @@ describe('concurrency', () => {
   });
 
   it('stops waiting after the acquire timeout or an abort', async () => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     const pool = createPool({ proxies: [urls[0]], maxSessionsPerProxy: 1, acquireTimeoutMs: 1e3 });
     await pool.acquire();
     const timedOut = pool.acquire();
-    jest.advanceTimersByTime(1001);
+    vi.advanceTimersByTime(1001);
     await expect(timedOut).rejects.toBeInstanceOf(ProxyPoolError);
 
     const controller = new AbortController();
@@ -211,7 +211,7 @@ describe('health', () => {
   }
 
   it('rests a proxy after consecutive failures and restores it after the cooldown', async () => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     const pool = createPool({
       proxies: [urls[0], urls[1]],
       failureThreshold: 3,
@@ -243,13 +243,13 @@ describe('health', () => {
 
     expect(await acquireNames(pool, 2)).toEqual([urls[1], urls[1]]);
 
-    jest.advanceTimersByTime(10e3);
+    vi.advanceTimersByTime(10e3);
     expect(events.restored).toEqual([urls[0]]);
     expect(pool.stats()[0].state).toBe('available');
   });
 
   it('doubles the rest each time up to the cap, and a success resets it', async () => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     const pool = createPool({
       proxies: [urls[0]],
       failureThreshold: 2,
@@ -261,16 +261,16 @@ describe('health', () => {
     const lease = await pool.acquire();
     lease.report('proxy-error');
     lease.report('proxy-error');
-    jest.advanceTimersByTime(1e3);
+    vi.advanceTimersByTime(1e3);
     // restored on probation: one failure sends it back
     lease.report('proxy-error');
-    jest.advanceTimersByTime(2e3);
+    vi.advanceTimersByTime(2e3);
     lease.report('proxy-error');
-    jest.advanceTimersByTime(3e3);
+    vi.advanceTimersByTime(3e3);
     lease.report('proxy-error');
     expect(events.retired.map(x => x.restMs)).toEqual([1e3, 2e3, 3e3, 3e3]);
 
-    jest.advanceTimersByTime(3e3);
+    vi.advanceTimersByTime(3e3);
     lease.report('ok');
     lease.report('proxy-error');
     lease.report('proxy-error');
@@ -278,8 +278,8 @@ describe('health', () => {
   });
 
   it('shortens rests by up to the jitter', async () => {
-    jest.useFakeTimers();
-    jest.spyOn(Math, 'random').mockReturnValue(1);
+    vi.useFakeTimers();
+    vi.spyOn(Math, 'random').mockReturnValue(1);
     const pool = createPool({ proxies: [urls[0]], failureThreshold: 1, cooldownMs: 10e3 });
     const events = track(pool);
     (await pool.acquire()).report('proxy-error');
@@ -287,13 +287,13 @@ describe('health', () => {
   });
 
   it('hands a proxy that comes back to a waiting acquire', async () => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     const pool = createPool({ proxies: [urls[0]], failureThreshold: 1, cooldownMs: 5e3 });
     const lease = await pool.acquire();
     lease.report('proxy-error');
     lease.release();
     const waiting = pool.acquire();
-    jest.advanceTimersByTime(5e3);
+    vi.advanceTimersByTime(5e3);
     await expect(waiting).resolves.toMatchObject({ name: urls[0] });
   });
 
@@ -313,7 +313,7 @@ describe('exit checks', () => {
   ];
 
   it('asks for a check on first use and after each rest', async () => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     const pool = createPool({
       proxies: tagged,
       verifyExit: true,
@@ -327,7 +327,7 @@ describe('exit checks', () => {
     expect(second.exitCheck).toBeUndefined();
 
     second.report('proxy-error');
-    jest.advanceTimersByTime(1e3);
+    vi.advanceTimersByTime(1e3);
     const afterRest = await pool.acquire({ tags: { country: 'US' } });
     expect(afterRest.exitCheck).toEqual({ countryCode: 'US', rejectHostingNetwork: true });
 
@@ -352,7 +352,7 @@ describe('exit checks', () => {
 
 describe('credentials', () => {
   it('never shows a password in names, stats, events, errors or logs of a lease', async () => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     const pool = createPool({
       proxies: [
         'http://user1:hunter2@a.test:8001',
@@ -375,7 +375,7 @@ describe('credentials', () => {
     ]);
     expect(leases[0].url).toBe('http://user1:hunter2@a.test:8001');
     for (const lease of leases) lease.report('proxy-error');
-    jest.advanceTimersByTime(60e3);
+    vi.advanceTimersByTime(60e3);
     const error = await pool.acquire().catch(x => x);
 
     const everything = [

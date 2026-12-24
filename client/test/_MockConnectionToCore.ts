@@ -5,7 +5,7 @@ import ICoreListenerPayload from '@stag-org/hero-interfaces/ICoreListenerPayload
 import ConnectionToHeroCore from '../connections/ConnectionToHeroCore';
 
 export default class MockConnectionToCore extends ConnectionToHeroCore {
-  public outgoingSpy = jest.fn();
+  public outgoingSpy = vi.fn();
   declare public transport: EmittingTransportToCore;
 
   constructor(

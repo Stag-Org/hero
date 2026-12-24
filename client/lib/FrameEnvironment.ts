@@ -275,7 +275,7 @@ export default class FrameEnvironment {
   }
 
   public toJSON(): any {
-    // return empty so we can avoid infinite "stringifying" in jest
+    // return empty so we can avoid infinite "stringifying" in the test runner
     return {
       type: this.constructor.name,
     };

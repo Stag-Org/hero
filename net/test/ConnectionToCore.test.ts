@@ -7,7 +7,7 @@ import ConnectionToClient from '../lib/ConnectionToClient';
 import WsTransportToClient from '../lib/WsTransportToClient';
 import WsTransportToCore from '../lib/WsTransportToCore';
 
-const apiSpy = jest.fn();
+const apiSpy = vi.fn();
 const apiSpec = {
   api(test: any) {
     apiSpy();
@@ -30,7 +30,7 @@ afterEach(async () => {
 test('should call connect callbacks a single time', async () => {
   const coreTransport = new EmittingTransportToCore();
   const connection = new ConnectionToCore(coreTransport);
-  connection.hooks.afterConnectFn = jest.fn();
+  connection.hooks.afterConnectFn = vi.fn();
 
   await Promise.all([connection.connect(), connection.connect()]);
   expect(connection.hooks.afterConnectFn).toHaveBeenCalledTimes(1);
@@ -89,15 +89,15 @@ test('should be able to reconnect after a disconnect', async () => {
 
     const wsTransportToCore = new WsTransportToCore(`ws://localhost:${host.port}`);
 
-    const disconnectSpy = jest.spyOn(ConnectionToCore.prototype, 'disconnect');
-    const terminateSpy = jest.spyOn<any, any>(ConnectionToCore.prototype, 'onConnectionTerminated');
+    const disconnectSpy = vi.spyOn(ConnectionToCore.prototype, 'disconnect');
+    const terminateSpy = vi.spyOn<any, any>(ConnectionToCore.prototype, 'onConnectionTerminated');
     const connectionToCore = new ConnectionToCore(wsTransportToCore);
     needsClosing.push(() => connectionToCore.disconnect());
     await expect(connectionToCore.sendRequest({ command: 'api', args: [1] })).resolves.toEqual({
       test: 1,
     });
     expect(apiSpy).toHaveBeenCalledTimes(1);
-    const disconnects = jest.fn();
+    const disconnects = vi.fn();
     connectionToCore.on('disconnected', disconnects);
     for (let i = 0; i < 10; i++) {
       disconnectSpy.mockClear();

@@ -5,7 +5,7 @@ import ConnectionToCore from '../lib/ConnectionToCore';
 import WsTransportToClient from '../lib/WsTransportToClient';
 import WsTransportToCore from '../lib/WsTransportToCore';
 
-const apiSpy = jest.fn();
+const apiSpy = vi.fn();
 const apiSpec = {
   api(arg1: string, arg2: { test: boolean }) {
     apiSpy();

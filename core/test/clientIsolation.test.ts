@@ -321,9 +321,9 @@ describe('session ownership', () => {
 
         // a userAgent no browser matches fails before the session is recorded; a launch failure after
         if (failingPoolMethod) {
-          jest
-            .spyOn(core.pool, failingPoolMethod)
-            .mockRejectedValueOnce(new Error('Simulated launch failure'));
+          vi.spyOn(core.pool, failingPoolMethod).mockRejectedValueOnce(
+            new Error('Simulated launch failure'),
+          );
         }
         await expect(connectionA.createSession({ sessionId, ...failingOptions })).rejects.toThrow();
         expect(Session.get(sessionId)).toBeFalsy();

@@ -47,14 +47,14 @@ beforeAll(async () => {
 });
 afterAll(Helpers.afterAll);
 afterEach(async () => {
-  jest.restoreAllMocks();
+  vi.restoreAllMocks();
   BrowserEmulator.geoIpResolver = originalResolver;
   BrowserEmulator.geoIpLookupTimeoutMs = originalTimeoutMs;
   await Helpers.afterEach();
 });
 
-function useResolver(lookup: IGeoIpResolver['lookup']): jest.Mock {
-  const mock = jest.fn(lookup);
+function useResolver(lookup: IGeoIpResolver['lookup']): ReturnType<typeof vi.fn> {
+  const mock = vi.fn(lookup);
   BrowserEmulator.geoIpResolver = { lookup: mock };
   return mock;
 }
@@ -184,7 +184,7 @@ describe('timezone from the public IP of a session', () => {
       });
       Helpers.needsClosing.push(agent);
       const emulator = agent.plugins.instances[0] as BrowserEmulator;
-      const warn = jest.spyOn(emulator.logger, 'warn');
+      const warn = vi.spyOn(emulator.logger, 'warn');
 
       const page = await agent.newPage();
       await page.goto(koaServer.baseUrl);

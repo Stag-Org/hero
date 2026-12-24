@@ -14,7 +14,7 @@
     ]
   },
   "linter": {
-    "includes": ["**", "!*.js", "!**/*.config.js", "!**/jest.*.js"]
+    "includes": ["**", "!*.js", "!**/*.config.js", "!**/vitest.*.js", "!**/vitest.config.mjs"]
   },
   "overrides": [
     {

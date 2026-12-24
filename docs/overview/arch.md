@@ -345,13 +345,13 @@ DoubleAgent.
 
 ## Tests and checks
 
-- **Test Matrix** (`lint-and-test.yml`): lint, build and the Jest suites on Linux for every push
+- **Test Matrix** (`lint-and-test.yml`): lint, build and the Vitest suites on Linux for every push
   and pull request; macOS on demand; Windows only when started by hand; older Chrome versions and
-  the tests that need the public internet every Monday. On Linux, Jest runs in five parallel jobs:
+  the tests that need the public internet every Monday. On Linux, Vitest runs in five parallel jobs:
   three headless and two on a virtual display. A workflow-rules job tests the workflows themselves.
   Pushes and pull requests that change only documentation (Markdown files, `docs/links.yaml`) skip
   it, and so does the built-Javascript branch (`js-branch.yml`). A pull request that changes only
-  workflows skips the Jest jobs; a push to main never does, and every commit on main gets a
+  workflows skips the Vitest jobs; a push to main never does, and every commit on main gets a
   complete run, because a release needs a passing run on its own commit.
 - **Stealth Score** (`stealth-score.yml`): open bot detectors and DoubleAgent against Hero and a
   plain Chrome, all on loopback, plus Hero's leak probes. Runs only when started by hand (also before

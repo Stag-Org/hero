@@ -1,5 +1,5 @@
 // Run by `pnpm run tsc` before compiling: TypeScript compiles in place (#59), so deleting or renaming x.ts leaves
-// its x.js, x.d.ts and x.js.map behind, and Jest would still run a stale x.test.js. This deletes such leftovers.
+// its x.js, x.d.ts and x.js.map behind, and Vitest would still run a stale x.test.js. This deletes such leftovers.
 //
 // Only what the compiler provably wrote goes: an ignored x.js.map whose sources name x.ts, with the x.js and
 // x.d.ts beside it, when x.ts is gone. A .js you wrote yourself (ignored until you "git add -f" it) has no such

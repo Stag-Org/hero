@@ -3,7 +3,7 @@ import { Helpers } from '@stag-org/hero-testing/index';
 import Core, { Session } from '../index';
 
 afterEach(Helpers.afterEach);
-afterEach(() => jest.restoreAllMocks());
+afterEach(() => vi.restoreAllMocks());
 afterAll(Helpers.afterAll);
 
 // admission, cancellation and release, with room for one session
@@ -64,9 +64,9 @@ describe('session lifecycle with one session slot', () => {
     Helpers.onClose(() => connection.disconnect());
     const logSubscriptions = global.UlxSubscriptions.size;
 
-    jest
-      .spyOn(core.pool, 'getBrowser')
-      .mockRejectedValueOnce(new Error('Simulated browser launch failure'));
+    vi.spyOn(core.pool, 'getBrowser').mockRejectedValueOnce(
+      new Error('Simulated browser launch failure'),
+    );
     await expect(connection.createSession({ sessionId: 'rollback-launch' })).rejects.toThrow(
       'Simulated browser launch failure',
     );
@@ -87,9 +87,9 @@ describe('session lifecycle with one session slot', () => {
     Helpers.onClose(() => first.disconnect());
     Helpers.onClose(() => second.disconnect());
 
-    jest
-      .spyOn(Session.prototype, 'createTab')
-      .mockRejectedValueOnce(new Error('Simulated createTab failure'));
+    vi.spyOn(Session.prototype, 'createTab').mockRejectedValueOnce(
+      new Error('Simulated createTab failure'),
+    );
     await expect(first.createSession({ sessionId: 'rollback-tab' })).rejects.toThrow(
       'Simulated createTab failure',
     );
@@ -112,9 +112,7 @@ describe('session lifecycle with one session slot', () => {
     const resume = new Resolvable<void>();
     Helpers.onClose(() => resume.resolve());
     const createTab = Session.prototype.createTab;
-    jest.spyOn(Session.prototype, 'createTab').mockImplementationOnce(async function (
-      this: Session,
-    ) {
+    vi.spyOn(Session.prototype, 'createTab').mockImplementationOnce(async function (this: Session) {
       const tab = await createTab.call(this);
       tabCreated.resolve();
       await resume.promise;
