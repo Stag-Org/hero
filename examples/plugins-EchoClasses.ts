@@ -1,4 +1,3 @@
-// eslint-disable-next-line max-classes-per-file
 import type Hero from '@stag-org/hero';
 import type Tab from '@stag-org/hero/lib/Tab';
 import { ClientPlugin, CorePlugin } from '@stag-org/hero-plugin-utils';
@@ -49,6 +48,6 @@ type EchoPluginAdditions = {
 };
 
 declare module '@stag-org/hero/lib/extendables' {
-  interface Hero extends EchoPluginAdditions {} // eslint-disable-line @typescript-eslint/no-shadow
-  interface Tab extends EchoPluginAdditions {} // eslint-disable-line @typescript-eslint/no-shadow
+  interface Hero extends EchoPluginAdditions {}
+  interface Tab extends EchoPluginAdditions {}
 }

@@ -150,7 +150,6 @@ describe('session ownership', () => {
     args: any[],
     sessionId: string,
   ): Promise<any> {
-    // eslint-disable-next-line @typescript-eslint/dot-notation
     return connection['executeCommand'](command, args, { sessionId }, null as any);
   }
 
@@ -644,7 +643,6 @@ describe('navigation', () => {
     const meta = await connection.createSession({ sessionPersistence: false });
     Helpers.needsClosing.push(Session.get(meta.sessionId)!);
 
-    // eslint-disable-next-line @typescript-eslint/dot-notation
     const goto = connection['executeCommand'](
       'Tab.goto',
       ['file:///etc/hosts'],
@@ -662,7 +660,6 @@ describe('navigation', () => {
     const meta = await connection.createSession({ sessionPersistence: false });
     Helpers.needsClosing.push(Session.get(meta.sessionId)!);
 
-    // eslint-disable-next-line @typescript-eslint/dot-notation
     const goto = connection['executeCommand'](
       'Tab.goto',
       ['file:///etc/hosts'],

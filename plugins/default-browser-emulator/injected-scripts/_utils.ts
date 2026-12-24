@@ -77,8 +77,7 @@ export function main({ hiddenKey: givenHiddenKey }: UtilsInput) {
   };
 }
 
-/* eslint-disable no-restricted-properties */
-
+// biome-ignore-start lint/plugin: these are the captured references the other scripts use, taken before any page script runs
 const ReflectCached: Pick<
   typeof Reflect,
   'construct' | 'get' | 'set' | 'apply' | 'setPrototypeOf' | 'ownKeys' | 'getOwnPropertyDescriptor'
@@ -125,8 +124,7 @@ const ObjectCached: Pick<
   seal: Object.seal.bind(Object),
   freeze: Object.freeze.bind(Object),
 };
-
-/* eslint-enable no-restricted-properties */
+// biome-ignore-end lint/plugin: these are the captured references the other scripts use, taken before any page script runs
 
 // We don't always have the original function (eg when creating a polyfil). In those
 // cases we store toString instead.
@@ -261,7 +259,7 @@ function replaceSetter<T, K extends keyof T>(
 
 /////// MASK TO STRING  ////////////////////////////////////////////////////////////////////////////////////////////////
 
-// eslint-disable-next-line prefer-const -- must be let: could change for different browser (ie, Safari)
+// biome-ignore lint/style/useConst: must be let: could change for different browser (ie, Safari)
 let nativeToStringFunctionString = `${Function.toString}`;
 // when functions are re-bound to work around the loss of scope issue in chromium, they blow up their native toString
 // Store undefined value to register overrides, but still keep native toString logic
@@ -271,7 +269,6 @@ const proxyToTarget = new WeakMap();
 // From puppeteer-stealth: this is to prevent someone snooping at Reflect calls
 
 // Store External proxies as undefined so we can treat it as just missing
-// eslint-disable-next-line @typescript-eslint/no-wrapper-object-types
 const proxyThisTracker = new Map<string, WeakRef<Object | Symbol> | any>([['External', undefined]]);
 
 function getPrototypeSafe(obj: any): any {
@@ -575,7 +572,6 @@ function getDescriptorInHierarchy<T, K extends keyof T>(obj: T, prop: K) {
   return null;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 function addDescriptorAfterProperty(
   path: string,
   prevProperty: string,
@@ -747,7 +743,6 @@ function createError(message: string, type?: { new (msg: string): any }) {
     }
   }
   if (!type) type = Error;
-  // eslint-disable-next-line new-cap
   const errType = new type(message);
   return errType;
 }
@@ -906,7 +901,6 @@ function buildDescriptor(entry: IDescriptor, path: string): PropertyDescriptor {
   return attrs;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 function getParentAndProperty(path: string) {
   const parts = breakdownPath(path, 1);
   if (!parts) return undefined;

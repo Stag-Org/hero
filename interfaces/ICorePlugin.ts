@@ -35,7 +35,6 @@ export interface IOnClientCommandMeta {
   frame?: IFrame;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 export function CorePluginClassDecorator(staticClass: ICorePluginClass): void {}
 
 export interface ISessionSummary {

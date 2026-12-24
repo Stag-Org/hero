@@ -146,19 +146,17 @@ export function gateSummary(current: IRun, candidate: IRun, result: IGateResult)
 if (require.main === module) {
   const [currentDir, candidateDir] = process.argv.slice(2);
   if (!currentDir || !candidateDir) {
-    // eslint-disable-next-line no-console
     console.error('Usage: chromeGate <reports of the current default> <reports of the new Chrome>');
     process.exit(2);
   }
   const current = readRun(Path.resolve(currentDir));
   const candidate = readRun(Path.resolve(candidateDir));
   if (current.missingFiles.length) {
-    // eslint-disable-next-line no-console
     console.error(`No reports for the current default: ${current.missingFiles.join(', ')}`);
     process.exit(2);
   }
   const result = compareRuns(current, candidate);
-  // eslint-disable-next-line no-console
+  // biome-ignore lint/suspicious/noConsole: prints to the console on purpose
   console.log(gateSummary(current, candidate, result));
   process.exitCode = result.passed ? 0 : 1;
 }

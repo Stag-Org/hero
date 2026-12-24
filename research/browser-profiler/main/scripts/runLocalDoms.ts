@@ -223,7 +223,7 @@ function getLocalOsId(): string {
   return `${osMeta.name}-${osMeta.version}`;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
+// biome-ignore lint/correctness/noUnusedVariables: kept for its side effect or signature
 async function runLocalSafaris(majorVersion: string, i: number): Promise<void> {
   const browserId = createBrowserId('safari', majorVersion);
   const osId = getLocalOsId();

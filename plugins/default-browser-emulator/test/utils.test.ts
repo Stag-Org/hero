@@ -6,7 +6,6 @@ import { Browser } from '@stag-org/unblocked-agent';
 import { defaultHooks } from '@stag-org/unblocked-agent-testing/browserUtils';
 import DomOverridesBuilder, { getOverrideScript } from '../lib/DomOverridesBuilder';
 // @ts-ignore
-// eslint-disable-next-line import/extensions
 import { replaceFunction, main } from '../injected-scripts/_utils';
 import BrowserEmulator from '../index';
 import DomExtractor = require('./DomExtractor');

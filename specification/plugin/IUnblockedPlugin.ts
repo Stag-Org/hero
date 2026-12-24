@@ -30,5 +30,4 @@ export type PluginCustomConfig<C extends object = any> = C;
 export type PluginConfigs = Record<string, UnblockedPluginConfig>;
 
 // decorator for browser emulator classes. hacky way to check the class implements statics we need
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 export function UnblockedPluginClassDecorator(staticClass: IUnblockedPluginClass): void {}

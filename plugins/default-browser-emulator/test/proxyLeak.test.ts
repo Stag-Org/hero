@@ -1,6 +1,4 @@
-/* eslint-disable eslint-comments/disable-enable-pair */
-/* eslint-disable prefer-spread */
-/* eslint-disable prefer-rest-params */
+/** biome-ignore-all lint/complexity/noArguments: the page functions here forward their caller's arguments as they are */
 import { ITestKoaServer } from '@stag-org/unblocked-agent-testing/helpers';
 import { Helpers, TestLogger } from '@stag-org/unblocked-agent-testing/index';
 import Pool from '@stag-org/unblocked-agent/lib/Pool';
@@ -679,7 +677,7 @@ async function runScript<T extends AnyFunction | string>(poolToUse: Pool, fn: T)
 }
 
 // Play with this test
-// eslint-disable-next-line jest/no-disabled-tests, jest/expect-expect
+// biome-ignore lint/suspicious/noSkippedTests: skipped on purpose
 test.skip('headful chrome for debugging', async () => {
   const agent = pool.createAgent({
     logger,
@@ -723,7 +721,6 @@ test.skip('headful chrome for debugging', async () => {
   page.on('console', console.log);
   const url = 'about:blank';
   await page.goto(url).catch(() => undefined);
-  // eslint-disable-next-line promise/param-names
   await new Promise(r => undefined);
 }, 999999999);
 

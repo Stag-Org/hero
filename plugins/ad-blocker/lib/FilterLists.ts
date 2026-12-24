@@ -78,7 +78,6 @@ function readManifest(dataDir: string): IListsManifest {
 
 function adblocker(): typeof import('@ghostery/adblocker') {
   // loaded on first use, so a Core that never blocks ads never loads the engine
-  // eslint-disable-next-line global-require
   return require('@ghostery/adblocker');
 }
 

@@ -602,7 +602,7 @@ export default class Session
 
     try {
       await sessionRegistry.close(this.id, this.options.sessionPersistence === false, this.db.path);
-    } catch (e) {
+    } catch {
       /* no-op */
     }
 
@@ -1047,7 +1047,7 @@ export default class Session
     try {
       const dbPath = Session.getDbPath(resumeSessionId, core, options.sessionDbDirectory);
       db = await core.sessionRegistry.get(resumeSessionId, dbPath);
-    } catch (err) {
+    } catch {
       // not found
     }
     if (!db) {

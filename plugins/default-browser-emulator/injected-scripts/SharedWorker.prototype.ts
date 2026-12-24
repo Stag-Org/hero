@@ -23,7 +23,6 @@ export function main({
   // blob: URL before the emulator's commands reach it, so its script waits here until the emulator is ready. The
   // worker's location is then the wrapper's URL.
   ObjectCached.defineProperty(self, 'SharedWorker', {
-    // eslint-disable-next-line object-shorthand
     value: function SharedWorker(this, ...argArray) {
       // Chrome checks the arguments, so they are passed on as given (new SharedWorker() must still throw)
       if (!new.target) {

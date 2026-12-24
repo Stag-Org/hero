@@ -14,7 +14,6 @@ Run it where Core runs, again whenever you want newer lists (or set ULX_AD_BLOCK
 async function main(argv: string[]): Promise<void> {
   const [command, ...rest] = argv;
   if (command !== 'update') {
-    // eslint-disable-next-line no-console
     console.log(usage);
     process.exitCode = command && !['help', '--help', '-h'].includes(command) ? 1 : 0;
     return;
@@ -30,7 +29,6 @@ async function main(argv: string[]): Promise<void> {
     else lists.push(rest[i]);
   }
   const result = await updateLists(dataDir, lists.length ? lists : defaultLists);
-  // eslint-disable-next-line no-console
   console.log(
     `Compiled ${result.networkFilters} network filters from ${Object.keys(result.lists).join(
       ', ',
@@ -39,7 +37,6 @@ async function main(argv: string[]): Promise<void> {
 }
 
 main(process.argv.slice(2)).catch(error => {
-  // eslint-disable-next-line no-console
   console.error(error.message ?? error);
   process.exitCode = 1;
 });

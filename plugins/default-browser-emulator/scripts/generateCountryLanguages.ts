@@ -114,7 +114,7 @@ async function main(): Promise<void> {
 //
 // Country code (ISO 3166-1 alpha-2) -> [browser language list, weight]. The weight is the share of the
 // country's population that speaks the language, in percent.
-// prettier-ignore
+// biome-ignore format: one country per line, as the generator writes them
 const countryLanguages: Record<string, [languages: string, weight: number][]> = {
 ${lines.join('\n')}
 };
@@ -122,12 +122,10 @@ ${lines.join('\n')}
 export default countryLanguages;
 `;
   Fs.writeFileSync(outputPath, source);
-  // eslint-disable-next-line no-console
   console.log(`Wrote ${Object.keys(countries).length} countries to ${outputPath}`);
 }
 
 main().catch(error => {
-  // eslint-disable-next-line no-console
   console.error(error);
   process.exitCode = 1;
 });

@@ -16,7 +16,7 @@ const sharedFiles = [
   /^pnpm-workspace\.yaml$/,
   /^tsconfig[^/]*\.json$/,
   /^jest\.[^/]+\.js$/,
-  /^\.eslintrc\.js$/,
+  /^biome\.jsonc$/,
   /^scripts\/lint\.js$/,
   /^tools\/repo-tools\//,
   /^\.github\/workflows\/lint-and-test\.yml$/,

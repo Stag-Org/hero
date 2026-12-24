@@ -53,6 +53,7 @@ describe('Frames Out of Process', () => {
 
   it('should track navigations within OOP iframes', async () => {
     await page.goto(server.emptyPage);
+    // biome-ignore lint/suspicious/noShadow: the outer name is declared after this one
     const framePromise = page.waitOn('frame-navigated', ({ frame }) => {
       return frame.url === `${server.crossProcessBaseUrl}/empty.html`;
     });
@@ -128,6 +129,7 @@ describe('Frames Out of Process', () => {
     // Wait for the frame's own navigation, not the iframe's load event in the parent.
     // An out-of-process frame reports its url on its own devtools session, and Hero
     // applies it only once that session is initialized, which can be after the load.
+    // biome-ignore lint/suspicious/noShadow: the outer name is declared after this one
     const framePromise = page.waitOn('frame-navigated', ({ frame }) => {
       return frame.url === `${server.crossProcessBaseUrl}/empty.html`;
     });
@@ -144,12 +146,10 @@ describe('Frames Out of Process', () => {
     await attachFrame(page, 'frame1', `${server.crossProcessBaseUrl}/empty.html`);
     const { frame } = await framePromise;
     await frame.evaluate(`(() => {
-      // eslint-disable-next-line @typescript-eslint/ban-ts-comment
       // @ts-ignore
       _test = 'Test 123!';
     })()`);
     const result = await frame.evaluate(`(()  => {
-      // eslint-disable-next-line @typescript-eslint/ban-ts-comment
       // @ts-ignore
       return window._test;
     })()`);

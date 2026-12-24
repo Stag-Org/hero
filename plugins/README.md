@@ -142,7 +142,7 @@ We'd love your help improving Unblocked plugin evasions. Please don't hesitate t
 
 NOTE: If pulling from other repositories, please seek the approval of those authors first!!
 
-All `Unblocked` projects use eslint for code standards and ensure lint + test are run before allowing any pushes.
+All `Unblocked` projects use Biome for code standards and ensure lint + test are run before allowing any pushes.
 
 This project has a [code of conduct](../CODE_OF_CONDUCT.md). By interacting with this repository, organization, or community you agree to abide by its terms.
 

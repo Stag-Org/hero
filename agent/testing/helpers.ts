@@ -183,7 +183,7 @@ export async function runHttpServer(
       for await (const chunk of request) {
         body += chunk;
       }
-      // eslint-disable-next-line no-shadow,@typescript-eslint/no-shadow
+      // biome-ignore lint/suspicious/noShadow: the inner name is the one meant here
       const params = querystring.parse(body);
       pageBody = params.thisText as string;
       if (onPost) onPost(params.thisText as string);
@@ -282,6 +282,7 @@ export function httpGet(
 export async function http2Get(
   host: string,
   headers: { [':path']: string; [name: string]: string },
+  // biome-ignore lint/suspicious/noShadow: the outer name is declared after this one
   sessionId: string,
   proxyUrl?: string,
 ): Promise<string> {
@@ -450,7 +451,6 @@ async function closeAll(isFinal = false): Promise<void> {
   await Promise.all(
     closeList.map(async (toClose, i) => {
       if (!toClose.close) {
-        // eslint-disable-next-line no-console
         console.log('Error closing', { closeIndex: i });
         return;
       }
@@ -463,7 +463,6 @@ async function closeAll(isFinal = false): Promise<void> {
         await toClose.close();
       } catch (err) {
         if (err instanceof CanceledPromiseError) return;
-        // eslint-disable-next-line no-console
         console.log('Error shutting down', err);
       }
     }),

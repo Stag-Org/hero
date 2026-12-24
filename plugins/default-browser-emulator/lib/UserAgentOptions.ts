@@ -112,7 +112,6 @@ export default class UserAgentOptions {
       uaBrowser.version?.split('.') ?? [];
     const browserName = cleanName(uaBrowser.name || '');
 
-    // eslint-disable-next-line prefer-const
     let [osVersionMajor, osVersionMinor, osVersionPatch]: (string | undefined)[] =
       uaOs.version?.split('.') ?? [];
     const operatingSystemCleanName = cleanName(uaOs.name || '');

@@ -654,8 +654,6 @@
     };
     const getCapturedErrors = () => ({ data: errorsCaptured.getErrors() });
 
-    /* eslint-disable new-cap */
-    /* eslint-disable no-unused-vars */
     // warm up while we detect lies
     try {
         speechSynthesis.getVoices();
@@ -1859,7 +1857,6 @@
             const { webglVendor, webglRenderer } = getWebglData() || {};
             // timezone & locale
             const timezoneOffset = computeTimezoneOffset();
-            // eslint-disable-next-line new-cap
             const timezoneLocation = Intl.DateTimeFormat().resolvedOptions().timeZone;
             const locale = getLocale();
             // navigator
@@ -2859,7 +2856,6 @@
             return;
         }
     }
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     function audioHTML(fp) {
         if (!fp.offlineAudioContext) {
             return `<div class="col-four undefined">
@@ -3885,7 +3881,6 @@
             const timer = createTimer();
             timer.start();
             const keys = [];
-            // eslint-disable-next-line guard-for-in
             for (const key in document.documentElement) {
                 keys.push(key);
             }
@@ -4232,7 +4227,6 @@
             return;
         }
     }
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     function clientRectsHTML(fp) {
         if (!fp.clientRects) {
             return `
@@ -5417,7 +5411,6 @@
         }
     }
 
-    /* eslint-disable new-cap */
     async function getHeadlessFeatures({ webgl, workerScope, }) {
         try {
             const timer = createTimer();
@@ -6433,7 +6426,6 @@
                         const featureValues = [...features.values()];
                         const limitsData = ((limits) => {
                             const data = {};
-                            // eslint-disable-next-line guard-for-in
                             for (const prop in limits) {
                                 data[prop] = limits[prop];
                             }
@@ -7331,7 +7323,6 @@
                         defaultVoiceName = name;
                         defaultVoiceLang = (lang || '').replace(/_/, '-');
                     }
-                    // eslint-disable-next-line new-cap
                     const { locale: localeLang } = Intl.DateTimeFormat().resolvedOptions();
                     if (defaultVoiceLang &&
                         defaultVoiceLang.split('-')[0] !== localeLang.split('-')[0]) {
@@ -8300,7 +8291,6 @@
                 lieProps['Intl.DateTimeFormat.resolvedOptions'] ||
                 lieProps['Intl.RelativeTimeFormat.resolvedOptions']) || false;
             const year = 1113;
-            // eslint-disable-next-line new-cap
             const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
             const decrypted = decryptLocation({ year, timeZone });
             const locationEpoch = +new Date(new Date(`7/1/${year}`));
@@ -8609,7 +8599,6 @@
             };
             const getShaderData = (name, shader) => {
                 const data = {};
-                // eslint-disable-next-line guard-for-in
                 for (const prop in shader) {
                     const obj = shader[prop];
                     data[name + '.' + prop + '.precision'] = obj ? attempt(() => obj.precision) : undefined;

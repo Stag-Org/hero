@@ -40,5 +40,4 @@ for (const mapFile of ignoredFiles) {
     removed += 1;
   }
 }
-// eslint-disable-next-line no-console
 if (removed) console.log(`Removed ${removed} compiled files whose .ts is gone`);

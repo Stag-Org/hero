@@ -26,7 +26,7 @@ export default class TypeSerializer {
   public static errorTypes = new Map<string, { new (message?: string): Error }>();
 
   private static isNodejs =
-    // prettier-ignore
+    // biome-ignore format: the @ts-ignore must stay on the line before the expression
     // @ts-ignore
     typeof process !== 'undefined' && ('release' in process) && process.release?.name === 'node';
 

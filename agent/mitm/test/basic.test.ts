@@ -103,6 +103,7 @@ describe('basic MitM tests', () => {
   it('passes headers named like Object.prototype keys through untouched (#180)', async () => {
     let received: string[] = [];
     const httpServer = await Helpers.runHttpServer({
+      // biome-ignore lint/suspicious/noShadow: the outer name is declared after this one
       handler(req, res) {
         received = req.rawHeaders;
         res.setHeader('constructor', 'from-server');
@@ -179,6 +180,7 @@ describe('basic MitM tests', () => {
   it('should support http calls through the mitm', async () => {
     let headers: IncomingHttpHeaders | undefined;
     const server = http
+      // biome-ignore lint/suspicious/noShadow: the outer name is declared after this one
       .createServer((req, res) => {
         headers = req.headers;
         return res.end('Ok');

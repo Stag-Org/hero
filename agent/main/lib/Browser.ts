@@ -507,7 +507,6 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
     } else if (os.platform() === 'linux') {
       const runningAsRoot = process.geteuid && process.geteuid() === 0;
       if (runningAsRoot) {
-        // eslint-disable-next-line no-console
         console.warn(
           'WARNING: Agent is being run under "root" user - disabling Chrome sandbox! ' +
             'Run under regular user to get rid of this warning, or set ULX_NO_CHROME_SANDBOX=true where Core runs.',

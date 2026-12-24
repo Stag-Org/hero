@@ -332,7 +332,6 @@ export default class Resources
 
     mitmResource.browserHasRequested = pendingBrowserRequest.browserRequestedPromise.promise
       .then(() => {
-        // eslint-disable-next-line promise/always-return
         if (!pendingBrowserRequest?.browserRequestId) return;
         mitmResource.resourceType = pendingBrowserRequest.resourceType;
         mitmResource.browserRequestId = pendingBrowserRequest.browserRequestId;

@@ -68,7 +68,7 @@ test('should not break iframe functions', async () => {
 
   const testFuncReturnValue = 'TESTSTRING';
   await page.evaluate(`((returnValue) => {
-    const { document } = window; // eslint-disable-line
+    const { document } = window;
     const body = document.querySelector('body');
     const iframe = document.createElement('iframe');
     iframe.srcdoc = 'foobar';
@@ -338,7 +338,7 @@ test('should set user agent on cross origin frames', async () => {
 });
 
 // only run this test manually
-// eslint-disable-next-line jest/no-disabled-tests
+// biome-ignore lint/suspicious/noSkippedTests: skipped on purpose
 test.skip('should not break recaptcha popup', async () => {
   const page = await createPage();
 

@@ -177,7 +177,6 @@ describe('basic resource tests', () => {
     await hero.goto(exampleUrl);
 
     const waitForResource = hero.waitForResource({ type: 'Fetch' });
-    // eslint-disable-next-line jest/valid-expect
     const waitError = expect(waitForResource).rejects.toThrow('disconnected');
     await hero.close();
     await waitError;

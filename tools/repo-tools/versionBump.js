@@ -17,7 +17,7 @@ function check(result, command) {
 }
 
 function restorePackageJson() {
-  console.log('Restoring Package.json'); // eslint-disable-line no-console
+  console.log('Restoring Package.json');
   writeFileSync(`${baseDir}/package.json`, pkgJson);
 }
 
@@ -36,7 +36,7 @@ function restorePackageJson() {
 
   // lerna-lite finds the packages in package.json's "workspaces" (lerna.json has useWorkspaces), not in
   // pnpm-workspace.yaml, so they are written there while it runs
-  console.log('Listing the workspaces in package.json for lerna at: ', baseDir); // eslint-disable-line no-console
+  console.log('Listing the workspaces in package.json for lerna at: ', baseDir);
   const modified = JSON.parse(pkgJson);
   modified.workspaces = workspaces;
   writeFileSync(`${baseDir}/package.json`, JSON.stringify(modified, null, 2));
@@ -63,6 +63,6 @@ function restorePackageJson() {
   restorePackageJson();
   check(result, 'lerna version');
 })().catch(error => {
-  console.error(error); // eslint-disable-line no-console
+  console.error(error);
   process.exitCode = 1;
 });

@@ -1,0 +1,203 @@
+{
+  // The shared Biome config of this repository and DoubleAgent (`"extends": ["@stag-org/repo-tools/biome-shared.jsonc"]`):
+  // the formatter settings Prettier had, and the lint rules the ESLint config (eslint.js of repo-tools 1.x) enforced.
+  // Biome's recommended rules stay on where the code already passes them; the ones it does not pass, which ESLint
+  // never enforced here, are off (the end of "rules").
+  "$schema": "https://biomejs.dev/schemas/2.6.12/schema.json",
+  "formatter": {
+    "enabled": true,
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineEnding": "lf",
+    "lineWidth": 100
+  },
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "single",
+      "trailingCommas": "all",
+      "semicolons": "always",
+      "arrowParentheses": "asNeeded",
+      "bracketSpacing": true,
+      "quoteProperties": "asNeeded"
+    }
+  },
+  "json": { "formatter": { "trailingCommas": "none" } },
+  // no import sorting: ESLint did not sort, and the order of imports with side effects matters
+  "assist": { "enabled": false },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended",
+      "correctness": {
+        // @typescript-eslint/no-unused-vars was a warning, ignoring names that start with _ and caught errors
+        "noUnusedVariables": "warn",
+        "noUnusedImports": "warn",
+        // ESLint's rule reported only parameters after the last one used
+        "noUnusedFunctionParameters": "off",
+        // import/no-extraneous-dependencies: devDependencies only in tests, scripts and examples
+        "noUndeclaredDependencies": {
+          "level": "error",
+          "options": {
+            "devDependencies": [
+              "**/*.d.ts",
+              "**/test/**",
+              "**/testing/**",
+              "**/examples/**",
+              "**/scripts/**",
+              "**/data-scripts/**",
+              "**/tools/**",
+              "**/*.test.ts"
+            ]
+          }
+        },
+        // tsc reports these
+        "noUnresolvedImports": "off",
+        "noPrecisionLoss": "off",
+        "noUnreachable": "off",
+        "noVoidTypeReturn": "off",
+        "noSwitchDeclarations": "off",
+        "noInvalidUseBeforeDeclaration": "off",
+        "noUnusedPrivateClassMembers": "off"
+      },
+      "nursery": {
+        // @typescript-eslint/no-floating-promises
+        "noFloatingPromises": "error",
+        // @typescript-eslint/explicit-function-return-type has no counterpart: Biome's rule also wants a type on every
+        // variable, which ESLint never asked for
+        "useExplicitType": "off"
+      },
+      "style": {
+        "noInferrableTypes": "warn",
+        "useNamingConvention": {
+          "level": "error",
+          "options": {
+            "strictCase": false,
+            "requireAscii": false,
+            "conventions": [
+              { "selector": { "kind": "function" }, "formats": ["camelCase", "PascalCase"] },
+              { "selector": { "kind": "functionParameter" }, "match": "_?(.+)", "formats": ["camelCase", "PascalCase", "CONSTANT_CASE"] },
+              { "selector": { "kind": "variable" }, "match": "_?(.+)", "formats": ["camelCase", "PascalCase", "CONSTANT_CASE"] },
+              // typescript-eslint's typeLike: not enum members, which Biome's typeLike includes
+              { "selector": { "kind": "class" }, "formats": ["PascalCase"] },
+              { "selector": { "kind": "interface" }, "formats": ["PascalCase"] },
+              { "selector": { "kind": "typeAlias" }, "formats": ["PascalCase"] },
+              { "selector": { "kind": "enum" }, "formats": ["PascalCase"] },
+              // ESLint's config named no other kinds (properties, members, ...): any name
+              { "match": ".*" }
+            ]
+          }
+        },
+        // not enforced under ESLint
+        "useImportType": "off",
+        "useExportType": "off",
+        "noNonNullAssertion": "off",
+        "useNodejsImportProtocol": "off",
+        "useTemplate": "off",
+        "noParameterAssign": "off"
+      },
+      "suspicious": {
+        "noConsole": { "level": "warn", "options": { "allow": ["warn", "error"] } },
+        "noShadow": {
+          "level": "error",
+          "options": { "ignoreTypeValueShadow": true, "ignoreFunctionTypeParameterNameValueShadow": true }
+        },
+        "noSkippedTests": "warn",
+        "noFocusedTests": "error",
+        "noExportsInTest": "error",
+        "noIdenticalTestTitle": "error",
+        // not enforced under ESLint
+        "noExplicitAny": "off",
+        "noTsIgnore": "off",
+        "noConfusingVoidType": "off",
+        "noAssignInExpressions": "off",
+        "useIterableCallbackReturn": "off",
+        "noImplicitAnyLet": "off",
+        "noPrototypeBuiltins": "off",
+        "noShadowRestrictedNames": "off",
+        "noAsyncPromiseExecutor": "off",
+        "noProto": "off",
+        "noRedeclare": "off",
+        "noTemplateCurlyInString": "off",
+        "useGetterReturn": "off",
+        "noThenProperty": "off",
+        "noRedundantUseStrict": "off",
+        "noEmptyInterface": "off"
+      },
+      "complexity": {
+        "noThisInStatic": "off",
+        "noStaticOnlyClass": "off",
+        "useOptionalChain": "off",
+        "noBannedTypes": "off",
+        "useLiteralKeys": "off",
+        "noExtraBooleanCast": "off",
+        "useArrowFunction": "off",
+        "useDateNow": "off",
+        "noUselessEscapeInRegex": "off",
+        "useFlatMap": "off",
+        "noCommaOperator": "off",
+        "useMathMinMax": "off"
+      },
+      "performance": {
+        "noDynamicNamespaceImportAccess": "off",
+        "useDomNodeTextContent": "off",
+        "noAccumulatingSpread": "off"
+      }
+    }
+  },
+  "overrides": [
+    {
+      "includes": ["**/global.d.ts"],
+      "linter": { "rules": { "correctness": { "noUnusedVariables": "off" } } }
+    },
+    {
+      // scripts that run in pages
+      "includes": ["**/injected-scripts/**"],
+      "linter": {
+        "rules": {
+          "complexity": { "noArguments": "off" },
+          "correctness": { "noUnusedVariables": "off", "noUnusedImports": "off" },
+          "nursery": { "useExplicitType": "off" },
+          "suspicious": { "noConsole": "off" }
+        }
+      }
+    },
+    {
+      "includes": ["**/examples/**"],
+      "linter": {
+        "rules": {
+          "correctness": { "noUndeclaredDependencies": "off", "noUnusedVariables": "off" },
+          "nursery": { "noFloatingPromises": "off", "useExplicitType": "off" },
+          "suspicious": { "noConsole": "off" }
+        }
+      }
+    },
+    {
+      "includes": ["**/test/**", "**/testing/**"],
+      "linter": {
+        "rules": {
+          "correctness": { "noUnusedVariables": "off", "noUnusedImports": "off" },
+          "nursery": { "useExplicitType": "off" },
+          "suspicious": { "noConsole": "off" }
+        }
+      }
+    },
+    {
+      "includes": ["**/*.js", "**/*.cjs", "**/*.mjs", "**/docs/**"],
+      "linter": { "rules": { "nursery": { "useExplicitType": "off" } } }
+    },
+    {
+      "includes": [
+        "**/install*",
+        "**/installer/index*",
+        "**/*Install*",
+        "**/prepare-*.js",
+        "**/scripts/**",
+        "**/data-scripts/**",
+        "**/bin/**",
+        "**/tools/**",
+        "**/devices/*.cjs"
+      ],
+      "linter": { "rules": { "suspicious": { "noConsole": "off" } } }
+    }
+  ]
+}

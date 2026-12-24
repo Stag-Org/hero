@@ -72,6 +72,7 @@ describe('WebSocket transports', () => {
   });
 
   test('a server closes only a connection that sends an unreadable message', async () => {
+    // biome-ignore lint/suspicious/noShadow: the outer name is declared after this one
     onConnection = (ws, req) => {
       new ConnectionToClient(new WsTransportToClient(ws, req), { api: () => 'ok' });
     };
@@ -90,6 +91,7 @@ describe('WebSocket transports', () => {
   });
 
   test('a server answers requests after a message that is not a request', async () => {
+    // biome-ignore lint/suspicious/noShadow: the outer name is declared after this one
     onConnection = (ws, req) => {
       new ConnectionToClient(new WsTransportToClient(ws, req), { api: () => 'ok' });
     };

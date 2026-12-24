@@ -303,7 +303,6 @@ export function toMarkdown(recordings: { name: string; recording: IInputRecordin
 if (require.main === module) {
   const files = process.argv.slice(2);
   if (!files.length) {
-    // eslint-disable-next-line no-console
     console.error('Usage: node analyze.js <recording.json>...');
     process.exit(1);
   }
@@ -311,6 +310,6 @@ if (require.main === module) {
     name: Path.basename(file, '.json'),
     recording: JSON.parse(Fs.readFileSync(file, 'utf8')) as IInputRecording,
   }));
-  // eslint-disable-next-line no-console
+  // biome-ignore lint/suspicious/noConsole: prints to the console on purpose
   console.log(toMarkdown(recordings));
 }

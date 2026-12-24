@@ -197,7 +197,7 @@ export default class BrowserProcess extends TypedEventEmitter<{ close: void }> {
         }
         this.transport.close();
       }
-    } catch (e) {
+    } catch {
       // this might fail, we want to keep going
     }
     return sent && !this.hasExited();
@@ -244,7 +244,7 @@ export default class BrowserProcess extends TypedEventEmitter<{ close: void }> {
         launchedProcess.unref();
         await closed;
       }
-    } catch (e) {
+    } catch {
       // might have already been kill off
     }
   }
@@ -269,7 +269,7 @@ export default class BrowserProcess extends TypedEventEmitter<{ close: void }> {
         // waiting on Chrome, such as the ones Browser.launch() sends, never settle.
         for (const onClose of transport.onCloseFns) onClose();
       }
-    } catch (e) {
+    } catch {
       // drown
     }
 
@@ -287,7 +287,7 @@ export default class BrowserProcess extends TypedEventEmitter<{ close: void }> {
       if (Fs.existsSync(datadir)) {
         Fs.rmSync(datadir, { recursive: true });
       }
-    } catch (err) {
+    } catch {
       if (retries >= 0) {
         this.cleanDataDir(retries - 1);
       }

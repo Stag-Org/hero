@@ -108,7 +108,6 @@ test('should pass FpScanner', async () => {
     const isConsistent = result.consistent === fpscanner.CONSISTENT;
     // webdriver is no longer removed from the dom as of Chrome 89, but fpscanner isn't updated
     if (!isConsistent && result.name === 'WEBDRIVER') continue;
-    // eslint-disable-next-line no-console
     if (!isConsistent) console.log('Not consistent', result);
     expect(isConsistent).toBe(true);
   }
@@ -684,7 +683,6 @@ describe('Proxy detections', () => {
       }
 
       try {
-        // eslint-disable-next-line @typescript-eslint/no-unused-expressions
         proxy instanceof proxy;
         return '"proxy instanceof proxy" failed to throw';
       } catch (error) {
@@ -699,7 +697,6 @@ describe('Proxy detections', () => {
       }
 
       try {
-        // eslint-disable-next-line @typescript-eslint/no-unused-expressions
         apiFunction instanceof apiFunction;
         return '"apiFunction instanceof apiFunction" failed to throw';
       } catch (error) {
@@ -719,7 +716,6 @@ describe('Proxy detections', () => {
         if (method === 'setPrototypeOf') {
           return `${Object.setPrototypeOf(apiFunction, Object.create(apiFunction))}`;
         }
-        // eslint-disable-next-line no-proto
         apiFunction.__proto__ = apiFunction;
         return `${apiFunction++}... no failure`;
       } catch (error) {
@@ -831,7 +827,6 @@ describe('Proxy detections', () => {
         return `failed setting prototype ${(error as Error).message}`;
       }
       try {
-        // eslint-disable-next-line @typescript-eslint/no-unused-expressions
         '123' in apiFunction;
         return 'ok';
       } catch (error) {

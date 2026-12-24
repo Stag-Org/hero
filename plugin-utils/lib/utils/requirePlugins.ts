@@ -11,7 +11,6 @@ export default function requirePlugins<T = IPluginClass>(
 ): T[] {
   if (!byPath[path]) {
     byPath[path] = [];
-    // eslint-disable-next-line global-require,import/no-dynamic-require
     byPath[path] = extractPlugins<T>(require(resolvePluginPath(path)));
   }
 

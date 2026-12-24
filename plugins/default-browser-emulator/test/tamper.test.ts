@@ -159,7 +159,6 @@ describeOnLinux('a session with the default emulator', () => {
       pool,
       `~ chrome >= ${chromeMajor} & chrome < ${chromeMajor + 1} & mac = 15`,
     );
-    // eslint-disable-next-line no-console
     console.log(
       `Replaced functions a page can detect:\n${summary(reports.page)}\n${summary(reports.worker)}`,
     );

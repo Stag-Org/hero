@@ -12,7 +12,7 @@ export function extractDirGroupsMap(
   for (const source of ['browserstack', 'local']) {
     const dirNames = Fs.readdirSync(`${baseDir}/${source}`).filter(x => x.match(FOLDER_MATCH));
     for (const dirName of dirNames) {
-      let [osId, browserId, features] = dirName.split('--'); // eslint-disable-line prefer-const
+      let [osId, browserId, features] = dirName.split('--');
 
       const featuresArray = features.replace('selenium', 'devtools').split('-');
       if (bridge.includes(source as IBridgeType)) {

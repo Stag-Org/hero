@@ -154,7 +154,6 @@ export default class Interactor implements IInteractionsHelper {
             this,
           );
         } finally {
-          // eslint-disable-next-line promise/always-return
           await this.afterInteractionGroups?.();
         }
       })

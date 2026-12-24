@@ -82,7 +82,6 @@ export default class BrowserStack {
   }
 
   private static async isBrowserSupported(agent: IBrowserstackAgent): Promise<IBrowserstackAgent> {
-    // eslint-disable-next-line @typescript-eslint/naming-convention
     const { os, os_version, browser, browser_version } = agent;
     const capabilities = await BrowserStack.getCapabilities();
     return capabilities.find(x => {

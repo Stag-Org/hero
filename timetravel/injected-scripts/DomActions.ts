@@ -55,7 +55,6 @@ class DomActions {
         this.onFrameModified(node, event);
       }
     } catch (error) {
-      // eslint-disable-next-line no-console
       console.error('ERROR: applying action', error, { parentNode, node, event });
     }
   }

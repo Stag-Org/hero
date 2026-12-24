@@ -636,7 +636,6 @@ export default class Tab
     }
 
     // Don't await this so promise explosions don't escape
-    // eslint-disable-next-line promise/catch-or-return
     resolveExisting
       .then(() => this.getElementHtml(detachedElement))
       .then(resolvable.resolve)

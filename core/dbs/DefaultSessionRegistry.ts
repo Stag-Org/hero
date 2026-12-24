@@ -36,7 +36,6 @@ export default class DefaultSessionRegistry implements ISessionRegistry {
     return sessionIds;
   }
 
-  // eslint-disable-next-line @typescript-eslint/require-await
   public async get(sessionId: string, customPath?: string): Promise<SessionDb> {
     if (sessionId.endsWith('.db')) sessionId = sessionId.slice(0, -3);
     const dbPath = this.resolvePath(sessionId, customPath);

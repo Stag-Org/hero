@@ -166,7 +166,6 @@ export default class UserProfile {
       browserContext.resources.isCollecting = false;
       page.storeEventsWithoutListeners = false;
 
-      // eslint-disable-next-line require-await,@typescript-eslint/require-await
       await page.networkManager.setNetworkInterceptor(async ({ request, requestId }) => {
         const url = new URL(request.url);
         let script = '';

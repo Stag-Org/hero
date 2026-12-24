@@ -36,7 +36,6 @@ export type IDomPaintEvent =
     | 'LargestContentfulPaint'
     | 'FirstContentfulPaint';
 
-// eslint-disable-next-line @typescript-eslint/no-redeclare
 export type LocationStatus = keyof typeof LocationStatus;
 export type ILoadStatus = keyof typeof LoadStatus;
 export type ILocationTrigger = keyof typeof LocationTrigger;
