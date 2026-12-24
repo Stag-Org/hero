@@ -78,6 +78,8 @@ You can work with the project by:
 - **Biome** for lint and formatting: `pnpm run lint` checks, `pnpm run lint:fix` fixes and formats, and the
   pre-commit hook formats what you commit. The rules are in `biome.jsonc` and `tools/repo-tools/biome-shared.jsonc`.
   Install the Biome extension for your editor; it replaces ESLint and Prettier.
+- **Vitest** runs the tests: `pnpm run test` compiles and runs them all, one file at a time, and
+  `pnpm exec vitest run <path>` runs some. It needs Node 22.12 or newer (Hero itself runs on Node 20).
 
 ### Using devenv for an isolated development sandbox (using nix)
 
