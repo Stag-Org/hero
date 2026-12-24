@@ -4,26 +4,27 @@
     "composite": true,
     "incremental": true,
     "target": "ES2021",
-    "module": "CommonJS",
+    // CommonJS output (no package is "type": "module"), resolved through each package's "exports" as Node does
+    "module": "node20",
+    "moduleResolution": "node16",
     "lib": ["ES2021", "DOM", "DOM.Iterable"],
+    // TypeScript 6 and 7 default to strict and to no @types; the strict checks are the tsconfig.strict.json projects
+    "strict": false,
     "noImplicitAny": false,
+    "types": ["node", "jest"],
     "sourceMap": true,
-    "esModuleInterop": false,
     "declaration": true,
-    "moduleResolution": "node",
     "skipLibCheck": true,
     "strictBindCallApply": true,
     "resolveJsonModule": true,
     "allowJs": true,
     "skipDefaultLibCheck": true,
-    "downlevelIteration": true,
     "preserveSymlinks": false,
+    // the plugin and injected-script classes use no-op decorators to type their static side: legacy decorators
+    // emit a small __decorate call, where TC39 decorators would add __esDecorate to scripts that run in pages
     "experimentalDecorators": true,
-    "noImplicitOverride": true
+    "noImplicitOverride": true,
+    "noUncheckedSideEffectImports": false
   },
-  "exclude": [
-    "**/tsconfig*.json",
-    "node_modules",
-    "**/node_modules"
-  ]
+  "exclude": ["**/tsconfig*.json", "node_modules", "**/node_modules"]
 }

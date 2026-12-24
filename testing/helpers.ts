@@ -7,9 +7,9 @@ import * as http from 'http';
 import { RequestListener, Server } from 'http';
 import * as https from 'https';
 import { createPromise } from '@stag-org/commons/lib/utils';
-import * as Koa from 'koa';
-import * as KoaRouter from '@koa/router';
-import * as KoaMulter from '@koa/multer';
+import Koa from 'koa';
+import KoaRouter from '@koa/router';
+import KoaMulter from '@koa/multer';
 import * as net from 'net';
 import * as tls from 'tls';
 import * as http2 from 'http2';
@@ -93,7 +93,7 @@ export async function runKoaServer(onlyCloseOnFinal = true): Promise<ITestKoaSer
   return router;
 }
 
-export function sslCerts() {
+export function sslCerts(): { key: Buffer; cert: Buffer } {
   return {
     key: Fs.readFileSync(`${__dirname}/certs/key.pem`),
     cert: Fs.readFileSync(`${__dirname}/certs/cert.pem`),

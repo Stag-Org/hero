@@ -94,7 +94,7 @@ export async function runKoaServer(onlyCloseOnFinal = true): Promise<ITestKoaSer
   return router;
 }
 
-export function sslCerts() {
+export function sslCerts(): { key: Buffer; cert: Buffer } {
   return {
     key: Fs.readFileSync(`${__dirname}/certs/key.pem`),
     cert: Fs.readFileSync(`${__dirname}/certs/cert.pem`),

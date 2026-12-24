@@ -62,7 +62,7 @@ export default class Http2FrameTap extends Duplex {
 
   private hasOpeningFrames = false;
   private readonly headersByStreamId = new Map<number, IHttp2HeadersFrame>();
-  private pending = Buffer.alloc(0);
+  private pending: Buffer = Buffer.alloc(0);
   private hasPreface = false;
   private isParsing = true;
 

@@ -7,24 +7,34 @@
   },
   "exports": {
     ".": {
+      "hero-source": "./index.ts",
       "types": "./index.d.ts",
       "import": "./index.mjs",
       "require": "./index.cjs"
     },
     "./package.json": "./package.json",
     "./lib/*": {
+      "hero-source": "./lib/*.ts",
       "types": "./lib/*.d.ts",
       "require": "./lib/*.js"
     },
     "./dbs/*": {
+      "hero-source": "./dbs/*.ts",
       "types": "./dbs/*.d.ts",
       "require": "./dbs/*.js"
     },
     "./models/*": {
+      "hero-source": "./models/*.ts",
       "types": "./models/*.d.ts",
       "require": "./models/*.js"
     },
+    "./interfaces/*": {
+      "hero-source": "./interfaces/*.ts",
+      "types": "./interfaces/*.d.ts",
+      "require": "./interfaces/*.js"
+    },
     "./connections/*": {
+      "hero-source": "./connections/*.ts",
       "types": "./connections/*.d.ts",
       "require": "./connections/*.js"
     }

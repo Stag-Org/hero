@@ -4,6 +4,7 @@
   "description": "A Hero playground that creates a Client/Core connection out of the box",
   "exports": {
     ".": {
+      "hero-source": "./index.ts",
       "types": "./index.d.ts",
       "import": "./index.mjs",
       "require": "./index.cjs"
