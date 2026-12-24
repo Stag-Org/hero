@@ -1,0 +1,34 @@
+# The product. The research and data tools (DoubleAgent, the profiler, the emulator builder, the Stealth
+# Score) are their own workspace in research/ (#59), so installing the product installs none of them.
+packages:
+  - agent/*
+  - client
+  - commons
+  - core
+  - interfaces
+  - js-path
+  - net
+  - playground
+  - plugin-utils
+  - plugins/*
+  - real-user-agents
+  - specification
+  - timetravel
+
+# Workspace packages depend on each other by exact version ("2.0.0-alpha.37"), not workspace:*
+linkWorkspacePackages: true
+
+# noderdom-detached (a root devDependency, used only by build:docs to generate the AwaitedDOM
+# docs) depends on w3c-xmlserializer straight from git. pnpm refuses git subdependencies unless
+# this is off. Remove it if build:docs stops needing noderdom-detached.
+blockExoticSubdeps: false
+
+# pnpm runs dependencies' install scripts only for the packages listed here
+allowBuilds:
+  # downloads Hero's Chrome. Names only (no globs): CI's older-Chrome jobs pass --allow-build
+  '@stag-org/chrome-158-0': true
+  better-sqlite3: true # native module (Core's session database)
+  core-js-pure: false # only prints a funding message
+  pcap: false
+minimumReleaseAgeExclude:
+  - '@stag-org/chrome-app@1.3.1'
