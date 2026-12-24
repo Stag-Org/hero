@@ -4,7 +4,7 @@
 catch-up work has changed since (see [Where things stand](#where-things-stand)).
 
 DoubleAgent's set of checks stopped growing in October 2022 (`2.0.0-alpha.11`, the last release with new
-features in [`research/double-agent/CHANGELOG.md`](https://github.com/Stag-Org/hero/blob/16af54659/double-agent/CHANGELOG.md), since removed). Since then it has fallen behind
+features in [`double-agent/CHANGELOG.md`](https://github.com/Stag-Org/hero/blob/16af54659/double-agent/CHANGELOG.md), since removed). Since then it has fallen behind
 in three ways:
 
 1. **Chrome changed.** Chrome's TLS handshake changed at least five times, and DoubleAgent can no longer
