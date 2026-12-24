@@ -1488,6 +1488,10 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
   Without them Hero logs a warning with that list and keeps the host's fonts. Sessions that claim
   different systems no longer share a Chrome, so a pool may start one more Chrome per system.
   `ULX_DISABLE_FONT_SETS=true` turns this off. _Since 2.0.0-alpha.39, #265._
+- On a macOS or Windows host, a session that claims another system logs `FontSets.hostFontsShow`
+  once per claimed system: a page there sees the host's fonts, because only Linux hosts can show
+  the claimed system's fonts. To claim another system, run Hero on Linux or in the Docker image.
+  A session claiming the host's own system logs nothing. _Unreleased, #345._
 
 ### Reliability
 
