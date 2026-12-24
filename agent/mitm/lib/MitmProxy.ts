@@ -274,7 +274,11 @@ export default class MitmProxy {
       return RequestSession.sendNeedsAuth(socket);
     }
     const requestSession = this.sessionById[sessionId];
-    if (requestSession?.isClosing) return;
+    if (requestSession?.isClosing) {
+      // the session's sockets are closing: so must this one, or it stays open, paused, after the browser left
+      socket.destroy();
+      return;
+    }
 
     if (!requestSession) {
       log.warn('MitmProxy.UpgradeRequestWithoutSession', {
