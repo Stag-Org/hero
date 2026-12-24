@@ -1,0 +1,9 @@
+.eslintrc.js
+*.config.js
+tsconfig*.json
+build
+research
+jest.*.js
+**/install.js
+**/updateSeccompProfile.js
+docs/**/*.ts
