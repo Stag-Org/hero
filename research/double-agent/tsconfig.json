@@ -2,7 +2,9 @@
   "extends": "@stag-org/repo-tools/tsconfig.json",
   "compilerOptions": {
     "rootDir": ".",
-    "outDir": "./build"
+    "outDir": "./build",
+    // the tests run from research/ with Vitest, not in this build, so leave out repo-tools' vitest/globals
+    "types": ["node"]
   },
   "include": ["**/*.ts", "**/*.js", "**/*.json", ".eslintrc.js"],
   "exclude": ["build", "build-dist", "node_modules", "probe-data", "*.d.ts", "**/test"]
