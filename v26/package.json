@@ -1,0 +1,39 @@
+{
+  "name": "@stag-org/hero-v26-smoke",
+  "version": "2.0.0-alpha.41",
+  "description": "Smoke scripts for Hero on Node 26 (README.md): links every package they load",
+  "homepage": "https://github.com/Stag-Org/hero#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Stag-Org/hero.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Stag-Org/hero/issues"
+  },
+  "license": "MIT",
+  "author": "Data Liberation Foundation",
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@stag-org/commons": "2.0.0-alpha.41",
+    "@stag-org/default-browser-emulator": "2.0.0-alpha.41",
+    "@stag-org/default-human-emulator": "2.0.0-alpha.41",
+    "@stag-org/execute-js-plugin": "2.0.0-alpha.41",
+    "@stag-org/hero": "2.0.0-alpha.41",
+    "@stag-org/hero-core": "2.0.0-alpha.41",
+    "@stag-org/hero-playground": "2.0.0-alpha.41",
+    "@stag-org/hero-plugin-utils": "2.0.0-alpha.41",
+    "@stag-org/hero-timetravel": "2.0.0-alpha.41",
+    "@stag-org/js-path": "2.0.0-alpha.41",
+    "@stag-org/net": "2.0.0-alpha.41",
+    "@stag-org/real-user-agents": "2.0.0-alpha.41",
+    "@stag-org/unblocked-agent": "2.0.0-alpha.41",
+    "@stag-org/unblocked-agent-mitm": "2.0.0-alpha.41",
+    "@stag-org/unblocked-agent-mitm-socket": "2.0.0-alpha.41",
+    "@stag-org/unblocked-specification": "2.0.0-alpha.41",
+    "better-sqlite3": "^12.10.0",
+    "ws": "^8.18.0"
+  },
+  "private": true
+}
