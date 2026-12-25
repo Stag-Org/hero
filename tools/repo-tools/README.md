@@ -57,7 +57,10 @@ is skipped.
 
 Lint and Test also runs `bin/undeclared-dependencies-check.js` from the repository root: it fails when a
 workspace package imports a package its `package.json` doesn't declare (a package listed in its
-`optionalImports` is one a tool loads only when someone installed it by hand). Not a bin of the package.
+`optionalImports` is one a tool loads only when someone installed it by hand). The files no workspace package
+owns (`docs/`, `scripts/`, `.github/scripts/` and the like) are checked against the root `package.json`; it
+stops at any folder with a `package.json` of its own, and skips `docker/`, whose files run inside the image.
+Since 2.0.2 it reads code in `data/` folders too. Not a bin of the package.
 
 Lint and Test runs `bin/published-check.js`, which fails when this folder differs from the published
 package of its version, so a change can't ship under a number DoubleAgent already installs. Not a bin

@@ -197,6 +197,9 @@ importers:
       '@lerna-lite/version':
         specifier: ^3.9.1
         version: 3.9.2(supports-color@7.2.0)(typescript@7.1.2)
+      '@stag-org/awaited-dom':
+        specifier: workspace:*
+        version: link:awaited-dom
       '@stag-org/execute-js-plugin':
         specifier: workspace:*
         version: link:plugins/execute-js
