@@ -1,7 +1,8 @@
 import { ChildProcess, spawn } from 'child_process';
 import * as ChromeLauncher from 'chrome-launcher';
 import { LaunchedChrome } from 'chrome-launcher';
-import * as CDP from 'chrome-remote-interface';
+// import = require: chrome-remote-interface exports a function, which a namespace import can't call (#375)
+import CDP = require('chrome-remote-interface');
 import ChromeApp from '@stag-org/chrome-app';
 import { getDownloadRequest } from '@stag-org/chrome-app/lib/installChrome';
 import Axios from 'axios';
@@ -157,6 +158,8 @@ export async function navigateDevtoolsToUrl(
     ]);
   } catch (err) {
     console.error('DEVTOOLS ERROR: ', err);
+    // the caller would otherwise wait for a page Chrome never loads (#375)
+    throw err;
   } finally {
     if (client) {
       await client.close();
