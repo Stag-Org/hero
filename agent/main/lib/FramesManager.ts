@@ -732,11 +732,16 @@ export default class FramesManager extends TypedEventEmitter<IFrameManagerEvents
 
   private onPageConsoleMessage(message: IConsoleEvents['page-message']): void {
     // Chrome's Console domain doesn't say which frame logged a message, only the document or script it came from:
-    // use the attached frame showing that document, else the main frame
+    // use the attached frame showing that document, else the main frame. Chrome names the document by the URL it
+    // committed, without the fragment, so compare that and not the frame's display url
     let frame = this.main;
     if (message.url) {
+      const documentUrl = message.url.split('#')[0];
       for (const candidate of this.activeFrames) {
-        if (candidate.url === message.url && candidate.devtoolsSession === this.devtoolsSession) {
+        if (
+          candidate.documentUrl === documentUrl &&
+          candidate.devtoolsSession === this.devtoolsSession
+        ) {
           frame = candidate;
           break;
         }
