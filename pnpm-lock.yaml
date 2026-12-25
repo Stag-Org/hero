@@ -1044,6 +1044,63 @@ importers:
         specifier: 2.0.0-alpha.41
         version: link:../testing
 
+  v26:
+    dependencies:
+      '@stag-org/commons':
+        specifier: 2.0.0-alpha.41
+        version: link:../commons
+      '@stag-org/default-browser-emulator':
+        specifier: 2.0.0-alpha.41
+        version: link:../plugins/default-browser-emulator
+      '@stag-org/default-human-emulator':
+        specifier: 2.0.0-alpha.41
+        version: link:../plugins/default-human-emulator
+      '@stag-org/execute-js-plugin':
+        specifier: 2.0.0-alpha.41
+        version: link:../plugins/execute-js
+      '@stag-org/hero':
+        specifier: 2.0.0-alpha.41
+        version: link:../client
+      '@stag-org/hero-core':
+        specifier: 2.0.0-alpha.41
+        version: link:../core
+      '@stag-org/hero-playground':
+        specifier: 2.0.0-alpha.41
+        version: link:../playground
+      '@stag-org/hero-plugin-utils':
+        specifier: 2.0.0-alpha.41
+        version: link:../plugin-utils
+      '@stag-org/hero-timetravel':
+        specifier: 2.0.0-alpha.41
+        version: link:../timetravel
+      '@stag-org/js-path':
+        specifier: 2.0.0-alpha.41
+        version: link:../js-path
+      '@stag-org/net':
+        specifier: 2.0.0-alpha.41
+        version: link:../net
+      '@stag-org/real-user-agents':
+        specifier: 2.0.0-alpha.41
+        version: link:../real-user-agents
+      '@stag-org/unblocked-agent':
+        specifier: 2.0.0-alpha.41
+        version: link:../agent/main
+      '@stag-org/unblocked-agent-mitm':
+        specifier: 2.0.0-alpha.41
+        version: link:../agent/mitm
+      '@stag-org/unblocked-agent-mitm-socket':
+        specifier: 2.0.0-alpha.41
+        version: link:../agent/mitm-socket
+      '@stag-org/unblocked-specification':
+        specifier: 2.0.0-alpha.41
+        version: link:../specification
+      better-sqlite3:
+        specifier: ^12.10.0
+        version: 12.11.1
+      ws:
+        specifier: ^8.18.0
+        version: 8.18.0
+
 packages:
 
   '@ampproject/remapping@2.3.0':

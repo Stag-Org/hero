@@ -1,6 +1,6 @@
 // Summarises Hero's own warnings/errors and page console errors for every session DB in a folder.
 // Chrome's stderr lines are counted but not listed (they are mostly GPU noise).
-// Usage: node v26/log-errors.cjs <hero-sessions dir> [dir whose node_modules has Hero]   (default: ./build)
+// Usage: node v26/log-errors.cjs <hero-sessions dir> [dir whose node_modules has Hero]   (default: v26/, whose package.json links them)
 const { createRequire } = require('node:module');
 const path = require('node:path');
 const fs = require('node:fs');
@@ -10,7 +10,7 @@ if (!sessionsDir) {
   console.error('usage: node v26/log-errors.cjs <ULX_DATA_DIR>/hero-sessions [hero dir]');
   process.exit(2);
 }
-const root = path.resolve(process.argv[3] || path.join(__dirname, '..', 'build'));
+const root = path.resolve(process.argv[3] || __dirname);
 const Database = createRequire(path.join(root, 'package.json'))('better-sqlite3');
 
 for (const f of fs.readdirSync(sessionsDir).filter(x => x.endsWith('.db'))) {

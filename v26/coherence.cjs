@@ -15,7 +15,7 @@
 //                       (eg https://httpbin.org/headers)
 //   --all               include long values (WebGL parameters, extensions, shader precision)
 //   --json              print JSON instead of a table
-//   --root <dir>        the folder whose build to use (default: ./build of this repo)
+//   --root <dir>        the folder whose node_modules has Hero (default: v26/, whose package.json links it)
 const { createRequire } = require('node:module');
 const fs = require('node:fs');
 const https = require('node:https');
@@ -66,7 +66,7 @@ function toHeaderPairs(json) {
 
 async function main() {
   const args = parseArgs(process.argv.slice(2));
-  const root = path.resolve(args.root || path.join(__dirname, '..', 'build'));
+  const root = path.resolve(args.root || __dirname);
   const req = createRequire(path.join(root, 'package.json'));
   process.env.ULX_DATA_DIR ||= fs.mkdtempSync(path.join(os.tmpdir(), 'hero-coherence-'));
 
@@ -74,9 +74,9 @@ async function main() {
   const { LoadStatus } = req('@stag-org/unblocked-specification/agent/browser/Location');
   const BrowserEmulator = req('@stag-org/default-browser-emulator').default;
   const { defaultBrowserEngine } = req('@stag-org/default-browser-emulator');
-  const collector = req(
-    path.join(root, 'plugins/default-browser-emulator/test/assets/identityCollector.js'),
-  );
+  // the emulator's own folder (its test assets are not published), wherever the root links it from
+  const emulatorDir = path.dirname(req.resolve('@stag-org/default-browser-emulator/package.json'));
+  const collector = req(path.join(emulatorDir, 'test/assets/identityCollector.js'));
 
   const chromeMajor = Number(defaultBrowserEngine.version.major);
   const selectorFor = osId => {
