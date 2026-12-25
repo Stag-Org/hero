@@ -120,7 +120,7 @@ jobs:
           # only a pull request's own run may skip: pushes to main, labeled, scheduled and manual runs always test,
           # and so does a diff that fails
           if [ "$EVENT" = pull_request ] && [ "$ACTION" != labeled ]; then
-            if files=$(git diff --name-only "$BASE...$HEAD") && [ -n "$files" ]; then
+            if files=$(git diff --name-only --no-renames "$BASE...$HEAD") && [ -n "$files" ]; then
               echo "$files"
               if ! grep -vE "$no_tests" <<< "$files" | grep -q . && ! grep -qx '.github/workflows/lint-and-test.yml' <<< "$files"; then
                 tests=false
@@ -477,11 +477,13 @@ jobs:
           for round in $(seq "$ROUNDS"); do
             start=$SECONDS
             ok=yes
-            pnpm exec vitest run --testTimeout=60000 \
-              /Worker.test.js /workerEmulation.test.js /coherence.test.js \
-              /stealthLeaks.test.js > "round-$round.log" 2>&1 || ok=no
-            pnpm exec vitest run --testTimeout=60000 /detection.test.js -t 'shared worker' \
-              >> "round-$round.log" 2>&1 || ok=no
+            # repository paths: Git Bash on Windows would turn a filter that starts with / into a Windows path (#364)
+            pnpm exec vitest run --testTimeout=60000 agent/main/test/Worker.test.js \
+              plugins/default-browser-emulator/test/workerEmulation.test.js \
+              plugins/default-browser-emulator/test/coherence.test.js end-to-end/test/stealthLeaks.test.js \
+              > "round-$round.log" 2>&1 || ok=no
+            pnpm exec vitest run --testTimeout=60000 plugins/default-browser-emulator/test/detection.test.js \
+              -t 'shared worker' >> "round-$round.log" 2>&1 || ok=no
             echo "Round $round of $ROUNDS: $([ $ok = yes ] && echo pass || echo FAIL) in $((SECONDS - start)) s"
             if [ $ok = no ]; then
               failed=$((failed + 1))
