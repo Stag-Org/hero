@@ -259,3 +259,164 @@ void test("the DoubleAgent server's addresses come from secrets, so the public l
   }
   assert.deepEqual(problems, []);
 });
+
+// The step's `working-directory:` for the `run:` key at `index`, or '' when the step has none
+function stepWorkingDirectory(lines, index) {
+  const keyIndent = indentOf(lines[index]) + (/^\s*- /.test(lines[index]) ? 2 : 0);
+  let start = index;
+  while (start > 0 && !/^\s*- /.test(lines[start])) start -= 1;
+  for (let i = start; i < lines.length; i += 1) {
+    if (i > start && lines[i].trim() && indentOf(lines[i]) < keyIndent) break;
+    if (i > start && /^\s*- /.test(lines[i]) && indentOf(lines[i]) + 2 === keyIndent) break;
+    const match = /^\s*(?:- )?working-directory:\s*(\S+)/.exec(lines[i]);
+    if (match) return match[1];
+  }
+  return '';
+}
+
+// A repository file in the tree as it is: a .js or .d.ts TypeScript compiles in place exists as its .ts (#59)
+function inRepo(path) {
+  if (Fs.existsSync(path)) return true;
+  const ts = path
+    .replace(/\.d\.ts$|\.js$/, '.ts')
+    .replace(/\.cjs$/, '.cts')
+    .replace(/\.mjs$/, '.mts');
+  return ts !== path && Fs.existsSync(ts);
+}
+
+// The lines of the block value under the key at `index`, which is indented `keyIndent`
+function childLines(lines, index, keyIndent) {
+  const block = [];
+  for (let i = index + 1; i < lines.length; i += 1) {
+    if (lines[i].trim() && indentOf(lines[i]) <= keyIndent) break;
+    block.push(lines[i]);
+  }
+  return block;
+}
+
+void test('every path a workflow checks out sparsely, and every repository script it runs, exists (#363)', () => {
+  // cone-mode sparse checkout doesn't check that a path exists, so a moved folder fails only when its script runs
+  const missing = [];
+  for (const { name, lines } of workflows) {
+    lines.forEach((line, i) => {
+      const match = /^(\s*)sparse-checkout:\s*(.*)$/.exec(line);
+      if (!match) return;
+      // another repository's checkout: its paths aren't in this one
+      let withStart = i;
+      while (withStart > 0 && !/^\s*with:/.test(lines[withStart])) withStart -= 1;
+      if (childKeys(lines, withStart).some(x => x.key === 'repository')) return;
+      const paths = /^[|>][-+]?\s*$/.test(match[2])
+        ? childLines(lines, i, match[1].length)
+        : [match[2]];
+      for (const path of paths.map(x => x.replace(/#.*/, '').trim()).filter(Boolean)) {
+        if (!Fs.existsSync(Path.join(root, path))) missing.push(`${name}:${i + 1}: ${path}`);
+      }
+    });
+
+    for (const { line, script } of runScripts(lines)) {
+      const workingDirectory = stepWorkingDirectory(lines, line - 1);
+      if (workingDirectory.includes('${{')) continue;
+      const base = Path.join(root, workingDirectory);
+      // a step that runs in a checkout of its own (eg path: hero) isn't checked here
+      if (!Fs.existsSync(base)) continue;
+      const topLevel = new Set(Fs.readdirSync(base));
+      for (const [, command, path] of script.matchAll(
+        /(^\s*|(?:&&|\|\||;|\||\b(?:node|bash|sh|tsx))\s+)?(?<![\w./$@{-])(?:\.\/)?([\w.@-]+(?:\/[\w.@-]+)+\.(?:sh|js|cjs|mjs|ts|py))(?![\w/-])/gm,
+      )) {
+        // a script it runs, or a path into one of the repository's folders
+        if (command === undefined && !topLevel.has(path.split('/')[0])) continue;
+        if (!inRepo(Path.join(base, path))) missing.push(`${name}:${line}: ${path}`);
+      }
+    }
+  }
+  assert.deepEqual(missing, []);
+});
+
+void test("no Vitest filter starts with '/', which Git Bash on Windows turns into a Windows path (#364)", () => {
+  const found = [];
+  for (const { name, lines } of workflows) {
+    for (const { line, script } of runScripts(lines)) {
+      for (const command of script.replace(/\\\n/g, ' ').split('\n')) {
+        const args = /\bvitest run\b(.*)/.exec(command)?.[1];
+        if (!args) continue;
+        for (const arg of args.split(/\s+/)) {
+          if (/^['"]?\//.test(arg)) found.push(`${name}:${line}: ${arg}`);
+        }
+      }
+    }
+  }
+  assert.deepEqual(found, []);
+});
+
+void test('the built Javascript branch has the compiled files, which the source tree ignores (#362)', t => {
+  const { lines } = workflows.find(x => x.name === 'js-branch.yml');
+  const publish = lines.findIndex(line => /^\s*- name: Publish branch\s*$/.test(line));
+  const { script } = runScripts(lines).find(x => x.line > publish + 1);
+  const all = script.split('\n');
+  // what it runs in build-dist before it commits, but setting the runner's global git identity
+  const staging = all
+    .slice(
+      all.findIndex(x => x.trim() === 'cd build-dist') + 1,
+      all.findIndex(x => /^\s*git commit /.test(x)),
+    )
+    .filter(x => !/git config --global/.test(x))
+    .join('\n');
+  if (spawnSync('git', ['--version']).status !== 0) {
+    t.skip('git is not installed');
+    return;
+  }
+
+  const dir = Fs.mkdtempSync(Path.join(Os.tmpdir(), 'built-js-'));
+  try {
+    const write = (file, text = file) => {
+      Fs.mkdirSync(Path.dirname(Path.join(dir, file)), { recursive: true });
+      Fs.writeFileSync(Path.join(dir, file), text);
+    };
+    // build-dist gets the source tree's ignore files (tools/repo-tools/copyWorkspaceFiles.js)
+    for (const file of ['.gitignore', 'examples/.gitignore']) {
+      write(file, Fs.readFileSync(Path.join(root, file), 'utf8'));
+    }
+    const built = [
+      'core/index.js',
+      'core/index.d.ts',
+      'core/index.js.map',
+      'core/index.cjs',
+      'client/index.js',
+      'plugins/default-browser-emulator/index.js',
+      'plugins/default-browser-emulator/data/config.json',
+      'agent/mitm-socket/install.js',
+      'agent/mitm-socket/dist/connect',
+      'examples/plugins-HelloHero.js',
+    ];
+    for (const file of [...built, 'node_modules/x/index.js', 'core/.env']) write(file);
+    const stage = () =>
+      spawnSync('bash', ['-e', '-c', staging], {
+        cwd: dir,
+        encoding: 'utf8',
+        env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' },
+      });
+
+    let result = stage();
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    const staged = spawnSync('git', ['ls-files'], { cwd: dir, encoding: 'utf8' }).stdout.split(
+      '\n',
+    );
+    assert.deepEqual(
+      built.filter(file => !staged.includes(file)),
+      [],
+    );
+    assert.deepEqual(
+      staged.filter(file => file.startsWith('node_modules/') || file.endsWith('.env')),
+      [],
+    );
+
+    // a build without its entry points doesn't get pushed
+    Fs.rmSync(Path.join(dir, '.git'), { recursive: true, force: true });
+    Fs.rmSync(Path.join(dir, 'core/index.js'));
+    result = stage();
+    assert.notEqual(result.status, 0, 'staged a build without core/index.js');
+    assert.match(result.stdout + result.stderr, /core\/index\.js/);
+  } finally {
+    Fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

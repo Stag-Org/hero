@@ -77,7 +77,7 @@ export default async function importMacOsVersions(): Promise<void> {
         return 0;
       }),
     );
-    await Fs.promises.writeFile(filePath, JSON.stringify(sorted, null, 2));
+    await Fs.promises.writeFile(filePath, `${JSON.stringify(sorted, null, 2)}\n`);
   } finally {
     await agent.close();
   }

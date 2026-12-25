@@ -75,7 +75,7 @@ cd "$research"
 for suite in detectors doubleAgent; do
   HERO_STEALTH_SCORE=1 NODE_ENV=test ULX_DATA_DIR=.data-test NODE_OPTIONS=--max-old-space-size=4096 \
     HERO_STEALTH_SCORE_REPORTS="$reports" DA_PROFILES_DATA_DIR="$profiles" \
-    pnpm exec jest "stealth-score/test/$suite.test.js" --runInBand --forceExit --testTimeout=120000 || status=1
+    pnpm exec vitest run "stealth-score/test/$suite.test.js" --testTimeout=120000 || status=1
 done
 
 echo

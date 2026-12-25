@@ -1,6 +1,5 @@
 import '@stag-org/commons/lib/SourceMapSupport';
 import BrowserProfiler from '@stag-org/unblocked-browser-profiler';
-import * as stableChromeVersions from '@stag-org/real-user-agents/data/stableChromeVersions.json';
 import * as Fs from 'fs';
 import * as Path from 'path';
 import ConfigJson from '../lib/json-creators/Config';
@@ -18,6 +17,7 @@ import { emulatorDataDir } from '../paths';
 import SpeechSynthesisJson from '../lib/json-creators/SpeechSynthesis';
 import FontsJson from '../lib/json-creators/Fonts';
 import StagedEmulatorData from '../lib/StagedEmulatorData';
+import chromeEngines, { IChromeEngines } from '../lib/chromeEngines';
 
 const userAgentIdsByBrowserId: { [browserId: string]: string[] } = {};
 
@@ -30,11 +30,11 @@ for (const userAgentId of BrowserProfiler.userAgentIds) {
 const forceRedoDom = process.argv[2] === 'force';
 
 async function generate(): Promise<void> {
-  const chromeEngines = stableChromeVersions.filter(x => x.majorVersion >= 115);
+  const engines = chromeEngines();
   // everything is written to staging copies first, and moved over the data only when all of it is complete (#179)
   const staged = new StagedEmulatorData(emulatorDataDir);
   try {
-    generateStaged(chromeEngines, staged);
+    generateStaged(engines, staged);
     staged.commit();
   } catch (error) {
     staged.discard();
@@ -43,14 +43,11 @@ async function generate(): Promise<void> {
 
   await Fs.promises.writeFile(
     Path.resolve(emulatorDataDir, `browserEngineOptions.json`),
-    JSON.stringify(chromeEngines, null, 2),
+    JSON.stringify(engines, null, 2),
   );
 }
 
-function generateStaged(
-  chromeEngines: typeof stableChromeVersions,
-  staged: StagedEmulatorData,
-): void {
+function generateStaged(engines: IChromeEngines, staged: StagedEmulatorData): void {
   for (const browserId of Object.keys(userAgentIdsByBrowserId).sort(
     (a, b) => Number(a.split('-').slice(1).join('.')) - Number(b.split('-').slice(1).join('.')),
   )) {
@@ -58,7 +55,7 @@ function generateStaged(
     if (process.env.BROWSER_ID && !browserId.includes(process.env.BROWSER_ID)) continue;
 
     const browserEngineId = EmulatorData.extractBrowserEngineId(browserId);
-    const browserEngineOption = chromeEngines.find(x => x.id === browserEngineId);
+    const browserEngineOption = engines.find(x => x.id === browserEngineId);
     const browserDir = staged.stage(EmulatorData.getEmulatorDir(browserId), {
       hasEngine: !!browserEngineOption,
     });

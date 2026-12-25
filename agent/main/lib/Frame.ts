@@ -65,6 +65,12 @@ export default class Frame extends TypedEventEmitter<IFrameEvents> implements IF
 
   public url?: string;
 
+  // the URL of the document the frame committed, as Chrome reports it: no fragment, data: left as is, and not changed
+  // by pushState or a hash change
+  public get documentUrl(): string | undefined {
+    return this.internalFrame?.url || undefined;
+  }
+
   public get isDefaultUrl(): boolean {
     return !this.url || this.url === ':' || this.url === DEFAULT_PAGE;
   }

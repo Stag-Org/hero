@@ -112,6 +112,7 @@ jobs:
           BROWSERSTACK_PARALLEL: ${{ vars.BROWSERSTACK_PARALLEL }}
 
       - name: 'Update Real UserAgent Stats'
+        id: update
         run: pnpm --filter @stag-org/real-user-agents run update
         working-directory: ./hero
 
@@ -141,7 +142,8 @@ jobs:
           commit_message: 'chore(profiles): automatic updates'
 
       - uses: stefanzweifel/git-auto-commit-action@ba8f12b1ba51822476f48735ae8e6308bd9f8be6 # v7
-        if: ${{ always() && !inputs.dry_run }}
+        # the user agents and stats only once the update has run through; profiles collected are committed above (#371)
+        if: ${{ always() && !inputs.dry_run && steps.update.outcome == 'success' }}
         with:
           branch: main
           repository: ./hero

@@ -19,7 +19,7 @@ export default async function importChromiumData(): Promise<void> {
     }
   })()`);
     const filePath = getDataFilePath('chromiumBuildVersions.json');
-    await Fs.promises.writeFile(filePath, JSON.stringify(versions, null, 2));
+    await Fs.promises.writeFile(filePath, `${JSON.stringify(versions, null, 2)}\n`);
   } finally {
     await agent.close();
   }

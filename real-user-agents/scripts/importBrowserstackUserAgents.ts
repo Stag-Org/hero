@@ -80,7 +80,7 @@ export default async function importBrowserstackUserAgents(): Promise<void> {
 
   await queue.onIdle();
   await queue.onEmpty();
-  Fs.writeFileSync(userAgentsPath, JSON.stringify(userAgentsData, null, 2));
+  Fs.writeFileSync(userAgentsPath, `${JSON.stringify(userAgentsData, null, 2)}\n`);
   console.log('---------------------');
   console.log(`FINISHED ${todoList.length} browsers`);
   setTimeout(() => process.exit(), 10e3).unref();

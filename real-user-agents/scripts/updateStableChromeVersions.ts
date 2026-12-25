@@ -67,7 +67,10 @@ export default async function updateStableChromeVersions(): Promise<void> {
     });
   }
 
-  await Fs.promises.writeFile(chromeVersionsPath, JSON.stringify(supportedVersions, null, 2));
+  await Fs.promises.writeFile(
+    chromeVersionsPath,
+    `${JSON.stringify(supportedVersions, null, 2)}\n`,
+  );
   console.log('---------------------');
   console.log(`FINISHED exporting supported browsers`);
 }
