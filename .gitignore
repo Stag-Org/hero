@@ -1,0 +1,58 @@
+node_modules
+package-lock.json
+pnpm-debug.log
+
+coverage
+.DS_Store
+tsconfig.tsbuildinfo
+
+.idea/
+
+**/.env
+
+.cache-test
+
+**/build/
+/build-dist/
+
+emulators/data/DOM-*.json
+# emulator data generation stages its output here (left behind only if a run is killed)
+/.emulator-data-staging-*
+
+/.mitm-ca
+.data
+.gh
+**/dist
+/.eslintcache
+/.network.db
+connect
+
+.history/
+.vscode/
+
+build
+build-dist
+
+# TypeScript compiles in place (#59): x.js, x.d.ts and x.js.map are written beside x.ts. A JavaScript or
+# declaration file you write yourself needs "git add -f" once; after that git tracks it as usual.
+/.data-test
+/research/.data-test
+/research/.data
+browserstack.err
+
+agent/mitm-socket/dist
+/real-user-agents/local.log
+
+paths.local.json
+
+# Devenv
+.devenv*
+devenv.local.nix
+
+# direnv
+.direnv
+/research/double-agent/collect/certs/server.key
+
+# Stealth Score full reports stay on the machine that ran the suite
+research/stealth-score/reports/
+build-docs
