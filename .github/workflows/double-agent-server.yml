@@ -3,7 +3,7 @@ name: DA Server
 # Starts, stops or reports the EC2 instance the DoubleAgent collect server runs on, so nobody needs an AWS
 # login on their own machine to do it. Signs in to AWS with GitHub's OIDC token: the IAM role only trusts
 # runs from this repository's main branch, and may only start, stop and describe that one instance.
-# One-time AWS setup and how to use it: double-agent/server/README.md ("Starting and stopping the server").
+# One-time AWS setup and how to use it: research/double-agent/server/README.md ("Starting and stopping the server").
 # Needs:
 #   secrets   DA_AWS_ROLE_ARN, DA_INSTANCE_ID (secrets, so the account and instance ids are masked in logs), plus
 #             DA_CONTROLLER_TOKEN (collect-controller's token) to wait for the server and check it,
@@ -54,7 +54,7 @@ jobs:
           [ -n "$INSTANCE_ID" ] || missing+=("secret DA_INSTANCE_ID")
           [ -n "$REGION" ] || missing+=("variable DA_AWS_REGION")
           if [ ${#missing[@]} -gt 0 ]; then
-            echo "::error::Missing ${missing[*]}. Run double-agent/server/aws-github-role.sh once; see double-agent/server/README.md."
+            echo "::error::Missing ${missing[*]}. Run research/double-agent/server/aws-github-role.sh once; see research/double-agent/server/README.md."
             exit 1
           fi
           # a job's if can't read secrets, so the smoke test's condition comes from here
@@ -95,7 +95,7 @@ jobs:
               # pm2 starts DoubleAgent at boot; wait until collect-controller answers from outside
               if [ -n "$MAIN_DOMAIN" ]; then
                 if [ -z "$DA_CONTROLLER_TOKEN" ]; then
-                  echo "::error::Set the repository secret DA_CONTROLLER_TOKEN, collect-controller's token (double-agent/server/README.md)."
+                  echo "::error::Set the repository secret DA_CONTROLLER_TOKEN, collect-controller's token (research/double-agent/server/README.md)."
                   exit 1
                 fi
                 for i in $(seq 1 60); do
@@ -111,7 +111,7 @@ jobs:
                     exit 1
                   fi
                   if [ "$i" = 60 ]; then
-                    echo "::error::The instance is running, but collect-controller didn't answer on port 3000 within 5 minutes. Is port 3000 open to GitHub's runners (CONTROLLER_ALLOW_FROM in double-agent/server/README.md)? Otherwise look at pm2 logs da on the server, or redeploy with the Rsync workflow."
+                    echo "::error::The instance is running, but collect-controller didn't answer on port 3000 within 5 minutes. Is port 3000 open to GitHub's runners (CONTROLLER_ALLOW_FROM in research/double-agent/server/README.md)? Otherwise look at pm2 logs da on the server, or redeploy with the Rsync workflow."
                     exit 1
                   fi
                   sleep 5
