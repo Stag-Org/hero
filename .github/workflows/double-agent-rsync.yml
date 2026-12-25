@@ -1,7 +1,7 @@
 name: Rsync
 
 # Deploys double-agent/ to the DoubleAgent collect server and restarts it under pm2 as `da`.
-# Server setup: double-agent/server/README.md. Needs:
+# Server setup: research/double-agent/server/README.md. Needs:
 #   secrets   SSH_KEY, KNOWN_HOSTS, DA_CONTROLLER_TOKEN (collect-controller's token, written to the server's .env),
 #             DA_SERVER (the server's address), DA_MAIN_DOMAIN and DA_CROSS_DOMAIN for the smoke test, and
 #             optionally PACKAGES_TOKEN, see below. The addresses are secrets so this public log shows *** for them.
