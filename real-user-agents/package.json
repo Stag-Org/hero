@@ -3,7 +3,7 @@
   "version": "2.0.0-alpha.41",
   "description": "Real User Agents is a library created for use in the Unblocked and Ulixee projects. It sources real user agent strings from BrowserStack browsers, Chromium source control, and Statcounter statistics so that current, popular user agent strings can be generated for automation software.",
   "scripts": {
-    "update": "node ./scripts/update run && prettier data/**/*.json --write",
+    "update": "node ./scripts/update run",
     "update:agents": "export $(cat .env | xargs) && node -e 'require(\"./scripts/importBrowserstackUserAgents.js\").default()'"
   },
   "dependencies": {
