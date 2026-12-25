@@ -464,6 +464,8 @@ jobs:
           ULX_DEFAULT_BROWSER_ID: ${{ matrix.browser }}
           NODE_OPTIONS: --max-old-space-size=4096
           ROUNDS: ${{ inputs.worker_stress_rounds }}
+          # Hero's own log, for how each Chrome closed: on its own, after a timeout, or by a kill that failed (#390)
+          DEBUG: ulx
         run: |
           # keep every core busy, like `yes` on every core in the Linux check for #44
           cores=$(node -p "require('os').availableParallelism()")
@@ -487,6 +489,8 @@ jobs:
             pnpm exec vitest run --testTimeout=60000 plugins/default-browser-emulator/test/detection.test.js \
               -t 'shared worker' >> "round-$round.log" 2>&1 || ok=no
             echo "Round $round of $ROUNDS: $([ $ok = yes ] && echo pass || echo FAIL) in $((SECONDS - start)) s"
+            grep -E 'CloseTimedOut|KillFailed' "round-$round.log" || true
+            echo "Chrome closes: $(grep -c 'ProcessExited' "round-$round.log" || true) exited, $(grep -c 'CloseTimedOut' "round-$round.log" || true) timed out, $(grep -c 'KillFailed' "round-$round.log" || true) failed kills"
             if [ $ok = no ]; then
               failed=$((failed + 1))
               grep -E 'FAIL|Tests ' "round-$round.log" || true
