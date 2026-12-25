@@ -490,6 +490,10 @@ jobs:
             if [ $ok = no ]; then
               failed=$((failed + 1))
               grep -E 'FAIL|Tests ' "round-$round.log" || true
+              # the whole log, folded: a file can fail with every test passed, and only the log says why
+              echo "::group::Round $round log"
+              cat "round-$round.log"
+              echo "::endgroup::"
             fi
           done
           echo "Worker stress: $failed of $ROUNDS rounds failed on $RUNNER_OS with $cores busy cores"
