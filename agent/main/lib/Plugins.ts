@@ -135,7 +135,7 @@ export default class Plugins implements IUnblockedPlugins {
     if (!this.profile.browserEngine && !pluginClasses?.length) {
       try {
         this.profile.browserEngine = ChromeEngine.default();
-      } catch (e) {
+      } catch {
         this.profile.logger?.warn('Default Chrome Browser could not be found', {
           packageId: ChromeEngine.defaultPackageName,
         });

@@ -393,6 +393,7 @@ test('uses the session upstream proxy', async () => {
   const server = await Helpers.runHttpsServer((req, res) => res.end('through the proxy'));
   const proxyServer = http.createServer();
   const proxy = createProxy(proxyServer);
+  proxy.authenticate = Helpers.isLocalProxyRequest;
   let connects = 0;
   proxy.on('connect', () => (connects += 1));
   await new Promise<void>(resolve => proxy.listen(0, resolve));

@@ -1,0 +1,12 @@
+// The scripts that run in pages must not read members of Object or Reflect: a page can replace them, and the
+// browser emulator's scripts use the references _utils.ts captures before any page script runs. (ESLint's
+// no-restricted-properties on every own property of Object and Reflect did this before Biome.)
+language js
+
+`$global.$member` where {
+  $global <: or { `Object`, `Reflect` },
+  register_diagnostic(
+    span = $global,
+    message = "Scripts that run in pages must not use Object or Reflect members directly: a page can replace them. Use the references _utils.ts captures."
+  )
+}

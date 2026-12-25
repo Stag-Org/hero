@@ -11,10 +11,10 @@ that, plus a postinstall patch for people who use upstream's npm-published `@uli
 | File | Change | Why |
 |---|---|---|
 | `core/package.json` | `better-sqlite3` `^11.1.2` → `^12.10.0` | 11.x has no Node 26 binary and fails to compile against Node 26's V8 (`PropertyCallbackInfo::This`, `Object::GetPrototype`, `Context::GetIsolate` were removed). 12.10.0 added Node 26 prebuilds. |
-| `agent/main/package.json` | `@ulixee/chrome-139-0` → `@ulixee/chrome-143-0` | 143 is the newest Chrome with Ulixee emulation data (`browser-emulator-builder/data` already has it; `real-user-agents/data` lists agents up to 148). |
+| `agent/main/package.json` | `@ulixee/chrome-139-0` → `@ulixee/chrome-143-0` | 143 is the newest Chrome with Ulixee emulation data (`emulator-data` already has it; `real-user-agents/data` lists agents up to 148). |
 | `package.json`, `agent/testing/package.json` | `engines.node` `>=18` → `>=20` | `better-sqlite3` 12 no longer supports Node 18. |
 | `yarn.lock` | Chrome 143, `better-sqlite3` 12.11.1, `yargs` 17.7.2 → 17.7.3 | yargs 17.7.2 can't be loaded via `require('yargs/yargs')` on Node 26 (its extensionless CommonJS file sits in a `"type": "module"` package, which Node 26 now runs as ESM). 17.7.3 fixes that. Nothing else in the lockfile moved. |
-| `double-agent-stacks/data/external/userAgentConfig.json` | `chrome-139-0, chrome-138-0` → `chrome-143-0, chrome-142-0` | What `syncLatestAgentIds.ts` writes for the new default browser. |
+| `research/double-agent-stacks/data/external/userAgentConfig.json` | `chrome-139-0, chrome-138-0` → `chrome-143-0, chrome-142-0` | What `syncLatestAgentIds.ts` writes for the new default browser. |
 | `.github/workflows/lint-and-test.yml` | Test matrix runs Node 26 only (was 20 and 22), including the older-Chrome jobs; `PUPPETEER_SKIP_DOWNLOAD`; lint runs on the Ubuntu job again | Lint was tied to Node 18, which upstream had already dropped from the matrix, so it had stopped running. It passes on Node 26 (662 files, 0 errors). Puppeteer: see "Known Node 26 issues" below. |
 | `agent/main/lib/MacChromeBundle.ts`, `agent/main/lib/Browser.ts` | On macOS, before launch, Hero's downloaded Chrome gets the bundle ID `org.ulixee.chrome` and is re-signed ad hoc | Otherwise GoogleUpdater takes it for the Mac's Google Chrome and replaces it with the current release. See "The Hero fix" below. |
 | `.github/workflows/{js-branch,double-agent-probes,double-agent-rsync,emulator-data,profile-doms,new-profiles}.yml` | `node-version` `18`/`20` → `26`; `PUPPETEER_SKIP_DOWNLOAD` | None of these jobs runs DoubleAgent's puppeteer runner. |
@@ -26,9 +26,9 @@ that, plus a postinstall patch for people who use upstream's npm-published `@uli
 | What | Change |
 |---|---|
 | Package names | The 17 published packages are now `@stag-org/*`: `commons`, `net`, `js-path`, `hero`, `hero-core`, `hero-interfaces`, `hero-playground`, `hero-plugin-utils`, `hero-timetravel`, `real-user-agents`, `default-browser-emulator`, `default-human-emulator`, `execute-js-plugin`, `unblocked-agent`, `unblocked-agent-mitm`, `unblocked-agent-mitm-socket`, `unblocked-specification` (1,676 references in 485 files). `commons` and `net` count because `package.dist.json` publishes them. Unchanged: the private workspace packages (`@ulixee/hero-testing`, `@ulixee/double-agent-stacks`, …), Ulixee's own packages this repo depends on (`@ulixee/chrome-143-0`, `awaited-dom`, `chrome-app`, `repo-tools`), and the changelogs. |
-| Publishing | Each published `package.json` has `publishConfig.registry` set to `https://npm.pkg.github.com`; the root `package.json`'s `repository` (copied into every published package) is `Stag-Org/hero`; `.npmrc` and `double-agent/.npmrc` map `@stag-org` to GitHub Packages, like other Stag-Org repos. |
-| Data repos | `.gitmodules`, the data workflows, `browser-profiler/main/scripts/cloneData.ts` and `default-browser-emulator/bin/downloadData.ts` use the Stag-Org forks of `browser-profile-data`, `double-agent-probes` and `unblocked-emulator-data`. |
-| Server | `collect-controller`'s `prod` script no longer hardcodes Ulixee's domains, `double-agent/.env.defaults` no longer names Ulixee's server, `browser-profiler/.env.defaults` points at `localhost`, and the workflows take the server from repository secrets (below). `js-branch.yml` pushes its `-built-js` branch to this repo instead of `ulixee/hero`. |
+| Publishing | Each published `package.json` has `publishConfig.registry` set to `https://npm.pkg.github.com`; the root `package.json`'s `repository` (copied into every published package) is `Stag-Org/hero`; `.npmrc` and `research/double-agent/.npmrc` map `@stag-org` to GitHub Packages, like other Stag-Org repos. |
+| Data repos | `.gitmodules`, the data workflows, `research/browser-profiler/main/scripts/cloneData.ts` and `default-browser-emulator/bin/downloadData.ts` use the Stag-Org forks of `browser-profile-data`, `double-agent-probes` and `unblocked-emulator-data`. |
+| Server | `collect-controller`'s `prod` script no longer hardcodes Ulixee's domains, `research/double-agent/.env.defaults` no longer names Ulixee's server, `research/browser-profiler/.env.defaults` points at `localhost`, and the workflows take the server from repository secrets (below). `js-branch.yml` pushes its `-built-js` branch to this repo instead of `ulixee/hero`. |
 
 ## Known Node 26 issues this branch does not fix
 
@@ -61,8 +61,8 @@ Upstream ran them with Ulixee's own credentials and server, which a fork can't u
 | `DA_COLLECT_CONTROLLER_HOST` | Its collect-controller, e.g. `http://da.example.com:3000` (Profiles, Profile:DOM: the BrowserStack browsers get their test assignments from it) |
 | `DA_MAIN_DOMAIN`, `DA_CROSS_DOMAIN` | Its two domains (DA Server, Rsync and DA Check check them; Profiles and Profile:DOM name them so their logs mask them). The four DoubleAgent addresses are secrets so the public logs show `***` for them |
 
-**The DoubleAgent server** (the code is `double-agent/` in this repo; `pnpm run prod` runs `collect-controller`).
-[`double-agent/server/README.md`](../double-agent/server/README.md) has the scripts that set it up, deploy it and check it:
+**The DoubleAgent server** (the code is `research/double-agent/` in this repo; `pnpm run prod` runs `collect-controller`).
+[`research/double-agent/server/README.md`](../research/double-agent/server/README.md) has the scripts that set it up, deploy it and check it:
 
 - A Linux machine with root (the TCP plugin captures packets) and ports 80, 443 and 3001–20000 open, plus 3000 for
   the machines that run assignments (see the server README's "collect-controller's token").
@@ -156,17 +156,22 @@ The repository uses pnpm 12 (`devEngines` in `package.json`). Node 26 doesn't sh
 install pnpm on its own (https://pnpm.io/installation):
 
 ```bash
-git submodule update --init --depth 1 browser-emulator-builder/data
+git submodule update --init --depth 1 emulator-data
 PUPPETEER_SKIP_DOWNLOAD=1 pnpm install --frozen-lockfile
 pnpm run tsc
-cd build && PUPPETEER_SKIP_DOWNLOAD=1 pnpm install
+pnpm --filter @stag-org/unblocked-agent-mitm-socket run build
 ```
 
-`pnpm run build` does the same but also rebuilds the MITM socket from source, which needs Go 1.27 (uTLS `master` requires it).
+TypeScript compiles in place: each `.js` is written beside its `.ts`, and everything runs from there. The
+last line downloads the MITM socket, or builds it with Go when there's no download for the version.
+`pnpm run build` does all of this but always rebuilds the MITM socket from source, which needs Go 1.27
+(uTLS `master` requires it).
 
 ## The scripts
 
-All of them default to this repo's `build/` folder; pass another folder (any directory whose `node_modules`
+All of them load Hero from this folder by default: `v26/package.json` is a private workspace package that
+declares every package they load, so `pnpm install` links them into `v26/node_modules` (the install is
+isolated, so the root `node_modules` doesn't have them). Pass another folder (any directory whose `node_modules`
 contains Hero) as the argument to test an installed copy instead. Set `BROWSERS_DIR` if Chrome was installed
 somewhere other than Ulixee's default cache.
 

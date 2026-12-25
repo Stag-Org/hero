@@ -4,7 +4,7 @@
  * - Node.js: package.json engines, and the version the Test Matrix runs
  * - operating systems: the Test Matrix's jobs
  * - Chrome: the default Chrome package (agent/main), the older versions the weekly run tests, and the versions and
- *   operating systems with emulator data (browser-emulator-builder/data)
+ *   operating systems with emulator data (emulator-data)
  *
  *   node scripts/support-matrix.js          rewrite the README section
  *   node scripts/support-matrix.js --check  fail if the README section is out of date (run in CI)
@@ -58,10 +58,10 @@ function collect() {
     .map(x => Number(x[1]))
     .sort((a, b) => b - a)[0];
 
-  const dataDir = Path.join(root, 'browser-emulator-builder/data');
+  const dataDir = Path.join(root, 'emulator-data');
   if (!Fs.existsSync(dataDir) || !Fs.readdirSync(dataDir).some(x => x.startsWith('as-chrome-'))) {
     throw new Error(
-      'The emulator data submodule is missing: git submodule update --init browser-emulator-builder/data',
+      'The emulator data submodule is missing: git submodule update --init emulator-data',
     );
   }
   const chromeData = Fs.readdirSync(dataDir)
@@ -107,7 +107,7 @@ function render(data) {
   ];
   if (older.length) {
     lines.push(
-      `  - Chrome ${older[older.length - 1].major} to ${older[0].major}: ${older.length} versions with data from before the fork (see \`browser-emulator-builder/data\`)`,
+      `  - Chrome ${older[older.length - 1].major} to ${older[0].major}: ${older.length} versions with data from before the fork (see \`emulator-data\`)`,
     );
   }
   lines.push(
@@ -130,7 +130,6 @@ function main() {
   const updated = readme.slice(0, startIndex) + section + readme.slice(endIndex + end.length);
   if (process.argv.includes('--check')) {
     if (updated !== readme) {
-      // eslint-disable-next-line no-console
       console.error('README.md support matrix is out of date: run node scripts/support-matrix.js');
       process.exit(1);
     }

@@ -1,6 +1,4 @@
-// eslint-disable-next-line import/no-unresolved -- resolved through the SDK's package exports
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-// eslint-disable-next-line import/no-unresolved -- resolved through the SDK's package exports
 import { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
 import HeroMcpSession, { IHeroMcpOptions, ToolError } from './HeroMcpSession';

@@ -630,7 +630,7 @@ export default class NetworkManager extends TypedEventEmitter<IBrowserNetworkEve
         requestId,
       });
       return Buffer.from(body.body, body.base64Encoded ? 'base64' : undefined);
-    } catch (e) {
+    } catch {
       return null;
     }
   }

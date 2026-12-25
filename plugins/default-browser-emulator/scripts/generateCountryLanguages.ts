@@ -6,7 +6,7 @@
  * language, and whether the language is official), pinned to one CLDR release so a run always gives
  * the same file. Run it again only to move to a newer CLDR release:
  *
- *   pnpm exec ts-node plugins/default-browser-emulator/scripts/generateCountryLanguages.ts
+ *   pnpm exec tsx plugins/default-browser-emulator/scripts/generateCountryLanguages.ts
  *
  * Rules:
  * - Candidates are the country's official (or de facto official) languages that Chrome's interface is
@@ -114,7 +114,7 @@ async function main(): Promise<void> {
 //
 // Country code (ISO 3166-1 alpha-2) -> [browser language list, weight]. The weight is the share of the
 // country's population that speaks the language, in percent.
-// prettier-ignore
+// biome-ignore format: one country per line, as the generator writes them
 const countryLanguages: Record<string, [languages: string, weight: number][]> = {
 ${lines.join('\n')}
 };
@@ -122,12 +122,10 @@ ${lines.join('\n')}
 export default countryLanguages;
 `;
   Fs.writeFileSync(outputPath, source);
-  // eslint-disable-next-line no-console
   console.log(`Wrote ${Object.keys(countries).length} countries to ${outputPath}`);
 }
 
 main().catch(error => {
-  // eslint-disable-next-line no-console
   console.error(error);
   process.exitCode = 1;
 });

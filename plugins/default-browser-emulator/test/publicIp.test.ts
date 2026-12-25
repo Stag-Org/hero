@@ -97,7 +97,7 @@ test("caches this machine's IP for each lookup service for a limited time", asyn
   await expect(lookupPublicIp(urlB)).resolves.toBe('203.0.113.2');
 
   const now = Date.now();
-  const dateNow = jest.spyOn(Date, 'now').mockReturnValue(now + 10 * 60e3);
+  const dateNow = vi.spyOn(Date, 'now').mockReturnValue(now + 10 * 60e3);
   try {
     await expect(lookupPublicIp(urlA)).resolves.toBe('203.0.113.3');
   } finally {
@@ -114,7 +114,7 @@ test("doesn't answer a lookup through a proxy with this machine's cached IP", as
   ip = '203.0.113.4';
   const proxy = await startProxy();
   const proxyUrl = `http://127.0.0.1:${(proxy.address() as AddressInfo).port}`;
-  const connect = jest.fn();
+  const connect = vi.fn();
   proxy.on('connect', connect);
   const session = new RequestSession('proxied-lookup', {}, TestLogger.forTest(module), proxyUrl);
   Helpers.needsClosing.push(session);
@@ -158,7 +158,7 @@ test('should override webrtc ip', async () => {
   });
   const browserPlugin = agent.plugins.instances[0] as BrowserEmulator;
   // @ts-expect-error
-  const domSpy = jest.spyOn(browserPlugin.domOverridesBuilder, 'add');
+  const domSpy = vi.spyOn(browserPlugin.domOverridesBuilder, 'add');
   Helpers.needsClosing.push(agent);
   const page = await agent.newPage();
   expect(domSpy).toHaveBeenCalledWith('webrtc', {
@@ -189,7 +189,7 @@ test('should override webrtc ip when mitm disabled', async () => {
   });
   const browserPlugin = agent.plugins.instances[0] as BrowserEmulator;
   // @ts-expect-error
-  const domSpy = jest.spyOn(browserPlugin.domOverridesBuilder, 'add');
+  const domSpy = vi.spyOn(browserPlugin.domOverridesBuilder, 'add');
   Helpers.needsClosing.push(agent);
   const page = await agent.newPage();
   expect(domSpy).toHaveBeenCalledWith('webrtc', {
@@ -214,6 +214,7 @@ async function startProxy() {
   const proxyPromise = createPromise();
   const server = http.createServer();
   const proxy = createProxy(server);
+  proxy.authenticate = Helpers.isLocalProxyRequest;
   proxy.listen(0, () => {
     proxyPromise.resolve();
   });

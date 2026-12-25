@@ -1,0 +1,26 @@
+packages:
+  - analyze
+  - analyze/plugins/*
+  - collect
+  - collect/plugins/*
+  - collect-controller
+  - config
+  - docs
+  - tls-server
+  - runner
+
+# Yarn 1 put every dependency in one flat node_modules, and some packages still import ones they
+# don't declare. Keep that layout until they do.
+nodeLinker: hoisted
+# Workspace packages depend on each other by exact version, not workspace:*
+linkWorkspacePackages: true
+
+# pnpm runs dependencies' install scripts only for the packages listed here
+allowBuilds:
+  pcap: true # optional native module for the TCP plugin; needs libpcap-dev
+minimumReleaseAgeExclude:
+  - '@stag-org/commons@2.0.0-alpha.41'
+  - '@stag-org/js-path@2.0.0-alpha.41'
+  - '@stag-org/real-user-agents@2.0.0-alpha.41'
+  - '@stag-org/unblocked-specification@2.0.0-alpha.41'
+  - '@stag-org/repo-tools@2.0.0'

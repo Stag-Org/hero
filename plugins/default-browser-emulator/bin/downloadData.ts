@@ -43,7 +43,6 @@ const url = 'https://github.com/Stag-Org/unblocked-emulator-data/archive/refs/he
   });
 })()
   .then(() => {
-    // eslint-disable-next-line no-console
     console.info('Browser data downloaded successfully');
     process.exit(0);
     return null;

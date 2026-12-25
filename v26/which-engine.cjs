@@ -1,9 +1,9 @@
 // Prints which Chrome Hero's default browser emulator will use (honours ULX_DEFAULT_BROWSER_ID).
-// Usage: node v26/which-engine.cjs [dir whose node_modules has Hero]   (default: ./build)
+// Usage: node v26/which-engine.cjs [dir whose node_modules has Hero]   (default: v26/, whose package.json links them)
 const { createRequire } = require('node:module');
 const path = require('node:path');
 
-const root = path.resolve(process.argv[2] || path.join(__dirname, '..', 'build'));
+const root = path.resolve(process.argv[2] || __dirname);
 const req = createRequire(path.join(root, 'package.json'));
 // This branch names Hero's packages @stag-org/*; upstream's npm releases are @ulixee/*. Use whichever is installed.
 const scope =

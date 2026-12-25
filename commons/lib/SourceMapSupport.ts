@@ -120,10 +120,7 @@ export class SourceMapSupport {
     return position;
   }
 
-  static retrieveSourceMap(
-    source: string,
-    overrideSourceRoot?: string,
-  ): ISourceMap {
+  static retrieveSourceMap(source: string, overrideSourceRoot?: string): ISourceMap {
     const cacheKey = this.getCacheKey(source);
     const cached = this.sourceMapCache[cacheKey];
     if (cached) return cached;
@@ -134,7 +131,6 @@ export class SourceMapSupport {
 
     let match: RegExpExecArray | null;
     const fileData = SourceLoader.getFileContents(source) ?? '';
-    // eslint-disable-next-line no-cond-assign
     while ((match = sourceMapUrlRegex.exec(fileData))) {
       sourceMappingURL = match[1];
     }
@@ -162,7 +158,6 @@ export class SourceMapSupport {
         });
         sourceMapData = sourceMapJson;
       }
-      // eslint-disable-next-line no-multi-assign
       // sourceMapData is only set when a sourceMappingURL was found
       const url = sourceMappingURL as string;
       const sourceMap = {
@@ -191,7 +186,6 @@ export class SourceMapSupport {
         if (content.some(x => x !== null)) sourceMap.map.sourcesContent = content;
       }
     } else {
-      // eslint-disable-next-line no-multi-assign
       this.sourceMapCache[cacheKey] = {
         url: null,
         map: null,
@@ -311,7 +305,6 @@ export class SourceMapSupport {
 
 SourceMapSupport.install();
 
-// eslint-disable-next-line @typescript-eslint/explicit-function-return-type
 const ErrorPrototypeToString = (err: Error): string => Error.prototype.toString.call(err);
 
 // This is copied almost verbatim from the V8 source code at
@@ -466,7 +459,7 @@ function supportRelativeURL(file: string, url: string): string {
       return url;
     }
     return path.join(file, '..', url);
-  } catch (e) {
+  } catch {
     return url;
   }
 }
@@ -483,7 +476,7 @@ function matchStyleOfPathOrUrl(matchStyleOf: string, pathOrUrl: string): string 
       }
     }
     return pathOrUrl;
-  } catch (e) {
+  } catch {
     return pathOrUrl;
   }
 }

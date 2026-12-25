@@ -19,12 +19,12 @@ name: Test Matrix
 # Pushes and pull requests that change only documentation (Markdown files and docs/links.yaml) skip this workflow:
 # nothing it builds or tests reads them. The README support matrix check runs in "Check Docs" instead, on every push.
 #
-# Pull requests that change only other workflows (or their rule tests) skip the build and Jest: the "What changed"
+# Pull requests that change only other workflows (or their rule tests) skip the build and Vitest: the "What changed"
 # job decides, and "Workflow rules" checks every workflow on every run. A change to this file still runs everything.
 # Pushes to main always run everything: Release ships a commit only if its own run passed, and a run with its tests
 # skipped would pass after a commit whose tests failed.
 #
-# On Linux the default Chrome's suite is split across parallel jobs: Jest's --shard, in three parts headless and two on
+# On Linux the default Chrome's suite is split across parallel jobs: Vitest's --shard, in three parts headless and two on
 # a virtual display (#54). macOS, Windows, the older Chrome versions and the worker stress rounds stay one job each.
 #
 # Pushes run it on main only; any other branch runs it through its pull request. ('*' also left out every branch
@@ -96,6 +96,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       tests: ${{ steps.diff.outputs.tests }}
+      research: ${{ steps.diff.outputs.research }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -111,22 +112,101 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
-          # Files no Jest test, lint or build reads: other workflows (Workflow rules checks them), their rule tests,
+          # Files no Vitest test, lint or build reads: other workflows (Workflow rules checks them), their rule tests,
           # issue templates, and what paths-ignore already skips. This workflow itself is not one of them.
           no_tests='^(\.github/workflows/[^/]+\.ya?ml|\.github/scripts/workflows\.test\.js|\.github/ISSUE_TEMPLATE/.*|.*\.md|docs/links\.yaml)$'
           tests=true
+          research=true
           # only a pull request's own run may skip: pushes to main, labeled, scheduled and manual runs always test,
           # and so does a diff that fails
           if [ "$EVENT" = pull_request ] && [ "$ACTION" != labeled ]; then
-            if files=$(git diff --name-only "$BASE...$HEAD") && [ -n "$files" ]; then
+            if files=$(git diff --name-only --no-renames "$BASE...$HEAD") && [ -n "$files" ]; then
               echo "$files"
               if ! grep -vE "$no_tests" <<< "$files" | grep -q . && ! grep -qx '.github/workflows/lint-and-test.yml' <<< "$files"; then
                 tests=false
               fi
+              # the research tools' job: only for research/ or the product code it uses (#59)
+              research=$(node .github/scripts/research-affected.js <<< "$files")
             fi
           fi
+          if [ "$tests" = false ]; then research=false; fi
           echo "tests=$tests" >> "$GITHUB_OUTPUT"
+          echo "research=$research" >> "$GITHUB_OUTPUT"
           echo "Run the build and tests: $tests" >> "$GITHUB_STEP_SUMMARY"
+          echo "Run the research tools' tests: $research" >> "$GITHUB_STEP_SUMMARY"
+
+  research:
+    name: Research tools (DoubleAgent, profiler, emulator builder, Stealth Score)
+    needs: changes
+    # research/ is its own workspace (#59): its own install, lint and tests, on Linux, when the change can affect it
+    if: ${{ needs.changes.outputs.research == 'true' && github.event.action != 'labeled' && !(inputs.worker_stress_rounds > 0) }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          submodules: 'recursive'
+
+      - name: Authenticate to GitHub Packages
+        shell: bash
+        run: echo "//npm.pkg.github.com/:_authToken=$NODE_AUTH_TOKEN" >> ~/.npmrc
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 26
+          cache: pnpm
+          cache-dependency-path: |
+            pnpm-lock.yaml
+            research/pnpm-lock.yaml
+
+      - name: Install pcap and Xvfb
+        # pcap: DoubleAgent's TCP plugin
+        run: sudo apt-get update && sudo apt-get install -y libpcap-dev xvfb
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          check-latest: true
+          go-version-file: agent/mitm-socket/go/go.mod
+
+      - name: Build the product
+        run: pnpm run build
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: 'true'
+
+      - name: Build the research tools
+        run: pnpm run build
+        working-directory: research
+        env:
+          # puppeteer 23 (DoubleAgent's runner) cannot unpack its Chrome download on Node 26; no test needs it
+          PUPPETEER_SKIP_DOWNLOAD: 'true'
+
+      - name: Install Chrome's dependencies
+        run: sudo $(pnpm --filter @stag-org/unblocked-agent exec install-browser-deps)
+
+      - name: Lint
+        run: pnpm run lint
+        working-directory: research
+
+      - name: Every research package declares what it imports
+        run: node ../tools/repo-tools/bin/undeclared-dependencies-check.js
+        working-directory: research
+
+      # DoubleAgent's standalone server build (the Rsync deploy) has its own lockfile, which no other job installs
+      - name: DoubleAgent's standalone lockfile matches its package.json files
+        run: pnpm install --frozen-lockfile --lockfile-only
+        working-directory: research/double-agent
+
+      - name: Run tests
+        run: xvfb-run -a pnpm exec vitest run --testTimeout=60000
+        working-directory: research
+        env:
+          NODE_ENV: test
+          ULX_DATA_DIR: .data-test
 
   workflow-rules:
     name: Workflow rules
@@ -211,7 +291,7 @@ jobs:
               matrix=$(jq -c --argjson older "$older" '.include = $older' <<< "$matrix")
             fi
           fi
-          # Every job as its own include. The default Chrome on Linux splits into Jest shards: three headless, and two
+          # Every job as its own include. The default Chrome on Linux splits into Vitest shards: three headless, and two
           # for the virtual display run (#54). Everything else, and the worker stress rounds, is one whole job.
           matrix=$(jq -c --arg stress "$STRESS" '
             (if has("include") then .include else [] end)
@@ -260,10 +340,11 @@ jobs:
           node-version: ${{ matrix.node-version }}
           cache: pnpm
 
-      - name: Install pcap and Xvfb
+      - name: Install Xvfb
         if: ${{ matrix.os == 'ubuntu-22.04' }}
-        # the runner image's apt index goes stale (404 on superseded packages), so refresh it first
-        run: sudo apt-get update && sudo apt-get install -y libpcap-dev xvfb
+        # the runner image's apt index goes stale (404 on superseded packages), so refresh it first. pcap is the
+        # research tools' (#59), not the product's.
+        run: sudo apt-get update && sudo apt-get install -y xvfb
 
       - name: Chocolatey Install Action
         if: ${{ matrix.os == 'windows-latest' }}
@@ -286,7 +367,7 @@ jobs:
         env:
           # test the Go connect helper in this commit, not the last release's binary
           ULX_MITM_REBUILD_SOCKET: 'true'
-          # puppeteer 23 (used only by DoubleAgent) cannot unpack its Chrome download on Node 26; no Jest test needs it
+          # puppeteer 23 (used only by DoubleAgent) cannot unpack its Chrome download on Node 26; no Vitest test needs it
           PUPPETEER_SKIP_DOWNLOAD: 'true'
 
       # The fonts are 157 MB, and the Ubuntu mirror once took 23 minutes to serve them to one shard: keep the packages
@@ -300,7 +381,6 @@ jobs:
 
       - name: Linux - Apt Install look-alike fonts (#265)
         if: ${{ matrix.os == 'ubuntu-22.04' }}
-        working-directory: ./build
         # the free fonts that stand in for the claimed system's own fonts; apt downloads only what the cache lacks
         run: |
           mkdir -p ~/lookalike-font-debs/partial
@@ -311,7 +391,6 @@ jobs:
 
       - name: Linux - Add Chrome Env
         if: ${{ matrix.browser }}
-        working-directory: ./build
         # Stag-Org/chrome-versions publishes these from Ulixee's builds (Google no longer serves the installers)
         # pnpm runs a dependency's install script (the Chrome download) only when allowed
         run: pnpm add -w "@stag-org/$BROWSER" "--allow-build=@stag-org/$BROWSER"
@@ -320,19 +399,32 @@ jobs:
 
       - name: Linux - Apt Install Chrome(s)
         if: ${{ matrix.os == 'ubuntu-22.04' }}
-        working-directory: ./build
-        run: sudo $(pnpm exec install-browser-deps)
+        run: sudo $(pnpm --filter @stag-org/unblocked-agent exec install-browser-deps)
 
       # Lint and the repo tool tests run in the first headless shard, strict TypeScript in the second, so no shard
       # carries all three. Unsplit Linux jobs (the worker stress rounds) run them all.
       - name: Run Lint
         if: ${{ matrix.os == 'ubuntu-22.04' && matrix.node-version == 26 && (matrix.shard == '' || matrix.shard == '1/3') && matrix.mode != 'virtual' }}
-        run: NODE_OPTIONS=--max-old-space-size=4096 pnpm run lint
+        run: pnpm run lint
 
       - name: Repo tools tests (#248)
-        # tools/repo-tools is not a workspace, so Jest doesn't run its tests
+        # tools/repo-tools is not a workspace, and scripts/ (remove-stale-output, #368) holds no test/ folder, so
+        # Vitest runs neither one's tests
         if: ${{ matrix.os == 'ubuntu-22.04' && matrix.node-version == 26 && (matrix.shard == '' || matrix.shard == '1/3') && matrix.mode != 'virtual' }}
-        run: node --test tools/repo-tools/test/*.test.js
+        run: node --test tools/repo-tools/test/*.test.js scripts/*.test.js
+
+      - name: Every workspace package declares what it imports (#59)
+        # the install is isolated, so an undeclared import works by accident or not at all; Biome's
+        # noUndeclaredDependencies misses type-only imports and the folders it does not lint. Files no
+        # workspace owns are checked against the root package.json
+        if: ${{ matrix.os == 'ubuntu-22.04' && matrix.node-version == 26 && (matrix.shard == '' || matrix.shard == '1/3') && matrix.mode != 'virtual' }}
+        run: node tools/repo-tools/bin/undeclared-dependencies-check.js
+
+      - name: Repo tools match their published version (#59)
+        # a change to tools/repo-tools needs a new version, or DoubleAgent keeps installing the old code under the
+        # same number (1.2.0 was published, then changed three times)
+        if: ${{ matrix.os == 'ubuntu-22.04' && matrix.node-version == 26 && (matrix.shard == '' || matrix.shard == '1/3') && matrix.mode != 'virtual' }}
+        run: node tools/repo-tools/bin/published-check.js
 
       - name: Strict TypeScript for the packages that pass it (#59)
         # each package with a tsconfig.strict.json compiles with strict: true; see issue #59 for the rest
@@ -341,10 +433,8 @@ jobs:
 
       - name: Run tests
         if: ${{ !(inputs.worker_stress_rounds > 0) && matrix.mode != 'virtual' }}
-        # no --forceExit: a test that leaves a socket, server or process open keeps Jest running until the job's
-        # timeout, instead of being hidden (#251)
-        run: pnpm exec jest --testTimeout=60000 --maxWorkers=1 ${SHARD:+"--shard=$SHARD"}
-        working-directory: ./build
+        # a test file that leaves a socket, server or process open fails (vitest.setupPerTest.js, #251)
+        run: pnpm exec vitest run --testTimeout=60000 ${SHARD:+"--shard=$SHARD"}
         env:
           SHARD: ${{ matrix.shard }}
           NODE_ENV: test
@@ -357,8 +447,7 @@ jobs:
       - name: Linux - Run agent and emulator tests on a virtual display (#54)
         # headed Chrome on an Xvfb display that Hero starts (displayMode "virtual")
         if: ${{ matrix.mode == 'virtual' }}
-        run: pnpm exec jest --testTimeout=60000 --maxWorkers=1 "--shard=$SHARD" agent/main/test plugins/default-browser-emulator/test
-        working-directory: ./build
+        run: pnpm exec vitest run --testTimeout=60000 "--shard=$SHARD" agent/main/test/ plugins/default-browser-emulator/test/
         env:
           SHARD: ${{ matrix.shard }}
           NODE_ENV: test
@@ -369,7 +458,6 @@ jobs:
       - name: Worker stress rounds (#44)
         if: ${{ inputs.worker_stress_rounds > 0 }}
         shell: bash
-        working-directory: ./build
         env:
           NODE_ENV: test
           ULX_DATA_DIR: .data
@@ -391,15 +479,21 @@ jobs:
           for round in $(seq "$ROUNDS"); do
             start=$SECONDS
             ok=yes
-            pnpm exec jest --testTimeout=60000 --maxWorkers=1 \
-              '[/\\]Worker\.test\.js$' '[/\\]workerEmulation\.test\.js$' '[/\\]coherence\.test\.js$' \
-              '[/\\]stealthLeaks\.test\.js$' > "round-$round.log" 2>&1 || ok=no
-            pnpm exec jest --testTimeout=60000 --maxWorkers=1 '[/\\]detection\.test\.js$' -t 'shared worker' \
-              >> "round-$round.log" 2>&1 || ok=no
+            # repository paths: Git Bash on Windows would turn a filter that starts with / into a Windows path (#364)
+            pnpm exec vitest run --testTimeout=60000 agent/main/test/Worker.test.js \
+              plugins/default-browser-emulator/test/workerEmulation.test.js \
+              plugins/default-browser-emulator/test/coherence.test.js end-to-end/test/stealthLeaks.test.js \
+              > "round-$round.log" 2>&1 || ok=no
+            pnpm exec vitest run --testTimeout=60000 plugins/default-browser-emulator/test/detection.test.js \
+              -t 'shared worker' >> "round-$round.log" 2>&1 || ok=no
             echo "Round $round of $ROUNDS: $([ $ok = yes ] && echo pass || echo FAIL) in $((SECONDS - start)) s"
             if [ $ok = no ]; then
               failed=$((failed + 1))
-              grep -E '●|Tests:' "round-$round.log" || true
+              grep -E 'FAIL|Tests ' "round-$round.log" || true
+              # the whole log, folded: a file can fail with every test passed, and only the log says why
+              echo "::group::Round $round log"
+              cat "round-$round.log"
+              echo "::endgroup::"
             fi
           done
           echo "Worker stress: $failed of $ROUNDS rounds failed on $RUNNER_OS with $cores busy cores"
@@ -421,7 +515,7 @@ jobs:
 
       - name: 'Tar files'
         if: ${{ failure() }}
-        run: tar -cvf test-dbs.tar ./build/.data
+        run: tar -cvf test-dbs.tar ./.data
 
       - name: Upload Databases
         if: ${{ failure() }}

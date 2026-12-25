@@ -38,7 +38,8 @@ export default class BodyRecorder {
   public get body(): Buffer | null {
     if (this.isTooLarge) return null;
     // don't hand out (and so keep alive) the spare room left from growing
-    if (this.data.length !== this.length) this.data = Buffer.from(this.data.subarray(0, this.length));
+    if (this.data.length !== this.length)
+      this.data = Buffer.from(this.data.subarray(0, this.length));
     return this.data;
   }
 }

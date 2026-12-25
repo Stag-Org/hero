@@ -1,0 +1,27 @@
+{
+  "name": "@stag-org/hero-research",
+  "version": "2.0.0-alpha.41",
+  "private": true,
+  "description": "The research and data tools: DoubleAgent, the browser profiler, the emulator builder and the Stealth Score (#59)",
+  "devEngines": {
+    "packageManager": {
+      "name": "pnpm",
+      "version": "12",
+      "onFail": "error"
+    }
+  },
+  "scripts": {
+    "tsc": "node ../scripts/remove-stale-output.js && tsc -b -i tsconfig.json",
+    "build": "pnpm install --frozen-lockfile && pnpm run tsc && pnpm --filter @double-agent/config run sync",
+    "test": "pnpm run tsc && pnpm run test:build",
+    "da:start": "pnpm --filter @double-agent/collect-controller run start",
+    "lint": "node ../scripts/lint.js",
+    "test:build": "cross-env ULX_DATA_DIR=.data-test NODE_ENV=test vitest run --testTimeout=60000"
+  },
+  "devDependencies": {
+    "@types/node": "^18.19.10",
+    "cross-env": "^7.0.3",
+    "typescript": "~7.1.2",
+    "vitest": "~5.1.2"
+  }
+}

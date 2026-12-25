@@ -1,4 +1,8 @@
-import { ISuperElement, ISuperHTMLElement, ISuperNode } from '@stag-org/awaited-dom/base/interfaces/super';
+import {
+  ISuperElement,
+  ISuperHTMLElement,
+  ISuperNode,
+} from '@stag-org/awaited-dom/base/interfaces/super';
 
 export default interface IDomState {
   url?: string | RegExp;
@@ -6,11 +10,8 @@ export default interface IDomState {
 }
 
 type IAwaitedNode = ISuperNode | ISuperElement | ISuperHTMLElement;
-type DomNodeOrPromiseValue<T> = T extends PromiseLike<infer R>
-  ? R
-  : T extends IAwaitedNode
-  ? T
-  : never;
+type DomNodeOrPromiseValue<T> =
+  T extends PromiseLike<infer R> ? R : T extends IAwaitedNode ? T : never;
 
 export type IDomStateAllFn = (options: IDomStateAssertions) => void;
 

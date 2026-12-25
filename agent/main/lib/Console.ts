@@ -6,10 +6,16 @@ import EventSubscriber from '@stag-org/commons/lib/EventSubscriber';
 import Protocol from 'devtools-protocol';
 import { IConsoleEvents } from '@stag-org/unblocked-specification/agent/browser/IConsole';
 
+// biome-ignore lint/correctness/noUnusedVariables: named in the text of the function the page runs
 const SCRIPT_PLACEHOLDER = '';
 
 export class Console extends TypedEventEmitter<IConsoleEvents> {
   isReady?: Resolvable<void>;
+  /**
+   * Also emit the page's own console messages, as 'page-message'. Off by default: it needs the Console domain
+   * switched on, which a real browser never has and which a page may be able to detect (#41).
+   */
+  relayPageMessages = false;
 
   private readonly events = new EventSubscriber();
   // We store resolvable when we received websocket message before, receiving
@@ -62,7 +68,6 @@ export class Console extends TypedEventEmitter<IConsoleEvents> {
     // complex over time and we want typescript to be able to check proxyScript();
     const scriptFn = injectedScript
       .toString()
-      // eslint-disable-next-line no-template-curly-in-string
       // a context without a key gets the text "undefined", as before strict types
       .replaceAll('${this.secretKey}', String(this.secretKey))
       // Use function otherwise replace will try todo some magic
@@ -73,7 +78,20 @@ export class Console extends TypedEventEmitter<IConsoleEvents> {
   }
 
   private async handleConsoleMessage(msgAdded: Protocol.Console.MessageAddedEvent): Promise<void> {
-    if (msgAdded.message.source !== 'console-api' || msgAdded.message.level !== 'debug') return;
+    const { message } = msgAdded;
+    if (message.source !== 'console-api') return;
+    if (message.level !== 'debug' || !this.isCallbackMessage(message.text)) {
+      if (this.relayPageMessages) {
+        this.emit('page-message', {
+          level: message.level,
+          text: message.text,
+          url: message.url,
+          line: message.line,
+          column: message.column,
+        });
+      }
+      return;
+    }
 
     let clientId: string;
     let name: string;
@@ -108,6 +126,10 @@ export class Console extends TypedEventEmitter<IConsoleEvents> {
 
     this.emit('callback-received', { id: frameId, name, payload });
   }
+
+  private isCallbackMessage(text: string): boolean {
+    return text.startsWith('hero: ') && text.slice(6, 27) === this.secretKey;
+  }
 }
 
 /** This function will be stringified and inserted as a wrapper script so all injected
@@ -124,7 +146,7 @@ function injectedScript(this: { secretKey: string }): void {
   const scheme = location.href.startsWith('chrome://') ? 'data' : 'http';
   const url = `${scheme}://hero.localhost/?secretKey=${this.secretKey}&action=registerConsoleClientId&clientId=${clientId}`;
   if (scheme === 'data') {
-    // eslint-disable-next-line no-console
+    // biome-ignore lint/suspicious/noConsole: prints to the console on purpose
     console.info(
       'Using fetch with data:// scheme, http:// not supported inside chrome:// urls, ignore fetch errors including data:// scheme',
     );
@@ -132,13 +154,12 @@ function injectedScript(this: { secretKey: string }): void {
 
   void fetch(url, { mode: 'no-cors' }).catch(() => undefined);
 
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  // biome-ignore lint/correctness/noUnusedVariables: the script put in below calls it
   const callback = (name: string, payload: unknown): void => {
     const serializedData = JSON.stringify({ name, payload });
-    // eslint-disable-next-line no-console
+    // biome-ignore lint/suspicious/noConsole: prints to the console on purpose
     console.debug(`hero: ${this.secretKey}, ${clientId}, ${serializedData}`);
   };
 
-  // eslint-disable-next-line @typescript-eslint/no-unused-expressions
   SCRIPT_PLACEHOLDER;
 }

@@ -162,7 +162,6 @@ describe('device memory and heap limit', () => {
     const gib = 2 ** 30;
     // a 16 GB Mac (the OS reports a little less) and a device with 8 or 16 GB on Chrome 158
     expect(needsHeapSizeLimitPatch(3_760_000_000, 158, 15.6 * gib, 'darwin')).toBe(false);
-    expect(needsHeapSizeLimitPatch(3_760_000_000, 158, 15.6 * gib, 'win32')).toBe(false);
     // a 4 GB device on that machine, or a 16 GB device on a 4 GB machine
     expect(needsHeapSizeLimitPatch(2_172_649_472, 158, 15.6 * gib, 'darwin')).toBe(true);
     expect(needsHeapSizeLimitPatch(3_760_000_000, 158, 3.8 * gib, 'darwin')).toBe(true);
@@ -172,6 +171,9 @@ describe('device memory and heap limit', () => {
     // Chrome on Linux reports 4395630592 on a 16 GB machine, where macOS and Windows report 3760000000 (#270)
     expect(needsHeapSizeLimitPatch(3_760_000_000, 158, 15.6 * gib, 'linux')).toBe(true);
     expect(needsHeapSizeLimitPatch(undefined, 158, 15.6 * gib, 'linux')).toBe(false);
+    // a 16 GB Windows machine (GitHub's runner) reports V8's limit as well, so Windows always patches
+    expect(needsHeapSizeLimitPatch(3_760_000_000, 158, 15.6 * gib, 'win32')).toBe(true);
+    expect(needsHeapSizeLimitPatch(undefined, 158, 15.6 * gib, 'win32')).toBe(false);
     // the references go up to 32 GB; a 48 GB Mac reports 4395630592, as Linux does (#304)
     expect(needsHeapSizeLimitPatch(3_760_000_000, 158, 32 * gib, 'darwin')).toBe(false);
     expect(needsHeapSizeLimitPatch(3_760_000_000, 158, 48 * gib, 'darwin')).toBe(true);

@@ -1,9 +1,10 @@
 {
   "name": "@stag-org/hero-playground",
-  "version": "2.0.0-alpha.40",
+  "version": "2.0.0-alpha.41",
   "description": "A Hero playground that creates a Client/Core connection out of the box",
   "exports": {
     ".": {
+      "hero-source": "./index.ts",
       "types": "./index.d.ts",
       "import": "./index.mjs",
       "require": "./index.cjs"
@@ -11,12 +12,17 @@
     "./package.json": "./package.json"
   },
   "dependencies": {
-    "@stag-org/commons": "2.0.0-alpha.40",
-    "@stag-org/hero": "2.0.0-alpha.40",
-    "@stag-org/hero-core": "2.0.0-alpha.40",
-    "@stag-org/net": "2.0.0-alpha.40"
+    "@stag-org/commons": "2.0.0-alpha.41",
+    "@stag-org/hero": "2.0.0-alpha.41",
+    "@stag-org/hero-core": "2.0.0-alpha.41",
+    "@stag-org/net": "2.0.0-alpha.41"
   },
   "publishConfig": {
     "registry": "https://npm.pkg.github.com"
+  },
+  "devDependencies": {
+    "@stag-org/default-browser-emulator": "2.0.0-alpha.41",
+    "@stag-org/execute-js-plugin": "2.0.0-alpha.41",
+    "@stag-org/hero-playground": "2.0.0-alpha.41"
   }
 }

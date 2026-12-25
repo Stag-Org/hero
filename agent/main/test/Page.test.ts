@@ -1,7 +1,6 @@
 import sizeOf from 'image-size';
 import { TestLogger } from '@stag-org/unblocked-agent-testing';
 import { browserEngineOptions, PageHooks } from '@stag-org/unblocked-agent-testing/browserUtils';
-import ConsoleMessage from '../lib/ConsoleMessage';
 import { TestServer } from './server';
 import { Browser } from '../index';
 import { setContent } from './_pageTestUtils';
@@ -78,21 +77,16 @@ describe('Pages', () => {
       expect(error!.message).toContain('Cancel Pending');
     });
 
-    // TODO re-enable once we support console logging
-    it.failing('should run beforeunload', async () => {
-      const waitForConsole = page.waitOn('console', event => {
-        return event.message === 'Before called';
-      });
+    it('should run beforeunload', async () => {
+      // the handler sends a beacon, which still goes out while the page closes
+      const beacon = server.waitForRequest('/beforeunload-beacon');
       await page.goto(server.url('beforeunload.html'));
       // We have to interact with a page so that 'beforeunload' handlers
       // fire.
       await page.click('div');
-      const mainFrameId = page.mainFrame.frameId;
       await page.close();
 
-      const message = await waitForConsole;
-      await expect(message.message).toBe('Before called');
-      await expect(message.frameId).toBe(mainFrameId);
+      await expect(beacon).resolves.toBeTruthy();
     });
 
     it('page.close should set the page close state', async () => {
@@ -126,16 +120,19 @@ describe('Pages', () => {
       ]);
       expect(page.mainFrame.url).toBe(`${server.emptyPage}#dynamic`);
     });
-    // TODO: popups don't open, so refactor test or remove
-    it.failing('page.close should work with window.close', async () => {
+    it('page.close should work with window.close', async () => {
       const newPagePromise = new Promise<Page>(resolve => {
         page.popupInitializeFn = async page1 => {
           resolve(page1);
         };
       });
-      await page.evaluate(`(() => {
-  window.newPage = window.open('about:blank');
-})()`);
+      // Chrome blocks window.open without a user gesture, as any browser does, so open the popup with a click
+      await page.goto(server.emptyPage);
+      await setContent(
+        page,
+        `<button onclick="window.newPage = window.open('about:blank')">open</button>`,
+      );
+      await page.click('button');
       const newPage = await newPagePromise;
       const closedPromise = newPage.waitOn('close');
       await page.evaluate(`window.newPage.close()`);
@@ -208,7 +205,7 @@ describe('Pages', () => {
     }
 
     it('delivers isolated-world callbacks without the console or a page-visible binding', async () => {
-      const sendSpy = jest.spyOn(DevtoolsSession.prototype, 'send');
+      const sendSpy = vi.spyOn(DevtoolsSession.prototype, 'send');
       try {
         const tracked = trackCallbacks('isolatedPing');
         await page.addNewDocumentScript(`callback('isolatedPing', location.pathname)`, true, {
@@ -290,26 +287,6 @@ describe('Pages', () => {
       expect(calls).toEqual([
         { payload: '/tamperable.html', frameId: keyedPage.mainFrame.frameId },
       ]);
-    });
-  });
-
-  // TODO re-enable once runtime or console domain is enabled...
-  describe('console', () => {
-    it.failing('should print out nested objects', async () => {
-      const [message] = await Promise.all([
-        page.waitOn('console'),
-        page.evaluate(`console.log('hello', 5, { foo: 'bar' })`),
-      ]);
-      expect((message as ConsoleMessage).message).toEqual(`hello 5 "{ foo: bar }"`);
-    });
-
-    it.failing('should emit same log twice', async () => {
-      const messages: string[] = [];
-      page.on('console', m => messages.push(m.message));
-      await page.evaluate(`
-    for (let i = 0; i < 2; ++i) console.log('hello');
-  `);
-      expect(messages).toEqual(['hello', 'hello']);
     });
   });
 

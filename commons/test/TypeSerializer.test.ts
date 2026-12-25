@@ -111,7 +111,6 @@ test('it should send back an entry it can not revive unchanged', () => {
 });
 
 function createPageTypeSerializer(): typeof TypeSerializer {
-  // eslint-disable-next-line no-new-func
   return new Function(
     'DOMRect',
     'CSSStyleDeclaration',

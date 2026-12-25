@@ -127,7 +127,7 @@ start` runs a local Core that `new Hero()` finds on its own, and the `docker/` i
   pages, frames, workers, input, isolated worlds.
 - **Emulator plugins** (`plugins/`) decide what the browser claims to be. The browser emulator picks
   a real user agent and applies that browser's fonts, GPU, client hints, timezone and locale, using
-  the data in `browser-emulator-builder/data`. Each session takes its screen, pixel ratio and window
+  the data in `emulator-data`. Each session takes its screen, pixel ratio and window
   from a real product of the emulated device. Workers get DOM polyfills so they show the emulated
   machine's objects, and media and codec queries and WebRTC answer as the emulated machine does. The human emulator moves the mouse and
   types like a person. The ad blocker (`plugins/ad-blocker/`, opt-in) blocks ads and trackers from
@@ -183,7 +183,7 @@ flowchart TB
    macOS) to the DoubleAgent server, which records what each browser sends and exposes: headers,
    TLS, HTTP/2 settings, DOM properties. `profile:self-hosted` does the same with Chrome on machines
    we control, such as a Mac or a Windows VM
-   ([browser-profiler/self-hosted](../../browser-profiler/self-hosted/README.md)); a browser can have
+   ([research/browser-profiler/self-hosted](../../research/browser-profiler/self-hosted/README.md)); a browser can have
    reference profiles from several machines (`<browser>@<machine>`, for example `@m4-pro`).
    `Profile:DOM` dumps the DOM of Linux Chrome in Docker, and of BrowserStack browsers when asked.
    Results land in `browser-profile-data`. `DA Probes` turns those profiles into DoubleAgent's probe
@@ -202,7 +202,7 @@ flowchart TB
    release, and calls `Publish Packages`, which publishes the `@stag-org/*` packages to GitHub
    Packages and calls `Publish repo-tools`. See [RELEASING.md](../../RELEASING.md). The `Rsync` workflow deploys the DoubleAgent server
    code. The server's EC2 instance is stopped between uses; the `DA Server` workflow starts and
-   stops it through an IAM role that trusts GitHub's OIDC token (`double-agent/server/README.md`).
+   stops it through an IAM role that trusts GitHub's OIDC token (`research/double-agent/server/README.md`).
 
 Installing `@stag-org` packages needs an `.npmrc` that maps `@stag-org` to
 `https://npm.pkg.github.com` and a GitHub token with `read:packages`. Installing a Chrome package
@@ -300,12 +300,12 @@ flowchart LR
   Hero can be.
 - `timetravel/`: replays recorded sessions.
 - `playground/`: `@stag-org/hero-playground`, Client and Core in one package.
-- `browser-profiler/`: collects browser profiles (the `Profiles` and `Profile:DOM` workflows).
-- `browser-emulator-builder/`: turns profiles into emulator data; `data/` is the
-  `unblocked-emulator-data` submodule.
-- `double-agent/`, `double-agent-stacks/`: the DoubleAgent detection server and its test stacks;
+- `research/browser-profiler/`: collects browser profiles (the `Profiles` and `Profile:DOM` workflows).
+- `research/browser-emulator-builder/`: turns profiles into emulator data, written to `emulator-data/`
+  (the `unblocked-emulator-data` submodule, at the root because the product reads it).
+- `research/double-agent/`, `research/double-agent-stacks/`: the DoubleAgent detection server and its test stacks;
   `probe-data/` is the `double-agent-probes` submodule.
-- `stealth-score/`: the Stealth Score suite.
+- `research/stealth-score/`: the Stealth Score suite.
 - `end-to-end/`: end-to-end tests, including the automation-leak probes.
 - `docker/`: the Hero image, and Hero Core as a service.
 - `testing/`: shared test helpers and fixtures; `examples/`: example scripts.
@@ -316,39 +316,42 @@ flowchart LR
 
 ## The product and the research tools
 
-The repository holds two halves in one workspace (#59):
+The repository holds two halves (#59). The product is the root workspace; the research tools are the
+`research/` workspace, with their own install and lockfile, and use the product packages from the root's
+folders (`research/pnpm-workspace.yaml`'s `link:` overrides):
 
 - **The product**, what users install: `client`, `core`, `agent/*`, `plugins/*`, `commons`, `net`,
   `specification`, `interfaces`, `js-path`, `timetravel`, `plugin-utils`, `playground`, `mcp`, and
   the library part of `real-user-agents` (`index.ts`, `lib/`, `data/`, `interfaces/`).
-- **The research tools**, which make the data the product ships: `double-agent/*`,
-  `double-agent-stacks`, `browser-profiler/*`, `browser-emulator-builder`, and the import scripts
+- **The research tools**, which make the data the product ships: `research/double-agent/*`,
+  `research/double-agent-stacks`, `research/browser-profiler/*`, `research/browser-emulator-builder`,
+  `research/stealth-score`, and the import scripts
   of `real-user-agents` (`scripts/`, `data-generators/`, which use BrowserStack and Selenium as
   devDependencies only).
 
 The product depends on the research half only through data:
 
-- `plugins/default-browser-emulator` reads the emulator data from `browser-emulator-builder/data`
-  (the `unblocked-emulator-data` submodule), through `paths.json` (rewritten for `build/` and
+- `plugins/default-browser-emulator` reads the emulator data from `emulator-data`
+  (the `unblocked-emulator-data` submodule), through `paths.json` (rewritten for
   `build-dist/`).
 - `plugins/default-browser-emulator` imports the `@stag-org/real-user-agents` library and its
   JSON data. The library's runtime dependencies are `commons`, `specification`, `compare-versions`
   and `ua-parser-js`, all on the product side.
 
-ESLint enforces this: product files may not import `@double-agent/*`, the profiler, the emulator
-builder, `double-agent-stacks` or the `real-user-agents` scripts (the `no-restricted-imports`
-override in `.eslintrc.js`). `stealth-score` and the tests are not product code and may use
+Biome enforces this: product files may not import `@double-agent/*`, the profiler, the emulator
+builder, `double-agent-stacks` or the `real-user-agents` scripts (the `noRestrictedImports`
+override in `biome.jsonc`). `stealth-score` and the tests are not product code and may use
 DoubleAgent.
 
 ## Tests and checks
 
-- **Test Matrix** (`lint-and-test.yml`): lint, build and the Jest suites on Linux for every push
+- **Test Matrix** (`lint-and-test.yml`): lint, build and the Vitest suites on Linux for every push
   and pull request; macOS on demand; Windows only when started by hand; older Chrome versions and
-  the tests that need the public internet every Monday. On Linux, Jest runs in five parallel jobs:
+  the tests that need the public internet every Monday. On Linux, Vitest runs in five parallel jobs:
   three headless and two on a virtual display. A workflow-rules job tests the workflows themselves.
   Pushes and pull requests that change only documentation (Markdown files, `docs/links.yaml`) skip
   it, and so does the built-Javascript branch (`js-branch.yml`). A pull request that changes only
-  workflows skips the Jest jobs; a push to main never does, and every commit on main gets a
+  workflows skips the Vitest jobs; a push to main never does, and every commit on main gets a
   complete run, because a release needs a passing run on its own commit.
 - **Stealth Score** (`stealth-score.yml`): open bot detectors and DoubleAgent against Hero and a
   plain Chrome, all on loopback, plus Hero's leak probes. Runs only when started by hand (also before

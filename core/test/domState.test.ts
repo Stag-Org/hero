@@ -30,7 +30,7 @@ test('can wait for page state events', async () => {
   });
 
   await tab.goto(`${koaServer.baseUrl}/domState1`);
-  const callbackFn = jest.fn();
+  const callbackFn = vi.fn();
   const hasDiv = new Resolvable<void>();
   // @ts-ignore
   const listener = await tab.addDomStateListener('1', {
@@ -91,7 +91,7 @@ test('can continue to get events as dom changes', async () => {
   });
 
   await tab.goto(`${koaServer.baseUrl}/domState2`);
-  const callbackFn = jest.fn();
+  const callbackFn = vi.fn();
   const hasDiv = new Resolvable<void>();
   // @ts-ignore
   const listener = await tab.addDomStateListener('2', {
@@ -119,7 +119,7 @@ test('can continue to get events as dom changes', async () => {
   await hasDiv.promise;
   listener.stop();
   expect(callbackFn.mock.calls.length).toBeGreaterThanOrEqual(2);
-  const lastCall = callbackFn.mock.calls.slice(-1).shift()[0];
+  const lastCall = callbackFn.mock.calls.slice(-1).shift()![0];
   expect(lastCall.url).toBe(`${koaServer.baseUrl}/domState2`);
   expect(lastCall.paintStable).toBe(true);
   expect(lastCall.divs.value).toBeGreaterThanOrEqual(5);

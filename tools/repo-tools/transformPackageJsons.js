@@ -48,8 +48,11 @@ module.exports = function transformPackageJsons(rootPackageJson, startDir, build
       delete finalPackageJson.workspaces;
       delete finalPackageJson['husky'];
       delete finalPackageJson['lint-staged'];
-  
-      if (!overridesJson.devDependencies || (!finalPackageJson.devDependencies && !finalPackageJson.devDependencies.length)) {
+
+      if (
+        !overridesJson.devDependencies ||
+        (!finalPackageJson.devDependencies && !finalPackageJson.devDependencies.length)
+      ) {
         delete finalPackageJson.devDependencies;
       }
 
@@ -57,20 +60,25 @@ module.exports = function transformPackageJsons(rootPackageJson, startDir, build
         fs.copyFileSync(`${__dirname}/LICENSE.md`, `${packagePath}/LICENSE.md`);
       }
       if (!fs.existsSync(`${packagePath}/.npmignore`)) {
-        fs.writeFileSync(`${packagePath}/.npmignore`, `.env
+        fs.writeFileSync(
+          `${packagePath}/.npmignore`,
+          `.env
 .eslint*
 .gitignore
 package.*.json
 tsconfig*
-`);
+`,
+        );
       }
     }
+
+    // "hero-source" points TypeScript at the .ts sources inside this repository; published packages have none
+    if (isDist && finalPackageJson.exports) removeSourceCondition(finalPackageJson.exports);
 
     if (!finalPackageJson.types && fs.existsSync(`${packagePath}/index.d.ts`)) {
       if (finalPackageJson.main)
         finalPackageJson.types = finalPackageJson.main.replace('.js', '.d.ts');
-      else
-        finalPackageJson.types = 'index.d.ts';
+      else finalPackageJson.types = 'index.d.ts';
     }
 
     if (finalPackageJson.scripts && !overridesJson.scripts) {
@@ -96,7 +104,7 @@ tsconfig*
     if (finalPackageJson.private) {
       delete finalPackageJson.publishConfig;
     }
-    
+
     const transformPackages = x => {
       if (x.startsWith('../') && !fs.existsSync(`${buildDir}/${x.replace('/*', '')}`)) {
         return `../${x}`;
@@ -108,8 +116,9 @@ tsconfig*
     };
 
     if (finalPackageJson.workspaces) {
-      if (Array.isArray(finalPackageJson.workspaces.packages)){
-        finalPackageJson.workspaces.packages = finalPackageJson.workspaces.packages.map(transformPackages);
+      if (Array.isArray(finalPackageJson.workspaces.packages)) {
+        finalPackageJson.workspaces.packages =
+          finalPackageJson.workspaces.packages.map(transformPackages);
       } else if (Array.isArray(finalPackageJson.workspaces)) {
         finalPackageJson.workspaces = finalPackageJson.workspaces.map(transformPackages);
       }
@@ -140,4 +149,10 @@ function lookForPackageJsons(path, processFn) {
       processFn(path);
     }
   }
+}
+
+function removeSourceCondition(exports) {
+  if (!exports || typeof exports !== 'object') return;
+  delete exports['hero-source'];
+  for (const value of Object.values(exports)) removeSourceCondition(value);
 }

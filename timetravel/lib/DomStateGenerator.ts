@@ -332,6 +332,7 @@ export default class DomStateGenerator {
 
     const fromSessionId = this.emulateSessionId ?? session.sessionId;
     this.browserContext ??= MirrorContext.createFromSessionDb(fromSessionId, this.core, false)
+      // biome-ignore lint/suspicious/noShadow: the outer name is declared after this one
       .then(context => context.once('close', this.clearContext.bind(this)))
       .catch(err => err);
 
@@ -365,7 +366,8 @@ export default class DomStateGenerator {
     for (const resource of resources) {
       const { frameId } = resource;
       if (!frameId) continue;
-      if (typeof resource.url !== 'string') console.log(resource); // eslint-disable-line no-console
+      // biome-ignore lint/suspicious/noConsole: prints to the console on purpose
+      if (typeof resource.url !== 'string') console.log(resource);
 
       this.sessionAssertions.recordAssertion(sessionId, frameId, {
         type: 'resource',

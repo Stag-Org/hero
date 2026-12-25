@@ -2,7 +2,7 @@ import '@stag-org/commons/lib/SourceMapSupport';
 import * as Fs from 'fs';
 import axios from 'axios';
 import csvParser = require('csv-parser');
-import * as moment from 'moment';
+import moment from 'moment';
 import { readFileAsJson } from '@stag-org/commons/lib/fileUtils';
 import { getDataFilePath } from '../lib/paths';
 import { IStatcounterMarketshare } from '../data';
@@ -56,7 +56,7 @@ export default async function updateStatcounterData(): Promise<void> {
           });
         });
     });
-    await Fs.promises.writeFile(filePath, JSON.stringify(updated, null, 2));
+    await Fs.promises.writeFile(filePath, `${JSON.stringify(updated, null, 2)}\n`);
     console.log(`SAVED TO ${filePath}`);
   }
 }

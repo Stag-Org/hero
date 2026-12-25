@@ -6,6 +6,7 @@ import BrowserEmulator, { defaultBrowserEngine } from '../index';
 import { emulatorDataDir } from '../paths';
 import FontSets from '../lib/fonts/FontSets';
 import { macLookalikes, windowsLookalikes } from '../lib/fonts/lookalikeFonts';
+import { showsHostFontsForOtherSystem } from '../lib/helpers/configureFontSet';
 
 let koaServer: ITestKoaServer;
 let pool: Pool;
@@ -72,6 +73,17 @@ function profiledFonts(osDir: string): string[] {
   const path = `${emulatorDataDir}/as-chrome-${chromeMajor}-0/${osDir}/browser-fonts.json`;
   return JSON.parse(Fs.readFileSync(path, 'utf8')).fonts;
 }
+
+describe('hosts that show their own fonts (#345)', () => {
+  it('names a macOS or Windows host claiming another system, and only that', () => {
+    expect(showsHostFontsForOtherSystem('darwin', 'windows')).toBe(true);
+    expect(showsHostFontsForOtherSystem('darwin', 'mac-os')).toBe(false);
+    expect(showsHostFontsForOtherSystem('win32', 'mac-os')).toBe(true);
+    expect(showsHostFontsForOtherSystem('win32', 'windows')).toBe(false);
+    expect(showsHostFontsForOtherSystem('linux', 'windows')).toBe(false);
+    expect(showsHostFontsForOtherSystem('linux', 'mac-os')).toBe(false);
+  });
+});
 
 const describeOnLinux = process.platform === 'linux' ? describe : describe.skip;
 

@@ -1,6 +1,6 @@
 import Log from '@stag-org/commons/lib/Logger';
 import Resolvable from '@stag-org/commons/lib/Resolvable';
-import * as WebSocket from 'ws';
+import WebSocket from 'ws';
 import EventSubscriber from '@stag-org/commons/lib/EventSubscriber';
 import IConnectionTransport from '../interfaces/IConnectionTransport';
 
@@ -71,5 +71,3 @@ export class WebsocketTransport implements IConnectionTransport {
     });
   }
 }
-
-

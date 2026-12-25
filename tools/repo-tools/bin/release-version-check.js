@@ -14,14 +14,12 @@ const version =
 const { packages, mismatches } = checkReleaseVersions(rootDir, version);
 
 for (const { file, message } of mismatches) {
-  // eslint-disable-next-line no-console
   console.log(
     process.env.GITHUB_ACTIONS ? `::error file=${file}::${message}` : `${file}: ${message}`,
   );
 }
 if (mismatches.length) process.exit(1);
 
-// eslint-disable-next-line no-console
 console.log(
   `All ${packages.length} published packages are ${version}: ${packages.map(x => x.manifest.name).join(', ')}`,
 );

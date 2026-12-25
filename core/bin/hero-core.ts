@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-/* eslint-disable no-console, eslint-comments/disable-enable-pair */
 import '@stag-org/commons/lib/SourceMapSupport';
 import UlixeeHostsConfig from '@stag-org/commons/config/hosts';
 import ShutdownHandler from '@stag-org/commons/lib/ShutdownHandler';

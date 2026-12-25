@@ -28,6 +28,6 @@ screen sizes: no text other than the test sentence, and nothing about other page
 From `build/` after `pnpm run tsc`:
 
 ```bash
-HERO_INPUT_RECORDING_DIR=/tmp/recordings pnpm exec jest end-to-end/test/inputRecording.test.js
+HERO_INPUT_RECORDING_DIR=/tmp/recordings pnpm exec vitest run end-to-end/test/inputRecording.test.js
 node plugins/default-human-emulator/recorder/analyze.js /tmp/recordings/*.json people/*.json
 ```

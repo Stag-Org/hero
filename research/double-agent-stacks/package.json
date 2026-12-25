@@ -1,0 +1,33 @@
+{
+  "name": "@stag-org/double-agent-stacks",
+  "version": "2.0.0-alpha.41",
+  "private": true,
+  "scripts": {
+    "0": "node scripts/0-importFoundationalProfiles.js",
+    "1": "node --max-old-space-size=10000 scripts/1-extractFoundationalProbes.js",
+    "2": "node scripts/2-collectUserAgentsToTest.js",
+    "3": "node scripts/3-runAssignments.js",
+    "4": "node scripts/4-analyzeAssignmentResults.js",
+    "sync-config": "node scripts/syncLatestAgentIds.js",
+    "manual": "node scripts/manualProfile.js",
+    "3-unblocked": "node scripts/3-runAssignments.js --runner=unblocked",
+    "3-puppeteer": "node scripts/3-runAssignments.js --runner=puppeteer"
+  },
+  "dependencies": {
+    "@double-agent/collect": "2.0.0-alpha.41",
+    "@double-agent/collect-controller": "2.0.0-alpha.41",
+    "@double-agent/config": "2.0.0-alpha.41",
+    "@double-agent/runner": "2.0.0-alpha.41",
+    "@stag-org/commons": "2.0.0-alpha.41",
+    "@stag-org/default-browser-emulator": "2.0.0-alpha.41",
+    "@stag-org/default-human-emulator": "2.0.0-alpha.41",
+    "@stag-org/real-user-agents": "2.0.0-alpha.41",
+    "@stag-org/unblocked-agent": "2.0.0-alpha.41",
+    "commander": "^9.5.0",
+    "puppeteer": "^23.5.1",
+    "selenium-webdriver": "4.4.0"
+  },
+  "devDependencies": {
+    "@types/selenium-webdriver": "^4.1.5"
+  }
+}

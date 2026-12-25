@@ -7,7 +7,6 @@ import SourceLoader from '../lib/SourceLoader';
 let counter = 0;
 
 beforeEach(() => {
-  jest.resetModules();
   SourceMapSupport.resetCache();
   SourceLoader.resetCache();
   counter += 1;
@@ -20,9 +19,7 @@ it('normal throw', () => {
 
   for (const stack of [full, inline]) {
     expect(stack[0]).toBe('Error: test');
-    expect(stack[1]).toMatch(
-      /^ {4}at Object\.<anonymous>\.exports\.test \((?:.*[/\\])?line1\.js:1001:101\)$/,
-    );
+    expect(stack[1]).toMatch(/^ {4}at Object\.exports\.test \((?:.*[/\\])?line1\.js:1001:101\)$/);
   }
 });
 
@@ -37,9 +34,7 @@ it('throw inside function', () => {
   for (const stack of [full, inline]) {
     expect(stack[0]).toBe('Error: test');
     expect(stack[1]).toMatch(/^ {4}at foo \((?:.*[/\\])?line2\.js:1002:102\)$/);
-    expect(stack[2]).toMatch(
-      /^ {4}at Object\.<anonymous>\.exports\.test \((?:.*[/\\])?line4\.js:1004:104\)$/,
-    );
+    expect(stack[2]).toMatch(/^ {4}at Object\.exports\.test \((?:.*[/\\])?line4\.js:1004:104\)$/);
   }
 });
 
@@ -58,9 +53,7 @@ it('throw inside function inside function', () => {
     expect(stack[0]).toBe('Error: test');
     expect(stack[1]).toMatch(/^ {4}at bar \((?:.*[/\\])?line3\.js:1003:103\)$/);
     expect(stack[2]).toMatch(/^ {4}at foo \((?:.*[/\\])?line5\.js:1005:105\)$/);
-    expect(stack[3]).toMatch(
-      /^ {4}at Object\.<anonymous>\.exports\.test \((?:.*[/\\])?line7\.js:1007:107\)$/,
-    );
+    expect(stack[3]).toMatch(/^ {4}at Object\.exports\.test \((?:.*[/\\])?line7\.js:1007:107\)$/);
   }
 });
 
@@ -98,7 +91,7 @@ it('throw with empty source map', () => {
   for (const stack of [full, inline]) {
     expect(stack[0]).toBe('Error: test');
     expect(stack[1]).toMatch(
-      /^ {4}at Object\.<anonymous>\.exports\.test \((?:.*[/\\])?\.generated-\d+(?:-inline)?\.js:1:\d+\)$/,
+      /^ {4}at exports\.test \((?:.*[/\\])?\.generated-\d+(?:-inline)?\.js:1:\d+\)$/,
     );
   }
 });
@@ -111,7 +104,7 @@ it('throw with source map with gap', () => {
   for (const stack of [full, inline]) {
     expect(stack[0]).toBe('Error: test');
     expect(stack[1]).toMatch(
-      /^ {4}at Object\.<anonymous>\.exports\.test \((?:.*[/\\])?\.generated-\d+(?:-inline)?\.js:1:\d+\)$/,
+      /^ {4}at exports\.test \((?:.*[/\\])?\.generated-\d+(?:-inline)?\.js:1:\d+\)$/,
     );
   }
 });
@@ -124,9 +117,7 @@ it('finds the last sourceMappingURL', () => {
 
   for (const stack of [full, inline]) {
     expect(stack[0]).toBe('Error: test');
-    expect(stack[1]).toMatch(
-      /^ {4}at Object\.<anonymous>\.exports\.test \((?:.*[/\\])?original\.js:1002:5\)$/,
-    );
+    expect(stack[1]).toMatch(/^ {4}at Object\.exports\.test \((?:.*[/\\])?original\.js:1002:5\)$/);
   }
 });
 
@@ -154,7 +145,7 @@ it('maps original name from source', () => {
     expect(stack[0]).toBe('Error: test');
     expect(stack[1]).toMatch(/^ {4}at myOriginalName \((?:.*[/\\])?\.original2.js:1000:11\)$/);
     expect(stack[2]).toMatch(
-      /^ {4}at Object\.<anonymous>\.exports\.test \((?:.*[/\\])?\.original2.js:1002:2\)$/,
+      /^ {4}at Object\.exports\.test \((?:.*[/\\])?\.original2.js:1002:2\)$/,
     );
   }
 });
@@ -176,14 +167,11 @@ it('finds source maps with charset specified', () => {
     }${Buffer.from(sourceMap.toString()).toString('base64')}`,
   );
   try {
-    // eslint-disable-next-line import/no-dynamic-require
     require(file).test();
   } catch (e) {
     const stack = (e as Error).stack!.split(/\r\n|\n/);
     expect(stack[0]).toBe('Error: test');
-    expect(stack[1]).toMatch(
-      /^ {4}at Object\.<anonymous>\.exports\.test \((?:.*[/\\])?line1\.js:1001:101\)$/,
-    );
+    expect(stack[1]).toMatch(/^ {4}at Object\.exports\.test \((?:.*[/\\])?line1\.js:1001:101\)$/);
   }
   fs.unlinkSync(path.join(__dirname, file));
 });
@@ -206,14 +194,11 @@ it('allows code/comments after sourceMappingURL', () => {
     )}\n// Some comment below the sourceMappingURL\nvar foo = 0;`,
   );
   try {
-    // eslint-disable-next-line import/no-dynamic-require
     require(file).test();
   } catch (e) {
     const stack = (e as Error).stack!.split(/\r\n|\n/);
     expect(stack[0]).toBe('Error: test');
-    expect(stack[1]).toMatch(
-      /^ {4}at Object\.<anonymous>\.exports\.test \((?:.*[/\\])?line1\.js:1001:101\)$/,
-    );
+    expect(stack[1]).toMatch(/^ {4}at Object\.exports\.test \((?:.*[/\\])?line1\.js:1001:101\)$/);
   }
   fs.unlinkSync(path.join(__dirname, file));
 });
@@ -276,7 +261,6 @@ function createStackTraces(
   );
   const response = { full: [] as string[], inline: [] as string[] };
   try {
-    // eslint-disable-next-line import/no-dynamic-require
     require(`./.generated-${counter}`).test();
   } catch (e) {
     response.full = (e as Error).stack!.split(/\r\n|\n/);
@@ -294,7 +278,6 @@ function createStackTraces(
     ).toString('base64')}`,
   );
   try {
-    // eslint-disable-next-line import/no-dynamic-require
     require(`./.generated-${counter}-inline`).test();
   } catch (e) {
     response.inline = (e as Error).stack!.split(/\r\n|\n/);

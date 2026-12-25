@@ -199,6 +199,7 @@ export default class Session
         key === 'showChrome' ||
         key === 'showChromeAlive' ||
         key === 'showChromeInteractions' ||
+        key === 'pageConsole' ||
         key === 'sessionKeepAlive' ||
         key === 'sessionPersistence'
       ) {
@@ -414,7 +415,13 @@ export default class Session
     }
 
     agent.plugins.hook({
-      onNewPage: page => InjectedScripts.install(page, this.options.showChromeInteractions),
+      onNewPage: async page => {
+        await Promise.all([
+          InjectedScripts.install(page, this.options.showChromeInteractions),
+          // the Console domain this needs can get a session detected, so it's on only when asked for
+          this.options.pageConsole === true ? page.relayConsoleMessages() : undefined,
+        ]);
+      },
       onNewFrameProcess: frame =>
         frame.page
           ? InjectedScripts.install(
@@ -602,7 +609,7 @@ export default class Session
 
     try {
       await sessionRegistry.close(this.id, this.options.sessionPersistence === false, this.db.path);
-    } catch (e) {
+    } catch {
       /* no-op */
     }
 
@@ -1047,7 +1054,7 @@ export default class Session
     try {
       const dbPath = Session.getDbPath(resumeSessionId, core, options.sessionDbDirectory);
       db = await core.sessionRegistry.get(resumeSessionId, dbPath);
-    } catch (err) {
+    } catch {
       // not found
     }
     if (!db) {

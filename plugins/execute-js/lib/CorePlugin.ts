@@ -23,11 +23,7 @@ export default class ExecuteJsCorePlugin extends CorePlugin {
       });
     } catch (thrown) {
       const error = thrown as Error | undefined;
-      if (
-        error &&
-        world !== 'main' &&
-        /ReferenceError/.test(`${error.message}\n${error.stack}`)
-      ) {
+      if (error && world !== 'main' && /ReferenceError/.test(`${error.message}\n${error.stack}`)) {
         error.message = `${error.message} (${mainWorldHint})`;
       }
       throw thrown;

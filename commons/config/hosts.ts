@@ -115,7 +115,7 @@ export default class UlixeeHostsConfig extends TypedEventEmitter<{ change: void 
     if (!host) {
       try {
         Fs.unlinkSync(versionPath);
-      } catch (err) {}
+      } catch {}
     } else if (host.authToken) {
       // the token lets any process that reads it drive this user's Core
       Fs.writeFileSync(versionPath, JSON.stringify(host), { mode: 0o600 });

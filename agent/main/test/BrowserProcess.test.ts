@@ -1,6 +1,8 @@
 import { BrowserUtils, TestLogger, Helpers } from '@stag-org/unblocked-agent-testing/index';
 import * as Fs from 'fs';
-import * as Os from 'os';
+// the module itself, not an esModuleInterop copy, so the spy below is what BrowserProcess reads
+import Os = require('os');
+import ChildProcessModule = require('child_process');
 import * as Path from 'path';
 import { Browser } from '../index';
 import BrowserLaunchError from '../errors/BrowserLaunchError';
@@ -37,9 +39,11 @@ describe('launchProcess', () => {
   });
 
   it('tells a root user to set ULX_NO_CHROME_SANDBOX where Core runs', () => {
-    const platform = jest.spyOn(Os, 'platform').mockReturnValue('linux');
-    const geteuid = jest.spyOn(process, 'geteuid').mockReturnValue(0);
-    const warn = jest.spyOn(console, 'warn').mockImplementation(() => null);
+    // Windows has no user ids (process.geteuid), and no root user to warn
+    if (!process.geteuid) return;
+    const platform = vi.spyOn(Os, 'platform').mockReturnValue('linux');
+    const geteuid = vi.spyOn(process, 'geteuid').mockReturnValue(0);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => null);
     try {
       const browser = new Browser(
         { ...BrowserUtils.defaultBrowserEngine, launchArguments: [] },
@@ -103,5 +107,49 @@ describe('launchProcess', () => {
       );
       expect(error.stack).toMatch(/xvfb-run/);
     }
+  });
+
+  it('ends and lets go of Chrome when taskkill fails on Windows (#390)', async () => {
+    const browser = new Browser({ ...BrowserUtils.defaultBrowserEngine });
+    Helpers.needsClosing.push(browser);
+    await browser.launch();
+    const browserProcess = (browser as any).process;
+    const chrome: ChildProcessModule.ChildProcess = browserProcess.launchedProcess;
+
+    // taskkill exits 1 when one process of the tree can't be ended, after ending the others
+    const realExecSync = ChildProcessModule.execSync;
+    const execSync = vi.spyOn(ChildProcessModule, 'execSync').mockImplementation(((
+      command: string,
+      options?: any,
+    ) => {
+      if (command.startsWith('taskkill ')) {
+        throw Object.assign(new Error(`Command failed: ${command}`), {
+          stderr: 'ERROR: The process with PID 1 (child process of PID 2) could not be terminated.',
+        });
+      }
+      return realExecSync(command, options);
+    }) as typeof realExecSync);
+    const platform = Object.getOwnPropertyDescriptor(process, 'platform')!;
+    Object.defineProperty(process, 'platform', { ...platform, value: 'win32' });
+    let commands: string[];
+    try {
+      await browserProcess.killChildProcess();
+    } finally {
+      // mockRestore also forgets the calls
+      commands = execSync.mock.calls.map(([command]) => command);
+      Object.defineProperty(process, 'platform', platform);
+      execSync.mockRestore();
+    }
+    expect(commands).toContainEqual(expect.stringMatching(/^taskkill \/pid \d+ \/T \/F/));
+
+    // Chrome ends, and its process no longer keeps Node running
+    const exit = await Promise.race([
+      browserProcess.exited.promise,
+      new Promise(resolve => setTimeout(() => resolve('still running'), 5e3)),
+    ]);
+    expect(exit).toEqual({ code: null, signal: 'SIGKILL' });
+    const nodeProcess = process as unknown as { getActiveResourcesInfo(): string[] };
+    expect(nodeProcess.getActiveResourcesInfo()).not.toContain('ProcessWrap');
+    expect(chrome.stdio.every(io => !io || io.destroyed)).toBe(true);
   });
 });

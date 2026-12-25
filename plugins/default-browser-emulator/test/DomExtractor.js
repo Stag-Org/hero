@@ -469,7 +469,6 @@ function DomExtractor(selfName, pageMeta = {}) {
         }
         if (value.join !== undefined) {
           // is array
-          // eslint-disable-next-line guard-for-in
           for (const prop in value) {
             values.push(getJsonUsableValue(value[prop]));
           }

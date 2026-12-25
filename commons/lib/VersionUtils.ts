@@ -1,5 +1,4 @@
 // semver ships no types and @types/semver isn't installed: the functions used, typed here
-// eslint-disable-next-line @typescript-eslint/no-require-imports,@typescript-eslint/no-var-requires
 const semver: {
   satisfies(version: string, range: string, options?: { includePrerelease?: boolean }): boolean;
   inc(version: string, release: 'major' | 'minor' | 'patch'): string;

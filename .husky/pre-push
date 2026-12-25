@@ -1,3 +1,7 @@
 # Compile first, so the tests run what is being pushed, then run the tests as CI does
 # (one worker, 60 s timeout: see the test:build script). Takes about 15 minutes.
-pnpm run tsc && pnpm run test:build
+pnpm run test
+# the research tools too, once they are installed (cd research && pnpm run build): their own workspace (#59)
+if [ -d research/node_modules ]; then
+  (cd research && pnpm run test)
+fi

@@ -1,4 +1,4 @@
-import * as moment from 'moment';
+import moment from 'moment';
 import * as net from 'net';
 import { promises as dns } from 'dns';
 import { createPromise } from '@stag-org/commons/lib/utils';

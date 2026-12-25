@@ -13,7 +13,7 @@ import { AddressInfo } from 'net';
 import HeroCore from '@stag-org/hero-core';
 import Hero, { ConnectionToHeroCore } from '@stag-org/hero';
 import TransportBridge from '@stag-org/net/lib/TransportBridge';
-// eslint-disable-next-line import/no-extraneous-dependencies
+// biome-ignore lint/correctness/noUndeclaredDependencies: a benchmark, which uses the test helpers like the tests do
 import { Helpers } from '@stag-org/hero-testing';
 
 const pageCount = Number(process.argv[2] ?? 100);
@@ -31,7 +31,7 @@ async function main(): Promise<void> {
       });
       results[mode] = JSON.parse(output.slice(output.indexOf('{')));
     }
-    // eslint-disable-next-line no-console
+    // biome-ignore lint/suspicious/noConsole: prints to the console on purpose
     console.log(
       JSON.stringify(
         {
@@ -96,7 +96,7 @@ async function main(): Promise<void> {
     }
   });
 
-  // eslint-disable-next-line no-console
+  // biome-ignore lint/suspicious/noConsole: prints to the console on purpose
   console.log(JSON.stringify(result));
   await connectionToCore.disconnect();
   await core.close();
@@ -142,7 +142,6 @@ function processTreeRss(): number {
 }
 
 main().catch(error => {
-  // eslint-disable-next-line no-console
   console.error(error);
   process.exit(1);
 });

@@ -34,7 +34,6 @@ describe.each(packages)('%s entry points', folder => {
   it('index.cjs loads and exports everything index.js does', () => {
     const cjs = Path.join(dir, 'index.cjs');
     if (!Fs.existsSync(cjs)) return;
-    // eslint-disable-next-line import/no-dynamic-require
     const loaded = require(cjs);
     expect(expected.filter(x => loaded[x] === undefined)).toEqual([]);
   });

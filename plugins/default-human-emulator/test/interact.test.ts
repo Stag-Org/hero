@@ -84,7 +84,7 @@ describe('basic interaction tests', () => {
     const page = await agent.newPage();
     await page.goto(`${koaServer.baseUrl}/mouse`);
 
-    const spy = jest.spyOn<any, any>(page.mainFrame.interactor, 'playAllInteractions');
+    const spy = vi.spyOn<any, any>(page.mainFrame.interactor, 'playAllInteractions');
     await page.interact([
       {
         command: InteractionCommand.click,
@@ -390,7 +390,7 @@ describe('basic interaction tests', () => {
     const page = await agent.newPage();
     const interactor = page.mainFrame.interactor;
     const originalFn = interactor.lookupBoundingRect.bind(interactor);
-    const lookupSpy = jest.spyOn(interactor, 'lookupBoundingRect');
+    const lookupSpy = vi.spyOn(interactor, 'lookupBoundingRect');
     lookupSpy.mockImplementationOnce(async mousePosition => {
       const data = await originalFn(mousePosition);
       data.y -= 500;
@@ -435,7 +435,7 @@ describe('basic interaction tests', () => {
     const page = await agent.newPage();
 
     const mouseDown = page.mouse.down.bind(page.mouse);
-    const mouseSpy = jest.spyOn(page.mouse, 'down');
+    const mouseSpy = vi.spyOn(page.mouse, 'down');
     mouseSpy.mockImplementationOnce(async key => {
       await page.evaluate('document.querySelector("#button-2").remove()');
       return await mouseDown(key);
@@ -482,7 +482,7 @@ describe('basic interaction tests', () => {
     const agent = await createAgent();
     const page = await agent.newPage();
     const interactor = page.mainFrame.interactor;
-    const reloadSpy = jest.spyOn(interactor, 'reloadJsPath');
+    const reloadSpy = vi.spyOn(interactor, 'reloadJsPath');
     await page.goto(`${koaServer.baseUrl}/replace-node`);
     await page.waitForLoad(LocationStatus.PaintingStable);
 
@@ -537,7 +537,7 @@ describe('basic interaction tests', () => {
 
     const agent = await createAgent();
     const page = await agent.newPage();
-    const jsPathExecSpy = jest.spyOn(page.mainFrame.jsPath, 'exec');
+    const jsPathExecSpy = vi.spyOn(page.mainFrame.jsPath, 'exec');
     await page.goto(`${koaServer.baseUrl}/no-verify`);
 
     await expect(

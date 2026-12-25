@@ -52,7 +52,6 @@ let localCore: HeroCore;
 /** A connection to a Hero Core in this process, started on first use (when no connectionToCore is set). */
 function connectToLocalCore(): ConnectionToHeroCore {
   if (!localCore) {
-    // eslint-disable-next-line global-require
     const Core: typeof HeroCore = require('@stag-org/hero-core').default;
     localCore = new Core();
   }
@@ -247,6 +246,7 @@ export default class HeroMcpSession {
 
   public async scroll(direction: 'up' | 'down' = 'down', ref?: number): Promise<string> {
     if (ref) {
+      // biome-ignore lint/suspicious/noShadow: the outer name is declared after this one
       return await this.act(async (hero, element) => {
         await hero.scrollTo(element);
       }, ref);

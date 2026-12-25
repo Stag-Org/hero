@@ -1,0 +1,42 @@
+# The research and data tools (#59): DoubleAgent, the browser profiler, the emulator builder and the Stealth
+# Score. They are their own workspace, so installing the product (the repository root) installs none of them.
+# Install and build the root first: the product packages below are linked from it, not installed here.
+packages:
+  - browser-emulator-builder
+  - browser-profiler/*
+  - double-agent/analyze
+  - double-agent/analyze/plugins/*
+  - double-agent/collect
+  - double-agent/collect/plugins/*
+  - double-agent/collect-controller
+  - double-agent/config
+  - double-agent/docs
+  - double-agent/runner
+  - double-agent/tls-server
+  - double-agent-stacks
+  - stealth-score
+
+# Workspace packages depend on each other by exact version, not workspace:*
+linkWorkspacePackages: true
+
+# The product packages these tools use come from the root's folders, as they are, with the root's install
+# (link: installs none of their dependencies). Keep the list in step with what research packages depend on.
+overrides:
+  '@stag-org/commons': link:../commons
+  '@stag-org/default-browser-emulator': link:../plugins/default-browser-emulator
+  '@stag-org/default-human-emulator': link:../plugins/default-human-emulator
+  '@stag-org/hero': link:../client
+  '@stag-org/hero-core': link:../core
+  '@stag-org/hero-testing': link:../testing
+  '@stag-org/real-user-agents': link:../real-user-agents
+  '@stag-org/unblocked-agent': link:../agent/main
+  '@stag-org/unblocked-agent-testing': link:../agent/testing
+  '@stag-org/unblocked-specification': link:../specification
+
+# pnpm runs dependencies' install scripts only for the packages listed here
+allowBuilds:
+  pcap: true # optional native module for DoubleAgent's TCP plugin; needs libpcap-dev
+  puppeteer: true # DoubleAgent's runner; CI sets PUPPETEER_SKIP_DOWNLOAD
+  core-js-pure: false # only prints a funding message
+minimumReleaseAgeExclude:
+  - '@stag-org/chrome-app@1.3.1'

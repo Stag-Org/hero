@@ -462,7 +462,9 @@ export default class DefaultHumanEmulator implements IUnblockedPlugin {
       const { verification } = interactionStep;
       if (verification === 'elementAtPath') {
         // a disconnected node means the position was a node path, not x/y
-        const nodePointer = await helper.reloadJsPath(mousePosition as Exclude<IMousePosition, IMousePositionXY>);
+        const nodePointer = await helper.reloadJsPath(
+          mousePosition as Exclude<IMousePosition, IMousePositionXY>,
+        );
         helper.logger.warn(`${interactionName} - checking for new element matching query.`, {
           interactionStep,
           nodePointer,

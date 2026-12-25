@@ -1,6 +1,6 @@
 [submodule "double-agent/probe-data"]
-	path = double-agent/probe-data
+	path = research/double-agent/probe-data
 	url = https://github.com/Stag-Org/double-agent-probes
 [submodule "browser-emulator-builder/data"]
-	path = browser-emulator-builder/data
+	path = emulator-data
 	url = https://github.com/Stag-Org/unblocked-emulator-data

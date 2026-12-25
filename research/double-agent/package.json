@@ -1,0 +1,30 @@
+{
+  "name": "double-agent",
+  "version": "1.0.0",
+  "private": true,
+  "devEngines": {
+    "packageManager": {
+      "name": "pnpm",
+      "version": "12",
+      "onFail": "error"
+    }
+  },
+  "description": "Double agent is a detection system for when an http request or browser interaction is not the user agent it says it is",
+  "scripts": {
+    "tsc": "node removeStaleBuild.js && tsc -b -i && stag-repo-after-build && stag-repo-adjust-paths && node alsoCopy.js",
+    "build": "pnpm run tsc && cd build && pnpm install --no-frozen-lockfile && pnpm --filter @double-agent/config run sync",
+    "watch": "pnpm run tsc && tsc -b -w",
+    "clean": "tsc -b --clean",
+    "docs": "node build/docs/generator",
+    "start": "cd build && pnpm --filter @double-agent/collect-controller run start",
+    "prod": "cd build && pnpm --filter @double-agent/collect-controller run prod"
+  },
+  "devDependencies": {
+    "@stag-org/repo-tools": "^2.0.0",
+    "typescript": "~7.1.2"
+  },
+  "linkCommons": [
+    "../commons",
+    "../net"
+  ]
+}

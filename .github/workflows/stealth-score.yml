@@ -1,6 +1,6 @@
 name: Stealth Score
 
-# Runs Hero, and the same Chrome launched plainly, through open bot detectors and DoubleAgent (stealth-score/README.md).
+# Runs Hero, and the same Chrome launched plainly, through open bot detectors and DoubleAgent (research/stealth-score/README.md).
 # - Everything runs inside a network namespace that has only a loopback interface: the detector pages and
 #   DoubleAgent's servers are run by the tests on loopback, and nothing can reach the internet. The job checks that
 #   first. Only the steps before it (checkout, install, the profile data) use the network.
@@ -56,6 +56,9 @@ jobs:
         with:
           node-version: 26
           cache: pnpm
+          cache-dependency-path: |
+            pnpm-lock.yaml
+            research/pnpm-lock.yaml
 
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
@@ -70,11 +73,17 @@ jobs:
           ULX_MITM_REBUILD_SOCKET: 'true'
           PUPPETEER_SKIP_DOWNLOAD: 'true'
 
+      # the detectors and DoubleAgent suites are research tools (#59), with their own install
+      - name: Install the research tools
+        run: pnpm run build
+        working-directory: research
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: 'true'
+
       # Hero's default is the newest installed Chrome that has emulator data, so read it before adding another one
       - name: Choose the Chrome versions
-        working-directory: ./build
         run: |
-          default_id=$(node -e "console.log(require('@stag-org/default-browser-emulator').defaultBrowserEngine.id)")
+          default_id=$(node -e "console.log(require('./plugins/default-browser-emulator').defaultBrowserEngine.id)")
           echo "Current default: $default_id"
           echo "DEFAULT_BROWSER_ID=$default_id" >> "$GITHUB_ENV"
           if [ -n "$NEW_BROWSER_ID" ] && [ "$NEW_BROWSER_ID" != "$default_id" ]; then
@@ -86,17 +95,15 @@ jobs:
 
       - name: Install the Chrome to compare
         if: ${{ env.IS_GATE == 'true' }}
-        working-directory: ./build
         run: |
           pnpm add -w "@stag-org/$NEW_BROWSER_ID" --allow-build="@stag-org/$NEW_BROWSER_ID"
           # fails here, with Hero's own message, when the emulator data for that Chrome isn't in this commit
           ULX_DEFAULT_BROWSER_ID="$NEW_BROWSER_ID" \
-            node -e "console.log('Chrome to compare:', require('@stag-org/default-browser-emulator').defaultBrowserEngine.id)"
+            node -e "console.log('Chrome to compare:', require('./plugins/default-browser-emulator').defaultBrowserEngine.id)"
 
       - name: Install Chrome dependencies and Xvfb
-        working-directory: ./build
         run: |
-          sudo $(pnpm exec install-browser-deps)
+          sudo $(pnpm --filter @stag-org/unblocked-agent exec install-browser-deps)
           command -v xvfb-run || (sudo apt-get update && sudo apt-get install -y xvfb)
 
       # real Chrome's profiles for each Chrome scored, from which DoubleAgent's probes are generated (public repo)
@@ -115,7 +122,7 @@ jobs:
 
       # self-signed: Hero runs with ULX_MITM_ALLOW_INSECURE=true in tests; the control accepts only this key
       - name: Create DoubleAgent's certificate
-        working-directory: ./build/double-agent/collect/certs
+        working-directory: ./research/double-agent/collect/certs
         run: |
           openssl req -x509 -newkey rsa:2048 -nodes -keyout privkey.pem -out fullchain.pem -days 2 \
             -subj "/CN=double-agent.collect" \
@@ -142,16 +149,15 @@ jobs:
       # probes on a session Patchright drives (externalDriver.test.ts), on each Chrome: in the gate the new Chrome
       # must pass them too (#244). They serve their pages on localhost.
       - name: Run the leak probes
-        working-directory: ./build
         run: |
           status=0
           for browser in $BROWSER_IDS; do
             echo "::group::leak probes on $browser"
             ULX_DEFAULT_BROWSER_ID="$browser" HERO_STEALTH_SCORE=1 NODE_ENV=test ULX_DATA_DIR=.data \
               NODE_OPTIONS=--max-old-space-size=4096 \
-              pnpm exec jest end-to-end/test/stealthLeaks.test.js end-to-end/test/stealthBuiltins.test.js \
+              pnpm exec vitest run end-to-end/test/stealthLeaks.test.js end-to-end/test/stealthBuiltins.test.js \
               end-to-end/test/externalDriver.test.js \
-              --runInBand --forceExit --testTimeout=120000 || status=1
+              --testTimeout=120000 || status=1
             echo "::endgroup::"
           done
           exit $status
@@ -162,13 +168,13 @@ jobs:
       - name: Run detectors and DoubleAgent
         # also after a leak probe failed: the detectors' results are reported either way
         if: ${{ !cancelled() }}
-        working-directory: ./build
+        working-directory: research
         run: |
           status=0
           default_status=0
           for browser in $BROWSER_IDS; do
             reports=""
-            if [ "$IS_GATE" = "true" ]; then reports="$GITHUB_WORKSPACE/stealth-score/reports/$browser"; fi
+            if [ "$IS_GATE" = "true" ]; then reports="$GITHUB_WORKSPACE/research/stealth-score/reports/$browser"; fi
             suites="detectors doubleAgent"
             # the pool run (#148) reports what a detector sees across sessions; the gate compares single sessions
             if [ "$IS_GATE" != "true" ]; then suites="$suites doubleAgentPool"; fi
@@ -179,7 +185,7 @@ jobs:
                 ${reports:+"HERO_STEALTH_SCORE_REPORTS=$reports"} \
                 HERO_STEALTH_SCORE=1 NODE_ENV=test ULX_DATA_DIR=.data NODE_OPTIONS=--max-old-space-size=4096 \
                 xvfb-run -a -s "-screen 0 1920x1080x24" \
-                pnpm exec jest "stealth-score/test/$suite.test.js" --runInBand --forceExit --testTimeout=120000 || {
+                pnpm exec vitest run "stealth-score/test/$suite.test.js" --testTimeout=120000 || {
                   status=1
                   if [ "$browser" = "$DEFAULT_BROWSER_ID" ]; then default_status=1; fi
                 }
@@ -193,8 +199,8 @@ jobs:
         # also after the current default's run failed, so the comparison is still shown
         if: ${{ !cancelled() && env.IS_GATE == 'true' }}
         run: |
-          node build/stealth-score/lib/chromeGate.js \
-            "stealth-score/reports/$DEFAULT_BROWSER_ID" "stealth-score/reports/$NEW_BROWSER_ID" | tee gate-summary.txt
+          node research/stealth-score/lib/chromeGate.js \
+            "research/stealth-score/reports/$DEFAULT_BROWSER_ID" "research/stealth-score/reports/$NEW_BROWSER_ID" | tee gate-summary.txt
           status=${PIPESTATUS[0]}
           { echo '```'; cat gate-summary.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           exit $status
@@ -202,7 +208,7 @@ jobs:
       - name: Summary
         if: ${{ always() }}
         run: |
-          for dir in stealth-score/reports $(for id in $BROWSER_IDS; do echo "stealth-score/reports/$id"; done); do
+          for dir in research/stealth-score/reports $(for id in $BROWSER_IDS; do echo "research/stealth-score/reports/$id"; done); do
             for file in summary.txt doubleagent-summary.txt doubleagent-pool-summary.txt; do
               if [ -f "$dir/$file" ]; then
                 { echo '```'; cat "$dir/$file"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

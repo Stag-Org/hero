@@ -60,17 +60,30 @@ ${remedyMessage}`);
   }
 
   static fromPackageName(npmPackage: string): ChromeEngine {
-    // eslint-disable-next-line import/no-dynamic-require
-    const Chrome = require(npmPackage) as any;
+    const Chrome = require(resolveFromHereOrApp(npmPackage)) as any;
     const engine = new Chrome();
     return new ChromeEngine(engine);
   }
 
   static default(): ChromeEngine {
-    // eslint-disable-next-line import/no-dynamic-require
     const Chrome = require(this.defaultPackageName) as any;
     const engine = new Chrome();
     return new ChromeEngine(engine);
   }
+}
 
+// A Chrome version other than the default is a dependency of the app, which an isolated install (pnpm) does not
+// make visible from this package (#59)
+function resolveFromHereOrApp(packageName: string): string {
+  try {
+    return require.resolve(packageName);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'MODULE_NOT_FOUND') throw error;
+    const appDirs = [require.main?.path, process.cwd()].filter(Boolean) as string[];
+    try {
+      return require.resolve(packageName, { paths: appDirs });
+    } catch {
+      throw error;
+    }
+  }
 }

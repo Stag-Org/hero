@@ -45,6 +45,7 @@ import FrameEnvironment from './FrameEnvironment';
 import CoreFrameEnvironment from './CoreFrameEnvironment';
 import IAwaitedOptions from '../interfaces/IAwaitedOptions';
 import Dialog from './Dialog';
+import IPageConsoleMessage from '@stag-org/hero-interfaces/IPageConsoleMessage';
 import FileChooser from './FileChooser';
 import DomState from './DomState';
 import { InternalPropertiesSymbol } from './internal';
@@ -63,6 +64,8 @@ interface ISharedInternalProperties {
 interface IEventType {
   resource: (resource: Resource | WebsocketResource) => void;
   dialog: (dialog: Dialog) => void;
+  // only when the session sets pageConsole, which can get it detected
+  console: (message: IPageConsoleMessage) => void;
 }
 
 export default class Tab extends AwaitedEventTarget<IEventType> {
@@ -208,7 +211,9 @@ export default class Tab extends AwaitedEventTarget<IEventType> {
    * such as Turnstile) to clear. Interstitials are waited out; a widget's checkbox is clicked once with
    * human-emulated input. Resolves with null if the tab shows no challenge. Never retries.
    */
-  public async waitForChallenge(options?: { timeoutMs?: number }): Promise<IChallengeResult | null> {
+  public async waitForChallenge(options?: {
+    timeoutMs?: number;
+  }): Promise<IChallengeResult | null> {
     const coreTab = await this.#coreTabOrReject;
     return await coreTab.waitForChallenge(options);
   }
@@ -273,7 +278,8 @@ export default class Tab extends AwaitedEventTarget<IEventType> {
     const coreTab = await this.#coreTabPromise;
     const prompt = await coreTab.waitForFileChooser(options);
     const coreFrame = coreTab.frameEnvironmentsById.get(prompt.frameId);
-    if (!coreFrame) throw new Error(`The file chooser opened in an unknown frame (${prompt.frameId})`);
+    if (!coreFrame)
+      throw new Error(`The file chooser opened in an unknown frame (${prompt.frameId})`);
     return new FileChooser(Promise.resolve(coreFrame), prompt);
   }
 
@@ -312,12 +318,15 @@ export default class Tab extends AwaitedEventTarget<IEventType> {
     await coreTab.registerFlowHandler(name, state, handlerFn, callsitePath);
   }
 
-  public async triggerFlowHandlers(): Promise<{triggeredFlowHandler?: string; matchedFlowHandlers: string[]}> {
+  public async triggerFlowHandlers(): Promise<{
+    triggeredFlowHandler?: string;
+    matchedFlowHandlers: string[];
+  }> {
     const coreTab = await this.#coreTabPromise;
     const coreResult = await coreTab.triggerFlowHandlers();
     return {
       triggeredFlowHandler: coreResult.triggeredFlowHandler?.name,
-      matchedFlowHandlers: coreResult.matchedFlowHandlers.map((handler) => handler.name),
+      matchedFlowHandlers: coreResult.matchedFlowHandlers.map(handler => handler.name),
     };
   }
 
@@ -388,7 +397,7 @@ export default class Tab extends AwaitedEventTarget<IEventType> {
   }
 
   public toJSON(): any {
-    // return empty so we can avoid infinite "stringifying" in jest
+    // return empty so we can avoid infinite "stringifying" in the test runner
     return {
       type: this.constructor.name,
     };

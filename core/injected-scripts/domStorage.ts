@@ -28,7 +28,6 @@ async function exportIndexedDbs(dbNames: string[]) {
       if (!objectStoreNames.length) return;
 
       const transaction = idbDatabase.transaction(objectStoreNames, 'readonly');
-      // eslint-disable-next-line promise/param-names
       const rejectPromise = new Promise<IIndexedDB>((_, reject) => (transaction.onerror = reject));
 
       const data: NonNullable<IIndexedDB['data']> = {};

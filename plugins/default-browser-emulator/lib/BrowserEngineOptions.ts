@@ -49,7 +49,7 @@ export default class BrowserEngineOptions {
     try {
       const ChromeVersion = requireChromePackage(browserId);
       return ChromeVersion ? new ChromeVersion() : null;
-    } catch (e) {
+    } catch {
       return null;
     }
   }

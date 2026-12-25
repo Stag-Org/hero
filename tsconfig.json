@@ -1,9 +1,13 @@
 {
   "extends": "./tools/repo-tools/tsconfig.json",
   "compilerOptions": {
-    "rootDir": ".",
-    "outDir": "./build",
-    "noImplicitOverride": true
+    "noImplicitOverride": true,
+    // compiled in place: x.js and x.d.ts are written beside x.ts (gitignored), so packages, tests and
+    // scripts run where they are, with no build/ copy (#59). JavaScript sources are used as they are.
+    "allowJs": false,
+    // the "hero-source" export condition of client, core and playground: their .ts sources, not the .d.ts
+    // written beside them, which a clean tree does not have yet
+    "customConditions": ["hero-source"]
   },
   "references": [
     {
@@ -16,7 +20,7 @@
       "path": "awaited-dom/tsconfig.json"
     }
   ],
-  "include": ["**/*.ts", "**/*.js", "**/*.json", ".eslintrc.js"],
+  "include": ["**/*.ts", "**/*.json"],
   "exclude": [
     "**/tsconfig*.json",
     "node_modules",
@@ -25,19 +29,13 @@
     "**/build",
     "build",
     "build-dist",
+    "research",
+    "emulator-data",
     "v26",
     "js-path",
     "awaited-dom",
     "examples/*.js",
-    "browser-emulator-builder/data",
-    "double-agent/probe-data",
-    "double-agent-stacks/data/local/3-assignments",
-    "double-agent-stacks/data/local/4-assignment-results",
-    "double-agent-stacks/data/external/0-foundational-profiles",
-    "double-agent-stacks/data/external/3-assignments",
-    "double-agent-stacks/data/external/4-assignment-results",
     "plugins/default-browser-emulator/injected-scripts",
-    "stealth-score/public",
     "docs"
   ]
 }

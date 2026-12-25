@@ -24,13 +24,13 @@ import { createPromise } from '@stag-org/commons/lib/utils';
 
 const mocks = {
   httpRequestHandler: {
-    onRequest: jest.spyOn<any, any>(HttpRequestHandler.prototype, 'onRequest'),
+    onRequest: vi.spyOn<any, any>(HttpRequestHandler.prototype, 'onRequest'),
   },
   MitmRequestContext: {
-    create: jest.spyOn(MitmRequestContext, 'create'),
+    create: vi.spyOn(MitmRequestContext, 'create'),
   },
   HeadersHandler: {
-    determineResourceType: jest.spyOn(HeadersHandler, 'determineResourceType'),
+    determineResourceType: vi.spyOn(HeadersHandler, 'determineResourceType'),
   },
 };
 
@@ -55,7 +55,6 @@ afterAll(Helpers.afterAll);
 afterEach(Helpers.afterEach);
 
 test('should be able to handle an http2->http2 request', async () => {
-  // eslint-disable-next-line prefer-const
   let headers: any;
   const server = await Helpers.runHttp2Server((req, res1) => {
     expect(
@@ -128,6 +127,7 @@ test('should send response header arrays through proxy', async () => {
     ':path': '/',
   });
   const h2Headers = new Promise<string[]>(resolve => {
+    // biome-ignore lint/suspicious/noShadow: the outer name is declared after this one
     h2stream.on('response', (headers: IncomingHttpHeaders, flags: number, rawHeaders: string[]) => {
       resolve(rawHeaders);
     });

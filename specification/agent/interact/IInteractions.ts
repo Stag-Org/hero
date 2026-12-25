@@ -1,8 +1,8 @@
 import { IJsPath } from '@stag-org/js-path';
 import IMouseResult from './IMouseResult';
 import IPoint from '../browser/IPoint';
-import {IKeyboardShortcut} from "./IKeyboardShortcuts";
-import {IKeyboardKeyCode} from "./IKeyboardLayoutUS";
+import { IKeyboardShortcut } from './IKeyboardShortcuts';
+import { IKeyboardKeyCode } from './IKeyboardLayoutUS';
 
 export type IElementInteractVerification = 'elementAtPath' | 'exactElement' | 'none';
 

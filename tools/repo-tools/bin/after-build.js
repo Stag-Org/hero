@@ -14,7 +14,6 @@ copyWorkspaceFiles(rootPackageJson, inDir, outDir)
   .then(() => transformPackageJsons(rootPackageJson, inDir, outDir, isDist))
   .then(() => (isDist ? undefined : writeBuildLockfile(outDir)))
   .catch(error => {
-    // eslint-disable-next-line no-console
     console.error(error);
     process.exit(1);
   });

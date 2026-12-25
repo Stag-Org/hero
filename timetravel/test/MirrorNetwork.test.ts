@@ -51,7 +51,7 @@ describe('MirrorNetwork', () => {
   });
 
   it('blanks a JSON response by its own content type when it is the last one (#203)', async () => {
-    const loadResourceDetails = jest.fn();
+    const loadResourceDetails = vi.fn();
     const network = new MirrorNetwork({
       ignoreJavascriptRequests: true,
       useResourcesOnce: true,

@@ -1,7 +1,10 @@
 import Protocol from 'devtools-protocol';
 import { TypedEventEmitter } from '@stag-org/commons/lib/eventUtils';
 import EventSubscriber from '@stag-org/commons/lib/EventSubscriber';
-import { IFrame, IFrameManagerEvents } from '@stag-org/unblocked-specification/agent/browser/IFrame';
+import {
+  IFrame,
+  IFrameManagerEvents,
+} from '@stag-org/unblocked-specification/agent/browser/IFrame';
 import { bindFunctions } from '@stag-org/commons/lib/utils';
 import { IBoundLog } from '@stag-org/commons/interfaces/ILog';
 import { CanceledPromiseError } from '@stag-org/commons/interfaces/IPendingWaitEvent';
@@ -105,14 +108,19 @@ export default class FramesManager extends TypedEventEmitter<IFrameManagerEvents
     this.events.on(page, 'resource-failed', this.onResourceFailed);
     this.events.on(page, 'navigation-response', this.onNavigationResourceResponse);
     this.events.on(this.console, 'callback-received', this.onCallbackReceived);
+    this.events.on(this.console, 'page-message', this.onPageConsoleMessage);
     this.events.on(this.isolatedCallbacks, 'callback-received', this.onCallbackReceived);
 
-    this.events.on(this.networkManager, 'internal-request', (event: IBrowserNetworkEvents['internal-request']) => {
-      const url = event.request.request.url;
-      if (this.console.isConsoleRegisterUrl(url) && event.request.frameId) {
-        this.console.registerFrameId(url, event.request.frameId);
-      }
-    });
+    this.events.on(
+      this.networkManager,
+      'internal-request',
+      (event: IBrowserNetworkEvents['internal-request']) => {
+        const url = event.request.request.url;
+        if (this.console.isConsoleRegisterUrl(url) && event.request.frameId) {
+          this.console.registerFrameId(url, event.request.frameId);
+        }
+      },
+    );
   }
 
   public initialize(devtoolsSession: DevtoolsSession): Promise<void> {
@@ -197,7 +205,8 @@ export default class FramesManager extends TypedEventEmitter<IFrameManagerEvents
               : readyState === 'complete'
                 ? 'load'
                 : undefined;
-          if (loadName) setImmediate(() => this.main.onLifecycleEvent(loadName, undefined, loaderId));
+          if (loadName)
+            setImmediate(() => this.main.onLifecycleEvent(loadName, undefined, loaderId));
         }
       } catch (error) {
         if (error instanceof CanceledPromiseError) {
@@ -435,7 +444,8 @@ export default class FramesManager extends TypedEventEmitter<IFrameManagerEvents
       // Page.frameDetached arrives after Target.attachedToTarget.
       // We've already handled the new target and frame reattach - nothing to do here.
       (devtoolsSession === this.devtoolsSession ||
-        (parentId !== undefined && devtoolsSession === this.framesById.get(parentId)?.devtoolsSession))
+        (parentId !== undefined &&
+          devtoolsSession === this.framesById.get(parentId)?.devtoolsSession))
     ) {
       this.attachedFrameIds.delete(frameId);
     } else if (reason === 'swap') {
@@ -711,9 +721,45 @@ export default class FramesManager extends TypedEventEmitter<IFrameManagerEvents
     );
   }
 
-  private async onCallbackReceived(
-    event: IConsoleEvents['callback-received'],
-  ): Promise<void> {
+  /**
+   * Emit the page's own console messages as the page's 'console' event. Off unless called: it switches on the
+   * Console domain, which a real browser never has and which a page may be able to detect (#41).
+   */
+  public async relayConsoleMessages(): Promise<void> {
+    this.console.relayPageMessages = true;
+    await this.console.initialize();
+  }
+
+  private onPageConsoleMessage(message: IConsoleEvents['page-message']): void {
+    // Chrome's Console domain doesn't say which frame logged a message, only the document or script it came from:
+    // use the attached frame showing that document, else the main frame. Chrome names the document by the URL it
+    // committed, without the fragment, so compare that and not the frame's display url
+    let frame = this.main;
+    if (message.url) {
+      const documentUrl = message.url.split('#')[0];
+      for (const candidate of this.activeFrames) {
+        if (
+          candidate.documentUrl === documentUrl &&
+          candidate.devtoolsSession === this.devtoolsSession
+        ) {
+          frame = candidate;
+          break;
+        }
+      }
+    }
+    if (!frame) return;
+    const location = message.url
+      ? `${message.url}:${message.line ?? 0}:${message.column ?? 0}`
+      : '';
+    this.page.emit('console', {
+      frameId: frame.frameId,
+      type: message.level,
+      message: message.text,
+      location,
+    });
+  }
+
+  private async onCallbackReceived(event: IConsoleEvents['callback-received']): Promise<void> {
     const callback = this.pageCallbacks.get(event.name);
     let frame = this.framesById.get(event.id);
     if (!frame) {

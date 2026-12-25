@@ -259,7 +259,7 @@ export default class TabChallenges {
           { isolateFromWebPageEnvironment: true },
         );
         if (isFilled) return true;
-      } catch (error) {
+      } catch {
         // navigating
       }
     }

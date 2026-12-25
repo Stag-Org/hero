@@ -28,13 +28,7 @@ export default class DetachedResourcesTable extends SqliteTable<IDetachedResourc
     timestamp: number,
     commandId: number,
   ): void {
-    return this.queuePendingInsert([
-      name,
-      resourceId,
-      tabId,
-      timestamp,
-      commandId,
-    ]);
+    return this.queuePendingInsert([name, resourceId, tabId, timestamp, commandId]);
   }
 }
 

@@ -57,6 +57,11 @@ export interface IPage extends ITypedEventEmitter<IPageEvents> {
     devtoolsSession?: IDevtoolsSession,
   ): Promise<{ identifier: string }>;
   removeDocumentScript(identifier: string, devtoolsSession?: IDevtoolsSession): Promise<void>;
+  /**
+   * Emit the page's own console messages as 'console' events. Off by default: it switches on Chrome's Console
+   * domain, which a real browser never has and which a page may be able to detect.
+   */
+  relayConsoleMessages(): Promise<void>;
 }
 
 export type TNewDocumentCallbackFn = (payload: string, frame: IFrame) => Promise<void> | void;

@@ -2,7 +2,7 @@ import AwaitedHandler, {
   IValueOrNodePointer,
   NotImplementedError,
 } from '@stag-org/awaited-dom/base/AwaitedHandler';
-import { IJsPath , INodePointer } from '@stag-org/js-path';
+import { IJsPath, INodePointer } from '@stag-org/js-path';
 import AwaitedPath from '@stag-org/awaited-dom/base/AwaitedPath';
 import Constructable from '@stag-org/awaited-dom/base/Constructable';
 import IExecJsPathResult from '@stag-org/unblocked-specification/agent/browser/IExecJsPathResult';

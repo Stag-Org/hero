@@ -144,7 +144,7 @@ export default class MitmRequestAgent {
     this.isClosed = true;
     try {
       this.socketSession.close();
-    } catch (err) {
+    } catch {
       // don't need to log closing sessions
     }
     for (const pool of this.socketPoolByOrigin.values()) {

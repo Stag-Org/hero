@@ -106,7 +106,6 @@ function isRectPointInBoundary(
     }
   } else {
     // midpoint before start
-    // eslint-disable-next-line no-lonely-if
     if (midpointOffset <= 0) {
       return false;
     }

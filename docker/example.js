@@ -1,4 +1,5 @@
-/* eslint-disable import/no-extraneous-dependencies, no-console, eslint-comments/disable-enable-pair */
+/** biome-ignore-all lint/correctness/noUndeclaredDependencies: runs in the Docker image, which installs the Hero packages it loads */
+/** biome-ignore-all lint/suspicious/noConsole: a command-line script: the console is its output */
 // Opens a page in displayMode "virtual" (from ULX_DISPLAY_MODE) and prints what it read. Core runs
 // in this process (see docs/advanced-concepts/deployment.md, "Fullstack").
 const { default: Hero, ConnectionToHeroCore } = require('@stag-org/hero');

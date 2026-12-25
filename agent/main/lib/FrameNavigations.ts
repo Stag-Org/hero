@@ -553,7 +553,7 @@ function isSameOrigin(url1: string, url2: string): boolean {
     const parsed1 = new URL(url1);
     const parsed2 = new URL(url2);
     return parsed1.origin === parsed2.origin;
-  } catch (err) {
+  } catch {
     return false;
   }
 }

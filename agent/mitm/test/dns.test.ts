@@ -1,5 +1,5 @@
 import { Helpers, networkTest, TestLogger } from '@stag-org/unblocked-agent-testing';
-import AgentEnv from '@stag-org/unblocked-agent/env'; // eslint-disable-line import/no-extraneous-dependencies
+import AgentEnv from '@stag-org/unblocked-agent/env';
 import { INetworkHooks } from '@stag-org/unblocked-specification/agent/hooks/IHooks';
 import IDnsSettings from '@stag-org/unblocked-specification/agent/net/IDnsSettings';
 import ITlsSettings from '@stag-org/unblocked-specification/agent/net/ITlsSettings';
@@ -28,7 +28,7 @@ const Quad9 = {
   servername: 'dns.quad9.net',
 };
 
-// eslint-disable-next-line @typescript-eslint/naming-convention
+// biome-ignore lint/style/useNamingConvention: Quad9's second resolver
 const Quad9_2 = {
   host: '149.112.112.112',
   servername: 'dns.quad9.net',
@@ -101,7 +101,7 @@ describe('basic', () => {
   test('should cache and round robin results', async () => {
     // the local resolver gives names starting with "several." three A records
     const domain = 'several.round-robin.test';
-    const spy = jest.spyOn<any, any>(dns, 'lookupDnsEntry');
+    const spy = vi.spyOn<any, any>(dns, 'lookupDnsEntry');
     const ip = await dns.lookupIp(domain);
     expect(ip).toBeTruthy();
     expect(Dns.dnsEntries.get(domain)!.isResolved).toBeTruthy();
@@ -117,7 +117,7 @@ describe('basic', () => {
   });
 
   test('should lookup in the local machine if not found in DoT', async () => {
-    const lookupSpy = jest.spyOn(nodeDns, 'lookup').mockImplementationOnce(async () => {
+    const lookupSpy = vi.spyOn(nodeDns, 'lookup').mockImplementationOnce(async () => {
       return [
         <LookupAddress>{
           address: '127.0.0.1',
@@ -127,7 +127,7 @@ describe('basic', () => {
     });
     // the local resolver answers NXDOMAIN for names starting with "nxdomain."
     const domain = 'nxdomain.double-agent.collect';
-    const systemLookupSpy = jest.spyOn<any, any>(dns, 'systemLookup');
+    const systemLookupSpy = vi.spyOn<any, any>(dns, 'systemLookup');
 
     const ip = await dns.lookupIp(domain);
     expect(ip).toBeTruthy();
@@ -141,19 +141,19 @@ describe('basic', () => {
 
   test('should properly expose errors if nothing is found', async () => {
     // the system resolver doesn't know the name either
-    const lookupSpy = jest
+    const lookupSpy = vi
       .spyOn(nodeDns, 'lookup')
       .mockClear()
       .mockImplementationOnce(async () => {
         throw Object.assign(new Error('getaddrinfo ENOTFOUND'), { code: 'ENOTFOUND' });
       });
-    const dotLookup = jest
+    const dotLookup = vi
       .spyOn<any, any>(dns, 'lookupDnsEntry')
       .mockClear()
       .mockImplementationOnce(() => {
         throw new Error('Not found');
       });
-    const systemLookupSpy = jest.spyOn<any, any>(dns, 'systemLookup').mockClear();
+    const systemLookupSpy = vi.spyOn<any, any>(dns, 'systemLookup').mockClear();
 
     let unhandledErrorCalled = false;
     const handler = () => {

@@ -164,14 +164,13 @@ describe('Page.navigate', () => {
     }, 30e3);
 
     it('should not leak listeners during 20 frameNavigated', async () => {
-      let warning = null;
-      const warningHandler = (w: Error): Error => (warning = w);
-      process.on('warning', warningHandler);
+      // 20 waits are 20 listeners while they wait; they must all be gone once the navigation answers them
+      const listeners = page.mainFrame.listenerCount('frame-navigated');
       const promises = [...Array(20)].map(() => page.mainFrame.waitOn('frame-navigated'));
+      expect(page.mainFrame.listenerCount('frame-navigated')).toBe(listeners + 20);
       await page.goto(server.emptyPage);
       await Promise.all(promises);
-      process.off('warning', warningHandler);
-      expect(warning).toBe(null);
+      expect(page.mainFrame.listenerCount('frame-navigated')).toBe(listeners);
     });
 
     it('should work with self requesting page', async () => {

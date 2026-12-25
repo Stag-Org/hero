@@ -25,8 +25,8 @@ beforeEach(async () => {
 
 test('it should receive a custom config', async () => {
   const testConfig = { test: 'testData' };
-  const constructor = jest.fn();
-  const shouldActivate = jest.fn();
+  const constructor = vi.fn();
+  const shouldActivate = vi.fn();
 
   class TestingExecuteJsCorePlugin1 extends CorePlugin {
     static override id = 'TestingExecuteJsCorePlugin1';
@@ -62,8 +62,8 @@ test('it should receive a custom config', async () => {
 });
 
 test('it should not activate if config === false', async () => {
-  const constructor = jest.fn();
-  const shouldActivate = jest.fn();
+  const constructor = vi.fn();
+  const shouldActivate = vi.fn();
 
   class TestingExecuteJsCorePlugin2 extends CorePlugin implements ICorePlugin {
     static override id = 'TestingExecuteJsCorePlugin2';
@@ -93,8 +93,8 @@ test('it should not activate if config === false', async () => {
 });
 
 test('it should skip shouldActivate if config === true', async () => {
-  const constructor = jest.fn();
-  const shouldActivate = jest.fn();
+  const constructor = vi.fn();
+  const shouldActivate = vi.fn();
 
   class TestingExecuteJsCorePlugin3 extends CorePlugin implements ICorePlugin {
     static override id = 'TestingExecuteJsCorePlugin3';

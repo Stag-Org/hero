@@ -16,10 +16,7 @@ export default class DetachedAssets {
     return db.snippets.getByName(name);
   }
 
-  public static getResources(
-    db: SessionDb,
-    name: string,
-  ): Promise<IDetachedResource[]> {
+  public static getResources(db: SessionDb, name: string): Promise<IDetachedResource[]> {
     if (!db.readonly) db.flush();
     const resources = db.detachedResources.getByName(name).map(async x => {
       const resource = await db.resources.getMeta(x.resourceId, true);

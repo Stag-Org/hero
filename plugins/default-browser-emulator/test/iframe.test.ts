@@ -68,7 +68,7 @@ test('should not break iframe functions', async () => {
 
   const testFuncReturnValue = 'TESTSTRING';
   await page.evaluate(`((returnValue) => {
-    const { document } = window; // eslint-disable-line
+    const { document } = window;
     const body = document.querySelector('body');
     const iframe = document.createElement('iframe');
     iframe.srcdoc = 'foobar';
@@ -157,22 +157,22 @@ test('should not be able to detect contentWindow overrides', async () => {
   expect(results.windowType).toBe('object');
 });
 
-// TODO re-enable once we support console logging
-test.failing('should override before iframe.src using javascript', async () => {
+test('should override before iframe.src using javascript', async () => {
   const agent = await createAgent();
   const page = await agent.newPage();
   await page.goto(`${koaServer.baseUrl}`);
   await page.waitForLoad(LoadStatus.DomContentLoaded);
-  const complete = new Promise(resolve => page.once('console', msg => resolve(msg.message)));
 
-  await page.evaluate(`(() => {
-
+  // a javascript: URL that returns a string makes that string the iframe's document, so the iframe's own code
+  // reports what it sees
+  const userAgent = await page.evaluate<string>(`new Promise(resolve => {
     const iframe = document.createElement('iframe');
-    iframe.src = 'javascript:console.log(navigator.userAgent)';
+    iframe.onload = () => resolve(iframe.contentDocument.body.textContent);
+    iframe.src = 'javascript:navigator.userAgent';
     document.body.appendChild(iframe);
-  })()`);
+  })`);
 
-  await expect(complete).resolves.toBe(agent.emulationProfile.userAgentOption!.string);
+  expect(userAgent).toBe(agent.emulationProfile.userAgentOption!.string);
 });
 
 test('should emulate contentWindow features', async () => {
@@ -338,7 +338,7 @@ test('should set user agent on cross origin frames', async () => {
 });
 
 // only run this test manually
-// eslint-disable-next-line jest/no-disabled-tests
+// biome-ignore lint/suspicious/noSkippedTests: skipped on purpose
 test.skip('should not break recaptcha popup', async () => {
   const page = await createPage();
 

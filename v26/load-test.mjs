@@ -1,11 +1,11 @@
 // Loads every published Hero package (CommonJS, plus ESM entry points) and opens an in-memory SQLite DB.
-// Usage: node --trace-deprecation v26/load-test.mjs [dir whose node_modules has Hero]   (default: ./build)
+// Usage: node --trace-deprecation v26/load-test.mjs [dir whose node_modules has Hero]   (default: v26/, whose package.json links them)
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import path from 'node:path';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const root = path.resolve(process.argv[2] || path.join(here, '..', 'build'));
+const root = path.resolve(process.argv[2] || here);
 const req = createRequire(path.join(root, 'package.json'));
 // This branch names Hero's packages @stag-org/*; upstream's npm releases are @ulixee/*. Use whichever is installed.
 const scope =

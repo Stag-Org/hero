@@ -58,7 +58,7 @@ export default class SourceLoader {
     let data: string | null = null;
     try {
       data = fs.readFileSync(lookupFilepath, 'utf8');
-    } catch (err) {
+    } catch {
       // couldn't read
     }
     if (cache) {

@@ -259,7 +259,7 @@ export default class CoreSession
     await this.addEventListener(null, 'rerun-stderr', msg => process.stderr.write(msg));
     await this.addEventListener(null, 'rerun-kept-alive', () => {
       if (!this.keepAlivePrompt) return;
-      // eslint-disable-next-line no-console
+      // biome-ignore lint/suspicious/noConsole: prints to the console on purpose
       console.log(this.keepAlivePrompt.message);
     });
   }

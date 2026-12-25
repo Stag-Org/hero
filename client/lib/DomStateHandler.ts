@@ -243,7 +243,7 @@ export default class DomStateHandler {
       async () => {
         const runCommands: Promise<any>[] = [];
         // trigger a run so we can see commands that get triggered
-        result = this.domState.all((statePromise) => {
+        result = this.domState.all(statePromise => {
           runCommands.push(Promise.resolve(statePromise).catch(() => null));
         });
         await Promise.all(runCommands);

@@ -1,7 +1,7 @@
 // NOTE: do not use node dependencies
 
-import type { IScrollRecord } from '@stag-org/hero-core/models/ScrollEventsTable';
-import type { IMouseEventRecord } from '@stag-org/hero-core/models/MouseEventsTable';
+import type { IScrollRecord } from '../models/ScrollEventsTable';
+import type { IMouseEventRecord } from '../models/MouseEventsTable';
 
 declare global {
   interface Window {
@@ -97,7 +97,6 @@ function postToFrame(node: Node, data: any) {
 
 function debugLog(message: string, ...args: any[]) {
   if (window.debugToConsole) {
-    // eslint-disable-next-line prefer-rest-params,no-console
     console.log(...arguments);
   } else if (window.debugLogs) window.debugLogs.push({ message, args });
 }
@@ -204,7 +203,6 @@ function highlightNodes(nodes: IHighlightedNodes) {
       highlightElements[i].remove();
     }
   } catch (err) {
-    // eslint-disable-next-line no-console
     console.error(err);
   }
 }

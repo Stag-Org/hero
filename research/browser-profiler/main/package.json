@@ -1,0 +1,39 @@
+{
+  "name": "@stag-org/unblocked-browser-profiler",
+  "version": "2.0.0-alpha.41",
+  "main": "index.js",
+  "private": true,
+  "license": "MIT",
+  "bin": {
+    "runLocal": "bin/runLocal.js"
+  },
+  "scripts": {
+    "downloadData": "node ./scripts/cloneData.js",
+    "profile:clean": "node -e 'require(\"./scripts/runBrowserstack.js\").cleanProfiles()'",
+    "profile:browserstack": "node --inspect -e 'require(\"./scripts/runBrowserstack.js\").default().catch(console.error)'",
+    "profile:dom-browserstack": "node --inspect -e 'require(\"./scripts/runBrowserstackDoms.js\").default()'",
+    "profile:self-hosted": "node -e 'require(\"./scripts/runSelfHosted.js\").default().catch(e => { console.error(e); process.exit(1); })'",
+    "profile:dom-local": "node --inspect -e 'require(\"./scripts/runLocalDoms.js\").default()'"
+  },
+  "dependencies": {
+    "@double-agent/collect": "2.0.0-alpha.41",
+    "@double-agent/config": "2.0.0-alpha.41",
+    "@double-agent/runner": "2.0.0-alpha.41",
+    "@stag-org/chrome-app": "^1.3.1",
+    "@stag-org/commons": "2.0.0-alpha.41",
+    "@stag-org/double-agent-stacks": "2.0.0-alpha.41",
+    "@stag-org/real-user-agents": "2.0.0-alpha.41",
+    "@types/selenium-webdriver": "^4.1.5",
+    "axios": "^1.7.7",
+    "chrome-launcher": "^0.13.4",
+    "chrome-remote-interface": "0.32.1",
+    "cross-env": "^7.0.3",
+    "lodash": "^4.17.20",
+    "node-fetch": "^2.6.1",
+    "p-queue": "^6.3.0",
+    "selenium-webdriver": "4.4.0"
+  },
+  "optionalImports": [
+    "playwright"
+  ]
+}

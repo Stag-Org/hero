@@ -56,7 +56,7 @@ function narrowImporters(lockfile, packageJsonFor) {
 
 /**
  * The build folder gets a copy of the repository's lockfile, but its package.json files leave out what only the
- * repository needs (the root keeps jest and cross-env of its tooling). Narrowing the copy's importers to them
+ * repository needs (the root keeps vitest and cross-env of its tooling). Narrowing the copy's importers to them
  * lets the build install with --frozen-lockfile, so it installs exactly what the lockfile pins (#251).
  */
 function writeBuildLockfile(buildDir) {

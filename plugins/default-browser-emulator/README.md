@@ -1,7 +1,7 @@
 # Default browser emulator
 
 The emulator makes each Hero session report one real device: a user agent, operating system, screen,
-GPU, cores and memory taken from real Chrome profiles (`browser-emulator-builder/data`) and from the
+GPU, cores and memory taken from real Chrome profiles (`emulator-data`) and from the
 device catalog (`devices/`). It sets these values in three ways:
 
 1. **Launch flags and DevTools commands.** Chrome reports the value itself, in every frame and
@@ -130,8 +130,12 @@ claim can't be backed by behaviour: a GPU name whose rendering doesn't match is 
 plausible one. Today every kept script reports a value that belongs to the emulated operating system
 and that pages read together with other values (GPU with platform, memory with cores, screen with
 window), so a host value would break that coherence (`test/coherence.test.ts`). The exception is
-rendering itself: WebGL and canvas pixels, audio output and fonts are the host's, and no script can
-change them. Running headed with a real GPU of the claimed vendor (#54) or a patched build are the
+rendering itself: WebGL and canvas pixels and audio output are the host's, and no script can
+change them. Fonts are the claimed system's on a Linux host, through free look-alike fonts and a
+fontconfig file per claimed system (#265). A macOS or Windows host can't hide its fonts from Chrome,
+so a session there that claims another system shows the host's fonts, and Hero logs
+`FontSets.hostFontsShow` once per claimed system (#345): claim another system from a Linux host or
+Hero's Docker image. Running headed with a real GPU of the claimed vendor (#54) or a patched build are the
 only ways to make those agree.
 [`docs/decisions/patched-chromium.md`](../../docs/decisions/patched-chromium.md) weighs the second.
 

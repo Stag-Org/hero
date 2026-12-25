@@ -48,7 +48,6 @@ class DomReplayer {
     this.pendingDelegatedEventsByChildNodeId = {};
     this.pendingDomChanges = [];
     this.frameContentWindows = new WeakMap();
-    // eslint-disable-next-line no-restricted-globals
     location.href = 'about:blank';
   }
 
@@ -89,7 +88,7 @@ class DomReplayer {
     this.loadedIndex = index;
     if (window.repositionInteractElements) window.repositionInteractElements();
     if (!window.debugToConsole) {
-      console.clear(); // eslint-disable-line no-console
+      console.clear();
     }
   }
 
@@ -226,7 +225,6 @@ DomReplayer.load();
 
 function debugLog(message: string, ...args: any[]) {
   if (window.debugToConsole) {
-    // eslint-disable-next-line prefer-rest-params,no-console
     console.log(...arguments);
   }
   window.debugLogs ??= [];

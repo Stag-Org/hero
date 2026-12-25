@@ -88,7 +88,6 @@ export default class AdBlockerCorePlugin extends CorePlugin {
       this.logger.warn('AdBlocker.RefreshListsError', { error }),
     );
     this.allow = (options.allow ?? []).map(x => (typeof x === 'string' ? stringToRegex(x) : x));
-    // eslint-disable-next-line global-require
     this.request = require('@ghostery/adblocker').Request;
   }
 

@@ -9,10 +9,8 @@ import IBrowser from '@stag-org/unblocked-specification/agent/browser/IBrowser';
 import { IPage } from '@stag-org/unblocked-specification/agent/browser/IPage';
 import { Helpers } from './index';
 
-// eslint-disable-next-line import/no-dynamic-require
-const ChromeApp = require(ChromeEngine.defaultPackageName);
-
-export const defaultBrowserEngine = new ChromeEngine(new ChromeApp());
+// resolved from the agent, which declares the Chrome package; this package doesn't (#372)
+export const defaultBrowserEngine = ChromeEngine.fromPackageName(ChromeEngine.defaultPackageName);
 
 export const defaultHooks = {
   onNewBrowser(b: IBrowser): void {

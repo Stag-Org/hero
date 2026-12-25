@@ -26,8 +26,9 @@ beforeAll(async () => {
   const proxy = createProxy(server);
   // the proxy package checks credentials with this hook
   (proxy as any).authenticate = (req: http.IncomingMessage) =>
+    Helpers.isLocalProxyRequest(req) &&
     req.headers['proxy-authorization'] ===
-    `Basic ${Buffer.from(`user:${password}`).toString('base64')}`;
+      `Basic ${Buffer.from(`user:${password}`).toString('base64')}`;
   await new Promise<void>(resolve => proxy.listen(0, resolve));
   Helpers.onClose(() => new Promise<void>(resolve => server.close(() => resolve())), true);
   workingProxyUrl = `http://user:${password}@127.0.0.1:${(proxy.address() as AddressInfo).port}`;

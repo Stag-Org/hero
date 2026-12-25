@@ -82,7 +82,7 @@ describe('basic Hero tests', () => {
 });
 
 describe('Connection tests', () => {
-  jest.spyOn<any, any>(UlixeeHostsConfig.global, 'save').mockImplementation(() => null);
+  vi.spyOn<any, any>(UlixeeHostsConfig.global, 'save').mockImplementation(() => null);
   UlixeeHostsConfig.global.setVersionHost('1', 'localhost:8080');
 
   it('connects to a Core registered for a compatible version', async () => {
