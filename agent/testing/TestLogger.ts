@@ -1,6 +1,5 @@
 import { ILogEntry, translateToPrintable } from '@stag-org/commons/lib/Logger';
 import Callsite from '@stag-org/commons/lib/Callsite';
-import * as Path from 'path';
 import * as Fs from 'fs';
 import ILog, { IBoundLog, ILogData } from '@stag-org/commons/interfaces/ILog';
 import { inspect } from 'util';
@@ -108,8 +107,11 @@ export default class TestLogger implements ILog {
   }
 
   public static forTest(module: NodeModule): IBoundLog {
-    const entrypoint = Callsite.getEntrypoint();
-    const path = entrypoint.split(Path.sep);
+    // under Vitest the entrypoint is its worker, the same for every test file: name the log for the test file
+    const vitestExpect = (globalThis as { expect?: { getState?(): { testPath?: string } } }).expect;
+    const entrypoint = vitestExpect?.getState?.().testPath ?? Callsite.getEntrypoint();
+    // Vitest gives the test path with forward slashes on Windows too
+    const path = entrypoint.split(/[/\\]/);
     const testName = path.slice(-3).join('-').replace('.test.js', '');
 
     if (!Fs.existsSync(env.dataDir)) Fs.mkdirSync(env.dataDir, { recursive: true });
