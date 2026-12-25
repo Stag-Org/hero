@@ -4,6 +4,7 @@
 // the root's .bin, the root) declares. A hoisted install also linked the bins of everything else, so scripts could
 // run a command nothing declared, and a removed devDependency left scripts that fail with "not found" (#59).
 const assert = require('node:assert/strict');
+const { spawnSync } = require('node:child_process');
 const Fs = require('node:fs');
 const Path = require('node:path');
 const { test } = require('node:test');
@@ -103,4 +104,9 @@ void test('every workspace package.json script runs only commands the install pr
     }
   }
   assert.deepEqual(missing, [], 'scripts run commands that no declared dependency provides');
+});
+
+void test('pnpm exec lerna works at the root, as version:bump needs (versionBump.js)', () => {
+  const result = spawnSync('pnpm', ['exec', 'lerna', '--version'], { cwd: root, encoding: 'utf8' });
+  assert.equal(result.status, 0, `${result.stdout}${result.stderr}`);
 });
