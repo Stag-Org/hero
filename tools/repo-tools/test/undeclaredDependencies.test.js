@@ -71,3 +71,34 @@ void test('a TypeScript import of an untyped package needs its @types package, w
     'packages/a': { '@types/untyped': ['index.ts'] },
   });
 });
+
+void test('files no workspace package owns are checked against the root package.json', () => {
+  const dir = project({
+    'package.json': { name: 'root', devDependencies: { 'root-declared': '1' } },
+    'pnpm-workspace.yaml': 'packages:\n  - packages/*\n',
+    'scripts/tool.js': "require('root-declared');\nrequire('root-missing');",
+    'packages/a/package.json': { name: 'a' },
+    'packages/a/index.js': "require('a-missing');",
+    // another project, with its own manifest (and its own check)
+    'research/package.json': { name: 'research' },
+    'research/tool.js': "require('research-missing');",
+    // runs inside the Docker image, which installs its own packages
+    'docker/server.js': "require('docker-only');",
+  });
+  assert.deepEqual(undeclaredDependencies(dir), {
+    '.': { 'root-missing': ['scripts/tool.js'] },
+    'packages/a': { 'a-missing': ['index.js'] },
+  });
+});
+
+void test('code in a data folder is checked', () => {
+  const dir = project({
+    'pnpm-workspace.yaml': 'packages:\n  - packages/*\n',
+    'packages/a/package.json': { name: 'a' },
+    'packages/a/data/index.ts': "import x from 'data-missing';",
+    'packages/a/data/browsers.json': '{}',
+  });
+  assert.deepEqual(undeclaredDependencies(dir), {
+    'packages/a': { 'data-missing': ['data/index.ts'] },
+  });
+});

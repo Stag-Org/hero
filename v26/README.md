@@ -169,7 +169,9 @@ last line downloads the MITM socket, or builds it with Go when there's no downlo
 
 ## The scripts
 
-All of them default to this repo's `build/` folder; pass another folder (any directory whose `node_modules`
+All of them load Hero from this folder by default: `v26/package.json` is a private workspace package that
+declares every package they load, so `pnpm install` links them into `v26/node_modules` (the install is
+isolated, so the root `node_modules` doesn't have them). Pass another folder (any directory whose `node_modules`
 contains Hero) as the argument to test an installed copy instead. Set `BROWSERS_DIR` if Chrome was installed
 somewhere other than Ulixee's default cache.
 

@@ -1,12 +1,12 @@
 // End-to-end Hero smoke test: local page (DOM, fetch, WebSocket), two real HTTPS sites, session DB.
-// Usage: node v26/e2e.cjs [dir whose node_modules has Hero]   (default: ./build of this repo)
+// Usage: node v26/e2e.cjs [dir whose node_modules has Hero]   (default: v26/, whose package.json links them)
 const { createRequire } = require('node:module');
 const http = require('node:http');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const root = path.resolve(process.argv[2] || path.join(__dirname, '..', 'build'));
+const root = path.resolve(process.argv[2] || __dirname);
 const req = createRequire(path.join(root, 'package.json'));
 // This branch names Hero's packages @stag-org/*; upstream's npm releases are @ulixee/*. Use whichever is installed.
 const scope =

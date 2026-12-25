@@ -19,6 +19,7 @@ packages:
   - specification
   - testing
   - timetravel
+  - v26 # the Node 26 smoke scripts: their package.json links what they load
 
 # Workspace packages depend on each other by exact version ("2.0.0-alpha.37"), not workspace:*
 linkWorkspacePackages: true

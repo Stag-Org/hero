@@ -19,7 +19,7 @@
       "!awaited-dom/docs.json",
       "!**/test/assets",
       // generated data: the scripts that write it format it
-      "!real-user-agents/data",
+      "!real-user-agents/data/**/*.json",
       "!**/testdata",
       "!**/DomExtractor.js",
       "!pnpm-lock.yaml"
