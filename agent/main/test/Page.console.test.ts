@@ -110,4 +110,90 @@ describe('page console messages', () => {
     const child = page.frames.find(x => x !== page.mainFrame)!;
     expect(messages.find(x => x.message === 'from the child')!.frameId).toBe(child.frameId);
   });
+
+  function addIframe(src: string): Promise<unknown> {
+    return page.evaluate(`new Promise(resolve => {
+      const iframe = document.createElement('iframe');
+      iframe.onload = resolve;
+      iframe.src = ${JSON.stringify(src)};
+      document.body.appendChild(iframe);
+    })`);
+  }
+
+  function childFrameId(): number {
+    const children = page.frames.filter(x => x !== page.mainFrame);
+    expect(children).toHaveLength(1);
+    return children[0].frameId;
+  }
+
+  it('names the live frame when an iframe is replaced by one with the same URL', async () => {
+    await page.relayConsoleMessages();
+    const messages = collect(page);
+    server.setRoute('/child.html', (_req, res) => {
+      res.setHeader('Content-Type', 'text/html');
+      res.end(`<script>console.log('from the child')</script>`);
+    });
+    await page.goto(server.emptyPage);
+    const fromChild = (): IPageEvents['console'][] =>
+      messages.filter(x => x.message === 'from the child');
+
+    await addIframe('/child.html');
+    await waitFor(() => fromChild().length >= 1);
+    const firstFrameId = childFrameId();
+    expect(fromChild()[0].frameId).toBe(firstFrameId);
+
+    await page.evaluate(`document.querySelector('iframe').remove()`);
+    await waitFor(() => page.frames.length === 1);
+    await addIframe('/child.html');
+    await waitFor(() => fromChild().length >= 2);
+    const secondFrameId = childFrameId();
+    expect(secondFrameId).not.toBe(firstFrameId);
+    expect(fromChild()[1].frameId).toBe(secondFrameId);
+  });
+
+  it('names a data: iframe', async () => {
+    await page.relayConsoleMessages();
+    const messages = collect(page);
+    await page.goto(server.emptyPage);
+    await addIframe(`data:text/html,<script>console.log('from data')</script>`);
+    await waitFor(() => messages.some(x => x.message === 'from data'));
+    expect(messages.find(x => x.message === 'from data')!.frameId).toBe(childFrameId());
+  });
+
+  it('names an iframe that changed its URL with pushState or a hash', async () => {
+    await page.relayConsoleMessages();
+    const messages = collect(page);
+    server.setRoute('/child.html', (_req, res) => {
+      res.setHeader('Content-Type', 'text/html');
+      res.end(`<script>
+        history.pushState({}, '', '/step2');
+        setTimeout(() => {
+          console.log('after pushState');
+          location.hash = 'later';
+          setTimeout(() => console.log('after hash'), 50);
+        }, 50);
+      </script>`);
+    });
+    await page.goto(server.emptyPage);
+    await addIframe('/child.html');
+    await waitFor(() => messages.some(x => x.message === 'after hash'));
+    const frameId = childFrameId();
+    expect(messages.find(x => x.message === 'after pushState')!.frameId).toBe(frameId);
+    expect(messages.find(x => x.message === 'after hash')!.frameId).toBe(frameId);
+  });
+
+  it('names an iframe loaded from a URL with a fragment', async () => {
+    await page.relayConsoleMessages();
+    const messages = collect(page);
+    server.setRoute('/child.html', (_req, res) => {
+      res.setHeader('Content-Type', 'text/html');
+      res.end(`<script>console.log('from the fragment child')</script>`);
+    });
+    await page.goto(server.emptyPage);
+    await addIframe('/child.html#config');
+    await waitFor(() => messages.some(x => x.message === 'from the fragment child'));
+    expect(messages.find(x => x.message === 'from the fragment child')!.frameId).toBe(
+      childFrameId(),
+    );
+  });
 });
