@@ -1,0 +1,5 @@
+{
+    "version": "2.0.0-alpha.41",
+    "npmClient": "pnpm",
+    "useWorkspaces": true
+}

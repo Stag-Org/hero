@@ -1,0 +1,181 @@
+"use strict";
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.delegate = void 0;
+exports.isAwaitedNode = isAwaitedNode;
+exports.getAwaitedState = getAwaitedState;
+exports.getAwaitedPathAsMethodArg = getAwaitedPathAsMethodArg;
+exports.createInstanceWithNodePointer = createInstanceWithNodePointer;
+exports.convertJsPathArgs = convertJsPathArgs;
+exports.execJsPath = execJsPath;
+exports.cleanResult = cleanResult;
+const AwaitedHandler_1 = __importStar(require("@stag-org/awaited-dom/base/AwaitedHandler"));
+const IJsPathFunctions_1 = require("@stag-org/unblocked-specification/agent/browser/IJsPathFunctions");
+const StateMachine_1 = __importDefault(require("@stag-org/awaited-dom/base/StateMachine"));
+const NodeFactory_1 = __importDefault(require("@stag-org/awaited-dom/base/NodeFactory"));
+exports.delegate = {
+    getProperty,
+    setProperty,
+    construct,
+    runMethod,
+    runStatic,
+    createNodePointer,
+    getValueOrNodePointer,
+};
+const storageSymbol = Symbol.for('@ulixee/InternalAwaitedState');
+function isAwaitedNode(node) {
+    return !!node && !!node[storageSymbol];
+}
+// Sets up AwaitedHandler initializer hooks. See Noderdom/AwaitedDOM
+AwaitedHandler_1.default.delegate = exports.delegate;
+AwaitedHandler_1.default.setStorageSymbol(storageSymbol);
+async function getProperty(stateHandler, instance, name) {
+    const { awaitedPath, coreFrame, awaitedOptions } = await getAwaitedState(stateHandler, instance);
+    const finalPath = awaitedPath.addProperty(instance, name);
+    const result = await execJsPath(coreFrame, awaitedOptions, finalPath.toJSON());
+    return cleanResult(stateHandler, instance, result, new Error().stack ?? '');
+}
+async function setProperty(stateHandler, instance, name, value) {
+    await awaitRemoteInitializer(stateHandler.getState(instance));
+    stateHandler.setState(instance, { [name]: value });
+}
+async function runMethod(stateHandler, instance, name, args) {
+    const { awaitedPath, coreFrame, awaitedOptions } = await getAwaitedState(stateHandler, instance);
+    const finalPath = awaitedPath.addMethod(instance, name, ...args);
+    const result = await execJsPath(coreFrame, awaitedOptions, finalPath.toJSON());
+    return cleanResult(stateHandler, instance, result, new Error().stack ?? '');
+}
+async function createNodePointer(stateHandler, instance) {
+    const { awaitedPath, coreFrame, awaitedOptions } = await getAwaitedState(stateHandler, instance);
+    const finalPath = awaitedPath.addMethod(instance, IJsPathFunctions_1.getNodePointerFnName);
+    const result = await execJsPath(coreFrame, awaitedOptions, finalPath.toJSON());
+    return result?.nodePointer ?? undefined;
+}
+// one round trip that returns the value, or the node pointer when the path ends at a node or collection
+async function getValueOrNodePointer(stateHandler, instance) {
+    const { awaitedPath, coreFrame, awaitedOptions } = await getAwaitedState(stateHandler, instance);
+    const finalPath = awaitedPath.addMethod(instance, IJsPathFunctions_1.getNodePointerFnName);
+    const result = await execJsPath(coreFrame, awaitedOptions, finalPath.toJSON());
+    const value = cleanResult(stateHandler, instance, result, new Error().stack ?? '');
+    return { value, nodePointer: result?.nodePointer ?? undefined };
+}
+function runStatic(stateHandler, _klass, name) {
+    throw new AwaitedHandler_1.NotImplementedError(`${stateHandler.className}.${name} static method not implemented`);
+}
+function construct(self) {
+    throw new AwaitedHandler_1.NotImplementedError(`${self.className} constructor not implemented`);
+}
+async function getAwaitedState(stateHandler, instance) {
+    const state = stateHandler.getState(instance);
+    await awaitRemoteInitializer(state);
+    const awaitedPath = state.awaitedPath;
+    const awaitedOptions = state.awaitedOptions;
+    const awaitedCoreFrame = await awaitedOptions.coreFrame;
+    return { awaitedPath, coreFrame: awaitedCoreFrame, awaitedOptions };
+}
+// the nested paths created here: no other object is sent as one
+const jsPathArgs = new WeakSet();
+function getAwaitedPathAsMethodArg(awaitedPath) {
+    const arg = { $$jsPath: awaitedPath.toJSON() };
+    jsPathArgs.add(arg);
+    return arg;
+}
+function createInstanceWithNodePointer(stateHandler, awaitedPath, awaitedOptions, nodePointer) {
+    const createNewInstance = NodeFactory_1.default.instanceCreatorsByName[`create${nodePointer.type}`] ??
+        NodeFactory_1.default.instanceCreatorsByName.createSuperNode;
+    const newPath = awaitedPath.withNodeId(awaitedPath.parent, nodePointer.id);
+    const element = createNewInstance(newPath, awaitedOptions);
+    stateHandler.setState(element, {
+        nodePointer,
+    });
+    element.then = null;
+    return element;
+}
+const { getState: getAwaitedPathState } = (0, StateMachine_1.default)();
+function convertJsPathArgs(path) {
+    for (const part of path) {
+        // if part is method call, see if any params need to be remotely initialized first
+        if (!Array.isArray(part))
+            continue;
+        for (let i = 0; i < part.length; i += 1) {
+            const param = part[i];
+            if (typeof param === 'object') {
+                if (Array.isArray(param)) {
+                    convertJsPathArgs(param);
+                }
+                else {
+                    const awaitedPath = getAwaitedPathState(param)?.awaitedPath;
+                    if (awaitedPath) {
+                        part[i] = getAwaitedPathAsMethodArg(awaitedPath);
+                    }
+                    else if (param && '$$jsPath' in param && !jsPathArgs.has(param)) {
+                        throw new TypeError("A method argument can't have a $$jsPath property: Hero uses it to send a node as a nested path.");
+                    }
+                }
+            }
+        }
+    }
+}
+async function execJsPath(coreFrame, awaitedOptions, path) {
+    convertJsPathArgs(path);
+    return await coreFrame.execJsPath(path);
+}
+function cleanResult(stateHandler, instance, result, startStack) {
+    // awaited-dom resolves a missing result as null, whatever DOM type T is declared as
+    if (!result)
+        return null;
+    if (result.nodePointer) {
+        stateHandler.setState(instance, {
+            nodePointer: result.nodePointer,
+        });
+    }
+    if (result?.pathError) {
+        const error = new Error(result.pathError.error);
+        error.name = 'InjectedScriptError';
+        error.pathState = result.pathError.pathState;
+        error.stack = startStack.replace('Error:', '').trim();
+        throw error;
+    }
+    return result.value;
+}
+async function awaitRemoteInitializer(state) {
+    if (state?.remoteInitializerPromise) {
+        await state.remoteInitializerPromise;
+    }
+}
+//# sourceMappingURL=SetupAwaitedHandler.js.map

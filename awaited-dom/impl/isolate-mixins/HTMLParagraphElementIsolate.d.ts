@@ -1,0 +1,8 @@
+import { IHTMLParagraphElementIsolate } from '../../base/interfaces/isolate';
+import HTMLParagraphElementIsolateBase, { IHTMLParagraphElementIsolateProperties } from '../../base/isolate-mixins/HTMLParagraphElementIsolate';
+export declare const { getState, setState }: {
+    getState: (instance: IHTMLParagraphElementIsolate) => IHTMLParagraphElementIsolateProperties;
+    setState: (instance: IHTMLParagraphElementIsolate, properties: Partial<IHTMLParagraphElementIsolateProperties>) => void;
+};
+export default class HTMLParagraphElementIsolate extends HTMLParagraphElementIsolateBase implements IHTMLParagraphElementIsolate {
+}
