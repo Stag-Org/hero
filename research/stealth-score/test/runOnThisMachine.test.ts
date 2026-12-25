@@ -6,9 +6,14 @@ const researchDir = Path.resolve(__dirname, '../..');
 
 // research's tracked shell scripts, PowerShell scripts and package.json scripts
 function researchScripts(): { file: string; text: string }[] {
+  // without git's own variables: a hook (pre-push) sets GIT_DIR, and git then lists from the repository's top, not cwd
+  const env = Object.fromEntries(
+    Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')),
+  );
   const files = execFileSync('git', ['ls-files', '-z', '--', '*.sh', '*.ps1', '*package.json'], {
     cwd: researchDir,
     encoding: 'utf8',
+    env,
   })
     .split('\0')
     .filter(Boolean);
