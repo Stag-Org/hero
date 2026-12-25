@@ -331,3 +331,19 @@ void test('every path a workflow checks out sparsely, and every repository scrip
   }
   assert.deepEqual(missing, []);
 });
+
+void test("no Vitest filter starts with '/', which Git Bash on Windows turns into a Windows path (#364)", () => {
+  const found = [];
+  for (const { name, lines } of workflows) {
+    for (const { line, script } of runScripts(lines)) {
+      for (const command of script.replace(/\\\n/g, ' ').split('\n')) {
+        const args = /\bvitest run\b(.*)/.exec(command)?.[1];
+        if (!args) continue;
+        for (const arg of args.split(/\s+/)) {
+          if (/^['"]?\//.test(arg)) found.push(`${name}:${line}: ${arg}`);
+        }
+      }
+    }
+  }
+  assert.deepEqual(found, []);
+});
