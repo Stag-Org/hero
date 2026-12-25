@@ -40,6 +40,7 @@ function compile(dir, base) {
   write(dir, `${base}.d.ts`, 'export {};\n');
 }
 
+const injected = 'plugins/default-browser-emulator/injected-scripts';
 const exists = (dir, file) => Fs.existsSync(Path.join(dir, file));
 
 test('removes the output of a deleted x.ts and keeps the output of one that is there', () => {
@@ -91,5 +92,21 @@ test('never looks inside node_modules or build folders', () => {
   removeStaleOutput(dir);
   for (const base of outside) {
     assert.equal(exists(dir, `${base}.js`), true, `${base}.js`);
+  }
+});
+
+test('removes a deleted injected script, which is compiled without a source map (#369)', () => {
+  const { dir, git } = repo([`${injected}/bar.ts`, `${injected}/foo.ts`, `${injected}/hand.js`]);
+  for (const base of ['bar', 'foo']) {
+    write(dir, `${injected}/${base}.js`, '"use strict";\n');
+    write(dir, `${injected}/${base}.d.ts`, 'export {};\n');
+  }
+  git('rm', '-q', `${injected}/foo.ts`);
+  write(dir, `${injected}/new.js`, 'hand-written, not yet added\n');
+  removeStaleOutput(dir);
+  assert.equal(exists(dir, `${injected}/foo.js`), false);
+  assert.equal(exists(dir, `${injected}/foo.d.ts`), false);
+  for (const file of ['bar.ts', 'bar.js', 'bar.d.ts', 'hand.js', 'new.js']) {
+    assert.equal(exists(dir, `${injected}/${file}`), true, file);
   }
 });

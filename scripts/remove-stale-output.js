@@ -9,6 +9,7 @@ const Fs = require('fs');
 const Path = require('path');
 
 const skippedFolders = ['node_modules', 'build', 'build-dist', 'dist'];
+const injectedScripts = 'plugins/default-browser-emulator/injected-scripts';
 
 function removeStaleOutput(root) {
   const git = args =>
@@ -67,6 +68,19 @@ function removeStaleOutput(root) {
     if (!compiledFrom(mapFile, `${Path.basename(base)}.ts`)) continue;
     for (const file of [mapFile, `${base}.js`, `${base}.d.ts`]) {
       if (!ignoredFiles.has(file)) continue;
+      Fs.rmSync(Path.join(root, file), { force: true });
+      removed += 1;
+    }
+  }
+
+  // The injected scripts are compiled without source maps (their .js text is injected into pages), so there the
+  // proof is an ignored x.d.ts beside an ignored x.js: a .js you write yourself has no ignored .d.ts (#369).
+  for (const declarations of ignoredFiles) {
+    if (Path.posix.dirname(declarations) !== injectedScripts || !declarations.endsWith('.d.ts'))
+      continue;
+    const base = declarations.slice(0, -'.d.ts'.length);
+    if (Fs.existsSync(Path.join(root, `${base}.ts`)) || !ignoredFiles.has(`${base}.js`)) continue;
+    for (const file of [`${base}.js`, declarations]) {
       Fs.rmSync(Path.join(root, file), { force: true });
       removed += 1;
     }
