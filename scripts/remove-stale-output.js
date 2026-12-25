@@ -3,49 +3,77 @@
 //
 // Only what the compiler provably wrote goes: an ignored x.js.map whose sources name x.ts, with the x.js and
 // x.d.ts beside it, when x.ts is gone. A .js you wrote yourself (ignored until you "git add -f" it) has no such
-// map, so it stays. Tracked files are never touched.
+// map, so it stays. Tracked files are never touched, nor anything in node_modules or build output.
 const { execFileSync } = require('child_process');
 const Fs = require('fs');
 const Path = require('path');
 
-const root = Path.resolve(__dirname, '..');
+const skippedFolders = ['node_modules', 'build', 'build-dist', 'dist'];
 
-const ignored = execFileSync(
-  'git',
-  [
-    'ls-files',
-    '-z',
+function removeStaleOutput(root) {
+  const git = args =>
+    execFileSync('git', ['ls-files', '-z', ...args], {
+      cwd: root,
+      encoding: 'utf8',
+      maxBuffer: 256 * 1024 * 1024,
+    })
+      .split('\0')
+      .filter(Boolean);
+
+  // --directory keeps git out of node_modules, but it also folds a folder holding only ignored files (one whose
+  // sources were all deleted or moved) into one "dir/" entry, and leaves out a folder that also holds an untracked
+  // file. List the ignored files inside those folders too (#368).
+  const ignored = git([
     '--others',
     '--ignored',
     '--exclude-standard',
     '--directory',
     '--no-empty-directory',
-  ],
-  { cwd: root, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 },
-)
-  .split('\0')
-  .filter(Boolean);
-const ignoredFiles = new Set(ignored.filter(x => !x.endsWith('/')));
-
-function compiledFrom(mapFile, tsName) {
-  try {
-    const { sources } = JSON.parse(Fs.readFileSync(Path.join(root, mapFile), 'utf8'));
-    return Array.isArray(sources) && sources.some(x => Path.basename(x) === tsName);
-  } catch {
-    return false;
+  ]);
+  const untracked = git(['--others', '--exclude-standard', '--directory', '--no-empty-directory']);
+  const folders = [...ignored, ...untracked].filter(
+    x =>
+      x.endsWith('/') &&
+      !x.split('/').some(part => part.startsWith('.') || skippedFolders.includes(part)),
+  );
+  const ignoredFiles = new Set(ignored.filter(x => !x.endsWith('/')));
+  if (folders.length) {
+    const inFolders = git([
+      '--others',
+      '--ignored',
+      '--exclude-standard',
+      '--',
+      ...folders,
+      ...skippedFolders.map(x => `:(exclude,glob)**/${x}/**`),
+      ':(exclude,glob)**/.*/**',
+    ]);
+    for (const file of inFolders) ignoredFiles.add(file);
   }
+
+  function compiledFrom(mapFile, tsName) {
+    try {
+      const { sources } = JSON.parse(Fs.readFileSync(Path.join(root, mapFile), 'utf8'));
+      return Array.isArray(sources) && sources.some(x => Path.basename(x) === tsName);
+    } catch {
+      return false;
+    }
+  }
+
+  let removed = 0;
+  for (const mapFile of ignoredFiles) {
+    if (!mapFile.endsWith('.js.map')) continue;
+    const base = mapFile.slice(0, -'.js.map'.length);
+    if (Fs.existsSync(Path.join(root, `${base}.ts`))) continue;
+    if (!compiledFrom(mapFile, `${Path.basename(base)}.ts`)) continue;
+    for (const file of [mapFile, `${base}.js`, `${base}.d.ts`]) {
+      if (!ignoredFiles.has(file)) continue;
+      Fs.rmSync(Path.join(root, file), { force: true });
+      removed += 1;
+    }
+  }
+  if (removed) console.log(`Removed ${removed} compiled files whose .ts is gone`);
 }
 
-let removed = 0;
-for (const mapFile of ignoredFiles) {
-  if (!mapFile.endsWith('.js.map')) continue;
-  const base = mapFile.slice(0, -'.js.map'.length);
-  if (Fs.existsSync(Path.join(root, `${base}.ts`))) continue;
-  if (!compiledFrom(mapFile, `${Path.basename(base)}.ts`)) continue;
-  for (const file of [mapFile, `${base}.js`, `${base}.d.ts`]) {
-    if (!ignoredFiles.has(file)) continue;
-    Fs.rmSync(Path.join(root, file), { force: true });
-    removed += 1;
-  }
-}
-if (removed) console.log(`Removed ${removed} compiled files whose .ts is gone`);
+module.exports = { removeStaleOutput };
+
+if (require.main === module) removeStaleOutput(Path.resolve(__dirname, '..'));

@@ -1,0 +1,95 @@
+// node --test scripts/*.test.js
+const assert = require('node:assert/strict');
+const { execFileSync } = require('node:child_process');
+const Fs = require('node:fs');
+const Os = require('node:os');
+const Path = require('node:path');
+const { test } = require('node:test');
+const { removeStaleOutput } = require('./remove-stale-output');
+
+// a repository with the root .gitignore's patterns, holding the given tracked files, compiled the way tsc does
+function repo(tracked) {
+  const dir = Fs.mkdtempSync(Path.join(Os.tmpdir(), 'remove-stale-output-'));
+  const git = (...args) =>
+    execFileSync('git', ['-c', 'user.name=test', '-c', 'user.email=test@example.com', ...args], {
+      cwd: dir,
+      stdio: 'pipe',
+    });
+  git('init', '-q');
+  write(dir, '.gitignore', 'node_modules\nbuild\n*.js\n*.js.map\n*.d.ts\n');
+  for (const file of tracked) write(dir, file, 'export {};\n');
+  git('add', '-A');
+  git('commit', '-q', '--no-verify', '--no-gpg-sign', '-m', 'sources');
+  return { dir, git };
+}
+
+function write(dir, file, contents) {
+  Fs.mkdirSync(Path.dirname(Path.join(dir, file)), { recursive: true });
+  Fs.writeFileSync(Path.join(dir, file), contents);
+}
+
+// what tsc writes for x.ts with source maps on
+function compile(dir, base) {
+  const name = Path.basename(base);
+  write(dir, `${base}.js`, `"use strict";\n//# sourceMappingURL=${name}.js.map`);
+  write(
+    dir,
+    `${base}.js.map`,
+    JSON.stringify({ version: 3, file: `${name}.js`, sources: [`${name}.ts`] }),
+  );
+  write(dir, `${base}.d.ts`, 'export {};\n');
+}
+
+const exists = (dir, file) => Fs.existsSync(Path.join(dir, file));
+
+test('removes the output of a deleted x.ts and keeps the output of one that is there', () => {
+  const { dir, git } = repo(['pkg/lib/a.ts', 'pkg/lib/gone.ts']);
+  compile(dir, 'pkg/lib/a');
+  compile(dir, 'pkg/lib/gone');
+  git('rm', '-q', 'pkg/lib/gone.ts');
+  removeStaleOutput(dir);
+  for (const ext of ['.js', '.js.map', '.d.ts']) {
+    assert.equal(exists(dir, `pkg/lib/gone${ext}`), false, `gone${ext}`);
+    assert.equal(exists(dir, `pkg/lib/a${ext}`), true, `a${ext}`);
+  }
+});
+
+test('removes the output left in a folder whose sources were all deleted (#368)', () => {
+  const { dir, git } = repo(['pkg/lib/a.ts', 'pkg/test/old.test.ts']);
+  compile(dir, 'pkg/test/old.test');
+  git('rm', '-q', 'pkg/test/old.test.ts');
+  git('commit', '-q', '--no-verify', '--no-gpg-sign', '-m', 'delete the test folder');
+  removeStaleOutput(dir);
+  for (const ext of ['.js', '.js.map', '.d.ts']) {
+    assert.equal(exists(dir, `pkg/test/old.test${ext}`), false, `old.test${ext}`);
+  }
+});
+
+test('removes the output left in a deleted folder that also holds an untracked file (#368)', () => {
+  const { dir, git } = repo(['pkg/lib/a.ts', 'pkg/mixed/m.ts']);
+  compile(dir, 'pkg/mixed/m');
+  git('rm', '-q', 'pkg/mixed/m.ts');
+  git('commit', '-q', '--no-verify', '--no-gpg-sign', '-m', 'delete the folder');
+  write(dir, 'pkg/mixed/notes.txt', 'notes\n');
+  removeStaleOutput(dir);
+  for (const ext of ['.js', '.js.map', '.d.ts'])
+    assert.equal(exists(dir, `pkg/mixed/m${ext}`), false, `m${ext}`);
+  assert.equal(exists(dir, 'pkg/mixed/notes.txt'), true);
+});
+
+test('never looks inside node_modules or build folders', () => {
+  const { dir, git } = repo(['pkg/lib/a.ts', 'old/x.ts']);
+  git('rm', '-q', 'old/x.ts');
+  git('commit', '-q', '--no-verify', '--no-gpg-sign', '-m', 'delete the package');
+  const outside = [
+    'node_modules/dep/index',
+    'old/node_modules/dep/index',
+    'pkg/build/out',
+    'old/build/out',
+  ];
+  for (const base of outside) compile(dir, base);
+  removeStaleOutput(dir);
+  for (const base of outside) {
+    assert.equal(exists(dir, `${base}.js`), true, `${base}.js`);
+  }
+});
