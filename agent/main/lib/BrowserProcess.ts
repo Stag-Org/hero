@@ -237,12 +237,17 @@ export default class BrowserProcess extends TypedEventEmitter<{ close: void }> {
           try {
             childProcess.execSync(`taskkill /pid ${launchedProcess.pid} /T /F`, { stdio: 'pipe' });
           } catch (error) {
+            const { stderr, stdout, message } = error as {
+              stderr?: Buffer;
+              stdout?: Buffer;
+              message?: string;
+            };
             // taskkill fails when it can't end every process of the tree, even after ending some (#390).
             // Chrome itself may still run: end it the way Node does, and release it below either way.
             log.warn(`${this.browserEngine.name}.KillFailed`, {
               sessionId: null,
               pid: launchedProcess.pid,
-              output: String(error.stderr ?? error.stdout ?? error.message).trim(),
+              output: String(stderr?.length ? stderr : stdout?.length ? stdout : message).trim(),
             });
             launchedProcess.kill('SIGKILL');
           }
