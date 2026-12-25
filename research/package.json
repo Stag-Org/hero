@@ -11,7 +11,7 @@
     }
   },
   "scripts": {
-    "tsc": "tsc -b -i tsconfig.json",
+    "tsc": "node ../scripts/remove-stale-output.js && tsc -b -i tsconfig.json",
     "build": "pnpm install --frozen-lockfile && pnpm run tsc && pnpm --filter @double-agent/config run sync",
     "test": "pnpm run tsc && pnpm run test:build",
     "da:start": "pnpm --filter @double-agent/collect-controller run start",

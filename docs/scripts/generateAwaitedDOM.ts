@@ -1,6 +1,6 @@
 import * as Fs from 'fs';
 import * as Path from 'path';
-import * as json2md from 'json2md';
+import json2md = require('json2md');
 import decamelize = require('decamelize');
 import rawDocs = require('@stag-org/awaited-dom/docs.json');
 import { DOMParser } from 'noderdom-detached';

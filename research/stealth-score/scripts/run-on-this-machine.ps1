@@ -98,7 +98,7 @@ $env:DA_PROFILES_DATA_DIR = $profiles
 Push-Location $research
 try {
   foreach ($suite in @('detectors', 'doubleAgent')) {
-    pnpm exec jest "stealth-score/test/$suite.test.js" --runInBand --forceExit --testTimeout=120000
+    pnpm exec vitest run "stealth-score/test/$suite.test.js" --testTimeout=120000
     if ($LASTEXITCODE -ne 0) { $status = 1 }
   }
 } finally {
