@@ -1,5 +1,9 @@
 // node --test .github/scripts/*.test.js
 const assert = require('node:assert/strict');
+const { execFileSync } = require('node:child_process');
+const Fs = require('node:fs');
+const Os = require('node:os');
+const Path = require('node:path');
 const { test } = require('node:test');
 const { researchAffected, linkedProductDirs } = require('./research-affected');
 
@@ -22,4 +26,50 @@ void test("it skips a change to product tests, docs, or packages research/ doesn
   assert.equal(researchAffected(['core/test/basic.test.ts', 'client/README.md']), false);
   assert.equal(researchAffected(['end-to-end/test/stealthLeaks.test.ts']), false);
   assert.equal(researchAffected(['docs/overview/arch.md', 'playground/index.ts']), false);
+});
+
+void test("a file moved out of research/ runs the research job: Lint and Test's diff lists the old path too (#365)", () => {
+  const workflow = Fs.readFileSync(
+    Path.join(__dirname, '..', 'workflows', 'lint-and-test.yml'),
+    'utf8',
+  );
+  const diff = /files=\$\((git diff [^)]*)\)/.exec(workflow)?.[1];
+  assert.ok(diff, "lint-and-test.yml's changes job has no git diff");
+
+  const dir = Fs.mkdtempSync(Path.join(Os.tmpdir(), 'research-move-'));
+  try {
+    const git = (...args) =>
+      execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], {
+        cwd: dir,
+        encoding: 'utf8',
+      });
+    git('init', '-q', '-b', 'main');
+    Fs.mkdirSync(Path.join(dir, 'research', 'x', 'lib'), { recursive: true });
+    Fs.writeFileSync(Path.join(dir, 'research', 'x', 'lib', 'a.ts'), 'export const a = 1;\n');
+    git('add', '-A');
+    git('commit', '-q', '-m', 'base');
+    const base = git('rev-parse', 'HEAD').trim();
+    Fs.mkdirSync(Path.join(dir, 'tools'));
+    git('mv', 'research/x/lib/a.ts', 'tools/a.ts');
+    git('commit', '-q', '-m', 'move');
+    const head = git('rev-parse', 'HEAD').trim();
+
+    // the workflow's own command, as its step runs it
+    const files = execFileSync('bash', ['-c', diff], {
+      cwd: dir,
+      encoding: 'utf8',
+      env: { ...process.env, BASE: base, HEAD: head },
+    });
+    const affected = execFileSync(
+      process.execPath,
+      [Path.join(__dirname, 'research-affected.js')],
+      {
+        input: files,
+        encoding: 'utf8',
+      },
+    );
+    assert.equal(affected.trim(), 'true', files);
+  } finally {
+    Fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
