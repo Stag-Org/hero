@@ -110,3 +110,20 @@ test('removes a deleted injected script, which is compiled without a source map 
     assert.equal(exists(dir, `${injected}/${file}`), true, file);
   }
 });
+
+test('keeps a hand-written x.js that replaced x.ts, and removes its stale map and .d.ts (#370)', () => {
+  const { dir, git } = repo(['pkg/lib/a.ts', 'pkg/lib/rewritten.ts', 'pkg/lib/edited.ts']);
+  compile(dir, 'pkg/lib/rewritten');
+  compile(dir, 'pkg/lib/edited');
+  git('rm', '-q', 'pkg/lib/rewritten.ts', 'pkg/lib/edited.ts');
+  // rewritten from scratch, and edited in place (the comment stays, but the file is newer than its map)
+  write(dir, 'pkg/lib/rewritten.js', 'module.exports = 1;\n');
+  const later = new Date(Date.now() + 60e3);
+  Fs.utimesSync(Path.join(dir, 'pkg/lib/edited.js'), later, later);
+  removeStaleOutput(dir);
+  for (const base of ['rewritten', 'edited']) {
+    assert.equal(exists(dir, `pkg/lib/${base}.js`), true, `${base}.js`);
+    assert.equal(exists(dir, `pkg/lib/${base}.js.map`), false, `${base}.js.map`);
+    assert.equal(exists(dir, `pkg/lib/${base}.d.ts`), false, `${base}.d.ts`);
+  }
+});

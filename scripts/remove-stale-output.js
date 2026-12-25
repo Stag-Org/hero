@@ -1,9 +1,11 @@
 // Run by `pnpm run tsc` before compiling: TypeScript compiles in place (#59), so deleting or renaming x.ts leaves
 // its x.js, x.d.ts and x.js.map behind, and Vitest would still run a stale x.test.js. This deletes such leftovers.
 //
-// Only what the compiler provably wrote goes: an ignored x.js.map whose sources name x.ts, with the x.js and
-// x.d.ts beside it, when x.ts is gone. A .js you wrote yourself (ignored until you "git add -f" it) has no such
-// map, so it stays. Tracked files are never touched, nor anything in node_modules or build output.
+// Only what the compiler provably wrote goes: an ignored x.js.map whose sources name x.ts, with the x.d.ts beside
+// it and the x.js if that is still the compiler's, when x.ts is gone. A .js you wrote yourself (ignored until you
+// "git add -f" it) stays: it has no such map, or it was written after the map, and the script warns about it.
+// The injected scripts have no maps; see below. Tracked files are never touched, nor anything in node_modules or
+// build output.
 const { execFileSync } = require('child_process');
 const Fs = require('fs');
 const Path = require('path');
@@ -60,14 +62,33 @@ function removeStaleOutput(root) {
     }
   }
 
+  // A stale map does not make x.js the compiler's: whoever turned x.ts into JavaScript may have written or edited
+  // x.js and not yet "git add -f" it (#370). tsc ends x.js with its map's comment and writes both together.
+  function stillCompiled(jsFile, mapFile) {
+    try {
+      const js = Fs.readFileSync(Path.join(root, jsFile), 'utf8');
+      if (!js.trimEnd().endsWith(`//# sourceMappingURL=${Path.basename(mapFile)}`)) return false;
+      const written = file => Fs.statSync(Path.join(root, file)).mtimeMs;
+      return written(jsFile) - written(mapFile) < 2e3;
+    } catch {
+      return false;
+    }
+  }
+
   let removed = 0;
   for (const mapFile of ignoredFiles) {
     if (!mapFile.endsWith('.js.map')) continue;
     const base = mapFile.slice(0, -'.js.map'.length);
     if (Fs.existsSync(Path.join(root, `${base}.ts`))) continue;
     if (!compiledFrom(mapFile, `${Path.basename(base)}.ts`)) continue;
-    for (const file of [mapFile, `${base}.js`, `${base}.d.ts`]) {
+    for (const file of [`${base}.js`, mapFile, `${base}.d.ts`]) {
       if (!ignoredFiles.has(file)) continue;
+      if (file === `${base}.js` && !stillCompiled(file, mapFile)) {
+        console.warn(
+          `${file} looks written by hand since ${base}.ts went: "git add -f" it, or delete it`,
+        );
+        continue;
+      }
       Fs.rmSync(Path.join(root, file), { force: true });
       removed += 1;
     }
