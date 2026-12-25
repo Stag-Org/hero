@@ -194,6 +194,9 @@ importers:
       '@commitlint/config-conventional':
         specifier: ^18.6.0
         version: 18.6.3
+      '@lerna-lite/cli':
+        specifier: ^3.9.1
+        version: 3.9.2(@lerna-lite/version@3.9.2(supports-color@7.2.0)(typescript@7.1.2))(supports-color@7.2.0)(typescript@7.1.2)
       '@lerna-lite/version':
         specifier: ^3.9.1
         version: 3.9.2(supports-color@7.2.0)(typescript@7.1.2)
@@ -5829,7 +5832,7 @@ snapshots:
       npm-package-arg: 11.0.3
       p-map: 7.0.2
       p-queue: 8.0.1
-      picocolors: 1.1.0
+      picocolors: 1.1.1
       resolve-from: 5.0.0
       semver: 7.6.3
       slash: 5.1.0

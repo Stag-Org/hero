@@ -56,7 +56,7 @@ export default async function updateStatcounterData(): Promise<void> {
           });
         });
     });
-    await Fs.promises.writeFile(filePath, JSON.stringify(updated, null, 2));
+    await Fs.promises.writeFile(filePath, `${JSON.stringify(updated, null, 2)}\n`);
     console.log(`SAVED TO ${filePath}`);
   }
 }
