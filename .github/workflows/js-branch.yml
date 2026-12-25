@@ -90,9 +90,22 @@ jobs:
           git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git config --global user.name "github-actions[bot]"
           git init -b main
+          # build-dist has the source tree's ignore files, which ignore what TypeScript compiles in place (#59): this
+          # branch is that output. Keep the root's other rules, without the compiled files, and no workspace's (#362)
+          find . -name .gitignore ! -path ./.gitignore -delete
+          grep -vxE '\*\.(js|js\.map|d\.ts|tsbuildinfo)' .gitignore > .gitignore.built
+          mv .gitignore.built .gitignore
           git add agent/mitm-socket/dist/** -f
           git add plugins/default-browser-emulator/data/** -f
           git add -A
+          # a build without its entry points is no use to anyone who installs it: don't push it (#362)
+          for file in core/index.js core/index.d.ts client/index.js plugins/default-browser-emulator/index.js \
+            agent/mitm-socket/install.js; do
+            git ls-files --error-unmatch "$file" > /dev/null || {
+              echo "::error::$file isn't in the built branch"
+              exit 1
+            }
+          done
           git commit -m 'Auto-build Javascript files'
           # the branch name comes through the environment, so it is never read as shell code (#249)
           git push -f "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git" "main:$GITHUB_REF_NAME-built-js"

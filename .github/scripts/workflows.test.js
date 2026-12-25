@@ -347,3 +347,76 @@ void test("no Vitest filter starts with '/', which Git Bash on Windows turns int
   }
   assert.deepEqual(found, []);
 });
+
+void test('the built Javascript branch has the compiled files, which the source tree ignores (#362)', t => {
+  const { lines } = workflows.find(x => x.name === 'js-branch.yml');
+  const publish = lines.findIndex(line => /^\s*- name: Publish branch\s*$/.test(line));
+  const { script } = runScripts(lines).find(x => x.line > publish + 1);
+  const all = script.split('\n');
+  // what it runs in build-dist before it commits, but setting the runner's global git identity
+  const staging = all
+    .slice(
+      all.findIndex(x => x.trim() === 'cd build-dist') + 1,
+      all.findIndex(x => /^\s*git commit /.test(x)),
+    )
+    .filter(x => !/git config --global/.test(x))
+    .join('\n');
+  if (spawnSync('git', ['--version']).status !== 0) {
+    t.skip('git is not installed');
+    return;
+  }
+
+  const dir = Fs.mkdtempSync(Path.join(Os.tmpdir(), 'built-js-'));
+  try {
+    const write = (file, text = file) => {
+      Fs.mkdirSync(Path.dirname(Path.join(dir, file)), { recursive: true });
+      Fs.writeFileSync(Path.join(dir, file), text);
+    };
+    // build-dist gets the source tree's ignore files (tools/repo-tools/copyWorkspaceFiles.js)
+    for (const file of ['.gitignore', 'examples/.gitignore']) {
+      write(file, Fs.readFileSync(Path.join(root, file), 'utf8'));
+    }
+    const built = [
+      'core/index.js',
+      'core/index.d.ts',
+      'core/index.js.map',
+      'core/index.cjs',
+      'client/index.js',
+      'plugins/default-browser-emulator/index.js',
+      'plugins/default-browser-emulator/data/config.json',
+      'agent/mitm-socket/install.js',
+      'agent/mitm-socket/dist/connect',
+      'examples/plugins-HelloHero.js',
+    ];
+    for (const file of [...built, 'node_modules/x/index.js', 'core/.env']) write(file);
+    const stage = () =>
+      spawnSync('bash', ['-e', '-c', staging], {
+        cwd: dir,
+        encoding: 'utf8',
+        env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' },
+      });
+
+    let result = stage();
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    const staged = spawnSync('git', ['ls-files'], { cwd: dir, encoding: 'utf8' }).stdout.split(
+      '\n',
+    );
+    assert.deepEqual(
+      built.filter(file => !staged.includes(file)),
+      [],
+    );
+    assert.deepEqual(
+      staged.filter(file => file.startsWith('node_modules/') || file.endsWith('.env')),
+      [],
+    );
+
+    // a build without its entry points doesn't get pushed
+    Fs.rmSync(Path.join(dir, '.git'), { recursive: true, force: true });
+    Fs.rmSync(Path.join(dir, 'core/index.js'));
+    result = stage();
+    assert.notEqual(result.status, 0, 'staged a build without core/index.js');
+    assert.match(result.stdout + result.stderr, /core\/index\.js/);
+  } finally {
+    Fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
