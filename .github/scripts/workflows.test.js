@@ -259,3 +259,75 @@ void test("the DoubleAgent server's addresses come from secrets, so the public l
   }
   assert.deepEqual(problems, []);
 });
+
+// The step's `working-directory:` for the `run:` key at `index`, or '' when the step has none
+function stepWorkingDirectory(lines, index) {
+  const keyIndent = indentOf(lines[index]) + (/^\s*- /.test(lines[index]) ? 2 : 0);
+  let start = index;
+  while (start > 0 && !/^\s*- /.test(lines[start])) start -= 1;
+  for (let i = start; i < lines.length; i += 1) {
+    if (i > start && lines[i].trim() && indentOf(lines[i]) < keyIndent) break;
+    if (i > start && /^\s*- /.test(lines[i]) && indentOf(lines[i]) + 2 === keyIndent) break;
+    const match = /^\s*(?:- )?working-directory:\s*(\S+)/.exec(lines[i]);
+    if (match) return match[1];
+  }
+  return '';
+}
+
+// A repository file in the tree as it is: a .js or .d.ts TypeScript compiles in place exists as its .ts (#59)
+function inRepo(path) {
+  if (Fs.existsSync(path)) return true;
+  const ts = path
+    .replace(/\.d\.ts$|\.js$/, '.ts')
+    .replace(/\.cjs$/, '.cts')
+    .replace(/\.mjs$/, '.mts');
+  return ts !== path && Fs.existsSync(ts);
+}
+
+// The lines of the block value under the key at `index`, which is indented `keyIndent`
+function childLines(lines, index, keyIndent) {
+  const block = [];
+  for (let i = index + 1; i < lines.length; i += 1) {
+    if (lines[i].trim() && indentOf(lines[i]) <= keyIndent) break;
+    block.push(lines[i]);
+  }
+  return block;
+}
+
+void test('every path a workflow checks out sparsely, and every repository script it runs, exists (#363)', () => {
+  // cone-mode sparse checkout doesn't check that a path exists, so a moved folder fails only when its script runs
+  const missing = [];
+  for (const { name, lines } of workflows) {
+    lines.forEach((line, i) => {
+      const match = /^(\s*)sparse-checkout:\s*(.*)$/.exec(line);
+      if (!match) return;
+      // another repository's checkout: its paths aren't in this one
+      let withStart = i;
+      while (withStart > 0 && !/^\s*with:/.test(lines[withStart])) withStart -= 1;
+      if (childKeys(lines, withStart).some(x => x.key === 'repository')) return;
+      const paths = /^[|>][-+]?\s*$/.test(match[2])
+        ? childLines(lines, i, match[1].length)
+        : [match[2]];
+      for (const path of paths.map(x => x.replace(/#.*/, '').trim()).filter(Boolean)) {
+        if (!Fs.existsSync(Path.join(root, path))) missing.push(`${name}:${i + 1}: ${path}`);
+      }
+    });
+
+    for (const { line, script } of runScripts(lines)) {
+      const workingDirectory = stepWorkingDirectory(lines, line - 1);
+      if (workingDirectory.includes('${{')) continue;
+      const base = Path.join(root, workingDirectory);
+      // a step that runs in a checkout of its own (eg path: hero) isn't checked here
+      if (!Fs.existsSync(base)) continue;
+      const topLevel = new Set(Fs.readdirSync(base));
+      for (const [, command, path] of script.matchAll(
+        /(^\s*|(?:&&|\|\||;|\||\b(?:node|bash|sh|tsx))\s+)?(?<![\w./$@{-])(?:\.\/)?([\w.@-]+(?:\/[\w.@-]+)+\.(?:sh|js|cjs|mjs|ts|py))(?![\w/-])/gm,
+      )) {
+        // a script it runs, or a path into one of the repository's folders
+        if (command === undefined && !topLevel.has(path.split('/')[0])) continue;
+        if (!inRepo(Path.join(base, path))) missing.push(`${name}:${line}: ${path}`);
+      }
+    }
+  }
+  assert.deepEqual(missing, []);
+});
