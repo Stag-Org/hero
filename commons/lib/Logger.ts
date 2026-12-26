@@ -287,7 +287,9 @@ const moduleNamesByPath: { [fullPath: string]: string } = {};
 function extractPathFromModule(module: NodeModule): string {
   const fullPath = typeof module === 'string' ? module : module.filename || module.id || '';
   if (!moduleNamesByPath[fullPath]) {
+    // with forward slashes on every platform: DEBUG's namespaces match them (agent/..., plugins/...) (#392)
     moduleNamesByPath[fullPath] = fullPath
+      .replace(/\\/g, '/')
       .replace(/^(.*)[/\\]unblocked[/\\](.+)$/, '$2')
       .replace(/^(.*)[/\\]ulixee[/\\](.+)$/, '$2')
       .replace(/^(.*)[/\\]@ulixee[/\\](.+)$/, '$2')
