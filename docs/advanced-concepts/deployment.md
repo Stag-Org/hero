@@ -6,14 +6,14 @@ When you start to think about deploying Hero onto a server, you have a few optio
 
 ## Run the Hero Core service image
 
-`ghcr.io/stag-org/hero-core-service` runs Hero Core behind a `CoreServer`, with headed Chrome on a virtual display. Stag-Org members can run it on any machine with Docker, and point clients at it. From a checkout of this repository:
+`ghcr.io/stag-org/hero-core-service` runs Hero Core behind a `CoreServer`, with headed Chrome on a virtual display. Stag-Org members can run it on any machine with Docker, and point clients at it. With the [`hero-service`](./docker-service.md#install-the-command) command:
 
 ```bash
-docker/hero-core.sh                  # start it
-eval "$(docker/hero-core.sh env)"    # set HERO_CORE_HOST and HERO_CORE_AUTH_TOKEN for your scripts
+hero-service start
+hero-service run node my-script.js
 ```
 
-[Docker Service](./docker-service.md) covers where its parts are, its commands and variables, running it without the script, and updating it.
+[Docker Service](./docker-service.md) covers where its parts are, its commands and variables, running it without the command, and updating it.
 
 > The hosted Cloud service from before the fork (`@ulixee/cloud`) isn't supported: it runs an older Hero Core that a `@stag-org/hero` client doesn't accept, and it is no longer maintained. [Cloud](../futures/cloud.md) discusses what may replace it.
 

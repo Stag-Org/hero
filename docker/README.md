@@ -50,8 +50,9 @@ token, updating and troubleshooting. This section is about the image itself.
 | [`install-hero.sh`](./install-hero.sh)                                                  | Installs the published Hero packages and Chrome, during the build.             |
 | [`server.js`](./server.js)                                                              | The container's program: `CoreServer` on port 1818, JSON log lines, clean stop. |
 | [`healthcheck.js`](./healthcheck.js)                                                    | Docker's `HEALTHCHECK`: opens a WebSocket with the token.                      |
-| [`hero-core.sh`](./hero-core.sh)                                                        | Runs the published image on a developer's machine.                             |
+| [`hero-service.sh`](./hero-service.sh)                                                  | The `hero-service` command: runs the published image on a developer's machine. |
 | [`check-service.sh`](./check-service.sh), [`check-client.js`](./check-client.js)        | Check an image.                                                                |
+| [`check-cli.sh`](./check-cli.sh)                                                        | Checks the `hero-service` command, with a registry on the same machine.        |
 | [`core-service-image.yml`](../.github/workflows/core-service-image.yml)                 | The workflow that builds, checks and publishes it.                             |
 
 ### Build it
@@ -59,7 +60,7 @@ token, updating and troubleshooting. This section is about the image itself.
 ```bash
 docker build -f docker/Dockerfile --secret id=npmrc,src=$HOME/.npmrc --target server \
   --build-arg HERO_VERSION=<version> -t hero-core-service .
-HERO_CORE_IMAGE=hero-core-service docker/hero-core.sh   # run it, if there is no hero-core container yet
+HERO_CORE_IMAGE=hero-core-service docker/hero-service.sh start   # run it, if there is no hero-core container yet
 ```
 
 It installs a published version of Hero (`latest` without the build argument), not this checkout's
@@ -69,7 +70,8 @@ code.
 
 `docker/check-service.sh <image>` checks that an image refuses to start without a token, turns away
 clients without one, serves a page to a client in `displayMode: 'virtual'`, and stops on SIGTERM with
-no Chrome or Xvfb left behind.
+no Chrome or Xvfb left behind. `docker/check-cli.sh <image>` checks every `hero-service` command with
+it; it's meant for CI, and stops if the machine already has a `hero-core` container.
 
 ### Publish it
 

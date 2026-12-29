@@ -59,7 +59,7 @@ flowchart LR
   end
 
   pkgs -- "stag-org-hero branch" --> hs2
-  img -- "docker/hero-core.sh" --> hc
+  img -- "hero-service start" --> hc
   hs2 -- "bundle over stdin" --> mm
   ext -- "bundle over<br/>native messaging" --> mm
 ```
@@ -318,7 +318,7 @@ flowchart LR
 - `research/stealth-score/`: the Stealth Score suite.
 - `end-to-end/`: end-to-end tests, including the automation-leak probes.
 - `docker/`: the Hero image; the Hero Core service image with its server, health check and checks; and
-  `hero-core.sh`, which runs that image on a developer's machine.
+  `hero-service.sh`, the `hero-service` command that runs that image on a developer's machine.
 - `testing/`: shared test helpers and fixtures; `examples/`: example scripts.
 - `tools/`: `repo-tools` (build, lint and version tools) and `docs-server` (the local docs site).
 - `v26/`: the record and check scripts of the move to Node 26 and `@stag-org`.
