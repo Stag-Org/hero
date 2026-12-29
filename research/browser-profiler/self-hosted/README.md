@@ -49,7 +49,6 @@ nvm install 24 && corepack enable pnpm
 mkdir -p ~/stag && cd ~/stag
 git clone https://github.com/Stag-Org/browser-profile-data.git
 git clone https://github.com/Stag-Org/hero.git && cd hero
-git checkout claude/project-thread-mvd9q1   # PR #9; use main once it and #2 have merged
 git submodule update --init --depth 1 browser-emulator-builder/data
 pnpm run build:simple
 ```
