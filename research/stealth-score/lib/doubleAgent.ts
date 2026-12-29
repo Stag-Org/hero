@@ -16,6 +16,7 @@ import { collectUserAgentsToTest } from '@double-agent/runner/lib/collectUserAge
 import extractFoundationalProbes from '@double-agent/runner/lib/extractFoundationalProbes';
 import importFoundationalProfiles from '@double-agent/runner/lib/importFoundationalProfiles';
 import { CheckStatus, ICheckResult } from './detectors';
+import { ensureCertificate } from './doubleAgentCertificate';
 
 /**
  * DoubleAgent (double-agent/ in this repository) collects what a browser sends and runs across ~15 plugins (TLS,
@@ -60,10 +61,19 @@ export async function generateProbes(
   await extractFoundationalProbes(profilesDir);
 }
 
+const certsDir = Path.resolve(
+  Path.dirname(require.resolve('@double-agent/collect/servers/Certs')),
+  '../certs',
+);
+
 /**
- * DoubleAgent serves four host names over https with a self-signed certificate.
+ * DoubleAgent serves four host names over https with a self-signed certificate, created here when it's missing or
+ * expired.
  */
 export async function checkHostsAndCertificates(): Promise<void> {
+  if (!Config.collect.enableLetsEncrypt) {
+    ensureCertificate(certsDir, Object.values(Config.collect.domains));
+  }
   checkCertificates();
   const wrong: string[] = [];
   for (const domain of Object.values(Config.collect.domains)) {
@@ -83,13 +93,7 @@ export async function checkHostsAndCertificates(): Promise<void> {
  * Chrome flag that accepts DoubleAgent's self-signed certificate (by its public key) and no other.
  */
 export function certificateSpkiFlag(): string {
-  const certPath = Path.join(
-    Path.dirname(require.resolve('@double-agent/collect/servers/Certs')),
-    '..',
-    'certs',
-    'fullchain.pem',
-  );
-  const cert = new X509Certificate(Fs.readFileSync(certPath));
+  const cert = new X509Certificate(Fs.readFileSync(Path.join(certsDir, 'fullchain.pem')));
   const spki = cert.publicKey.export({ type: 'spki', format: 'der' });
   return `--ignore-certificate-errors-spki-list=${createHash('sha256').update(spki).digest('base64')}`;
 }

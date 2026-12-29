@@ -6,7 +6,7 @@
  * Hero's.
  *
  * Opt-in: set HERO_STEALTH_SCORE=1. Needs (see stealth-score/README.md):
- * - DoubleAgent's four host names resolving to 127.0.0.1, and its certificate (double-agent/collect/certs);
+ * - DoubleAgent's four host names resolving to 127.0.0.1, and openssl to create its certificate;
  * - a clone of Stag-Org/browser-profile-data next to this repository, or DA_PROFILES_DATA_DIR.
  *
  * Output: the public summary (counts and ids of new failures) is printed and written to doubleagent-summary.txt
