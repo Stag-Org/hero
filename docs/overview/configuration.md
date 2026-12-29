@@ -14,7 +14,7 @@ The [ConnectionToCore](../advanced-client/connection-to-core.md) to be used by o
 
 All [configurations](../advanced-client/connection-to-core.md#configuration) accept both an `options` object and a [`ConnectionToCore`](../advanced-client/connection-to-core.md) instance.
 
-Without `connectionToCore`, Hero connects to the Core named by the environment variable `HERO_CORE_HOST` (for example `core.example.com:443`), sending `HERO_CORE_AUTH_TOKEN` as its `authToken` unless the code gives one. Options in code come first, then these variables, then a Core registered on this machine for a compatible version.
+Without `connectionToCore`, Hero connects to the Core named by the environment variable `HERO_CORE_HOST` (for example `core.example.com:443`), sending `HERO_CORE_AUTH_TOKEN` as its `authToken` unless the code gives one. Options in code come first, then these variables, then a Core registered on this machine for a compatible version. The [Docker Service](../advanced-concepts/docker-service.md) is a Core to use this way.
 
 ### Max Concurrent Heroes Count <div class="specs"><i>Core</i></div>
 
@@ -373,6 +373,8 @@ HeroCore.allowClientLaunchOptions = true; // whatever ULX_ALLOW_CLIENT_LAUNCH_OP
 ```bash
 ULX_ALLOW_CLIENT_LAUNCH_OPTIONS=true pnpm exec hero-core start
 ```
+
+For the Docker service, pass them to `docker run` with `-e` (see [Docker Service](../advanced-concepts/docker-service.md#run-it-with-docker-directly)).
 
 A script that runs Core in its own process doesn't need `allowClientLaunchOptions` for its own sessions: it can add its connection as [trusted](../advanced-concepts/multiple-clients.md#a-connection-in-your-own-process).
 

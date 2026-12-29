@@ -36,6 +36,7 @@
   items:
     - Client vs Core
     - Deployment
+    - Docker Service
     - Display Modes
     - Native Mode
     - Multiple Clients

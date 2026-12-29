@@ -88,7 +88,8 @@ same per session and in CPU.
 [`docker/Dockerfile`](../../docker/Dockerfile) builds an Ubuntu image with Xvfb, fonts, Chrome's
 libraries and Node.js, sets `ULX_DISPLAY_MODE=virtual`, and runs
 [`docker/example.js`](../../docker/example.js) as a normal user. See
-[`docker/README.md`](../../docker/README.md).
+[`docker/README.md`](../../docker/README.md). The [Docker Service](./docker-service.md) runs Hero Core
+this way for scripts outside the container.
 
 Docker's default seccomp profile blocks the namespaces Chrome's sandbox needs, so the image sets
 `ULX_NO_CHROME_SANDBOX=true` and the container is the boundary. To keep Chrome's sandbox, run the

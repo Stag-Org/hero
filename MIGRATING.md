@@ -1150,7 +1150,9 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
   `server` target that runs `CoreServer` on port 1818 (`docker/server.js`), with
   `HERO_CORE_AUTH_TOKEN` required (32 characters or more), JSON log lines and a clean stop on
   SIGTERM. A client created without `connectionToCore` connects to `HERO_CORE_HOST` with
-  `HERO_CORE_AUTH_TOKEN`. See [docker/README.md](docker/README.md#hero-core-as-a-service).
+  `HERO_CORE_AUTH_TOKEN`. See [Docker Service](docs/advanced-concepts/docker-service.md).
+  _Unreleased:_ each release also publishes the image as `ghcr.io/stag-org/hero-core-service`
+  (Stag-Org members only), and `docker/hero-core.sh` runs it.
 - **`hero-core start`** (#153, part): _Since 2.0.0-alpha.38._
   `pnpm exec hero-core start [--port] [--host]` (a bin of `@stag-org/hero-core`) starts a Core with
   a `CoreServer` and registers its address and token in Hero's hosts file (readable only by the

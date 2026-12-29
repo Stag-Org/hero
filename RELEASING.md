@@ -85,7 +85,7 @@ and pull request. `MIGRATING.md` tags each item with the release it first shippe
    run stops at the existing tag, but a re-run of the failed job accepts the tag at the same commit
    and finishes the release. If only publishing fails part way, run "Publish Packages" with the tag:
    it skips versions that are already published. Last, the run builds, checks and publishes the Hero
-   Core service image (`ghcr.io/stag-org/hero-core-service`); if only that fails, run "Core Service
+   Core service image (`ghcr.io/stag-org/hero-core-service`, see [docker/README.md](docker/README.md#publish-it)); if only that fails, run "Core Service
    Image" with the version and `publish` checked.
 4. **DoubleAgent.** `research/double-agent/` also builds on its own (the DoubleAgent server and the Rsync
    workflow install it from `research/double-agent/pnpm-lock.yaml`), and there its `@stag-org` dependencies
