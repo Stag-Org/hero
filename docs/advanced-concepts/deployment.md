@@ -6,7 +6,7 @@ When you start to think about deploying Hero onto a server, you have a few optio
 
 ## Run the Hero Core service image
 
-The `server` target of [`docker/Dockerfile`](https://github.com/Stag-Org/hero/blob/main/docker/Dockerfile) runs Hero Core behind a `CoreServer` with headed Chrome on a virtual display. Start it on any machine with Docker, and point clients at it. Building it, its variables and the runbook (starting and stopping it, rotating the token, deploying a new version, reading logs) are in [docker/README.md](https://github.com/Stag-Org/hero/blob/main/docker/README.md#hero-core-as-a-service).
+The `server` target of [`docker/Dockerfile`](https://github.com/Stag-Org/hero/blob/main/docker/Dockerfile) runs Hero Core behind a `CoreServer` with headed Chrome on a virtual display. Start it on any machine with Docker, and point clients at it. Stag-Org members can pull it from `ghcr.io/stag-org/hero-core-service` instead of building it. Building it, its variables and the runbook (starting and stopping it, rotating the token, deploying a new version, reading logs) are in [docker/README.md](https://github.com/Stag-Org/hero/blob/main/docker/README.md#hero-core-as-a-service).
 
 ```bash
 docker build -f docker/Dockerfile --secret id=npmrc,src=$HOME/.npmrc --target server -t hero-core-service .
@@ -195,5 +195,5 @@ sudo nginx -t
 sudo systemctl restart nginx
 ```
 
-8. Make sure `hero-cloud` is running locally on port `1818` (for `docker run` use `-p "127.0.0.1:1818:1818"`) - you could use any other port, but you have to set it in the Nginx configuration file above.
+8. Make sure the Hero Core service is running locally on port `1818` (for `docker run` use `-p "127.0.0.1:1818:1818"`) - you could use any other port, but you have to set it in the Nginx configuration file above.
 9. Connect via `wss://username:password@your_domain.com` instead of `ws://your_domain:port`

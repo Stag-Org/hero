@@ -21,6 +21,10 @@ allowBuilds:
   better-sqlite3: true
   '@stag-org/unblocked-agent-mitm-socket': true
   '$chrome': true
+# pnpm waits a day before it installs a new version; Stag-Org's own can be installed at once (the Release workflow
+# builds the Core service image right after publishing them)
+minimumReleaseAgeExclude:
+  - '@stag-org/*'
 EOF
 
 # Not pnpm init: it would pin the newest pnpm (which pnpm then downloads) and make the folder an ES module.

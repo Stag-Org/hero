@@ -1,0 +1,162 @@
+name: Core Service Image
+
+# Builds the Hero Core service image (the "server" target of docker/Dockerfile, #153) for amd64 and arm64, each on a
+# runner of its own architecture, and checks it with docker/check-service.sh. The image installs Hero from GitHub
+# Packages, so it holds a published version, not this commit's code.
+#
+# Pull requests that change the image build and check it, and push nothing. The Release workflow publishes each
+# version; start this by hand with "publish" checked to publish one again.
+#
+# It is published as ghcr.io/stag-org/hero-core-service:<version>, and :latest for the newest version. The image
+# contains Stag-Org's Chrome build and packages, so the package must never be public (RELEASING.md, Registry): the
+# run fails if anyone can read it.
+on:
+  pull_request:
+    paths:
+      - 'docker/**'
+      - '!docker/**/*.md'
+      - '.github/workflows/core-service-image.yml'
+      - '.github/scripts/image-not-public.sh'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Published Hero version or dist-tag to install'
+        type: string
+        default: latest
+      publish:
+        description: 'Push the image to ghcr.io'
+        type: boolean
+        default: false
+  # the Release workflow calls it after publishing the packages
+  workflow_call:
+    inputs:
+      version:
+        required: true
+        type: string
+      publish:
+        required: true
+        type: boolean
+    secrets:
+      CHROME_BUILDS_READ_TOKEN:
+        required: true
+
+concurrency:
+  group: core-service-image-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# each job asks for what it needs
+permissions:
+  contents: read
+
+env:
+  IMAGE: ghcr.io/stag-org/hero-core-service
+
+jobs:
+  version:
+    name: Find the version
+    # a fork's pull request gets no secrets, so it can't install the packages
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      latest: ${{ steps.version.outputs.latest }}
+    steps:
+      - id: version
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.CHROME_BUILDS_READ_TOKEN }}
+          VERSION: ${{ inputs.version || 'latest' }}
+        run: |
+          echo "//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}" >> ~/.npmrc
+          view() { npm view "@stag-org/hero@$1" version --registry https://npm.pkg.github.com; }
+          version="$(view "$VERSION")"
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "::error::@stag-org/hero@$VERSION isn't one published version (got '$version')"
+            exit 1
+          fi
+          latest=false
+          if [ "$version" = "$(view latest)" ]; then latest=true; fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "latest=$latest" >> "$GITHUB_OUTPUT"
+          echo "Hero $version (latest: $latest)" >> "$GITHUB_STEP_SUMMARY"
+
+  build:
+    name: Build and check (${{ matrix.arch }})
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            os: ubuntu-24.04
+          - arch: arm64
+            os: ubuntu-24.04-arm
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      # to push the image, when "publish" is on
+      packages: write
+    env:
+      ARCH: ${{ matrix.arch }}
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Build
+        env:
+          # reads the @stag-org packages and the private Chrome builds; a build secret, so not kept in the image
+          PACKAGES_TOKEN: ${{ secrets.CHROME_BUILDS_READ_TOKEN }}
+        run: |
+          npmrc="$RUNNER_TEMP/image.npmrc"
+          (umask 077 && printf '%s\n' '@stag-org:registry=https://npm.pkg.github.com' \
+            "//npm.pkg.github.com/:_authToken=${PACKAGES_TOKEN}" > "$npmrc")
+          trap 'rm -f "$npmrc"' EXIT
+          docker build -f docker/Dockerfile --target server --secret "id=npmrc,src=$npmrc" \
+            --build-arg "HERO_VERSION=$VERSION" \
+            --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.version=$VERSION" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            -t "$IMAGE:$VERSION-$ARCH" .
+          docker image ls "$IMAGE"
+
+      - name: Check
+        run: docker/check-service.sh "$IMAGE:$VERSION-$ARCH"
+
+      # Pushed from here, not handed to another job: this repository's artifacts can be downloaded by anyone, and the
+      # image must stay inside Stag-Org.
+      - name: Push
+        if: ${{ inputs.publish }}
+        env:
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          .github/scripts/image-not-public.sh "$IMAGE"
+          docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$REGISTRY_TOKEN"
+          docker push "$IMAGE:$VERSION-$ARCH"
+          .github/scripts/image-not-public.sh "$IMAGE"
+
+  publish:
+    name: Publish the version
+    needs: [version, build]
+    if: ${{ inputs.publish }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      LATEST: ${{ needs.version.outputs.latest }}
+    steps:
+      - name: Tag both architectures as one image
+        env:
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$REGISTRY_TOKEN"
+          tags=(-t "$IMAGE:$VERSION")
+          if [ "$LATEST" = true ]; then tags+=(-t "$IMAGE:latest"); fi
+          docker buildx imagetools create "${tags[@]}" "$IMAGE:$VERSION-amd64" "$IMAGE:$VERSION-arm64"
+          docker buildx imagetools inspect "$IMAGE:$VERSION"
+          echo "Published \`$IMAGE:$VERSION\`" >> "$GITHUB_STEP_SUMMARY"

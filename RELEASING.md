@@ -84,7 +84,9 @@ and pull request. `MIGRATING.md` tags each item with the release it first shippe
    be started again once fixed. If it fails after pushing the tag, use **Re-run failed jobs**: a new
    run stops at the existing tag, but a re-run of the failed job accepts the tag at the same commit
    and finishes the release. If only publishing fails part way, run "Publish Packages" with the tag:
-   it skips versions that are already published.
+   it skips versions that are already published. Last, the run builds, checks and publishes the Hero
+   Core service image (`ghcr.io/stag-org/hero-core-service`); if only that fails, run "Core Service
+   Image" with the version and `publish` checked.
 4. **DoubleAgent.** `research/double-agent/` also builds on its own (the DoubleAgent server and the Rsync
    workflow install it from `research/double-agent/pnpm-lock.yaml`), and there its `@stag-org` dependencies
    come from GitHub Packages. Its lockfile can name a version only once that version is published,
@@ -117,5 +119,6 @@ Packages, and installing them needs a token with `read:packages` from a member a
 Chrome packages download Chrome from a container registry visible only to Stag-Org
 (`ghcr.io/stag-org/chrome-builds`), so packages on the
 public npm registry still wouldn't run for someone outside the organization: they would also need
-Chrome builds they can download. Outside users aren't a goal. If that changes, both the packages
+Chrome builds they can download. The Hero Core service image contains both, so its package must never
+be made public either. Outside users aren't a goal. If that changes, both the packages
 and the Chrome builds need a public home, and this section records the new decision.

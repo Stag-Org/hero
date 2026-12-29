@@ -1,7 +1,8 @@
 name: Release
 
 # One run makes a release from main (issue #60; RELEASING.md): checks, the Go connect binaries, the tag, the GitHub
-# release with the version's CHANGELOG.md section as its notes, then the @stag-org packages.
+# release with the version's CHANGELOG.md section as its notes, then the @stag-org packages and the Core
+# service image.
 #
 # Before running it, merge the release pull request (versions bumped, CHANGELOG.md entry, MIGRATING.md items moved
 # from Unreleased) and wait for its Test Matrix run on main to pass. The version comes from lerna.json.
@@ -210,6 +211,19 @@ jobs:
     with:
       ref: v${{ needs.check.outputs.version }}
     secrets: inherit
+    permissions:
+      contents: read
+      packages: write
+
+  image:
+    name: Publish the Core service image
+    needs: [check, publish]
+    uses: ./.github/workflows/core-service-image.yml
+    with:
+      version: ${{ needs.check.outputs.version }}
+      publish: true
+    secrets:
+      CHROME_BUILDS_READ_TOKEN: ${{ secrets.CHROME_BUILDS_READ_TOKEN }}
     permissions:
       contents: read
       packages: write
