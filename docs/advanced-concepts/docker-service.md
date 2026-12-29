@@ -53,7 +53,7 @@ To build, check or publish the image, see [docker/README.md](../../docker/README
 
 ## Before you start
 
-- Docker is running. The image takes about 1.8 GB; allow about 1 GB of memory for each open session.
+- Docker is running. The image takes about 2.6 GB of disk in Docker Desktop, which keeps both the compressed download and the unpacked files; allow about 1 GB of memory for each open session.
 - A GitHub account in Stag-Org. The script logs in to the registry with the [GitHub CLI](https://cli.github.com) if it has to, and that login needs the `read:packages` scope. To log in yourself:
 
 ```bash
