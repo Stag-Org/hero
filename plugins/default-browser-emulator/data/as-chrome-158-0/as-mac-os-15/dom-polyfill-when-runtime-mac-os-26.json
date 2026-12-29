@@ -1,0 +1,22 @@
+{
+  "add": [],
+  "remove": [
+    {
+      "path": "window",
+      "propertyName": "cdc_adoQpoasnfa76pfcZLmcfl"
+    }
+  ],
+  "modify": [
+    {
+      "path": "window.webkitRTCPeerConnection.startDiagnosticLogging",
+      "propertyName": "_$invocation",
+      "property": "71376514-4c8c-462f-8162-574d15f4d1cf"
+    },
+    {
+      "path": "window.DOMRectReadOnly.prototype.toJSON",
+      "propertyName": "_$otherInvocation.window.viewport.segments.0.toJSON",
+      "property": "{x: 0,y: 0,width: 980,height: 612,top: 0,right: 980,bottom: 612,left: 0}"
+    }
+  ],
+  "reorder": []
+}
