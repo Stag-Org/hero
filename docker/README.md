@@ -65,6 +65,25 @@ docker run --rm --init --shm-size=2g -p 1818:1818 -e HERO_CORE_AUTH_TOKEN="$(ope
 - Put TLS in front (a load balancer or a reverse proxy) before it leaves a private network: the
   server itself speaks plain `ws://`.
 
+### The published image
+
+Each release publishes the image for amd64 and arm64 as `ghcr.io/stag-org/hero-core-service:<version>`,
+with `latest` for the newest version (the "Core Service Image" workflow, which also builds and checks
+the image on pull requests that change it). It is visible only inside Stag-Org, because it contains
+the private Chrome build, so log in with a token that has `read:packages`:
+
+```bash
+echo "$GITHUB_TOKEN" | docker login ghcr.io --username <your GitHub name> --password-stdin
+docker pull ghcr.io/stag-org/hero-core-service:latest
+```
+
+Use that name in place of `hero-core-service` in the commands here. To publish a version that has no
+image, start the workflow by hand with that version and `publish` checked.
+
+`docker/check-service.sh <image>` checks an image: that it refuses to start without a token, turns
+away clients without one, serves a page to a client in `displayMode: 'virtual'`, and stops on SIGTERM
+with no Chrome or Xvfb left behind.
+
 ### Runbook
 
 The service is for development and testing: run it while scripts use it, and stop it after. Keep the
@@ -102,7 +121,7 @@ export HERO_CORE_AUTH_TOKEN="$(openssl rand -base64 33)"
     -e HERO_CORE_AUTH_TOKEN="$HERO_CORE_AUTH_TOKEN" hero-core-service
   ```
 
-- **Deploy a new Hero version.** Rebuild the image with that version and replace the container.
+- **Deploy a new Hero version.** Pull that version's image (above), or build it, and replace the container.
   Clients should use the same Hero version as the server.
 
   ```bash
