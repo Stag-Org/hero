@@ -125,6 +125,24 @@ jobs:
       - name: Check
         run: docker/check-service.sh "$IMAGE:$VERSION-$ARCH"
 
+      - name: Check docker/hero-core.sh
+        run: |
+          export HERO_CORE_IMAGE="$IMAGE:$VERSION-$ARCH"
+          docker/hero-core.sh start
+          before="$(docker/hero-core.sh env)"
+          docker/hero-core.sh stop
+          if docker/hero-core.sh status; then echo "::error::It still runs after stop" && exit 1; fi
+          docker/hero-core.sh start
+          docker/hero-core.sh status
+          if [ "$before" != "$(docker/hero-core.sh env)" ]; then echo "::error::A restart changed the token" && exit 1; fi
+          # the token clients get from env is the one the server takes: 101 is an accepted WebSocket
+          eval "$before"
+          code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 3 -H "Authorization: Bearer $HERO_CORE_AUTH_TOKEN" \
+            -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' \
+            -H 'Sec-WebSocket-Key: aGVyby1jb3JlLWNoZWNrIQ==' "http://$HERO_CORE_HOST/" || true)"
+          if [ "$code" != 101 ]; then echo "::error::A client with the token from env got $code" && exit 1; fi
+          docker/hero-core.sh remove
+
       # Pushed from here, not handed to another job: this repository's artifacts can be downloaded by anyone, and the
       # image must stay inside Stag-Org.
       - name: Push
