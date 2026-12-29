@@ -65,6 +65,21 @@ docker run --rm --init --shm-size=2g -p 1818:1818 -e HERO_CORE_AUTH_TOKEN="$(ope
 - Put TLS in front (a load balancer or a reverse proxy) before it leaves a private network: the
   server itself speaks plain `ws://`.
 
+### Quick start
+
+[`hero-core.sh`](./hero-core.sh) runs the published image on your machine (Stag-Org members only, see
+below):
+
+```bash
+docker/hero-core.sh                  # start it, wait until it's ready, and open a test page
+eval "$(docker/hero-core.sh env)"    # in each terminal you run scripts from
+node my-script.js                    # new Hero() needs no options
+docker/hero-core.sh stop             # start brings it back with the same token
+```
+
+It also has `status`, `logs`, `update` (the newest image, with the same token) and `remove`. The
+runbook below has the Docker commands behind it.
+
 ### The published image
 
 Each release publishes the image for amd64 and arm64 as `ghcr.io/stag-org/hero-core-service:<version>`,
