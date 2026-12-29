@@ -30,7 +30,10 @@ flowchart LR
     cv -- "builds" --> cb
     data["Data repos<br/>browser-profile-data<br/>unblocked-emulator-data<br/>double-agent-probes"]
     pkgs[["GitHub Packages<br/>@stag-org/* and<br/>@stag-org/chrome-N-0"]]
+    img[["ghcr.io/stag-org/hero-core-service<br/>Hero Core in Docker, org only"]]
     hero -- "Publish Packages" --> pkgs
+    pkgs -- "Core Service Image" --> img
+    cb --> img
     cv -- "daily cron" --> pkgs
     data -- "submodules and<br/>emulator data" --> hero
   end
@@ -52,9 +55,11 @@ flowchart LR
     hs2["hero-scrape2<br/>Hero capture service"]
     ext["cdp-snap-ext<br/>Chrome extension"]
     mm["mini-munger<br/>Java"]
+    hc["hero-core container<br/>Hero Core and Chrome"]
   end
 
   pkgs -- "stag-org-hero branch" --> hs2
+  img -- "docker/hero-core.sh" --> hc
   hs2 -- "bundle over stdin" --> mm
   ext -- "bundle over<br/>native messaging" --> mm
 ```
@@ -69,6 +74,10 @@ flowchart LR
   publishes `@stag-org/chrome-<major>-0`. Builds released up to December 2026 stay in the archived
   private repository `Stag-Org/chrome-versions-private`, which the installer falls back to. It also holds copies of the upstream Chrome 135 and 130 builds, published
   as `@stag-org/chrome-135-0` and `@stag-org/chrome-130-0` for the weekly older-Chrome tests.
+- **The Hero Core service image** (`ghcr.io/stag-org/hero-core-service`, visible to the organization
+  only) is Hero Core and Chrome in a container. This repository builds it from the published packages
+  and developers run it on their own machines, for scripts that connect to it
+  ([Docker Service](../advanced-concepts/docker-service.md)).
 - **The data repositories** hold what real browsers look like: user agents and browser profiles
   (`browser-profile-data`), the per-version data the emulator uses (`unblocked-emulator-data`), and
   DoubleAgent's probe data (`double-agent-probes`).
@@ -119,10 +128,11 @@ flowchart LR
   session to a SQLite database. Core loads only the plugins registered on it, and a session answers
   only the connection that created it. One Core can serve many clients through `CoreServer`; see
   [Multiple clients](../advanced-concepts/multiple-clients.md).
-- **Where Core runs.** By default `new Hero()` starts Core in the same process. `pnpm exec hero-core
-start` runs a local Core that `new Hero()` finds on its own, and the `docker/` image runs Core as a
-  service (amd64 and arm64) that clients reach through `HERO_CORE_HOST` and `HERO_CORE_AUTH_TOKEN`
-  ([docker/README.md](../../docker/README.md)).
+- **Where Core runs.** `new Hero()` connects to a Core that is already running. `pnpm exec hero-core
+  start` runs a local one that it finds on its own. The Docker service image runs Core and Chrome in a
+  container (amd64 and arm64) that clients reach through `HERO_CORE_HOST` and `HERO_CORE_AUTH_TOKEN`
+  ([Docker Service](../advanced-concepts/docker-service.md)). A script can also run Core in its own
+  process, as `@stag-org/hero-playground` does.
 - **Unblocked Agent** (`agent/main/`) launches Chrome and drives it over the DevTools protocol:
   pages, frames, workers, input, isolated worlds.
 - **Emulator plugins** (`plugins/`) decide what the browser claims to be. The browser emulator picks
@@ -307,7 +317,8 @@ flowchart LR
   `probe-data/` is the `double-agent-probes` submodule.
 - `research/stealth-score/`: the Stealth Score suite.
 - `end-to-end/`: end-to-end tests, including the automation-leak probes.
-- `docker/`: the Hero image, and Hero Core as a service.
+- `docker/`: the Hero image; the Hero Core service image with its server, health check and checks; and
+  `hero-core.sh`, which runs that image on a developer's machine.
 - `testing/`: shared test helpers and fixtures; `examples/`: example scripts.
 - `tools/`: `repo-tools` (build, lint and version tools) and `docs-server` (the local docs site).
 - `v26/`: the record and check scripts of the move to Node 26 and `@stag-org`.
@@ -363,18 +374,24 @@ DoubleAgent.
 - **MITM socket install (no Go)** (`mitm-socket-install.yml`): checks that the prebuilt Go connect
   binary installs on each OS without Go, on pull requests that change the installer.
 
+- **Core Service Image** (`core-service-image.yml`): builds the Hero Core service image for amd64 and
+  arm64 and checks each, on pull requests that change it. A release, or a run started by hand with
+  `publish`, also publishes it.
+
 ## Where each piece runs
 
-- **GitHub Actions**: builds, tests, Stealth Score, the data workflows and releases.
+- **GitHub Actions**: builds, tests, Stealth Score, the data workflows, releases and the Hero Core
+  service image.
 - **GitHub Packages**: the `@stag-org/*` packages and `@stag-org/chrome-N-0`.
-- **Wherever Hero runs**: Core in the script's own process by default, as a local Core started with
-  `hero-core start`, or as a service in the `docker/` image (amd64 and arm64) that clients reach
-  through `HERO_CORE_HOST` and `HERO_CORE_AUTH_TOKEN`.
+- **Wherever Hero runs**: Core as a local process started with `hero-core start`, in the script's own
+  process, or in the Docker service's `hero-core` container, with Chrome, Xvfb and `CoreServer`. Clients
+  reach the container on port 1818 through `HERO_CORE_HOST` and `HERO_CORE_AUTH_TOKEN`.
 - **GitHub releases**: Go connect binaries (this repository), and Chrome builds released up to
   December 2026 (the archived `Stag-Org/chrome-versions-private`).
-- **GitHub Container Registry**: Chrome builds (`ghcr.io/stag-org/chrome-builds`, organization only).
+- **GitHub Container Registry**: Chrome builds (`ghcr.io/stag-org/chrome-builds`) and the Hero Core
+  service image (`ghcr.io/stag-org/hero-core-service`), both organization only.
 - **AWS (EC2, S3)**: the production capture service, and the DoubleAgent server used for profiling,
   which is started only for profiling runs.
 - **BrowserStack**: real Chrome on Windows and macOS for profiling.
 - **Developer Macs**: hero-scrape2, the extension and the mini-munger, while those lanes are being
-  built.
+  built, and the `hero-core` container when a script needs it.

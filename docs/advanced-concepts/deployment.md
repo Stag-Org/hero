@@ -6,13 +6,14 @@ When you start to think about deploying Hero onto a server, you have a few optio
 
 ## Run the Hero Core service image
 
-The `server` target of [`docker/Dockerfile`](https://github.com/Stag-Org/hero/blob/main/docker/Dockerfile) runs Hero Core behind a `CoreServer` with headed Chrome on a virtual display. Start it on any machine with Docker, and point clients at it. Stag-Org members can pull it from `ghcr.io/stag-org/hero-core-service` instead of building it. Building it, its variables and the runbook (starting and stopping it, rotating the token, deploying a new version, reading logs) are in [docker/README.md](https://github.com/Stag-Org/hero/blob/main/docker/README.md#hero-core-as-a-service).
+`ghcr.io/stag-org/hero-core-service` runs Hero Core behind a `CoreServer`, with headed Chrome on a virtual display. Stag-Org members can run it on any machine with Docker, and point clients at it. From a checkout of this repository:
 
 ```bash
-docker build -f docker/Dockerfile --secret id=npmrc,src=$HOME/.npmrc --target server -t hero-core-service .
-docker run -d --name hero-core --init --shm-size=2g -p 127.0.0.1:1818:1818 \
-  -e HERO_CORE_AUTH_TOKEN="$HERO_CORE_AUTH_TOKEN" hero-core-service
+docker/hero-core.sh                  # start it
+eval "$(docker/hero-core.sh env)"    # set HERO_CORE_HOST and HERO_CORE_AUTH_TOKEN for your scripts
 ```
+
+[Docker Service](./docker-service.md) covers where its parts are, its commands and variables, running it without the script, and updating it.
 
 > The hosted Cloud service from before the fork (`@ulixee/cloud`) isn't supported: it runs an older Hero Core that a `@stag-org/hero` client doesn't accept, and it is no longer maintained. [Cloud](../futures/cloud.md) discusses what may replace it.
 

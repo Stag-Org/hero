@@ -51,6 +51,8 @@ const hero = new Hero({
 });
 ```
 
+The [Docker Service](./docker-service.md) is a `CoreServer` ready to run in a container.
+
 `CoreServer` does not encrypt traffic. Across a network you do not control, put it behind TLS (for example the Nginx setup in [Deployment](./deployment.md#secure-deployment-via-nginx-ssl-and-basic-auth)) or a private network.
 
 If you attach Core to your own WebSocket server instead, add the same checks there: authenticate each connection before calling `core.addConnection()`, refuse unexpected `Origin` headers, and set a `maxPayload`.

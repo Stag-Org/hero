@@ -1,6 +1,7 @@
 # Cloud
 
-_Status: a proposal, December 2026. Nothing here is built yet._
+_Status, December 2026: part 1's Docker route is built (see [Docker Service](../advanced-concepts/docker-service.md)).
+The AWS hosting is on hold, and part 2 is a proposal._
 
 Before the fork, Hero relied on a Cloud service (`@ulixee/cloud`) to run Hero Core as a service. This fork no
 longer uses it. This document covers two possible replacements:
@@ -40,7 +41,7 @@ host finds no Core, and `examples/server.ts` starts a `CoreServer` without regis
 
 > **Status (December 2026):** the Docker route is done: the `server` target of `docker/Dockerfile`,
 > clients that read `HERO_CORE_HOST` and `HERO_CORE_AUTH_TOKEN`, `hero-core start` for a local Core,
-> a runbook in [docker/README.md](../../docker/README.md#runbook), and an image each release
+> `docker/hero-core.sh` to run the service, and an image each release
 > publishes to `ghcr.io/stag-org/hero-core-service`. Hosting it on AWS is on hold;
 > if it is wanted, the machine starts only when used and stops itself when idle, with no load
 > balancer (clients reach it through AWS Session Manager port forwarding). Tracked in issue #153.
