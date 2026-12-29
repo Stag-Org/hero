@@ -41,7 +41,7 @@ host finds no Core, and `examples/server.ts` starts a `CoreServer` without regis
 
 > **Status (December 2026):** the Docker route is done: the `server` target of `docker/Dockerfile`,
 > clients that read `HERO_CORE_HOST` and `HERO_CORE_AUTH_TOKEN`, `hero-core start` for a local Core,
-> `docker/hero-core.sh` to run the service, and an image each release
+> the `hero-service` command to run it, and an image each release
 > publishes to `ghcr.io/stag-org/hero-core-service`. Hosting it on AWS is on hold;
 > if it is wanted, the machine starts only when used and stops itself when idle, with no load
 > balancer (clients reach it through AWS Session Manager port forwarding). Tracked in issue #153.
