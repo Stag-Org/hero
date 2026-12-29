@@ -72,8 +72,14 @@ loads every DoubleAgent page in Hero and in the control, and compares their scor
   ```
 
 - **Its host names on loopback.** `double-agent.collect`, `sub.double-agent.collect`, `tls.double-agent.collect` and
-  `double-agent-external.collect` must resolve to `127.0.0.1`: add them to `/etc/hosts`, or, in a network namespace,
-  to `/etc/netns/<namespace>/hosts`.
+  `double-agent-external.collect` must resolve to `127.0.0.1`. In a network namespace, add them to
+  `/etc/netns/<namespace>/hosts`. On macOS or Linux, this adds them to `/etc/hosts`, and `remove` takes them out again
+  (`status` says whether they are there):
+
+  ```bash
+  sudo research/stealth-score/scripts/hosts.sh add
+  ```
+
 - **A certificate for them.** Self-signed is fine: Hero runs with `ULX_MITM_ALLOW_INSECURE=true` in tests, and the
   control accepts only this certificate's public key.
 
@@ -116,7 +122,7 @@ powershell -File research\stealth-score\scripts\run-on-this-machine.ps1      # W
 ```
 
 The script finds or fetches the real Chrome profiles, creates DoubleAgent's certificate, checks the four host names
-(it prints the hosts-file line to add, and doesn't edit the file itself), then runs both suites. Reports go to
+(it says how to add them, and doesn't edit the hosts file itself), then runs both suites. Reports go to
 `stealth-score/reports/<date>-<os>/`. There is no network namespace on these machines: the pages are still served
 locally, and no bot-protected site is contacted. The baseline is kept for the Linux job, so an entry that passes here
 shows as "now passing" without being fixed on Linux: read these runs as reports, not as a gate.
