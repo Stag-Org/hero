@@ -72,8 +72,9 @@ export async function checkHostsAndCertificates(): Promise<void> {
   }
   if (wrong.length) {
     throw new Error(
-      `These DoubleAgent host names must resolve to 127.0.0.1: ${wrong.join(', ')}. Add them to /etc/hosts ` +
-        '(in CI: /etc/netns/<namespace>/hosts). See stealth-score/README.md.',
+      `These DoubleAgent host names must resolve to 127.0.0.1: ${wrong.join(', ')}. Add them with ` +
+        '`sudo research/stealth-score/scripts/hosts.sh add` (on Windows, to the hosts file; in CI, to ' +
+        '/etc/netns/<namespace>/hosts). See stealth-score/README.md.',
     );
   }
 }

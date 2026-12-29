@@ -8,7 +8,7 @@
 #
 # - Everything is served by the tests on this machine (127.0.0.1); no bot-protected site is contacted.
 # - Reports go to research/stealth-score/reports/<date>-<os>/ (gitignored). Keep them local.
-# - Needs: openssl, git, and DoubleAgent's four host names on 127.0.0.1 (the script prints the line to add).
+# - Needs: openssl, git, and DoubleAgent's four host names on 127.0.0.1 (hosts.sh adds them).
 set -euo pipefail
 
 research="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -54,7 +54,7 @@ if [ ! -f "$certs/fullchain.pem" ] || [ ! -f "$certs/privkey.pem" ]; then
   rm -f "$config"
 fi
 
-# 3. DoubleAgent's host names must resolve to this machine. The script doesn't edit /etc/hosts itself.
+# 3. DoubleAgent's host names must resolve to this machine. This script doesn't edit /etc/hosts itself; hosts.sh does.
 hosts="double-agent.collect sub.double-agent.collect tls.double-agent.collect double-agent-external.collect"
 wrong=$(node -e "
   const dns = require('dns').promises;
@@ -63,8 +63,8 @@ wrong=$(node -e "
 " $hosts)
 if [ -n "$wrong" ]; then
   echo "These host names must resolve to 127.0.0.1: $wrong" >&2
-  echo "Add them once with:" >&2
-  echo "  echo '127.0.0.1 $hosts' | sudo tee -a /etc/hosts" >&2
+  echo "Add them once with (\`remove\` takes them out again):" >&2
+  echo "  sudo '$research/stealth-score/scripts/hosts.sh' add" >&2
   exit 1
 fi
 
