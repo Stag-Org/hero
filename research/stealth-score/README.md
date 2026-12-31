@@ -80,15 +80,9 @@ loads every DoubleAgent page in Hero and in the control, and compares their scor
   sudo research/stealth-score/scripts/hosts.sh add
   ```
 
-- **A certificate for them.** Self-signed is fine: Hero runs with `ULX_MITM_ALLOW_INSECURE=true` in tests, and the
-  control accepts only this certificate's public key.
-
-  ```bash
-  cd double-agent/collect/certs
-  openssl req -x509 -newkey rsa:2048 -nodes -keyout privkey.pem -out fullchain.pem -days 30 \
-    -subj "/CN=double-agent.collect" \
-    -addext "subjectAltName=DNS:double-agent.collect,DNS:sub.double-agent.collect,DNS:tls.double-agent.collect,DNS:double-agent-external.collect"
-  ```
+- **openssl**, to create a certificate for them. The test creates it in `double-agent/collect/certs/` (gitignored) when
+  it's missing or expired; it lasts 30 days. Self-signed is fine: Hero runs with `ULX_MITM_ALLOW_INSECURE=true` in
+  tests, and the control accepts only this certificate's public key.
 
 Then run `stealth-score/test/doubleAgent.test.js` the same way as the detectors. It takes about 3 minutes.
 DoubleAgent's servers listen on port 3000 and up (`COLLECT_PORT`). The TCP plugin is left out: it needs root to
@@ -121,7 +115,7 @@ research/stealth-score/scripts/run-on-this-machine.sh                        # m
 powershell -File research\stealth-score\scripts\run-on-this-machine.ps1      # Windows
 ```
 
-The script finds or fetches the real Chrome profiles, creates DoubleAgent's certificate, checks the four host names
+The script finds or fetches the real Chrome profiles, checks the four host names
 (it says how to add them, and doesn't edit the hosts file itself), then runs both suites. Reports go to
 `stealth-score/reports/<date>-<os>/`. There is no network namespace on these machines: the pages are still served
 locally, and no bot-protected site is contacted. The baseline is kept for the Linux job, so an entry that passes here

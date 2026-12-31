@@ -41,20 +41,7 @@ if ! ls -d "$profiles"/profiles/*--"$browser_id" >/dev/null 2>&1; then
 fi
 echo "Real Chrome profiles: $profiles"
 
-# 2. A self-signed certificate for DoubleAgent's host names. Hero accepts it in tests (ULX_MITM_ALLOW_INSECURE);
-#    the control accepts only this certificate's key. -config works with OpenSSL and macOS's LibreSSL alike.
-certs="$research/double-agent/collect/certs"
-if [ ! -f "$certs/fullchain.pem" ] || [ ! -f "$certs/privkey.pem" ]; then
-  config="$(mktemp)"
-  printf '[req]\ndistinguished_name=dn\n[dn]\n[san]\nsubjectAltName=%s\n' \
-    'DNS:double-agent.collect,DNS:sub.double-agent.collect,DNS:tls.double-agent.collect,DNS:double-agent-external.collect' \
-    >"$config"
-  openssl req -x509 -newkey rsa:2048 -nodes -keyout "$certs/privkey.pem" -out "$certs/fullchain.pem" -days 30 \
-    -subj "/CN=double-agent.collect" -extensions san -config "$config"
-  rm -f "$config"
-fi
-
-# 3. DoubleAgent's host names must resolve to this machine. This script doesn't edit /etc/hosts itself; hosts.sh does.
+# 2. DoubleAgent's host names must resolve to this machine. This script doesn't edit /etc/hosts itself; hosts.sh does.
 hosts="double-agent.collect sub.double-agent.collect tls.double-agent.collect double-agent-external.collect"
 wrong=$(node -e "
   const dns = require('dns').promises;
@@ -68,7 +55,7 @@ if [ -n "$wrong" ]; then
   exit 1
 fi
 
-# 4. Run both suites.
+# 3. Run both suites. DoubleAgent's creates its own certificate, with openssl.
 reports="$research/stealth-score/reports/$(date +%Y-%m-%d)-$(uname -s | tr '[:upper:]' '[:lower:]')"
 status=0
 cd "$research"

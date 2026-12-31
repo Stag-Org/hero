@@ -47,28 +47,7 @@ if (-not (Get-ChildItem -Directory (Join-Path $profiles 'profiles') -Filter "*--
 }
 Write-Host "Real Chrome profiles: $profiles"
 
-# 2. A self-signed certificate for DoubleAgent's host names. Hero accepts it in tests (ULX_MITM_ALLOW_INSECURE);
-#    the control accepts only this certificate's key.
-$certs = Join-Path $research 'double-agent\collect\certs'
-if (-not (Test-Path (Join-Path $certs 'fullchain.pem')) -or -not (Test-Path (Join-Path $certs 'privkey.pem'))) {
-  $openssl = (Get-Command openssl -ErrorAction SilentlyContinue).Source
-  if (-not $openssl -and (Test-Path 'C:\Program Files\Git\usr\bin\openssl.exe')) {
-    $openssl = 'C:\Program Files\Git\usr\bin\openssl.exe'
-  }
-  if (-not $openssl) { Write-Error 'openssl not found: install Git for Windows, or put openssl on PATH' }
-  $config = New-TemporaryFile
-  Set-Content -Path $config -Encoding ascii -Value @(
-    '[req]', 'distinguished_name=dn', '[dn]', '[san]',
-    'subjectAltName=DNS:double-agent.collect,DNS:sub.double-agent.collect,DNS:tls.double-agent.collect,DNS:double-agent-external.collect'
-  )
-  & $openssl req -x509 -newkey rsa:2048 -nodes -keyout (Join-Path $certs 'privkey.pem') `
-    -out (Join-Path $certs 'fullchain.pem') -days 30 -subj '/CN=double-agent.collect' -extensions san -config $config
-  $exit = $LASTEXITCODE
-  Remove-Item $config
-  if ($exit -ne 0) { Write-Error 'openssl failed' }
-}
-
-# 3. DoubleAgent's host names must resolve to this machine. The script doesn't edit the hosts file itself.
+# 2. DoubleAgent's host names must resolve to this machine. The script doesn't edit the hosts file itself.
 $hostNames = @('double-agent.collect', 'sub.double-agent.collect', 'tls.double-agent.collect', 'double-agent-external.collect')
 $wrong = @()
 foreach ($name in $hostNames) {
@@ -86,7 +65,7 @@ if ($wrong.Count) {
   exit 1
 }
 
-# 4. Run both suites.
+# 3. Run both suites. DoubleAgent's creates its own certificate, with openssl.
 $reports = Join-Path $research ("stealth-score\reports\{0}-windows" -f (Get-Date -Format 'yyyy-MM-dd'))
 $status = 0
 $env:HERO_STEALTH_SCORE = '1'
