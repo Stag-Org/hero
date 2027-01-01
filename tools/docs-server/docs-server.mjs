@@ -14,7 +14,7 @@ import * as Path from 'node:path';
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import MarkdownIt from 'markdown-it';
+const require = createRequire(import.meta.url);
 
 const here = Path.dirname(fileURLToPath(import.meta.url));
 // Mermaid draws ```mermaid blocks; looked up only when a page has one
@@ -116,11 +116,11 @@ function headingIds(text) {
 }
 
 export class DocsSite {
-  constructor() {
-    this.load();
+  constructor(sidebarOnly = false) {
+    this.load(sidebarOnly);
   }
 
-  load() {
+  load(sidebarOnly = false) {
     this.sections = parseLinks(Fs.readFileSync(Path.join(docsDir, 'links.yaml'), 'utf8'));
     this.files = listMarkdown(docsDir);
     this.problems = [];
@@ -141,10 +141,12 @@ export class DocsSite {
     this.reference = unlisted.filter(f => f.startsWith('awaited-dom/'));
     this.more = unlisted.filter(f => !f.startsWith('awaited-dom/'));
     this.pages = new Map();
+    if (sidebarOnly) return;
     for (const file of this.files) this.pages.set(file, this.render(file));
   }
 
   render(file, source = Fs.readFileSync(Path.join(docsDir, file), 'utf8')) {
+    const MarkdownIt = require('markdown-it');
     const md = new MarkdownIt({ html: true, linkify: true });
     const links = [];
     const headings = [];
@@ -516,8 +518,8 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === Path.resolve(process.a
     serve(Number(process.env.DOCS_PORT ?? arg ?? 4000));
   } else if (command === 'build') {
     build(Path.resolve(root, arg ?? 'build-docs'));
-  } else if (command === 'check') {
-    const site = new DocsSite();
+  } else if (command === 'check' || command === 'check-sidebar') {
+    const site = new DocsSite(command === 'check-sidebar');
     const problems = site.check();
     for (const problem of problems) console.error(problem);
     console.log(
@@ -525,7 +527,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === Path.resolve(process.a
     );
     process.exitCode = problems.length ? 1 : 0;
   } else {
-    console.error('Usage: docs-server.mjs [serve [port] | build [outDir] | check]');
+    console.error('Usage: docs-server.mjs [serve [port] | build [outDir] | check | check-sidebar]');
     process.exitCode = 2;
   }
 }
