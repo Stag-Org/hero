@@ -276,7 +276,7 @@ export default class Session
   }
 
   public shouldWaitForCommandLock(method: string): boolean {
-    return method !== 'resumeCommands';
+    return method !== 'resumeCommands' && method !== 'close' && method !== 'flush';
   }
 
   public getTab(id: number): Tab | undefined {
@@ -567,8 +567,14 @@ export default class Session
 
     if (this._isClosing) return;
     this._isClosing = true;
+    this.commands.cancelPausedCommands();
 
-    await this.willClose();
+    let hookFailure: { error: unknown } | undefined;
+    try {
+      await this.willClose();
+    } catch (error) {
+      hookFailure = { error };
+    }
 
     this.awaitedEventEmitter.emit('close');
     this.emit('closing');
@@ -618,6 +624,7 @@ export default class Session
     delete Session.byId[this.id];
     LogEvents.unsubscribe(this.logSubscriptionId);
     loggerSessionIdNames.delete(this.id);
+    if (hookFailure) throw hookFailure.error;
   }
 
   public addRemoteEventListener(
