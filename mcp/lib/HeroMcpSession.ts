@@ -273,7 +273,14 @@ export default class HeroMcpSession {
 
   public async select(ref: number, value: string): Promise<string> {
     return await this.act(async (hero, element, tab) => {
-      const choice = await tab.getJsValue<{ from: number; to: number; error?: string }>(
+      await element.focus();
+      const choice = await tab.getJsValue<{
+        from: number;
+        to: number;
+        optionId: number;
+        singleStep: boolean;
+        error?: string;
+      }>(
         `(() => {
           const el = NodeTracker.getWatchedNodeWithId(${ref}, false);
           if (!el || el.tagName !== 'SELECT') return { error: 'ref ${ref} is not a select element' };
@@ -281,43 +288,46 @@ export default class HeroMcpSession {
           const options = [...el.options];
           const to = options.findIndex(x => x.value === wanted || x.text.trim() === wanted);
           if (to < 0) return { error: 'No option ' + JSON.stringify(wanted) + '. Options: ' + options.map(x => x.text.trim()).join(' | ') };
-          return { from: el.selectedIndex, to };
+          if (el.matches(':disabled') || options[to].matches(':disabled')) return { error: 'The select or requested option is disabled.' };
+          const from = el.selectedIndex;
+          const between = options.slice(Math.min(from,to)+1,Math.max(from,to));
+          const singleStep = from >= 0 && !el.multiple && el.size <= 1 && between.every(x=>x.matches(':disabled'));
+          return { from, to, singleStep, optionId: NodeTracker.watchNode(options[to]) };
         })()`,
       );
       if (choice.error) throw new ToolError(choice.error);
       if (choice.to === choice.from) return;
 
-      // keyboard on the focused, closed select: the page sees trusted key events and a change event.
-      // That works where Chrome's arrow keys change a closed select (Linux, Windows). On macOS they
-      // open the menu instead and the value stays, so check the result rather than the OS (#151).
-      await element.focus();
-      const key = choice.to > choice.from ? KeyboardKey.ArrowDown : KeyboardKey.ArrowUp;
-      for (let i = 0; i < Math.abs(choice.to - choice.from); i += 1) {
+      // A closed select emits a change on every arrow step. Use the keyboard
+      // only when that single change can reach the requested option.
+      const check = `(() => {
+        const el = NodeTracker.getWatchedNodeWithId(${ref},false);
+        const option = NodeTracker.getWatchedNodeWithId(${choice.optionId},false);
+        const wanted = ${JSON.stringify(value)};
+        if (!el?.isConnected || !option?.isConnected || option.closest('select') !== el ||
+            el.matches(':disabled') || option.matches(':disabled') ||
+            (option.value !== wanted && option.text.trim() !== wanted)) return false;
+        if (!option.selected && apply) {
+          el.selectedIndex = option.index;
+          el.dispatchEvent(new Event('input',{bubbles:true,composed:true}));
+          el.dispatchEvent(new Event('change',{bubbles:true}));
+        }
+        return option.selected;
+      })()`;
+      const selected = async (apply: boolean): Promise<boolean> =>
+        await tab.getJsValue<boolean>(`((apply) => ${check})(${apply})`, { world: 'isolated' });
+      if (choice.singleStep) {
+        const key = choice.to > choice.from ? KeyboardKey.ArrowDown : KeyboardKey.ArrowUp;
         await hero.interact({ keyPress: key });
+        if (await selected(false)) return;
+        await hero.interact({ keyPress: KeyboardKey.Escape });
       }
-      if ((await this.selectedIndex(tab, ref)) === choice.to) return;
-
-      // close a menu the keys may have opened, then set the value from script and fire the events a
-      // user's choice fires. The page sees them as untrusted (isTrusted false), as with Playwright's
-      // selectOption.
-      await hero.interact({ keyPress: KeyboardKey.Escape });
-      await tab.getJsValue(
-        `(() => {
-          const el = NodeTracker.getWatchedNodeWithId(${ref}, false);
-          el.selectedIndex = ${choice.to};
-          el.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
-          el.dispatchEvent(new Event('change', { bubbles: true }));
-        })()`,
-      );
-      if ((await this.selectedIndex(tab, ref)) !== choice.to) {
+      if (!(await selected(true)) || !(await selected(false))) {
         throw new ToolError(
           `The select (ref ${ref}) didn't take the option ${JSON.stringify(value)}.`,
         );
       }
-      return (
-        "The arrow keys didn't change this select (Chrome on macOS opens its menu instead), so " +
-        'the option was set by script: the page saw untrusted input and change events.'
-      );
+      return 'To avoid intermediate changes, the option was set by script. The page saw untrusted input and change events.';
     }, ref);
   }
 
@@ -464,12 +474,6 @@ export default class HeroMcpSession {
     }
     const coreFrame = tab.mainFrameEnvironment[InternalPropertiesSymbol].coreFramePromise;
     return createSuperElement(new AwaitedPath(null).withNodeId(null, ref), { coreFrame });
-  }
-
-  private async selectedIndex(tab: Tab, ref: number): Promise<number> {
-    return await tab.getJsValue<number>(
-      `NodeTracker.getWatchedNodeWithId(${ref}, false)?.selectedIndex ?? -1`,
-    );
   }
 
   /** Runs an action on a ref, then follows a navigation or new tab it caused, applying the domain rules. */

@@ -228,10 +228,6 @@ test('a snapshot ref stays valid after an unrelated DOM change', async () => {
   expect(await call(client, 'click', { ref: target })).toContain('Second page');
 });
 
-// On macOS, arrow keys open a closed select's menu instead of changing its value, so select sets
-// the option by script there (#151) and the page sees untrusted events
-const keysChangeSelects = process.platform !== 'darwin';
-
 describe('select', () => {
   test('type and select act on the right elements', async () => {
     const { client, session } = await connectWithSession();
@@ -249,9 +245,9 @@ describe('select', () => {
     await call(client, 'click', { ref: refOf(snapshot, 'Go') });
     const hero = await session.getHero();
     expect(await hero.document.querySelector('#out').textContent).toBe('hero mcp|l|true');
-    // one arrow key per step (Small to Large is two), each with its own input and change event
+    // The page must only see the final choice, never the intermediate Medium.
     expect(await hero.document.querySelector('#events').textContent).toBe(
-      keysChangeSelects ? 'input:true change:true '.repeat(2) : 'input:false change:false ',
+      'input:false change:false ',
     );
     await expect(call(client, 'select', { ref: size, value: 'Huge' })).rejects.toThrow(
       'Options: Small | Medium | Large',
