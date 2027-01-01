@@ -6,7 +6,8 @@
 // "git add -f" it) stays: it has no such map, or it was written after the map, and the script warns about it.
 // The injected scripts have no maps; see below. Tracked files are never touched, nor anything in node_modules or
 // build output.
-const { execFileSync } = require('child_process');
+const { createHash } = require('node:crypto');
+const { execFileSync, spawnSync } = require('child_process');
 const Fs = require('fs');
 const Path = require('path');
 
@@ -94,14 +95,20 @@ function removeStaleOutput(root) {
     }
   }
 
-  // The injected scripts are compiled without source maps (their .js text is injected into pages), so there the
-  // proof is an ignored x.d.ts beside an ignored x.js: a .js you write yourself has no ignored .d.ts (#369).
+  // These scripts have no source maps (#369). A leftover declaration does not prove
+  // that the JS is still ours. Only delete unchanged files from a recorded emit.
+  const outputs = readOutputs(root);
   for (const declarations of ignoredFiles) {
     if (Path.posix.dirname(declarations) !== injectedScripts || !declarations.endsWith('.d.ts'))
       continue;
     const base = declarations.slice(0, -'.d.ts'.length);
     if (Fs.existsSync(Path.join(root, `${base}.ts`)) || !ignoredFiles.has(`${base}.js`)) continue;
-    for (const file of [`${base}.js`, declarations]) {
+    const files = [`${base}.js`, declarations];
+    if (!files.every(file => outputs[file] && outputs[file] === digest(root, file))) {
+      console.warn(`Keeping ${base}.js and its declaration because their origin is uncertain`);
+      continue;
+    }
+    for (const file of files) {
       Fs.rmSync(Path.join(root, file), { force: true });
       removed += 1;
     }
@@ -109,6 +116,61 @@ function removeStaleOutput(root) {
   if (removed) console.log(`Removed ${removed} compiled files whose .ts is gone`);
 }
 
-module.exports = { removeStaleOutput };
+const manifest = 'node_modules/.cache/hero/injected-outputs.json';
 
-if (require.main === module) removeStaleOutput(Path.resolve(__dirname, '..'));
+function readOutputs(root) {
+  try {
+    return JSON.parse(Fs.readFileSync(Path.join(root, manifest), 'utf8')) ?? {};
+  } catch {
+    return {};
+  }
+}
+
+function digest(root, file) {
+  const path = Path.join(root, file);
+  if (!Fs.lstatSync(path).isFile()) return null;
+  return createHash('sha256').update(Fs.readFileSync(path)).digest('hex');
+}
+
+function recordOutputs(root, emitted) {
+  const outputs = readOutputs(root);
+  let changed = false;
+  for (const path of emitted) {
+    const file = Path.relative(root, path).split(Path.sep).join('/');
+    if (Path.posix.dirname(file) !== injectedScripts || !/\.(js|d\.ts)$/.test(file)) continue;
+    outputs[file] = digest(root, file);
+    changed = true;
+  }
+  if (!changed) return;
+  const destination = Path.join(root, manifest);
+  Fs.mkdirSync(Path.dirname(destination), { recursive: true });
+  Fs.writeFileSync(destination, JSON.stringify(outputs));
+}
+
+// Incremental builds can leave edited JS in place. Record only files tsc actually wrote.
+function compile(root) {
+  const args = ['-b', '-i', 'tsconfig.json', '--listEmittedFiles', ...process.argv.slice(3)];
+  const compiler = Path.join(Path.dirname(require.resolve('typescript/package.json')), 'bin/tsc');
+  const result = spawnSync(process.execPath, [compiler, ...args], {
+    cwd: root,
+    encoding: 'utf8',
+    stdio: ['inherit', 'pipe', 'inherit'],
+    maxBuffer: 64 * 1024 * 1024,
+  });
+  if (result.error) throw result.error;
+  const emitted = [];
+  for (const line of result.stdout.split(/\r?\n/)) {
+    if (line.startsWith('TSFILE: ')) emitted.push(line.slice(8));
+    else if (line) console.log(line);
+  }
+  if (result.status === 0) recordOutputs(root, emitted);
+  process.exitCode = result.status ?? 1;
+}
+
+module.exports = { removeStaleOutput, recordOutputs };
+
+if (require.main === module) {
+  const root = Path.resolve(__dirname, '..');
+  removeStaleOutput(root);
+  if (process.argv[2] === '--compile') compile(root);
+}

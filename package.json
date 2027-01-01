@@ -15,7 +15,7 @@
     "copy:dist": "node tools/repo-tools/bin/after-build.js --dist && shx cp -r \"emulator-data\" \"build-dist/plugins/default-browser-emulator/data\" && node tools/repo-tools/bin/paths.js build-dist",
     "clean": "tsc -b --clean tsconfig.json",
     "da:start": "cd research && pnpm --filter @double-agent/collect-controller run start",
-    "tsc": "node scripts/remove-stale-output.js && tsc -b -i tsconfig.json",
+    "tsc": "node scripts/remove-stale-output.js --compile",
     "watch": "pnpm run tsc && tsc -b -w tsconfig.json",
     "watch:dist": "tsc -b -w tsconfig.dist.json",
     "test": "pnpm run tsc && pnpm run test:build",
