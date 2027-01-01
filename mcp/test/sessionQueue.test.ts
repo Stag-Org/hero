@@ -18,3 +18,25 @@ test('close invalidates queued work', async () => {
   await session.close();
   await expect(pending).rejects.toThrow('closed');
 });
+
+test('an old browser startup cannot erase the replacement after close', async () => {
+  let resolve!: (id: string) => void;
+  const first = {
+    sessionId: new Promise<string>(r => {
+      resolve = r;
+    }),
+    close: vi.fn().mockResolvedValue(undefined),
+  };
+  const next = { sessionId: Promise.resolve('new'), close: vi.fn().mockResolvedValue(undefined) };
+  const createHero = vi.fn().mockReturnValueOnce(first).mockReturnValue(next);
+  const session = new HeroMcpSession({ createHero });
+  const pending = session.getHero();
+  await session.close();
+  expect(await session.getHero()).toBe(next);
+  resolve('retired');
+  await expect(pending).rejects.toThrow('closed');
+  expect(first.close).toHaveBeenCalledOnce();
+  expect(await session.getHero()).toBe(next);
+  expect(createHero).toHaveBeenCalledTimes(2);
+  await session.close();
+});

@@ -49,7 +49,18 @@ export interface IHeroMcpOptions {
 
 export class ToolError extends Error {}
 
-let localCore: HeroCore;
+let localCore: HeroCore | undefined;
+const clients = new Set<ConnectionToHeroCore>();
+async function releaseLocalClient(client?: ConnectionToHeroCore): Promise<void> {
+  if (!client || !clients.delete(client)) return;
+  const retired = clients.size ? undefined : localCore;
+  if (retired) localCore = undefined;
+  try {
+    await client.disconnect();
+  } finally {
+    await retired?.close();
+  }
+}
 
 /** A connection to a Hero Core in this process, started on first use (when no connectionToCore is set). */
 function connectToLocalCore(maxConcurrentClientCount?: number): ConnectionToHeroCore {
@@ -60,13 +71,16 @@ function connectToLocalCore(maxConcurrentClientCount?: number): ConnectionToHero
   const bridge = new TransportBridge();
   // trusted: the session's options are the operator's heroOptions. No tool passes session options or a sessionId.
   localCore.addConnection(bridge.transportToClient, { trusted: true });
-  return new ConnectionToHeroCore(bridge.transportToCore);
+  const client = new ConnectionToHeroCore(bridge.transportToCore);
+  clients.add(client);
+  return client;
 }
 
 /** One Hero session driven by one MCP session. Created when the first tool needs a browser. */
 export default class HeroMcpSession {
   public pagesLoaded = 0;
   private hero: Hero | null = null;
+  private localClient?: ConnectionToHeroCore;
   private heroPromise: Promise<Hero> | null = null;
   private readonly timeoutMs: number;
 
@@ -101,13 +115,22 @@ export default class HeroMcpSession {
     this.heroPromise ??= (async () => {
       const heroOptions = { ...(this.options.heroOptions ?? {}) };
       let hero: Hero;
-      if (this.options.createHero) {
-        hero = this.options.createHero(heroOptions);
-      } else {
-        heroOptions.connectionToCore ??= connectToLocalCore(this.options.maxConcurrentClientCount);
-        hero = new Hero(heroOptions);
-      }
+      let owned: ConnectionToHeroCore | undefined;
       const generation = this.generation;
+      try {
+        if (this.options.createHero) {
+          hero = this.options.createHero(heroOptions);
+        } else {
+          if (!heroOptions.connectionToCore) {
+            owned = connectToLocalCore(this.options.maxConcurrentClientCount);
+            heroOptions.connectionToCore = owned;
+          }
+          hero = new Hero(heroOptions);
+        }
+      } catch (error) {
+        await releaseLocalClient(owned);
+        throw error;
+      }
       let timer: NodeJS.Timeout | undefined;
       try {
         await Promise.race([
@@ -119,21 +142,25 @@ export default class HeroMcpSession {
             );
           }),
         ]);
+        if (generation !== this.generation) throw new ToolError('Session closed.');
         await this.observe(hero.activeTab);
         if (generation !== this.generation) throw new ToolError('Session closed.');
       } catch (error) {
         void hero.close().catch(() => null);
+        await releaseLocalClient(owned);
         throw error;
       } finally {
         clearTimeout(timer);
       }
+      this.localClient = owned;
       this.hero = hero;
       return hero;
     })();
+    const pending = this.heroPromise;
     try {
-      return await this.heroPromise;
+      return await pending;
     } catch (error) {
-      this.heroPromise = null;
+      if (this.heroPromise === pending) this.heroPromise = null;
       throw error;
     }
   }
@@ -144,7 +171,13 @@ export default class HeroMcpSession {
     this.generation += 1;
     this.heroPromise = null;
     this.pagesLoaded = 0;
-    await hero?.close();
+    const owned = this.localClient;
+    this.localClient = undefined;
+    try {
+      await hero?.close();
+    } finally {
+      await releaseLocalClient(owned);
+    }
   }
 
   // NAVIGATION ///////////////////////////////////////////////////////////////////////////////////
