@@ -29,7 +29,7 @@ export default class BrowserProcess extends TypedEventEmitter<{ close: void }> {
   );
   public launchStderr: string[] = [];
   public launchStdout: string[] = [];
-  /** Resolves when Chrome itself exits (not when we fake an exit while killing it). */
+  /** Resolves when Chrome exits. */
   public readonly exited = new Resolvable<{ code: number | null; signal: NodeJS.Signals | null }>();
   private processKilled = false;
   private readonly launchedProcess: ChildProcess;
@@ -197,8 +197,6 @@ export default class BrowserProcess extends TypedEventEmitter<{ close: void }> {
 
     this.launchedProcess.once('exit', this.onChildProcessExit);
     this.launchedProcess.on('exit', (code: number | null, signal: NodeJS.Signals | null) => {
-      // killChildProcess emits a bare 'exit' (no arguments) itself; only record the real one
-      if (code === undefined && signal === undefined) return;
       this.exited.resolve({ code, signal });
     });
   }
@@ -249,9 +247,9 @@ export default class BrowserProcess extends TypedEventEmitter<{ close: void }> {
 
   private async killChildProcess(): Promise<void> {
     const launchedProcess = this.launchedProcess;
+    if (this.hasExited() || !launchedProcess.pid) return;
     try {
-      if (!launchedProcess.killed && !this.processKilled) {
-        const closed = new Promise<void>(resolve => launchedProcess.once('exit', resolve));
+      if (!launchedProcess.killed) {
         if (process.platform === 'win32') {
           try {
             childProcess.execSync(`taskkill /pid ${launchedProcess.pid} /T /F`, { stdio: 'pipe' });
@@ -273,20 +271,17 @@ export default class BrowserProcess extends TypedEventEmitter<{ close: void }> {
         } else {
           launchedProcess.kill('SIGKILL');
         }
-        try {
-          launchedProcess.emit('exit');
-        } finally {
-          // whatever failed above, let go of Chrome's pipes and process: held, they keep Node running (#390)
-          try {
-            launchedProcess.stdio.forEach(io => io?.destroy());
-          } catch {}
-          launchedProcess.unref();
-        }
-        await closed;
       }
-    } catch {
-      // might have already been kill off
+    } finally {
+      // Release the handles even if the forced shutdown request failed (#390).
+      // Cleanup belongs to the real exit handler, including after a timeout.
+      try {
+        launchedProcess.stdio.forEach(io => io?.destroy());
+      } catch {}
+      launchedProcess.unref();
     }
+    await this.waitForExit(gracefulExitTimeoutMs);
+    if (!this.hasExited()) throw new Error('Timed out waiting for browser process exit');
   }
 
   private onChildProcessExit(exitCode: number, signal: NodeJS.Signals): void {
@@ -302,12 +297,12 @@ export default class BrowserProcess extends TypedEventEmitter<{ close: void }> {
 
     try {
       const transport = this.transport;
-      if (transport && !transport.isClosed) {
-        transport.close();
+      if (transport) {
+        if (!transport.isClosed) transport.close();
         // A child process of Chrome can keep the DevTools pipe open after Chrome exits, so the
         // transport may never see it close. Tell its listeners (the Connection) now, or commands
         // waiting on Chrome, such as the ones Browser.launch() sends, never settle.
-        for (const onClose of transport.onCloseFns) onClose();
+        for (const onClose of transport.onCloseFns.splice(0)) onClose();
       }
     } catch {
       // drown
