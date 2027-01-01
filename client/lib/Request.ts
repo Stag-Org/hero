@@ -7,6 +7,7 @@ import CoreFrameEnvironment from './CoreFrameEnvironment';
 import IAwaitedOptions from '../interfaces/IAwaitedOptions';
 
 interface IState extends IAwaitedOptions {
+  awaitedOptions: IAwaitedOptions;
   awaitedPath: AwaitedPath;
   nodePointer: INodePointer;
 }
@@ -20,6 +21,7 @@ export default function RequestGenerator(coreFrame: Promise<CoreFrameEnvironment
 
       setState(this, {
         coreFrame,
+        awaitedOptions: { coreFrame },
         remoteInitializerPromise: createRemoteInitializer(this, coreFrame, input, init),
       });
     }

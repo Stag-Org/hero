@@ -5,7 +5,6 @@ import ICoreSession from '../interfaces/ICoreSession';
 import DetachedElement from './DetachedElement';
 
 export default class DetachedElements {
-  #detachedElementsByName = new Map<string, IDetachedElement[]>();
   readonly #coreSessionPromise: Promise<ICoreSession>;
   readonly #sessionIdPromise: Promise<string>;
   readonly #rawDetailsByElement: Map<Element, IDetachedElement> = new Map();
@@ -25,14 +24,12 @@ export default class DetachedElements {
   }
 
   async getRawDetails(name: string): Promise<IDetachedElement[]> {
-    const cached = this.#detachedElementsByName.get(name);
-    if (cached) return cached;
     const [coreSession, sessionId] = await Promise.all([
       this.#coreSessionPromise,
       this.#sessionIdPromise,
     ]);
     const elements = await coreSession.getDetachedElements(sessionId, name);
-    this.#detachedElementsByName.set(name, elements);
+
     return elements;
   }
 
@@ -52,7 +49,7 @@ export default class DetachedElements {
     const detachedElements = await this.getRawDetails(name);
     return detachedElements.map(x => {
       const element = DetachedElement.load(x.outerHTML);
-      this.#rawDetailsByElement.set(element, detachedElements[0]);
+      this.#rawDetailsByElement.set(element, x);
       return element;
     });
   }

@@ -16,6 +16,8 @@ interface IEventType {
 const subscribeErrorMessage = `Websocket responses do not have a body. To retrieve messages, subscribe to events: on('message', ...)`;
 
 export default class WebsocketResource extends AwaitedEventTarget<IEventType> {
+  public readonly id: number;
+  public readonly blockedBy?: string;
   public readonly url: string;
   public readonly documentUrl: string;
   public readonly type = 'Websocket' as IResourceType;
@@ -49,6 +51,8 @@ export default class WebsocketResource extends AwaitedEventTarget<IEventType> {
     this.#awaitedPath = new AwaitedPath(null, 'resources', String(resourceMeta.id));
     this.#coreTabPromise = coreTabPromise;
     this.#resourceMeta = resourceMeta;
+    this.id = resourceMeta.id;
+    this.blockedBy = resourceMeta.blockedBy;
     this.url = resourceMeta.url;
     this.documentUrl = resourceMeta.documentUrl;
     this.isRedirect = resourceMeta.isRedirect ?? false;

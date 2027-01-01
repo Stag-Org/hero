@@ -40,7 +40,7 @@ export default class DetachedResource implements IDetachedResourceDetails {
     const resource = detachedResource.resource;
     this.messages = detachedResource.websocketMessages;
     Object.assign(this, resource);
-    this.response = (resource.response ?? {}) as IDetachedResourceDetails['response'];
+    this.response = { ...resource.response } as IDetachedResourceDetails['response'];
 
     // on this.response: a resource without a response used to throw here
     Object.defineProperties(this.response, {
