@@ -302,6 +302,15 @@ export default class Interactor implements IInteractionsHelper {
         if (isMousePositionXY(interactionStep.mousePosition) === false) {
           const interactRect = await this.getInteractionRect(interactionStep);
           const isRectVisible = this.isRectInViewport(interactRect, this.viewportSize, 50);
+          if (isRectVisible.all && !this.frame.parentId) return;
+          // Wheel events target whatever is currently under the pointer. Let
+          // the browser scroll the element's own ancestors, including frames.
+          if (
+            interactRect.nodeId &&
+            (await MouseListener.scrollIntoView(this.frame, interactRect.nodeId))
+          ) {
+            return;
+          }
           if (isRectVisible.all) return;
 
           const pointForRect = this.createScrollPointForRect(interactRect, this.viewportSize);

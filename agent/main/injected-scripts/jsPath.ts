@@ -80,7 +80,9 @@ class JsPath {
 
       if (
         !objectAtPath.hasCustomMethodLookup &&
-        (result.nodePointer?.iterableIsNodePointers || result.value instanceof Node)
+        (result.nodePointer?.iterableIsNodePointers ||
+          (result.nodePointer as INodePointer | undefined)?.iterableNodePointerIndices ||
+          result.value instanceof Node)
       ) {
         result.value = undefined;
       } else if (result.value instanceof ValidityState) {
@@ -294,8 +296,12 @@ class ObjectAtPath {
           // an argument given as { $$jsPath } is the object at that path. Strings are passed as they are.
           const finalArgs = args.map(x => {
             if (!x || typeof x !== 'object' || !Array.isArray(x.$$jsPath)) return x;
-            const sub = new ObjectAtPath(x.$$jsPath, this.containerOffset).lookup();
-            return sub.objectAtPath;
+            const sub = new ObjectAtPath(x.$$jsPath, this.containerOffset);
+            try {
+              return sub.lookup().objectAtPath;
+            } finally {
+              if (sub.missingShadowRoot) this.missingShadowRoot = true;
+            }
           });
           // handlers for getComputedStyle/Visibility/getNodeId/getBoundingRect
           if (methodName.startsWith('__') && methodName.endsWith('__')) {
@@ -397,6 +403,25 @@ class ObjectAtPath {
     return NodeTracker.watchNode(this.objectAtPath);
   }
 
+  private setLocationProperty(name: string, value: string): void {
+    const location = this.objectAtPath;
+    if (!(location instanceof Location)) throw new TypeError('Expected a Location');
+    switch (name) {
+      case 'hash':
+      case 'host':
+      case 'hostname':
+      case 'href':
+      case 'pathname':
+      case 'port':
+      case 'protocol':
+      case 'search':
+        location[name] = value;
+        break;
+      default:
+        throw new TypeError('Unknown Location property');
+    }
+  }
+
   private getComputedStyle(pseudoElement?: string): CSSStyleDeclaration {
     return window.getComputedStyle(this.objectAtPath, pseudoElement);
   }
@@ -415,23 +440,18 @@ class ObjectAtPath {
     const ids = objectAtPath instanceof HTMLElement ? [nodeId] : [];
 
     if (isIterableOrArray(objectAtPath)) {
-      state.iterableItems = Array.from(objectAtPath);
-
-      if (
-        state.iterableItems.length &&
-        !Array.isArray(state.iterableItems[0]) &&
-        isCustomType(state.iterableItems[0])
-      ) {
+      const indices: number[] = [];
+      state.iterableItems = Array.from(objectAtPath, (item: any, index: number) => {
+        if (Array.isArray(item) || isPojo(item) || !isCustomType(item)) return item;
+        const pointer = this.createNodePointer(item, true);
+        indices.push(index);
+        if (item instanceof HTMLElement) ids.push(pointer.id);
+        return pointer;
+      });
+      if (indices.length && indices.length === state.iterableItems.length) {
         state.iterableIsNodePointers = true;
-        const items = state.iterableItems;
-        state.iterableItems = [];
-        for (const item of items) {
-          const nodePointer = this.createNodePointer(item, true);
-          state.iterableItems.push(nodePointer);
-          if (item instanceof HTMLElement) {
-            ids.push(nodePointer.id);
-          }
-        }
+      } else if (indices.length) {
+        state.iterableNodePointerIndices = indices;
       }
     }
 

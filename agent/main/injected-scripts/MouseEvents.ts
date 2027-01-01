@@ -12,6 +12,16 @@ class MouseEvents {
     this.onMousedown = this.onMousedown.bind(this);
   }
 
+  public static scrollIntoView(nodeId: number): boolean {
+    const node = NodeTracker.getWatchedNodeWithId(nodeId, false);
+    if (!node?.isConnected) return false;
+    const element = node instanceof Element ? node : node.parentElement;
+    if (!element) return false;
+    const target = element.closest('select') ?? element;
+    target.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+    return true;
+  }
+
   public static getWindowOffset(): IWindowOffset {
     const scrollElement = document.scrollingElement ?? document.documentElement;
     return {
@@ -70,6 +80,9 @@ class MouseEvents {
       this.pendingEventResolve = resolve;
     });
 
+    // A visibility check can abandon this gesture without dispatching input.
+    // Keep didTrigger available but do not intercept an unrelated future press.
+    if (visibility.isClickable === false) return visibility;
     window.addEventListener('mousedown', this.onMousedown, {
       once: true,
       capture: true,
