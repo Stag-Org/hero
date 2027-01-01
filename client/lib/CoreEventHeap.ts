@@ -34,6 +34,7 @@ export default class CoreEventHeap {
   private readonly eventInterceptors: Map<string, IInterceptorFn[]> = new Map();
   private readonly meta: ISessionMeta;
   private readonly commandCounter: ICommandCounter;
+  private readonly pendingByHandle = new Map<string, Promise<void>>();
   private pendingRegistrations: Promise<any> = Promise.resolve();
   private callsiteLocator: CallsiteLocator;
 
@@ -70,6 +71,8 @@ export default class CoreEventHeap {
   ): Promise<void> {
     const handle = this.generateListenerHandle(jsPath, type, listenerFn);
     if (this.listenerIdByHandle.has(handle)) return;
+    const pending = this.pendingByHandle.get(handle);
+    if (pending) return pending;
 
     extras ??= {};
     extras.callsite ??= this.callsiteLocator.getCurrent();
@@ -85,14 +88,25 @@ export default class CoreEventHeap {
 
     const registered = new Resolvable<void>();
     this.pendingRegistrations = this.pendingRegistrations.then(() => registered.promise);
-    try {
+    let registration!: Promise<void>;
+    registration = (async () => {
       const response = await subscriptionPromise;
       const { listenerId } = response;
 
       const wrapped = this.wrapHandler(type, listenerFn);
       this.listenerFnById.set(listenerId, wrapped);
+      if (this.pendingByHandle.get(handle) !== registration) {
+        this.listenerFnById.delete(listenerId);
+        this.unsubscribe(listenerId, options, {});
+        return;
+      }
       this.listenerIdByHandle.set(handle, listenerId);
+    })();
+    this.pendingByHandle.set(handle, registration);
+    try {
+      await registration;
     } finally {
+      if (this.pendingByHandle.get(handle) === registration) this.pendingByHandle.delete(handle);
       registered.resolve();
     }
   }
@@ -105,10 +119,19 @@ export default class CoreEventHeap {
     extras?: Partial<ICoreCommandRequestPayload>,
   ): void {
     const handle = this.generateListenerHandle(jsPath, type, listenerFn);
+    this.pendingByHandle.delete(handle);
     const listenerId = this.listenerIdByHandle.get(handle);
     if (!listenerId) return;
+    this.listenerFnById.delete(listenerId);
+    this.listenerIdByHandle.delete(handle);
+    this.unsubscribe(listenerId, options, extras ?? {});
+  }
 
-    extras ??= {};
+  private unsubscribe(
+    listenerId: string,
+    options: any,
+    extras: Partial<ICoreCommandRequestPayload>,
+  ): void {
     extras.callsite ??= this.callsiteLocator.getCurrent();
 
     this.connection
@@ -124,8 +147,6 @@ export default class CoreEventHeap {
         if (error instanceof DisconnectedError) return;
         log.warn('removeEventListener Error: ', { error, sessionId: this.meta.sessionId });
       });
-    this.listenerFnById.delete(listenerId);
-    this.listenerIdByHandle.delete(handle);
   }
 
   public incomingEvent(meta: ISessionMeta, listenerId: string | undefined, eventArgs: any[]): void {
