@@ -194,7 +194,7 @@ export class JsPath implements IJsPathFunctions {
   private async runInjectedScriptFn<T>(fnName: string, ...args: ISerializable[]): Promise<T> {
     const serializedFn = `${fnName}(${args
       .map(x => {
-        if (!x) return 'undefined';
+        if (x === undefined) return 'undefined';
         return JSON.stringify(x);
       })
       .join(', ')})`;

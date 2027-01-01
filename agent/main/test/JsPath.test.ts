@@ -80,6 +80,20 @@ describe('JsPath method arguments', () => {
     await Helpers.afterAll();
   });
 
+  it('preserves native nodes and invalidates their handles on document replacement', async () => {
+    await page.evaluate("document.body.id='body'");
+    const result = await page.mainFrame.jsPath.exec([
+      'document',
+      'body',
+      ['getAttributeNode', 'id'],
+    ]);
+    expect(result.nodePointer?.type).toBe('Attr');
+    const prior = page.mainFrame.jsPath;
+    await page.goto(server.baseUrl + '/args.html?next');
+    await page.waitForLoad('DomContentLoaded');
+    expect(page.mainFrame.jsPath).not.toBe(prior);
+  });
+
   it('passes string arguments to the page as they are', async () => {
     const value = `$$jsPath=${JSON.stringify(['window', ['eval', '"from a path"']])}`;
     await page.mainFrame.jsPath.exec(['document', 'body', ['setAttribute', 'data-value', value]]);

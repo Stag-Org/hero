@@ -24,7 +24,9 @@ function NodeTrackerStatics(staticClass: IStaticNodeTracker) {}
 @NodeTrackerStatics
 class NodeTracker {
   public static nodeIdSymbol = Symbol.for('heroNodeId');
-  private static nextId = 1;
+  // Keep handles from a replaced document out of the new document's ID range.
+  // Reserve 2^21 sequential IDs per range while staying inside Number.MAX_SAFE_INTEGER.
+  private static nextId = crypto.getRandomValues(new Uint32Array(1))[0] * 2 ** 21 + 1;
   private static watchedNodesById = new Map<number, Node>();
 
   public static has(node: Node): boolean {
