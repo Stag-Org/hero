@@ -65,6 +65,11 @@ const launchOptionKeys = [
   'allowExternalDriver',
 ];
 
+// Older custom registries provide get() but no matching reader release.
+function acquireReader(registry: ISessionRegistry, id: string, path?: string): Promise<SessionDb> {
+  return registry.release ? registry.retain(id, path) : registry.get(id, path);
+}
+
 function assertNoLaunchOptions(options: ISessionCreateOptions, isTrustedClient: boolean): void {
   if (isTrustedClient || Core.allowClientLaunchOptions) return;
   for (const key of launchOptionKeys) {
@@ -317,55 +322,39 @@ export default class Session
   public async getCollectedAssetNames(
     fromSessionId: string,
   ): Promise<{ resources: string[]; elements: string[]; snippets: string[] }> {
-    let db = this.db;
-    if (fromSessionId === this.id) {
-      db.flush();
-    } else {
-      const customPath = this.getCustomSessionPath(fromSessionId);
-      db = await this.sessionRegistry.get(fromSessionId, customPath);
-    }
-    return DetachedAssets.getNames(db);
+    return this.readAssets(fromSessionId, db => DetachedAssets.getNames(db));
   }
 
   public async getSnippets(fromSessionId: string, name: string): Promise<IDataSnippet[]> {
-    let db = this.db;
-    if (fromSessionId === this.id) {
-      db.flush();
-    } else {
-      const customPath = this.getCustomSessionPath(fromSessionId);
-      db = await this.sessionRegistry.get(fromSessionId, customPath);
-    }
-    return Promise.resolve(DetachedAssets.getSnippets(db, name));
+    return this.readAssets(fromSessionId, db => DetachedAssets.getSnippets(db, name));
   }
 
   public async getDetachedResources(
     fromSessionId: string,
     name: string,
   ): Promise<IDetachedResource[]> {
-    let db = this.db;
-    if (fromSessionId === this.id) {
-      db.flush();
-    } else {
-      const customPath = this.getCustomSessionPath(fromSessionId);
-      db = await this.sessionRegistry.get(fromSessionId, customPath);
-    }
-    return DetachedAssets.getResources(db, name);
+    return this.readAssets(fromSessionId, db => DetachedAssets.getResources(db, name));
   }
 
   public async getDetachedElements(
     fromSessionId: string,
     name: string,
   ): Promise<IDetachedElement[]> {
-    let db = this.db;
     if (!fromSessionId || fromSessionId === this.id) {
-      for (const tab of this.tabsById.values()) {
-        await tab.pendingCollects();
-      }
-    } else {
-      const customPath = this.getCustomSessionPath(fromSessionId);
-      db = await this.sessionRegistry.get(fromSessionId, customPath);
+      for (const tab of this.tabsById.values()) await tab.pendingCollects();
     }
-    return DetachedAssets.getElements(db, name);
+    return this.readAssets(fromSessionId || this.id, db => DetachedAssets.getElements(db, name));
+  }
+
+  private async readAssets<T>(id: string, read: (db: SessionDb) => T | Promise<T>): Promise<T> {
+    if (id === this.id) return read(this.db);
+    const registry = this.sessionRegistry;
+    const db = await acquireReader(registry, id, this.getCustomSessionPath(id));
+    try {
+      return await read(db);
+    } finally {
+      await registry.release?.(db);
+    }
   }
 
   /** The path the session reads another session's database from, when it is not in Core's default directory. */
@@ -1105,7 +1094,7 @@ export default class Session
     let db: SessionDb | undefined;
     try {
       const dbPath = Session.getDbPath(resumeSessionId, core, options.sessionDbDirectory);
-      db = await core.sessionRegistry.get(resumeSessionId, dbPath);
+      db = await acquireReader(core.sessionRegistry, resumeSessionId, dbPath);
     } catch {
       // not found
     }
@@ -1124,7 +1113,12 @@ ${data}`,
       );
     }
 
-    const record = db.session.get();
+    let record;
+    try {
+      record = db.session.get();
+    } finally {
+      await core.sessionRegistry.release?.(db);
+    }
     if (!record) {
       throw new Error(`The stored Hero session "${resumeSessionId}" has no session record.`);
     }
@@ -1256,12 +1250,16 @@ ${data}`,
 
     let db: SessionDb;
     try {
-      db = await core.sessionRegistry.get(sessionId, dbPath);
+      db = await acquireReader(core.sessionRegistry, sessionId, dbPath);
     } catch {
       return null;
     }
-    const record = db.session.get();
-    return { sessionTokenHash: record?.sessionTokenHash, isRecorded: !!record };
+    try {
+      const record = db.session.get();
+      return { sessionTokenHash: record?.sessionTokenHash, isRecorded: !!record };
+    } finally {
+      await core.sessionRegistry.release?.(db);
+    }
   }
 
   public static get(sessionId: string | undefined): Session | undefined {
