@@ -31,7 +31,7 @@ export default class DevtoolsSessionLogger extends TypedEventEmitter<IDevtoolsLo
         { maxLength: 0, path: ['request', 'postDataEntries'] },
       ],
     ],
-    ['Network.webSocketFrameSent', [{ maxLength: 50, path: 'payloadData' }]],
+    ['Network.webSocketFrameSent', [{ maxLength: 50, path: ['response', 'payloadData'] }]],
   ]);
 
   public readonly truncateMessageResponses: Set<string>;
@@ -105,7 +105,8 @@ export default class DevtoolsSessionLogger extends TypedEventEmitter<IDevtoolsLo
       this.browserContextInitiatedMessageIds.add(event.id);
     }
     if (initiator && initiator instanceof Frame) {
-      (event as any).frameId = initiator.id;
+      this.filterAndSendMessage({ direction: 'send', ...details, ...event, frameId: initiator.id });
+      return;
     }
     this.filterAndSendMessage({
       direction: 'send',
@@ -197,34 +198,34 @@ export default class DevtoolsSessionLogger extends TypedEventEmitter<IDevtoolsLo
     const result = event.result;
     if (result) {
       if (method && this.truncateMessageResponses.has(method)) {
-        let extras = '';
-        if ('data' in result) {
-          extras = ` ${result.data.length} chars`;
+        const key = method === 'Network.getResponseBody' ? 'body' : 'data';
+        if (typeof result[key] === 'string') {
+          event.result = { ...result, [key]: `[truncated ${result[key].length} chars]` };
         }
-        event.result = { ...result, data: `[truncated${extras}]` };
       }
     }
 
     if (params) {
-      const tuncaters = method ? this.truncateParams.get(method) : undefined;
-      if (tuncaters) {
+      const truncaters = method ? this.truncateParams.get(method) : undefined;
+      if (truncaters) {
         event.params = { ...params };
-        for (const truncPath of tuncaters) {
+        for (const truncPath of truncaters) {
           const { maxLength, path } = truncPath;
-          let value: any = params;
-          let propName = path as string;
+          const parts = typeof path === 'string' ? [path] : path;
+          if (!parts.length) continue;
+          const propName = parts[parts.length - 1];
           let eventParent = event.params;
-          if (typeof path === 'string') {
-            value = value[path];
-          } else {
-            for (let i = 0; i < path.length; i += 1) {
-              const part = path[i];
-              eventParent = value;
-              value = value[part];
-              propName = part;
+          // Copy only the path being edited. Sibling rules share the copy made so far.
+          for (const part of parts.slice(0, -1)) {
+            const child = eventParent[part];
+            if (!child || typeof child !== 'object') {
+              eventParent = undefined;
+              break;
             }
+            eventParent = eventParent[part] = Array.isArray(child) ? [...child] : { ...child };
           }
-
+          if (!eventParent) continue;
+          const value = eventParent[propName];
           if (value && typeof value === 'string' && value.length > maxLength) {
             eventParent[propName] = `${value.substr(0, maxLength)}... [truncated ${
               value.length - maxLength
