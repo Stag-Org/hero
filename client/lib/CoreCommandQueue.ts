@@ -24,6 +24,10 @@ type IInterceptFn = (meta: ISessionMeta, command: string, ...args: any[]) => any
  */
 const interceptContext = new AsyncLocalStorage<{ internalState: object; fn: IInterceptFn }>();
 
+// Only commands issued by the active recovery handler may run while its
+// parent owns the serial queue. Tab and frame queues share this scope.
+const recoveryContext = new AsyncLocalStorage<Queue>();
+
 export default class CoreCommandQueue {
   public static maxCommandRetries = 3;
 
@@ -79,6 +83,8 @@ export default class CoreCommandQueue {
     queue: Queue;
     commandsToRecord: NonNullable<ICoreCommandRequestPayload['recordCommands']>;
     interceptQueue?: Queue;
+    recoveryQueue?: Queue;
+    generation: number;
     lastCommand?: Pick<
       ICoreCommandRequestPayload,
       'command' | 'commandId' | 'args' | 'callsite' | 'meta' | 'startTime'
@@ -129,6 +135,7 @@ export default class CoreCommandQueue {
 
     this.internalState = internalState ?? {
       queue: new Queue('CORE COMMANDS', 1),
+      generation: 0,
       commandsToRecord: [],
       commandRetryHandlerFns: [],
       isCheckingForRetry: false,
@@ -254,7 +261,12 @@ export default class CoreCommandQueue {
       ...(this.internalState.commandMetadata ?? {}),
     };
 
-    return this.internalQueue
+    const state = this.internalState;
+    const generation = state.generation;
+    const recovery = state.recoveryQueue;
+    const queue =
+      recovery && recoveryContext.getStore() === recovery ? recovery : this.internalQueue;
+    return queue
       .run<T>(async () => {
         const recordCommands = [...this.internalState.commandsToRecord];
         this.internalState.commandsToRecord.length = 0;
@@ -266,16 +278,26 @@ export default class CoreCommandQueue {
 
         this.commandCounter?.emitter.emit('command', command, commandId, args);
 
-        return await this.sendRequest<T>({
-          ...commandPayload,
-          recordCommands,
-        });
-      })
-      .catch(error => {
-        if (error instanceof DisconnectedError) throw error;
-
-        this.internalState.retryingCommand = commandPayload;
-        return this.tryRetryCommand<T>(error, commandPayload);
+        try {
+          return await this.sendRequest<T>({ ...commandPayload, recordCommands });
+        } catch (error) {
+          if (
+            queue !== this.internalQueue ||
+            generation !== state.generation ||
+            error instanceof DisconnectedError
+          )
+            throw error;
+          state.retryingCommand = commandPayload;
+          const nested = new Queue('RECOVERY COMMANDS');
+          state.recoveryQueue = nested;
+          try {
+            return await recoveryContext.run(nested, () =>
+              this.tryRetryCommand<T>(error as Error, commandPayload),
+            );
+          } finally {
+            if (state.recoveryQueue === nested) state.recoveryQueue = undefined;
+          }
+        }
       })
       .catch(error => {
         this.recordFailure(error, commandPayload);
@@ -286,6 +308,9 @@ export default class CoreCommandQueue {
   }
 
   public reset(): void {
+    this.internalState.generation += 1;
+    this.internalState.recoveryQueue?.stop();
+    this.internalState.recoveryQueue = undefined;
     this.internalQueue.reset();
   }
 
@@ -295,6 +320,9 @@ export default class CoreCommandQueue {
 
   public stop(cancelError: CanceledPromiseError): void {
     clearTimeout(this.flushOnTimeout);
+    this.internalState.generation += 1;
+    this.internalState.recoveryQueue?.stop(cancelError);
+    this.internalState.recoveryQueue = undefined;
     this.internalQueue.stop(cancelError);
   }
 
@@ -372,11 +400,12 @@ export default class CoreCommandQueue {
     // don't retry within an existing "retry" run
     if (this.internalState.isCheckingForRetry || !this.shouldRetryCommands) throw error;
 
-    // perform retries out of the "queue" so we don't get stuck
+    const generation = this.internalState.generation;
     let lastError = error;
     for (let retryNumber = 1; retryNumber < CoreCommandQueue.maxCommandRetries; retryNumber += 1) {
       const shouldRetry = await this.shouldRetryCommand(retryingCommand, lastError);
-      if (!shouldRetry || !retryingCommand?.command) break;
+      if (this.internalState.generation !== generation || !shouldRetry || !retryingCommand?.command)
+        break;
 
       try {
         return await this.sendRequest<T>({
