@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net"
@@ -29,14 +30,20 @@ func DialAddrViaSock5Proxy(dialer net.Dialer, addr string, proxyUrl *url.URL) (n
 
 	fmt.Printf("Connecting via socks5 proxy %s to %s\n", proxyHost, addr)
 
-	socksDialer, err := proxy.SOCKS5("tcp", proxyHost, socksAuth, proxy.Direct)
+	socksDialer, err := proxy.SOCKS5("tcp", proxyHost, socksAuth, &dialer)
 	if err != nil {
 		responseMessage := fmt.Sprintf("SOCKS5_PROXY_ERR connection failed (%s)", err)
 		return nil, errors.New(responseMessage)
 	}
 	fmt.Printf("Got socks5 dialer %s to %s\n", proxyHost, addr)
 
-	conn, err := socksDialer.Dial("tcp", addr)
+	ctx, cancel := context.WithTimeout(context.Background(), setupTimeout)
+	defer cancel()
+	contextual, ok := socksDialer.(proxy.ContextDialer)
+	if !ok {
+		return nil, errors.New("SOCKS dialer does not support deadlines")
+	}
+	conn, err := contextual.DialContext(ctx, "tcp", addr)
 	if err != nil {
 		responseMessage := fmt.Sprintf("SOCKS5_PROXY_ERR dial failed (%s)", err)
 		return nil, errors.New(responseMessage)

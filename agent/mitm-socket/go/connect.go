@@ -53,13 +53,20 @@ func main() {
 		}
 		conn.SetReadDeadline(time.Now().Add(100 * time.Millisecond)) // Set the deadline
 
-		msg, err = reader.ReadBytes('\n')
-		if err != nil {
-			time.Sleep(50 * time.Millisecond)
-			continue
+		fragment, readErr := reader.ReadBytes('\n')
+		msg = append(msg, fragment...)
+		if readErr != nil {
+			if timeout, ok := readErr.(net.Error); ok && timeout.Timeout() {
+				continue
+			}
+			return
 		}
 		var connectArgs = ConnectArgs{}
-		json.Unmarshal(msg, &connectArgs)
+		err = json.Unmarshal(msg, &connectArgs)
+		msg = nil
+		if err != nil {
+			continue
+		}
 
 		if sessionArgs.Mode == CertsMode {
 			go generateCert(certConfig, connectArgs.Id, connectArgs.Host)
@@ -120,9 +127,17 @@ func handleSocket(connectArgs ConnectArgs, sessionArgs SessionArgs, signals *Sig
 
 	if connectArgs.IsSsl {
 		var err error
+		if err = dialConn.SetDeadline(time.Now().Add(setupTimeout)); err != nil {
+			SendErrorToIpc(id, "dial", err)
+			return
+		}
 		uTlsConn, err = EmulateTls(dialConn, addr, sessionArgs, connectArgs)
 		if err != nil {
 			SendErrorToIpc(id, "emulateTls", err)
+			return
+		}
+		if err = dialConn.SetDeadline(time.Time{}); err != nil {
+			SendErrorToIpc(id, "dial", err)
 			return
 		}
 		protocol = uTlsConn.ConnectionState().NegotiatedProtocol
