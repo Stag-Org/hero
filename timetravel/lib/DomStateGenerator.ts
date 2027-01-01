@@ -346,8 +346,12 @@ export default class DomStateGenerator {
       .then(context => context.once('close', this.clearContext.bind(this)))
       .catch(err => err);
 
-    const context = await this.browserContext;
-    if (context instanceof Error) throw context;
+    const pendingContext = this.browserContext;
+    const context = await pendingContext;
+    if (context instanceof Error) {
+      if (this.browserContext === pendingContext) this.browserContext = null;
+      throw context;
+    }
 
     const sessionRecord = db.session.get();
     await session.mirrorPage?.openInContext(

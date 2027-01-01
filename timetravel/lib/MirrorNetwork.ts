@@ -118,7 +118,14 @@ export default class MirrorNetwork {
     }
 
     if (!this.loadResourceDetails) throw new Error('This MirrorNetwork is closed.');
-    const resource = await this.loadResourceDetails(match.id);
+    let resource: ISessionResourceDetails;
+    try {
+      resource = await this.loadResourceDetails(match.id);
+      if (resource?.statusCode == null)
+        return { requestId: request.requestId, responseCode: 404, body: '' };
+    } catch {
+      return { requestId: request.requestId, responseCode: 504, body: '' };
+    }
     const { headers, contentEncoding, isJavascript } = this.getMockHeaders(resource);
     if (this.ignoreJavascriptRequests && isJavascript) {
       return {

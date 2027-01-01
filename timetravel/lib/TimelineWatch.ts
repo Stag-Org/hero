@@ -91,7 +91,7 @@ export default class TimelineWatch extends TypedEventEmitter<{
 
       Promise.all([loadPromise, delayPromise]).then(resolve).catch(resolve);
 
-      event.waitForPromise = this.closeTimer.promise;
+      event.waitForPromise = this.closeTimer.promise.catch(() => undefined);
     }
   }
 

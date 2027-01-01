@@ -157,7 +157,21 @@ class DomReplayer {
     const events = this.pendingDelegatedEventsByChildNodeId[frameNodeId];
     if (!events?.changes?.length) return;
 
-    this.pendingDelegatedEventsByChildNodeId[frameNodeId] = { changes: [], isReverse: false };
+    const recipient = `${window.selfFrameIdPath}_${frameNodeId}`;
+    const entry = this.frameContentWindows.get(frame.contentWindow);
+    // Pause at a direct child's newDocument boundary until its replacement registers.
+    const boundary = events.changes.findIndex(
+      change => change.frameIdPath === recipient && change.action === 0 && !!change.textContent,
+    );
+    let rest: IFrontendDomChangeEvent[] = [];
+    if (window.waitForFramesReady && entry && boundary >= 0) {
+      entry.isReady = false;
+      rest = events.changes.splice(boundary + 1);
+    }
+    this.pendingDelegatedEventsByChildNodeId[frameNodeId] = {
+      changes: rest,
+      isReverse: events.isReverse,
+    };
 
     frame.contentWindow.postMessage(
       { recipientFrameIdPath: `${window.selfFrameIdPath}_${frameNodeId}`, events, action: 'dom' },
