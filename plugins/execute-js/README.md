@@ -1,22 +1,30 @@
-```
-import HeroCore from '@stag-org/hero-core';
-import Hero from '@stag-org/hero';
-import ExecuteJsPlugin from '@stag-org/execute-js-plugin';
+Install `@stag-org/hero-playground` and `@stag-org/execute-js-plugin` together. Run this CommonJS example with Node.
 
-HeroCore.use(ExecuteJsPlugin);
+```js
+const Hero = require('@stag-org/hero-playground');
+const plugin = require('@stag-org/execute-js-plugin');
 
-(function run() {
-    const hero = new Hero();
-    hero.use(ExecuteJsPlugin);
-    await hero.goto('https://news.ycombinator.com');
+Hero.Core.use(plugin.CorePlugin);
+
+async function run() {
+  const hero = new Hero();
+  try {
+    hero.use(plugin);
+    await hero.sessionId;
     const title = await hero.executeJs(() => {
-         return window.document.title;
+      document.title = 'Plugin example';
+      return document.title;
     });
-    // page-defined globals and functions need the page's main world, which the website can observe
-    const appState = await hero.executeJs({ world: 'main' }, () => {
-         return window.__APP_STATE__;
-    });
-})();
+    console.log(title);
+  } finally {
+    await hero.close();
+  }
+}
+
+run().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});
 ```
 
 Pass a function to `executeJs` when supplying arguments. A string is a complete expression. Passing extra arguments with a string rejects the call with a `TypeError`, including when the first parameter is an options object.

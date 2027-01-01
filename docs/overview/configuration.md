@@ -102,6 +102,7 @@ own licences), and a session never downloads them. Run this where Core runs, bef
 that blocks ads:
 
 ```bash
+pnpm add @stag-org/ad-blocker-plugin  # expose the CLI in the project running Core
 pnpm exec hero-ad-blocker update                       # EasyList and EasyPrivacy
 pnpm exec hero-ad-blocker update easylist https://example.com/my-filters.txt
 pnpm exec hero-ad-blocker update --data-dir /var/hero  # if Core's dataDir is not ULX_DATA_DIR
@@ -339,7 +340,7 @@ Core reads these environment variables when it starts. A value a session or Core
 | --- | --- | --- |
 | `ULX_DISABLE_MITM=true` | off | Chrome connects to websites directly instead of through Hero's proxy. Hero's network-level emulation, such as its TLS fingerprint, is then lost. |
 | `ULX_DISABLE_GPU=true` | off | Chrome launches with the GPU disabled. |
-| `ULX_ENABLE_SQLITE_WAL=true` | off | Session and network databases use SQLite's write-ahead log, which writes faster under many sessions at the cost of extra files beside each database. |
+| `ULX_ENABLE_SQLITE_WAL=true` | off (opt in) | Session and network databases use SQLite's write-ahead log, which writes faster under many sessions at the cost of extra files beside each database. |
 | `ULX_SHOW_CHROME=true` | off | Chrome launches headed. See [Display Modes](../advanced-concepts/display-modes.md) and `ULX_DISPLAY_MODE`. |
 | `ULX_NO_CHROME_SANDBOX=true` | off | Chrome launches without its sandbox (for containers that can't provide one). |
 
