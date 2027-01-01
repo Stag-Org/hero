@@ -664,7 +664,7 @@ export default class Hero extends AwaitedEventTarget<IHeroEvents> {
 
   public async flowCommand(
     commandFn: () => Promise<void>,
-    optionsOrExitState?: IDomStateAllFn | IFlowCommandOptions,
+    optionsOrExitState?: IDomState | IDomStateAllFn | IFlowCommandOptions,
   ): Promise<void> {
     return await this.activeTab.flowCommand(commandFn, optionsOrExitState);
   }

@@ -335,7 +335,7 @@ export default class Tab extends AwaitedEventTarget<IEventType> {
 
   public async flowCommand<T = void>(
     commandFn: () => Promise<T>,
-    optionsOrExitState?: IDomStateAllFn | IFlowCommandOptions,
+    optionsOrExitState?: IDomState | IDomStateAllFn | IFlowCommandOptions,
   ): Promise<T> {
     const callsitePath = this.#callsiteLocator.getCurrent();
 
@@ -345,6 +345,7 @@ export default class Tab extends AwaitedEventTarget<IEventType> {
     let options: IFlowCommandOptions | undefined;
     if (optionsOrExitState) {
       if (typeof optionsOrExitState === 'function') exitState = { all: optionsOrExitState };
+      else if ('all' in optionsOrExitState) exitState = optionsOrExitState;
       else {
         if ('maxRetries' in optionsOrExitState) {
           options = { maxRetries: optionsOrExitState.maxRetries };
