@@ -36,11 +36,16 @@ test('a launch retry keeps the browser registered until the successful connectio
     }
   }
   const make = vi.spyOn(BrowserProcessModule, 'default').mockImplementation(Attempt as any);
-  const browser = new Browser({
-    ...BrowserUtils.defaultBrowserEngine,
-    executablePath: 'stub',
-    launchArguments: [],
-  });
+  const browser = new Browser(
+    {
+      ...BrowserUtils.defaultBrowserEngine,
+      executablePath: 'stub',
+      launchArguments: [],
+    },
+    undefined,
+    { displayMode: 'headless' },
+  );
+  expect(browser.engine.isVirtualDisplay).toBe(false);
   const closed = vi.fn();
   browser.on('close', closed);
   const load = vi.spyOn(browser as any, 'loadExtensions').mockImplementationOnce(async () => {
