@@ -559,10 +559,14 @@ export default class Session
     }
   }
 
-  /** Resolves undefined when the session is already closing. */
+  /** Concurrent callers wait for the same finalization, including registry cleanup. */
   public async close(
     force = false,
   ): Promise<{ didKeepAlive: boolean; message?: string } | undefined> {
+    if (this.finalization) {
+      await this.finalization;
+      return;
+    }
     // if this session is set to keep alive and core isn't closing
     if (
       !force &&
@@ -573,10 +577,17 @@ export default class Session
       return await this.keepAlive();
     }
 
-    if (this._isClosing) return;
     this._isClosing = true;
     const owned = Session.owned.get(this.core);
-    this.finalization = this.finalizeSession().finally(() => owned?.delete(this));
+    // Publish the promise before invoking hooks. The recorder itself is disposed
+    // before registry cleanup, so subsequent closes must bypass it.
+    this.finalization = Promise.resolve()
+      .then(() => this.finalizeSession())
+      .finally(() => owned?.delete(this));
+    this.close = async () => {
+      await this.finalization;
+      return undefined;
+    };
     await this.finalization;
   }
 
@@ -1158,7 +1169,9 @@ ${data}`,
       if (resumeSessionStartLocation !== 'sessionStart') {
         session = Session.get(resumeSessionId);
         if (session) {
+          if (session.isClosing) throw new Error('Session is closing');
           await session.resume(options, isTrustedClient);
+          if (session.isClosing) throw new Error('Session is closing');
           tab = session.getLastActiveTab();
           isSessionResume = true;
           session.logger.info('Continuing session', { options: redactSessionOptions(options) });

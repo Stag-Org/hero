@@ -61,6 +61,7 @@ export default class ConnectionToHeroClient
     return this.core?.clearIdleConnectionsAfterMillis ?? 0;
   }
 
+  private readonly pendingFinalizations = new Set<Promise<void>>();
   private autoShutdownTimer?: NodeJS.Timeout;
   private readonly sessionIdToRemoteEvents = new Map<string, RemoteEvents>();
   // the sessionTokenHash of each session this connection created or was given (with its sessionToken). Kept after the
@@ -197,7 +198,7 @@ export default class ConnectionToHeroClient
     try {
       const logId = log.stats('ConnectionToClient.Disconnecting', { sessionId: null, fatalError });
       clearTimeout(this.autoShutdownTimer);
-      const closeAll: Promise<any>[] = [];
+      const closeAll: Promise<any>[] = [...this.pendingFinalizations];
       for (const id of this.sessionIdToRemoteEvents.keys()) {
         const session = Session.get(id);
         if (session) closeAll.push(session.close(true).catch(err => err));
@@ -308,7 +309,15 @@ export default class ConnectionToHeroClient
     if (!this.sessionIdToRemoteEvents.has(sessionId)) {
       const remoteEvents = new RemoteEvents(session, this.sendEvent);
       this.sessionIdToRemoteEvents.set(sessionId, remoteEvents);
-      session.once('closing', () => this.sessionIdToRemoteEvents.delete(sessionId));
+      session.once('closing', () => {
+        this.sessionIdToRemoteEvents.delete(sessionId);
+        const pending = session.close(true).then(
+          () => undefined,
+          () => undefined,
+        );
+        this.pendingFinalizations.add(pending);
+        void pending.then(() => this.pendingFinalizations.delete(pending));
+      });
       session.once('closed', this.checkForAutoShutdown);
     }
     return {
