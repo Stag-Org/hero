@@ -172,8 +172,7 @@ jobs:
 
       - name: Push the tag
         if: ${{ !inputs.dry_run }}
-        # A tag pushed with this workflow's token does not start the "New Version" workflow, so the release is made
-        # once, here. Pushing a tag that is already there at the same commit (a re-run) changes nothing.
+        # This job also creates the GitHub release below. A retry can push the same tag at the same commit.
         run: git push origin "refs/tags/v$VERSION"
 
       - name: Create the release

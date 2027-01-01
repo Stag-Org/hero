@@ -1,8 +1,7 @@
 name: 'Publish Packages'
 
-# Publishes the public @stag-org packages to GitHub Packages from a release tag. Run it after the
-# tag's "New Version" run has created the release with the connect binaries (install.js downloads them,
-# and checks them against the release's connect.checksum, which this workflow adds to the mitm-socket package).
+# Publishes the release packages after the Release workflow has attached the connect binaries
+# and connect.checksum to the GitHub release. A manual retry also requires those assets.
 # Versions that are already published are skipped, so a failed run can be run again.
 # It also publishes @stag-org/repo-tools (tools/repo-tools, its own version) through "Publish repo-tools".
 
