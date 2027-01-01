@@ -81,6 +81,7 @@ export default class Pool extends TypedEventEmitter<{
     this.maxConcurrentAgents = options.maxConcurrentAgents ?? 10;
     this.maxConcurrentAgentsPerBrowser = options.maxConcurrentAgentsPerBrowser ?? 10;
     this.plugins = options.plugins ?? [];
+    this.pluginConfigs = options.pluginConfigs ?? {};
     this.logger = options.logger?.createChild(module) ?? log.createChild(module, {});
   }
 
@@ -177,6 +178,7 @@ export default class Pool extends TypedEventEmitter<{
       for (const existingBrowser of this.browsersById.values()) {
         const agents = this.agentsByBrowserId[existingBrowser.id] ?? 0;
         if (
+          existingBrowser.canReuse &&
           agents < this.maxConcurrentAgentsPerBrowser &&
           // a browser another CDP client may drive belongs to one session (#55)
           !existingBrowser.allowExternalDriver &&
@@ -213,7 +215,16 @@ export default class Pool extends TypedEventEmitter<{
       this.events.on(browser, 'new-session', this.onSession.bind(this));
       this.events.once(browser, 'close', () => this.onBrowserClosed(browser.id, contextEvent));
 
-      await browser.launch();
+      try {
+        await browser.launch();
+        if (this.isClosing) throw new CanceledPromiseError('Browser pool shutting down');
+      } catch (error) {
+        this.browsersById.delete(browser.id);
+        delete this.agentsByBrowserId[browser.id];
+        delete this.browserIdByAgentId[agentId];
+        await browser.close().catch(() => null);
+        throw error;
+      }
       this.emit('browser-launched', { browser });
 
       return browser;
@@ -245,7 +256,8 @@ export default class Pool extends TypedEventEmitter<{
       this.browsersById.clear();
 
       if (this.mitmStartPromise) {
-        this.mitmStartPromise.then(x => x.close()).catch(err => err);
+        if (!this.sharedMitmProxy)
+          closePromises.push(this.mitmStartPromise.then(x => x.close()).catch(err => err));
         this.mitmStartPromise = undefined;
       }
 
@@ -330,7 +342,16 @@ export default class Pool extends TypedEventEmitter<{
         this.options.certificateStore,
         this.options.dataDir,
       );
-      this.sharedMitmProxy = await this.mitmStartPromise;
+      const pending = this.mitmStartPromise;
+      try {
+        const proxy = await pending;
+        if (this.isClosing || pending !== this.mitmStartPromise)
+          throw new CanceledPromiseError('Browser pool shutting down');
+        this.sharedMitmProxy = proxy;
+      } catch (error) {
+        if (this.mitmStartPromise === pending) this.mitmStartPromise = undefined;
+        throw error;
+      }
     }
   }
 

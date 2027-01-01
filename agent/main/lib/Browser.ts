@@ -223,6 +223,8 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
         await this.testConnection();
         await this.loadExtensions();
 
+        if (this.engine.isHeaded)
+          this.preferencesInterceptor = new DevtoolsPreferences(this.engine);
         browserProcess.once('close', () => this.emit('close'));
 
         this.launchPromise.resolve();
@@ -234,8 +236,6 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
           parentLogId,
         });
 
-        if (this.engine.isHeaded)
-          this.preferencesInterceptor = new DevtoolsPreferences(this.engine);
         void this.logRendering(parentLogId);
 
         return this;
@@ -322,7 +322,7 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
       let defaultContext = this.defaultBrowserContext;
       if (!defaultContext) {
         defaultContext = new BrowserContext(this, false, options);
-        await this.onNewContext(defaultContext);
+        await this.onNewContext(defaultContext, options.hooks);
       }
       defaultContext.proxy = options.proxy;
       return defaultContext;
@@ -330,7 +330,7 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
 
     const isolatedContext = new BrowserContext(this, true, options);
     await isolatedContext.open();
-    await this.onNewContext(isolatedContext);
+    await this.onNewContext(isolatedContext, options.hooks);
     return isolatedContext;
   }
 
@@ -428,6 +428,10 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
     }
     for (const error of errors) log.warn('Browser.Closing:Error', { sessionId: null, error });
     return errors[0];
+  }
+
+  public get canReuse(): boolean {
+    return !this.isShuttingDown && !this.hasShutDown && this.isConnected();
   }
 
   public isConnected(): boolean {
@@ -789,12 +793,15 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
     }
   }
 
-  private async onNewContext(context: BrowserContext): Promise<void> {
+  private async onNewContext(
+    context: BrowserContext,
+    hooks?: IBrowserContextCreateOptions['hooks'],
+  ): Promise<void> {
     const id = context.id;
     this.browserContextsById.set(id, context);
     context.once('close', () => this.browserContextsById.delete(id));
     this.emit('new-context', { context });
-    await this.hooks?.onNewBrowserContext?.(context);
+    await ((hooks ?? this.hooks) as IBrowserHooks).onNewBrowserContext?.(context);
   }
 
   /** Logs whether Chrome renders on a GPU or in software (SwiftShader, llvmpipe). */

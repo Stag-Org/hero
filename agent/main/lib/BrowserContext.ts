@@ -332,37 +332,39 @@ export default class BrowserContext
     if (this.isClosing) return this.isClosing;
     const resolvable = new Resolvable<void>();
     this.isClosing = resolvable.promise;
+    const logId = this.logger.info('BrowserContext.Closing');
     try {
-      const logId = this.logger.info('BrowserContext.Closing');
-      for (const waitingPage of this.waitForPageAttachedById.values()) {
-        waitingPage.reject(new CanceledPromiseError('BrowserContext shutting down'), true);
-      }
-      if (this.browser.devtoolsSession.isConnected()) {
-        await Promise.all([...this.pagesById.values()].map(x => x.close()));
-        // can only close with id
-        if (this.id) {
-          // give it a second, but don't hang here
-          await Promise.race([
-            this.sendWithBrowserDevtoolsSession('Target.disposeBrowserContext', {
-              browserContextId: this.id,
-            }).catch(err => {
-              if (err instanceof CanceledPromiseError) return;
-              throw err;
-            }),
-            new Promise(resolve => setTimeout(resolve, 2e3)),
-          ]);
+      try {
+        for (const waitingPage of this.waitForPageAttachedById.values()) {
+          waitingPage.reject(new CanceledPromiseError('BrowserContext shutting down'), true);
         }
+        if (this.browser.devtoolsSession.isConnected()) {
+          await Promise.all([...this.pagesById.values()].map(x => x.close()));
+          // can only close with id
+          if (this.id) {
+            // give it a second, but don't hang here
+            await Promise.race([
+              this.sendWithBrowserDevtoolsSession('Target.disposeBrowserContext', {
+                browserContextId: this.id,
+              }).catch(err => {
+                if (err instanceof CanceledPromiseError) return;
+                throw err;
+              }),
+              new Promise(resolve => setTimeout(resolve, 2e3)),
+            ]);
+          }
+        }
+      } finally {
+        [...this.pagesById.values()].map(x => x.didClose());
+        this.websocketMessages.cleanup();
+        this.resources.cleanup();
+        this.events.close();
+        this.emit('close');
+        this.devtoolsSessionLogger?.close();
+        this.removeAllListeners();
+        this.cleanup();
+        this.logger.stats('BrowserContext.Closed', { parentLogId: logId });
       }
-      // run just in case
-      [...this.pagesById.values()].map(x => x.didClose());
-      this.websocketMessages.cleanup();
-      this.resources.cleanup();
-      this.events.close();
-      this.emit('close');
-      this.devtoolsSessionLogger?.close();
-      this.removeAllListeners();
-      this.cleanup();
-      this.logger.stats('BrowserContext.Closed', { parentLogId: logId });
     } finally {
       resolvable.resolve();
     }

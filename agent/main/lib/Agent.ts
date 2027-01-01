@@ -122,6 +122,7 @@ export default class Agent extends TypedEventEmitter<{ close: void }> {
   }
 
   public async open(): Promise<BrowserContext> {
+    if (this.isClosing) throw new Error('Agent closed');
     if (this.isOpen) return this.isOpen.promise;
     const isOpen = new Resolvable<BrowserContext>();
     this.isOpen = isOpen;
@@ -132,12 +133,17 @@ export default class Agent extends TypedEventEmitter<{ close: void }> {
       const pool = this.pool;
       await this.waitForPoolSlot();
       await this.plugins.waitForConfigured();
+      if (this.isClosing) throw new Error('Agent closed');
       const browser = await pool.getBrowser(
         this.options.browserEngine,
         this.id,
         this.plugins,
         this.plugins.profile.options,
       );
+      if (this.isClosing) {
+        if (this.closeBrowserOnClose) await browser.close();
+        throw new Error('Agent closed');
+      }
       if (this.closeBrowserOnClose) {
         this.events.once(this, 'close', () => browser.close());
       }
@@ -146,6 +152,10 @@ export default class Agent extends TypedEventEmitter<{ close: void }> {
       if (this.enableMitm) {
         if (browser.supportsBrowserContextProxy && this.isIncognito) {
           const mitmProxy = await pool.createMitmProxy();
+          if (this.isClosing) {
+            mitmProxy.close();
+            throw new Error('Agent closed');
+          }
           this.isolatedMitm = mitmProxy;
           // register session will automatically close with the request session
           mitmProxy.registerSession(this.mitmRequestSession, true);
@@ -246,6 +256,10 @@ export default class Agent extends TypedEventEmitter<{ close: void }> {
       commandMarker: this.options.commandMarker,
       secretKey: this.secretKey,
     });
+    if (this.isClosing) {
+      await browserContext.close();
+      throw new Error('Agent closed');
+    }
     this.browserContext = browserContext;
     this.events.once(browserContext, 'close', () => this.close());
 
