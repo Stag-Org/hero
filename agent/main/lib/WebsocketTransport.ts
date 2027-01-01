@@ -28,7 +28,7 @@ export class WebsocketTransport implements IConnectionTransport {
   }
 
   send(message: string): boolean {
-    if (this.webSocket?.readyState === WebSocket.OPEN) {
+    if (!this.isClosed && this.webSocket?.readyState === WebSocket.OPEN) {
       this.webSocket.send(message);
       return true;
     }
@@ -36,7 +36,9 @@ export class WebsocketTransport implements IConnectionTransport {
   }
 
   close(): void {
+    if (this.isClosed) return;
     this.isClosed = true;
+    this.connectedPromise.reject(new Error('WebSocket transport closed'), true);
     this.events.close();
     try {
       this.webSocket?.close();
@@ -44,6 +46,7 @@ export class WebsocketTransport implements IConnectionTransport {
   }
 
   private onClosed(): void {
+    this.close();
     log.stats('WebSocketTransport.Closed');
     for (const close of this.onCloseFns) close();
   }
@@ -53,6 +56,7 @@ export class WebsocketTransport implements IConnectionTransport {
   }
 
   private connect(url: string): void {
+    if (this.isClosed) return;
     url = url.replace('localhost', '127.0.0.1');
     this.webSocket = new WebSocket(url, [], {
       perMessageDeflate: false,

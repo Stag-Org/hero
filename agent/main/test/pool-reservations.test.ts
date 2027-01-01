@@ -92,3 +92,21 @@ test.each(['queued', 'launching'])('closing a %s owner cannot leave a reservatio
     await pool.close();
   }
 });
+
+test('a failed shared proxy start leaves the pool retryable', async () => {
+  const pool = new Pool({});
+  const proxy = { close: vi.fn() };
+  (pool as any).certificateGenerator = { close: vi.fn() };
+  const create = vi
+    .spyOn(pool, 'createMitmProxy')
+    .mockRejectedValueOnce(new Error('temporarily unavailable'))
+    .mockResolvedValueOnce(proxy as any);
+  try {
+    await expect(pool.start()).rejects.toThrow('temporarily unavailable');
+    await pool.start();
+    expect(create).toHaveBeenCalledTimes(2);
+    expect(pool.sharedMitmProxy).toBe(proxy);
+  } finally {
+    await pool.close();
+  }
+});
