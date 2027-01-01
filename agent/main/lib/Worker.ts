@@ -74,7 +74,7 @@ export class Worker extends TypedEventEmitter<IWorkerEvents> implements IWorker 
     );
     const session = this.devtoolsSession;
     this.events.on(session, 'Inspector.targetReloadedAfterCrash', () => {
-      return this.initialize(parentNetworkManager);
+      this.isReady = this.initialize(parentNetworkManager).catch(err => err);
     });
     this.events.once(session, 'disconnected', () => this.didClose());
     this.isReady = this.initialize(parentNetworkManager).catch(err => err);
