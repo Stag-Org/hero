@@ -29,7 +29,7 @@ import Protocol from 'devtools-protocol';
 import { URL } from 'url';
 import ProtocolError from '../errors/ProtocolError';
 import IWaitForOptions from '../interfaces/IWaitForOptions';
-import ConsoleMessage from './ConsoleMessage';
+import ConsoleMessage, { remoteValue } from './ConsoleMessage';
 import contextIdFromObjectId from './contextIdFromObjectId';
 import DevtoolsSession from './DevtoolsSession';
 import FrameNavigations from './FrameNavigations';
@@ -316,13 +316,7 @@ export default class Frame extends TypedEventEmitter<IFrameEvents> implements IF
         { timeoutMs: options?.timeoutMs },
       );
 
-      if (result.exceptionDetails) {
-        throw ConsoleMessage.exceptionToError(result.exceptionDetails);
-      }
-
-      const remote = result.result;
-      if (remote.objectId) this.devtoolsSession.disposeRemoteObject(remote);
-      return remote.value as T;
+      return readEvaluationResult<T>(this.devtoolsSession, result);
     } catch (err) {
       if (this.isClosing) {
         throw new CanceledPromiseError(cancelMessage);
@@ -561,13 +555,7 @@ export default class Frame extends TypedEventEmitter<IFrameEvents> implements IF
         },
         this,
       );
-      if (result.exceptionDetails) {
-        throw ConsoleMessage.exceptionToError(result.exceptionDetails);
-      }
-
-      const remote = result.result;
-      if (remote.objectId) this.devtoolsSession.disposeRemoteObject(remote);
-      return remote.value as T;
+      return readEvaluationResult<T>(this.devtoolsSession, result);
     } catch (err) {
       if (err instanceof CanceledPromiseError) return;
       throw err;
@@ -1020,5 +1008,22 @@ export default class Frame extends TypedEventEmitter<IFrameEvents> implements IF
       );
     }
     this.emit('frame-lifecycle', { frame: this, name, loader, timestamp });
+  }
+}
+
+function readEvaluationResult<T>(
+  session: DevtoolsSession,
+  response: Protocol.Runtime.EvaluateResponse,
+): T {
+  const { result, exceptionDetails } = response;
+  try {
+    if (exceptionDetails) throw ConsoleMessage.exceptionToError(exceptionDetails);
+    return remoteValue(result) as T;
+  } finally {
+    // Chrome may identify the same object in both the result and the exception.
+    const exception = exceptionDetails?.exception;
+    if (result?.objectId) session.disposeRemoteObject(result);
+    if (exception?.objectId && exception.objectId !== result?.objectId)
+      session.disposeRemoteObject(exception);
   }
 }
