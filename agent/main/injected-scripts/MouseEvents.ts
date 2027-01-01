@@ -79,6 +79,8 @@ class MouseEvents {
         throw new Error(`"mouseup" listener not found`);
       }
 
+      // Input dispatch has completed. A missed press cannot arrive after listener removal.
+      this.pendingEventResolve?.({ didClickLocation: false, pageX: 0, pageY: 0 });
       return this.pendingEvent;
     } finally {
       this.clearEvent(nodeId);
@@ -137,7 +139,7 @@ class MouseEvents {
 
   private static clearEvent(nodeId: number) {
     if (this.targetNodeId === nodeId) {
-      window.removeEventListener('mousedown', this.onMousedown);
+      window.removeEventListener('mousedown', this.onMousedown, true);
       this.pendingEvent = undefined;
       this.pendingEventResolve = undefined;
       this.targetNodeId = undefined;
