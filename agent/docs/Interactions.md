@@ -1,24 +1,13 @@
 # Interactions
 
-Every Frame and Page instance has an `interact()` method, which allow you to control the mouse and keyboard. `Interactions` are simple key/value objects you pass into this method:
+Use `frame.interact()` or `page.interact()` to send mouse and keyboard input. Each argument is an array of steps. Each step specifies one `command` and its parameters.
 
 ```js
-page.interact([{ command: 'move', mousePosition: [100, 356] }]);
-```
-
-Multiple Interactions can be passed through as multiple arguments:
-
-```js
-page.interact([
+await page.interact([
   { command: 'click', mousePosition: [250, 356] },
   { command: 'type', keyboardCommands: [{ string: 'hello world' }] },
 ]);
 ```
-
-Interaction Commands fall into three broad categories:
-
-- Mouse Commands
-- Keyboard Commands
 
 ## The Six Mouse Commands
 
@@ -33,7 +22,7 @@ Interaction Commands fall into three broad categories:
 
 #### **MousePosition**:
 
-Every mouse command include a [`MousePosition`](#mouseposition) value, which specifies where the interaction takes place. It accepts three possible options:
+Use `mousePosition` to specify where the interaction takes place. A click with no position uses the current pointer location.
 
 - `[x, y]` These are pixels relative to the top-left corner of the viewport.
 - [`JsPath`][jspath] A JsPath, which will be looked up and translated to coordinates.
@@ -53,91 +42,47 @@ During a normal interaction, the [`JsPath`][jspath] will be looked up at the beg
 Verification strategies can be provided to click/doubleclick commands with a [`JsPath`][jspath] as the `MousePosition`. If you don't provide a verification strategy, `elementAtPath` will be used by default.
 
 ```js
-const aElem = ['document'[('querySelector', 'a.more-information')]];
-page.interact([{ command: 'click', mousePosition: aElem, verification: 'exactElement' }]);
+await page.interact([{
+  command: 'click',
+  mousePosition: ['document', ['querySelector', 'a.more-information']],
+  verification: 'exactElement',
+}]);
 ```
 
-## The Four Keyboard Commands
+## Keyboard input
 
-- keyPress: `KeyboardChar`
-- keyDown: `KeyboardChar`
-- keyUp: `KeyboardChar`
-- type: `(string | KeyboardChar)[]`
+Use a `type` step with a `keyboardCommands` array. The Agent processes each entry in order.
 
-Import KeyboardKey from IKeyboardLayoutUS for all valid KeyboardChar values (e.g. `KeyboardKey['\n']`, `KeyboardKey.Enter`).
-
-```ts
-import { KeyboardKey } from '@stag-org/unblocked-specification/agent/interact/IKeyboardLayoutUS';
-```
-
-## Using Shortcuts
-
-If you have no need to change the position of the mouse between commands you can create Interactions using simple `Command` strings.
-
-For example, follow up a move command with click:
+- `{ string: 'hello' }` types text.
+- `{ keyCode: KeyboardKey.Enter }` presses and releases a key.
+- `{ down: KeyboardKey.ShiftLeft }` holds a key until the corresponding `up` entry releases it.
+- `{ shortcut: 'selectAll' }` runs a named shortcut.
 
 ```js
-page.interact([{ command: 'move', mousePosition: [55, 42] }, { command: 'click' }]);
+const { KeyboardKey } = await import('@stag-org/unblocked-specification/agent/interact/IKeyboardLayoutUS');
+
+await page.interact([{
+  command: 'type',
+  keyboardCommands: [
+    { string: 'hello' },
+    { down: KeyboardKey.ShiftLeft },
+    { keyCode: KeyboardKey.Enter },
+    { up: KeyboardKey.ShiftLeft },
+  ],
+}]);
 ```
 
-## Combining Commands
+## Playback order
 
-A single Interaction can include multiple commands. Multiple commands within a single Interaction are executed in rapid succession.
+The default player runs groups in argument order and awaits each step in array order. The Agent may scroll to bring a target into view before a mouse step.
 
-When multiple commands are combined within a single Interaction, their execution takes the following order:
-
-1. waitForMillis
-2. click
-3. doubleclick
-4. clickDown
-5. scroll
-6. move
-7. clickUp
-8. keyPress
-9. keyDown
-10. type
-11. keyUp
-
-Note: Although commands within a single Interaction are sometimes executed at "nearly" the same time, it is never at the same precise moment. Their execution always follows the order listed above.
-
-## When You Shouldn't Combine Commands
-
-It's important to understand that combining multiple commands into a single Interaction usually produces different effects than splitting across multiple Interactions.
-
-For example, there is a subtle but important difference between the following three code blocks:
-
-<label>
-  Example #1
-</label>
+This example moves to the start of a drag, holds the button down, moves to the destination, and releases the button. The two groups run in sequence.
 
 ```js
-page.interact([{ command: 'clickDown', mousePosition: [55, 42] }]);
-```
-
-<label>
-  Example #2
-</label>
-
-```js
-page.interact([
-  { command: 'move', mousePosition: [55, 42] },
-  { command: 'clickDown', mousePosition: [5, 5] },
-]);
-```
-
-<label>
-  Example #2
-</label>
-
-```js
-page.interact(
-  [{ command: 'move', mousePosition: [55, 42] }],
-  [{ command: 'clickDown', mousePosition: [5, 5] }],
+await page.interact(
+  [{ command: 'move', mousePosition: [55, 42] }, { command: 'clickDown' }],
+  [{ command: 'move', mousePosition: [85, 42] }, { command: 'clickUp' }],
 );
 ```
 
-The first example moves the cursor to 55x42 before pressing the mouse down.
-
-The second example does the opposite. It presses the mouse down at 5x5 before moving the cursor to 55x42 (see Combining Commands section above).
-
-The third command moves the mouse to 55x42, pauses, then moves the mouse to 5x5 before clicking down.
+For an explicit pause, insert a step such as `{ command: 'waitForMillis', delayMillis: 250 }` where the delay belongs.
