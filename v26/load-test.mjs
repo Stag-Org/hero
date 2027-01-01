@@ -3,21 +3,11 @@
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import path from 'node:path';
+import resolveInstall from './resolve.cjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(process.argv[2] || here);
-const req = createRequire(path.join(root, 'package.json'));
-// This branch names Hero's packages @stag-org/*; upstream's npm releases are @ulixee/*. Use whichever is installed.
-const scope =
-  ['@stag-org', '@ulixee'].find(s => {
-    try {
-      req.resolve(`${s}/hero-core`);
-      return true;
-    } catch {
-      return false;
-    }
-  }) || '@stag-org';
-
+const { req, scope, playground, core, standalone } = resolveInstall(root);
 // Use the workspace manifest for this fork. Some packages expose only subpaths.
 const probes = {
   'awaited-dom': 'awaited-dom/base/StateMachine',
@@ -47,13 +37,16 @@ const upstreamPackages = [
   'hero-core',
   'hero-playground',
 ];
-const pkgs = (scope === '@stag-org' ? workspacePackages : upstreamPackages).map(p => `${scope}/${p}`);
+const pkgs = standalone
+  ? [`${scope}/hero-playground`, `${scope}/hero`, `${scope}/hero-core`]
+  : (scope === '@stag-org' ? workspacePackages : upstreamPackages).map(p => `${scope}/${p}`);
 console.log('package scope:', scope);
 
 let failed = 0;
 for (const p of pkgs) {
   try {
-    const m = req(p);
+    const owner = standalone && !p.endsWith('/hero-playground') ? playground : req;
+    const m = owner(p);
     console.log('CJS ok  ', p, Object.keys(m).slice(0, 4).join(','));
   } catch (e) {
     failed += 1;
@@ -64,7 +57,7 @@ const esmPackages = [`${scope}/hero`, `${scope}/hero-core`];
 if (scope === '@stag-org') esmPackages.push(`${scope}/hero-playground`);
 for (const p of esmPackages) {
   try {
-    const url = pathToFileURL(req.resolve(p)).href.replace(/index\.(cjs|js)$/, 'index.mjs');
+    const url = pathToFileURL((standalone ? playground : req).resolve(p)).href.replace(/index\.(cjs|js)$/, 'index.mjs');
     const m = await import(url);
     console.log('ESM ok  ', p, Object.keys(m).slice(0, 4).join(','));
   } catch (e) {
@@ -73,7 +66,7 @@ for (const p of esmPackages) {
   }
 }
 try {
-  const Database = req('better-sqlite3');
+  const Database = core('better-sqlite3');
   const db = new Database(':memory:');
   console.log('sqlite  ', db.prepare('select sqlite_version() v').get().v);
   db.close();
