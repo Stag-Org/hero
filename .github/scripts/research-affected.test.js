@@ -34,7 +34,7 @@ void test("a file moved out of research/ runs the research job: Lint and Test's 
     Path.join(__dirname, '..', 'workflows', 'lint-and-test.yml'),
     'utf8',
   );
-  const diff = /files=\$\((git diff [^)]*)\)/.exec(workflow)?.[1];
+  const diff = /(git diff --name-only [^>\n]+) > "\$files"/.exec(workflow)?.[1];
   assert.ok(diff, "lint-and-test.yml's changes job has no git diff");
 
   const dir = Fs.mkdtempSync(Path.join(Os.tmpdir(), 'research-move-'));
@@ -63,7 +63,7 @@ void test("a file moved out of research/ runs the research job: Lint and Test's 
     });
     const affected = execFileSync(
       process.execPath,
-      [Path.join(__dirname, 'research-affected.js')],
+      [Path.join(__dirname, 'research-affected.js'), '--null'],
       {
         input: files,
         encoding: 'utf8',

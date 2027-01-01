@@ -33,6 +33,7 @@ export default class RemoteEvents {
     let target: IRemoteEventListener = session;
 
     const tab = meta.tabId !== undefined ? session.getTab(meta.tabId) : undefined;
+    if (meta.tabId !== undefined && (!tab || tab.isClosing)) return undefined;
     if (tab) target = tab;
 
     if (meta.frameId) {

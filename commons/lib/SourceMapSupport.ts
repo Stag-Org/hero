@@ -94,7 +94,13 @@ export class SourceMapSupport {
 
     // Resolve the source URL relative to the URL of the source map
     if (sourceMap && sourceMap.map) {
-      const originalPosition = originalPositionFor(sourceMap.map, position);
+      let originalPosition;
+      try {
+        originalPosition = originalPositionFor(sourceMap.map, position);
+      } catch {
+        // TraceMap may decode mappings lazily on the first lookup.
+        return position;
+      }
 
       // Only return the original position if a matching line was found
       if (originalPosition.source !== null) {
@@ -125,6 +131,22 @@ export class SourceMapSupport {
     const cached = this.sourceMapCache[cacheKey];
     if (cached) return cached;
 
+    try {
+      return this.readSourceMap(source, cacheKey, overrideSourceRoot);
+    } catch {
+      // A map can be incomplete during a rebuild. Formatting an error must
+      // preserve the original generated frame even when mapping fails.
+      const missing = { url: null, map: null, rawMap: null };
+      this.sourceMapCache[cacheKey] = missing;
+      return missing;
+    }
+  }
+
+  private static readSourceMap(
+    source: string,
+    cacheKey: string,
+    overrideSourceRoot?: string,
+  ): ISourceMap {
     // Find the *last* sourceMappingURL to avoid picking up sourceMappingURLs from comments, strings, etc.
     let sourceMappingURL: string | undefined;
     let sourceMapData: string | any;

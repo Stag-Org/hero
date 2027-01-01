@@ -9,6 +9,12 @@ import ITransport, { ITransportEvents } from '../interfaces/ITransport';
 
 const Kb = 1e3;
 
+export class RequestTooLargeError extends Error {}
+
+export function commandForPath(path: string): string {
+  return new URL(path, 'http://localhost/').pathname.replace(/^\/+|\/+$/g, '');
+}
+
 export default class HttpTransportToClient
   extends TypedEventEmitter<ITransportEvents>
   implements ITransport
@@ -57,9 +63,12 @@ export default class HttpTransportToClient
     let size = 0;
     const body: Buffer[] = [];
     const maxPayloadSize = maxPayloadKb * Kb;
-    for await (const chunk of req) {
+    for await (const chunk of req.iterator({ destroyOnReturn: false })) {
       size += (chunk as Buffer).length;
-      if (size > maxPayloadSize) throw new Error('Max size exceeded!');
+      if (size > maxPayloadSize) {
+        req.resume();
+        throw new RequestTooLargeError('Max size exceeded!');
+      }
       body.push(chunk);
     }
     let args: any;
@@ -78,7 +87,7 @@ export default class HttpTransportToClient
 
     let message = args as ICoreRequestPayload<any, any>;
     if (!('command' in message)) {
-      const command = url.pathname.replace(/\//g, '') as any;
+      const command = commandForPath(req.url as string);
       message = { command, args } as any;
     }
     message.messageId ??= String((HttpTransportToClient.requestCounter += 1));

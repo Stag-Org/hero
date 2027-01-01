@@ -104,52 +104,64 @@ class PageEventsRecorder {
   private readonly propertyTrackingElements = new Map<Node, Map<string, string | boolean>>();
   private readonly stylesheets = new Map<HTMLStyleElement | HTMLLinkElement, string[]>();
 
+  private readonly qualifiedNames = new WeakMap<Element, Map<string, string>>();
+  private readonly detached = new WeakMap<
+    Node,
+    { observer: MutationObserver; records: MutationRecord[] }
+  >();
   private readonly observer: MutationObserver;
-  private didSerializeDocument = false;
+  private recordedDocument?: Document;
 
   constructor() {
     this.observer = new MutationObserver(this.onMutation.bind(this));
+    const onLocation = (): void => this.getLocationChange(Date.now());
+    // pushState and replaceState can both occur before the next mutation.
+    (window as Window & { navigation?: EventTarget }).navigation?.addEventListener(
+      'currententrychange',
+      onLocation,
+    );
+    window.addEventListener('hashchange', onLocation);
+    window.addEventListener('popstate', onLocation);
 
     if (document) {
-      // preload with a document
-      const newDocument = {
-        id: -1,
-        textContent: this.location,
-      };
-      const stamp = Date.now();
-      this.pushChange(DomActionType.newDocument, newDocument, stamp);
-      const documentSerial = this.serializeNode(document);
-      if (documentSerial) this.pushChange(DomActionType.added, documentSerial, stamp);
-      this.serializeDocument(stamp);
+      this.recordDocument();
       this.uploadChanges();
     }
   }
 
   public start() {
-    if (isStarted) {
-      return;
-    }
+    if (isStarted && this.recordedDocument === document) return;
     isStarted = true;
-    const stamp = Date.now();
-    if (!this.didSerializeDocument) {
-      // preload with a document
-      this.pushChange(
-        DomActionType.newDocument,
-        {
-          id: -1,
-          textContent: this.location,
-        },
-        stamp,
-      );
+    this.recordDocument();
+    this.uploadChanges();
+  }
+
+  private recordDocument(): void {
+    // A child frame can replace its initial empty document while retaining
+    // the recorder. The old observer cannot see the replacement's children.
+    if (!document || this.recordedDocument === document) return;
+    if (this.recordedDocument) {
+      this.observer.disconnect();
+      this.nodeIdToParentNodeId = {};
+      this.propertyTrackingElements.clear();
+      this.stylesheets.clear();
+      this.doNotTrackElementsById.clear();
+      this.isListeningForInteractionEvents = false;
     }
-    this.serializeDocument(stamp);
+
+    this.recordedDocument = document;
+    this.location = window.self.location.href;
+    const stamp = Date.now();
+    this.pushChange(DomActionType.newDocument, { id: -1, textContent: this.location }, stamp);
+    const serial = this.serializeNode(document);
+    if (serial) this.pushChange(DomActionType.added, serial, stamp);
+    this.serializeChildren(document, stamp, new Map());
     this.observer.observe(document, {
       attributes: true,
       childList: true,
       subtree: true,
       characterData: true,
     });
-    this.uploadChanges();
   }
 
   public trackElement(element: Element): void {
@@ -162,6 +174,7 @@ class PageEventsRecorder {
   }
 
   public extractChanges(): PageRecorderResultSet {
+    this.recordDocument();
     this.convertMutationsToChanges(this.observer.takeRecords());
     return this.pageResultset;
   }
@@ -177,6 +190,9 @@ class PageEventsRecorder {
   }
 
   public trackFocus(eventType: FocusType, focusEvent: FocusEvent) {
+    // focusin can fire synchronously before the observer callback.
+    if (!NodeTracker.has(focusEvent.target as Node))
+      this.convertMutationsToChanges(this.observer.takeRecords());
     const nodeId = NodeTracker.getNodeId(focusEvent.target as Node);
     const relatedNodeId = NodeTracker.getNodeId(focusEvent.relatedTarget as Node);
     const time = Date.now();
@@ -318,13 +334,6 @@ class PageEventsRecorder {
     });
   }
 
-  private serializeDocument(stamp: number) {
-    if (document) {
-      this.serializeChildren(document, stamp, new Map());
-      this.didSerializeDocument = true;
-    }
-  }
-
   private getLocationChange(changeUnixTime: number) {
     const currentLocation = window.self.location.href;
     if (this.location !== currentLocation) {
@@ -412,9 +421,7 @@ class PageEventsRecorder {
     }
   }
 
-  private convertMutationsToChanges(mutations: MutationRecord[]): void {
-    const stamp = Date.now();
-
+  private convertMutationsToChanges(mutations: MutationRecord[], stamp = Date.now()): void {
     this.getLocationChange(stamp);
     this.getPropertyChanges(stamp);
 
@@ -441,21 +448,45 @@ class PageEventsRecorder {
             isFirstRemoved ? mutation.previousSibling : node.previousSibling,
           );
           this.pushChange(DomActionType.removed, serial, stamp);
+          if (
+            !node.isConnected &&
+            !this.detached.has(node) &&
+            !this.doNotTrackElementsById.has(serial.id)
+          ) {
+            // MutationObserver stops reporting a detached subtree after this callback.
+            // Hold its changes locally until the subtree becomes visible again.
+            const records: MutationRecord[] = [];
+            const observer = new MutationObserver(batch => {
+              for (const record of batch) records.push(record);
+            });
+            observer.observe(node, {
+              childList: true,
+              attributes: true,
+              characterData: true,
+              subtree: true,
+            });
+            this.detached.set(node, { observer, records });
+          }
           isFirstRemoved = false;
         }
 
         // A batch of changes includes changes in a set of nodes.
         // Since we're flattening, only the first one should be added after the mutation sibling.
-        let isFirstAdded = true;
+        let previousAdded = mutation.previousSibling;
         for (let i = 0, length = mutation.addedNodes.length; i < length; i += 1) {
           const node = mutation.addedNodes[i];
+          const detached = this.detached.get(node);
+          if (detached) {
+            this.detached.delete(node);
+            const records = detached.records.concat(detached.observer.takeRecords());
+            detached.observer.disconnect();
+            if (records.length) this.convertMutationsToChanges(records, stamp);
+          }
           const serial = this.serializeNode(node);
           if (!serial) continue;
           serial.parentNodeId = NodeTracker.getNodeId(target);
-          serial.previousSiblingId = NodeTracker.getNodeId(
-            isFirstAdded ? mutation.previousSibling : node.previousSibling,
-          );
-          isFirstAdded = false;
+          serial.previousSiblingId = NodeTracker.getNodeId(previousAdded);
+          previousAdded = node;
           // if we get a re-order of nodes, sometimes we'll remove nodes, and add them again
           const existing = addedNodeMap.get(node);
           if (existing && !removedNodes.has(node)) {
@@ -476,7 +507,14 @@ class PageEventsRecorder {
         if (!NodeTracker.has(target)) {
           this.serializeNodeToRoot(target, stamp, addedNodeMap);
         }
-        const attributeName = mutation.attributeName;
+        const local = mutation.attributeName;
+        if (!local) continue;
+        const el = target as Element;
+        const ns = mutation.attributeNamespace;
+        const attr = el.getAttributeNodeNS(ns, local);
+        const attributeName =
+          attr?.name ?? (ns && this.qualifiedNames.get(el)?.get(ns + '|' + local)) ?? local;
+        if (attr?.namespaceURI) this.rememberName(el, attr);
         let serial = addedNodeMap.get(target) || this.serializeNode(target);
         if (!serial || !attributeName) continue;
 
@@ -495,10 +533,7 @@ class PageEventsRecorder {
         }
 
         serial.attributes ??= {};
-        serial.attributes[attributeName] = (target as Element).getAttributeNS(
-          mutation.attributeNamespace,
-          attributeName,
-        );
+        serial.attributes[attributeName] = attr?.value ?? null;
         if (mutation.attributeNamespace && mutation.attributeNamespace !== '') {
           serial.attributeNamespaces ??= {};
           serial.attributeNamespaces[attributeName] = mutation.attributeNamespace;
@@ -555,6 +590,18 @@ class PageEventsRecorder {
     addedNodes: Map<Node, INodeData>,
   ): void {
     const parentId = NodeTracker.getNodeId(node);
+    if (node instanceof HTMLTemplateElement && !NodeTracker.has(node.content)) {
+      const fragment = this.serializeNode(node.content)!;
+      fragment.parentNodeId = parentId;
+      this.pushChange(DomActionType.added, fragment, changeTime);
+      this.serializeChildren(node.content, changeTime, addedNodes);
+      this.observer.observe(node.content, {
+        attributes: true,
+        childList: true,
+        subtree: true,
+        characterData: true,
+      });
+    }
     for (const child of node.childNodes) {
       const nodeId = NodeTracker.getNodeId(child);
       const knownParentId = nodeId !== undefined ? this.nodeIdToParentNodeId[nodeId] : undefined;
@@ -581,6 +628,8 @@ class PageEventsRecorder {
     changeTime: number,
     addedNodes: Map<Node, INodeData>,
   ): void {
+    const hostId = NodeTracker.getNodeId(element);
+    if (hostId !== undefined && this.doNotTrackElementsById.has(hostId)) return;
     const shadowRoot = element.shadowRoot;
     if (!shadowRoot) {
       // a custom element may have a closed root: the agent checks noted hosts (#40)
@@ -602,13 +651,25 @@ class PageEventsRecorder {
     });
   }
 
+  private rememberName(element: Element, attr: Attr): void {
+    let names = this.qualifiedNames.get(element);
+    if (!names) this.qualifiedNames.set(element, (names = new Map()));
+    names.set(attr.namespaceURI + '|' + attr.localName, attr.name);
+  }
+
   private serializeNode(node: Node | null): INodeData | undefined {
     if (node === null) {
       return undefined;
     }
 
     const id = NodeTracker.getNodeId(node);
-    if (id !== undefined && !this.elementsToTrack.has(node)) {
+    // A frame can already have a node ID before its first recording. Only
+    // reuse the ID alone after we have emitted an add record for this node.
+    if (
+      id !== undefined &&
+      Object.prototype.hasOwnProperty.call(this.nodeIdToParentNodeId, id) &&
+      !this.elementsToTrack.has(node)
+    ) {
       return { id };
     }
 
@@ -646,6 +707,7 @@ class PageEventsRecorder {
             const attr = element.attributes[i];
             data.attributes[attr.name] = attr.value;
             if (attr.namespaceURI && attr.namespaceURI !== defaultNamespaceUri) {
+              this.rememberName(element, attr);
               if (!data.attributeNamespaces) data.attributeNamespaces = {};
               data.attributeNamespaces[attr.name] = attr.namespaceURI;
             }

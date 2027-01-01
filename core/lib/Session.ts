@@ -65,6 +65,11 @@ const launchOptionKeys = [
   'allowExternalDriver',
 ];
 
+// Older custom registries provide get() but no matching reader release.
+function acquireReader(registry: ISessionRegistry, id: string, path?: string): Promise<SessionDb> {
+  return registry.release ? registry.retain(id, path) : registry.get(id, path);
+}
+
 function assertNoLaunchOptions(options: ISessionCreateOptions, isTrustedClient: boolean): void {
   if (isTrustedClient || Core.allowClientLaunchOptions) return;
   for (const key of launchOptionKeys) {
@@ -99,6 +104,7 @@ export default class Session
   }>();
 
   private static readonly owned = new WeakMap<Core, Set<Session>>();
+  private readonly closedTabResults: NonNullable<ISessionSummary['challenges']>['results'] = [];
   private finalization?: Promise<void>;
   private static readonly byId: { [id: string]: Session } = {};
 
@@ -248,7 +254,10 @@ export default class Session
   }
 
   public getSummary(): ISessionSummary {
-    const results = [...this.tabsById.values()].flatMap(tab => tab.challenges?.results ?? []);
+    const results = [
+      ...this.closedTabResults,
+      ...[...this.tabsById.values()].flatMap(tab => tab.challenges?.results ?? []),
+    ];
     const count = (outcome: string): number => results.filter(x => x.outcome === outcome).length;
     let upstreamProxy: string | undefined;
     if (this.options.upstreamProxyUrl) {
@@ -313,55 +322,39 @@ export default class Session
   public async getCollectedAssetNames(
     fromSessionId: string,
   ): Promise<{ resources: string[]; elements: string[]; snippets: string[] }> {
-    let db = this.db;
-    if (fromSessionId === this.id) {
-      db.flush();
-    } else {
-      const customPath = this.getCustomSessionPath(fromSessionId);
-      db = await this.sessionRegistry.get(fromSessionId, customPath);
-    }
-    return DetachedAssets.getNames(db);
+    return this.readAssets(fromSessionId, db => DetachedAssets.getNames(db));
   }
 
   public async getSnippets(fromSessionId: string, name: string): Promise<IDataSnippet[]> {
-    let db = this.db;
-    if (fromSessionId === this.id) {
-      db.flush();
-    } else {
-      const customPath = this.getCustomSessionPath(fromSessionId);
-      db = await this.sessionRegistry.get(fromSessionId, customPath);
-    }
-    return Promise.resolve(DetachedAssets.getSnippets(db, name));
+    return this.readAssets(fromSessionId, db => DetachedAssets.getSnippets(db, name));
   }
 
   public async getDetachedResources(
     fromSessionId: string,
     name: string,
   ): Promise<IDetachedResource[]> {
-    let db = this.db;
-    if (fromSessionId === this.id) {
-      db.flush();
-    } else {
-      const customPath = this.getCustomSessionPath(fromSessionId);
-      db = await this.sessionRegistry.get(fromSessionId, customPath);
-    }
-    return DetachedAssets.getResources(db, name);
+    return this.readAssets(fromSessionId, db => DetachedAssets.getResources(db, name));
   }
 
   public async getDetachedElements(
     fromSessionId: string,
     name: string,
   ): Promise<IDetachedElement[]> {
-    let db = this.db;
     if (!fromSessionId || fromSessionId === this.id) {
-      for (const tab of this.tabsById.values()) {
-        await tab.pendingCollects();
-      }
-    } else {
-      const customPath = this.getCustomSessionPath(fromSessionId);
-      db = await this.sessionRegistry.get(fromSessionId, customPath);
+      for (const tab of this.tabsById.values()) await tab.pendingCollects();
     }
-    return DetachedAssets.getElements(db, name);
+    return this.readAssets(fromSessionId || this.id, db => DetachedAssets.getElements(db, name));
+  }
+
+  private async readAssets<T>(id: string, read: (db: SessionDb) => T | Promise<T>): Promise<T> {
+    if (id === this.id) return read(this.db);
+    const registry = this.sessionRegistry;
+    const db = await acquireReader(registry, id, this.getCustomSessionPath(id));
+    try {
+      return await read(db);
+    } finally {
+      await registry.release?.(db);
+    }
   }
 
   /** The path the session reads another session's database from, when it is not in Core's default directory. */
@@ -402,6 +395,8 @@ export default class Session
     if (this.mode === 'browserless') {
       // no browser, but the same network setup: proxy exit check, timezone and locale from the exit IP
       await this.agent.openHttpOnly();
+      this.listenForNetworkEvents();
+      this.db.session.updateConfiguration(this.getConfiguration());
       return;
     }
     const agent = this.agent;
@@ -435,11 +430,7 @@ export default class Session
           : Promise.resolve(),
     });
 
-    const requestSession = agent.mitmRequestSession;
-    requestSession.bypassResourceRegistrationForHost = this.bypassResourceRegistrationForHost;
-    this.events.on(requestSession, 'resource-state', this.onResourceStates.bind(this));
-    this.events.on(requestSession, 'socket-close', this.onSocketClose.bind(this));
-    this.events.on(requestSession, 'socket-connect', this.onSocketConnect.bind(this));
+    this.listenForNetworkEvents();
 
     const resources = browserContext.resources;
     this.events.on(resources, 'change', this.onResource.bind(this));
@@ -559,10 +550,14 @@ export default class Session
     }
   }
 
-  /** Resolves undefined when the session is already closing. */
+  /** Concurrent callers wait for the same finalization, including registry cleanup. */
   public async close(
     force = false,
   ): Promise<{ didKeepAlive: boolean; message?: string } | undefined> {
+    if (this.finalization) {
+      await this.finalization;
+      return;
+    }
     // if this session is set to keep alive and core isn't closing
     if (
       !force &&
@@ -573,10 +568,17 @@ export default class Session
       return await this.keepAlive();
     }
 
-    if (this._isClosing) return;
     this._isClosing = true;
     const owned = Session.owned.get(this.core);
-    this.finalization = this.finalizeSession().finally(() => owned?.delete(this));
+    // Publish the promise before invoking hooks. The recorder itself is disposed
+    // before registry cleanup, so subsequent closes must bypass it.
+    this.finalization = Promise.resolve()
+      .then(() => this.finalizeSession())
+      .finally(() => owned?.delete(this));
+    this.close = async () => {
+      await this.finalization;
+      return undefined;
+    };
     await this.finalization;
   }
 
@@ -618,6 +620,11 @@ export default class Session
     }
 
     this.events.close();
+    try {
+      this.commandRecorder.finishSessionClose(hookFailure?.error);
+    } catch (error) {
+      this.logger.warn('Session.closeCommandError', { error });
+    }
     this.commandRecorder.cleanup();
     this.plugins.cleanup();
 
@@ -870,7 +877,10 @@ export default class Session
       event.error,
     );
     // don't broadcast intercepted resources
-    if (event.type === 'mitm-response' && !event.requestProcessingDetails.wasIntercepted) {
+    if (
+      (event.type === 'mitm-response' || event.type === 'browser-loaded') &&
+      !event.requestProcessingDetails.wasIntercepted
+    ) {
       const tab = event.tabId ? this.tabsById.get(event.tabId) : undefined;
       tab?.emit('resource', event.resource);
     }
@@ -920,8 +930,16 @@ export default class Session
     this.db.devtoolsMessages.insert(event);
   }
 
+  private listenForNetworkEvents(): void {
+    const requestSession = this.agent.mitmRequestSession;
+    requestSession.bypassResourceRegistrationForHost = this.bypassResourceRegistrationForHost;
+    this.events.on(requestSession, 'resource-state', this.onResourceStates.bind(this));
+    this.events.on(requestSession, 'socket-close', this.onSocketClose.bind(this));
+    this.events.on(requestSession, 'socket-connect', this.onSocketConnect.bind(this));
+  }
+
   private onResourceStates(event: IResourceStateChangeEvent): void {
-    if (!this.browserContext?.resources.isCollecting) return;
+    if (this.mode !== 'browserless' && !this.browserContext?.resources.isCollecting) return;
     this.db.resourceStates.insert(event.context.id, event.context.stateChanges);
   }
 
@@ -934,7 +952,7 @@ export default class Session
   }
 
   private recordSocket(event: ISocketEvent): void {
-    if (!this.browserContext?.resources.isCollecting) return;
+    if (this.mode !== 'browserless' && !this.browserContext?.resources.isCollecting) return;
     this.db.sockets.insert({
       id: event.socket.id,
       localAddress: event.socket.localAddress,
@@ -973,6 +991,7 @@ export default class Session
     const id = tab.id;
     this.tabsById.set(id, tab);
     this.events.once(tab, 'close', () => {
+      this.closedTabResults.push(...(tab.challenges?.results ?? []));
       this.tabsById.delete(id);
       if (this.tabsById.size === 0 && !this.isResettingState) {
         this.emit('all-tabs-closed');
@@ -1086,7 +1105,7 @@ export default class Session
     let db: SessionDb | undefined;
     try {
       const dbPath = Session.getDbPath(resumeSessionId, core, options.sessionDbDirectory);
-      db = await core.sessionRegistry.get(resumeSessionId, dbPath);
+      db = await acquireReader(core.sessionRegistry, resumeSessionId, dbPath);
     } catch {
       // not found
     }
@@ -1105,7 +1124,12 @@ ${data}`,
       );
     }
 
-    const record = db.session.get();
+    let record;
+    try {
+      record = db.session.get();
+    } finally {
+      await core.sessionRegistry.release?.(db);
+    }
     if (!record) {
       throw new Error(`The stored Hero session "${resumeSessionId}" has no session record.`);
     }
@@ -1139,7 +1163,9 @@ ${data}`,
     core: Core,
     isTrustedClient = false,
     sessionToken?: string,
+    signal?: AbortSignal,
   ): Promise<{ session: Session; tab: Tab | null; isSessionResume: boolean }> {
+    signal?.throwIfAborted();
     let session: Session | undefined;
     let tab: Tab | null = null;
     let isSessionResume = false;
@@ -1155,7 +1181,9 @@ ${data}`,
       if (resumeSessionStartLocation !== 'sessionStart') {
         session = Session.get(resumeSessionId);
         if (session) {
+          if (session.isClosing) throw new Error('Session is closing');
           await session.resume(options, isTrustedClient);
+          if (session.isClosing) throw new Error('Session is closing');
           tab = session.getLastActiveTab();
           isSessionResume = true;
           session.logger.info('Continuing session', { options: redactSessionOptions(options) });
@@ -1170,10 +1198,25 @@ ${data}`,
     try {
       if (!session) {
         await core.start();
+        signal?.throwIfAborted();
         session = new Session(options, core, isTrustedClient, sessionToken);
         createdSession = session;
 
-        await session.openBrowser();
+        // A queued agent releases its admission waiter on close. Only a newly
+        // allocated agent belongs to this creation attempt.
+        const agent = session.agent;
+        const cancel = (): void => {
+          void agent.close().catch(() => null);
+        };
+        signal?.addEventListener('abort', cancel, { once: true });
+        try {
+          if (signal?.aborted) cancel();
+          signal?.throwIfAborted();
+          await session.openBrowser();
+          signal?.throwIfAborted();
+        } finally {
+          signal?.removeEventListener('abort', cancel);
+        }
       }
       tab ??= await session.createTab();
     } catch (error) {
@@ -1235,12 +1278,16 @@ ${data}`,
 
     let db: SessionDb;
     try {
-      db = await core.sessionRegistry.get(sessionId, dbPath);
+      db = await acquireReader(core.sessionRegistry, sessionId, dbPath);
     } catch {
       return null;
     }
-    const record = db.session.get();
-    return { sessionTokenHash: record?.sessionTokenHash, isRecorded: !!record };
+    try {
+      const record = db.session.get();
+      return { sessionTokenHash: record?.sessionTokenHash, isRecorded: !!record };
+    } finally {
+      await core.sessionRegistry.release?.(db);
+    }
   }
 
   public static get(sessionId: string | undefined): Session | undefined {

@@ -72,15 +72,23 @@ The rest of this page documents the various functionalities you can add to your 
 
 ### new CorePlugin<em>(createOptions)</em>
 
-New instance of CorePlugin is created for every hero instance. The createOptions object has three properties.
+Core creates each active plugin with one `ICorePluginCreateOptions` object. For example, inside a subclass constructor, pass the options to the base class before using the instance.
+
+```js
+// Inside constructor(options), after super(options)
+const { emulationProfile, corePlugins, sessionSummary, logger } = options;
+const sessionId = sessionSummary.id;
+```
 
 #### **Arguments**:
 
-- createOptions `object` Receives the following:
-  - userAgentOption `UserAgentOption`. An object containing various attributes of the chosen userAgent (name, version, etc).
-  - browserEngine `BrowserEngine`. An instance containing the current BrowserEngine.
-  - plugins `Plugins`. An instance containing the current instance of Plugins attached to this session.
-  - logger `BoundLog`. An instance of logger you can use to log output.
+- createOptions `ICorePluginCreateOptions`
+  - emulationProfile `IEmulationProfile`. The session profile. Its `userAgentOption` and `browserEngine` fields are optional.
+  - corePlugins `ICorePlugins`. The plugin manager. The base class exposes it as `this.plugins`.
+  - sessionSummary `ISessionSummary`. The session ID can be `null` when the plugin runs outside a session.
+  - logger `IBoundLog`. The logger for this instance.
+  - customConfig Optional configuration supplied for this plugin.
+  - dataDir Optional path to Core's data directory.
 
 ## Class Properties
 

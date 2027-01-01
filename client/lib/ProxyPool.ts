@@ -133,6 +133,7 @@ class PoolProxy implements IProxyCandidate {
   readonly maxSessions: number;
   activeSessions = 0;
   lastAcquiredAt?: number;
+  acquisitionOrder = 0;
   state: IProxyState = 'available';
   restingUntil?: number;
   restTimer?: NodeJS.Timeout;
@@ -173,6 +174,7 @@ class PoolProxy implements IProxyCandidate {
 class ProxyLease implements IProxyLease {
   readonly exitCheck?: IUpstreamProxyExitCheck;
   #url: string;
+  readonly #restsAtAcquisition: number;
   #isReleased = false;
 
   get url(): string {
@@ -194,6 +196,7 @@ class ProxyLease implements IProxyLease {
     exitCheck: IUpstreamProxyExitCheck | undefined,
   ) {
     this.#url = url;
+    this.#restsAtAcquisition = proxy.counts.timesRested;
     if (exitCheck) this.exitCheck = exitCheck;
   }
 
@@ -208,7 +211,9 @@ class ProxyLease implements IProxyLease {
   }
 
   exitVerified(): void {
-    this.proxy.needsExitCheck = false;
+    if (this.exitCheck && this.proxy.counts.timesRested === this.#restsAtAcquisition) {
+      this.proxy.needsExitCheck = false;
+    }
   }
 
   toJSON(): unknown {
@@ -247,6 +252,7 @@ export default class ProxyPool extends EventEmitter implements IProxyProvider {
   readonly #stickyProxies = new Map<string, PoolProxy>();
   readonly #pending: IPendingAcquire[] = [];
   #roundRobinIndex = 0;
+  #acquisitionOrder = 0;
   #isClosed = false;
 
   constructor(options: IProxyPoolOptions) {
@@ -436,6 +442,8 @@ export default class ProxyPool extends EventEmitter implements IProxyProvider {
       restMs,
       restingUntil: new Date(proxy.restingUntil),
     });
+    // Removing sticky bindings can make another proxy eligible immediately.
+    this.#servePending();
   }
 
   #restore(proxy: PoolProxy): void {
@@ -452,16 +460,24 @@ export default class ProxyPool extends EventEmitter implements IProxyProvider {
     const proxy = this.#pick(options);
     if (!proxy) return null;
 
-    proxy.activeSessions += 1;
-    proxy.counts.leases += 1;
-    proxy.lastAcquiredAt = Date.now();
-    if (options.stickyKey !== undefined) this.#stickyProxies.set(options.stickyKey, proxy);
-
     const sessionKey =
       options.stickyKey !== undefined
         ? createHash('sha256').update(options.stickyKey).digest('hex').slice(0, 16)
         : randomBytes(8).toString('hex');
-    const url = proxy.buildUrl({ sessionKey, stickyKey: options.stickyKey, tags: proxy.tags });
+    // Reserve capacity across a user-supplied URL callback, including reentry.
+    // Only a successful callback counts as a lease or changes sticky routing.
+    proxy.activeSessions += 1;
+    let url: string;
+    try {
+      url = proxy.buildUrl({ sessionKey, stickyKey: options.stickyKey, tags: proxy.tags });
+    } catch (error) {
+      proxy.activeSessions -= 1;
+      throw error;
+    }
+    proxy.counts.leases += 1;
+    proxy.lastAcquiredAt = Date.now();
+    proxy.acquisitionOrder = ++this.#acquisitionOrder;
+    if (options.stickyKey !== undefined) this.#stickyProxies.set(options.stickyKey, proxy);
     return new ProxyLease(this, proxy, url, this.#exitCheckFor(proxy));
   }
 
@@ -499,7 +515,7 @@ export default class ProxyPool extends EventEmitter implements IProxyProvider {
     }
     if (strategy === 'least-recently-used') {
       return candidates.reduce((best, x) =>
-        (x.lastAcquiredAt ?? 0) < (best.lastAcquiredAt ?? 0) ? x : best,
+        x.acquisitionOrder < best.acquisitionOrder ? x : best,
       );
     }
     if (strategy !== 'round-robin') throw new Error(`Unknown proxy strategy: ${strategy}`);

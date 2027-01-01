@@ -343,7 +343,7 @@ export default class DomStateGenerator {
       useResourcesOnce: true,
     });
 
-    session.mirrorPage = new MirrorPage(networkInterceptor, domRecording, false);
+    session.mirrorPage = new MirrorPage(networkInterceptor, domRecording, false, true, true);
 
     const fromSessionId = this.emulateSessionId ?? session.sessionId;
     this.browserContext ??= MirrorContext.createFromSessionDb(
@@ -461,6 +461,8 @@ export default class DomStateGenerator {
       }
 
       const domNode = dom.getNode(frameId, nodeId);
+      // A document XPath cannot cross a shadow root.
+      if (domNode?.isInShadowTree) continue;
 
       const xpathGenerator = dom.getXpathGenerator(frameId);
       const isElement = nodeType === NodeType.Element || domNode?.nodeType === NodeType.Element;
@@ -476,7 +478,7 @@ export default class DomStateGenerator {
         const existing = this.sessionAssertions.getSessionAssertionWithQuery(
           sessionId,
           frameId,
-          countWithTagPath,
+          DomStateAssertions.generateKey('xpath', [countWithTagPath]),
         );
 
         let count = (existing?.result as number) ?? 0;
@@ -520,7 +522,7 @@ export default class DomStateGenerator {
           this.recordXpath(
             sessionId,
             frameId,
-            xpathGenerator.countTagsWithText(containingTagName, textContent),
+            xpathGenerator.countTagsWithText(containingElement, textContent),
             1,
           );
         }

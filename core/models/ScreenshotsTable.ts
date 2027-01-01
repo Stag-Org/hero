@@ -42,10 +42,12 @@ export default class ScreenshotsTable extends SqliteTable<IScreenshot> {
     if (this.hasLoadedCounts) return this.screenshotTimesByTabId;
     this.hasLoadedCounts = true;
     const timestamps = <Omit<IScreenshot, 'image'>[]>(
-      this.db.prepare(`select timestamp, tabId from ${this.tableName}`).all()
+      this.db
+        .prepare(`select timestamp, tabId from ${this.tableName} order by cast(timestamp as real)`)
+        .all()
     );
     for (const { timestamp, tabId } of timestamps) {
-      this.trackScreenshotTime(tabId, timestamp);
+      this.trackScreenshotTime(tabId, Number(timestamp));
     }
     return this.screenshotTimesByTabId;
   }

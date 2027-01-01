@@ -42,23 +42,10 @@ async function main() {
     process.exit(1);
   }
 
-  // this process handles SIGTERM itself, below, so Core doesn't exit before the server has closed
-  const core = await HeroCore.start({ shouldShutdownOnSignals: false });
-  const server = new CoreServer(core, config);
-  const address = await server.listen();
-  logLine('started', {
-    address,
-    displayMode: process.env.ULX_DISPLAY_MODE ?? 'headless',
-    allowedOrigins: config.allowedOrigins,
-  });
-
-  const stats = setInterval(() => {
-    logLine('stats', {
-      connections: core.connections.size,
-      activeSessions: core.pool.activeAgentsCount,
-    });
-  }, 60e3).unref();
-
+  let server;
+  let stats;
+  let ready = false;
+  let stopSignal;
   let closing = false;
   const close = async signal => {
     if (closing) return;
@@ -66,7 +53,7 @@ async function main() {
     clearInterval(stats);
     logLine('stopping', { signal });
     try {
-      await server.close();
+      await server?.close();
       await HeroCore.shutdown();
       logLine('stopped');
       process.exit(0);
@@ -75,8 +62,32 @@ async function main() {
       process.exit(1);
     }
   };
-  process.once('SIGTERM', () => close('SIGTERM'));
-  process.once('SIGINT', () => close('SIGINT'));
+  function requestStop(signal) {
+    stopSignal ??= signal;
+    if (ready) void close(stopSignal);
+  }
+  process.once('SIGTERM', () => requestStop('SIGTERM'));
+  process.once('SIGINT', () => requestStop('SIGINT'));
+
+  // this process handles SIGTERM itself so Core doesn't exit before the server has closed
+  const core = await HeroCore.start({ shouldShutdownOnSignals: false });
+  if (stopSignal) return await close(stopSignal);
+  server = new CoreServer(core, config);
+  const address = await server.listen();
+  ready = true;
+  if (stopSignal) return await close(stopSignal);
+  logLine('started', {
+    address,
+    displayMode: process.env.ULX_DISPLAY_MODE ?? 'headless',
+    allowedOrigins: config.allowedOrigins,
+  });
+
+  stats = setInterval(() => {
+    logLine('stats', {
+      connections: core.connections.size,
+      activeSessions: core.pool.activeAgentsCount,
+    });
+  }, 60e3).unref();
 }
 
 if (require.main === module) {

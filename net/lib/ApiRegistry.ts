@@ -1,7 +1,10 @@
 import Logger from '@stag-org/commons/lib/Logger';
 import { IncomingMessage, ServerResponse } from 'http';
 import { IBoundLog } from '@stag-org/commons/interfaces/ILog';
-import HttpTransportToClient from './HttpTransportToClient';
+import HttpTransportToClient, {
+  commandForPath,
+  RequestTooLargeError,
+} from './HttpTransportToClient';
 import ITransport from '../interfaces/ITransport';
 import ConnectionToClient from './ConnectionToClient';
 import { IAsyncFunc } from '../interfaces/IApiHandlers';
@@ -17,14 +20,15 @@ export default class ApiRegistry<IHandlerMetadata = any> {
     remoteId: string,
   ) => IHandlerMetadata;
 
-  public handlersByCommand: { [command: string]: IAsyncFunc } = {};
+  public handlersByCommand: { [command: string]: IAsyncFunc } = Object.create(null);
+  public maxPayloadKb = 1000;
 
   constructor(endpoints: IApiHandler[] = []) {
     this.register(...endpoints);
   }
 
   public hasHandlerForPath(path: string): boolean {
-    return !!this.handlersByCommand[path.substring(1)];
+    return !!this.handlersByCommand[commandForPath(path)];
   }
 
   public register(...endpoints: IApiHandler[]): void {
@@ -46,7 +50,21 @@ export default class ApiRegistry<IHandlerMetadata = any> {
     const startTime = Date.now();
 
     const transport = new HttpTransportToClient(req, res);
-    const apiRequest = await transport.readRequest();
+    let apiRequest: ICoreRequestPayload<any, any>;
+    try {
+      apiRequest = await transport.readRequest(this.maxPayloadKb);
+    } catch (error) {
+      if (!res.destroyed && !res.headersSent) {
+        const tooLarge = error instanceof RequestTooLargeError;
+        res.writeHead(tooLarge ? 413 : 400, { 'content-type': 'application/json' });
+        res.end(
+          JSON.stringify({
+            data: { message: tooLarge ? 'Request body too large' : 'Invalid request' },
+          }),
+        );
+      }
+      return true;
+    }
     const { command, messageId } = apiRequest;
     const handler = this.handlersByCommand[command];
     if (!handler) return false;
@@ -58,6 +76,7 @@ export default class ApiRegistry<IHandlerMetadata = any> {
     });
 
     let data: any;
+    let errorAsData = false;
     try {
       logger.info(`api/${apiRequest.command}`, {
         path: req.url,
@@ -71,6 +90,7 @@ export default class ApiRegistry<IHandlerMetadata = any> {
         ? this.apiHandlerMetadataFn(apiRequest, logger, transport.remoteId)
         : { logger };
       data = await handler(...args, handlerMetadata);
+      errorAsData = data instanceof Error;
     } catch (error) {
       logger.error(`api/${apiRequest.command}:ERROR`, {
         error,
@@ -80,6 +100,7 @@ export default class ApiRegistry<IHandlerMetadata = any> {
 
     await transport.send({
       responseId: messageId,
+      ...(errorAsData ? { errorAsData: true as const } : {}),
       data,
     });
 
