@@ -354,28 +354,25 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
           // the proxy can give a more specific reason than Chrome (eg, a certificate that failed verification)
           throw navigation?.navigationError ?? error;
         });
-      if (navigation) navigations.assignLoaderId(navigation, loader.loaderId);
-
-      // A frame-navigated listener may already have started an unrelated goto.
-      // Redirects share the initial loader. A fragment change has no HTTP loader.
+      // A frame listener can already have started another goto. Redirects and
+      // replacement requests can create a distinct entry for the returned loader.
       let destination = navigation;
-      if (
-        navigation &&
-        loader.loaderId &&
-        navigation.statusChanges.has(LoadStatus.HttpRedirected)
-      ) {
-        destination =
-          navigations.findMostRecentHistory(
-            entry => entry.loaderId === loader.loaderId && entry.id >= navigation.id,
-          ) ?? navigation;
-      } else if (navigation && !loader.loaderId) {
-        destination =
-          navigations.history.find(
-            entry =>
-              entry.id > navigation.id &&
-              entry.navigationReason === 'inPage' &&
-              entry.finalUrl === formattedUrl,
-          ) ?? navigation;
+      if (navigation) {
+        if (loader.loaderId) {
+          destination =
+            navigations.findMostRecentHistory(
+              entry => entry.loaderId === loader.loaderId && entry.id >= navigation.id,
+            ) ?? navigation;
+        } else {
+          destination =
+            navigations.history.find(
+              entry =>
+                entry.id > navigation.id &&
+                entry.navigationReason === 'inPage' &&
+                entry.finalUrl === formattedUrl,
+            ) ?? navigation;
+        }
+        if (destination === navigation) navigations.assignLoaderId(navigation, loader.loaderId);
       }
 
       const resourceId = await timer.waitForPromise(

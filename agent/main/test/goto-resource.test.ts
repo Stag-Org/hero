@@ -13,6 +13,25 @@ function history() {
   return new FrameNavigations(frame as any, logger as any);
 }
 
+test('a delayed request event can create another record for the replacement loader', async () => {
+  const nav = history();
+  const observer = new FrameNavigationsObserver(nav);
+  const page = Object.create(Page.prototype);
+  const resources = { setNavigationConnectTimeoutMs: vi.fn(), get: (id: number) => id };
+  Object.assign(page, {
+    framesManager: { main: { navigations: nav, navigationsObserver: observer } },
+    browserContext: { commandMarker: { lastId: 1 }, resources },
+    waitTimeouts: [],
+    navigate: async (url: string) => {
+      nav.onHttpRequested(item + '/canceled', 0, '', 'r0', 'l0');
+      nav.onHttpRequested(url, 1, '', 'r1', 'l1');
+      nav.onResourceLoaded(nav.top!, 11, 200);
+      return { loaderId: 'l1' };
+    },
+  });
+  await expect(page.goto(item, { timeoutMs: 500 })).resolves.toBe(11);
+});
+
 test('the response arriving after the second goto can still resolve the first', () => {
   const nav = history();
   const first = nav.onNavigationRequested('goto', item, 1, 'l1', 'r1')!;
