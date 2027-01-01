@@ -508,7 +508,7 @@ function DomExtractor(selfName, pageMeta = {}) {
             value = value.replace(pageHost, '<HOST>');
           }
         }
-        value = value.replace(/<url>:\d+:\d+/g, '<url>:<lines>');
+        value = value.replace(/<URL>:\d+:\d+/g, '<URL>:<lines>');
       } else {
         return value;
       }

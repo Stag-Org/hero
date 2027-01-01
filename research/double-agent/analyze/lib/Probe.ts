@@ -75,6 +75,13 @@ function generateId(check: BaseCheck, pluginId: string): string {
   Config.probeIdsMap[pluginId] ??= {};
   const idsBySignature = Config.probeIdsMap[pluginId];
   let id = idsBySignature[check.signature];
+  // The original fingerprint reports interpolated an object instead of its path.
+  // Reuse their saved IDs when the report labels are upgraded.
+  if (!id && /^fingerprint-js:(Session|Unique)FingerprintCheck$/.test(check.signature)) {
+    const legacy = check.signature.replace('fingerprint-js:', '[object Object]:');
+    id = idsBySignature[legacy];
+    if (id) delete idsBySignature[legacy];
+  }
   if (!id) {
     // the counter restarts each run, but the saved ids persist: skip the ones a saved probe has, or a new probe
     // would take another's id and replace it (#218)

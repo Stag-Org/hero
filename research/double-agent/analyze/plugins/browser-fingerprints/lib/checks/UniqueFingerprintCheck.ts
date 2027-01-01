@@ -19,7 +19,7 @@ export default class UniqueFingerprintCheck extends BaseCheck {
   }
 
   public get signature() {
-    return `${this.meta}:${this.constructor.name}`;
+    return this.id;
   }
 
   public get args() {

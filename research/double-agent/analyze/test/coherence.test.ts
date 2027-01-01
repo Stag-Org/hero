@@ -1,3 +1,4 @@
+import SessionFingerprintCheck from '../plugins/browser-fingerprints/lib/checks/SessionFingerprintCheck';
 import BrowserFingerprints from '../plugins/browser-fingerprints';
 import BrowserFonts from '../plugins/browser-fonts';
 import BrowserSpeech from '../plugins/browser-speech';
@@ -208,4 +209,9 @@ test('one fingerprint sample is not a stable session fingerprint (#236)', () => 
   const changed = fingerprint();
   changed.data[1] = { ...changed.data[1], browserHash: 'c' };
   expect(fingerprintFlags(changed)).toContain('fingerprint-js:SessionFingerprintCheck');
+});
+
+test('session report labels use the recorded path', () => {
+  const check = new SessionFingerprintCheck({userAgentId:'fixture'}, {path:'fingerprint-js'}, []);
+  expect(check.signature).toBe('fingerprint-js:SessionFingerprintCheck');
 });
