@@ -11,6 +11,7 @@
 import * as Fs from 'node:fs';
 import * as Http from 'node:http';
 import * as Path from 'node:path';
+import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import MarkdownIt from 'markdown-it';
@@ -362,15 +363,75 @@ export class DocsSite {
   }
 }
 
-function build(outDir) {
+export function build(outDir) {
+  const parent = Path.dirname(outDir);
+  const marker = '.hero-docs.json';
+  const hash = data => createHash('sha256').update(data).digest('hex');
+  const existing = Fs.existsSync(outDir);
+  let ancestor = Path.resolve(outDir);
+  while (!Fs.existsSync(ancestor)) ancestor = Path.dirname(ancestor);
+  const actual = Path.resolve(Fs.realpathSync(ancestor), Path.relative(ancestor, outDir));
+  const repo = Fs.realpathSync(root);
+  if (
+    repo === actual ||
+    actual === docsDir ||
+    actual.startsWith(docsDir + Path.sep) ||
+    (actual.startsWith(repo + Path.sep) &&
+      Path.relative(repo, actual).includes(Path.sep) &&
+      !actual.startsWith(Path.join(repo, 'build-docs') + Path.sep)) ||
+    repo.startsWith(actual + Path.sep) ||
+    actual === Path.parse(actual).root ||
+    (actual.startsWith(repo + Path.sep) &&
+      actual !== Path.join(repo, 'build-docs') &&
+      existing &&
+      !Fs.existsSync(Path.join(actual, marker))) ||
+    (existing && Fs.lstatSync(outDir).isSymbolicLink())
+  )
+    throw new Error('Refusing overlapping documentation output: ' + outDir);
   const site = new DocsSite();
-  Fs.rmSync(outDir, { recursive: true, force: true });
+  Fs.mkdirSync(parent, { recursive: true });
+  const temp = Fs.mkdtempSync(Path.join(parent, '.docs-build-'));
+  const stage = Path.join(temp, 'next');
+  const backup = Path.join(temp, 'previous');
   let count = 0;
-  for (const [path, contents] of site.outputs({ live: false })) {
-    const target = Path.join(outDir, path);
-    Fs.mkdirSync(Path.dirname(target), { recursive: true });
-    Fs.writeFileSync(target, contents);
-    count += 1;
+  try {
+    Fs.mkdirSync(stage);
+    const files = {};
+    for (const [path, contents] of site.outputs({ live: false })) {
+      const target = Path.resolve(stage, path);
+      if (!target.startsWith(stage + Path.sep)) throw new Error('Invalid output path');
+      Fs.mkdirSync(Path.dirname(target), { recursive: true });
+      Fs.writeFileSync(target, contents);
+      files[path] = hash(contents);
+      count += 1;
+    }
+    Fs.writeFileSync(Path.join(stage, marker), JSON.stringify(files));
+    if (existing) {
+      const previous = Fs.existsSync(Path.join(outDir, marker))
+        ? JSON.parse(Fs.readFileSync(Path.join(outDir, marker), 'utf8'))
+        : {};
+      for (const entry of Fs.readdirSync(outDir, { recursive: true })) {
+        const file = Path.join(outDir, entry);
+        const stat = Fs.lstatSync(file);
+        if (stat.isDirectory()) continue;
+        const key = entry.split(Path.sep).join('/');
+        if (
+          !stat.isFile() ||
+          (key !== marker && hash(Fs.readFileSync(file)) !== (previous[key] ?? files[key]))
+        )
+          throw new Error('Refusing to replace unowned or edited file ' + file);
+      }
+      Fs.renameSync(outDir, backup);
+    }
+    try {
+      Fs.renameSync(stage, outDir);
+    } catch (error) {
+      if (existing) Fs.renameSync(backup, outDir);
+      throw error;
+    }
+    if (existing) Fs.rmSync(backup, { recursive: true });
+  } finally {
+    if (!Fs.existsSync(backup)) Fs.rmSync(temp, { recursive: true, force: true });
   }
   console.log(
     `Wrote ${count} files to ${Path.relative(root, outDir)}/: open ${Path.relative(root, Path.join(outDir, 'index.html'))}`,
