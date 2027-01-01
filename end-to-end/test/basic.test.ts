@@ -197,30 +197,26 @@ describe('basic Full Client tests', () => {
   });
 
   it('should not emit max event listeners warning', async () => {
-    const warningHandler = vi.fn();
-
-    const stdout = process.stdout.write.bind(process.stdout);
-    process.stderr.write = ((
-      msg: string | Uint8Array,
-      cb?: (err?: Error | null) => void,
-    ): boolean => {
-      if (String(msg).includes('MaxListenersExceededWarning')) {
-        warningHandler();
-      }
-      return stdout(msg, cb);
-    }) as typeof process.stderr.write;
-    const promises = Array(30)
-      .fill(0)
-      .map(async () => {
-        const hero = new Hero();
-        Helpers.needsClosing.push(hero);
-
-        await hero.goto(`${koaServer.baseUrl}/`);
-        await hero.close();
-      });
-    await Promise.all(promises);
-    process.stderr.write = stdout;
-    expect(warningHandler).not.toHaveBeenCalled();
+    const warnings: Error[] = [];
+    const onWarning = (warning: Error): void => {
+      if (warning.name === 'MaxListenersExceededWarning') warnings.push(warning);
+    };
+    process.on('warning', onWarning);
+    try {
+      await Promise.all(
+        Array.from({ length: 30 }, async () => {
+          const hero = new Hero();
+          Helpers.needsClosing.push(hero);
+          await hero.goto(`${koaServer.baseUrl}/`);
+          await hero.close();
+        }),
+      );
+      // Node schedules warnings for a later tick.
+      await new Promise<void>(resolve => setImmediate(resolve));
+      expect(warnings).toEqual([]);
+    } finally {
+      process.off('warning', onWarning);
+    }
   });
 
   it('should run connections in parallel', async () => {

@@ -61,13 +61,21 @@ async function start(): Promise<void> {
   const hosts = UlixeeHostsConfig.global;
   hosts.setVersionHost(version, localHost, authToken);
 
+  // The CLI owns shutdown order. Stop advertising and accepting clients before
+  // closing Core, even when cleanup of an earlier step fails.
+  ShutdownHandler.unregister(HeroCore.shutdown);
   ShutdownHandler.register(async () => {
-    // only remove the entry if it's still this server's
-    if (UlixeeHostsConfig.global.getVersionHostConfig(version)?.authToken === authToken) {
-      UlixeeHostsConfig.global.setVersionHost(version, null);
+    try {
+      if (UlixeeHostsConfig.global.getVersionHostConfig(version)?.authToken === authToken) {
+        UlixeeHostsConfig.global.setVersionHost(version, null);
+      }
+    } finally {
+      try {
+        await server.close();
+      } finally {
+        await HeroCore.shutdown();
+      }
     }
-    await server.close();
-    await HeroCore.shutdown();
   });
 
   console.log(`Hero Core ${version} is listening on ${address}.`);

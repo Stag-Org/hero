@@ -10,18 +10,21 @@ export function loadEnv(baseDir: string, overwriteSetValues = false): void {
   if (baseDir.endsWith('dist')) baseDir = Path.resolve(baseDir, '..');
   const envName = process.env.NODE_ENV?.toLowerCase() ?? 'development';
   const env: Record<string, string> = {};
-  const argIndex = process.argv.findIndex(x => x.includes('--env'));
-  if (argIndex >= 0) {
-    const envFile = process.argv[argIndex].split('=')[1] ?? process.argv[argIndex + 1];
-    const path = Path.resolve(envFile);
-    if (Fs.existsSync(path)) {
-      applyEnvironmentVariables(path, env);
-    }
-  }
   for (const envFile of ['.env.defaults', `.env.${envName}`, '.env']) {
     const path = Path.join(baseDir, envFile);
     if (!Fs.existsSync(path)) continue;
     applyEnvironmentVariables(path, env);
+  }
+  const argIndex = process.argv.findIndex(x => x === '--env' || x.startsWith('--env='));
+  if (argIndex >= 0) {
+    const arg = process.argv[argIndex];
+    const file = arg === '--env' ? process.argv[argIndex + 1] : arg.slice('--env='.length);
+    if (file && !file.startsWith('--')) {
+      const path = Path.resolve(file);
+      if (Fs.statSync(path, { throwIfNoEntry: false })?.isFile()) {
+        applyEnvironmentVariables(path, env);
+      }
+    }
   }
   // don't overwrite already set variables
   for (const [key, value] of Object.entries(env)) {
@@ -48,11 +51,11 @@ export function applyEnvironmentVariables(path: string, env: Record<string, stri
     value = (value ?? '').trim();
 
     const StripSurroundingQuotesRegex = /^(['"`])([\s\S]*)\1$/gm;
-    const isQuoted = StripSurroundingQuotesRegex.test(value);
+    const isDoubleQuoted = value.startsWith('"') && value.endsWith('"');
 
     value = value.replace(StripSurroundingQuotesRegex, '$2');
 
-    if (isQuoted) {
+    if (isDoubleQuoted) {
       // Expand newlines if double quoted
       value = value.replace(/\\n/g, '\n').replace(/\\r/g, '\r');
     }
@@ -95,10 +98,18 @@ export function parseEnvBool(envvar: string | null | undefined): boolean | undef
 
 export function parseEnvBigint(envvar: string | undefined): bigint | null {
   if (!envvar) return null;
-  if (envvar.includes('e')) {
-    const [number, exp] = envvar.split('e');
-    const decimal = Number(`1${exp}`);
-    return BigInt(number) * BigInt(decimal);
+  const match = /^([+-]?\d+)(?:\.(\d+))?[eE]([+-]?\d+)$/.exec(envvar.trim());
+  if (match) {
+    const [, whole, fraction = '', exponent] = match;
+    const coefficient = BigInt(whole + fraction);
+    if (coefficient === 0n) return 0n;
+    const scale = BigInt(exponent) - BigInt(fraction.length);
+    if (scale >= 0n) return coefficient * 10n ** scale;
+    if (-scale > BigInt(whole.length + fraction.length))
+      throw new RangeError('Expected an integer');
+    const divisor = 10n ** -scale;
+    if (coefficient % divisor !== 0n) throw new RangeError('Expected an integer');
+    return coefficient / divisor;
   }
   return BigInt(envvar);
 }

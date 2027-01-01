@@ -12,11 +12,11 @@
     "build:dist": "node scripts/remove-stale-output.js --dist && shx rm -rf build-dist && tsc -b tsconfig.dist.json && pnpm run copy:dist",
     "build:simple": "pnpm install --frozen-lockfile && pnpm run tsc && pnpm --filter @stag-org/unblocked-agent-mitm-socket run build",
     "build:dist-local": "pnpm run build:dist && cd build-dist && pnpm install --no-frozen-lockfile",
-    "copy:dist": "node tools/repo-tools/bin/after-build.js --dist && shx cp -r \"emulator-data\" \"build-dist/plugins/default-browser-emulator/data\" && node tools/repo-tools/bin/paths.js build-dist",
+    "copy:dist": "node tools/repo-tools/bin/after-build.js --dist && node scripts/copy-dist-data.js && node tools/repo-tools/bin/paths.js build-dist",
     "clean": "tsc -b --clean tsconfig.json",
     "da:start": "cd research && pnpm --filter @double-agent/collect-controller run start",
     "tsc": "node scripts/remove-stale-output.js --compile",
-    "watch": "pnpm run tsc && tsc -b -w tsconfig.json",
+    "watch": "pnpm run tsc && node scripts/remove-stale-output.js --watch",
     "watch:dist": "tsc -b -w tsconfig.dist.json",
     "test": "pnpm run tsc && pnpm run test:build",
     "test:build": "cross-env ULX_DATA_DIR=.data-test NODE_ENV=test vitest run --testTimeout=60000",
@@ -25,7 +25,8 @@
     "lint": "node scripts/lint.js",
     "lint:fix": "node scripts/lint.js --fix",
     "typecheck:strict": "tsc -p specification/tsconfig.strict.json && tsc -p testing/tsconfig.strict.json && tsc -p agent/testing/tsconfig.strict.json && tsc -p commons/tsconfig.strict.json && tsc -p net/tsconfig.strict.json && tsc -p js-path/tsconfig.strict.json && tsc -p agent/mitm-socket/tsconfig.strict.json && tsc -p plugins/default-human-emulator/tsconfig.strict.json && tsc -p agent/mitm/tsconfig.strict.json && tsc -p plugins/ad-blocker/tsconfig.strict.json && tsc -p agent/main/tsconfig.strict.json && tsc -p real-user-agents/tsconfig.strict.json && tsc -p plugins/default-browser-emulator/tsconfig.strict.json && tsc -p interfaces/tsconfig.strict.json && tsc -p client/tsconfig.strict.json && tsc -p plugin-utils/tsconfig.strict.json && tsc -p plugins/execute-js/tsconfig.strict.json && tsc -p core/tsconfig.strict.json && tsc -p timetravel/tsconfig.strict.json && tsc -p mcp/tsconfig.strict.json && tsc -p end-to-end/tsconfig.strict.json",
-    "version:check": "node tools/repo-tools/bin/version-check.js fix",
+    "version:check": "node tools/repo-tools/bin/version-check.js",
+    "version:fix": "node tools/repo-tools/bin/version-check.js fix",
     "version:bump": "node tools/repo-tools/bin/version-bump.js"
   },
   "repository": {

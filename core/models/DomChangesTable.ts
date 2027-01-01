@@ -81,6 +81,11 @@ export default class DomChangesTable extends SqliteTable<IDomChangeRecord> {
     };
   }
 
+  protected override initialSubscriptionRecords(): IDomChangeRecord[] {
+    // all() already includes and inflates pending changes.
+    return this.all();
+  }
+
   public override all(): IDomChangeRecord[] {
     this.countByTimestamp.clear();
     const records: IDomChangeRecord[] = [];
@@ -144,7 +149,8 @@ export default class DomChangesTable extends SqliteTable<IDomChangeRecord> {
         // can get iframes and other things before the doctype comes through
         for (let x = 1; x <= 100; x += 1) {
           const next = domChangeRecords[i + x];
-          if (!next) break;
+          if (!next || (next.frameId === frameId && next.action === DomActionType.newDocument))
+            break;
           if (next.nodeType === 10 && next.frameId === frameId) {
             doctype = next.textContent ?? null;
             break;
@@ -159,9 +165,7 @@ export default class DomChangesTable extends SqliteTable<IDomChangeRecord> {
         documents.push({
           // a new document's textContent is its url
           url: change.textContent ?? '',
-          paintEventIndex: paintEventsByTimestamp[timestamp]
-            ? paintEvents.indexOf(paintEventsByTimestamp[timestamp])
-            : paintEvents.length,
+          paintEventIndex: -1, // assigned after timestamp ordering
           paintStartTimestamp: timestamp,
           doctype,
           isMainframe,
@@ -194,6 +198,10 @@ export default class DomChangesTable extends SqliteTable<IDomChangeRecord> {
       return a.timestamp - b.timestamp;
     });
 
+    const indexByTime = new Map(paintEvents.map((paint, index) => [paint.timestamp, index]));
+    for (const document of documents) {
+      document.paintEventIndex = indexByTime.get(document.paintStartTimestamp)!;
+    }
     return { documents, paintEvents, mainFrameIds, domNodePathByFrameId };
   }
 }

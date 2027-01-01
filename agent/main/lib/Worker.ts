@@ -35,6 +35,7 @@ export class Worker extends TypedEventEmitter<IWorkerEvents> implements IWorker 
   private beforeScriptPause: Promise<void> = Promise.resolve();
 
   private readonly events = new EventSubscriber();
+  private closed = false;
 
   public get id(): string {
     return this.targetInfo.targetId;
@@ -73,9 +74,9 @@ export class Worker extends TypedEventEmitter<IWorkerEvents> implements IWorker 
     );
     const session = this.devtoolsSession;
     this.events.on(session, 'Inspector.targetReloadedAfterCrash', () => {
-      return this.initialize(parentNetworkManager);
+      this.isReady = this.initialize(parentNetworkManager).catch(err => err);
     });
-    this.events.once(session, 'disconnected', this.emit.bind(this, 'close'));
+    this.events.once(session, 'disconnected', () => this.didClose());
     this.isReady = this.initialize(parentNetworkManager).catch(err => err);
   }
 
@@ -126,10 +127,18 @@ export class Worker extends TypedEventEmitter<IWorkerEvents> implements IWorker 
   }
 
   close(): void {
+    if (this.closed) return;
     this.devtoolsSession.send('Target.closeTarget', { targetId: this.id }).catch(() => undefined);
+    this.didClose();
+  }
+
+  private didClose(): void {
+    if (this.closed) return;
+    this.closed = true;
     this.networkManager.close();
     this.cancelPendingEvents('Worker closing', ['close']);
     this.events.close();
+    this.emit('close');
   }
 
   toJSON(): unknown {

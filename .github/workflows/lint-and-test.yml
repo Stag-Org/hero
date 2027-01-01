@@ -16,8 +16,8 @@ name: Test Matrix
 # "Worker stress rounds" (manual runs only) replaces the test suite with that many rounds of the worker tests while
 # every core is kept busy, to measure how often a worker misses its emulation under load (#44).
 #
-# Pushes and pull requests that change only documentation (Markdown files and docs/links.yaml) skip this workflow:
-# nothing it builds or tests reads them. The README support matrix check runs in "Check Docs" instead, on every push.
+# Skip documentation except tools/repo-tools, whose published files include Markdown.
+# The README support matrix check runs in "Check Docs" on every push.
 #
 # Pull requests that change only other workflows (or their rule tests) skip the build and Vitest: the "What changed"
 # job decides, and "Workflow rules" checks every workflow on every run. A change to this file still runs everything.
@@ -33,37 +33,41 @@ on:
   push:
     branches:
       - main
-    paths-ignore:
-      - '**/*.md'
-      - 'docs/links.yaml'
+    paths:
+      - "**"
+      - "!**/*.md"
+      - "!docs/links.yaml"
+      - "tools/repo-tools/**"
   pull_request:
     types: [opened, synchronize, reopened, labeled]
-    paths-ignore:
-      - '**/*.md'
-      - 'docs/links.yaml'
+    paths:
+      - "**"
+      - "!**/*.md"
+      - "!docs/links.yaml"
+      - "tools/repo-tools/**"
   schedule:
     # Mondays 06:00 UTC: the older Chrome versions, and the tests that need the public internet, against the default branch
-    - cron: '0 6 * * 1'
+    - cron: "0 6 * * 1"
   workflow_dispatch:
     inputs:
       macos:
-        description: 'Also run macOS (expensive)'
+        description: "Also run macOS (expensive)"
         type: boolean
         default: false
       windows:
-        description: 'Also run Windows'
+        description: "Also run Windows"
         type: boolean
         default: false
       older_chrome:
-        description: 'Also run older Chrome versions (run weekly anyway)'
+        description: "Also run older Chrome versions (run weekly anyway)"
         type: boolean
         default: false
       network_tests:
-        description: 'Also run the tests that need the public internet (run weekly anyway)'
+        description: "Also run the tests that need the public internet (run weekly anyway)"
         type: boolean
         default: false
       worker_stress_rounds:
-        description: 'Instead of the suite, run the worker tests this many times under full CPU load (0 = off)'
+        description: "Instead of the suite, run the worker tests this many times under full CPU load (0 = off)"
         type: number
         default: 0
 
@@ -112,21 +116,22 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
-          # Files no Vitest test, lint or build reads: other workflows (Workflow rules checks them), their rule tests,
-          # issue templates, and what paths-ignore already skips. This workflow itself is not one of them.
-          no_tests='^(\.github/workflows/[^/]+\.ya?ml|\.github/scripts/workflows\.test\.js|\.github/ISSUE_TEMPLATE/.*|.*\.md|docs/links\.yaml)$'
           tests=true
           research=true
-          # only a pull request's own run may skip: pushes to main, labeled, scheduled and manual runs always test,
-          # and so does a diff that fails
+          # A shell variable cannot preserve NUL-separated paths. Keep the full diff in a file,
+          # including both sides of moves. An empty or failed diff still runs all checks.
           if [ "$EVENT" = pull_request ] && [ "$ACTION" != labeled ]; then
-            if files=$(git diff --name-only --no-renames "$BASE...$HEAD") && [ -n "$files" ]; then
-              echo "$files"
-              if ! grep -vE "$no_tests" <<< "$files" | grep -q . && ! grep -qx '.github/workflows/lint-and-test.yml' <<< "$files"; then
-                tests=false
-              fi
-              # the research tools' job: only for research/ or the product code it uses (#59)
-              research=$(node .github/scripts/research-affected.js <<< "$files")
+            files="$RUNNER_TEMP/changed-paths"
+            if git diff --name-only --no-renames -z "$BASE...$HEAD" > "$files" && [ -s "$files" ]; then
+              tests=false
+              while IFS= read -r -d '' file; do
+                case "$file" in
+                  .github/workflows/lint-and-test.yml|tools/repo-tools/*) tests=true; break ;;
+                  .github/workflows/*.yml|.github/workflows/*.yaml|.github/scripts/workflows.test.js|.github/ISSUE_TEMPLATE/*|*.md|docs/links.yaml) ;;
+                  *) tests=true; break ;;
+                esac
+              done < "$files"
+              research=$(node .github/scripts/research-affected.js --null < "$files")
             fi
           fi
           if [ "$tests" = false ]; then research=false; fi
@@ -146,7 +151,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-          submodules: 'recursive'
+          submodules: "recursive"
 
       - name: Authenticate to GitHub Packages
         shell: bash
@@ -176,14 +181,14 @@ jobs:
       - name: Build the product
         run: pnpm run build
         env:
-          PUPPETEER_SKIP_DOWNLOAD: 'true'
+          PUPPETEER_SKIP_DOWNLOAD: "true"
 
       - name: Build the research tools
         run: pnpm run build
         working-directory: research
         env:
           # puppeteer 23 (DoubleAgent's runner) cannot unpack its Chrome download on Node 26; no test needs it
-          PUPPETEER_SKIP_DOWNLOAD: 'true'
+          PUPPETEER_SKIP_DOWNLOAD: "true"
 
       - name: Install Chrome's dependencies
         run: sudo $(pnpm --filter @stag-org/unblocked-agent exec install-browser-deps)
@@ -324,7 +329,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-          submodules: 'recursive'
+          submodules: "recursive"
 
       - name: Authenticate to GitHub Packages
         # @stag-org/chrome-app comes from GitHub Packages (see .npmrc); the package must allow this repository's Actions to read it
@@ -366,9 +371,9 @@ jobs:
         run: pnpm run build
         env:
           # test the Go connect helper in this commit, not the last release's binary
-          ULX_MITM_REBUILD_SOCKET: 'true'
+          ULX_MITM_REBUILD_SOCKET: "true"
           # puppeteer 23 (used only by DoubleAgent) cannot unpack its Chrome download on Node 26; no Vitest test needs it
-          PUPPETEER_SKIP_DOWNLOAD: 'true'
+          PUPPETEER_SKIP_DOWNLOAD: "true"
 
       # The fonts are 157 MB, and the Ubuntu mirror once took 23 minutes to serve them to one shard: keep the packages
       # in the Actions cache, keyed on the package list, so each job downloads only what the cache lacks
@@ -513,7 +518,7 @@ jobs:
             fi
           done
 
-      - name: 'Tar files'
+      - name: "Tar files"
         if: ${{ failure() }}
         run: tar -cvf test-dbs.tar ./.data
 

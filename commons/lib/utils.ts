@@ -26,7 +26,14 @@ export function toUrl(hostOrUrlFragment: string, defaultProtocol = 'ws:'): URL |
 
 export async function isPortInUse(port: number | string): Promise<boolean> {
   if (await isPortInUseOnHost(port, 'localhost')) return true;
-  return await isPortInUseOnHost(port, '::');
+  try {
+    return await isPortInUseOnHost(port, '::');
+  } catch (error) {
+    // An IPv4-only host cannot bind the IPv6 wildcard even on an unused port.
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code === 'EAFNOSUPPORT' || code === 'EADDRNOTAVAIL') return false;
+    throw error;
+  }
 }
 
 export function isPortInUseOnHost(port: number | string, host = 'localhost'): Promise<boolean> {

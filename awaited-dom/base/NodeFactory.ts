@@ -3,6 +3,22 @@ import AwaitedHandler from './AwaitedHandler';
 import { INodePointer } from '@stag-org/js-path';
 
 export default class NodeFactory<TClass> {
+  // Resolving a thenable with itself would recurse. Hide then for the
+  // resolution chain, but allow an already consumed collection to refresh.
+  public static deferThen(instance: any, state: { restoreThen?: () => void }): void {
+    if (typeof instance.then !== 'function') return;
+    const own = Object.getOwnPropertyDescriptor(instance, 'then');
+    instance.then = null;
+    const restore = (): void => {
+      if (state.restoreThen !== restore) return;
+      delete state.restoreThen;
+      if (own) Object.defineProperty(instance, 'then', own);
+      else delete instance.then;
+    };
+    state.restoreThen = restore;
+    process.nextTick(restore);
+  }
+
   public static instanceCreatorsByName = require('../impl/create');
   private readonly getState: (instance: TClass) => IRemoteNodeProperties;
   private readonly setState: (instance: TClass, state: Partial<IRemoteNodeProperties>) => void;
@@ -44,19 +60,10 @@ export default class NodeFactory<TClass> {
         id: state.id,
         type: state.type,
         preview: state.preview,
-        ...newInstance,
       };
     };
 
-    const thenable = (newInstance as unknown) as PromiseLike<TClass>;
-    // return null first time to escape promise chain
-    const originalThen = thenable.then;
-    // @ts-ignore
-    thenable.then = null;
-    // relies on fact a calling promises will share the same microtask stack
-    process.nextTick(() => {
-      thenable.then = originalThen;
-    });
+    NodeFactory.deferThen(newInstance, this.getState(newInstance));
     return newInstance;
   }
 
@@ -70,4 +77,5 @@ export interface IRemoteNodeProperties {
   awaitedOptions: any;
   createInstanceName: string;
   nodePointer?: INodePointer;
+  restoreThen?: () => void;
 }

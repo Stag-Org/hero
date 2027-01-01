@@ -1,5 +1,6 @@
 import AwaitedHandler from '../AwaitedHandler';
 import inspectInstanceProperties from '../inspectInstanceProperties';
+import { ISuperHTMLCollection } from '../interfaces/super';
 import StateMachine from '../StateMachine';
 import AwaitedPath from '../AwaitedPath';
 import Constructable from '../Constructable';
@@ -22,6 +23,10 @@ export function HTMLFormElementGenerator(HTMLElement: Constructable<IHTMLElement
     }
 
     // properties
+
+    public get elements(): ISuperHTMLCollection {
+      throw new Error('HTMLFormElement.elements getter not implemented');
+    }
 
     public get acceptCharset(): Promise<string> {
       return awaitedHandler.getProperty<string>(this, 'acceptCharset', false);
@@ -94,6 +99,7 @@ export interface IHTMLFormElementProperties extends IHTMLElementProperties {
   awaitedOptions: any;
   createInstanceName: string;
 
+  readonly elements?: ISuperHTMLCollection;
   readonly acceptCharset?: Promise<string>;
   readonly action?: Promise<string>;
   readonly autocomplete?: Promise<string>;
@@ -105,6 +111,6 @@ export interface IHTMLFormElementProperties extends IHTMLElementProperties {
   readonly target?: Promise<string>;
 }
 
-export const HTMLFormElementPropertyKeys = [...HTMLElementPropertyKeys, 'acceptCharset', 'action', 'autocomplete', 'encoding', 'enctype', 'length', 'name', 'noValidate', 'target'];
+export const HTMLFormElementPropertyKeys = [...HTMLElementPropertyKeys, 'elements', 'acceptCharset', 'action', 'autocomplete', 'encoding', 'enctype', 'length', 'name', 'noValidate', 'target'];
 
 export const HTMLFormElementConstantKeys = [...HTMLElementConstantKeys];

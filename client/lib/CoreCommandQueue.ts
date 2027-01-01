@@ -2,6 +2,7 @@ import { AsyncLocalStorage } from 'async_hooks';
 import ISessionMeta from '@stag-org/hero-interfaces/ISessionMeta';
 import SourceLoader from '@stag-org/commons/lib/SourceLoader';
 import { CanceledPromiseError } from '@stag-org/commons/interfaces/IPendingWaitEvent';
+import Log from '@stag-org/commons/lib/Logger';
 import Queue from '@stag-org/commons/lib/Queue';
 import ICoreCommandRequestPayload from '@stag-org/hero-interfaces/ICoreCommandRequestPayload';
 import ISessionCreateOptions from '@stag-org/hero-interfaces/ISessionCreateOptions';
@@ -12,6 +13,8 @@ import { convertJsPathArgs } from './SetupAwaitedHandler';
 import ICommandCounter from '../interfaces/ICommandCounter';
 import CallsiteLocator from './CallsiteLocator';
 
+const { log } = Log(module);
+
 type IInterceptFn = (meta: ISessionMeta, command: string, ...args: any[]) => any;
 
 /**
@@ -20,6 +23,10 @@ type IInterceptFn = (meta: ISessionMeta, command: string, ...args: any[]) => any
  * go to Core as usual (#210).
  */
 const interceptContext = new AsyncLocalStorage<{ internalState: object; fn: IInterceptFn }>();
+
+// Only commands issued by the active recovery handler may run while its
+// parent owns the serial queue. Tab and frame queues share this scope.
+const recoveryContext = new AsyncLocalStorage<Queue>();
 
 export default class CoreCommandQueue {
   public static maxCommandRetries = 3;
@@ -50,6 +57,20 @@ export default class CoreCommandQueue {
     return this.commandCounter?.nextCommandId;
   }
 
+  private static readonly failures = new WeakMap<
+    Error,
+    CoreCommandQueue['internalState']['lastCommand']
+  >();
+  public recordFailure(
+    error: Error,
+    command: CoreCommandQueue['internalState']['lastCommand'],
+  ): void {
+    if (error instanceof Error) CoreCommandQueue.failures.set(error, command);
+  }
+  public failedCommandFor(error: Error): CoreCommandQueue['internalState']['lastCommand'] {
+    return CoreCommandQueue.failures.get(error);
+  }
+
   public get shouldRetryCommands(): boolean {
     return this.internalState.shouldRetryCommands;
   }
@@ -62,6 +83,8 @@ export default class CoreCommandQueue {
     queue: Queue;
     commandsToRecord: NonNullable<ICoreCommandRequestPayload['recordCommands']>;
     interceptQueue?: Queue;
+    recoveryQueue?: Queue;
+    generation: number;
     lastCommand?: Pick<
       ICoreCommandRequestPayload,
       'command' | 'commandId' | 'args' | 'callsite' | 'meta' | 'startTime'
@@ -112,6 +135,7 @@ export default class CoreCommandQueue {
 
     this.internalState = internalState ?? {
       queue: new Queue('CORE COMMANDS', 1),
+      generation: 0,
       commandsToRecord: [],
       commandRetryHandlerFns: [],
       isCheckingForRetry: false,
@@ -150,16 +174,25 @@ export default class CoreCommandQueue {
       startTime: Date.now(),
     });
     if (this.internalState.commandsToRecord.length > 1000) {
-      this.flush().catch(() => null);
+      this.flushInBackground();
     } else if (!this.flushOnTimeout) {
-      this.flushOnTimeout = setTimeout(() => this.flush(), 1e3).unref();
+      this.flushOnTimeout = setTimeout(() => this.flushInBackground(), 1e3).unref();
     }
+  }
+
+  private flushInBackground(): void {
+    void this.flush().catch(error => {
+      log.warn('Output flush failed', { error, sessionId: this.meta?.sessionId ?? null });
+    });
   }
 
   public async flush(): Promise<void> {
     clearTimeout(this.flushOnTimeout);
     this.flushOnTimeout = undefined;
-    if (!this.internalState.commandsToRecord.length) return;
+    if (!this.internalState.commandsToRecord.length) {
+      await Promise.all(this.flushes);
+      return;
+    }
     const recordCommands = [...this.internalState.commandsToRecord];
     this.internalState.commandsToRecord.length = 0;
 
@@ -171,12 +204,13 @@ export default class CoreCommandQueue {
       args: [],
       recordCommands,
     });
-    this.flushes.push(flush);
-    // wait for all pending flushes
+    // Each request owns its cleanup, even if another request rejects first.
+    const tracked = flush.finally(() => {
+      const idx = this.flushes.indexOf(tracked);
+      if (idx >= 0) void this.flushes.splice(idx, 1);
+    });
+    this.flushes.push(tracked);
     await Promise.all(this.flushes);
-
-    const idx = this.flushes.indexOf(flush);
-    if (idx >= 0) void this.flushes.splice(idx, 1);
   }
 
   public async runOutOfBand<T>(command: string, ...args: any[]): Promise<T> {
@@ -227,7 +261,12 @@ export default class CoreCommandQueue {
       ...(this.internalState.commandMetadata ?? {}),
     };
 
-    return this.internalQueue
+    const state = this.internalState;
+    const generation = state.generation;
+    const recovery = state.recoveryQueue;
+    const queue =
+      recovery && recoveryContext.getStore() === recovery ? recovery : this.internalQueue;
+    return queue
       .run<T>(async () => {
         const recordCommands = [...this.internalState.commandsToRecord];
         this.internalState.commandsToRecord.length = 0;
@@ -239,18 +278,29 @@ export default class CoreCommandQueue {
 
         this.commandCounter?.emitter.emit('command', command, commandId, args);
 
-        return await this.sendRequest<T>({
-          ...commandPayload,
-          recordCommands,
-        });
+        try {
+          return await this.sendRequest<T>({ ...commandPayload, recordCommands });
+        } catch (error) {
+          if (
+            queue !== this.internalQueue ||
+            generation !== state.generation ||
+            error instanceof DisconnectedError
+          )
+            throw error;
+          state.retryingCommand = commandPayload;
+          const nested = new Queue('RECOVERY COMMANDS');
+          state.recoveryQueue = nested;
+          try {
+            return await recoveryContext.run(nested, () =>
+              this.tryRetryCommand<T>(error as Error, commandPayload),
+            );
+          } finally {
+            if (state.recoveryQueue === nested) state.recoveryQueue = undefined;
+          }
+        }
       })
       .catch(error => {
-        if (error instanceof DisconnectedError) throw error;
-
-        this.internalState.retryingCommand = commandPayload;
-        return this.tryRetryCommand<T>(error, commandPayload);
-      })
-      .catch(error => {
+        this.recordFailure(error, commandPayload);
         this.decorateErrorStack(error, callsite);
         this.commandCounter?.emitter.emit('command-error', command, error);
         throw error;
@@ -258,6 +308,9 @@ export default class CoreCommandQueue {
   }
 
   public reset(): void {
+    this.internalState.generation += 1;
+    this.internalState.recoveryQueue?.stop();
+    this.internalState.recoveryQueue = undefined;
     this.internalQueue.reset();
   }
 
@@ -267,6 +320,9 @@ export default class CoreCommandQueue {
 
   public stop(cancelError: CanceledPromiseError): void {
     clearTimeout(this.flushOnTimeout);
+    this.internalState.generation += 1;
+    this.internalState.recoveryQueue?.stop(cancelError);
+    this.internalState.recoveryQueue = undefined;
     this.internalQueue.stop(cancelError);
   }
 
@@ -344,11 +400,12 @@ export default class CoreCommandQueue {
     // don't retry within an existing "retry" run
     if (this.internalState.isCheckingForRetry || !this.shouldRetryCommands) throw error;
 
-    // perform retries out of the "queue" so we don't get stuck
+    const generation = this.internalState.generation;
     let lastError = error;
     for (let retryNumber = 1; retryNumber < CoreCommandQueue.maxCommandRetries; retryNumber += 1) {
       const shouldRetry = await this.shouldRetryCommand(retryingCommand, lastError);
-      if (!shouldRetry || !retryingCommand?.command) break;
+      if (this.internalState.generation !== generation || !shouldRetry || !retryingCommand?.command)
+        break;
 
       try {
         return await this.sendRequest<T>({
