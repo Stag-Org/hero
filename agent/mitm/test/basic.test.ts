@@ -810,13 +810,17 @@ describe('MitM proxy access', () => {
     const mitmServer = await MitmServer.start(certificateGenerator);
     Helpers.needsClosing.push(mitmServer);
     const session = createSession(mitmServer);
-    (mitmServer as any).registerProxySession({ localPort: 40001 }, session.sessionId);
+    const loopback = new Socket();
+    Object.defineProperty(loopback, 'localPort', { value: 40001 });
+    (mitmServer as any).registerProxySession(loopback, session.sessionId);
 
     const readSessionId = (remoteAddress: string): string | undefined =>
       (mitmServer as any).readSessionId({}, 40001, remoteAddress);
     expect(readSessionId('127.0.0.1')).toBe(session.sessionId);
     expect(readSessionId('::ffff:127.0.0.1')).toBe(session.sessionId);
     expect(readSessionId('192.0.2.10')).toBeUndefined();
+    loopback.emit('close');
+    expect(readSessionId('127.0.0.1')).toBeUndefined();
   });
 });
 
