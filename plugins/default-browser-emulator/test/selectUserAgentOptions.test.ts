@@ -36,10 +36,8 @@ test('it should find correct browser meta', async () => {
   expect(asOsId).toEqual('as-mac-os-13');
 });
 
-test('should throw an error for a non-installed pattern', async () => {
-  try {
-    expect(selectUserAgentOption('~ mac & chrome >= 500000', userAgentOptions)).not.toBeTruthy();
-  } catch (err) {
-    expect((err as Error).message).toMatch('No installed UserAgent');
-  }
+test('should throw an error for a non-installed pattern', () => {
+  expect(() => selectUserAgentOption('~ mac & chrome >= 500000', userAgentOptions)).toThrow(
+    'No installed UserAgent',
+  );
 });

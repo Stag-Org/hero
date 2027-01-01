@@ -758,11 +758,12 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
         emulationProfile.browserEngine = browserEngine;
         emulationProfile.userAgentOption = userAgentOption;
       } catch (e) {
-        if (emulationProfile.customEmulatorConfig?.userAgentSelector) {
-          emulationProfile.logger?.error('Failed to instantiate a default browser engine.', {
+        emulationProfile.logger?.error(
+          'Failed to instantiate a default browser engine. Check installed Chrome packages.',
+          {
             error: e,
-          });
-        }
+          },
+        );
         return false;
       }
     }

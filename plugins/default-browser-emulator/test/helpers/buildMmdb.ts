@@ -39,13 +39,20 @@ export default function buildMmdb(
   let dataSize = 0;
   const nodes: [ITreeRecord, ITreeRecord][] = [[null, null]];
 
-  for (const network of networks) {
+  // Insert broader prefixes first. A split leaf inherits the less specific record on both sides.
+  const ordered = networks
+    .map(network => ({ network, bits: networkBits(network.cidr, ipVersion) }))
+    .sort((a, b) => a.bits.length - b.bits.length);
+  for (const { network, bits } of ordered) {
     const encoded = encode(network.record);
     const dataOffset = dataSize;
     dataChunks.push(encoded);
     dataSize += encoded.length;
 
-    const bits = networkBits(network.cidr, ipVersion);
+    if (!bits.length) {
+      nodes[0] = [{ dataOffset }, { dataOffset }];
+      continue;
+    }
     let nodeIndex = 0;
     for (let i = 0; i < bits.length; i += 1) {
       const bit = bits[i];
@@ -57,7 +64,7 @@ export default function buildMmdb(
       if (next && 'node' in next) {
         nodeIndex = next.node;
       } else {
-        nodes.push([null, null]);
+        nodes.push([next, next]);
         nodes[nodeIndex][bit] = { node: nodes.length - 1 };
         nodeIndex = nodes.length - 1;
       }

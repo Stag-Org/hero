@@ -1,3 +1,4 @@
+import { Reader } from 'mmdb-lib';
 import * as Fs from 'fs';
 import * as Os from 'os';
 import * as Path from 'path';
@@ -68,10 +69,13 @@ beforeAll(() => {
   );
 });
 
+beforeEach(() => {
+  vi.stubEnv('ULX_GEOIP_DB', undefined);
+  vi.stubEnv('ULX_GEOIP_ASN_DB', undefined);
+});
 afterEach(() => {
   MmdbGeoIpResolver.refreshCheckIntervalMs = originalRefreshInterval;
-  delete process.env.ULX_GEOIP_DB;
-  delete process.env.ULX_GEOIP_ASN_DB;
+  vi.unstubAllEnvs();
 });
 
 afterAll(() => {
@@ -243,4 +247,19 @@ describe('isValidTimezoneId', () => {
     expect(isValidTimezoneId('')).toBe(false);
     expect(isValidTimezoneId(undefined)).toBe(false);
   });
+});
+
+test('the most specific IPv4 fixture record wins, including a default route', () => {
+  const networks = [
+    { cidr: '192.0.2.0/24', record: { id: 2 } },
+    { cidr: '192.0.0.0/8', record: { id: 1 } },
+    { cidr: '0.0.0.0/0', record: { id: 0 } },
+  ];
+  for (const list of [networks, [...networks].reverse()]) {
+    const db = new Reader(buildMmdb(list, { ipVersion: 4 }));
+    expect(db.get('192.0.2.1')).toEqual({ id: 2 });
+    expect(db.get('192.1.2.1')).toEqual({ id: 1 });
+    expect(db.get('203.0.113.2')).toEqual({ id: 0 });
+    expect(db.get('10.0.0.1')).toEqual({ id: 0 });
+  }
 });
