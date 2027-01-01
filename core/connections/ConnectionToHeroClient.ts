@@ -61,6 +61,7 @@ export default class ConnectionToHeroClient
     return this.core?.clearIdleConnectionsAfterMillis ?? 0;
   }
 
+  private readonly pendingCreations = new Set<AbortController>();
   private autoShutdownTimer?: NodeJS.Timeout;
   private readonly sessionIdToRemoteEvents = new Map<string, RemoteEvents>();
   // the sessionTokenHash of each session this connection created or was given (with its sessionToken). Kept after the
@@ -194,6 +195,8 @@ export default class ConnectionToHeroClient
     try {
       const logId = log.stats('ConnectionToClient.Disconnecting', { sessionId: null, fatalError });
       clearTimeout(this.autoShutdownTimer);
+      for (const pending of this.pendingCreations)
+        pending.abort(new CanceledPromiseError('Connection closed'));
       const closeAll: Promise<any>[] = [];
       for (const id of this.sessionIdToRemoteEvents.keys()) {
         const session = Session.get(id);
@@ -210,7 +213,11 @@ export default class ConnectionToHeroClient
   }
 
   public isActive(): boolean {
-    return this.sessionIdToRemoteEvents.size > 0 || this.activeCommandMessageIds.size > 0;
+    return (
+      this.pendingCreations.size > 0 ||
+      this.sessionIdToRemoteEvents.size > 0 ||
+      this.activeCommandMessageIds.size > 0
+    );
   }
 
   public isAllowedCommand(method: string): boolean {
@@ -235,6 +242,25 @@ export default class ConnectionToHeroClient
   ): Promise<ISessionMeta & { sessionToken: string; lastCommandId?: number }> {
     if (this.disconnectPromise) throw new Error('Connection closed');
     clearTimeout(this.autoShutdownTimer);
+    const pending = new AbortController();
+    this.pendingCreations.add(pending);
+    try {
+      return await this.startSession(options, pending.signal);
+    } finally {
+      this.pendingCreations.delete(pending);
+      if (
+        !this.disconnectPromise &&
+        !this.sessionIdToRemoteEvents.size &&
+        !this.pendingCreations.size
+      )
+        this.checkForAutoShutdown();
+    }
+  }
+
+  private async startSession(
+    options: ISessionCreateOptions,
+    signal: AbortSignal,
+  ): Promise<ISessionMeta & { sessionToken: string; lastCommandId?: number }> {
     const core = this.requireCore();
 
     // a sessionId the client chooses can name a stored session. Using it again opens that database, so it needs that
@@ -288,7 +314,7 @@ export default class ConnectionToHeroClient
     this.sessionTokenHashes.add(hashSessionToken(newSessionToken));
     let created: Awaited<ReturnType<typeof Session.create>>;
     try {
-      created = await Session.create(options, core, this.isTrusted, newSessionToken);
+      created = await Session.create(options, core, this.isTrusted, newSessionToken, signal);
     } catch (error) {
       if (chosenDbPath) this.failedSessionDbPaths.add(chosenDbPath);
       throw error;
@@ -442,7 +468,7 @@ export default class ConnectionToHeroClient
   }
 
   private checkForAutoShutdown(): void {
-    if (this.autoShutdownMillis <= 0) return;
+    if (this.disconnectPromise || this.autoShutdownMillis <= 0) return;
     clearTimeout(this.autoShutdownTimer);
     this.autoShutdownTimer = setTimeout(this.disconnectIfInactive, this.autoShutdownMillis).unref();
   }
