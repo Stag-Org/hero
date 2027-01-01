@@ -155,7 +155,37 @@ function makeTempDir(): string {
 /**
  * Runs install.js in a package of its own, on a host without Go, for linux x64.
  */
+test('does not accept a longer version with the same prefix', async () => {
+  const result = await runInstall({
+    env: {},
+    setup: dir => {
+      const target = Path.join(dir, 'dist/linux-x64');
+      Fs.mkdirSync(target, { recursive: true });
+      Fs.writeFileSync(Path.join(target, 'version'), version + '0');
+      Fs.writeFileSync(Path.join(target, 'connect'), binary);
+    },
+  });
+  expect(result.code).toBe(1);
+  expect(result.output).not.toContain('already installed');
+});
+test('uses the bundled amd64 artifact for Node x64 without Go', async () => {
+  const result = await runInstall({
+    env: {},
+    setup: dir => {
+      Fs.mkdirSync(Path.join(dir, 'dist'));
+      const path = Path.join(dir, 'bundled');
+      Fs.writeFileSync(path, binary);
+      Fs.writeFileSync(
+        Path.join(dir, 'dist/artifacts.json'),
+        JSON.stringify([{ goos: 'linux', goarch: 'amd64', name: 'connect', path }]),
+      );
+    },
+  });
+  expect(result.code).toBe(0);
+  expect(result.binary).toEqual(binary);
+});
 async function runInstall(options: {
+  setup?: (dir: string) => void;
   packagedChecksums?: string;
   env: Record<string, string>;
 }): Promise<{ code: number | null; output: string; binary: Buffer | null }> {
@@ -169,6 +199,7 @@ async function runInstall(options: {
     Fs.writeFileSync(`${dir}/connect.checksum`, options.packagedChecksums);
   }
 
+  options.setup?.(dir);
   const child = spawn(process.execPath, [`${dir}/install.js`], {
     env: {
       // an empty PATH: no go
@@ -252,3 +283,27 @@ async function startProxy(): Promise<{ url: string; connects: string[] }> {
   });
   return { url: `http://127.0.0.1:${(server.address() as net.AddressInfo).port}`, connects };
 }
+
+test.skipIf(process.platform === 'win32')(
+  'source build sets Go target independently of host defaults',
+  async () => {
+    const result = await runInstall({
+      env: { GOOS: 'windows', GOARCH: 'arm64' },
+      setup: dir => {
+        Fs.writeFileSync(
+          Path.join(dir, 'bin/go'),
+          `#!/bin/sh
+if [ "$1" = version ]; then
+  echo 'go version go1.27.1 linux/amd64'
+else
+  echo "$GOOS/$GOARCH" > connect
+fi
+`,
+          { mode: 0o755 },
+        );
+      },
+    });
+    expect(result.code).toBe(0);
+    expect(result.binary?.toString().trim()).toBe('linux/amd64');
+  },
+);
