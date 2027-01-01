@@ -168,7 +168,7 @@ env -u HERO_CORE_AUTH_TOKEN hero-service start   # a new random token
 
 ## Use it from another machine
 
-`-p 127.0.0.1:1818:1818` keeps the service on its own machine, and `hero-service` always does this. The server speaks plain `ws://`, so the token travels unencrypted. For other machines, put TLS in front (see [Deployment](./deployment.md#secure-deployment-via-nginx-ssl-and-basic-auth)), or publish the port only on a private network.
+`-p 127.0.0.1:1818:1818` keeps the service on its own machine, and `hero-service` always does this. The server speaks plain `ws://`, so the token travels unencrypted. For other machines, put TLS in front (see [Deployment](./deployment.md#secure-deployment-via-nginx-and-tls)), or publish the port only on a private network.
 
 ## Troubleshooting
 

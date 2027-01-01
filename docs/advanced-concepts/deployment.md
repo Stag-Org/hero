@@ -38,7 +38,7 @@ const Hero = require('@stag-org/hero');
 })().catch(console.log);
 ```
 
-The server speaks plain `ws://`. Keep it on a private network or behind TLS (see [Secure deployment](#secure-deployment-via-nginx-ssl-and-basic-auth) below) before clients reach it over the internet.
+The server speaks plain `ws://`. Keep it on a private network or behind TLS (see [Secure deployment](#secure-deployment-via-nginx-and-tls) below) before clients reach it over the internet.
 
 ## Fullstack
 
@@ -87,7 +87,7 @@ import HeroCore, { CoreServer } from '@stag-org/hero-core';
 
 const server = new CoreServer(new HeroCore(), {
   authToken: process.env.HERO_CORE_AUTH_TOKEN,
-  host: '0.0.0.0',
+  host: '127.0.0.1',
   port: 1818,
 });
 await server.listen();
@@ -154,18 +154,17 @@ const server = new http.Server();
 await new Promise(resolve => server.listen(8080, resolve));
 ```
 
-## Secure deployment via Nginx, SSL and Basic Auth
+## Secure deployment via Nginx and TLS
 
-When publically exposing a port, e.g. for a `CoreServer`, you should make sure that (1) traffic is secured via SSL (default websocket communication of hero is without any encryption) and that (2) only your services can access the port.
+Use Nginx for TLS and an IP allowlist. Let CoreServer authenticate the client with its bearer token.
+Basic Auth also uses the `Authorization` header and would conflict with that token.
 
-An nginx reverse proxy provides a solution for both problems: Adding SSL via Let's Encrypt (free) and securing access by both IP and Basic Authentication (username and password).
-
-Prerequisites: You have to own a domain in order to obtain an SSL certificate. You could setup an A record for a subdomain, if you'd like to use the root domain for something else. The following code examples have been tested on Ubuntu Ubuntu 22 LTS.
-
-#### Step-by-step:
+Point your domain at the proxy and supply the same secret to the server and client.
+Use a randomly generated token of at least 16 characters without whitespace.
+Keep the backend on loopback so clients must go through the proxy.
 
 1. Install nginx for our proxy solution: `sudo apt-get  install nginx`
-2. Install cerbot for generating SSL certificates: `sudo apt install certbot python3-certbot-nginx`
+2. Install certbot for generating SSL certificates: `sudo apt install certbot python3-certbot-nginx`
 3. Obtain SSL certificate: `sudo certbot certonly --nginx`
 4. Create an Nginx configuration - make sure to replace `your_domain.com` with your domain (previously chosen for the SSL certificate) and `xx.xx.xxx.xxx` with the IP addresses you intend to use: `sudo nano /etc/nginx/sites-available/websocket` and add the following:
 
@@ -183,10 +182,8 @@ server {
     deny all;
 
     location / {
-        auth_basic "Restricted Access";
-        auth_basic_user_file /etc/nginx/.htpasswd;
-
-        proxy_pass http://localhost:1818;
+        proxy_pass http://127.0.0.1:1818;
+        proxy_set_header Authorization $http_authorization;
         proxy_http_version 1.1;
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection "upgrade";
@@ -195,9 +192,7 @@ server {
 }
 ```
 
-5. Choose a username for Basic Auth - replace `username` with your chosen username: `sudo sh -c "echo -n 'username:' >> /etc/nginx/.htpasswd"`
-6. Choose a password for Basic Auth: `sudo sh -c "openssl passwd -apr1 >> /etc/nginx/.htpasswd"`
-7. Activate the configuration via a symlink, test it and on success, restart the Nginx service:
+5. Activate the configuration via a symlink, test it and on success, restart the Nginx service:
 
 ```console
 sudo ln -s /etc/nginx/sites-available/websocket /etc/nginx/sites-enabled/
@@ -205,5 +200,16 @@ sudo nginx -t
 sudo systemctl restart nginx
 ```
 
-8. Make sure the Hero Core service is running locally on port `1818` (for `docker run` use `-p "127.0.0.1:1818:1818"`) - you could use any other port, but you have to set it in the Nginx configuration file above.
-9. Connect via `wss://username:password@your_domain.com` instead of `ws://your_domain:port`
+6. Start CoreServer on `127.0.0.1:1818` as above. For the [Docker service](./docker-service.md), publish the port with `-p 127.0.0.1:1818:1818`.
+7. Connect from an allowed address. The Hero client sends the token in the WebSocket upgrade request.
+
+```js
+import Hero from '@stag-org/hero';
+
+const hero = new Hero({
+  connectionToCore: {
+    host: 'wss://your_domain.com',
+    authToken: process.env.HERO_CORE_AUTH_TOKEN,
+  },
+});
+```
