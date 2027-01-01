@@ -10,6 +10,7 @@ export default class CdpPipe extends EventEmitter {
   private pending = new Map<number, { resolve: (x: any) => void; reject: (e: Error) => void }>();
   private buffer = '';
   private isClosed = false;
+  private readonly cancelEvents = new Set<() => void>();
 
   constructor(
     private readonly writer: Writable,
@@ -50,19 +51,33 @@ export default class CdpPipe extends EventEmitter {
     timeoutMs: number,
     filter: (params: T) => boolean = () => true,
   ): Promise<T> {
-    return new Promise<T>((resolve, reject) => {
-      const timer = setTimeout(() => {
+    const waiting = new Promise<T>((resolve, reject) => {
+      const release = (): void => {
         this.off(method, listener);
+        clearTimeout(timer);
+        this.cancelEvents.delete(cancel);
+      };
+      const cancel = (): void => {
+        release();
+        reject(new Error('the control browser closed'));
+      };
+      const timer = setTimeout(() => {
+        release();
         reject(new Error(`timed out after ${timeoutMs}ms waiting for ${method}`));
       }, timeoutMs);
       const listener = (params: T, eventSessionId: string): void => {
         if (eventSessionId !== sessionId || !filter(params)) return;
-        clearTimeout(timer);
-        this.off(method, listener);
+        release();
         resolve(params);
       };
+      if (this.isClosed) return cancel();
+      this.cancelEvents.add(cancel);
       this.on(method, listener);
     });
+    // A command can fail before its caller gets to await the event.
+    // Observe rejection immediately while preserving it for callers that do wait.
+    void waiting.catch(() => undefined);
+    return waiting;
   }
 
   private onData(chunk: string): void {
@@ -91,5 +106,6 @@ export default class CdpPipe extends EventEmitter {
       pending.reject(new Error('the control browser closed'));
     }
     this.pending.clear();
+    for (const cancel of this.cancelEvents) cancel();
   }
 }

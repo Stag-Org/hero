@@ -8,6 +8,7 @@ import { IResultFlag } from '@double-agent/analyze/lib/Plugin';
 import Collect from '@double-agent/collect';
 import { checkSetup as checkCertificates } from '@double-agent/collect/servers/Certs';
 import CollectServer from '@double-agent/collect-controller/lib/Server';
+import { userAgentIdFromProfileDir } from '@double-agent/config/lib/ProfileUtils';
 import Config from '@double-agent/config';
 import { UserAgentToTestPickType } from '@double-agent/config/interfaces/IUserAgentToTest';
 import { IRunnerFactory } from '@double-agent/runner/interfaces/IRunnerFactory';
@@ -46,7 +47,12 @@ export async function generateProbes(
   userAgentIds: string[],
 ): Promise<void> {
   const sourceDir = Path.join(Config.profilesDataDir, 'profiles');
-  const missing = userAgentIds.filter(id => !Fs.existsSync(Path.join(sourceDir, id)));
+  const available = new Set(
+    (Fs.existsSync(sourceDir) ? Fs.readdirSync(sourceDir, { withFileTypes: true }) : [])
+      .filter(x => x.isDirectory())
+      .map(x => userAgentIdFromProfileDir(x.name)),
+  );
+  const missing = userAgentIds.filter(id => !available.has(id));
   if (missing.length) {
     throw new Error(
       `DoubleAgent needs real-browser profiles of ${missing.join(', ')} in ${sourceDir}. Clone ` +
@@ -150,7 +156,7 @@ export async function runAssignments(
 
 export interface IDoubleAgentResult {
   checks: ICheckResult[];
-  // probes DoubleAgent has for this user agent: what the run was scored against
+  // Individual probes actually evaluated for this assignment.
   probes: number;
 }
 
@@ -202,7 +208,16 @@ export function analyzeAssignment(
     }
   }
 
-  return { checks: [...checks.values()], probes: countProbes(userAgentId) };
+  let probes = 0;
+  for (const plugin of analyze.plugins) {
+    probes += plugin.evaluatedProbes;
+    if (plugin.runIndividual && collected.has(plugin.id) && !plugin.evaluatedProbes) {
+      const id = plugin.id + ':scored';
+      if (!checks.has(id))
+        checks.set(id, { id, status: 'fail', detail: 'no individual probes evaluated' });
+    }
+  }
+  return { checks: [...checks.values()], probes };
 }
 
 function checkIdFor(flag: IResultFlag): string {
@@ -220,18 +235,4 @@ function signatureValue(signature: string): string {
   if (!signature || signature === '[None Provided]') return 'nothing';
   const value = signature.replace(/^.*?Check:?/, '');
   return value.length > 400 ? `${value.slice(0, 400)}...` : value || '(empty)';
-}
-
-function countProbes(userAgentId: string): number {
-  const dir = Path.join(probesDataDir, 'probe-buckets');
-  let count = 0;
-  for (const file of Fs.readdirSync(dir)) {
-    const buckets = JSON.parse(Fs.readFileSync(Path.join(dir, file), 'utf8'));
-    for (const bucket of buckets) {
-      if (!bucket.userAgentIds.length || bucket.userAgentIds.includes(userAgentId)) {
-        count += bucket.probeIds.length;
-      }
-    }
-  }
-  return count;
 }

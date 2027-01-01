@@ -10,6 +10,7 @@ export default abstract class Plugin {
   public id: string;
   public dir: string;
   public summary: string;
+  public evaluatedProbes = 0;
   public probeBuckets: ProbeBucket[] = [];
   public layers: Layer[] = [];
 
@@ -105,6 +106,7 @@ export default abstract class Plugin {
         const toCheck = checksBySignature[probe.check.signature];
         const humanScore = probe.check.generateHumanScore(toCheck, profileCountOverTime);
 
+        this.evaluatedProbes++;
         if (humanScore >= 100) {
           matchedCheckIds.add(probe.check.id);
           continue;

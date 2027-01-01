@@ -52,3 +52,18 @@ describe('verdict (#221)', () => {
     expect(comparison.missing).toEqual([]);
   });
 });
+
+test('reports a missing non-baseline measurement', () => {
+  expect(compare(creepjs, profile, [], [pass('a')], []).missing).toEqual(['a']);
+});
+test('a missing score is not a verified fix', () => {
+  const result = compare(
+    { id: 'doubleagent', reportsFailuresOnly: true },
+    profile,
+    [pass('tls:collected'), { id: 'tls:scored', status: 'fail' }],
+    [pass('tls:collected')],
+    [{ check: 'doubleagent/tls:x', issue: 1 }],
+  );
+  expect(result.fixed).toEqual([]);
+  expect(result.missing).toContain('tls:x');
+});

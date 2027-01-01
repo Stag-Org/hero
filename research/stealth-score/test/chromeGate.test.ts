@@ -135,3 +135,12 @@ test('a required result absent from both reports fails the gate', () => {
   expect(compareRuns(before, after, ['required (example)']).passed).toBe(false);
   expect(compareRuns({ ...before, runErrors: ['setup'] }, after).passed).toBe(false);
 });
+
+test('missing candidate data cannot erase a previously reported failure', () => {
+  const result = compareRuns(
+    run('1', [comparison({ newFailures: ['x'] })]),
+    run('2', [comparison({ missing: ['x'] })]),
+  );
+  expect(result.passed).toBe(false);
+  expect(result.lines[0].gone).toEqual([]);
+});
