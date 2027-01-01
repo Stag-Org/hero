@@ -348,12 +348,7 @@ export default class FrameEnvironment
       );
     }
     await this.frame.waitForLoad();
-    return this.runIsolatedFn(
-      `${InjectedScripts.Fetcher}.createRequest`,
-      input,
-      // @ts-ignore
-      init,
-    );
+    return this.runFetcher('createRequest', input, init);
   }
 
   public async fetch(input: string | number, init?: IRequestInit): Promise<INodePointer> {
@@ -363,11 +358,27 @@ export default class FrameEnvironment
       );
     }
     await this.frame.waitForLoad();
+    return this.runFetcher('fetch', input, init);
+  }
+
+  private runFetcher(
+    method: 'createRequest' | 'fetch',
+    input: string | number,
+    init?: IRequestInit,
+  ): Promise<INodePointer> {
+    const body = init?.body;
+    const binary = body != null && typeof body !== 'string';
+    if (binary) {
+      const bytes = ArrayBuffer.isView(body)
+        ? Buffer.from(body.buffer, body.byteOffset, body.byteLength)
+        : Buffer.from(body);
+      init = { ...init, body: bytes.toString('base64') };
+    }
     return this.runIsolatedFn(
-      `${InjectedScripts.Fetcher}.fetch`,
+      `${InjectedScripts.Fetcher}.${method}`,
       input,
-      // @ts-ignore
-      init,
+      init as ISerializable,
+      binary,
     );
   }
 
