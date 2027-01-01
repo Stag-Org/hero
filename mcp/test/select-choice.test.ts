@@ -46,7 +46,7 @@ async function form(setup = '') {
     },
   };
   vi.spyOn(session as any, 'act').mockImplementation(async (action: any) =>
-    action(hero, { focus: async () => {} }, tab),
+    action(hero, { focus: async () => {} }, tab, ref),
   );
   return {
     select: (value: string) => session.select(ref, value),

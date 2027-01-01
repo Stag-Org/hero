@@ -28,6 +28,7 @@ test('undefined evaluation still provides tool text', async () => {
 test('reads explicitly select the documented isolated world', async () => {
   const getJsValue = vi.fn(async () => ({
     refs: 0,
+    nodeIds: [],
     title: '',
     url: 'https://example.test',
     outline: '',
@@ -42,11 +43,23 @@ test('a short wait checks the deadline instead of oversleeping', async () => {
   const clock = vi.spyOn(Date, 'now').mockImplementation(() => now);
   try {
     const s = reader({
-      getJsValue: async () => now >= 130,
+      getJsValue: async (script: string) => {
+        if (script === 'performance.timeOrigin') return 10;
+        if (script.includes('options.maxChars'))
+          return {
+            nodeIds: [1],
+            refs: 1,
+            outline: '[ref=1]',
+            title: '',
+            url: 'https://example.test',
+          };
+        return now >= 130;
+      },
       waitForMillis: async (ms: number) => {
         now += ms;
       },
     });
+    await s.snapshot();
     await expect(s.waitFor({ ref: 1 }, 150)).resolves.toContain('Found');
     expect(now).toBeLessThanOrEqual(250);
   } finally {
@@ -64,4 +77,23 @@ test('a wait sees rendered text in an open shadow root', async () => {
     waitForMillis: (ms: number) => new Promise(r => setTimeout(r, ms)),
   });
   await expect(s.waitFor({ text: 'Order placed' }, 500)).resolves.toContain('Found');
+});
+
+test('snapshot refs cannot be reused when another document assigns the same node id', async () => {
+  const tab = await openLocal();
+  const s = reader(tab);
+  const first = await s.snapshot();
+  expect(first).toContain('before');
+  await tab.getJsValue("document.body.innerHTML='<button>One</button>'", { world: 'main' });
+  const old = Number((await s.snapshot()).match(/ref=(\d+)/)?.[1]);
+  expect(old).toBeGreaterThan(0);
+  const url = await tab.getJsValue<string>('location.href', { world: 'isolated' });
+  await tab.goto(url + '?second');
+  await tab.waitForLoad('PaintingStable');
+  await tab.getJsValue("document.body.innerHTML='<button>Two</button>'", { world: 'main' });
+  await expect(s.waitFor({ ref: old }, 100)).rejects.toThrow(/new snapshot/);
+  const current = Number((await s.snapshot()).match(/ref=(\d+)/)?.[1]);
+  expect(current).toBeGreaterThan(old);
+  await expect(s.snapshot(old)).rejects.toThrow(/new snapshot/);
+  expect(await s.snapshot(current)).toContain('Two');
 });

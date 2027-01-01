@@ -6,7 +6,10 @@ function browser(maxPages = 2) {
     document: { title: 'main' },
     waitForMillis: async () => {},
     waitForPaintingStable: async () => {},
-    getJsValue: async () => epoch,
+    getJsValue: async (script: string) =>
+      script.includes('options.maxChars')
+        ? { url: tab.url, title: 'main', outline: '[ref=1]', refs: 1, nodeIds: [1] }
+        : epoch,
     goBack: vi.fn(async () => {}),
   };
   const hero: any = {
@@ -24,10 +27,12 @@ function browser(maxPages = 2) {
   const session = new Session({ maxPages });
   vi.spyOn(session, 'getHero').mockResolvedValue(hero);
   vi.spyOn(session as any, 'getElement').mockResolvedValue({});
-  const act = (fn: () => void) =>
-    (session as any).act(async () => {
+  const act = async (fn: () => void) => {
+    await session.snapshot();
+    return (session as any).act(async () => {
       fn();
     }, 1);
+  };
   return { session, hero, tab, act };
 }
 const url = 'https://example.test/';

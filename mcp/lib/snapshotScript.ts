@@ -1,12 +1,14 @@
 /**
  * Runs in Hero's isolated world (via getJsValue), which shares the page's DOM but not its JavaScript, so the page
  * can't see it. It walks the rendered DOM and returns an outline for a language model: interactive elements with a
- * ref (Hero's node id, the same id a JsPath uses), headings, landmarks and text. It writes nothing to the page and
+ * ref (a node id plus the session's document offset), headings, landmarks and text. It writes nothing to the page and
  * switches on no DevTools domain.
  */
 export interface ISnapshotOptions {
   /** Start at this element (a ref from an earlier snapshot) instead of the body. */
   ref?: number;
+  offset?: number;
+  timeOrigin?: number;
   /** Characters of outline to return at most. */
   maxChars: number;
 }
@@ -16,6 +18,7 @@ export interface ISnapshotResult {
   title: string;
   outline: string;
   refs: number;
+  nodeIds: number[];
   truncated: boolean;
   error?: string;
 }
@@ -23,6 +26,8 @@ export interface ISnapshotResult {
 // Plain JavaScript, so the TypeScript build can't add helpers that don't exist in the page.
 export const snapshotScript = `(function heroMcpSnapshot(options) {
   const maxText = 120;
+  if (options.timeOrigin !== undefined && options.timeOrigin !== performance.timeOrigin)
+    return { error: 'The page changed. Take a new snapshot.' };
   const tracker = window.NodeTracker;
   const skipTags = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'HEAD', 'META', 'LINK', 'BR', 'WBR']);
   const landmarks = {
@@ -152,8 +157,8 @@ export const snapshotScript = `(function heroMcpSnapshot(options) {
   }
 
   const entries = [];
-  function add(depth, kind, text) {
-    entries.push({ depth, kind, text });
+  function add(depth, kind, text, nodeId) {
+    entries.push({ depth, kind, text, nodeId });
   }
 
   function walk(node, depth, skipText) {
@@ -188,13 +193,15 @@ export const snapshotScript = `(function heroMcpSnapshot(options) {
         (el.tabIndex >= 0 && el.hasAttribute('tabindex') && !['main', 'dialog'].includes(role));
       let childDepth = depth;
       if (isInteractive) {
-        const ref = tracker.watchNode(el);
+        const nodeId = tracker.watchNode(el);
+        const ref = nodeId + (options.offset || 0);
         const state = stateOf(el, role);
         add(
           depth,
           'interactive',
           (role || el.tagName.toLowerCase()) + ' ' + quote(nameOf(el, role)) + ' [ref=' + ref + ']' +
             (state.length ? ' ' + state.join(' ') : ''),
+          nodeId,
         );
         childDepth = depth + 1;
       } else if (role === 'heading' || role === 'img') {
@@ -258,6 +265,6 @@ export const snapshotScript = `(function heroMcpSnapshot(options) {
       if (options.maxChars > 0) outline += outline ? '\\n…' : '…';
     }
   }
-  const refs = list.filter(x=>x.kind === 'interactive').length;
-  return { url: location.href, title: document.title, outline, refs, truncated };
+  const nodeIds = list.filter(x=>x.kind === 'interactive').map(x=>x.nodeId);
+  return { url: location.href, title: document.title, outline, refs: nodeIds.length, nodeIds, truncated };
 })`;
