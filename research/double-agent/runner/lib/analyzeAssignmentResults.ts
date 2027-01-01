@@ -1,11 +1,10 @@
-import { createReadStream, createWriteStream, promises as Fs } from 'fs';
+import { promises as Fs } from 'fs';
 import * as Path from 'path';
 import Analyze from '@double-agent/analyze';
 import { IResultFlag } from '@double-agent/analyze/lib/Plugin';
 import { probesDataDir } from '@double-agent/config/paths';
 import { UserAgentToTestPickType } from '@double-agent/config/interfaces/IUserAgentToTest';
 import { createOverTimeSessionKey } from '@double-agent/collect-controller/lib/buildAllAssignments';
-import { createGunzip } from 'zlib';
 
 export default async function analyzeAssignmentResults(
   assignmentsDataDir: string,
@@ -13,19 +12,6 @@ export default async function analyzeAssignmentResults(
 ): Promise<void> {
   const userAgentIds = await Fs.readdir(`${assignmentsDataDir}/individual`);
   const analyze = new Analyze(userAgentIds.length, probesDataDir);
-
-  for (const userAgentId of userAgentIds) {
-    const dir = `${assignmentsDataDir}/individual/${userAgentId}/raw-data`;
-    const files = await Fs.readdir(dir);
-    for (const compressed of files.filter(x => x.endsWith('.gz'))) {
-      await new Promise(resolve =>
-        createReadStream(Path.join(dir, compressed))
-          .pipe(createGunzip())
-          .pipe(createWriteStream(`${dir}/${compressed.replace('.gz', '')}`))
-          .on('finish', resolve),
-      );
-    }
-  }
 
   for (const userAgentId of userAgentIds) {
     const flags = analyze.addIndividual(`${assignmentsDataDir}/individual`, userAgentId);
@@ -47,6 +33,7 @@ export default async function analyzeAssignmentResults(
   }
 
   const testResults = analyze.generateTestResults();
+  (testResults as any).__NOT_COLLECTED__ = analyze.notCollected;
   (testResults as any).__SCORING__ =
     'Scores are on scale of 0 (low) to 100 (high) on how "human" the traffic looks. 0 are fails.';
   (testResults as any).__NOTE__ =

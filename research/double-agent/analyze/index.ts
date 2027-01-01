@@ -34,6 +34,7 @@ export default class Analyze {
   public plugins: Plugin[] = [];
 
   // per user agent, the plugins it couldn't be scored on: no collected data, or no probes for it (#217)
+  public readonly notCollected: Record<string, string[]> = {};
   public readonly incompleteByUserAgentId: { [userAgentId: string]: string[] } = {};
 
   private readonly probesDataDir: string;
@@ -58,9 +59,18 @@ export default class Analyze {
     this.incompleteByUserAgentId[userAgentId] = incomplete;
     const profileDir = Path.join(individualsDir, userAgentId, 'raw-data');
     const profilePathsMap = extractProfilePathsMap(profileDir, userAgentId);
+    const file = Path.join(individualsDir, userAgentId, 'assignment.json');
+    const assigned = Fs.existsSync(file)
+      ? JSON.parse(Fs.readFileSync(file, 'utf8')).pagesByPlugin
+      : null;
+    const notCollected = (this.notCollected[userAgentId] = [] as string[]);
 
     for (const plugin of this.plugins) {
       if (!plugin.runIndividual) continue;
+      if (assigned && !Object.prototype.hasOwnProperty.call(assigned, plugin.id)) {
+        notCollected.push(plugin.id);
+        continue;
+      }
       const profilePath = profilePathsMap[plugin.id]?.[userAgentId];
       // no data, or nothing to score it against: the plugin didn't pass, it wasn't scored
       if (!profilePath || !plugin.hasProbesFor(userAgentId)) {
