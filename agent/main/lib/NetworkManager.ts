@@ -31,6 +31,9 @@ interface IResourcePublishing {
   emitTimeout?: NodeJS.Timeout;
   isPublished?: boolean;
   isDetailsEmitted?: boolean;
+  hasExtraInfo?: boolean;
+  earlyHeaders?: RequestWillBeSentExtraInfoEvent['headers'][];
+  awaitingHeaders?: IBrowserResourceRequest[];
 }
 
 const mbBytes = 1028 * 1028;
@@ -404,6 +407,10 @@ export default class NetworkManager extends TypedEventEmitter<IBrowserNetworkEve
         this.redirectsById.set(resource.browserRequestId, [...existingRedirects, existing]);
         publishing.isPublished = false;
         publishing.isDetailsEmitted = false;
+        if (networkRequest.redirectHasExtraInfo && !publishing.hasExtraInfo) {
+          (publishing.awaitingHeaders ??= []).push(existing);
+        }
+        publishing.hasExtraInfo = false;
         clearTimeout(publishing.emitTimeout);
         publishing.emitTimeout = undefined;
       } else {
@@ -414,6 +421,11 @@ export default class NetworkManager extends TypedEventEmitter<IBrowserNetworkEve
 
     this.requestsById.set(resource.browserRequestId, resource);
     this.mergeRequestHeaders(resource, networkRequest.request.headers);
+    const early = publishing.earlyHeaders?.shift();
+    if (early) {
+      this.mergeRequestHeaders(resource, early);
+      publishing.hasExtraInfo = true;
+    }
 
     this.emitResourceRequested(resource.browserRequestId);
   }
@@ -424,20 +436,23 @@ export default class NetworkManager extends TypedEventEmitter<IBrowserNetworkEve
     const requestId = networkRequest.requestId;
     if (this.requestIdsToIgnore.has(requestId)) return;
 
-    let resource = this.requestsById.get(requestId);
-    if (!resource) {
-      // the rest arrives with requestWillBeSent
-      resource = {} as IBrowserResourceRequest;
-      this.requestsById.set(requestId, resource);
+    const publishing = this.getOrCreatePublishing(requestId);
+    // Chrome reuses the request ID across hops. Extra-info events are ordered
+    // separately and can arrive on either side of the corresponding request.
+    const previous = publishing.awaitingHeaders?.shift();
+    if (previous) {
+      this.mergeRequestHeaders(previous, networkRequest.headers);
+      return;
     }
 
+    const resource = this.requestsById.get(requestId);
+    if (!resource || !publishing.hasRequestWillBeSentEvent || publishing.hasExtraInfo) {
+      (publishing.earlyHeaders ??= []).push(networkRequest.headers);
+      return;
+    }
+    publishing.hasExtraInfo = true;
     this.mergeRequestHeaders(resource, networkRequest.headers);
-
-    const hasNetworkRequest =
-      this.requestPublishingById.get(requestId)?.hasRequestWillBeSentEvent === true;
-    if (hasNetworkRequest) {
-      this.doEmitResourceRequested(resource.browserRequestId);
-    }
+    this.doEmitResourceRequested(resource.browserRequestId);
   }
 
   private mergeRequestHeaders(
