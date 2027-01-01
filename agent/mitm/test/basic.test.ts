@@ -659,7 +659,8 @@ describe('basic MitM tests', () => {
     session.interceptorHandlers.push({
       urls: [/\/local-only$/],
       handlerFn: async (_url, _type, _request, res) => {
-        res.end('handled locally');
+        (res as http.ServerResponse).write('handled ');
+        res.end(Buffer.from('locally'));
         return true;
       },
     });
@@ -667,6 +668,15 @@ describe('basic MitM tests', () => {
       Helpers.httpGet(`${httpServer.url}local-only`, proxyHost, proxyCredentials),
     ).resolves.toBe('handled locally');
     expect(onresponse.mock.calls.at(-1)?.[0].wasIntercepted).toBe(true);
+    const local = onresponse.mock.calls.at(-1)?.[0];
+    expect(local.body.toString()).toBe('handled locally');
+    expect(local.response.bodyBytes).toBe(Buffer.byteLength('handled locally'));
+    session.interceptorHandlers.push({ urls: [/\/default-only$/] });
+    await Helpers.httpGet(`${httpServer.url}default-only`, proxyHost, proxyCredentials);
+    const empty = onresponse.mock.calls.at(-1)?.[0];
+    expect(empty.response.statusCode).toBe(200);
+    expect(empty.response.bodyBytes).toBe(0);
+    expect(empty.response.headers['Content-Type']).toBe('text/html');
     expect(onError).not.toHaveBeenCalled();
     mocks.HeadersHandler.determineResourceType.mockImplementation(async () => ({}) as any);
 
