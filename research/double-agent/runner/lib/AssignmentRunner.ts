@@ -12,6 +12,7 @@ export default class AssignmentRunner {
     private userAgentsToTestPath: string,
     private assignmentsDataOutDir: string,
     runnerConcurrency = 5,
+    private readonly assignmentType?: IAssignment['type'],
   ) {
     this.queue = new Queue({ concurrency: runnerConcurrency });
   }
@@ -50,10 +51,11 @@ export default class AssignmentRunner {
     console.log(`run all assignments for runner: ${runnerID}!`);
 
     const assignmentsClient = new AssignmentsClient(`runner-${runnerID}`);
-    const assignments = await assignmentsClient.start({
+    const available = await assignmentsClient.start({
       userAgentsToTestPath: this.userAgentsToTestPath,
     });
 
+    const assignments = available.filter(x=>!this.assignmentType || x.type===this.assignmentType);
     const errors: Error[] = [];
     for (const { id: assignmentId } of assignments) {
       void this.queue.add(async () => {

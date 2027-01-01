@@ -10,13 +10,31 @@ function researchScripts(): { file: string; text: string }[] {
   const env = Object.fromEntries(
     Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')),
   );
-  const files = execFileSync('git', ['ls-files', '-z', '--', '*.sh', '*.ps1', '*package.json'], {
-    cwd: researchDir,
-    encoding: 'utf8',
-    env,
-  })
-    .split('\0')
-    .filter(Boolean);
+  let files: string[];
+  try {
+    files = execFileSync('git', ['ls-files', '-z', '--', '*.sh', '*.ps1', '*package.json'], {
+      cwd: researchDir,
+      encoding: 'utf8',
+      env,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+      .split('\0')
+      .filter(Boolean);
+  } catch (error) {
+    // Source archives lack repository metadata. Walk sources without following dependency links.
+    files = [];
+    function visit(dir: string): void {
+      for (const item of Fs.readdirSync(dir, { withFileTypes: true })) {
+        if (['node_modules', '.git', 'dist', 'build'].includes(item.name)) continue;
+        const file = Path.join(dir, item.name);
+        if (item.isDirectory()) visit(file);
+        else if (item.isFile() && /(?:\.sh|\.ps1|package\.json)$/.test(item.name))
+          files.push(Path.relative(researchDir, file).split(Path.sep).join('/'));
+      }
+    }
+    visit(researchDir);
+    if (!files.length) throw error;
+  }
   return files.map(file => {
     const text = Fs.readFileSync(Path.join(researchDir, file), 'utf8');
     if (!file.endsWith('package.json')) return { file, text };

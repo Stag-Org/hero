@@ -46,7 +46,7 @@ export default class ControlBrowser {
 
   public async close(): Promise<void> {
     if (!this.process) return;
-    if (this.process.exitCode === null && this.process.signalCode === null) {
+    if (this.process.pid && this.process.exitCode === null && this.process.signalCode === null) {
       try {
         // the whole process group: Chrome's renderer and GPU processes too
         process.kill(-this.process.pid, 'SIGTERM');
@@ -98,15 +98,26 @@ export default class ControlBrowser {
       delete env[name];
     }
 
-    this.process = spawn(this.executablePath, args, {
-      env,
-      // --remote-debugging-pipe: Chrome reads commands on fd 3 and writes on fd 4
-      stdio: withPipe ? ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] : 'ignore',
-      detached: true,
-    });
-    this.exited = new Promise(resolve => {
-      this.process.once('exit', () => resolve());
-      this.process.once('error', () => resolve());
-    });
+    try {
+      this.process = spawn(this.executablePath, args, {
+        env,
+        // --remote-debugging-pipe: Chrome reads commands on fd 3 and writes on fd 4
+        stdio: withPipe ? ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] : 'ignore',
+        detached: true,
+      });
+      this.exited = new Promise(resolve => {
+        this.process.once('exit', () => resolve());
+        this.process.once('error', () => resolve());
+      });
+      await new Promise<void>((resolve, reject) => {
+        this.process.once('spawn', resolve);
+        this.process.once('error', reject);
+      });
+    } catch (error) {
+      if (this.process) await this.close();
+      else
+        await Fs.promises.rm(this.userDataDir, { recursive: true, force: true }).catch(() => null);
+      throw error;
+    }
   }
 }

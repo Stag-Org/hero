@@ -70,7 +70,13 @@ describeSuite('DoubleAgent pool', () => {
       return hero;
     }, skipped);
     const dataDir = Path.join(workDir, 'hero');
-    await runAssignments(heroFactory, userAgentsToTestPath, dataDir, 5);
+    await runAssignments(
+      heroFactory,
+      userAgentsToTestPath,
+      dataDir,
+      Math.min(5, poolSize),
+      'OverTime',
+    );
     runErrors = heroFactory.errors;
     report = analyzePool(dataDir);
     report.chrome = engine.fullVersion;
@@ -87,9 +93,11 @@ describeSuite('DoubleAgent pool', () => {
       const summary = [
         `DoubleAgent pool: ${report.sessions} Hero sessions as ${profileId}, Chrome ${report.chrome}`,
         `Fingerprints: ${fingerprints.distinct} distinct of ${fingerprints.collected}; the most common is ` +
-          `${Math.round(fingerprints.largestShare * 100)}% of sessions; DoubleAgent over-time score ${fingerprints.doubleAgentScore}`,
+          `${Math.round(fingerprints.largestShare * 100)}% of collected observations; DoubleAgent over-time score ${fingerprints.doubleAgentScore}`,
         `TLS: ${tls.distinctJa4} JA4 across ${tls.collected} sessions. HTTP/2: ${http2.distinctAkamai} Akamai fingerprints across ${http2.collected}`,
-        `Pacing: ${pacing.pagesPerMinute} pages a minute over ${pacing.minutes} min; shortest gap between pages ${pacing.shortestPageGapMs} ms`,
+        pacing.recordedSessions !== report.sessions || !pacing.recordedSessions
+          ? `Pacing unavailable. Request logs cover ${pacing.recordedSessions} of ${report.sessions} sessions.`
+          : `Pacing: ${pacing.pagesPerMinute} pages a minute over ${pacing.minutes} min; shortest gap between pages ${pacing.shortestPageGapMs} ms`,
       ].join('\n');
       Fs.writeFileSync(Path.join(dir, 'doubleagent-pool-summary.txt'), `${summary}\n`);
       Fs.writeFileSync(
@@ -105,6 +113,7 @@ describeSuite('DoubleAgent pool', () => {
   it('runs every session', () => {
     expect(runErrors.slice(0, 5)).toEqual([]);
     expect(report.sessions).toBe(poolSize);
+    expect(report.pacing.recordedSessions).toBe(poolSize);
     expect(report.fingerprints.collected).toBe(poolSize);
     expect(report.tls.collected).toBe(poolSize);
     expect(report.http2.collected).toBe(poolSize);

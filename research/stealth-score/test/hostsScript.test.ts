@@ -25,6 +25,13 @@ const read = (): string => Fs.readFileSync(hostsFile, 'utf8');
 
 // the script is for macOS and Linux
 describe.skipIf(process.platform === 'win32')('the DoubleAgent hosts script', () => {
+  test('removal preserves an unrelated file without a final newline', () => {
+    const input = '127.0.0.1 localhost';
+    Fs.writeFileSync(hostsFile, input);
+    expect(run('remove')).toBe(0);
+    expect(read()).toBe(input);
+  });
+
   test('adds the names once, and removing them restores the file', () => {
     Fs.writeFileSync(hostsFile, original);
     expect(run('status')).toBe(1);
