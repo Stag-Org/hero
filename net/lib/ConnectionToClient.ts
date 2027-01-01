@@ -72,11 +72,13 @@ export default class ConnectionToClient<
 
     const startTime = Date.now();
     let data: any;
+    let errorAsData = false;
     try {
       const handler = this.apiHandlers[command];
       if (!handler) throw new Error(`Unknown api requested: ${String(command)}`);
       this.emit('request', { request: apiRequest });
       data = await handler(...args);
+      errorAsData = data instanceof Error;
     } catch (err) {
       const error = err instanceof Error ? err : new Error(String(err));
       error.stack ??= error.message;
@@ -86,6 +88,7 @@ export default class ConnectionToClient<
 
     const response: ICoreResponsePayload<IClientApiHandlers, T> = {
       responseId: messageId,
+      ...(errorAsData ? { errorAsData: true as const } : {}),
       data,
     };
     this.emit('response', {
