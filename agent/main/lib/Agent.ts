@@ -88,9 +88,7 @@ export default class Agent extends TypedEventEmitter<{ close: void }> {
     if (pool) {
       this.pool = pool;
     } else {
-      const ownPool = new Pool({ maxConcurrentAgents: 1 });
-      this.pool = ownPool;
-      this.events.once(this, 'close', () => ownPool.close());
+      this.pool = new Pool({ maxConcurrentAgents: 1 });
       this.closeBrowserOnClose = true;
     }
 
@@ -142,9 +140,6 @@ export default class Agent extends TypedEventEmitter<{ close: void }> {
       if (this.isClosing) {
         if (this.closeBrowserOnClose) await browser.close();
         throw new Error('Agent closed');
-      }
-      if (this.closeBrowserOnClose) {
-        this.events.once(this, 'close', () => browser.close());
       }
       this.events.once(browser, 'close', () => this.close());
 
@@ -237,6 +232,16 @@ export default class Agent extends TypedEventEmitter<{ close: void }> {
       this.isolatedMitm?.close();
     } catch (error) {
       this.logger.warn('Agent.CloseIsolatedError', { error });
+    }
+
+    // A standalone agent owns the pool, which in turn owns every browser it launched.
+    // Event listeners are not awaited, so join pool shutdown before settling close.
+    if (this.closeBrowserOnClose) {
+      try {
+        await this.pool.close();
+      } catch (error) {
+        this.logger.warn('Agent.ClosePoolError', { error });
+      }
     }
 
     try {
