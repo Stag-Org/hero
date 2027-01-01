@@ -79,6 +79,8 @@ function connectToLocalCore(maxConcurrentClientCount?: number): ConnectionToHero
 /** One Hero session driven by one MCP session. Created when the first tool needs a browser. */
 export default class HeroMcpSession {
   public pagesLoaded = 0;
+  private readonly reservations = new Set<symbol>();
+  private documents = new WeakMap<Tab, number>();
   private hero: Hero | null = null;
   private localClient?: ConnectionToHeroCore;
   private heroPromise: Promise<Hero> | null = null;
@@ -171,6 +173,8 @@ export default class HeroMcpSession {
     this.generation += 1;
     this.heroPromise = null;
     this.pagesLoaded = 0;
+    this.reservations.clear();
+    this.documents = new WeakMap();
     const owned = this.localClient;
     this.localClient = undefined;
     try {
@@ -194,18 +198,38 @@ export default class HeroMcpSession {
     }
     this.assertDomainAllowed(parsed.href);
     this.assertPageBudget();
-    const hero = await this.getHero();
-    this.pagesLoaded += 1;
-    await hero.goto(parsed.href, { timeoutMs: this.timeoutMs });
+    const reservation = Symbol();
+    this.reservations.add(reservation);
+    let hero: Hero;
+    try {
+      hero = await this.getHero();
+      await hero.goto(parsed.href, { timeoutMs: this.timeoutMs });
+      if (!this.reservations.has(reservation)) throw new ToolError('Session closed.');
+      this.pagesLoaded += 1;
+    } finally {
+      this.reservations.delete(reservation);
+    }
     await this.waitForPage(hero.activeTab);
+    this.documents.set(hero.activeTab, await this.documentTime(hero.activeTab));
     // describePage applies the domain rules to where the tab ended up (after redirects)
     return await this.describePage(hero.activeTab);
   }
 
   public async back(): Promise<string> {
     const hero = await this.getHero();
+    const before = await this.documentTime(hero.activeTab);
     await hero.goBack({ timeoutMs: this.timeoutMs });
     await this.waitForPage(hero.activeTab);
+    const after = await this.documentTime(hero.activeTab);
+    this.documents.set(hero.activeTab, after);
+    if (after !== before) {
+      this.pagesLoaded += 1;
+      if (this.options.maxPages !== undefined && this.pagesLoaded > this.options.maxPages) {
+        this.pagesLoaded -= 1;
+        await hero.goForward({ timeoutMs: this.timeoutMs }).catch(() => null);
+        throw new ToolError('This session has used its page budget.');
+      }
+    }
     // describePage applies the domain rules to the page the history went back to
     return await this.describePage(hero.activeTab);
   }
@@ -345,8 +369,10 @@ export default class HeroMcpSession {
     const tab = await this.getTab();
     if (condition.navigation) {
       await tab.waitForLocation('change', { timeoutMs });
-      this.pagesLoaded += 1;
       await this.waitForPage(tab);
+      const time = await this.documentTime(tab);
+      if (time !== this.documents.get(tab)) this.pagesLoaded += 1;
+      this.documents.set(tab, time);
       await this.checkLocation(tab);
       return await this.describePage(tab);
     }
@@ -440,7 +466,7 @@ export default class HeroMcpSession {
 
   private assertPageBudget(): void {
     const max = this.options.maxPages;
-    if (max !== undefined && this.pagesLoaded >= max) {
+    if (max !== undefined && this.pagesLoaded + this.reservations.size >= max) {
       throw new ToolError(`This session has used its budget of ${max} pages.`);
     }
   }
@@ -480,7 +506,7 @@ export default class HeroMcpSession {
     const hero = await this.getHero();
     const tab = await this.getTab();
     const element = await this.getElement(tab, Number(ref));
-    const urlBefore = withoutHash(await tab.url);
+    const before = await this.documentTime(tab);
     const tabsBefore = (await hero.tabs).length;
 
     const actionNote = await action(hero, element, tab);
@@ -490,24 +516,35 @@ export default class HeroMcpSession {
     const notes: string[] = actionNote ? [actionNote] : [];
     const tabs = await hero.tabs;
     await Promise.all(tabs.map(candidate => this.observe(candidate)));
-    if (tabs.length > tabsBefore) {
-      const newTab = tabs[tabs.length - 1];
-      await newTab.waitForPaintingStable({ timeoutMs: this.timeoutMs }).catch(() => null);
+    const after = await this.documentTime(tab);
+    this.documents.set(tab, after);
+    if (after !== before) {
+      this.pagesLoaded += 1;
+      await this.waitForPage(tab);
+      await this.checkLocation(tab);
+    }
+    for (let i = tabsBefore; i < tabs.length; i++) {
+      const newTab = tabs[i];
+      await this.waitForPage(newTab);
       const newUrl = await newTab.url;
       if (!this.isLocationAllowed(newUrl)) {
         await newTab.close();
         notes.push(`A new tab to ${newUrl} was closed: not allowed by the domain rules.`);
-      } else {
-        notes.push(
-          `It opened a new tab (${tabs.length - 1}): ${newUrl}. Use switch_tab to read it.`,
-        );
+        continue;
       }
-    }
-
-    if (withoutHash(await tab.url) !== urlBefore) {
-      this.pagesLoaded += 1;
-      await this.waitForPage(tab);
-      await this.checkLocation(tab);
+      if (newUrl !== 'about:blank') {
+        if (
+          this.options.maxPages !== undefined &&
+          this.pagesLoaded + this.reservations.size >= this.options.maxPages
+        ) {
+          await newTab.close();
+          notes.push('A new tab was closed because the page budget was exhausted.');
+          continue;
+        }
+        this.pagesLoaded += 1;
+        this.documents.set(newTab, await this.documentTime(newTab));
+      }
+      notes.push(`It opened a new tab (${i}): ${newUrl}. Use switch_tab to read it.`);
     }
     return [`Done. ${await this.describePage(tab)}`, ...notes].join('\n');
   }
@@ -547,6 +584,10 @@ export default class HeroMcpSession {
     );
   }
 
+  private async documentTime(tab: Tab): Promise<number> {
+    return await tab.getJsValue<number>('performance.timeOrigin', { world: 'isolated' });
+  }
+
   private async waitForPage(tab: Tab): Promise<void> {
     await tab.waitForPaintingStable({ timeoutMs: this.timeoutMs }).catch(() => null);
   }
@@ -557,10 +598,6 @@ export default class HeroMcpSession {
     await this.leaveIfNotAllowed(tab, url);
     return `Page: ${title || '(no title)'} (${url})`;
   }
-}
-
-function withoutHash(url: string): string {
-  return url.split('#')[0];
 }
 
 /** The host of an http(s) URL, else its scheme, for messages. */
