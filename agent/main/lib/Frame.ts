@@ -657,7 +657,24 @@ export default class Frame extends TypedEventEmitter<IFrameEvents> implements IF
       loader.setNavigationResult(frame.url);
     }
 
-    if (this.isDefaultUrl && this.parentId && !this.navigations.top) {
+    if (
+      this.parentId &&
+      frame.url === 'about:srcdoc' &&
+      this.navigations.top?.loaderId !== loader.id
+    ) {
+      // Inline documents have a loader and lifecycle events but no network request.
+      const entry = this.navigations.onNavigationRequested(
+        'newFrame',
+        this.url ?? frame.url,
+        0,
+        loader.id,
+      );
+      if (entry) {
+        entry.finalUrl = this.url ?? frame.url;
+        entry.resourceIdResolvable.resolve(-1);
+        this.navigations.setPageReady(entry, Date.now());
+      }
+    } else if (this.isDefaultUrl && this.parentId && !this.navigations.top) {
       // (an unset url is Chrome's empty frame url)
       const top = this.navigations.onNavigationRequested('newFrame', this.url ?? '', 0, loader.id);
       if (top) this.navigations.setPageReady(top, Date.now());
@@ -786,7 +803,10 @@ export default class Frame extends TypedEventEmitter<IFrameEvents> implements IF
       }
     }
 
-    if (loaderId !== this.defaultLoaderId) {
+    if (
+      loaderId !== this.defaultLoaderId ||
+      this.navigationLoadersById[loaderId].url === 'about:srcdoc'
+    ) {
       this.triggerLifecycleEvent(name, this.navigationLoadersById[loaderId], timestamp);
     }
   }
