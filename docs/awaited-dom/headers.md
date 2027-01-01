@@ -39,13 +39,19 @@ Deletes a header from a <code>Headers</code> object.
 
 Returns an <code>iterator</code> allowing to go through all key/value pairs contained in this object.
 
-#### **Returns**: `Promise<>`
+#### **Returns**: `Promise<IterableIterator<[string, string]>>`
 
-### .forEach *()* <div class="specs"><i>W3C</i></div> {#forEach}
+### .forEach *(callbackfn, thisArg?)* <div class="specs"><i>W3C</i></div> {#forEach}
 
 Executes a provided function once for each array element.
 
-#### **Returns**: `Promise<>`
+#### **Arguments**:
+
+
+ - callbackfn `(value: string, key: string, parent: Headers) => void`. Called once for each entry.
+ - thisArg `any`. Optional receiver for callbackfn.
+
+#### **Returns**: `Promise<void>`
 
 ### .get *(name)* <div class="specs"><i>W3C</i></div> {#get}
 
@@ -73,7 +79,7 @@ Returns a boolean stating whether a <code>Headers</code> object contains a certa
 
 Returns an <code>iterator</code> allowing you to go through all keys of the key/value pairs contained in this object.
 
-#### **Returns**: `Promise<>`
+#### **Returns**: `Promise<IterableIterator<string>>`
 
 ### .set *(name, value)* <div class="specs"><i>W3C</i></div> {#set}
 
@@ -91,4 +97,4 @@ Sets a new value for an existing header inside a <code>Headers</code> object, or
 
 Returns an <code>iterator</code> allowing you to go through all values of the key/value pairs contained in this object.
 
-#### **Returns**: `Promise<>`
+#### **Returns**: `Promise<IterableIterator<string>>`

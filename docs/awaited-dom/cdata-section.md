@@ -200,7 +200,7 @@ Breaks the node into two nodes at a specified offset.
 
  - offset `number`. The index immediately before which to break the text node.
 
-#### **Returns**: `Promise<SuperText>`
+#### **Returns**: [`Promise<SuperText>`](./super-text.md)
 
 ### .substringData *(offset, count)* <div class="specs"><i>W3C</i></div> {#substringData}
 

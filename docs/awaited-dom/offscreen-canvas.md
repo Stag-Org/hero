@@ -36,7 +36,7 @@ Creates a <code>Blob</code> object representing the image contained in the canva
       <li><code>**quality**</code>: A `number`&nbsp;between&nbsp;<code>0</code>&nbsp;and&nbsp;<code>1</code>&nbsp;indicating image quality if the&nbsp;<code>type</code>&nbsp;option is&nbsp;<code>image/jpeg</code>&nbsp;or&nbsp;<code>image/webp</code>. If this argument is anything else, the default value for image quality is used. Other arguments are ignored.</li>
      </ul>
 
-#### **Returns**: `Promise<Blob>`
+#### **Returns**: [`Promise<Blob>`](./blob.md)
 
 ### .transferToImageBitmap *()* <div class="specs"><i>W3C</i></div> {#transferToImageBitmap}
 

@@ -23,7 +23,7 @@ Returns a <code>Attr</code>, corresponding to the given name.
 
  - qualifiedName `string`. <code>name</code> is the name of the desired attribute
 
-#### **Returns**: `Promise<Attr>`
+#### **Returns**: [`Promise<Attr>`](./attr.md)
 
 ### .getNamedItemNS *(namespace, localName)* <div class="specs"><i>W3C</i></div> {#getNamedItemNS}
 
@@ -35,7 +35,7 @@ Returns a <code>Attr</code> identified by a namespace and related local name.
  - namespace `string`. Needs content.
  - localName `string`. Needs content.
 
-#### **Returns**: `Promise<Attr>`
+#### **Returns**: [`Promise<Attr>`](./attr.md)
 
 ### .item *(index)* <div class="specs"><i>W3C</i></div> {#item}
 
@@ -46,7 +46,7 @@ Returns the <code>Attr</code> at the given index, or <code>null</code> if the in
 
  - index `number`. Needs content.
 
-#### **Returns**: `Promise<Attr>`
+#### **Returns**: [`Promise<Attr>`](./attr.md)
 
 ## Unimplemented Specs
 

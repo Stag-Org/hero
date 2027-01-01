@@ -78,7 +78,7 @@ Is a `string` that reflects the&nbsp;<code>srclang</code>&nbsp;HTML attribute,&n
 
 Returns <code>TextTrack</code> is the track element's text track data.
 
-#### **Type**: `Promise<TextTrack>`
+#### **Type**: [`Promise<TextTrack>`](./text-track.md)
 
 ### elem.accessKey <div class="specs"><i>W3C</i></div> {#accessKey}
 
@@ -577,7 +577,7 @@ Retrieves the node representation of the named attribute from the current node a
 
  - qualifiedName `string`. <code>attrName</code> is a string containing the name of the attribute.
 
-#### **Returns**: `Promise<Attr>`
+#### **Returns**: [`Promise<Attr>`](./attr.md)
 
 ### elem.getAttributeNodeNS *(namespace, localName)* <div class="specs"><i>W3C</i></div> {#getAttributeNodeNS}
 
@@ -589,7 +589,7 @@ Retrieves the node representation of the attribute with the specified name and n
  - namespace `string`. <code>namespace</code> is a string specifying the namespace of the attribute.
  - localName `string`. <code>nodeName</code> is a string specifying the name of the attribute.
 
-#### **Returns**: `Promise<Attr>`
+#### **Returns**: [`Promise<Attr>`](./attr.md)
 
 ### elem.getAttributeNS *(namespace, localName)* <div class="specs"><i>W3C</i></div> {#getAttributeNS}
 
@@ -607,7 +607,7 @@ Retrieves the value of the attribute with the specified name and namespace, from
 
 Returns the size of an element and its position relative to the viewport.
 
-#### **Returns**: `Promise<DOMRect>`
+#### **Returns**: [`Promise<DOMRect>`](./dom-rect.md)
 
 ### elem.getClientRects *()* <div class="specs"><i>W3C</i></div> {#getClientRects}
 
