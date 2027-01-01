@@ -67,7 +67,7 @@ export default class Plugins implements IUnblockedPlugins {
   }
 
   public readonly instances: IUnblockedPlugin[] = [];
-  private readonly configuring: Promise<void>[] = [];
+  private readonly configuring = new Set<Promise<void>>();
 
   private hooksByName: { [K in keyof IUnblockedPlugin]-?: NonNullable<IUnblockedPlugin[K]>[] } = {
     configure: [],
@@ -151,10 +151,11 @@ export default class Plugins implements IUnblockedPlugins {
    * agent never starts a plugin before it is configured (#202). A configure that fails is logged.
    */
   public async waitForConfigured(): Promise<void> {
-    while (this.configuring.length) {
+    // Keep pending hooks visible to every concurrent waiter, including late registrations.
+    while (this.configuring.size) {
       const pending = [...this.configuring];
-      this.configuring.length = 0;
       await Promise.all(pending);
+      for (const hook of pending) this.configuring.delete(hook);
     }
   }
 
@@ -220,7 +221,13 @@ export default class Plugins implements IUnblockedPlugins {
   // BROWSER EMULATORS
 
   public async configure(profile: IEmulationProfile): Promise<void> {
-    await Promise.all(this.hooksByName.configure.map(fn => fn(profile)));
+    // A synchronous throw must not skip later plugins, and an early rejection
+    // must not release startup while another hook is still configuring.
+    const results = await Promise.allSettled(
+      this.hooksByName.configure.map(async fn => fn(profile)),
+    );
+    const failure = results.find(result => result.status === 'rejected');
+    if (failure) throw failure.reason;
   }
 
   public async onNewBrowser(browser: IBrowser, launchArgs: IBrowserUserConfig): Promise<void> {
@@ -334,7 +341,7 @@ export default class Plugins implements IUnblockedPlugins {
   }
 
   private trackConfigure(promise: Promise<unknown>): void {
-    this.configuring.push(
+    this.configuring.add(
       promise.then(
         () => undefined,
         error => {
