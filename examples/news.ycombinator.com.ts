@@ -5,7 +5,7 @@ import Hero from '@stag-org/hero';
 // @stag-org/hero-playground to run Core in this process.
 
 async function run() {
-  const hero = new Hero({ userAgent: '~ chrome = 89' });
+  const hero = new Hero();
   try {
     await hero.goto('https://news.ycombinator.com/');
     await hero.waitForPaintingStable();
@@ -23,10 +23,10 @@ async function run() {
       await hero.interact({
         move: story,
       });
+      const titleElem = await story.querySelector('.titleline > a, a.storylink, a.titlelink');
+      if (!titleElem || !extraElem) continue;
       const record: any = {};
       records.push(record);
-
-      const titleElem = await story.querySelector('a.storylink');
 
       record.score = parseInt(
         (await extraElem.querySelector('.score').textContent.catch(() => '0')) ?? '0',
@@ -40,7 +40,7 @@ async function run() {
 
       const links = [...(await extraElem.querySelectorAll('.subtext > a'))];
       const commentsLink = links[links.length - 1];
-      const commentText = (await commentsLink.textContent) ?? '';
+      const commentText = (await commentsLink?.textContent) ?? '';
       const commentCount = commentText.trim().match(/(\d+)\s/);
       record.commentCount =
         commentText.includes('comment') && commentCount ? parseInt(commentCount[0], 10) : 0;
