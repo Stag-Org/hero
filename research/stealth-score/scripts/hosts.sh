@@ -75,6 +75,10 @@ case "${1:-}" in
     echo "Added to $hosts_file: $absent"
     ;;
   remove)
+    if [ "$(missing)" = "$names" ]; then
+      echo "$hosts_file has none of DoubleAgent's host names."
+      exit 0
+    fi
     edited="$(mktemp)"
     trap 'rm -f "$edited"' EXIT
     without_names >"$edited"

@@ -100,3 +100,11 @@ test('rejects, rather than exiting the process, when an assignment cannot be act
   expect(AssignmentsClient.prototype.activate).toHaveBeenCalledTimes(1);
   expect(runnerFactory.stopFactory).toHaveBeenCalled();
 });
+
+test('a limited workload activates only the requested assignment type', async () => {
+  vi.mocked(AssignmentsClient.prototype.start).mockResolvedValue([
+    {id:'first',type:'Individual'}, {id:'second',type:'OverTime'},
+  ] as IAssignment[]);
+  await new AssignmentRunner(factory(),'input.json','assignments',1,'OverTime').run();
+  expect(ran).toEqual(['second']);
+});

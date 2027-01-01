@@ -29,6 +29,7 @@ export interface IPoolReport {
   tls: { collected: number; distinctJa4: number };
   http2: { collected: number; distinctAkamai: number };
   pacing: {
+    recordedSessions: number;
     // from the first request of the first session to the last request of the last
     minutes: number;
     pagesPerMinute: number;
@@ -50,6 +51,7 @@ export function analyzePool(dataDir: string): IPoolReport {
   let fingerprintsCollected = 0;
   let tlsCollected = 0;
   let http2Collected = 0;
+  let recordedSessions = 0;
   const pageTimes: number[] = [];
   let shortestPageGapMs = Infinity;
 
@@ -88,7 +90,9 @@ export function analyzePool(dataDir: string): IPoolReport {
       const documents = requests
         .filter(x => x.resourceType === 'Document')
         .map(x => new Date(x.time).getTime())
+        .filter(Number.isFinite)
         .sort((a, b) => a - b);
+      if (documents.length) recordedSessions++;
       pageTimes.push(...documents);
       for (let i = 1; i < documents.length; i += 1) {
         shortestPageGapMs = Math.min(shortestPageGapMs, documents[i] - documents[i - 1]);
@@ -122,6 +126,7 @@ export function analyzePool(dataDir: string): IPoolReport {
     tls: { collected: tlsCollected, distinctJa4: ja4s.size },
     http2: { collected: http2Collected, distinctAkamai: akamais.size },
     pacing: {
+      recordedSessions,
       minutes: round(minutes),
       pagesPerMinute: minutes ? round(pageTimes.length / minutes) : 0,
       shortestPageGapMs: Number.isFinite(shortestPageGapMs) ? shortestPageGapMs : 0,
