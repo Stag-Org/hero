@@ -161,7 +161,15 @@ export default class Pool extends TypedEventEmitter<{
     hooks: IHooksProvider & { profile?: IEmulationProfile },
     launchArgs?: IBrowserUserConfig,
   ): Promise<Browser> {
+    // Capture the actual owner before queueing. Manual callers may supply an id
+    // without registering an Agent, and ids can be reused after a close.
+    const owner = this.agentsById.get(agentId);
+    const checkOwner = () => {
+      if (owner && this.agentsById.get(agentId) !== owner)
+        throw new CanceledPromiseError('Agent closed while waiting for a browser');
+    };
     return await this.browserCreationQueue.run(async () => {
+      checkOwner();
       if (this.isClosing) throw new CanceledPromiseError('Browser pool shutting down');
       launchArgs ??= {};
       // You can't proxy browser contexts if the top level proxy isn't enabled
@@ -173,6 +181,7 @@ export default class Pool extends TypedEventEmitter<{
       if (needsBrowserLevelProxy) {
         launchArgs.proxyPort ??= this.sharedMitmProxy?.port;
       }
+      checkOwner();
       const browser = new Browser(engine, hooks, launchArgs);
 
       for (const existingBrowser of this.browsersById.values()) {
@@ -212,17 +221,21 @@ export default class Pool extends TypedEventEmitter<{
         'new-context',
         this.watchForContextPagesClosed.bind(this),
       );
-      this.events.on(browser, 'new-session', this.onSession.bind(this));
-      this.events.once(browser, 'close', () => this.onBrowserClosed(browser.id, contextEvent));
+      const sessionEvent = this.events.on(browser, 'new-session', this.onSession.bind(this));
+      const closeEvent = this.events.once(browser, 'close', () =>
+        this.onBrowserClosed(browser.id, contextEvent, sessionEvent),
+      );
 
       try {
         await browser.launch();
+        checkOwner();
         if (this.isClosing) throw new CanceledPromiseError('Browser pool shutting down');
       } catch (error) {
         this.browsersById.delete(browser.id);
         delete this.agentsByBrowserId[browser.id];
         delete this.browserIdByAgentId[agentId];
         await browser.close().catch(() => null);
+        this.events.off(contextEvent, sessionEvent, closeEvent);
         throw error;
       }
       this.emit('browser-launched', { browser });
@@ -309,6 +322,17 @@ export default class Pool extends TypedEventEmitter<{
       this.agentsByBrowserId[browserId] -= 1;
       if (this.agentsByBrowserId[browserId] === 0) {
         delete this.agentsByBrowserId[browserId];
+        const browser = this.browsersById.get(browserId);
+        // These browsers are excluded from reuse, even when idle.
+        if (
+          !this.isClosing &&
+          browser &&
+          (browser.usesDefaultContext || browser.allowExternalDriver)
+        ) {
+          void browser
+            .close()
+            .catch(error => this.logger.warn('Pool.CloseDedicatedBrowserError', { error }));
+        }
       }
       delete this.browserIdByAgentId[closedAgentId];
     }
@@ -357,14 +381,14 @@ export default class Pool extends TypedEventEmitter<{
 
   private async onBrowserClosed(
     browserId: string,
-    contextEvent: IRegisteredEventListener,
+    ...listeners: IRegisteredEventListener[]
   ): Promise<void> {
     if (this.isClosing) return;
     for (const agent of this.agentsById.values()) {
       if (agent.browserContext?.browserId === browserId) await agent.close();
     }
 
-    if (contextEvent) this.events.off(contextEvent);
+    this.events.off(...listeners);
     this.logger.info('Browser.closed', {
       engine: this.browsersById.get(browserId)?.engine,
       browserId,
