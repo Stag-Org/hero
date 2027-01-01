@@ -17,7 +17,7 @@ export default class SessionTable extends SqliteTable<ISessionRecord> {
       db,
       'Session',
       [
-        ['id', 'TEXT'],
+        ['id', 'TEXT', 'NOT NULL PRIMARY KEY'],
         ['name', 'TEXT'],
         ['browserName', 'TEXT'],
         ['browserFullVersion', 'TEXT'],
@@ -109,6 +109,7 @@ export default class SessionTable extends SqliteTable<ISessionRecord> {
     createSessionOptions: Omit<ISessionCreateOptions, keyof IHeroMeta>,
     sessionTokenHash?: string,
   ): void {
+    this.heroMeta = null;
     this.id = configuration.sessionId;
     const record = [
       configuration.sessionId,
@@ -157,7 +158,7 @@ export default class SessionTable extends SqliteTable<ISessionRecord> {
 
     this.db
       .prepare(
-        `UPDATE ${this.tableName} SET viewport=:viewport, timezoneId=:timezoneId, locale=:locale, publicIp=:publicIp, proxyIp=:proxyIp WHERE id=?`,
+        `UPDATE ${this.tableName} SET viewport=:viewport, timezoneId=:timezoneId, locale=:locale, publicIp=:publicIp, proxyIp=:proxyIp WHERE rowid=(SELECT max(rowid) FROM Session WHERE id=?)`,
       )
       .run(this.id, toUpdate);
     if (this.insertCallbackFn) this.insertCallbackFn([]);
@@ -166,14 +167,17 @@ export default class SessionTable extends SqliteTable<ISessionRecord> {
   public close(closeDate: number): void {
     const values = [closeDate, this.id];
     const fields = ['closeDate'];
-    const sql = `UPDATE ${this.tableName} SET ${fields.map(n => `${n}=?`).join(', ')} WHERE id=?`;
+    const sql = `UPDATE ${this.tableName} SET ${fields.map(n => `${n}=?`).join(', ')} WHERE rowid=(SELECT max(rowid) FROM Session WHERE id=?)`;
     this.db.prepare(sql).run(...values);
     if (this.insertCallbackFn) this.insertCallbackFn([]);
   }
 
   public get(): ISessionRecord | null {
+    // Older recordings can have multiple rows for an id. Only the newest is current.
     // the JSON columns come back as strings and are parsed in place below
-    const row = this.db.prepare(`select * from ${this.tableName}`).get() as
+    const row = this.db
+      .prepare(`select * from ${this.tableName} ORDER BY rowid DESC LIMIT 1`)
+      .get() as
       | (Omit<
           ISessionRecord,
           'createSessionOptions' | 'viewport' | 'deviceProfile' | 'scriptExecArgv'

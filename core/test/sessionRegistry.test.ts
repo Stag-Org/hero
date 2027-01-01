@@ -39,14 +39,19 @@ describe('DefaultSessionRegistry', () => {
   });
 });
 
-test('a new run cannot append to a prior recording', async () => {
+test('authorized id reuse replaces session metadata and keeps collected assets', async () => {
   const registry = new DefaultSessionRegistry(dir);
   const db = registry.create('previous');
+  const meta = { sessionId: 'previous', sessionName: 'first' } as any;
+  db.session.insert(meta, 1, undefined, undefined, {});
   db.snippets.insert('original', 1, 0, 1);
   await registry.close('previous', false);
-  expect(() => registry.create('previous')).toThrow('already exists');
-  const old = await registry.get('previous');
-  expect(old.snippets.getByName('original')).toHaveLength(1);
+  const fresh = registry.create('previous');
+  fresh.session.insert({ ...meta, sessionName: 'second' }, 2, undefined, undefined, {});
+  fresh.session.close(3);
+  expect(fresh.session.all()).toHaveLength(1);
+  expect(fresh.session.get()).toMatchObject({ name: 'second', startDate: 2, closeDate: 3 });
+  expect(fresh.snippets.getByName('original')).toHaveLength(1);
   await registry.shutdown();
 });
 
