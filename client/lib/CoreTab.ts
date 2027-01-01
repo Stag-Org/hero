@@ -120,6 +120,7 @@ export default class CoreTab implements IJsPathEventTarget {
           retryNumber: i,
         } as any;
 
+        this.commandQueue.recordFailure(error, this.commandQueue.retryingCommand);
         const { triggeredFlowHandler } = await this.triggerFlowHandlers();
         if (!triggeredFlowHandler) break;
 
@@ -235,6 +236,7 @@ export default class CoreTab implements IJsPathEventTarget {
         }
       }),
     );
+    matchingStates.sort((a, b) => this.flowHandlers.indexOf(a) - this.flowHandlers.indexOf(b));
     if (!matchingStates.length) return { matchedFlowHandlers: matchingStates };
 
     try {

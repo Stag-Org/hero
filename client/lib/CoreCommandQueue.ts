@@ -50,6 +50,20 @@ export default class CoreCommandQueue {
     return this.commandCounter?.nextCommandId;
   }
 
+  private static readonly failures = new WeakMap<
+    Error,
+    CoreCommandQueue['internalState']['lastCommand']
+  >();
+  public recordFailure(
+    error: Error,
+    command: CoreCommandQueue['internalState']['lastCommand'],
+  ): void {
+    if (error instanceof Error) CoreCommandQueue.failures.set(error, command);
+  }
+  public failedCommandFor(error: Error): CoreCommandQueue['internalState']['lastCommand'] {
+    return CoreCommandQueue.failures.get(error);
+  }
+
   public get shouldRetryCommands(): boolean {
     return this.internalState.shouldRetryCommands;
   }
@@ -251,6 +265,7 @@ export default class CoreCommandQueue {
         return this.tryRetryCommand<T>(error, commandPayload);
       })
       .catch(error => {
+        this.recordFailure(error, commandPayload);
         this.decorateErrorStack(error, callsite);
         this.commandCounter?.emitter.emit('command-error', command, error);
         throw error;
