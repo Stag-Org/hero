@@ -170,6 +170,8 @@ export default class Resources
     const replaceIdx = resources.findIndex(x => x.id === resource.id);
     if (replaceIdx !== -1) resources[replaceIdx] = resource;
     else resources.push(resource);
+    if (resource.type === 'Websocket')
+      this.browserContext.websocketMessages.onUpgrade(browserRequestId, resource.id);
   }
 
   public async createNewResourceIfUnseen(
