@@ -79,6 +79,8 @@ function connectToLocalCore(maxConcurrentClientCount?: number): ConnectionToHero
 /** One Hero session driven by one MCP session. Created when the first tool needs a browser. */
 export default class HeroMcpSession {
   public pagesLoaded = 0;
+  private readonly reservations = new Set<symbol>();
+  private documents = new WeakMap<Tab, number>();
   private hero: Hero | null = null;
   private localClient?: ConnectionToHeroCore;
   private heroPromise: Promise<Hero> | null = null;
@@ -113,7 +115,8 @@ export default class HeroMcpSession {
   public async getHero(): Promise<Hero> {
     if (this.hero) return this.hero;
     this.heroPromise ??= (async () => {
-      const heroOptions = { ...(this.options.heroOptions ?? {}) };
+      // An MCP process has no interactive terminal for the keep-alive prompt.
+      const heroOptions = { ...(this.options.heroOptions ?? {}), sessionKeepAlive: false };
       let hero: Hero;
       let owned: ConnectionToHeroCore | undefined;
       const generation = this.generation;
@@ -171,6 +174,8 @@ export default class HeroMcpSession {
     this.generation += 1;
     this.heroPromise = null;
     this.pagesLoaded = 0;
+    this.reservations.clear();
+    this.documents = new WeakMap();
     const owned = this.localClient;
     this.localClient = undefined;
     try {
@@ -194,18 +199,38 @@ export default class HeroMcpSession {
     }
     this.assertDomainAllowed(parsed.href);
     this.assertPageBudget();
-    const hero = await this.getHero();
-    this.pagesLoaded += 1;
-    await hero.goto(parsed.href, { timeoutMs: this.timeoutMs });
+    const reservation = Symbol();
+    this.reservations.add(reservation);
+    let hero: Hero;
+    try {
+      hero = await this.getHero();
+      await hero.goto(parsed.href, { timeoutMs: this.timeoutMs });
+      if (!this.reservations.has(reservation)) throw new ToolError('Session closed.');
+      this.pagesLoaded += 1;
+    } finally {
+      this.reservations.delete(reservation);
+    }
     await this.waitForPage(hero.activeTab);
+    this.documents.set(hero.activeTab, await this.documentTime(hero.activeTab));
     // describePage applies the domain rules to where the tab ended up (after redirects)
     return await this.describePage(hero.activeTab);
   }
 
   public async back(): Promise<string> {
     const hero = await this.getHero();
+    const before = await this.documentTime(hero.activeTab);
     await hero.goBack({ timeoutMs: this.timeoutMs });
     await this.waitForPage(hero.activeTab);
+    const after = await this.documentTime(hero.activeTab);
+    this.documents.set(hero.activeTab, after);
+    if (after !== before) {
+      this.pagesLoaded += 1;
+      if (this.options.maxPages !== undefined && this.pagesLoaded > this.options.maxPages) {
+        this.pagesLoaded -= 1;
+        await hero.goForward({ timeoutMs: this.timeoutMs }).catch(() => null);
+        throw new ToolError('This session has used its page budget.');
+      }
+    }
     // describePage applies the domain rules to the page the history went back to
     return await this.describePage(hero.activeTab);
   }
@@ -219,6 +244,7 @@ export default class HeroMcpSession {
         ref,
         maxChars: this.options.maxSnapshotChars ?? 15e3,
       })})`,
+      { world: 'isolated' },
     );
     if (result.error) throw new ToolError(result.error);
     // the URL of the document the outline came from
@@ -231,7 +257,9 @@ export default class HeroMcpSession {
 
   public async readMarkdown(fullPage = false): Promise<string> {
     const tab = await this.getTab();
-    const page = await tab.getJsValue<IPageHtml>(`${pageHtmlScript}(${!fullPage})`);
+    const page = await tab.getJsValue<IPageHtml>(`${pageHtmlScript}(${!fullPage})`, {
+      world: 'isolated',
+    });
     await this.leaveIfNotAllowed(tab, page.url);
     const markdown = pageToMarkdown(page, this.options.maxMarkdownChars ?? 40e3);
     return `Source: ${page.url}\n\n${markdown}`;
@@ -248,8 +276,8 @@ export default class HeroMcpSession {
   public async evaluate(expression: string): Promise<string> {
     if (!this.options.allowJavaScript) throw new ToolError('Running JavaScript is turned off.');
     const tab = await this.getTab();
-    const value = await tab.getJsValue(expression);
-    return typeof value === 'string' ? value : JSON.stringify(value, null, 2);
+    const value = await tab.getJsValue(expression, { world: 'isolated' });
+    return typeof value === 'string' ? value : (JSON.stringify(value, null, 2) ?? 'undefined');
   }
 
   // ACTIONS //////////////////////////////////////////////////////////////////////////////////////
@@ -273,7 +301,14 @@ export default class HeroMcpSession {
 
   public async select(ref: number, value: string): Promise<string> {
     return await this.act(async (hero, element, tab) => {
-      const choice = await tab.getJsValue<{ from: number; to: number; error?: string }>(
+      await element.focus();
+      const choice = await tab.getJsValue<{
+        from: number;
+        to: number;
+        optionId: number;
+        singleStep: boolean;
+        error?: string;
+      }>(
         `(() => {
           const el = NodeTracker.getWatchedNodeWithId(${ref}, false);
           if (!el || el.tagName !== 'SELECT') return { error: 'ref ${ref} is not a select element' };
@@ -281,43 +316,47 @@ export default class HeroMcpSession {
           const options = [...el.options];
           const to = options.findIndex(x => x.value === wanted || x.text.trim() === wanted);
           if (to < 0) return { error: 'No option ' + JSON.stringify(wanted) + '. Options: ' + options.map(x => x.text.trim()).join(' | ') };
-          return { from: el.selectedIndex, to };
+          if (el.matches(':disabled') || options[to].matches(':disabled')) return { error: 'The select or requested option is disabled.' };
+          const from = el.selectedIndex;
+          const between = options.slice(Math.min(from,to)+1,Math.max(from,to));
+          const singleStep = from >= 0 && !el.multiple && el.size <= 1 && between.every(x=>x.matches(':disabled'));
+          return { from, to, singleStep, optionId: NodeTracker.watchNode(options[to]) };
         })()`,
+        { world: 'isolated' },
       );
       if (choice.error) throw new ToolError(choice.error);
       if (choice.to === choice.from) return;
 
-      // keyboard on the focused, closed select: the page sees trusted key events and a change event.
-      // That works where Chrome's arrow keys change a closed select (Linux, Windows). On macOS they
-      // open the menu instead and the value stays, so check the result rather than the OS (#151).
-      await element.focus();
-      const key = choice.to > choice.from ? KeyboardKey.ArrowDown : KeyboardKey.ArrowUp;
-      for (let i = 0; i < Math.abs(choice.to - choice.from); i += 1) {
+      // A closed select emits a change on every arrow step. Use the keyboard
+      // only when that single change can reach the requested option.
+      const check = `(() => {
+        const el = NodeTracker.getWatchedNodeWithId(${ref},false);
+        const option = NodeTracker.getWatchedNodeWithId(${choice.optionId},false);
+        const wanted = ${JSON.stringify(value)};
+        if (!el?.isConnected || !option?.isConnected || option.closest('select') !== el ||
+            el.matches(':disabled') || option.matches(':disabled') ||
+            (option.value !== wanted && option.text.trim() !== wanted)) return false;
+        if (!option.selected && apply) {
+          el.selectedIndex = option.index;
+          el.dispatchEvent(new Event('input',{bubbles:true,composed:true}));
+          el.dispatchEvent(new Event('change',{bubbles:true}));
+        }
+        return option.selected;
+      })()`;
+      const selected = async (apply: boolean): Promise<boolean> =>
+        await tab.getJsValue<boolean>(`((apply) => ${check})(${apply})`, { world: 'isolated' });
+      if (choice.singleStep) {
+        const key = choice.to > choice.from ? KeyboardKey.ArrowDown : KeyboardKey.ArrowUp;
         await hero.interact({ keyPress: key });
+        if (await selected(false)) return;
+        await hero.interact({ keyPress: KeyboardKey.Escape });
       }
-      if ((await this.selectedIndex(tab, ref)) === choice.to) return;
-
-      // close a menu the keys may have opened, then set the value from script and fire the events a
-      // user's choice fires. The page sees them as untrusted (isTrusted false), as with Playwright's
-      // selectOption.
-      await hero.interact({ keyPress: KeyboardKey.Escape });
-      await tab.getJsValue(
-        `(() => {
-          const el = NodeTracker.getWatchedNodeWithId(${ref}, false);
-          el.selectedIndex = ${choice.to};
-          el.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
-          el.dispatchEvent(new Event('change', { bubbles: true }));
-        })()`,
-      );
-      if ((await this.selectedIndex(tab, ref)) !== choice.to) {
+      if (!(await selected(true)) || !(await selected(false))) {
         throw new ToolError(
           `The select (ref ${ref}) didn't take the option ${JSON.stringify(value)}.`,
         );
       }
-      return (
-        "The arrow keys didn't change this select (Chrome on macOS opens its menu instead), so " +
-        'the option was set by script: the page saw untrusted input and change events.'
-      );
+      return 'To avoid intermediate changes, the option was set by script. The page saw untrusted input and change events.';
     }, ref);
   }
 
@@ -331,6 +370,7 @@ export default class HeroMcpSession {
     const tab = await this.getTab();
     const { y, height } = await tab.getJsValue<{ y: number; height: number }>(
       '({ y: window.scrollY, height: window.innerHeight })',
+      { world: 'isolated' },
     );
     const target = Math.max(0, y + (direction === 'down' ? 1 : -1) * Math.round(height * 0.8));
     const hero = await this.getHero();
@@ -345,23 +385,38 @@ export default class HeroMcpSession {
     const tab = await this.getTab();
     if (condition.navigation) {
       await tab.waitForLocation('change', { timeoutMs });
-      this.pagesLoaded += 1;
       await this.waitForPage(tab);
+      const time = await this.documentTime(tab);
+      if (time !== this.documents.get(tab)) this.pagesLoaded += 1;
+      this.documents.set(tab, time);
       await this.checkLocation(tab);
       return await this.describePage(tab);
     }
     const check = condition.text
-      ? `document.body ? document.body.innerText.includes(${JSON.stringify(condition.text)}) : false`
+      ? `(() => {
+          const text = ${JSON.stringify(condition.text)};
+          function matches(root) {
+            if (root.innerText?.includes(text)) return true;
+            for (const el of root.querySelectorAll('*')) {
+              if (el.shadowRoot && matches(el.shadowRoot)) return true;
+              if (root.host && el.checkVisibility?.({ visibilityProperty: true }) && el.innerText?.includes(text)) return true;
+            }
+            return !!root.host && [...root.childNodes].some(x => x.nodeType === 3 && x.textContent.includes(text));
+          }
+          return !!document.body && matches(document.body);
+        })()`
       : `(() => { const el = NodeTracker.getWatchedNodeWithId(${Number(
           condition.ref,
         )}, false); return !!el && el.isConnected; })()`;
     const started = Date.now();
-    while (Date.now() - started < timeoutMs) {
-      if (await tab.getJsValue<boolean>(check)) {
+    for (;;) {
+      if (await tab.getJsValue<boolean>(check, { world: 'isolated' })) {
         await this.leaveIfNotAllowed(tab);
         return `Found after ${Date.now() - started} ms.`;
       }
-      await tab.waitForMillis(250);
+      const remaining = timeoutMs - (Date.now() - started);
+      if (remaining <= 0) break;
+      await tab.waitForMillis(Math.min(250, Math.ceil(timeoutMs / 4), remaining));
     }
     throw new ToolError(`Not found within ${timeoutMs} ms.`);
   }
@@ -440,7 +495,7 @@ export default class HeroMcpSession {
 
   private assertPageBudget(): void {
     const max = this.options.maxPages;
-    if (max !== undefined && this.pagesLoaded >= max) {
+    if (max !== undefined && this.pagesLoaded + this.reservations.size >= max) {
       throw new ToolError(`This session has used its budget of ${max} pages.`);
     }
   }
@@ -458,18 +513,13 @@ export default class HeroMcpSession {
       `(() => { const el = NodeTracker.getWatchedNodeWithId(${Number(
         ref,
       )}, false); return !!el && el.isConnected; })()`,
+      { world: 'isolated' },
     );
     if (!exists) {
       throw new ToolError(`ref ${ref} is not on this page. Take a new snapshot.`);
     }
     const coreFrame = tab.mainFrameEnvironment[InternalPropertiesSymbol].coreFramePromise;
     return createSuperElement(new AwaitedPath(null).withNodeId(null, ref), { coreFrame });
-  }
-
-  private async selectedIndex(tab: Tab, ref: number): Promise<number> {
-    return await tab.getJsValue<number>(
-      `NodeTracker.getWatchedNodeWithId(${ref}, false)?.selectedIndex ?? -1`,
-    );
   }
 
   /** Runs an action on a ref, then follows a navigation or new tab it caused, applying the domain rules. */
@@ -480,7 +530,7 @@ export default class HeroMcpSession {
     const hero = await this.getHero();
     const tab = await this.getTab();
     const element = await this.getElement(tab, Number(ref));
-    const urlBefore = withoutHash(await tab.url);
+    const before = await this.documentTime(tab);
     const tabsBefore = (await hero.tabs).length;
 
     const actionNote = await action(hero, element, tab);
@@ -490,24 +540,35 @@ export default class HeroMcpSession {
     const notes: string[] = actionNote ? [actionNote] : [];
     const tabs = await hero.tabs;
     await Promise.all(tabs.map(candidate => this.observe(candidate)));
-    if (tabs.length > tabsBefore) {
-      const newTab = tabs[tabs.length - 1];
-      await newTab.waitForPaintingStable({ timeoutMs: this.timeoutMs }).catch(() => null);
+    const after = await this.documentTime(tab);
+    this.documents.set(tab, after);
+    if (after !== before) {
+      this.pagesLoaded += 1;
+      await this.waitForPage(tab);
+      await this.checkLocation(tab);
+    }
+    for (let i = tabsBefore; i < tabs.length; i++) {
+      const newTab = tabs[i];
+      await this.waitForPage(newTab);
       const newUrl = await newTab.url;
       if (!this.isLocationAllowed(newUrl)) {
         await newTab.close();
         notes.push(`A new tab to ${newUrl} was closed: not allowed by the domain rules.`);
-      } else {
-        notes.push(
-          `It opened a new tab (${tabs.length - 1}): ${newUrl}. Use switch_tab to read it.`,
-        );
+        continue;
       }
-    }
-
-    if (withoutHash(await tab.url) !== urlBefore) {
-      this.pagesLoaded += 1;
-      await this.waitForPage(tab);
-      await this.checkLocation(tab);
+      if (newUrl !== 'about:blank') {
+        if (
+          this.options.maxPages !== undefined &&
+          this.pagesLoaded + this.reservations.size >= this.options.maxPages
+        ) {
+          await newTab.close();
+          notes.push('A new tab was closed because the page budget was exhausted.');
+          continue;
+        }
+        this.pagesLoaded += 1;
+        this.documents.set(newTab, await this.documentTime(newTab));
+      }
+      notes.push(`It opened a new tab (${i}): ${newUrl}. Use switch_tab to read it.`);
     }
     return [`Done. ${await this.describePage(tab)}`, ...notes].join('\n');
   }
@@ -547,6 +608,10 @@ export default class HeroMcpSession {
     );
   }
 
+  private async documentTime(tab: Tab): Promise<number> {
+    return await tab.getJsValue<number>('performance.timeOrigin', { world: 'isolated' });
+  }
+
   private async waitForPage(tab: Tab): Promise<void> {
     await tab.waitForPaintingStable({ timeoutMs: this.timeoutMs }).catch(() => null);
   }
@@ -557,10 +622,6 @@ export default class HeroMcpSession {
     await this.leaveIfNotAllowed(tab, url);
     return `Page: ${title || '(no title)'} (${url})`;
   }
-}
-
-function withoutHash(url: string): string {
-  return url.split('#')[0];
 }
 
 /** The host of an http(s) URL, else its scheme, for messages. */

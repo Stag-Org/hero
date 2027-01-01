@@ -66,7 +66,8 @@ export default class DetachedElementsTable extends SqliteTable<IDetachedElement 
   public updateHtml(element: IDetachedElement): void {
     const pending = this.pendingInserts.find(x => x[0] === element.id);
     if (pending) {
-      pending[7] = element.outerHTML;
+      pending[this.columns.findIndex(([name]) => name === 'outerHTML')] = element.outerHTML;
+      pending[this.columns.findIndex(([name]) => name === 'documentUrl')] = element.documentUrl;
       return;
     }
     this.db

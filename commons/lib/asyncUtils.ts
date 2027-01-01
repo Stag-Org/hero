@@ -4,21 +4,20 @@ export function debounce<T extends (...args: any[]) => void | Promise<void>>(
   maxWait?: number,
 ): T {
   let timeout: NodeJS.Timeout | undefined;
-  let lastRun: number | undefined;
+  let burstStart: number | undefined;
 
   return function runLater(...args: any[]) {
     function later(): void {
       timeout = undefined;
+      burstStart = undefined;
       void func(...args);
     }
     clearTimeout(timeout);
 
-    if (maxWait && lastRun !== undefined && Date.now() - lastRun > maxWait) {
-      void func(...args);
-    } else {
-      timeout = setTimeout(later, wait).unref();
-    }
-    lastRun = Date.now();
+    const now = Date.now();
+    burstStart ??= now;
+    const delay = maxWait && maxWait > 0 ? Math.min(wait, maxWait - (now - burstStart)) : wait;
+    timeout = setTimeout(later, Math.max(0, delay)).unref();
   } as T;
 }
 

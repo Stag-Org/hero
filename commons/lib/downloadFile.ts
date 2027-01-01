@@ -48,19 +48,33 @@ export function httpGet(
   url: string,
   response: (x: http.IncomingMessage) => void,
 ): http.ClientRequest {
-  const options = getRequestOptionsWithProxy(url);
-  const httpModule = options.protocol === 'https:' ? https : http;
+  return follow(url, 0);
 
-  const request = httpModule.request(options, (res: http.IncomingMessage): void => {
-    const statusCode = res.statusCode ?? 0;
-    if (statusCode >= 300 && statusCode < 400 && res.headers.location) {
-      httpGet(res.headers.location, response);
-    } else {
-      response(res);
-    }
-  });
-  request.end();
-  return request;
+  function follow(current: string, redirects: number): http.ClientRequest {
+    const options = getRequestOptionsWithProxy(current);
+    const httpModule = options.protocol === 'https:' ? https : http;
+
+    const request = httpModule.request(options, (res: http.IncomingMessage): void => {
+      const statusCode = res.statusCode ?? 0;
+      if (statusCode >= 300 && statusCode < 400 && res.headers.location) {
+        res.resume();
+        let next: http.ClientRequest;
+        try {
+          if (redirects >= 20) throw new Error('Too many download redirects');
+          const location = new URL(res.headers.location, current);
+          next = follow(location.href, redirects + 1);
+        } catch (error) {
+          request.emit('error', error);
+          return;
+        }
+        next.once('error', error => request.emit('error', error));
+      } else {
+        response(res);
+      }
+    });
+    request.end();
+    return request;
+  }
 }
 
 function getRequestOptionsWithProxy(url: string): RequestOptions {
@@ -74,7 +88,16 @@ function getRequestOptionsWithProxy(url: string): RequestOptions {
   const proxyURL = getProxyForUrl(url);
   if (proxyURL) {
     if (url.startsWith('http:')) {
+      const headers: Record<string, string> = { Host: new URL(url).host };
+      if (proxyURL.username || proxyURL.password) {
+        const user = decodeURIComponent(proxyURL.username);
+        const password = decodeURIComponent(proxyURL.password);
+        headers['Proxy-Authorization'] =
+          'Basic ' + Buffer.from(user + ':' + password).toString('base64');
+      }
       return {
+        protocol: proxyURL.protocol,
+        headers,
         path: urlParsed.href,
         host: proxyURL.hostname,
         port: proxyURL.port,

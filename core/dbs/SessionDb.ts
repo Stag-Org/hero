@@ -135,17 +135,18 @@ export default class SessionDb {
     clearInterval(this.saveInterval);
     if (!this.db) return;
 
-    if (this.db.open) {
-      this.flush();
+    const db = this.db;
+    try {
+      if (db.open) {
+        this.flush();
+        // Only a writer may switch journal modes.
+        if (env.enableSqliteWal && !db.readonly) db.pragma('journal_mode = DELETE');
+      }
+    } finally {
+      if (db.open) db.close();
+      this.db = null;
+      this.batchInsert = undefined;
     }
-
-    if (env.enableSqliteWal) {
-      // use delete to clean up wal files since we might move this around
-      this.db.pragma('journal_mode = DELETE');
-    }
-
-    this.db.close();
-    this.db = null;
   }
 
   public recycle(): void {

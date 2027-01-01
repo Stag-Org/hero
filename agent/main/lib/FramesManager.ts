@@ -202,16 +202,26 @@ export default class FramesManager extends TypedEventEmitter<IFrameManagerEvents
           // NOTE: we DON'T want this to trigger for internal pages (':', 'about:blank')
           await this.main.runPendingNewDocumentScripts();
           void this.isolatedCallbacks.install(this.main);
+          // A readiness sample belongs to the root of the reported tree,
+          // which may itself be an iframe. Only the page can complete its load.
+          const source = framesResponse.frameTree.frame;
+          const main = this.main;
+          if (devtoolsSession !== this.devtoolsSession || source.id !== main.id) return;
           const readyState = readyStateResult.result?.value;
-          const loaderId = this.main.activeLoaderId;
+          const loaderId = source.loaderId;
           const loadName =
             readyState === 'interactive'
               ? 'DOMContentLoaded'
               : readyState === 'complete'
                 ? 'load'
                 : undefined;
-          if (loadName)
-            setImmediate(() => this.main.onLifecycleEvent(loadName, undefined, loaderId));
+          if (loadName) {
+            setImmediate(() => {
+              if (!this.isClosed && this.main === main && main.activeLoaderId === loaderId) {
+                main.onLifecycleEvent(loadName, undefined, loaderId);
+              }
+            });
+          }
         }
       } catch (error) {
         if (error instanceof CanceledPromiseError) {
@@ -403,6 +413,7 @@ export default class FramesManager extends TypedEventEmitter<IFrameManagerEvents
     if ((await this.frameReadiness.get(devtoolsSession)) === false) return;
     if (this.isClosed) return;
     const startUrl = this.main?.url;
+    const previousLoader = this.framesById.get(navigatedEvent.frame.id)?.documentLoaderId;
     const frame = this.recordFrame(devtoolsSession, navigatedEvent.frame);
     // if main frame, clear out other frames
     if (!frame.parentId) {
@@ -410,6 +421,9 @@ export default class FramesManager extends TypedEventEmitter<IFrameManagerEvents
         this.attachedFrameIds.clear();
         this.attachedFrameIds.add(frame.id);
       }
+      this.clearChildFrames();
+    } else if (previousLoader && previousLoader !== navigatedEvent.frame.loaderId) {
+      this.detachDescendants(frame.id);
       this.clearChildFrames();
     }
     frame.onNavigated(navigatedEvent.frame, navigatedEvent);
@@ -449,6 +463,24 @@ export default class FramesManager extends TypedEventEmitter<IFrameManagerEvents
     this.framesById.get(frameId)?.onNavigatedWithinDocument(url);
   }
 
+  private detachDescendants(parentId: string): void {
+    // Remote descendants may never send individual detach events.
+    const children = new Map<string, string[]>();
+    for (const frame of this.framesById.values()) {
+      if (!frame.parentId) continue;
+      const siblings = children.get(frame.parentId) ?? [];
+      siblings.push(frame.id);
+      children.set(frame.parentId, siblings);
+    }
+    const subtree = new Set([parentId]);
+    for (const id of subtree) {
+      for (const child of children.get(id) ?? []) {
+        this.attachedFrameIds.delete(child);
+        subtree.add(child);
+      }
+    }
+  }
+
   private async onFrameDetached(
     devtoolsSession: DevtoolsSession,
     frameDetachedEvent: FrameDetachedEvent,
@@ -465,7 +497,9 @@ export default class FramesManager extends TypedEventEmitter<IFrameManagerEvents
         (parentId !== undefined &&
           devtoolsSession === this.framesById.get(parentId)?.devtoolsSession))
     ) {
+      this.detachDescendants(frameId);
       this.attachedFrameIds.delete(frameId);
+      this.clearChildFrames();
     } else if (reason === 'swap') {
       const frame = this.framesById.get(frameId);
       if (frame) {
@@ -525,7 +559,8 @@ export default class FramesManager extends TypedEventEmitter<IFrameManagerEvents
   private recurseFrameTree(devtoolsSession: DevtoolsSession, frameTree: FrameTree): void {
     const { frame, childFrames } = frameTree;
     if (devtoolsSession === this.devtoolsSession) {
-      this.mainFrameId = frame.id;
+      // Descendants in the page session are still child frames.
+      if (!frame.parentId) this.mainFrameId = frame.id;
       this.recordFrame(devtoolsSession, frame, true);
     } else if (!this.framesById.has(frame.id)) {
       this.recordFrame(devtoolsSession, frame, true);
@@ -586,6 +621,8 @@ export default class FramesManager extends TypedEventEmitter<IFrameManagerEvents
         else if (type === 'navigation-response')
           this.onNavigationResourceResponse(resourceEvent as any);
         else if (type === 'resource-loaded') this.onResourceLoaded(resourceEvent as any);
+        else if (type === 'resource-failed')
+          this.onResourceFailed(resourceEvent as IPageEvents['resource-failed']);
       }
     }
     delete this.onFrameCreatedResourceEventsByFrameId[frame.id];
@@ -706,8 +743,21 @@ export default class FramesManager extends TypedEventEmitter<IFrameManagerEvents
 
   private onResourceFailed(event: IPageEvents['resource-failed']): void {
     const { resource } = event;
-    const loadError = Resources.translateResourceError(resource);
     const frame = resource.frameId ? this.framesById.get(resource.frameId) : undefined;
+    // A failure carries its frame ID on the resource. Replay it behind any
+    // request already waiting for this frame so the navigation exists first.
+    if (
+      !frame &&
+      resource.frameId &&
+      this.onFrameCreatedResourceEventsByFrameId[resource.frameId]
+    ) {
+      this.getFrameForEventOrQueueForReady('resource-failed', {
+        ...event,
+        frameId: resource.frameId,
+      });
+      return;
+    }
+    const loadError = Resources.translateResourceError(resource);
 
     const resourceMeta = this.resources.onBrowserRequestFailed(
       this.page.tabId,

@@ -67,11 +67,33 @@ export function decompressBuffer(
   buffer: Buffer | null | undefined,
   encoding: string | null | undefined,
 ): Promise<Buffer | null | undefined>;
-export function decompressBuffer(
+export async function decompressBuffer(
   buffer: Buffer | null | undefined,
   encoding: string | null | undefined,
 ): Promise<Buffer | null | undefined> {
-  if (!buffer || !encoding) return Promise.resolve(buffer);
+  if (!buffer?.length || !encoding) return buffer;
+  const encodings = encoding
+    .split(',')
+    .map(x => x.trim().toLowerCase())
+    .filter(x => x && x !== 'identity');
+  // Keep the original bytes for an unknown coding, even inside a chain.
+  if (encodings.some(x => !['gzip', 'x-gzip', 'deflate', 'x-deflate', 'br', 'zstd'].includes(x)))
+    return buffer;
+  let decoded = buffer;
+  for (const name of encodings.reverse()) {
+    decoded = await decodeLayer(decoded, name);
+  }
+  return decoded;
+}
+
+async function decodeLayer(buffer: Buffer, encoding: string): Promise<Buffer> {
+  if (encoding === 'zstd') {
+    const decompress = (zlib as typeof zlib & { zstdDecompress?: typeof zlib.gunzip })
+      .zstdDecompress;
+    if (!decompress)
+      throw new Error('The response is zstd-encoded and this Node.js runtime has no zstd decoder.');
+    return promisify(decompress)(buffer);
+  }
 
   if (encoding === 'gzip' || encoding === 'x-gzip') {
     // from node-fetch:
