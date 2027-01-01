@@ -31,6 +31,8 @@ export default class CertificateError extends Error {
   private static getCode(goError: string): CertificateError['code'] {
     if (goError.includes('expired or is not yet valid')) return 'ERR_CERT_DATE_INVALID';
     if (
+      goError.includes("doesn't contain any IP SANs") ||
+      goError.includes('relies on legacy Common Name field') ||
       goError.includes('certificate is valid for') ||
       goError.includes('not valid for any names') ||
       goError.includes('certificate is not valid for')

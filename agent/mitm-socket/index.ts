@@ -296,24 +296,11 @@ export default class MitmSocket
 
   private onError(message: string): void {
     this.errorTime = new Date();
-    this.connectError ??= message.trim();
+    // The IPC error is authoritative regardless of platform-specific wording.
+    // Strip only a wrapper prefix. Upstream response text can itself contain "Error:".
+    this.connectError ??= message.trim().replace(/^Error:\s*/, '');
     this.logger.info('MitmSocket.error', { message, host: this.connectOpts.host });
-    if (
-      message.includes('panic: runtime error:') ||
-      message.includes('tlsConn.Handshake error') ||
-      message.includes('connection refused') ||
-      message.includes('no such host') ||
-      message.includes('Dial (proxy/remote)') ||
-      message.includes('PROXY_ERR') ||
-      CertificateError.isVerificationError(message)
-    ) {
-      this.connectError = message.trim();
-      if (this.connectError.includes('Error:')) {
-        this.connectError = this.connectError.split('Error:').pop()?.trim() ?? this.connectError;
-      }
-
-      this.triggerConnectErrorIfNeeded();
-    }
+    this.triggerConnectErrorIfNeeded();
     this.close();
   }
 
