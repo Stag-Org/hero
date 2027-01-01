@@ -40,6 +40,26 @@ let browserIdCounter = 0;
 export default class Browser extends TypedEventEmitter<IBrowserEvents> implements IBrowser {
   // the first Chrome whose Extensions.loadUnpacked takes enableInIncognito
   public static readonly minExtensionsMajorVersion = 146;
+
+  public static copyEngine(engine: IBrowserEngine): IBrowserEngine {
+    const generated = generatedProfiles.get(engine);
+    const copy: IBrowserEngine = Object.assign(
+      Object.create(Object.getPrototypeOf(engine)),
+      engine,
+    );
+    copy.launchArguments = engine.launchArguments.filter(
+      arg => !generated || arg !== '--user-data-dir=' + generated,
+    );
+    if (generated && copy.userDataDir === generated) copy.userDataDir = undefined;
+    if (engine.env) copy.env = { ...engine.env };
+    // A custom validator may refer to private class fields that a shallow copy cannot carry.
+    if (
+      engine.verifyLaunchable &&
+      engine.verifyLaunchable !== ChromeEngine.prototype.verifyLaunchable
+    )
+      copy.verifyLaunchable = engine.verifyLaunchable.bind(engine);
+    return copy;
+  }
   // set by launch(); a browser is used only after launch() resolves
   public devtoolsSession!: DevtoolsSession;
   public readonly id: string;
@@ -47,6 +67,7 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
   // the default (non-incognito) context is stored under undefined
   public readonly browserContextsById = new Map<string | undefined, BrowserContext>();
   public hooks: IBrowserHooks = {};
+  public readonly configuration: Promise<void>;
   public get name(): string {
     if (!this.version) return 'Unlaunched';
     return this.version.product.split('/').shift() ?? 'Unknown';
@@ -118,19 +139,7 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
     private debugLog = false,
   ) {
     super();
-    this.engine = engine;
-    const generated = generatedProfiles.get(engine);
-    if (engine instanceof ChromeEngine) {
-      this.engine = new ChromeEngine(engine.source);
-      if (engine.userDataDir !== generated) this.engine.userDataDir = engine.userDataDir;
-    } else if (generated) {
-      this.engine = Object.assign(Object.create(Object.getPrototypeOf(engine)), engine, {
-        userDataDir: engine.userDataDir === generated ? undefined : engine.userDataDir,
-        launchArguments: engine.launchArguments.filter(
-          arg => arg !== `--user-data-dir=${generated}`,
-        ),
-      });
-    }
+    this.engine = Browser.copyEngine(engine);
     this.id = String((browserIdCounter += 1));
     browserUserConfig ??= {};
     this.usesDefaultContext = browserUserConfig.disableIncognito === true;
@@ -151,10 +160,11 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
     this.applyDefaultLaunchArgs(browserUserConfig);
     this.setUserDataDir();
 
-    if (hooks) {
-      this.hooks = hooks;
-      hooks.onNewBrowser?.(this, browserUserConfig);
-    }
+    if (hooks) this.hooks = hooks;
+    // Call synchronously for existing hooks, but keep their returned promise for
+    // pool matching and direct launches. Construction can precede launch by a turn.
+    this.configuration = Promise.resolve(hooks?.onNewBrowser?.(this, browserUserConfig));
+    void this.configuration.catch(() => null);
   }
 
   public async connect(transport: IConnectionTransport): Promise<Browser> {
@@ -166,6 +176,7 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
     this.isLaunchStarted = true;
     try {
       this.connection = new Connection(transport);
+      await this.configuration;
       this.devtoolsSession = this.connection.rootSession;
       this.bindDevtoolsEvents();
       this.connection.on('on-attach', this.emit.bind(this, 'new-session'));
@@ -196,6 +207,9 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
     let processEnv: NodeJS.ProcessEnv | undefined;
     try {
       this.isLaunchStarted = true;
+      await this.configuration;
+      if (this.isShuttingDown)
+        throw new CanceledPromiseError('Browser closed during configuration');
       await this.engine.verifyLaunchable?.();
       await prepareMacChromeBundle(this.engine);
       processEnv = await this.getProcessEnv();
@@ -226,6 +240,10 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
 
         if (this.engine.isHeaded)
           this.preferencesInterceptor = new DevtoolsPreferences(this.engine);
+        // An attempt may still fail after the version handshake. A disconnect before
+        // startup commits belongs to that attempt and can still be retried.
+        if (this.connection.isClosed) throw new Error('Chrome disconnected during startup');
+        this.connection.once('disconnected', this.emit.bind(this, 'close'));
         browserProcess.once('close', () => this.emit('close'));
 
         this.launchPromise.resolve();
@@ -478,8 +496,6 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
       discover: true,
     });
     this.version = await this.devtoolsSession.send('Browser.getVersion');
-
-    this.connection?.once('disconnected', this.emit.bind(this, 'close'));
   }
 
   /**
@@ -835,7 +851,16 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
     this.virtualDisplay ??= await VirtualDisplay.acquire();
     // a browser that exits without close() (a crash) still gives the display back
     this.once('close', () => void this.releaseVirtualDisplay());
-    return { ...process.env, ...engineEnv, DISPLAY: this.virtualDisplay.display };
+    // Do not let an inherited Wayland session take precedence over the virtual X display.
+    const displayEnv: NodeJS.ProcessEnv = {
+      ...process.env,
+      ...engineEnv,
+      DISPLAY: this.virtualDisplay.display,
+      XDG_SESSION_TYPE: 'x11',
+    };
+    delete displayEnv.WAYLAND_DISPLAY;
+    delete displayEnv.WAYLAND_SOCKET;
+    return displayEnv;
   }
 
   private releaseVirtualDisplay(): Promise<void> {

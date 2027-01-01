@@ -1,6 +1,10 @@
 import DomStateHandler from '../lib/DomStateHandler';
 
-async function runFilters(filters: { url: string | RegExp }[], normalize = false): Promise<void> {
+async function runFilters(
+  filters: { url: string | RegExp }[],
+  normalize = false,
+  meta: { frameId?: number } = { frameId: 1 },
+): Promise<void> {
   let invoke: any;
   const tab = {
     commandQueue: {
@@ -23,9 +27,7 @@ async function runFilters(filters: { url: string | RegExp }[], normalize = false
     {
       all(assert) {
         filters.forEach((filter, i) => {
-          const value: Promise<number> = Promise.resolve(
-            invoke({ frameId: 1 }, 'Tab.findResource', filter),
-          );
+          const value: Promise<number> = Promise.resolve(invoke(meta, 'Tab.findResource', filter));
           assert(value, i + 1);
         });
       },
@@ -47,4 +49,8 @@ test('normalization in an in-process listener leaves the assertion filter intact
   const filter = { url: 'one' };
   await runFilters([filter], true);
   expect(filter.url).toBe('one');
+});
+
+test('a tab resource command without a frame id matches its recorded result', async () => {
+  await runFilters([{ url: 'tab-resource' }], false, {});
 });
