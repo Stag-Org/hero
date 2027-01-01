@@ -4,7 +4,7 @@ const Path = require('path');
 const { readWorkspaceGlobs } = require('./workspaces');
 
 module.exports = function copyWorkspace(pkg, baseDir, copyToDir) {
-  const isStandardBuild = !copyToDir.includes('dist');
+  const isStandardBuild = Path.basename(copyToDir) !== 'build-dist';
 
   const workspaces = [];
   const packages = readWorkspaceGlobs(baseDir);

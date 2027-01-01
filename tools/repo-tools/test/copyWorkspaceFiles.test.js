@@ -7,7 +7,7 @@ const { test } = require('node:test');
 const copyWorkspace = require('../copyWorkspaceFiles');
 
 void test('the build copy takes dotfiles and leaves out node_modules (#253)', async () => {
-  const dir = Fs.mkdtempSync(Path.join(Os.tmpdir(), 'copy-workspace-'));
+  const dir = Fs.mkdtempSync(Path.join(Os.tmpdir(), 'distribution-copy-workspace-'));
   try {
     const write = path => {
       Fs.mkdirSync(Path.dirname(Path.join(dir, path)), { recursive: true });
