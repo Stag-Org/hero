@@ -323,7 +323,7 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
     let navigateOptions = {};
 
     try {
-      formattedUrl = Url.format(new Url.URL(url), { unicode: true });
+      formattedUrl = new Url.URL(url).href;
     } catch {
       throw new Error('Cannot navigate to an invalid URL');
     }

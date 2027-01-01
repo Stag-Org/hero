@@ -387,6 +387,7 @@ export default class NetworkManager extends TypedEventEmitter<IBrowserNetworkEve
         const existingRedirects = this.redirectsById.get(resource.browserRequestId) ?? [];
         existing.redirectedToUrl = networkRequest.request.url;
         existing.responseHeaders = redirectResponse.headers;
+        existing.browserLoadedTime = resource.requestTime;
         existing.status = redirectResponse.status;
         existing.statusMessage = redirectResponse.statusText;
         this.redirectsById.set(resource.browserRequestId, [...existingRedirects, existing]);
@@ -504,7 +505,9 @@ export default class NetworkManager extends TypedEventEmitter<IBrowserNetworkEve
       resource.responseHeaders = response.headers;
       resource.status = response.status;
       resource.statusMessage = response.statusText;
-      resource.remoteAddress = `${response.remoteIPAddress}:${response.remotePort}`;
+      if (response.remoteIPAddress && response.remotePort != null) {
+        resource.remoteAddress = `${response.remoteIPAddress}:${response.remotePort}`;
+      }
       resource.protocol = response.protocol;
       resource.responseUrl = response.url;
       resource.responseTime = response.responseTime;
@@ -601,7 +604,6 @@ export default class NetworkManager extends TypedEventEmitter<IBrowserNetworkEve
 
       if (this.redirectsById.has(id)) {
         for (const redirect of this.redirectsById.get(id) ?? []) {
-          redirect.browserLoadedTime = timestamp;
           this.emit('resource-loaded', {
             resource: redirect,
             frameId: redirect.frameId,

@@ -112,10 +112,17 @@ export default class DomStorageTracker extends TypedEventEmitter<IDomStorageEven
 
   public async finalFlush(timeoutMs = 30e3): Promise<void> {
     this.events.close();
-    await Promise.race([
-      this.processingPromise,
-      new Promise<void>(resolve => setTimeout(resolve, timeoutMs ?? 0)),
-    ]);
+    let timer: NodeJS.Timeout | undefined;
+    try {
+      await Promise.race([
+        this.processingPromise,
+        new Promise<void>(resolve => {
+          timer = setTimeout(resolve, timeoutMs ?? 0);
+        }),
+      ]);
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   public initialize(): Promise<void> {
