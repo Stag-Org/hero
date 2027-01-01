@@ -734,6 +734,15 @@ window.PaintEvents.onEventCallbackFn = (paintEvent, timestamp) => {
 };
 
 window.addEventListener('beforeunload', () => {
+  recorder.extractChanges();
+  recorder.uploadChanges();
+});
+window.addEventListener('pagehide', event => {
+  if (event.persisted) {
+    recorder.extractChanges();
+    recorder.uploadChanges();
+    return;
+  }
   clearInterval(interval);
   recorder.disconnect();
 });

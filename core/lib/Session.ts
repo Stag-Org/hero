@@ -466,7 +466,12 @@ export default class Session
     let page: Page;
 
     // if first tab, install session storage
-    if (!this.hasLoadedUserProfile && this.userProfile?.storage) {
+    if (
+      !this.hasLoadedUserProfile &&
+      Object.values(this.userProfile?.storage ?? {}).some(
+        x => x.indexedDB.length || x.sessionStorage.length || x.localStorage.length,
+      )
+    ) {
       page = await browserContext.newPage({
         groupName: 'session',
         runPageScripts: false,

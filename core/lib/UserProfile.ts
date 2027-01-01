@@ -13,7 +13,10 @@ import { assertNavigationAllowed } from './NavigationUrls';
 const { log } = Log(module);
 
 // a page's IndexedDB origins with a snapshot scheduled (#204)
-const scheduledIndexedDbSnapshots = new WeakMap<Page, Map<string, NodeJS.Timeout>>();
+const scheduledIndexedDbSnapshots = new WeakMap<
+  Page,
+  Map<string, { pending: Promise<void>; dirty: boolean }>
+>();
 
 export default class UserProfile {
   public static async export(session: Session): Promise<IUserProfile> {
@@ -23,6 +26,9 @@ export default class UserProfile {
     const exportedStorage: IDomStorage = { ...(session.options.userProfile?.storage ?? {}) };
     for (const tab of session.tabsById.values()) {
       const page = tab.page;
+      await Promise.all(
+        Array.from(scheduledIndexedDbSnapshots.get(page)?.values() ?? [], x => x.pending),
+      );
 
       for (const {
         origin,
@@ -87,15 +93,28 @@ export default class UserProfile {
       scheduled = new Map();
       scheduledIndexedDbSnapshots.set(page, scheduled);
     }
-    if (scheduled.has(securityOrigin)) return;
-    const timer = setTimeout(() => {
-      scheduled.delete(securityOrigin);
-      UserProfile.snapshotIndexedDb(page, securityOrigin).catch(error => {
-        if (error instanceof CanceledPromiseError) return;
-        log.info('UserProfile.snapshotIndexedDbError', { error, sessionId: null });
-      });
-    }, 200).unref();
-    scheduled.set(securityOrigin, timer);
+    const active = scheduled.get(securityOrigin);
+    if (active) {
+      active.dirty = true;
+      return;
+    }
+    const job = { dirty: false, pending: Promise.resolve() };
+    scheduled.set(securityOrigin, job);
+    job.pending = (async () => {
+      try {
+        do {
+          job.dirty = false;
+          try {
+            await UserProfile.snapshotIndexedDb(page, securityOrigin);
+          } catch (error) {
+            if (error instanceof CanceledPromiseError) return;
+            log.info('UserProfile.snapshotIndexedDbError', { error, sessionId: null });
+          }
+        } while (job.dirty && !page.isClosed);
+      } finally {
+        scheduled.delete(securityOrigin);
+      }
+    })();
   }
 
   public static async snapshotIndexedDb(page: Page, securityOrigin: string): Promise<void> {
