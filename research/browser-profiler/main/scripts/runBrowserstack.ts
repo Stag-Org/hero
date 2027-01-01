@@ -15,6 +15,8 @@ export default async function runBrowserstack(): Promise<void> {
   const runners = new SeleniumRunners();
 
   let totalCount = 0;
+  let completed = 0;
+  const failed: string[] = [];
   // how many BrowserStack sessions run at once: your plan's parallel limit (the 1-parallel plan needs 1)
   const queue = new Queue({ concurrency: Number(process.env.BROWSERSTACK_PARALLEL) || 5 });
   ShutdownHandler.register(() => {
@@ -50,16 +52,27 @@ export default async function runBrowserstack(): Promise<void> {
     const browserStackAgent = await BrowserStack.createAgent(operatingSystem, browser);
     if (!browserStackAgent) continue;
 
-    void queue.add(
-      runners.singleAssignment.bind(runners, browserStackAgent, userAgentId, { rerunPluginIds }),
-    );
+    void queue
+      .add(async () => {
+        const success = await runners.singleAssignment(browserStackAgent, userAgentId, {
+          rerunPluginIds,
+        });
+        if (success) completed++;
+        else failed.push(userAgentId);
+      })
+      .catch(error => {
+        console.error(userAgentId, error);
+        failed.push(userAgentId);
+      });
     totalCount += 1;
   }
 
   await queue.onIdle();
 
   console.log(''.padEnd(100, '-'));
-  console.log(`${totalCount} browser profiles`);
+  console.log(completed, 'completed browser profiles out of', totalCount);
+  if (completed !== totalCount)
+    throw new Error('Browser profiles incomplete: ' + failed.join(', '));
   console.log(''.padEnd(100, '-'));
 }
 
