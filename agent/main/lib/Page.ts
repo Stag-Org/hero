@@ -354,6 +354,15 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
           throw navigation?.navigationError ?? error;
         });
       if (navigation) this.mainFrame.navigations.assignLoaderId(navigation, loader.loaderId);
+      // A committed blank document never issues an HTTP request.
+      if (formattedUrl.split(/[?#]/, 1)[0] === 'about:blank') {
+        if (navigation) {
+          navigation.finalUrl = formattedUrl;
+          navigation.resourceIdResolvable.resolve(-1);
+          this.mainFrame.navigations.setPageReady(navigation, Date.now());
+        }
+        return undefined;
+      }
 
       const resourceId = await timer.waitForPromise(
         this.mainFrame.navigationsObserver.waitForNavigationResourceId(),
