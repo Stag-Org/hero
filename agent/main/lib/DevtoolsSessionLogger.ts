@@ -120,7 +120,7 @@ export default class DevtoolsSessionLogger extends TypedEventEmitter<IDevtoolsLo
   ): void {
     if (details.sessionType === 'browser') {
       // see if this was initiated by this browser context
-      if ('id' in event && !this.browserContextInitiatedMessageIds.has(event.id)) return;
+      if ('id' in event && !this.browserContextInitiatedMessageIds.delete(event.id)) return;
 
       if ('params' in event) {
         const isOtherContext = this.isOtherBrowserContextTarget(event.params.targetInfo);
@@ -178,7 +178,7 @@ export default class DevtoolsSessionLogger extends TypedEventEmitter<IDevtoolsLo
           frameId,
           requestId,
         };
-    } else if (event.id) {
+    } else if (event.id !== undefined) {
       const sentMessage = this.sentMessagesById[event.id];
       delete this.sentMessagesById[event.id];
       if (sentMessage) {

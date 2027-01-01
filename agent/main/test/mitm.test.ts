@@ -214,9 +214,9 @@ self.addEventListener('fetch', event => {
       credentials: 'include',
       headers: {
         'Intercepted': true,
-        'original-proxy-auth': event.request.headers['proxy-authorization']
+        'original-proxy-auth': event.request.headers.has('proxy-authorization')
       },
-      body: event.request.headers['proxy-authorization'] ? 'ProxyAuth' : 'LooksGoodFromPage'
+      body: event.request.headers.has('proxy-authorization') ? 'ProxyAuth' : 'LooksGoodFromPage'
     });
   }());
 });

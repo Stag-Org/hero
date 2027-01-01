@@ -78,3 +78,8 @@ test('a Windows newline produces one Enter without dropping independent newlines
   });
   expect(events.filter(event => event.type === 'keyDown' && event.key === 'Enter')).toHaveLength(3);
 });
+
+test('uses shifted number row keys for asterisk and plus', () => {
+  expect(Keyboard.shiftedCharacterCode('*')).toBe('Digit8');
+  expect(Keyboard.shiftedCharacterCode('+')).toBe('Equal');
+});

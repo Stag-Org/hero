@@ -34,14 +34,20 @@ export class Console extends TypedEventEmitter<IConsoleEvents> {
     const isReady = new Resolvable<void>();
     this.isReady = isReady;
 
-    await this.devtoolsSession.send('Console.enable');
-    this.events.on(
+    const subscription = this.events.on(
       this.devtoolsSession,
       'Console.messageAdded',
       this.handleConsoleMessage.bind(this),
     );
 
-    isReady.resolve();
+    try {
+      await this.devtoolsSession.send('Console.enable');
+      isReady.resolve();
+    } catch (error) {
+      this.events.off(subscription);
+      this.isReady = undefined;
+      isReady.reject(error as Error);
+    }
     return isReady.promise;
   }
 

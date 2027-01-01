@@ -184,6 +184,8 @@ export class Keyboard implements IKeyboard {
   /** The code of the key that types this character with Shift held, or null if it needs no Shift. */
   public static shiftedCharacterCode(char: string): IKeyboardKey | null {
     const definitions = keyDefinitions as Readonly<Record<string, IKeyDefinition | undefined>>;
+    if (char === '*') return 'Digit8';
+    if (char === '+') return 'Equal';
     const definition = definitions[char];
     if (!definition?.code) return null;
     const base = definitions[definition.code];
