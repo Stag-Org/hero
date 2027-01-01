@@ -23,7 +23,6 @@ const distExists = Fs.existsSync(libPath);
 
 const { log } = Log(module);
 
-let hasInitializedStore = false;
 export default abstract class BaseIpcHandler {
   public isClosing = false;
   public get waitForConnected(): Promise<void> {
@@ -58,10 +57,7 @@ export default abstract class BaseIpcHandler {
       throw new Error(`Required files missing! The MitmSocket library was not found at ${libPath}`);
     }
 
-    if (!hasInitializedStore && options.storageDir && !Fs.existsSync(options.storageDir)) {
-      hasInitializedStore = true;
-      Fs.mkdirSync(options.storageDir, { recursive: true });
-    }
+    if (options.storageDir) Fs.mkdirSync(options.storageDir, { recursive: true });
     const mode = this.options.mode ?? 'proxy';
     this.handlerName = `${mode[0].toUpperCase() + mode.slice(1)}IpcHandler`;
 

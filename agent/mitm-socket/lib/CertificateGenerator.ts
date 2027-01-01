@@ -19,7 +19,7 @@ export default class CertificateGenerator extends BaseIpcHandler {
   private pendingCertsById = new Map<number, Resolvable<{ cert: string; expireDate: number }>>();
   private privateKey?: Buffer;
   private waitForInit = new Resolvable<void>();
-  private hasWaitForInitListeners = false;
+
   private store?: ICertificateStore;
 
   constructor(
@@ -60,24 +60,26 @@ export default class CertificateGenerator extends BaseIpcHandler {
     host: string,
   ): Promise<{ cert: Buffer; expireDate: number; key: Buffer } | undefined> {
     await this.waitForConnected;
-    certRequestId += 1;
-    const id = certRequestId;
-
-    const resolvable = new Resolvable<{ cert: string; expireDate: number }>(10e3);
-    this.pendingCertsById.set(id, resolvable);
-
     try {
       await this.waitForInit;
-      await this.sendIpcMessage({ id, host });
     } catch (error) {
       if (this.isClosing) return;
       throw error;
     }
-
-    this.hasWaitForInitListeners = true;
-    const { cert, expireDate } = await resolvable.promise;
-    // the init message sets privateKey before it resolves waitForInit
-    return { cert: Buffer.from(cert), expireDate, key: this.privateKey as Buffer };
+    if (this.isClosing) return;
+    const id = ++certRequestId;
+    const resolvable = new Resolvable<{ cert: string; expireDate: number }>(10e3);
+    this.pendingCertsById.set(id, resolvable);
+    try {
+      const [{ cert, expireDate }] = await Promise.all([
+        resolvable.promise,
+        this.sendIpcMessage({ id, host }),
+      ]);
+      // the init message sets privateKey before it resolves waitForInit
+      return { cert: Buffer.from(cert), expireDate, key: this.privateKey as Buffer };
+    } finally {
+      this.pendingCertsById.delete(id);
+    }
   }
 
   protected onMessage(rawMessage: string): void {
@@ -127,7 +129,7 @@ export default class CertificateGenerator extends BaseIpcHandler {
     for (const cert of this.pendingCertsById.values()) {
       cert.reject(new CanceledPromiseError('Canceling certificate generation'), true);
     }
-    if (this.hasWaitForInitListeners && this.waitForInit && !this.waitForInit.isResolved) {
+    if (!this.waitForInit.isResolved) {
       this.waitForInit.reject(new CanceledPromiseError('Canceling ipc initialization'), true);
     }
   }
