@@ -1,7 +1,12 @@
 #!/usr/bin/env node
 import { httpGet } from '@stag-org/commons/lib/downloadFile';
 import * as Tar from 'tar';
-import { createGunzip } from 'zlib';
+import { createWriteStream } from 'fs';
+import * as Fs from 'fs/promises';
+import * as Path from 'path';
+import * as Os from 'os';
+import type { Readable } from 'stream';
+import { pipeline } from 'stream/promises';
 import { emulatorDataDir } from '../paths';
 
 /**
@@ -9,42 +14,64 @@ import { emulatorDataDir } from '../paths';
  */
 const url = 'https://github.com/Stag-Org/unblocked-emulator-data/archive/refs/heads/main.tar.gz';
 
-(async function downloadData() {
-  return new Promise((resolve, reject) => {
+export async function installArchive(input: Readable, destination: string): Promise<void> {
+  const tmp = await Fs.mkdtemp(Path.join(Os.tmpdir(), 'hero-data-'));
+  try {
+    const archive = Path.join(tmp, 'dataset.tar.gz');
+    const stage = Path.join(tmp, 'extracted');
+    await Fs.mkdir(stage);
+    await pipeline(input, createWriteStream(archive, { flags: 'wx' }));
+    await Tar.extract({
+      file: archive,
+      cwd: stage,
+      strip: 1,
+      strict: true,
+      filter: (_path, entry) =>
+        'type' in entry && (entry.type === 'File' || entry.type === 'Directory'),
+    });
+    const manifest = 'browserEngineOptions.json';
+    const options = JSON.parse(await Fs.readFile(Path.join(stage, manifest), 'utf8'));
+    const profiles = (await Fs.readdir(stage, { withFileTypes: true })).filter(
+      entry => entry.isDirectory() && entry.name.startsWith('as-'),
+    );
+    // The catalog can include releases with no collected profile yet.
+    if (
+      !Array.isArray(options) ||
+      !options.some(option => profiles.some(p => p.name === 'as-' + option?.id))
+    ) {
+      throw new Error('The dataset has no profile matching its browser engine manifest');
+    }
+    await Fs.mkdir(destination, { recursive: true });
+    for (const profile of profiles) {
+      await Fs.cp(Path.join(stage, profile.name), Path.join(destination, profile.name), {
+        recursive: true,
+      });
+    }
+    await Fs.copyFile(Path.join(stage, manifest), Path.join(destination, manifest));
+  } finally {
+    await Fs.rm(tmp, { recursive: true, force: true });
+  }
+}
+
+async function downloadData(): Promise<void> {
+  await new Promise<void>((resolve, reject) => {
     const request = httpGet(url, response => {
       if (response.statusCode !== 200) {
-        const error = new Error(
-          `Download failed: server returned code ${response.statusCode}. URL: ${url}`,
-        );
-        // consume response data to free up memory
         response.resume();
-        reject(error);
+        reject(new Error('Dataset download failed with HTTP ' + response.statusCode));
         return;
       }
-
-      response
-        .pipe(createGunzip())
-        .pipe(
-          Tar.extract({
-            filter: (path, entry) => {
-              const prefix = path.indexOf('/as-chrome-');
-              if (prefix !== -1) {
-                // @ts-expect-error
-                entry.path = path.substring(prefix + 1);
-              }
-              return true;
-            },
-            cwd: emulatorDataDir,
-          }),
-        )
-        .on('finish', resolve);
+      installArchive(response, emulatorDataDir).then(resolve, reject);
     });
     request.once('error', reject);
   });
-})()
-  .then(() => {
-    console.info('Browser data downloaded successfully');
-    process.exit(0);
-    return null;
-  })
-  .catch(console.error);
+}
+
+if (require.main === module) {
+  downloadData()
+    .then(() => console.info('Browser data downloaded successfully'))
+    .catch(error => {
+      console.error(error);
+      process.exitCode = 1;
+    });
+}
