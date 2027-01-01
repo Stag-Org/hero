@@ -12,7 +12,7 @@ cleanupOnExit() {
   ssh -i "$SERVER_PEM" "root@$REMOTE" /bin/bash <<EOF || { echo 'Remote cleanup failed, check pm2 status da' >&2; return 1; }
   if [ -f "$PID_FILE" ]; then
     pid="\$(cat "$PID_FILE")"
-    if [[ "\$pid" =~ ^[1-9][0-9]*$ ]]; then kill -- "-\$pid" 2>/dev/null || true; fi
+    if [[ "\$pid" =~ ^[1-9][0-9]*$ ]]; then kill -- -"\$pid" 2>/dev/null || true; fi
     rm -f "$PID_FILE"
   fi
   if [ -f "$PID_FILE.restore" ]; then
