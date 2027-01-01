@@ -90,6 +90,8 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
    */
   public readonly allowExternalDriver: boolean = false;
   private isShuttingDown?: Promise<Error | void>;
+  public readonly usesDefaultContext: boolean;
+  private temporaryProfile?: string;
   private hasShutDown = false;
   private virtualDisplay?: VirtualDisplay;
   private virtualDisplayRelease?: Promise<void>;
@@ -118,9 +120,11 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
     // if chrome engine, make a copy
     if (engine instanceof ChromeEngine) {
       this.engine = new ChromeEngine(engine.source);
+      this.engine.userDataDir = engine.userDataDir;
     }
     this.id = String((browserIdCounter += 1));
     browserUserConfig ??= {};
+    this.usesDefaultContext = browserUserConfig.disableIncognito === true;
     browserUserConfig.disableGpu ??= env.disableGpu;
     browserUserConfig.noChromeSandbox ??= env.noChromeSandbox;
     browserUserConfig.useRemoteDebuggingPort ??= env.useRemoteDebuggingPort;
@@ -145,23 +149,26 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
   }
 
   public async connect(transport: IConnectionTransport): Promise<Browser> {
+    if (this.isShuttingDown) throw new CanceledPromiseError('This Browser has been shut down');
     if (this.isLaunchStarted) {
       await this.launchPromise.promise;
       return this;
     }
     this.isLaunchStarted = true;
-    this.connection = new Connection(transport);
-    this.devtoolsSession = this.connection.rootSession;
-    this.bindDevtoolsEvents();
-    this.connection.on('on-attach', this.emit.bind(this, 'new-session'));
-
-    this.version = await this.devtoolsSession.send('Browser.getVersion');
-
-    this.connection?.once('disconnected', this.emit.bind(this, 'close'));
-
-    this.launchPromise.resolve();
-
-    return this;
+    try {
+      this.connection = new Connection(transport);
+      this.devtoolsSession = this.connection.rootSession;
+      this.bindDevtoolsEvents();
+      this.connection.on('on-attach', this.emit.bind(this, 'new-session'));
+      this.version = await this.devtoolsSession.send('Browser.getVersion');
+      this.connection.once('disconnected', this.emit.bind(this, 'close'));
+      this.launchPromise.resolve();
+      return this;
+    } catch (error) {
+      this.launchPromise.reject(error as Error, true);
+      await this.close();
+      throw error;
+    }
   }
 
   public async launch(): Promise<Browser> {
@@ -192,7 +199,7 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
     for (let attempt = 1; ; attempt += 1) {
       let browserProcess: BrowserProcess | undefined;
       try {
-        browserProcess = new BrowserProcess(this.engine, processEnv);
+        browserProcess = new BrowserProcess(this.engine, processEnv, this.temporaryProfile);
         this.process = browserProcess;
 
         this.connection = new Connection(browserProcess.transport);
@@ -362,36 +369,14 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
   }
 
   public async close(): Promise<void | Error> {
-    const closePromises: Promise<any>[] = [];
-    if (!this.isLaunchStarted) return;
     if (this.isShuttingDown) return this.isShuttingDown;
+    if (!this.isLaunchStarted) return;
 
     const parentLogId = log.stats('Browser.Closing');
-
+    this.isLaunchStarted = false;
+    this.isShuttingDown = this.shutDown();
     try {
-      // if we started to get ready, clear out now
-      this.isLaunchStarted = false;
-      this.isShuttingDown = new Promise<Error | void>(async resolve => {
-        try {
-          if (!this.hasShutDown) {
-            const err = await this.launchPromise.catch(startError => startError);
-            this.hasShutDown = true;
-            if (err) return resolve(err);
-          }
-
-          for (const [, context] of this.browserContextsById) closePromises.push(context.close());
-          await Promise.all(closePromises);
-          await this.process?.close();
-          this.connection?.dispose();
-          await this.releaseVirtualDisplay();
-        } finally {
-          resolve();
-        }
-      });
-
       return await this.isShuttingDown;
-    } catch (error) {
-      log.error('Browser.Closing:Error', { parentLogId, sessionId: null, error });
     } finally {
       this.emit('close');
       this.removeAllListeners();
@@ -399,24 +384,46 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
     }
   }
 
+  private async shutDown(): Promise<void | Error> {
+    const launchError = await this.launchPromise.promise.catch((error: Error) => error);
+    this.hasShutDown = true;
+    const contexts = await Promise.allSettled(
+      Array.from(this.browserContextsById.values(), async context => context.close()),
+    );
+    const errors: Error[] = launchError ? [launchError] : [];
+    for (const result of contexts) {
+      if (result.status === 'rejected') errors.push(result.reason);
+    }
+    for (const cleanup of [
+      () => this.process?.close(),
+      () => this.connection?.dispose(),
+      () => this.releaseVirtualDisplay(),
+    ]) {
+      try {
+        await cleanup();
+      } catch (error) {
+        errors.push(error as Error);
+      }
+    }
+    for (const error of errors) log.warn('Browser.Closing:Error', { sessionId: null, error });
+    return errors[0];
+  }
+
   public isConnected(): boolean {
     return !!this.connection && !this.connection.isClosed;
   }
 
   public setUserDataDir(): void {
-    // TODO weird behaviour if userDataDir is not set but --user-data-dir is passed
-    // we need to decide what a user should configure.
-    if (this.engine.userDataDir) return;
-    const launchArgs = this.engine.launchArguments;
-
-    if (!launchArgs.some(x => x.startsWith('--user-data-dir'))) {
-      const dataDir = Path.join(
+    const args = this.engine.launchArguments;
+    if (args.some(x => x === '--user-data-dir' || x.startsWith('--user-data-dir='))) return;
+    if (!this.engine.userDataDir) {
+      this.temporaryProfile = Path.join(
         os.tmpdir(),
-        `${instanceId}-${browserIdCounter}-${this.engine.fullVersion.replace(/\./g, '-')}`,
+        `${instanceId}-${this.id}-${this.engine.fullVersion.replace(/\./g, '-')}`,
       );
-      this.engine.launchArguments.push(`--user-data-dir=${dataDir}`); // required to allow multiple browsers to be headed
-      this.engine.userDataDir = dataDir;
+      this.engine.userDataDir = this.temporaryProfile;
     }
+    args.push(`--user-data-dir=${this.engine.userDataDir}`);
   }
 
   protected bindDevtoolsEvents(): void {
