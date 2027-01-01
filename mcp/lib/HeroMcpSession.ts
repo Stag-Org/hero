@@ -113,7 +113,8 @@ export default class HeroMcpSession {
   public async getHero(): Promise<Hero> {
     if (this.hero) return this.hero;
     this.heroPromise ??= (async () => {
-      const heroOptions = { ...(this.options.heroOptions ?? {}) };
+      // An MCP process has no interactive terminal for the keep-alive prompt.
+      const heroOptions = { ...(this.options.heroOptions ?? {}), sessionKeepAlive: false };
       let hero: Hero;
       let owned: ConnectionToHeroCore | undefined;
       const generation = this.generation;
