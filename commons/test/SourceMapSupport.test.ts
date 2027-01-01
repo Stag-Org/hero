@@ -286,3 +286,26 @@ function createStackTraces(
 
   return response;
 }
+
+it('uses the final block directive and resolves sourceRoot from the map', () => {
+  const dir = path.resolve('virtual');
+  const filename = path.join(dir, 'out.js');
+  SourceLoader.setFileContents(
+    filename,
+    '//# sourceMappingURL=absent.map\n/*# sourceMappingURL=maps/file.map */',
+  );
+  SourceLoader.setFileContents(
+    path.join(dir, 'maps/file.map'),
+    JSON.stringify({
+      version: 3,
+      sources: ['code.ts'],
+      sourceRoot: '../src',
+      sourcesContent: ['source line'],
+      names: [],
+      mappings: 'AAAA',
+    }),
+  );
+  const site = SourceLoader.getSource({ filename, line: 1, column: 0 });
+  expect(site?.source).toBe(path.join(dir, 'src/code.ts'));
+  expect(site?.code).toBe('source line');
+});

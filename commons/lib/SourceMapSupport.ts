@@ -49,7 +49,7 @@ export class SourceMapSupport {
   }
 
   static clearCache(filepath: string): void {
-    this.sourceMapCache[filepath] = null;
+    delete this.sourceMapCache[this.getCacheKey(filepath)];
   }
 
   static install(): void {
@@ -154,7 +154,7 @@ export class SourceMapSupport {
     let match: RegExpExecArray | null;
     const fileData = SourceLoader.getFileContents(source) ?? '';
     while ((match = sourceMapUrlRegex.exec(fileData))) {
-      sourceMappingURL = match[1];
+      sourceMappingURL = match[1] ?? match[2];
     }
 
     if (sourceMappingURL) {
@@ -189,8 +189,13 @@ export class SourceMapSupport {
       };
       this.sourceMapCache[cacheKey] = sourceMap;
       // Overwrite trace-mapping's resolutions, because they do not handle Windows paths the way we want.
+      const root = sourceMap.map.sourceRoot;
+      // Resolve a relative sourceRoot as a directory beside the map.
+      const base = root
+        ? supportRelativeURL(sourceMap.url, root.replace(/\/$/, '') + '/_')
+        : sourceMap.url;
       sourceMap.map.resolvedSources = sourceMap.map.sources.map(s =>
-        supportRelativeURL(sourceMap.url, s ?? ''),
+        supportRelativeURL(base, s ?? ''),
       );
 
       // Load all sources stored inline with the source map into the file cache
@@ -284,9 +289,9 @@ export class SourceMapSupport {
     let containingFnName: string | null = null;
     for (let i = stack.length - 1; i >= 0; i--) {
       let frame = stack[i];
-      if (frame.isNative()) {
-        containingFnName = null;
-      } else {
+      const callerName = containingFnName;
+      containingFnName = null;
+      if (!frame.isNative()) {
         const filename = frame.getFileName() || (frame as any).getScriptNameOrSourceURL();
         if (filename && !filename.endsWith('.ts')) {
           const position = this.getOriginalSourcePosition({
@@ -296,7 +301,7 @@ export class SourceMapSupport {
             column: (frame.getColumnNumber() ?? 0) - 1,
           });
           if (position.source) {
-            const fnName = containingFnName ?? frame.getFunctionName();
+            const fnName = callerName ?? frame.getFunctionName();
             for (const toReplace of this.stackPathsToClear) {
               if (position.source.startsWith(toReplace)) {
                 position.source = position.source.replace(toReplace, '');
