@@ -57,8 +57,9 @@ if hero-service status > /dev/null; then fail "status succeeds without a contain
 if hero-service run true 2> /dev/null; then fail "run works without a container"; fi
 echo "ok: install, help and errors"
 
-startup="$(HERO_CORE_PORT=0 hero-service start)"
-port="$(docker port "$service" 1818/tcp | cut -d: -f2)"
+# Supply a concrete host port so Docker preserves it when the service restarts.
+port="$(python3 -c 'import socket; sock=socket.socket(); sock.bind(("127.0.0.1",0)); print(sock.getsockname()[1])')"
+startup="$(HERO_CORE_PORT="$port" hero-service start)"
 has "is ready on localhost:$port" "$startup"
 has "running (healthy) on localhost:$port" "$(hero-service status)"
 has '"event":"started"' "$(hero-service logs --tail 100)"
