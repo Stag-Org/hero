@@ -146,7 +146,8 @@ ${example}
   const implementedMethods = doc.methods.filter(x => x.isImplemented);
   if (implementedMethods.length) {
     markup.push({ h2: 'Methods' });
-    for (const m of implementedMethods) {
+    for (const method of implementedMethods) {
+      const m = describeIterator(doc.name, method);
       const args = m.parameters
         .map((x: any) => {
           let name = x.name;
@@ -219,7 +220,18 @@ ${example}
     }
   }
 
-  const markdown = json2md(markup);
+  // Fragment-only links in MDN excerpts refer to the source page.
+  const markdown = json2md(markup)
+    .replace(
+      'Check the <a href="#Browser_compatibility">Browser compatibility table</a> carefully before using this in production.',
+      doc.name === 'HTMLHyperlinkElementUtils'
+        ? 'Check support for the hyperlink properties you need in each target browser.'
+        : '$&',
+    )
+    .replace(
+      /href="#(Browser_compatibility|Type_constants|Examples)"/g,
+      `href="https://developer.mozilla.org/en-US/docs/Web/API/${doc.name}#$1"`,
+    );
   Fs.writeFileSync(filePath, markdown);
   console.log(`Saved ${filePath}`);
 }
@@ -232,15 +244,41 @@ function asCode(code: string, appendMethodSignature = false) {
   return '';
 }
 
+// Iterable helpers have empty generic arguments in the generated DOM metadata.
+function describeIterator(name: string, method: IDoc['methods'][number]) {
+  if (method.returnType !== 'Promise<>') return method;
+  const key = name === 'Headers' ? 'string' : 'number';
+  const value = name.endsWith('NodeList') ? 'SuperNode' : 'string';
+  if (method.name === 'forEach') {
+    return {
+      ...method,
+      parameters: [
+        {
+          name: 'callbackfn',
+          type: `(value: ${value}, key: ${key}, parent: ${name}) => void`,
+          overview: 'Called once for each entry.',
+        },
+        {
+          name: 'thisArg',
+          type: 'any',
+          isOptional: true,
+          overview: 'Optional receiver for callbackfn.',
+        },
+      ],
+      returnType: 'Promise<void>',
+    };
+  }
+  const item =
+    method.name === 'entries' ? `[${key}, ${value}]` : method.name === 'keys' ? key : value;
+  return { ...method, returnType: `Promise<IterableIterator<${item}>>` };
+}
+
 function urlify(type: string) {
   // we don't list "isolates" in our docs
   type = type.replace('Isolate', '');
 
-  const url =
-    docUrls.get(type) ??
-    docUrls.get(`Promise<${type}>`) ??
-    docUrls.get(`Promise<${type}[]>`) ??
-    docUrls.get(`${type}[]`);
+  const inner = type.replace(/^Promise<(.+)>$/, '$1').replace(/\[\]$/, '');
+  const url = docUrls.get(inner);
   if (url) {
     return `[\`${type}\`](./${url})`;
   }

@@ -475,7 +475,7 @@ Returns a sequence of the elements assigned to this slot (and no other nodes). I
       <li><code>flatten</code>: A `boolean` indicating whether to return the assigned elements of any available child <code>&lt;slot&gt;</code> elements (<code>true</code>) or not (<code>false</code>). Defaults to <code>false</code>.</li>
      </ul>
 
-#### **Returns**: `Promise<SuperElement>`
+#### **Returns**: [`Promise<SuperElement>`](./super-element.md)
 
 ### elem.assignedNodes *(options?)* <div class="specs"><i>W3C</i></div> {#assignedNodes}
 
@@ -489,7 +489,7 @@ Returns a sequence of the nodes assigned to this slot, and if the <code>flatten<
       <li><code>flatten</code>: A `boolean` indicating whether to return the assigned nodes of any available child <code>&lt;slot&gt;</code> elements (<code>true</code>) or not (<code>false</code>). Defaults to <code>false</code>.</li>
      </ul>
 
-#### **Returns**: `Promise<SuperNode>`
+#### **Returns**: [`Promise<SuperNode>`](./super-node.md)
 
 ### elem.click *()* <div class="specs"><i>W3C</i></div> {#click}
 
@@ -535,7 +535,7 @@ Retrieves the node representation of the named attribute from the current node a
 
  - qualifiedName `string`. <code>attrName</code> is a string containing the name of the attribute.
 
-#### **Returns**: `Promise<Attr>`
+#### **Returns**: [`Promise<Attr>`](./attr.md)
 
 ### elem.getAttributeNodeNS *(namespace, localName)* <div class="specs"><i>W3C</i></div> {#getAttributeNodeNS}
 
@@ -547,7 +547,7 @@ Retrieves the node representation of the attribute with the specified name and n
  - namespace `string`. <code>namespace</code> is a string specifying the namespace of the attribute.
  - localName `string`. <code>nodeName</code> is a string specifying the name of the attribute.
 
-#### **Returns**: `Promise<Attr>`
+#### **Returns**: [`Promise<Attr>`](./attr.md)
 
 ### elem.getAttributeNS *(namespace, localName)* <div class="specs"><i>W3C</i></div> {#getAttributeNS}
 
@@ -565,7 +565,7 @@ Retrieves the value of the attribute with the specified name and namespace, from
 
 Returns the size of an element and its position relative to the viewport.
 
-#### **Returns**: `Promise<DOMRect>`
+#### **Returns**: [`Promise<DOMRect>`](./dom-rect.md)
 
 ### elem.getClientRects *()* <div class="specs"><i>W3C</i></div> {#getClientRects}
 

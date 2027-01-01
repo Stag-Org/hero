@@ -16,13 +16,19 @@ The number of nodes in the <code>NodeList</code>.
 
 Returns an <code>iterator</code>, allowing code to go through all key/value pairs contained in the collection. (In this case, the keys are numbers starting from <code>0</code> and the values are nodes.)
 
-#### **Returns**: `Promise<>`
+#### **Returns**: `Promise<IterableIterator<[number, SuperNode]>>`
 
-### .forEach *()* <div class="specs"><i>W3C</i></div> {#forEach}
+### .forEach *(callbackfn, thisArg?)* <div class="specs"><i>W3C</i></div> {#forEach}
 
 Executes a provided function once per <code>NodeList</code> element, passing the element as an argument to the function.
 
-#### **Returns**: `Promise<>`
+#### **Arguments**:
+
+
+ - callbackfn `(value: SuperNode, key: number, parent: NodeList) => void`. Called once for each entry.
+ - thisArg `any`. Optional receiver for callbackfn.
+
+#### **Returns**: `Promise<void>`
 
 ### .item *(index)* <div class="specs"><i>W3C</i></div> {#item}
 
@@ -39,10 +45,10 @@ Returns an item in the list by its index, or <code>null</code> if the index is o
 
 Returns an <code>iterator</code>, allowing code to go through all the keys of the key/value pairs contained in the collection. (In this case, the keys are numbers starting from <code>0</code>.)
 
-#### **Returns**: `Promise<>`
+#### **Returns**: `Promise<IterableIterator<number>>`
 
 ### .values *()* <div class="specs"><i>W3C</i></div> {#values}
 
 Returns an <code>iterator</code> allowing code to go through all values (nodes) of the key/value pairs contained in the collection.
 
-#### **Returns**: `Promise<>`
+#### **Returns**: `Promise<IterableIterator<SuperNode>>`
