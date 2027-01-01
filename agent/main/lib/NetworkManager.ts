@@ -255,11 +255,15 @@ export default class NetworkManager extends TypedEventEmitter<IBrowserNetworkEve
       await this.devtools.send('Fetch.continueRequest', continueDetails);
     } catch (error) {
       if (error instanceof CanceledPromiseError) return;
+      await this.devtools
+        .send('Fetch.failRequest', { requestId: networkRequest.requestId, errorReason: 'Failed' })
+        .catch(() => null);
       this.logger.info('NetworkManager.continueRequestError', {
         error,
         requestId: networkRequest.requestId,
         url: networkRequest.request.url,
       });
+      return;
     }
 
     let resource: IBrowserResourceRequest;
