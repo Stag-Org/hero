@@ -6,6 +6,7 @@ import Log from '@stag-org/commons/lib/Logger';
 import Resolvable from '@stag-org/commons/lib/Resolvable';
 import SessionClosedOrMissingError from '@stag-org/commons/lib/SessionClosedOrMissingError';
 import { bindFunctions } from '@stag-org/commons/lib/utils';
+import TimeoutError from '@stag-org/commons/interfaces/TimeoutError';
 import DisconnectedError from '../errors/DisconnectedError';
 import IApiHandlers, { IApiSpec } from '../interfaces/IApiHandlers';
 import ICoreEventPayload from '../interfaces/ICoreEventPayload';
@@ -54,6 +55,7 @@ export default class ConnectionToCore<
   protected events = new EventSubscriber();
 
   protected didCallConnectionTerminated = false;
+  private termination?: Promise<void>;
   protected lastDisconnectDate?: Date;
 
   constructor(public transport: ITransport) {
@@ -84,13 +86,18 @@ export default class ConnectionToCore<
 
     try {
       this.connectAction = connectAction;
-      await this.transport.connect?.(timeoutMs);
       this.didCallConnectionTerminated = false;
+      this.termination = undefined;
+      await this.transport.connect?.(timeoutMs);
+      if (this.connectAction !== connectAction) throw new DisconnectedError(this.transport.host);
       await this.afterConnectHook();
+      if (this.connectAction !== connectAction || this.disconnectAction) {
+        throw new DisconnectedError(this.transport.host);
+      }
       connectAction.resolvable.resolve();
       this.emit('connected');
     } catch (err) {
-      delete this.connectAction;
+      if (this.connectAction === connectAction) delete this.connectAction;
       connectAction.resolvable.reject(err, true);
     }
 
@@ -118,16 +125,20 @@ export default class ConnectionToCore<
 
       await this.beforeDisconnectHook();
 
-      this.transport.disconnect?.();
-      await this.onConnectionTerminated();
+      try {
+        await this.transport.disconnect?.();
+      } finally {
+        await this.onConnectionTerminated();
+      }
       this.connectAction = null;
       log.stats('ConnectionToCore.Disconnected', {
         parentLogId: logid,
         host: this.transport.host,
         sessionId: null,
       });
-    } finally {
       disconnectAction.resolvable.resolve();
+    } catch (error) {
+      disconnectAction.resolvable.reject(error as Error, true);
     }
     return disconnectAction.resolvable.promise;
   }
@@ -143,11 +154,25 @@ export default class ConnectionToCore<
   ): Promise<ICoreResponsePayload<TCoreApiHandlers, T>['data'] | undefined> {
     const activeConnectHook = this.connectAction?.isCallingHook && this.connectAction;
     const activeDisconnectHook = this.disconnectAction?.isCallingHook && this.disconnectAction;
-    // if we are not connected, try to connect (except during a disconnect)
+    const deadline = timeoutMs && timeoutMs > 0 ? Date.now() + timeoutMs : undefined;
+    let ready: Promise<void> | undefined;
     if (this.shouldAutoConnect()) {
-      await this.connect({ timeoutMs, isAutoConnect: true });
+      ready = this.connect({ timeoutMs, isAutoConnect: true });
     } else if (this.connectAction && !activeConnectHook && !activeDisconnectHook) {
-      await this.connectAction.resolvable.promise;
+      ready = this.connectAction.resolvable.promise;
+    }
+    if (ready && deadline !== undefined) {
+      // An individual caller's deadline must not cancel another caller's connection.
+      const timer = new Resolvable<void>(timeoutMs);
+      try {
+        await Promise.race([ready, timer.promise]);
+      } finally {
+        timer.resolve();
+      }
+      timeoutMs = deadline - Date.now();
+      if (timeoutMs <= 0) throw new TimeoutError();
+    } else if (ready) {
+      await ready;
     }
 
     const { promise, id } = this.pendingMessages.create(
@@ -174,8 +199,10 @@ export default class ConnectionToCore<
       }
       throw error;
     } finally {
-      if (activeConnectHook) activeConnectHook.hookMessageId = null;
-      if (activeDisconnectHook) activeDisconnectHook.hookMessageId = null;
+      if (activeConnectHook && activeConnectHook.hookMessageId === id)
+        activeConnectHook.hookMessageId = null;
+      if (activeDisconnectHook && activeDisconnectHook.hookMessageId === id)
+        activeDisconnectHook.hookMessageId = null;
     }
   }
 
@@ -230,30 +257,24 @@ export default class ConnectionToCore<
     this.emit('event', { event });
   }
 
-  protected async onConnectionTerminated(): Promise<void> {
-    if (this.didCallConnectionTerminated) return;
+  protected onConnectionTerminated(): Promise<void> {
+    if (this.didCallConnectionTerminated) return this.termination ?? Promise.resolve();
     this.lastDisconnectDate = new Date();
     this.didCallConnectionTerminated = true;
-    this.emit('disconnected');
+    this.termination = this.finishTermination();
+    return this.termination;
+  }
 
-    // clear all pending messages
-    if (this.connectAction?.hookMessageId) {
-      this.onResponse({
-        responseId: this.connectAction.hookMessageId,
-        data: !this.connectAction.isAutomatic ? new DisconnectedError(this.transport.host) : null,
-      });
-    }
+  private async finishTermination(): Promise<void> {
+    // No hook request can still receive a response once the transport is gone.
+    const error = new DisconnectedError(this.transport.host);
     this.connectAction = null;
-
-    if (this.disconnectAction?.hookMessageId) {
-      this.onResponse({
-        responseId: this.disconnectAction.hookMessageId,
-        data: null,
-      });
+    this.pendingMessages.cancel(error, true);
+    try {
+      this.emit('disconnected');
+    } finally {
+      await this.hooks.afterDisconnectHook?.();
     }
-    this.pendingMessages.cancel(new DisconnectedError(this.transport.host));
-
-    await this.hooks.afterDisconnectHook?.();
   }
 
   private async afterConnectHook(): Promise<void> {
