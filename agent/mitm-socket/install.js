@@ -250,7 +250,9 @@ function isGoVersionInstalled(wantedVersion) {
   const goVersionNeeded = wantedVersion.split('.');
   try {
     const goVersionResult = execSync('go version', { encoding: 'utf8' });
-    const goVersion = goVersionResult.match(/go version go(\d+\.\d+)(?:\.\d+)?(?:[-.][^\s]+)?\s+\w+\/\w+/);
+    const goVersion = goVersionResult.match(
+      /go version go(\d+\.\d+)(?:\.\d+)?(?:[-.][^\s]+)?\s+\w+\/\w+/,
+    );
     if (!goVersion || !goVersion.length) return false;
     if (goVersion && goVersion.length) {
       const versionParts = goVersion[1].split('.');
