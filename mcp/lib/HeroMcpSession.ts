@@ -219,6 +219,7 @@ export default class HeroMcpSession {
         ref,
         maxChars: this.options.maxSnapshotChars ?? 15e3,
       })})`,
+      { world: 'isolated' },
     );
     if (result.error) throw new ToolError(result.error);
     // the URL of the document the outline came from
@@ -231,7 +232,9 @@ export default class HeroMcpSession {
 
   public async readMarkdown(fullPage = false): Promise<string> {
     const tab = await this.getTab();
-    const page = await tab.getJsValue<IPageHtml>(`${pageHtmlScript}(${!fullPage})`);
+    const page = await tab.getJsValue<IPageHtml>(`${pageHtmlScript}(${!fullPage})`, {
+      world: 'isolated',
+    });
     await this.leaveIfNotAllowed(tab, page.url);
     const markdown = pageToMarkdown(page, this.options.maxMarkdownChars ?? 40e3);
     return `Source: ${page.url}\n\n${markdown}`;
@@ -248,8 +251,8 @@ export default class HeroMcpSession {
   public async evaluate(expression: string): Promise<string> {
     if (!this.options.allowJavaScript) throw new ToolError('Running JavaScript is turned off.');
     const tab = await this.getTab();
-    const value = await tab.getJsValue(expression);
-    return typeof value === 'string' ? value : JSON.stringify(value, null, 2);
+    const value = await tab.getJsValue(expression, { world: 'isolated' });
+    return typeof value === 'string' ? value : (JSON.stringify(value, null, 2) ?? 'undefined');
   }
 
   // ACTIONS //////////////////////////////////////////////////////////////////////////////////////
@@ -283,6 +286,7 @@ export default class HeroMcpSession {
           if (to < 0) return { error: 'No option ' + JSON.stringify(wanted) + '. Options: ' + options.map(x => x.text.trim()).join(' | ') };
           return { from: el.selectedIndex, to };
         })()`,
+        { world: 'isolated' },
       );
       if (choice.error) throw new ToolError(choice.error);
       if (choice.to === choice.from) return;
@@ -308,6 +312,7 @@ export default class HeroMcpSession {
           el.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
           el.dispatchEvent(new Event('change', { bubbles: true }));
         })()`,
+        { world: 'isolated' },
       );
       if ((await this.selectedIndex(tab, ref)) !== choice.to) {
         throw new ToolError(
@@ -331,6 +336,7 @@ export default class HeroMcpSession {
     const tab = await this.getTab();
     const { y, height } = await tab.getJsValue<{ y: number; height: number }>(
       '({ y: window.scrollY, height: window.innerHeight })',
+      { world: 'isolated' },
     );
     const target = Math.max(0, y + (direction === 'down' ? 1 : -1) * Math.round(height * 0.8));
     const hero = await this.getHero();
@@ -351,17 +357,30 @@ export default class HeroMcpSession {
       return await this.describePage(tab);
     }
     const check = condition.text
-      ? `document.body ? document.body.innerText.includes(${JSON.stringify(condition.text)}) : false`
+      ? `(() => {
+          const text = ${JSON.stringify(condition.text)};
+          function matches(root) {
+            if (root.innerText?.includes(text)) return true;
+            for (const el of root.querySelectorAll('*')) {
+              if (el.shadowRoot && matches(el.shadowRoot)) return true;
+              if (root.host && el.checkVisibility?.({ visibilityProperty: true }) && el.innerText?.includes(text)) return true;
+            }
+            return !!root.host && [...root.childNodes].some(x => x.nodeType === 3 && x.textContent.includes(text));
+          }
+          return !!document.body && matches(document.body);
+        })()`
       : `(() => { const el = NodeTracker.getWatchedNodeWithId(${Number(
           condition.ref,
         )}, false); return !!el && el.isConnected; })()`;
     const started = Date.now();
-    while (Date.now() - started < timeoutMs) {
-      if (await tab.getJsValue<boolean>(check)) {
+    for (;;) {
+      if (await tab.getJsValue<boolean>(check, { world: 'isolated' })) {
         await this.leaveIfNotAllowed(tab);
         return `Found after ${Date.now() - started} ms.`;
       }
-      await tab.waitForMillis(250);
+      const remaining = timeoutMs - (Date.now() - started);
+      if (remaining <= 0) break;
+      await tab.waitForMillis(Math.min(250, Math.ceil(timeoutMs / 4), remaining));
     }
     throw new ToolError(`Not found within ${timeoutMs} ms.`);
   }
@@ -458,6 +477,7 @@ export default class HeroMcpSession {
       `(() => { const el = NodeTracker.getWatchedNodeWithId(${Number(
         ref,
       )}, false); return !!el && el.isConnected; })()`,
+      { world: 'isolated' },
     );
     if (!exists) {
       throw new ToolError(`ref ${ref} is not on this page. Take a new snapshot.`);
@@ -469,6 +489,7 @@ export default class HeroMcpSession {
   private async selectedIndex(tab: Tab, ref: number): Promise<number> {
     return await tab.getJsValue<number>(
       `NodeTracker.getWatchedNodeWithId(${ref}, false)?.selectedIndex ?? -1`,
+      { world: 'isolated' },
     );
   }
 
