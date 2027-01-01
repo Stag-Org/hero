@@ -183,9 +183,16 @@ export default class CoreFrameEnvironment {
       await this.coreTab.waitForState(
         {
           all(assert) {
-            if (waitForVisible) assert(element.$isVisible);
-            else if (waitForClickable) assert(element.$isClickable);
-            else if (waitForHidden) assert(element.$isVisible, false);
+            if (waitForClickable) assert(element.$isClickable);
+            else if (waitForVisible) assert(element.$isVisible);
+            else if (waitForHidden)
+              assert(
+                element.$isVisible.catch(error => {
+                  if (isMissingAncestor(error)) return false;
+                  throw error;
+                }),
+                false,
+              );
             else assert(element.$exists);
           },
         },
@@ -206,7 +213,10 @@ export default class CoreFrameEnvironment {
       throw error;
     }
 
-    const nodePointer = await this.getNodePointer(element);
+    const nodePointer = await this.getNodePointer(element).catch(error => {
+      if (waitForHidden && isMissingAncestor(error)) return undefined;
+      throw error;
+    });
     if (!nodePointer) return null;
     const { awaitedOptions, awaitedPath } = awaitedPathState.getState(element);
 
@@ -228,4 +238,13 @@ export default class CoreFrameEnvironment {
   ): Promise<IResourceMeta> {
     return await this.commandQueue.run('FrameEnvironment.waitForLocation', trigger, opts);
   }
+}
+
+function isMissingAncestor(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    /Cannot read (?:properties of (?:null|undefined)|property '.+' of (?:null|undefined))/.test(
+      error.message,
+    )
+  );
 }

@@ -29,7 +29,7 @@ import Protocol from 'devtools-protocol';
 import { URL } from 'url';
 import ProtocolError from '../errors/ProtocolError';
 import IWaitForOptions from '../interfaces/IWaitForOptions';
-import ConsoleMessage from './ConsoleMessage';
+import ConsoleMessage, { remoteValue } from './ConsoleMessage';
 import contextIdFromObjectId from './contextIdFromObjectId';
 import DevtoolsSession from './DevtoolsSession';
 import FrameNavigations from './FrameNavigations';
@@ -69,6 +69,10 @@ export default class Frame extends TypedEventEmitter<IFrameEvents> implements IF
   // by pushState or a hash change
   public get documentUrl(): string | undefined {
     return this.internalFrame?.url || undefined;
+  }
+
+  public get documentLoaderId(): string | undefined {
+    return this.internalFrame?.loaderId;
   }
 
   public get isDefaultUrl(): boolean {
@@ -316,13 +320,7 @@ export default class Frame extends TypedEventEmitter<IFrameEvents> implements IF
         { timeoutMs: options?.timeoutMs },
       );
 
-      if (result.exceptionDetails) {
-        throw ConsoleMessage.exceptionToError(result.exceptionDetails);
-      }
-
-      const remote = result.result;
-      if (remote.objectId) this.devtoolsSession.disposeRemoteObject(remote);
-      return remote.value as T;
+      return readEvaluationResult<T>(this.devtoolsSession, result);
     } catch (err) {
       if (this.isClosing) {
         throw new CanceledPromiseError(cancelMessage);
@@ -398,26 +396,46 @@ export default class Frame extends TypedEventEmitter<IFrameEvents> implements IF
   }
 
   public async interact(...interactionGroups: IInteractionGroups): Promise<void> {
-    const timeoutMs = 120e3;
-    const interactionResolvable = new Resolvable<void>(timeoutMs);
+    // Keep the existing overhead allowance in addition to the requested work.
+    // The default typing pace can consume 150 ms per character.
+    let budget = 120e3;
+    for (const group of interactionGroups) {
+      for (const step of group) {
+        if (step.command === 'waitForMillis') budget += Math.max(0, step.delayMillis || 0);
+        if (step.command !== 'type') continue;
+        const delay = Math.max(0, step.keyboardDelayBetween || 0);
+        const perKey = Math.max(200, delay + Math.max(0, step.keyboardKeyupDelay || 0));
+        const commands = step.keyboardCommands ?? [];
+        for (const key of commands) budget += perKey * ('string' in key ? key.string.length : 1);
+        budget += delay * Math.max(0, commands.length - 1);
+      }
+    }
+    const timeoutMs = Math.min(budget, 0x7fffffff);
     await this.navigationsObserver.waitForLoad(LoadStatus.JavascriptReady, {
-      timeoutMs,
+      timeoutMs: 120e3,
       doNotIncrementMarker: true,
     });
-    this.waitTimeouts.push({
+    const interactionResolvable = new Resolvable<void>(
+      timeoutMs,
+      'Timed out waiting for frame interaction after ' + timeoutMs + 'ms',
+    );
+    const registered = {
       timeout: interactionResolvable.timeout,
       reject: interactionResolvable.reject,
-    });
+    };
+    this.waitTimeouts.push(registered);
 
     const cancelForNavigation = new CanceledPromiseError('Frame navigated');
     const cancelOnNavigate = (event: { navigatedInDocument?: boolean }): void => {
-      if (event.navigatedInDocument) return;
+      // A route change can move focus while a string is still being entered.
+      // Preserve in-document navigation for other interaction steps.
+      if (event.navigatedInDocument && !this.interactor.isTyping(interactionResolvable)) return;
       interactionResolvable.reject(cancelForNavigation);
     };
     let frameCancelEvent: IRegisteredEventListener | undefined;
     try {
-      this.interactor.play(interactionGroups, interactionResolvable);
       frameCancelEvent = this.events.on(this, 'frame-navigated', cancelOnNavigate);
+      this.interactor.play(interactionGroups, interactionResolvable);
       await interactionResolvable.promise;
     } catch (error) {
       if (error === cancelForNavigation) return;
@@ -425,6 +443,9 @@ export default class Frame extends TypedEventEmitter<IFrameEvents> implements IF
       throw error;
     } finally {
       if (frameCancelEvent) this.events.off(frameCancelEvent);
+      const index = this.waitTimeouts.indexOf(registered);
+      if (index >= 0) this.waitTimeouts.splice(index, 1);
+      if (registered.timeout) clearTimeout(registered.timeout);
     }
   }
 
@@ -494,6 +515,7 @@ export default class Frame extends TypedEventEmitter<IFrameEvents> implements IF
   ): Promise<void> {
     event ??= 'load';
     timeoutMs ??= 30e3;
+    const deadline = Date.now() + timeoutMs;
     await this.waitForNavigationLoader(loaderId, timeoutMs);
 
     const loader = loaderId ? this.navigationLoadersById[loaderId] : this.activeLoader;
@@ -504,7 +526,7 @@ export default class Frame extends TypedEventEmitter<IFrameEvents> implements IF
         if (loaderId && x.loader.id !== loaderId) return false;
         return x.name === event;
       },
-      timeoutMs,
+      Math.max(1, deadline - Date.now()),
     );
   }
 
@@ -537,13 +559,7 @@ export default class Frame extends TypedEventEmitter<IFrameEvents> implements IF
         },
         this,
       );
-      if (result.exceptionDetails) {
-        throw ConsoleMessage.exceptionToError(result.exceptionDetails);
-      }
-
-      const remote = result.result;
-      if (remote.objectId) this.devtoolsSession.disposeRemoteObject(remote);
-      return remote.value as T;
+      return readEvaluationResult<T>(this.devtoolsSession, result);
     } catch (err) {
       if (err instanceof CanceledPromiseError) return;
       throw err;
@@ -657,13 +673,32 @@ export default class Frame extends TypedEventEmitter<IFrameEvents> implements IF
       loader.setNavigationResult(frame.url);
     }
 
-    if (this.isDefaultUrl && this.parentId && !this.navigations.top) {
+    if (
+      this.parentId &&
+      frame.url === 'about:srcdoc' &&
+      this.navigations.top?.loaderId !== loader.id
+    ) {
+      // Inline documents have a loader and lifecycle events but no network request.
+      const entry = this.navigations.onNavigationRequested(
+        'newFrame',
+        this.url ?? frame.url,
+        0,
+        loader.id,
+      );
+      if (entry) {
+        entry.finalUrl = this.url ?? frame.url;
+        entry.resourceIdResolvable.resolve(-1);
+        this.navigations.setPageReady(entry, Date.now());
+      }
+    } else if (this.isDefaultUrl && this.parentId && !this.navigations.top) {
       // (an unset url is Chrome's empty frame url)
       const top = this.navigations.onNavigationRequested('newFrame', this.url ?? '', 0, loader.id);
       if (top) this.navigations.setPageReady(top, Date.now());
     }
 
     if (navigatedEvent.type === 'BackForwardCacheRestore') {
+      // Cached loaders already exist, so setLoader will not reactivate them.
+      this.activeLoaderId = loader.id;
       this.navigations.onNavigationRequested(
         'goForwardOrBack',
         this.url ?? '',
@@ -676,7 +711,20 @@ export default class Frame extends TypedEventEmitter<IFrameEvents> implements IF
   }
 
   public onNavigatedWithinDocument(url: string): void {
-    if (this.url === url) return;
+    if (this.url === url) {
+      // History entries can differ only in state. A requested traversal still needs
+      // an acknowledgement, without a new document or a synthetic URL change.
+      const action = this.navigations.initiatedUserAction?.reason;
+      if (this.activeLoaderId && (action === 'goBack' || action === 'goForward')) {
+        this.navigations.initiatedUserAction = undefined;
+        this.emit('frame-navigated', {
+          frame: this,
+          navigatedInDocument: true,
+          loaderId: this.activeLoaderId,
+        });
+      }
+      return;
+    }
     // we're using params on about:blank, so make sure to strip for url
     if (url.startsWith(DEFAULT_PAGE)) url = DEFAULT_PAGE;
 
@@ -728,6 +776,7 @@ export default class Frame extends TypedEventEmitter<IFrameEvents> implements IF
   }
 
   public async waitForNavigationLoader(loaderId?: string, timeoutMs?: number): Promise<void> {
+    const deadline = Date.now() + (timeoutMs ?? 60e3);
     if (!loaderId) {
       loaderId = this.activeLoaderId;
       if (loaderId === this.defaultLoaderId) {
@@ -738,8 +787,19 @@ export default class Frame extends TypedEventEmitter<IFrameEvents> implements IF
     }
 
     const loader = loaderId ? this.navigationLoadersById[loaderId] : undefined;
-    const hasLoaderError = await loader?.navigationResolver;
-    if (hasLoaderError instanceof Error) throw hasLoaderError;
+    if (!loader) return;
+    // A known loader can still be waiting for commitment. Bound this caller without
+    // rejecting the shared resolver used by other navigation consumers.
+    const timer = new Timer(Math.max(1, deadline - Date.now()), this.waitTimeouts);
+    try {
+      const outcome = await timer.waitForPromise(
+        loader.navigationResolver.promise,
+        'Timeout waiting for navigation commitment',
+      );
+      if (outcome instanceof Error) throw outcome;
+    } finally {
+      timer.clear();
+    }
   }
 
   public onLifecycleEvent(name: string, timestamp?: number, pageLoaderId?: string): void {
@@ -786,7 +846,10 @@ export default class Frame extends TypedEventEmitter<IFrameEvents> implements IF
       }
     }
 
-    if (loaderId !== this.defaultLoaderId) {
+    if (
+      loaderId !== this.defaultLoaderId ||
+      this.navigationLoadersById[loaderId].url === 'about:srcdoc'
+    ) {
       this.triggerLifecycleEvent(name, this.navigationLoadersById[loaderId], timestamp);
     }
   }
@@ -971,5 +1034,22 @@ export default class Frame extends TypedEventEmitter<IFrameEvents> implements IF
       );
     }
     this.emit('frame-lifecycle', { frame: this, name, loader, timestamp });
+  }
+}
+
+function readEvaluationResult<T>(
+  session: DevtoolsSession,
+  response: Protocol.Runtime.EvaluateResponse,
+): T {
+  const { result, exceptionDetails } = response;
+  try {
+    if (exceptionDetails) throw ConsoleMessage.exceptionToError(exceptionDetails);
+    return remoteValue(result) as T;
+  } finally {
+    // Chrome may identify the same object in both the result and the exception.
+    const exception = exceptionDetails?.exception;
+    if (result?.objectId) session.disposeRemoteObject(result);
+    if (exception?.objectId && exception.objectId !== result?.objectId)
+      session.disposeRemoteObject(exception);
   }
 }

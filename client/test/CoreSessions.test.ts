@@ -30,3 +30,27 @@ it('closes a session Core creates after the caller stopped waiting for it', asyn
   expect(sessions.size).toBe(0);
   expect(sessions.hasAvailability()).toBe(true);
 });
+
+it.each([1, 2])('applies negotiated capacity %i to concurrent startup requests', async limit => {
+  let created = 0;
+  const connection = new MockConnectionToCore(({ command, messageId }) => ({
+    responseId: messageId,
+    data:
+      command === 'Core.connect'
+        ? { maxConcurrency: limit }
+        : command === 'Core.createSession'
+          ? { tabId: 1, sessionId: String(++created) }
+          : {},
+  }));
+  Helpers.onClose(() => connection.disconnect());
+  const pending = Array.from({ length: 3 }, () =>
+    connection.createSession({}, new CallsiteLocator()),
+  );
+  const initial = await Promise.all(pending.slice(0, limit));
+  await new Promise(resolve => setImmediate(resolve));
+  const beforeRelease = created;
+  for (const session of initial) await session?.close();
+  for (const request of pending.slice(limit)) await (await request)?.close();
+  expect(beforeRelease).toBe(limit);
+  expect(created).toBe(3);
+});

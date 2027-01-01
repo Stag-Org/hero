@@ -17,17 +17,12 @@ export default class Signals {
    *
    *
    */
-  static any(...signals: AbortSignal[]): IClearableSignal {
+  static any(...signals: (AbortSignal | null | undefined)[]): IClearableSignal {
     const controller = new globalThis.AbortController();
 
     function onAbort(): void {
       controller.abort();
-
-      for (const signal of signals) {
-        if (signal?.removeEventListener !== null) {
-          signal.removeEventListener('abort', onAbort);
-        }
-      }
+      clear();
     }
 
     for (const signal of signals) {
@@ -36,16 +31,12 @@ export default class Signals {
         break;
       }
 
-      if (signal?.addEventListener !== null) {
-        signal.addEventListener('abort', onAbort);
-      }
+      signal?.addEventListener('abort', onAbort);
     }
 
     function clear(): void {
       for (const signal of signals) {
-        if (signal?.removeEventListener !== null) {
-          signal.removeEventListener('abort', onAbort);
-        }
+        signal?.removeEventListener('abort', onAbort);
       }
     }
 

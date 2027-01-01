@@ -80,7 +80,9 @@ export class JsPath implements IJsPathFunctions {
       for (const path of paths) {
         const result = await this.getNodePointer(path.jsPath, containerOffset);
         const nodeId = result.nodePointer?.id;
-        if (nodeId && nodeId !== path.nodeId) {
+        if (nodeId === path.nodeId) {
+          delete this.nodeIdRedirectToNewNodeId[path.nodeId];
+        } else if (nodeId) {
           this.logger.info('JsPath.nodeRedirectFound', {
             sourceNodeId: path.nodeId,
             newNodeId: nodeId,
@@ -102,23 +104,31 @@ export class JsPath implements IJsPathFunctions {
     return this.runJsPath<number>(`exec`, jsPath).then(x => x.value);
   }
 
-  public getNodePointer<T>(
+  public async getNodePointer<T>(
     jsPath: IJsPath,
-    containerOffset: IPoint = { x: 0, y: 0 },
+    containerOffset?: IPoint,
   ): Promise<IExecJsPathResult<T>> {
     const fnCall = this.getJsPathMethod(jsPath);
     if (fnCall !== getClientRectFnName && fnCall !== getNodePointerFnName) {
       jsPath = [...jsPath, [getNodePointerFnName]];
     }
-    return this.runJsPath<T>(`exec`, jsPath, containerOffset);
+    return this.runJsPath<T>(
+      `exec`,
+      jsPath,
+      containerOffset ?? (await this.frame.getContainerOffset()),
+    );
   }
 
-  public getNodeVisibility(jsPath: IJsPath): Promise<INodeVisibility> {
+  public async getNodeVisibility(jsPath: IJsPath): Promise<INodeVisibility> {
     const fnCall = this.getJsPathMethod(jsPath);
     if (fnCall !== getComputedVisibilityFnName) {
       jsPath = [...jsPath, [getComputedVisibilityFnName]];
     }
-    return this.runJsPath<INodeVisibility>(`exec`, jsPath).then(x => x.value);
+    return this.runJsPath<INodeVisibility>(
+      `exec`,
+      jsPath,
+      await this.frame.getContainerOffset(),
+    ).then(x => x.value);
   }
 
   public simulateOptionClick(jsPath: IJsPath): Promise<IExecJsPathResult<boolean>> {
@@ -152,6 +162,20 @@ export class JsPath implements IJsPathFunctions {
       }
       jsPath[0] = id;
     }
+    for (let i = 0; i < jsPath.length; i += 1) {
+      const step = jsPath[i];
+      if (!Array.isArray(step)) continue;
+      const [method, ...args] = step;
+      jsPath[i] = [
+        method,
+        ...args.map(arg => {
+          if (!Array.isArray(arg?.$$jsPath)) return arg;
+          const nested: IJsPath = [...arg.$$jsPath];
+          this.replaceRedirectedJsPathNodePointer(nested);
+          return { ...arg, $$jsPath: nested };
+        }),
+      ];
+    }
   }
 
   private async runJsPath<T>(
@@ -159,6 +183,8 @@ export class JsPath implements IJsPathFunctions {
     jsPath: IJsPath,
     ...args: ISerializable[]
   ): Promise<IExecJsPathResult<T>> {
+    // Keep the source path available for a later reload if the original node returns.
+    jsPath = [...jsPath];
     this.replaceRedirectedJsPathNodePointer(jsPath);
     let result = await this.runInjectedScriptFn<IExecJsPathResult<T>>(
       `${InjectedScripts.JsPath}.${fnName}`,
@@ -191,7 +217,8 @@ export class JsPath implements IJsPathFunctions {
 
   private mayNeedClosedShadowRoot(jsPath: IJsPath, result: IExecJsPathResult<any>): boolean {
     if (!this.frame.page.installJsPathIntoIsolatedContext) return false;
-    if (!jsPath.some(step => step === 'shadowRoot')) return false;
+    // A nested argument can fail before the outer method is invoked.
+    if (!result?.pathError && !jsPath.some(step => step === 'shadowRoot')) return false;
     return (
       result?.missingShadowRoot === true &&
       (!!result.pathError || (result.value == null && !result.nodePointer))

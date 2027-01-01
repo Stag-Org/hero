@@ -62,6 +62,9 @@ class JsPath {
         (objectAtPath.hasNodePointerLoad || result.value instanceof Node) &&
         !isPrimitive(result.value)
       ) {
+        // Async methods such as convertToBlob return a promise. Track the
+        // resolved object, which owns the properties later paths will read.
+        objectAtPath.objectAtPath = result.value;
         result.nodePointer = objectAtPath.extractNodePointer();
       }
 
@@ -80,9 +83,26 @@ class JsPath {
         (result.nodePointer?.iterableIsNodePointers || result.value instanceof Node)
       ) {
         result.value = undefined;
-      }
-      // serialize special types
-      else if (result.value && !isPrimitive(result.value) && !isPojo(result.value)) {
+      } else if (result.value instanceof ValidityState) {
+        // Validity flags are inherited getters, invisible to Object.keys.
+        const state = result.value;
+        result.value = {
+          badInput: state.badInput,
+          customError: state.customError,
+          patternMismatch: state.patternMismatch,
+          rangeOverflow: state.rangeOverflow,
+          rangeUnderflow: state.rangeUnderflow,
+          stepMismatch: state.stepMismatch,
+          tooLong: state.tooLong,
+          tooShort: state.tooShort,
+          typeMismatch: state.typeMismatch,
+          valid: state.valid,
+          valueMissing: state.valueMissing,
+        };
+      } else if (
+        (typeof result.value === 'number' && !Number.isFinite(result.value)) ||
+        (!isPrimitive(result.value) && !isPojo(result.value))
+      ) {
         result.isValueSerialized = true;
         result.value = TypeSerializer.replace(result.value);
       }
@@ -116,7 +136,7 @@ class ObjectAtPath {
     if (this.isTextNode) {
       return this.objectAtPath.parentElement;
     }
-    return this.objectAtPath as Element;
+    return this.objectAtPath instanceof Element ? this.objectAtPath : undefined;
   }
 
   public get boundingClientRect() {
@@ -127,7 +147,7 @@ class ObjectAtPath {
     if (this._obstructedByElement) return this._obstructedByElement;
     const element = this.closestElement;
     if (!element) return null;
-    const { x, y, width, height } = element.getBoundingClientRect();
+    const { x, y, width, height } = geometryTarget(element).getBoundingClientRect();
     const centerX = round(x + width / 2);
     const centerY = round(y + height / 2);
 
@@ -148,8 +168,13 @@ class ObjectAtPath {
     // adjust coordinates to get more accurate results
     const element = this.closestElement;
     if (!element) return false;
-    const isContained = element.contains(overlapping) || element === overlapping;
-    if (isContained) return false;
+    const target = geometryTarget(element);
+    let hit: Element | null = overlapping;
+    while (hit) {
+      if (target.contains(hit)) return false;
+      const root = hit.getRootNode();
+      hit = root instanceof ShadowRoot ? root.host : null;
+    }
 
     // make sure overlapping element is visible
     const style = getComputedStyle(overlapping);
@@ -231,9 +256,11 @@ class ObjectAtPath {
     visibility.boundingClientRect = rect;
     visibility.hasDimensions = !(rect.width === 0 && rect.height === 0);
     visibility.isOnscreenVertical =
-      rect.y + rect.height > 0 && rect.y < window.innerHeight + this.containerOffset.y;
+      rect.y + rect.height > this.containerOffset.y &&
+      rect.y < window.innerHeight + this.containerOffset.y;
     visibility.isOnscreenHorizontal =
-      rect.x + rect.width > 0 && rect.x < window.innerWidth + this.containerOffset.x;
+      rect.x + rect.width > this.containerOffset.x &&
+      rect.x < window.innerWidth + this.containerOffset.x;
 
     visibility.isVisible =
       visibility.hasCssVisibility &&
@@ -267,8 +294,12 @@ class ObjectAtPath {
           // an argument given as { $$jsPath } is the object at that path. Strings are passed as they are.
           const finalArgs = args.map(x => {
             if (!x || typeof x !== 'object' || !Array.isArray(x.$$jsPath)) return x;
-            const sub = new ObjectAtPath(x.$$jsPath, this.containerOffset).lookup();
-            return sub.objectAtPath;
+            const sub = new ObjectAtPath(x.$$jsPath, this.containerOffset);
+            try {
+              return sub.lookup().objectAtPath;
+            } finally {
+              if (sub.missingShadowRoot) this.missingShadowRoot = true;
+            }
           });
           // handlers for getComputedStyle/Visibility/getNodeId/getBoundingRect
           if (methodName.startsWith('__') && methodName.endsWith('__')) {
@@ -311,7 +342,11 @@ class ObjectAtPath {
   }
 
   public isFocused(): boolean {
-    return this.closestElement === document.activeElement;
+    const element = this.closestElement;
+    const root = element?.getRootNode();
+    return (
+      (root instanceof Document || root instanceof ShadowRoot) && root.activeElement === element
+    );
   }
 
   public toReturnError(error: Error): IExecJsPathResult {
@@ -336,17 +371,7 @@ class ObjectAtPath {
 
     const tag = element.tagName?.toLowerCase();
 
-    // if this is an option, get the rect of the select since option has no position
-    if (element instanceof HTMLOptionElement) {
-      let parent: HTMLElement | null = element;
-      while (parent && !(parent instanceof HTMLSelectElement)) {
-        parent = parent.parentElement;
-      }
-      // an option outside a select (eg in a datalist) keeps its own rect
-      if (parent) element = parent;
-    }
-
-    const rect = element.getBoundingClientRect();
+    const rect = geometryTarget(element).getBoundingClientRect();
     return {
       y: rect.y + this.containerOffset.y,
       x: rect.x + this.containerOffset.x,
@@ -374,6 +399,25 @@ class ObjectAtPath {
 
   private getNodeId(): number | undefined {
     return NodeTracker.watchNode(this.objectAtPath);
+  }
+
+  private setLocationProperty(name: string, value: string): void {
+    const location = this.objectAtPath;
+    if (!(location instanceof Location)) throw new TypeError('Expected a Location');
+    switch (name) {
+      case 'hash':
+      case 'host':
+      case 'hostname':
+      case 'href':
+      case 'pathname':
+      case 'port':
+      case 'protocol':
+      case 'search':
+        location[name] = value;
+        break;
+      default:
+        throw new TypeError('Unknown Location property');
+    }
   }
 
   private getComputedStyle(pseudoElement?: string): CSSStyleDeclaration {
@@ -440,6 +484,12 @@ class ObjectAtPath {
     }
     return element;
   }
+}
+
+// A collapsed option has no box. Measure and hit-test the same control, including
+// options inside optgroups. A datalist option has no owning select.
+function geometryTarget(element: Element): Element {
+  return element instanceof HTMLOptionElement ? (element.closest('select') ?? element) : element;
 }
 
 function generateNodePreview(node: Node): string {

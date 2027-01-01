@@ -41,6 +41,7 @@ async function getProperty<T, TClass>(
   instance: TClass,
   name: string,
 ): Promise<T> {
+  if (stateHandler.className === 'Location') return runLocation(stateHandler, instance, name);
   const { awaitedPath, coreFrame, awaitedOptions } = await getAwaitedState(stateHandler, instance);
   const finalPath = awaitedPath.addProperty(instance as any, name);
 
@@ -48,13 +49,55 @@ async function getProperty<T, TClass>(
   return cleanResult(stateHandler, instance, result, new Error().stack ?? '');
 }
 
-async function setProperty<T, TClass>(
+// Assignment expressions cannot return a promise. Location wrappers created by
+// successive document lookups share the frame promise, not their local state.
+const locationOperations = new WeakMap<IAwaitedOptions['coreFrame'], Promise<unknown>>();
+
+function runLocation<T, TClass>(
+  stateHandler: IStateHandler<TClass>,
+  instance: TClass,
+  step: string | [string, ...unknown[]],
+  isWrite = false,
+): Promise<T> {
+  const key = (stateHandler.getState(instance).awaitedOptions as IAwaitedOptions).coreFrame;
+  const previous = locationOperations.get(key) ?? Promise.resolve();
+  const pending = previous.then(async () => {
+    const { awaitedPath, coreFrame, awaitedOptions } = await getAwaitedState(
+      stateHandler,
+      instance,
+    );
+    const path: IJsPath = [...awaitedPath.toJSON(), step];
+    const result = await execJsPath<T>(coreFrame, awaitedOptions, path);
+    return cleanResult(stateHandler, instance, result, new Error().stack ?? '');
+  });
+  // Read and method errors go directly to their caller. A setter has no
+  // promise to await, so surface a failed write on the next Location operation.
+  const tail = isWrite ? pending : pending.catch(() => undefined);
+  locationOperations.set(key, tail);
+  void tail.then(
+    () => {
+      if (locationOperations.get(key) === tail) locationOperations.delete(key);
+    },
+    () => undefined,
+  );
+  return pending;
+}
+
+function setProperty<T, TClass>(
   stateHandler: IStateHandler<TClass>,
   instance: TClass,
   name: string,
   value: T,
-): Promise<void> {
-  await awaitRemoteInitializer(stateHandler.getState(instance));
+): void {
+  if (stateHandler.className === 'Location') {
+    void runLocation(
+      stateHandler,
+      instance,
+      ['__setLocationProperty__', name, String(value)],
+      true,
+    );
+    return;
+  }
   stateHandler.setState(instance, { [name]: value });
 }
 
@@ -64,11 +107,21 @@ async function runMethod<T, TClass>(
   name: string,
   args: any[],
 ): Promise<T> {
+  if (stateHandler.className === 'Location')
+    return runLocation(stateHandler, instance, [name, ...args]);
   const { awaitedPath, coreFrame, awaitedOptions } = await getAwaitedState(stateHandler, instance);
   while (args.length && args[args.length - 1] === undefined) args.pop();
   const finalPath = awaitedPath.addMethod(instance as any, name, ...args);
   const assigned = name === 'assignedElements' || name === 'assignedNodes';
-  const path = assigned ? finalPath.addMethod(instance as any, getNodePointerFnName) : finalPath;
+  // These Web IDL objects expose methods and prototype getters. Preserve the
+  // result of this invocation, including the individual rectangles of a list.
+  const wrapResult =
+    name === 'getBoundingClientRect' ||
+    name === 'getClientRects' ||
+    name === 'slice' ||
+    name === 'convertToBlob';
+  const path =
+    assigned || wrapResult ? finalPath.addMethod(instance as any, getNodePointerFnName) : finalPath;
   const result = await execJsPath<T>(coreFrame, awaitedOptions, path.toJSON());
   if (result?.nodePointer && !result.pathError) {
     if (assigned) {
@@ -76,7 +129,7 @@ async function runMethod<T, TClass>(
         createInstanceWithNodePointer(stateHandler, finalPath, awaitedOptions, node),
       ) as T;
     }
-    if (result.value == null && !result.nodePointer.iterableItems) {
+    if (wrapResult || (result.value == null && !result.nodePointer.iterableItems)) {
       return createInstanceWithNodePointer(
         stateHandler,
         finalPath,
@@ -141,12 +194,17 @@ export async function getAwaitedState<TClass>(
 }
 
 // the nested paths created here: no other object is sent as one
-const jsPathArgs = new WeakSet<object>();
+// Keep ownership off the wire. A lazy method path can be reused after its
+// arguments have already been converted to nested paths.
+const jsPathArgs = new WeakMap<object, Promise<CoreFrameEnvironment> | undefined>();
 
-export function getAwaitedPathAsMethodArg(awaitedPath: AwaitedPath): { $$jsPath: IJsPath } {
+export function getAwaitedPathAsMethodArg(
+  awaitedPath: AwaitedPath,
+  owner?: Promise<CoreFrameEnvironment>,
+): { $$jsPath: IJsPath } {
   const arg = { $$jsPath: awaitedPath.toJSON() };
   convertJsPathArgs(arg.$$jsPath);
-  jsPathArgs.add(arg);
+  jsPathArgs.set(arg, owner);
   return arg;
 }
 
@@ -164,11 +222,14 @@ export function createInstanceWithNodePointer<TClass>(
   stateHandler.setState(element, {
     nodePointer,
   });
-  element.then = null;
+  NodeFactory.deferThen(element, stateHandler.getState(element));
   return element;
 }
 
-const { getState: getAwaitedPathState } = StateMachine<any, { awaitedPath?: AwaitedPath }>();
+const { getState: getAwaitedPathState } = StateMachine<
+  any,
+  { awaitedPath?: AwaitedPath; awaitedOptions?: IAwaitedOptions }
+>();
 
 export function convertJsPathArgs(path: IJsPath): void {
   for (const part of path) {
@@ -181,15 +242,29 @@ export function convertJsPathArgs(path: IJsPath): void {
         if (Array.isArray(param)) {
           convertJsPathArgs(param);
         } else {
-          const awaitedPath = getAwaitedPathState(param)?.awaitedPath;
+          const { awaitedPath, awaitedOptions } = getAwaitedPathState(param);
           if (awaitedPath) {
-            part[i] = getAwaitedPathAsMethodArg(awaitedPath);
+            part[i] = getAwaitedPathAsMethodArg(awaitedPath, awaitedOptions?.coreFrame);
           } else if (param && '$$jsPath' in param && !jsPathArgs.has(param)) {
             throw new TypeError(
               "A method argument can't have a $$jsPath property: Hero uses it to send a node as a nested path.",
             );
           }
         }
+      }
+    }
+  }
+}
+
+function collectArgumentFrames(path: IJsPath, frames: Set<Promise<CoreFrameEnvironment>>): void {
+  for (const step of path) {
+    if (!Array.isArray(step)) continue;
+    for (const arg of step) {
+      if (Array.isArray(arg)) collectArgumentFrames(arg, frames);
+      else if (arg && typeof arg === 'object' && jsPathArgs.has(arg)) {
+        const owner = jsPathArgs.get(arg);
+        if (owner) frames.add(owner);
+        collectArgumentFrames((arg as { $$jsPath: IJsPath }).$$jsPath, frames);
       }
     }
   }
@@ -250,6 +325,12 @@ export async function execJsPath<T>(
   path: IJsPath,
 ): Promise<IExecJsPathResult<T>> {
   convertJsPathArgs(path);
+  const owners = new Set<Promise<CoreFrameEnvironment>>();
+  collectArgumentFrames(path, owners);
+  owners.delete(awaitedOptions.coreFrame);
+  if (owners.size && (await Promise.all(owners)).some(owner => owner !== coreFrame)) {
+    throw new TypeError('A DOM method cannot use a node from another frame.');
+  }
   if (hasStatefulSteps(path)) {
     const resolved = await resolveStatefulSteps(coreFrame, path);
     if (!resolved) return { value: null as T, nodePointer: null };

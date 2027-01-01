@@ -77,16 +77,15 @@ export function createPointInRect(
   x += innerWidth / 2 + Math.cos(angle) * distance * (innerWidth / 2);
   y += innerHeight / 2 + Math.sin(angle) * distance * (innerHeight / 2);
 
-  if (options?.constrainToViewport) {
-    const { constrainToViewport } = options;
-    if (x > constrainToViewport.width) x = constrainToViewport.width - 1;
-    if (y > constrainToViewport.height) y = constrainToViewport.height - 1;
+  x = Math.round(x);
+  y = Math.round(y);
+  const viewport = options?.constrainToViewport;
+  if (viewport) {
+    // A sample just inside the edge can round to the first pixel outside.
+    x = Math.max(0, Math.min(x, Math.ceil(viewport.width) - 1));
+    y = Math.max(0, Math.min(y, Math.ceil(viewport.height) - 1));
   }
-
-  return {
-    x: Math.round(x),
-    y: Math.round(y),
-  };
+  return { x, y };
 }
 
 function isRectPointInBoundary(

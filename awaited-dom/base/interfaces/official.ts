@@ -217,7 +217,7 @@ export interface ICSSStyleDeclaration {
 
   [Symbol.iterator](): Iterator<string>;
 
-  [index: number]: string;
+  [index: number]: Promise<string>;
 }
 
 // CSSStyleSheet //////////
@@ -321,7 +321,7 @@ export interface IDOMTokenList {
   values(): Promise<IterableIterator<string>>;
   [Symbol.iterator](): Iterator<string>;
 
-  [index: number]: string;
+  [index: number]: Promise<string | null>;
 }
 
 // Document //////////
@@ -671,7 +671,7 @@ export interface IMediaList {
 
   [Symbol.iterator](): Iterator<string>;
 
-  [index: number]: string;
+  [index: number]: Promise<string | null>;
 }
 
 // MediaStream //////////
@@ -992,7 +992,19 @@ export interface ITimeRanges {
 
 // ValidityState //////////
 
-export interface IValidityState {}
+export interface IValidityState {
+  readonly badInput?: boolean;
+  readonly customError?: boolean;
+  readonly patternMismatch?: boolean;
+  readonly rangeOverflow?: boolean;
+  readonly rangeUnderflow?: boolean;
+  readonly stepMismatch?: boolean;
+  readonly tooLong?: boolean;
+  readonly tooShort?: boolean;
+  readonly typeMismatch?: boolean;
+  readonly valid?: boolean;
+  readonly valueMissing?: boolean;
+}
 
 // VideoPlaybackQuality //////////
 
@@ -1267,6 +1279,7 @@ export interface IHTMLFontElement extends IHTMLElement {
 // HTMLFormElement //////////
 
 export interface IHTMLFormElement extends IHTMLElement {
+  readonly elements: ISuperHTMLCollection;
   readonly acceptCharset: Promise<string>;
   readonly action: Promise<string>;
   readonly autocomplete: Promise<string>;
