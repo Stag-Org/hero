@@ -119,7 +119,13 @@ export function loadEngine(dataDir: string, lists: string[] = defaultLists): Fil
   const cached = enginesByFile.get(engineFile);
   if (cached?.mtimeMs === mtimeMs) return cached.engine;
 
-  const engine = adblocker().FiltersEngine.deserialize(Fs.readFileSync(engineFile));
+  let engine: FiltersEngine;
+  try {
+    engine = adblocker().FiltersEngine.deserialize(Fs.readFileSync(engineFile));
+  } catch {
+    engine = compile(dataDir, lists);
+    mtimeMs = Fs.statSync(engineFile).mtimeMs;
+  }
   enginesByFile.set(engineFile, { mtimeMs, engine });
   return engine;
 }
