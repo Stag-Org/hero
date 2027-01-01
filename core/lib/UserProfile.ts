@@ -25,6 +25,11 @@ export default class UserProfile {
 
     const liveOrigins = new Set<string>();
     const exportedStorage: IDomStorage = { ...(session.options.userProfile?.storage ?? {}) };
+    const aliases = new Map<string, string[]>();
+    for (const key of Object.keys(exportedStorage)) {
+      const origin = key.toLowerCase();
+      if (origin !== key) aliases.set(origin, [...(aliases.get(origin) ?? []), key]);
+    }
     for (const tab of session.tabsById.values()) {
       const page = tab.page;
       await Promise.all(
@@ -47,6 +52,7 @@ export default class UserProfile {
             objectStores: [...x.objectStores],
           })),
         };
+        for (const alias of aliases.get(origin) ?? []) delete exportedStorage[alias];
         exportedStorage[origin] = originStorage;
 
         if (frame) {
@@ -188,7 +194,7 @@ export default class UserProfile {
         continue;
       }
       const og = origin.toLowerCase();
-      origins.push(og);
+      if (!domStorage[og]) origins.push(og);
       domStorage[og] = storage;
     }
     if (!origins.length) return;
@@ -301,7 +307,8 @@ ${script}
       log.stats('UserProfile.installedStorage', { sessionId, parentLogId });
     }
 
-    const restoredStorage: IDomStorage = {};
+    // The first page already holds this map. Seed it in place for future updates.
+    const restoredStorage = page.domStorageTracker.storageByOrigin;
     browserContext.domStorage = restoredStorage;
 
     for (const [origin, originStorage] of Object.entries(domStorage)) {
