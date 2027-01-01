@@ -1013,24 +1013,30 @@ export default class Tab
     sinceCommandId?: number,
   ): boolean {
     if (resourceMeta.tabId !== this.id) return false;
-    if (!resourceMeta.seenAtCommandId) {
+    // The starting command may itself have triggered the request.
+    if (sinceCommandId !== undefined) {
+      if (
+        resourceMeta.receivedAtCommandId != null &&
+        resourceMeta.receivedAtCommandId < sinceCommandId
+      )
+        return false;
+      if (resourceMeta.seenAtCommandId != null && resourceMeta.seenAtCommandId <= sinceCommandId)
+        return false;
+    }
+    if (filter.type && resourceMeta.type !== filter.type) return false;
+    if (filter.url && !resourceMeta.url.match(filter.url)) return false;
+
+    const { method, statusCode } = filter.httpRequest ?? {};
+    if (method && resourceMeta.request.method !== method) return false;
+    if (statusCode && resourceMeta.response?.statusCode !== statusCode) return false;
+
+    // Only mark actual matches. Other filters can still select the same batch.
+    if (resourceMeta.seenAtCommandId == null) {
       resourceMeta.seenAtCommandId = this.lastCommandId;
       this.session.db.resources.updateSeenAtCommandId(
         resourceMeta.id,
         resourceMeta.seenAtCommandId,
       );
-    } else if (sinceCommandId && resourceMeta.seenAtCommandId <= sinceCommandId) {
-      return false;
-    }
-    if (filter.type && resourceMeta.type !== filter.type) return false;
-    if (filter.url && !resourceMeta.url.match(filter.url)) return false;
-
-    if (!filter.httpRequest) return true;
-
-    const { method, statusCode } = filter.httpRequest;
-    if (method && resourceMeta.request.method !== method) return false;
-    if (statusCode && resourceMeta.response?.statusCode !== statusCode) {
-      return false;
     }
     return true;
   }
