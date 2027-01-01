@@ -1,11 +1,8 @@
 // Run by `pnpm run tsc` before compiling: TypeScript compiles in place (#59), so deleting or renaming x.ts leaves
 // its x.js, x.d.ts and x.js.map behind, and Vitest would still run a stale x.test.js. This deletes such leftovers.
 //
-// Only what the compiler provably wrote goes: an ignored x.js.map whose sources name x.ts, with the x.d.ts beside
-// it and the x.js if that is still the compiler's, when x.ts is gone. A .js you wrote yourself (ignored until you
-// "git add -f" it) stays: it has no such map, or it was written after the map, and the script warns about it.
-// The injected scripts have no maps; see below. Tracked files are never touched, nor anything in node_modules or
-// build output.
+// Only ignored outputs whose bytes still match their recorded compiler emit may be removed.
+// Preserve ambiguous files, including edited declarations and JavaScript retaining a map footer.
 const { createHash } = require('node:crypto');
 const { execFileSync, spawnSync } = require('child_process');
 const Fs = require('fs');
@@ -14,7 +11,9 @@ const Path = require('path');
 const skippedFolders = ['node_modules', 'build', 'build-dist', 'dist'];
 const injectedScripts = 'plugins/default-browser-emulator/injected-scripts';
 
-function removeStaleOutput(root) {
+function removeStaleOutput(root, distribution = false) {
+  const outputs = readOutputs(root);
+  const ambiguous = [];
   const git = args =>
     execFileSync('git', ['ls-files', '-z', ...args], {
       cwd: root,
@@ -82,9 +81,16 @@ function removeStaleOutput(root) {
     const base = mapFile.slice(0, -'.js.map'.length);
     if (Fs.existsSync(Path.join(root, `${base}.ts`))) continue;
     if (!compiledFrom(mapFile, `${Path.basename(base)}.ts`)) continue;
-    for (const file of [`${base}.js`, mapFile, `${base}.d.ts`]) {
+    const before = ambiguous.length;
+    for (const file of [`${base}.js`, `${base}.d.ts`, mapFile]) {
+      if (distribution && file === mapFile && ambiguous.length !== before) continue;
       if (!ignoredFiles.has(file)) continue;
-      if (file === `${base}.js` && !stillCompiled(file, mapFile)) {
+      if (
+        !outputs[file] ||
+        outputs[file] !== digest(root, file) ||
+        (file === `${base}.js` && !stillCompiled(file, mapFile))
+      ) {
+        ambiguous.push(file);
         console.warn(
           `${file} looks written by hand since ${base}.ts went: "git add -f" it, or delete it`,
         );
@@ -97,7 +103,6 @@ function removeStaleOutput(root) {
 
   // These scripts have no source maps (#369). A leftover declaration does not prove
   // that the JS is still ours. Only delete unchanged files from a recorded emit.
-  const outputs = readOutputs(root);
   for (const declarations of ignoredFiles) {
     if (Path.posix.dirname(declarations) !== injectedScripts || !declarations.endsWith('.d.ts'))
       continue;
@@ -105,6 +110,7 @@ function removeStaleOutput(root) {
     if (Fs.existsSync(Path.join(root, `${base}.ts`)) || !ignoredFiles.has(`${base}.js`)) continue;
     const files = [`${base}.js`, declarations];
     if (!files.every(file => outputs[file] && outputs[file] === digest(root, file))) {
+      ambiguous.push(...files);
       console.warn(`Keeping ${base}.js and its declaration because their origin is uncertain`);
       continue;
     }
@@ -113,6 +119,8 @@ function removeStaleOutput(root) {
       removed += 1;
     }
   }
+  if (distribution && ambiguous.length)
+    throw new Error('Check ambiguous outputs before distribution: ' + ambiguous.join(', '));
   if (removed) console.log(`Removed ${removed} compiled files whose .ts is gone`);
 }
 
@@ -137,7 +145,8 @@ function recordOutputs(root, emitted) {
   let changed = false;
   for (const path of emitted) {
     const file = Path.relative(root, path).split(Path.sep).join('/');
-    if (Path.posix.dirname(file) !== injectedScripts || !/\.(js|d\.ts)$/.test(file)) continue;
+    if (file.startsWith('../') || Path.isAbsolute(file) || !/\.(js|js\.map|d\.ts)$/.test(file))
+      continue;
     outputs[file] = digest(root, file);
     changed = true;
   }
@@ -171,6 +180,6 @@ module.exports = { removeStaleOutput, recordOutputs };
 
 if (require.main === module) {
   const root = Path.resolve(__dirname, '..');
-  removeStaleOutput(root);
+  removeStaleOutput(root, process.argv[2] === '--dist');
   if (process.argv[2] === '--compile') compile(root);
 }
