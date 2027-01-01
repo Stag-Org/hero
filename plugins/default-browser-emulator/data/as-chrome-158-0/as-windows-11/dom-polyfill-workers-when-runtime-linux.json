@@ -1,0 +1,35 @@
+{
+  "dedicated-worker": {
+    "add": [],
+    "remove": [
+      {
+        "path": "window",
+        "propertyName": "cdc_adoQpoasnfa76pfcZLmcfl"
+      }
+    ],
+    "reorder": [],
+    "modify": []
+  },
+  "shared-worker": {
+    "add": [],
+    "remove": [
+      {
+        "path": "window",
+        "propertyName": "cdc_adoQpoasnfa76pfcZLmcfl"
+      }
+    ],
+    "reorder": [],
+    "modify": []
+  },
+  "service-worker": {
+    "add": [],
+    "remove": [
+      {
+        "path": "window",
+        "propertyName": "cdc_adoQpoasnfa76pfcZLmcfl"
+      }
+    ],
+    "reorder": [],
+    "modify": []
+  }
+}
