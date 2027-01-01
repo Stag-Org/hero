@@ -78,7 +78,7 @@ export default class ConnectionToClient<
       this.emit('request', { request: apiRequest });
       data = await handler(...args);
     } catch (err) {
-      const error = err as Error;
+      const error = err instanceof Error ? err : new Error(String(err));
       error.stack ??= error.message;
       log.error(`Error running api`, { error, sessionId: args[0]?.heroSessionId });
       data = error;

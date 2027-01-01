@@ -11,6 +11,16 @@ export default class TransportBridge {
     public shouldSerialize = false,
     private serializationMarker = 'DIRECT',
   ) {
+    this.transportToClient.on('disconnected', () => {
+      this.transportToClient.isConnected = false;
+      if (this.transportToCore.isConnected) this.transportToCore.disconnect();
+    });
+    this.transportToCore.on('disconnected', () => {
+      if (this.transportToClient.isConnected) this.transportToClient.emit('disconnected');
+    });
+    this.transportToCore.on('connected', () => {
+      this.transportToClient.isConnected = true;
+    });
     this.transportToClient.on('outbound', msg => this.sendToTransport(msg, this.transportToCore));
     this.transportToCore.on('outbound', msg => this.sendToTransport(msg, this.transportToClient));
   }
@@ -20,6 +30,7 @@ export default class TransportBridge {
     transport: ITypedEventEmitter<{ message: any }>,
   ): Promise<void> {
     await new Promise(process.nextTick);
+    if (!this.transportToClient.isConnected || !this.transportToCore.isConnected) return;
     try {
       if (this.shouldSerialize) {
         message = TypeSerializer.parse(TypeSerializer.stringify(message), this.serializationMarker);
@@ -27,7 +38,6 @@ export default class TransportBridge {
       transport.emit('message', message);
     } catch (error) {
       // close only this connection when a message can't be delivered
-      this.transportToCore.disconnect();
       this.transportToClient.emit('disconnected', error as Error);
     }
   }

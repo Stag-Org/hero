@@ -146,6 +146,8 @@ export default class ConnectionToCore<
     // if we are not connected, try to connect (except during a disconnect)
     if (this.shouldAutoConnect()) {
       await this.connect({ timeoutMs, isAutoConnect: true });
+    } else if (this.connectAction && !activeConnectHook && !activeDisconnectHook) {
+      await this.connectAction.resolvable.promise;
     }
 
     const { promise, id } = this.pendingMessages.create(
