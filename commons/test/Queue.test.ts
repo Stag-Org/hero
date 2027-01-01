@@ -1,6 +1,16 @@
 import TimeoutError from '../interfaces/TimeoutError';
 import Queue from '../lib/Queue';
 
+test('a primitive rejection releases its slot and settles the caller', async () => {
+  const queue = new Queue('rejection', 1);
+  const failed = queue.run(async () => {
+    throw 'stopped';
+  });
+  const next = queue.run(async () => 42);
+  await expect(failed).rejects.toThrow('stopped');
+  await expect(next).resolves.toBe(42);
+});
+
 test('drops an entry whose timeout expired while it waited, without running it (#191)', async () => {
   const queue = new Queue('TEST', 1);
   let releaseFirst!: () => void;
@@ -23,14 +33,4 @@ test('drops an entry whose timeout expired while it waited, without running it (
   expect(didRunExpired).toBe(false);
   expect(queue.size).toBe(0);
   expect(queue.activeCount).toBe(0);
-});
-
-test('a primitive rejection releases its slot and settles the caller', async () => {
-  const queue = new Queue('rejection', 1);
-  const failed = queue.run(async () => {
-    throw 'stopped';
-  });
-  const next = queue.run(async () => 42);
-  await expect(failed).rejects.toThrow('stopped');
-  await expect(next).resolves.toBe(42);
 });
