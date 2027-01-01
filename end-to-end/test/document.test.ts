@@ -77,7 +77,7 @@ describe('basic Document tests', () => {
           <a href="javascript:void(0)" onclick="clicker()">link</a>
           <script>
             function clicker() {
-              document.querySelector('ul').append('<li>4</li>');
+              document.querySelector('ul').insertAdjacentHTML('beforeend', '<li>4</li>');
             }
           </script>
         </body>
@@ -90,14 +90,8 @@ describe('basic Document tests', () => {
 
     const link = await hero.document.querySelector('a');
     await hero.click(link);
-    try {
-      // should throw
-      for (const child of lis) {
-        expect(child).not.toBeTruthy();
-      }
-    } catch (error) {
-      expect(String(error)).toMatch(/Please add an await/);
-    }
+    expect(() => Array.from(lis)).toThrow(/Please add an await/);
+    expect(Array.from(await ul.getElementsByTagName('li'))).toHaveLength(4);
   });
 
   it('can re-await an element to refresh the underlying nodePointer ids', async () => {

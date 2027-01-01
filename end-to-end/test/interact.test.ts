@@ -261,6 +261,7 @@ describe('basic Interact tests', () => {
     });
 
     const hero = new Hero();
+    Helpers.needsClosing.push(hero);
     const sessionId = await hero.sessionId;
     const tabId = await hero.activeTab.tabId;
     const tab = Session.getTab({ tabId, sessionId });

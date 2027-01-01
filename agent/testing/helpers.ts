@@ -291,7 +291,7 @@ export async function http2Get(
   Helpers.needsClosing.push(socketSession);
 
   const tlsConnection = getTlsConnection(
-    Number(hostUrl.port ?? 443),
+    Number(hostUrl.port || 443),
     hostUrl.hostname,
     false,
     proxyUrl,
