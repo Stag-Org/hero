@@ -403,8 +403,7 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
   }
 
   private async shutDown(): Promise<void | Error> {
-    if (this.process && !this.process.isProcessFunctionalPromise.isResolved)
-      await this.process.close();
+    if (this.process?.isProcessFunctionalPromise?.isResolved === false) await this.process.close();
     const launchError = await this.launchPromise.promise.catch((error: Error) => error);
     this.hasShutDown = true;
     const contexts = await Promise.allSettled(
