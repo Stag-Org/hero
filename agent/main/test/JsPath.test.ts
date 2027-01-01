@@ -91,7 +91,8 @@ describe('JsPath method arguments', () => {
     const prior = page.mainFrame.jsPath;
     await page.goto(server.baseUrl + '/args.html?next');
     await page.waitForLoad('DomContentLoaded');
-    expect(page.mainFrame.jsPath).not.toBe(prior);
+    expect(page.mainFrame.jsPath).toBe(prior);
+    await expect(prior.exec([result.nodePointer!.id, 'value'])).rejects.toThrow();
   });
 
   it('passes string arguments to the page as they are', async () => {

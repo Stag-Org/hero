@@ -634,7 +634,7 @@ export default class Frame extends TypedEventEmitter<IFrameEvents> implements IF
   }
 
   public onNavigated(frame: PageFrame, navigatedEvent: FrameNavigatedEvent): void {
-    this.jsPath = new JsPath(this, this.logger);
+    this.jsPath.resetDocument();
     this.internalFrame = frame;
     this.updateUrl();
 
