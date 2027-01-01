@@ -17,6 +17,7 @@ const { log } = Log(module);
 
 export default class HttpRequestHandler extends BaseHttpHandler {
   private released = false;
+  private earlyResponse = false;
   protected static responseCache = new HttpResponseCache();
 
   constructor(request: IMitmRequestStart) {
@@ -56,17 +57,11 @@ export default class HttpRequestHandler extends BaseHttpHandler {
       // Keep the reader paused until the body hook and forwarding iterator are ready.
       const socketClosedPromise = this.live('proxyToServerMitmSocket').closedPromise.promise;
 
-      // now write request - make sure socket doesn't exit before writing
-      const didWriteRequest = await Promise.race([this.writeRequest(), socketClosedPromise]);
-
-      // On a reused connection the server can answer the header probe and close
-      // before writeRequest finishes. Prefer an already received response to EOF.
-      const response = await Promise.race([responsePromise, socketClosedPromise]);
-      if (response instanceof Date) {
-        if (didWriteRequest instanceof Date)
-          throw new Error('Socket closed before request written');
-        throw new Error('Socket closed before response received');
-      }
+      // Upload completion is not a response. An origin may reject a body without reading it.
+      const upload = this.writeRequest().then(() => responsePromise);
+      const response = await Promise.race([responsePromise, socketClosedPromise, upload]);
+      if (response instanceof Date) throw new Error('Socket closed before response received');
+      this.earlyResponse = !proxyToServerRequest.writableEnded;
       await this.onResponse(...response);
     } catch (err) {
       this.onError('ClientToProxy.HandlerError', err as Error);
@@ -265,7 +260,7 @@ export default class HttpRequestHandler extends BaseHttpHandler {
     const clientToProxyRequest = this.live('clientToProxyRequest');
 
     const onWriteError = (error: Error | null | undefined): void => {
-      if (error) {
+      if (error && !this.earlyResponse) {
         this.onError('ProxyToServer.WriteError', error);
       }
     };
@@ -373,7 +368,8 @@ export default class HttpRequestHandler extends BaseHttpHandler {
       proxyToClientResponse.addTrailers(context.responseTrailers);
     }
     await this.finishResponse();
-    this.live('requestSession').requestAgent.freeSocket(context);
+    if (this.earlyResponse) abortUpstream(context);
+    else this.live('requestSession').requestAgent.freeSocket(context);
     this.released = true;
     this.live('cacheHandler').onResponseEnd();
 

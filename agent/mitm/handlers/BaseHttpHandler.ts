@@ -123,7 +123,8 @@ export default abstract class BaseHttpHandler {
       events.on(stream, 'error', this.onError.bind(this, `${source}.Http2StreamError`));
     }
 
-    events.on(stream, 'streamClosed', code => {
+    events.once(stream, 'close', () => {
+      const code = stream.rstCode;
       if (!code) return;
       this.onError(`${source}.Http2StreamError`, new Error(`Stream Closed ${code}`));
     });

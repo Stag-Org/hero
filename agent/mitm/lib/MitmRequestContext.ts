@@ -243,7 +243,7 @@ export default class MitmRequestContext {
       postData: ctx.requestPostData,
       documentUrl: ctx.documentUrl,
       redirectedToUrl: ctx.redirectedToUrl,
-      wasCached: ctx.cacheHandler?.didProposeCachedResource ?? false,
+      wasCached: ctx.cacheHandler?.shouldServeCachedData ?? false,
       wasIntercepted: ctx.didInterceptResource,
       resourceType: ctx.resourceType,
       body: ctx.cacheHandler?.buffer,
