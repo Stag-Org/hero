@@ -247,13 +247,18 @@ describe('basic resource tests', () => {
     expect(await resource.response.buffer).toBeNull();
     expect(resource.request.postDataTooLargeToRecord).toBe(false);
 
+    const beforePost = await hero.lastCommandId;
     const response = await hero.fetch(`${koaServer.baseUrl}/too-large-to-record`, {
       method: 'post',
       body: 'y'.repeat(2000),
     });
     expect(await response.text()).toBe('ok');
     expect(posted).toBe('y'.repeat(2000));
-    const post = await hero.waitForResource({ url: '/too-large-to-record', type: 'Fetch' });
+    // Reading response.text() issued another command after the POST.
+    const post = await hero.waitForResource(
+      { url: '/too-large-to-record', type: 'Fetch' },
+      { sinceCommandId: beforePost },
+    );
     expect(post!.request.postDataTooLargeToRecord).toBe(true);
     expect(await post!.request.postData).toBeNull();
     expect(post!.response.bodyTooLargeToRecord).toBe(false);

@@ -37,6 +37,12 @@ test('a first lookup cannot make an old resource recent', async () => {
   expect(await tab.findResources({}, { sinceCommandId: 8 })).toEqual([]);
   expect(writes).toEqual([]);
 });
+test('the default wait starts at the preceding command, not an older unseen load', async () => {
+  const { tab, writes } = setup([item(1, 2), item(2, 10)]);
+  const results = await tab.waitForResources({}, { timeoutMs: 50 });
+  expect(results.map((resource: { id: number }) => resource.id)).toEqual([2]);
+  expect(writes).toEqual([2]);
+});
 test('a wait considers resources from its starting command, without consuming nonmatches', async () => {
   const a = item(1, 10);
   const b = item(2, 11);
