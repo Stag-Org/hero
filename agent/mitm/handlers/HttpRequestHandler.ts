@@ -42,6 +42,11 @@ export default class HttpRequestHandler extends BaseHttpHandler {
         return;
       }
       this.forwardEarlyHints(proxyToServerRequest);
+      if (this.context.isServerHttp2) {
+        this.context.events.once(proxyToServerRequest as ClientHttp2Stream, 'trailers', headers => {
+          this.context.responseTrailers = headers;
+        });
+      }
 
       type HttpServerResponse = [
         response: NonNullable<IMitmRequestContext['serverToProxyResponse']>,
@@ -312,8 +317,6 @@ export default class HttpRequestHandler extends BaseHttpHandler {
 
   private writeResponseHead(): void {
     const context = this.context;
-    const { events } = context;
-    const serverToProxyResponse = this.live('serverToProxyResponse');
     const proxyToClientResponse = this.live('proxyToClientResponse');
     const requestSession = this.live('requestSession');
     if (context.status === undefined) throw new Error('No response status to write');
@@ -345,10 +348,6 @@ export default class HttpRequestHandler extends BaseHttpHandler {
         });
       }
     }
-
-    events.once(serverToProxyResponse, 'trailers', headers => {
-      context.responseTrailers = headers;
-    });
 
     if (
       context.statusMessage &&

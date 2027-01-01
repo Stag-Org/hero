@@ -99,37 +99,40 @@ export default class RequestSession
     this.hooks.push(hooks);
   }
 
-  public lookupSourceRedirect(resource: IHttpResourceLoadDetails): void {
-    const url = resource.url.href;
-    const redirect = this.redirectsByRedirectedUrl[url]?.find(
-      x => x.responseTime !== undefined && resource.requestTime - x.responseTime < 5e3,
-    );
+  private previousRedirect(resource: IHttpResourceLoadDetails) {
+    const key = resource.url.href.split('#', 1)[0];
+    const entries = this.redirectsByRedirectedUrl[key];
+    if (!entries) return;
+    let latest: (typeof entries)[number] | undefined;
+    for (const entry of entries) {
+      if (entry.responseTime === undefined) continue;
+      const age = resource.requestTime - entry.responseTime;
+      if (age >= 0 && age < 5000 && entry.responseTime >= (latest?.responseTime ?? 0))
+        latest = entry;
+    }
+    return latest;
+  }
 
+  public lookupSourceRedirect(resource: IHttpResourceLoadDetails): void {
+    const redirect = this.previousRedirect(resource);
     resource.isFromRedirect = !!redirect;
     if (redirect) {
-      const redirectChain = [redirect.url, ...redirect.redirectChain];
-      resource.previousUrl = redirectChain[0];
-      resource.firstRedirectingUrl = redirectChain[redirectChain.length - 1];
+      resource.previousUrl = redirect.url;
+      resource.firstRedirectingUrl = redirect.redirectChain.at(-1) ?? redirect.url;
     }
   }
 
   public trackResourceRedirects(resource: IHttpResourceLoadDetails): void {
     if (!resource.redirectedToUrl) return;
-
-    const resourceRedirect = {
+    // Resolve the predecessor before inserting a potential self-redirect.
+    const previous = this.previousRedirect(resource);
+    const key = resource.redirectedToUrl.split('#', 1)[0];
+    const history = (this.redirectsByRedirectedUrl[key] ??= []);
+    history.push({
       url: resource.url.href,
       responseTime: resource.responseTime,
-      redirectChain: [] as string[],
-    };
-    this.redirectsByRedirectedUrl[resource.redirectedToUrl] ??= [];
-    this.redirectsByRedirectedUrl[resource.redirectedToUrl].push(resourceRedirect);
-
-    const redirect = this.redirectsByRedirectedUrl[resourceRedirect.url]?.find(
-      x => x.responseTime !== undefined && resource.requestTime - x.responseTime < 5e3,
-    );
-    if (redirect) {
-      resourceRedirect.redirectChain = [redirect.url, ...redirect.redirectChain];
-    }
+      redirectChain: previous ? [previous.url, ...previous.redirectChain] : [],
+    });
   }
 
   // NOTE: must change names from plugin callbacks or it will loop back here

@@ -5,7 +5,7 @@ import OriginType from '@stag-org/unblocked-specification/agent/net/OriginType';
 import IResourceType from '@stag-org/unblocked-specification/agent/net/IResourceType';
 import { URL } from 'url';
 import IHttpResourceLoadDetails from '@stag-org/unblocked-specification/agent/net/IHttpResourceLoadDetails';
-import { parseRawHeaders, toLowerCase } from '../lib/Utils';
+import { parseRawHeaders, requestPath, toLowerCase } from '../lib/Utils';
 import IMitmRequestContext from '../interfaces/IMitmRequestContext';
 import ResourceState from '../interfaces/ResourceState';
 import InterceptorHandler from './InterceptorHandler';
@@ -155,8 +155,19 @@ export default class HeadersHandler {
       const redirectLocation = Object.entries(context.responseHeaders ?? {}).find(
         ([key]) => key.toLowerCase() === 'location',
       )?.[1];
-      if (redirectLocation) {
-        return new URL(redirectLocation as string, context.url);
+      if (typeof redirectLocation !== 'string' || !redirectLocation) return;
+      // Node decodes raw HTTP/1 header bytes as Latin-1. Prefer UTF-8 only
+      // when it round-trips, keeping literal Latin-1 as a fallback.
+      let location = redirectLocation;
+      if (!context.isServerHttp2 && !/[^\t\x20-\xff]/.test(location)) {
+        const utf8 = Buffer.from(location, 'latin1').toString('utf8');
+        if (!utf8.includes('\ufffd')) location = utf8;
+      }
+      try {
+        return new URL(location, context.url);
+      } catch {
+        // Preserve the response even when its Location cannot be followed.
+        return;
       }
     }
   }
@@ -183,22 +194,22 @@ export default class HeadersHandler {
   public static prepareRequestHeadersForHttp2(ctx: IMitmRequestContext): void {
     const url = ctx.url;
     const oldHeaders = ctx.requestHeaders;
+    const authority =
+      oldHeaders[HTTP2_HEADER_AUTHORITY] ?? this.getRequestHeader<string>(ctx, 'host') ?? url.host;
     ctx.requestHeaders = Object.create(null);
 
     let headers: IHttpHeaders = {
       [HTTP2_HEADER_METHOD]: ctx.method,
-      [HTTP2_HEADER_AUTHORITY]:
-        oldHeaders[HTTP2_HEADER_AUTHORITY] ?? this.getRequestHeader<string>(ctx, 'host'),
+      [HTTP2_HEADER_AUTHORITY]: authority,
       [HTTP2_HEADER_SCHEME]: 'https',
-      [HTTP2_HEADER_PATH]: url.pathname + url.search,
+      [HTTP2_HEADER_PATH]: requestPath(url),
     };
 
     if (nodeHasPseudoHeaderPatch()) {
       headers = {
-        [HTTP2_HEADER_PATH]: url.pathname + url.search,
+        [HTTP2_HEADER_PATH]: requestPath(url),
         [HTTP2_HEADER_SCHEME]: 'https',
-        [HTTP2_HEADER_AUTHORITY]:
-          oldHeaders[HTTP2_HEADER_AUTHORITY] ?? this.getRequestHeader<string>(ctx, 'host'),
+        [HTTP2_HEADER_AUTHORITY]: authority,
         [HTTP2_HEADER_METHOD]: ctx.method,
       };
     }
