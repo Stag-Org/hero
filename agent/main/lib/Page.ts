@@ -310,7 +310,11 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
     if (navigationResponse.errorText) {
       // Chrome only sees the error page the MITM answered with. Report the proxy's own error, with a
       // stable code, so a client can tell a failing proxy apart from a failing website.
-      const proxyError = this.browserContext.resources.getUpstreamProxyErrorSince(startTime);
+      const proxyError = this.browserContext.resources.getUpstreamProxyErrorSince(
+        startTime,
+        url,
+        this.tabId,
+      );
       if (proxyError) {
         throw createUpstreamProxyNavigationError(proxyError, navigationResponse.errorText);
       }
