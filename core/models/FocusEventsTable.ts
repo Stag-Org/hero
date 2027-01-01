@@ -21,6 +21,15 @@ export default class FocusEventsTable extends SqliteTable<IFocusRecord> {
     ]);
   }
 
+  public override all(): IFocusRecord[] {
+    const events = super.all();
+    // Pre-migration rows have no command association. Replay expects an optional ID.
+    for (const event of events) {
+      if (event.commandId == null) delete event.commandId;
+    }
+    return events;
+  }
+
   public insert(
     tabId: number,
     frameId: number,
@@ -41,5 +50,5 @@ export interface IFocusRecord {
   targetNodeId?: number;
   relatedTargetNodeId?: number;
   timestamp: number;
-  commandId?: number | null;
+  commandId?: number;
 }

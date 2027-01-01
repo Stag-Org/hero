@@ -46,6 +46,12 @@ for (const legacy of [false, true]) {
     table.runPendingInserts();
     expect(table.all().at(-1)).toMatchObject({ commandId: 77, timestamp: 10 });
     expect(event).toMatchObject({ commandId: 77 });
-    if (legacy) expect(table.all()[0]).toMatchObject({ timestamp: 9, commandId: null });
+    if (legacy) {
+      expect(
+        db.prepare('SELECT commandId FROM FocusEvents WHERE timestamp=9').pluck().get(),
+      ).toBeNull();
+      expect(table.all()[0].timestamp).toBe(9);
+      expect(table.all()[0].commandId).toBeUndefined();
+    }
   });
 }
