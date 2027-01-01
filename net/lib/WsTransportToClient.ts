@@ -34,9 +34,17 @@ export default class WsTransportToClient
   }
 
   public async send(payload: any): Promise<void> {
-    const message = TypeSerializer.stringify(payload);
-
     try {
+      let message: string;
+      try {
+        message = TypeSerializer.stringify(payload);
+      } catch (error) {
+        if (payload?.responseId == null) throw error;
+        message = TypeSerializer.stringify({
+          responseId: payload.responseId,
+          data: new Error('Could not serialize the response'),
+        });
+      }
       await wsSend(this.webSocket, message);
       this.lastActivity = Date.now();
     } catch (err) {
@@ -45,7 +53,7 @@ export default class WsTransportToClient
         this.onDisconnect(error);
       }
       if (!(error instanceof CanceledPromiseError)) {
-        sendWsCloseUnexpectedError(this.webSocket, error.message);
+        sendWsCloseUnexpectedError(this.webSocket, 'Response delivery failed');
       }
       throw error;
     }

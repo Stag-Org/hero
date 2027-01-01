@@ -28,6 +28,47 @@ describe('WebSocket transports', () => {
     await new Promise(resolve => server.close(resolve));
   });
 
+  test('the same transport can retry a failed handshake', async () => {
+    onConnection = () => {};
+    const transport = new WsTransportToCore('ws://127.0.0.1:' + port);
+    const original = server.shouldHandle;
+    server.shouldHandle = () => false;
+    await expect(transport.connect()).rejects.toThrow();
+    server.shouldHandle = original;
+    try {
+      await transport.connect();
+      expect(transport.isConnected).toBe(true);
+    } finally {
+      transport.disconnect();
+    }
+  });
+
+  test('a response encoding failure rejects its request and allows a later request', async () => {
+    let first = true;
+    onConnection = (ws, req) => {
+      new ConnectionToClient(new WsTransportToClient(ws, req), {
+        api: () => {
+          if (!first) return 'ok';
+          first = false;
+          return {
+            get value(): string {
+              throw new Error('unreadable');
+            },
+          };
+        },
+      });
+    };
+    const connection = new ConnectionToCore(new WsTransportToCore('ws://127.0.0.1:' + port));
+    try {
+      await expect(connection.sendRequest({ command: 'api', args: [] })).rejects.toThrow(
+        'serialize',
+      );
+      await expect(connection.sendRequest({ command: 'api', args: [] })).resolves.toBe('ok');
+    } finally {
+      await connection.disconnect();
+    }
+  });
+
   // a raw socket, so a test can send frames the ws client would refuse to send
   async function openRawWebSocket(): Promise<net.Socket> {
     const socket = net.connect(port, '127.0.0.1');

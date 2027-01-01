@@ -70,12 +70,14 @@ export default class WsTransportToCore
   public disconnect(): void {
     if (this.isDisconnecting) return;
     this.isDisconnecting = true;
+    this.connectPromise?.reject(new DisconnectedError(this.host), true);
     this.connectPromise = null;
     this.emit('disconnected');
     this.events.close('error');
+    this.events.endGroup('preConnect');
     const webSocket = this.webSocket;
     this.webSocket = null;
-    if (isWsOpen(webSocket)) {
+    if (webSocket && webSocket.readyState !== WebSocket.CLOSED) {
       try {
         webSocket.terminate();
       } catch (_) {
@@ -86,43 +88,52 @@ export default class WsTransportToCore
 
   public async connect(timeoutMs?: number): Promise<void> {
     if (!this.connectPromise) {
-      await this.hostPromise;
       const connectPromise = new Resolvable<void>();
       this.connectPromise = connectPromise;
-      // hostPromise resolved, so setHost has set the host (or thrown)
-      const webSocket = new WebSocket(this.host as string, {
-        followRedirects: false,
-        handshakeTimeout: timeoutMs,
-        headers: this.options.authToken
-          ? { authorization: `Bearer ${this.options.authToken}` }
-          : undefined,
-      });
       this.isDisconnecting = false;
+      try {
+        await this.hostPromise;
+        if (this.connectPromise !== connectPromise) throw new DisconnectedError(this.host);
+        const webSocket = new WebSocket(this.host as string, {
+          followRedirects: false,
+          handshakeTimeout: timeoutMs,
+          headers: this.options.authToken
+            ? { authorization: `Bearer ${this.options.authToken}` }
+            : undefined,
+        });
+        this.events.group(
+          'preConnect',
+          this.events.once(webSocket, 'close', (code: number, reason: string) => {
+            connectPromise.reject(
+              new Error(
+                `Error connecting to Websocket host -> Unexpected close code ${code} - ${reason}`,
+              ),
+              true,
+            );
+          }),
+          this.events.once(webSocket, 'error', err => connectPromise.reject(err, true)),
+        );
+        this.events.once(webSocket, 'open', () => {
+          this.events.once(webSocket, 'close', this.disconnect);
+          this.events.on(webSocket, 'error', this.disconnect);
+          this.events.endGroup('preConnect');
+          connectPromise.resolve();
+        });
 
-      this.events.group(
-        'preConnect',
-        this.events.once(webSocket, 'close', (code: number, reason: string) => {
-          connectPromise.reject(
-            new Error(
-              `Error connecting to Websocket host -> Unexpected close code ${code} - ${reason}`,
-            ),
-            true,
-          );
-        }),
-        this.events.once(webSocket, 'error', err => connectPromise.reject(err, true)),
-      );
-      this.events.once(webSocket, 'open', () => {
-        this.events.once(webSocket, 'close', this.disconnect);
-        this.events.on(webSocket, 'error', this.disconnect);
-        this.events.endGroup('preConnect');
-        connectPromise.resolve();
-      });
-
-      this.webSocket = webSocket;
-      this.events.on(webSocket, 'message', this.onMessage);
+        this.webSocket = webSocket;
+        this.events.on(webSocket, 'message', this.onMessage);
+        await connectPromise;
+      } catch (error) {
+        if (this.connectPromise === connectPromise) {
+          connectPromise.reject(error as Error, true);
+          this.disconnect();
+        }
+        throw error;
+      }
+      if (this.connectPromise === connectPromise) this.emit('connected');
+    } else {
+      await this.connectPromise;
     }
-    await this.connectPromise;
-    this.emit('connected');
   }
 
   private onMessage(message: WebSocket.Data): void {
