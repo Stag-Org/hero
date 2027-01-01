@@ -419,7 +419,9 @@ export default class BrowserContext
           name: c.name,
           value: c.value,
           secure: c.secure,
-          sameSite: c.sameSite ?? 'None',
+          sameSite: c.sameSite,
+          partitionKey: c.partitionKey,
+          partitionKeyOpaque: c.partitionKeyOpaque,
           sameParty: (c as any).sameParty,
           expires: c.expires === -1 ? undefined : new Date(c.expires * 1000).toISOString(),
           httpOnly: c.httpOnly,
@@ -430,10 +432,14 @@ export default class BrowserContext
       .filter(c => {
         if (!url) return true;
 
-        let domain = c.domain ?? '';
-        if (!domain.startsWith('.')) domain = `.${domain}`;
-        if (!`.${url.hostname}`.endsWith(domain)) return false;
-        if (!url.pathname.startsWith(c.path ?? '/')) return false;
+        const domain = c.domain ?? '';
+        if (!matchesCookieHost(url.hostname, domain)) return false;
+        const path = c.path || '/';
+        if (
+          url.pathname !== path &&
+          !url.pathname.startsWith(path.endsWith('/') ? path : path + '/')
+        )
+          return false;
         if (
           c.secure &&
           url.protocol !== 'https:' &&
@@ -451,7 +457,8 @@ export default class BrowserContext
     const originUrls = (origins ?? []).map(x => new URL(x));
     const parsedCookies: CookieParam[] = [];
     for (const cookie of cookies) {
-      assert(cookie.name, 'Cookie should have a name');
+      assert(typeof cookie.name === 'string', 'Cookie should have a name');
+      assert(!cookie.partitionKeyOpaque, 'Cannot restore an opaque cookie partition');
       assert(cookie.value !== undefined && cookie.value !== null, 'Cookie should have a value');
       assert(cookie.domain || cookie.url, 'Cookie should have a domain or url');
 
@@ -469,23 +476,35 @@ export default class BrowserContext
         expires = expires.getTime() / 1e3;
       }
 
-      const cookieToSend: CookieParam = {
+      if (typeof cookie.expires === 'number' && cookie.expires > 1e10)
+        expires = cookie.expires / 1e3;
+      // CDP originally typed partition keys as strings. Modern browsers
+      // return an object which must round-trip without dropping the partition.
+      const cookieToSend = {
         ...cookie,
         expires: expires as number,
-      };
+      } as CookieParam;
 
       const domain = cookie.domain;
       // (the assert above means a cookie without a url has a domain)
       if (!cookieToSend.url && domain) {
-        cookieToSend.url = `http${cookie.secure ? 's' : ''}://${domain}${cookie.path}`;
+        cookieToSend.url = `http${cookie.secure ? 's' : ''}://${domain.replace(/^\./, '')}${cookie.path || '/'}`;
         const match = originUrls.find(x => {
-          return x.hostname.endsWith(domain);
+          return (
+            matchesCookieHost(x.hostname, domain) && (!cookie.secure || x.protocol === 'https:')
+          );
         });
         if (match) cookieToSend.url = match.href;
       }
 
       // chrome won't allow same site not for non-secure cookies
-      if (!cookie.secure && cookie.sameSite === 'None') {
+      if (
+        cookie.secure === undefined &&
+        cookieToSend.url?.startsWith('https:') &&
+        cookie.sameSite === 'None'
+      )
+        cookieToSend.secure = true;
+      if (!cookieToSend.secure && cookie.sameSite === 'None') {
         delete cookieToSend.sameSite;
       }
 
@@ -537,4 +556,10 @@ export default class BrowserContext
       this.emit('all-pages-closed');
     }
   }
+}
+
+function matchesCookieHost(host: string, domain: string): boolean {
+  domain = domain.toLowerCase();
+  if (!domain.startsWith('.')) return host === domain;
+  return host === domain.slice(1) || host.endsWith(domain);
 }

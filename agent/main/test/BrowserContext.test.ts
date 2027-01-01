@@ -247,7 +247,7 @@ describe('BrowserContext', () => {
         expires: undefined,
         secure: false,
         httpOnly: false,
-        sameSite: 'None',
+        sameSite: undefined,
       });
       expect(await page.evaluate('document.cookie')).toBe('gridcookie=GRID');
       await page.goto(server.emptyPage);
@@ -312,7 +312,7 @@ describe('BrowserContext', () => {
         expires: undefined,
         httpOnly: false,
         secure: false,
-        sameSite: 'None',
+        sameSite: undefined,
       });
     });
 
@@ -336,7 +336,7 @@ describe('BrowserContext', () => {
         expires: expect.any(String),
         httpOnly: false,
         secure: false,
-        sameSite: 'None',
+        sameSite: undefined,
       });
     });
 
@@ -391,7 +391,7 @@ describe('BrowserContext', () => {
         expires: undefined,
         httpOnly: false,
         secure: true,
-        sameSite: 'None',
+        sameSite: undefined,
       });
     });
   });
