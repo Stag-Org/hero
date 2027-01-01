@@ -93,11 +93,14 @@ export default class Tab extends AwaitedEventTarget<IEventType> {
       return { target: coreTabPromise };
     });
     this.#hero = hero;
-    this.#mainFrameEnvironment = new FrameEnvironment(
-      hero,
-      this,
-      coreTabPromise.then(x => x.mainFrameEnvironment),
-    );
+    coreTabPromise = coreTabPromise.then(tab => {
+      if (tab instanceof Error) throw tab;
+      return tab;
+    });
+    const mainFrame = coreTabPromise.then(x => x.mainFrameEnvironment);
+    // Lazy accessors must preserve the startup error even when nobody reads a frame.
+    void mainFrame.catch(() => null);
+    this.#mainFrameEnvironment = new FrameEnvironment(hero, this, mainFrame);
     this.#frameEnvironments = [this.#mainFrameEnvironment];
     this.#coreTabPromise = coreTabPromise;
     this.#callsiteLocator = callsiteLocator;
@@ -421,7 +424,7 @@ export default class Tab extends AwaitedEventTarget<IEventType> {
 
     const newFrameIds = coreFrames.map(x => x.frameId);
 
-    for (const frameEnvironment of this.#frameEnvironments) {
+    for (const frameEnvironment of [...this.#frameEnvironments]) {
       const id = await frameEnvironment.frameId;
       // remove frames that are gone
       if (!newFrameIds.includes(id)) {
