@@ -959,16 +959,15 @@ importers:
 
   specification:
     dependencies:
+      '@stag-org/commons':
+        specifier: 2.0.0-alpha.41
+        version: link:../commons
       '@stag-org/js-path':
         specifier: 2.0.0-alpha.41
         version: link:../js-path
       devtools-protocol:
         specifier: ^0.0.1137505
         version: 0.0.1137505
-    devDependencies:
-      '@stag-org/commons':
-        specifier: 2.0.0-alpha.41
-        version: link:../commons
 
   testing:
     dependencies:

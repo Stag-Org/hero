@@ -214,6 +214,14 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
     this.logger = emulationProfile.logger ?? log.createChild(module);
     emulationProfile.deviceProfile ??= {};
     emulationProfile.options ??= {};
+    if (!emulationProfile.browserEngine || !emulationProfile.userAgentOption) {
+      if (
+        !DefaultBrowserEmulator.shouldActivate(
+          emulationProfile as IEmulationProfile<IEmulatorOptions>,
+        )
+      )
+        throw new Error('Unable to resolve a supported browser profile');
+    }
     assertResolvedProfile(emulationProfile);
     this.emulationProfile = emulationProfile;
     this.isNative = isNativeEmulation(emulationProfile);

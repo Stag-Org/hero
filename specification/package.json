@@ -3,11 +3,9 @@
   "version": "2.0.0-alpha.41",
   "description": "Interfaces to interact with Unblocked Agent Plugins",
   "dependencies": {
+    "@stag-org/commons": "2.0.0-alpha.41",
     "@stag-org/js-path": "2.0.0-alpha.41",
     "devtools-protocol": "^0.0.1137505"
-  },
-  "devDependencies": {
-    "@stag-org/commons": "2.0.0-alpha.41"
   },
   "publishConfig": {
     "registry": "https://npm.pkg.github.com"

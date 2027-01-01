@@ -225,3 +225,24 @@ test('copies only the emulation settings of the options onto the profile', () =>
   expect(plugins.profile.userAgentOption).toBeUndefined();
   expect(plugins.profile.options).toBe(options);
 });
+
+test.each(['beforeHttpRequestBody', 'beforeHttpResponseBody'] as const)(
+  '%s runs hook replacements in order',
+  async name => {
+    const plugins = Object.create(Plugins.prototype);
+    const steps: number[] = [];
+    plugins.hooksByName = {
+      [name]: [
+        async () => {
+          await Promise.resolve();
+          steps.push(1);
+        },
+        async () => {
+          steps.push(2);
+        },
+      ],
+    };
+    await plugins[name]({});
+    expect(steps).toEqual([1, 2]);
+  },
+);

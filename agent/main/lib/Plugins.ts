@@ -310,7 +310,7 @@ export default class Plugins implements IUnblockedPlugins {
   }
 
   public async beforeHttpRequestBody(resource: IHttpResourceLoadDetails): Promise<void> {
-    await Promise.all(this.hooksByName.beforeHttpRequestBody.map(fn => fn(resource)));
+    for (const fn of this.hooksByName.beforeHttpRequestBody) await fn(resource);
   }
 
   public async beforeHttpResponse(resource: IHttpResourceLoadDetails): Promise<any> {
@@ -318,7 +318,7 @@ export default class Plugins implements IUnblockedPlugins {
   }
 
   public async beforeHttpResponseBody(resource: IHttpResourceLoadDetails): Promise<void> {
-    await Promise.all(this.hooksByName.beforeHttpResponseBody.map(fn => fn(resource)));
+    for (const fn of this.hooksByName.beforeHttpResponseBody) await fn(resource);
   }
 
   public async afterHttpResponse(resource: IHttpResourceLoadDetails): Promise<any> {
