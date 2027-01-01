@@ -17,7 +17,8 @@ export default class CommandRunner {
         return;
       }
 
-      throw new Error(`Target for command not available (${targetName}:${method})`);
+      if (!Object.prototype.hasOwnProperty.call(targets, targetName))
+        throw new Error(`Target for command not available (${targetName}:${method})`);
     }
 
     const target = targets[targetName];

@@ -207,6 +207,7 @@ export default class FrameEnvironment
     this.frame
       .evaluate(
         `window.setInteractionDisplay(${followMouseMoves}, ${hideMouse}, ${hideHighlightedNodes})`,
+        { isolateFromWebPageEnvironment: true },
       )
       .catch(() => null);
   }
@@ -689,7 +690,7 @@ b) Use the UserProfile feature to set cookies for 1 or more domains before they'
   public runIsolatedFn<T>(fnName: string, ...args: ISerializable[]): Promise<T> {
     const callFn = `${fnName}(${args
       .map(x => {
-        if (!x) return 'undefined';
+        if (x === undefined) return 'undefined';
         return JSON.stringify(x);
       })
       .join(', ')})`;
@@ -733,7 +734,7 @@ b) Use the UserProfile feature to set cookies for 1 or more domains before they'
   }
 
   public removeRemoteEventListener(listenerId: string): Promise<any> {
-    const details = this.session.commands.getRemoteEventListener(listenerId);
+    const details = this.session.commands.takeRemoteEventListener(listenerId);
     if (!details) return Promise.resolve();
     this.off(details.type as any, details.listenFn);
     return Promise.resolve();

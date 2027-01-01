@@ -803,7 +803,7 @@ export default class Tab
 
   public async waitForFileChooser(options?: IWaitForOptions): Promise<IFileChooserPrompt> {
     let startCommandId: number | undefined =
-      options?.sinceCommandId && Number.isInteger(options.sinceCommandId)
+      options?.sinceCommandId != null && Number.isInteger(options.sinceCommandId)
         ? options.sinceCommandId
         : undefined;
 
@@ -933,7 +933,7 @@ export default class Tab
     } else if (type === 'dom-state') {
       const id = JSON.stringify(jsPath);
       const domStateListener = this.addDomStateListener(id, options);
-      this.events.on(domStateListener, 'updated', listener.listenFn);
+      domStateListener.on('updated', listener.listenFn);
     } else {
       this.on(type, listener.listenFn);
     }
@@ -941,7 +941,7 @@ export default class Tab
   }
 
   public removeRemoteEventListener(listenerId: string, options?: any): Promise<any> {
-    const listener = this.session.commands.getRemoteEventListener(listenerId);
+    const listener = this.session.commands.takeRemoteEventListener(listenerId);
     if (!listener) return Promise.resolve();
     const { listenFn, type, jsPath } = listener;
     if (jsPath) {

@@ -42,7 +42,7 @@ test('can wait for sub-frames to load', async () => {
 
   const frames = await tab!.getFrameEnvironments();
   expect(frames).toHaveLength(2);
-  const frameMeta = frames.find(x => x.parentFrameId !== null);
+  const frameMeta = frames.find(x => x.parentFrameId === tab!.mainFrameEnvironment.id);
   const subFrame = tab!.frameEnvironmentsById.get(frameMeta!.id);
 
   await expect(subFrame!.waitForLoad('PaintingStable')).resolves.toBeTruthy();

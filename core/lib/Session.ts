@@ -128,7 +128,8 @@ export default class Session
   private static readonly owned = new WeakMap<Core, Set<Session>>();
   private readonly closedTabResults: NonNullable<ISessionSummary['challenges']>['results'] = [];
   private finalization?: Promise<void>;
-  private static readonly byId: { [id: string]: Session } = {};
+  private static readonly byId: { [id: string]: Session } = Object.create(null);
+  private readonly forwardedKeepAliveIds = new Set<string>();
 
   public readonly id: string;
   // set by activateAgent, which the constructor calls
@@ -674,7 +675,7 @@ export default class Session
   }
 
   public removeRemoteEventListener(listenerId: string): Promise<any> {
-    const details = this.commands.getRemoteEventListener(listenerId);
+    const details = this.commands.takeRemoteEventListener(listenerId);
     if (!details) return Promise.resolve();
     this.awaitedEventEmitter.off(details.type as any, details.listenFn);
     return Promise.resolve();
@@ -1258,12 +1259,15 @@ ${data}`,
         }
       }
       // Broadcast new event kept-alive to the original session
-      session.events.on(session, 'kept-alive', () => {
-        const resumed = Session.get(resumeSessionId);
-        if (resumed) {
-          resumed.awaitedEventEmitter.emit('rerun-kept-alive');
-        }
-      });
+      if (!session.forwardedKeepAliveIds.has(resumeSessionId)) {
+        session.forwardedKeepAliveIds.add(resumeSessionId);
+        session.events.on(session, 'kept-alive', () => {
+          const resumed = Session.get(resumeSessionId);
+          if (resumed) {
+            resumed.awaitedEventEmitter.emit('rerun-kept-alive');
+          }
+        });
+      }
     }
 
     return { session, tab, isSessionResume };

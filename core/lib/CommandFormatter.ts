@@ -89,11 +89,21 @@ export default class CommandFormatter {
       result: undefined,
     };
 
-    if (meta.result && meta.name === 'takeScreenshot') {
+    if (
+      meta.result &&
+      meta.name === 'takeScreenshot' &&
+      !meta.resultType?.toLowerCase().includes('error')
+    ) {
       const result = meta.result;
       const imageType = command.label.includes('jpeg') ? 'jpeg' : 'png';
-      const base64 = result.__type === 'Buffer64' ? result.value : result.data;
-      command.result = `data:image/${imageType}; base64,${base64}`;
+      const base64 = Buffer.isBuffer(result)
+        ? result.toString('base64')
+        : Array.isArray(result.data)
+          ? Buffer.from(result.data).toString('base64')
+          : result.__type === 'Buffer64'
+            ? result.value
+            : result.data;
+      command.result = `data:image/${imageType};base64,${base64}`;
       command.resultType = 'image';
     } else if (meta.result && meta.resultType?.toLowerCase().includes('error')) {
       const result = meta.result;
@@ -120,7 +130,8 @@ export default class CommandFormatter {
         ) {
           command.result = result.value;
         }
-      } else if (result.nodePointer) {
+      }
+      if (result.nodePointer) {
         command.resultNodeIds = [result.nodePointer.id];
         command.resultNodeType = result.nodePointer.type;
         if (result.nodePointer.iterableItems) {
@@ -144,13 +155,11 @@ export default class CommandFormatter {
     }
 
     if (!command.resultNodeIds && command.name === 'interact') {
-      const args = command.args;
-      const mouseInteraction = args.find((x: IInteractionGroup) => {
-        return x.length && x[0].mousePosition && x[0].mousePosition.length === 1;
-      });
-      if (mouseInteraction) {
-        command.resultNodeIds = mouseInteraction.mousePosition;
-      }
+      const steps = (command.args ?? []).flat() as IInteractionGroup;
+      const position = steps.find(
+        step => step?.mousePosition?.length === 1 && typeof step.mousePosition[0] === 'number',
+      )?.mousePosition;
+      if (position && typeof position[0] === 'number') command.resultNodeIds = [position[0]];
     }
 
     // we have shell objects occasionally coming back. hide from ui
