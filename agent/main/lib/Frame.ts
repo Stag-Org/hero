@@ -573,7 +573,12 @@ export default class Frame extends TypedEventEmitter<IFrameEvents> implements IF
 
       const pending = parentFrame.devtoolsSession
         .send('DOM.getFrameOwner', { frameId: this.id }, this)
-        .then(owner => parentFrame.resolveDevtoolsNodeId(owner.backendNodeId, true));
+        .then(owner =>
+          parentFrame.resolveDevtoolsNodeId(
+            owner.backendNodeId,
+            this.page?.installJsPathIntoIsolatedContext ?? true,
+          ),
+        );
 
       this.frameElementDevtoolsNodeId = pending;
       const clear = (): void => {
