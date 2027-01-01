@@ -169,7 +169,7 @@ export function createInstanceWithNodePointer<TClass>(
   stateHandler.setState(element, {
     nodePointer,
   });
-  element.then = null;
+  NodeFactory.deferThen(element, stateHandler.getState(element));
   return element;
 }
 
