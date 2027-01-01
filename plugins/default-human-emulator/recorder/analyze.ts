@@ -246,6 +246,7 @@ export function summarize(recording: IInputRecording): IFeatures {
   let keydowns = 0;
   for (const e of events) {
     if (e.type === 'keydown') {
+      if (pressed.has(e.code)) continue;
       keydowns += 1;
       if ([...pressed.keys()].some(code => !/Shift|Control|Alt|Meta/.test(code))) overlaps += 1;
       pressed.set(e.code, e.t);

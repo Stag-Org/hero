@@ -119,6 +119,11 @@ export function httpGet(
         return;
       }
 
+      if (statusCode < 200 || statusCode >= 300) {
+        res.resume();
+        reject(new Error(`IP lookup returned HTTP ${statusCode}`));
+        return;
+      }
       res.on('error', reject);
       res.setEncoding('utf8');
       let result = '';
@@ -144,6 +149,10 @@ export async function http2Get(path: string, h2Client: http2.ClientHttp2Session)
     }, 15000);
     res.once('close', () => clearTimeout(timer));
     res.on('error', reject);
+    res.once('response', headers => {
+      const status = headers[':status'] ?? 0;
+      if (status < 200 || status >= 300) reject(new Error(`IP lookup returned HTTP ${status}`));
+    });
     res.on('aborted', () => reject(new Error('Lookup aborted')));
     let result = '';
     res.setEncoding('utf8');

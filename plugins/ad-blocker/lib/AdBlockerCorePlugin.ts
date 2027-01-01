@@ -114,7 +114,8 @@ export default class AdBlockerCorePlugin extends CorePlugin {
     }
 
     const href = url.href;
-    if (this.allow.some(x => x.test(href))) return false;
+    if (this.allow.some(x => (x.global || x.sticky ? new RegExp(x).test(href) : x.test(href))))
+      return false;
 
     const type =
       (fetchDest ? typesBySecFetchDest[fetchDest] : undefined) ??
