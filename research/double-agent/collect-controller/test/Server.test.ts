@@ -267,3 +267,21 @@ test('an interrupted assignment download can be retried', async () => {
   const download = await request('/download/' + assignment.id + '?userId=retry');
   expect(await listArchive(download.body)).toEqual(['tcp.json']);
 });
+
+test('refuses to erase another controller storage directory', async () => {
+  const dir = Path.join(tmpDir, 'owned');
+  await Fs.mkdir(dir);
+  await Fs.writeFile(Path.join(dir, 'keep'), 'mine');
+  const next = new Server(createCollect(), 0, { token, dataDir: dir });
+  await expect(next.start()).rejects.toMatchObject({ code: 'EEXIST' });
+  expect(await Fs.readFile(Path.join(dir, 'keep'), 'utf8')).toBe('mine');
+});
+test('a failed profile write prevents a successful download', async () => {
+  const { assignment } = JSON.parse(
+    (await request('/?userId=broken&userAgentId=mac-os-14--chrome-120-0')).body.toString(),
+  );
+  const cycle: any = {};
+  cycle.data = cycle;
+  collect.getSession(assignment.sessionId).onSavePluginProfile({ id: 'tcp' }, cycle);
+  expect((await request('/download?userId=broken')).status).toBe(500);
+});
