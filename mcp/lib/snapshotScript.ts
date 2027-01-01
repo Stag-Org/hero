@@ -130,7 +130,6 @@ export const snapshotScript = `(function heroMcpSnapshot(options) {
   }
 
   const entries = [];
-  let refs = 0;
   function add(depth, kind, text) {
     entries.push({ depth, kind, text });
   }
@@ -160,7 +159,6 @@ export const snapshotScript = `(function heroMcpSnapshot(options) {
       let childDepth = depth;
       if (isInteractive) {
         const ref = tracker.watchNode(el);
-        refs += 1;
         const state = stateOf(el, role);
         add(
           depth,
@@ -190,6 +188,7 @@ export const snapshotScript = `(function heroMcpSnapshot(options) {
   if (options.ref) {
     try {
       root = tracker.getWatchedNodeWithId(options.ref);
+      if (!root?.isConnected || root.ownerDocument !== document) throw new Error('detached ref');
     } catch (error) {
       return { url: location.href, title: document.title, outline: '', refs: 0, truncated: false,
         error: 'ref ' + options.ref + ' is not on this page any more. Take a new snapshot.' };
@@ -215,8 +214,20 @@ export const snapshotScript = `(function heroMcpSnapshot(options) {
       outline = render(list);
     }
     if (outline.length > options.maxChars) {
-      outline = outline.slice(0, options.maxChars) + '\\n- … (cut at the size limit: take a snapshot of a ref to see a part)';
+      // Leave room for a truncation marker and never return a partial ref.
+      const kept = [];
+      let length = 0;
+      for (const item of list) {
+        const size = item.depth * 2 + 2 + item.text.length + (kept.length ? 1 : 0);
+        if (length + size + 2 > options.maxChars) continue;
+        kept.push(item);
+        length += size;
+      }
+      list = kept;
+      outline = render(kept);
+      if (options.maxChars > 0) outline += outline ? '\\n…' : '…';
     }
   }
+  const refs = list.filter(x=>x.kind === 'interactive').length;
   return { url: location.href, title: document.title, outline, refs, truncated };
 })`;
