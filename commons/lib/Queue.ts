@@ -108,58 +108,56 @@ export default class Queue<TResult = any> extends TypedEventEmitter<{
     let running = true;
     const results: TResult[] = [];
 
-    const cleanup = (): void => {
-      if (!running) return;
-
-      running = false;
-      this.stop();
-      results.length = 0;
+    let failure: Error | undefined;
+    const complete = (result: TResult): void => {
+      results.push(result);
+      resolvable.resolve();
     };
-
-    this.on('run-completed', result => {
-      // Queue.next() always emits the callback's result with this event.
-      results.push(result as TResult);
-      resolvable.resolve();
-    });
-    this.on('run-error', err => {
-      cleanup();
-      resolvable.reject(err as Error);
-    });
-    this.on('idle', () => {
+    const finish = (): void => {
       running = false;
       resolvable.resolve();
-    });
-    this.on('stopped', stopped => {
-      const error = stopped?.error;
-      running = false;
-      if (error) resolvable.reject(error);
-      else resolvable.resolve();
-    });
-
-    // the user broke out of the loop early, ensure we resolve the resolvable result
-    // promise and clear the queue of any remaining jobs
-    events?.on('cleanup', () => {
-      cleanup();
-      resolvable.resolve();
-    });
-
-    while (running) {
-      await resolvable.promise;
-      resolvable = new Resolvable<void>();
-
-      // yield all available results
-      while (results.length > 0) {
-        const result = results.shift();
-
-        if (result != null) {
-          yield result;
+    };
+    const fail = (error: Error): void => {
+      if (!running) return;
+      failure = error;
+      cancel();
+    };
+    const stopped = (state: { error?: Error }): void => {
+      failure ??= state?.error;
+      finish();
+    };
+    const cancel = (): void => {
+      if (!running) return;
+      finish();
+      results.length = 0;
+      this.stop();
+    };
+    this.on('run-completed', complete);
+    this.on('run-error', fail);
+    this.on('idle', finish);
+    this.on('stopped', stopped);
+    events?.on('cleanup', cancel);
+    try {
+      while (running || results.length) {
+        if (!results.length) {
+          await resolvable.promise;
+          resolvable = new Resolvable<void>();
+        }
+        while (results.length) {
+          const result = results.shift();
+          if (result != null) yield result;
         }
       }
+      // stop() also wakes the iterator. Keep the error even when paused at yield.
+      if (failure) throw failure;
+    } finally {
+      this.off('run-completed', complete);
+      this.off('run-error', fail);
+      this.off('idle', finish);
+      this.off('stopped', stopped);
+      events?.off('cleanup', cancel);
+      cancel();
     }
-
-    // yield any remaining results
-    yield* results;
-    cleanup();
   }
 
   private async next(): Promise<void> {

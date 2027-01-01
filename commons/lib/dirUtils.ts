@@ -18,13 +18,12 @@ export function getDirname(dirnameOrUrl: string): string {
 }
 
 export function getSourcedir(dirnameOrUrl: string, buildDir = 'build'): string | null {
-  const dirname = getDirname(dirnameOrUrl);
+  const dirname = Path.resolve(getDirname(dirnameOrUrl));
   let rootBuildDir = dirname;
   while (!rootBuildDir.endsWith(`${Path.sep}${buildDir}`)) {
-    rootBuildDir = Path.dirname(rootBuildDir);
-    if (!rootBuildDir || rootBuildDir === Path.sep) {
-      return null;
-    }
+    const parent = Path.dirname(rootBuildDir);
+    if (parent === rootBuildDir) return null;
+    rootBuildDir = parent;
   }
   const relativePath = Path.relative(rootBuildDir, dirname);
   return Path.join(buildDir, '..', relativePath);
