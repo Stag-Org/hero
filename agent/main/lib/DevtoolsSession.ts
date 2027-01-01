@@ -87,11 +87,14 @@ export default class DevtoolsSession
       `DevtoolsApiMessage did not respond after ${timeout / 1000} seconds. (${method}, id=${id})`,
     );
     resolvable.promise.catch(err => {
-      if (err instanceof TimeoutError)
+      if (err instanceof TimeoutError) {
+        if (this.pendingMessages.get(id)?.resolvable === resolvable)
+          this.pendingMessages.delete(id);
         log.info(`DevtoolsSessionError`, {
           error: err,
           sessionId: this.sessionId,
         });
+      }
     });
     this.pendingMessages.set(id, { resolvable, method });
 

@@ -71,7 +71,7 @@ export default class FrameNavigationsObserver {
     assert(LoadStatus[status], `Invalid load status: ${status}`);
     if (!this.navigations.top && this.navigations.frame.isDefaultUrl) {
       await this.navigations.frame.waitForDefaultLoader();
-      if (status === LoadStatus.JavascriptReady) {
+      if (status === LoadStatus.JavascriptReady && options.sinceCommandId === undefined) {
         return;
       }
     }
@@ -82,7 +82,11 @@ export default class FrameNavigationsObserver {
     }
 
     const top = this.navigations.top;
-    if (top && top.statusChanges.has(status)) {
+    if (
+      top &&
+      this.matchesLoadBoundary(top, options.sinceCommandId) &&
+      top.statusChanges.has(status)
+    ) {
       this.logger.info(`Frame.waitForLoad:resolved(${status})`, {
         url: top.requestedUrl,
         loader: top.loaderId,
@@ -132,6 +136,16 @@ export default class FrameNavigationsObserver {
     }
   }
 
+  private matchesLoadBoundary(
+    navigation: INavigation | undefined,
+    sinceCommandId?: number,
+  ): boolean {
+    return (
+      sinceCommandId === undefined ||
+      (navigation?.startCommandId !== undefined && navigation.startCommandId >= sinceCommandId)
+    );
+  }
+
   private onLoadStatusChange(): void {
     for (const trigger of [...this.statusTriggers]) {
       if (trigger.resolvable.isResolved) continue;
@@ -141,6 +155,8 @@ export default class FrameNavigationsObserver {
         if (resolver) {
           this.resolvePendingTrigger(trigger, trigger.status, resolver);
         }
+      } else if (!this.matchesLoadBoundary(this.navigations.top, trigger.startCommandId)) {
+        clearTimeout(trigger.waitingForLoadTimeout);
       } else if (trigger.status === LoadStatus.PaintingStable) {
         this.refreshPendingLoadTrigger(trigger);
       } else {
@@ -187,8 +203,10 @@ export default class FrameNavigationsObserver {
 
     if (timeUntilReadyMs === undefined) return;
 
+    const scheduledFor = this.navigations.top;
     trigger.waitingForLoadTimeout = setTimeout(() => {
       const top = this.navigations.top;
+      if (top !== scheduledFor || !this.matchesLoadBoundary(top, trigger.startCommandId)) return;
       const loadDate = top?.statusChanges.get(LoadStatus.AllContentLoaded);
       const contentPaintDate = top?.statusChanges.get(ContentPaint);
       this.resolvePendingTrigger(
@@ -241,11 +259,13 @@ export default class FrameNavigationsObserver {
 
       if (isMatch) {
         let isTriggered = false;
-        if (trigger === LocationTrigger.reload) {
+        if (
+          trigger === LocationTrigger.reload &&
+          !history.statusChanges.has(LoadStatus.HttpRedirected)
+        ) {
           isTriggered = FrameNavigationsObserver.isNavigationReload(history.navigationReason);
           if (
             !isTriggered &&
-            !history.statusChanges.has(LoadStatus.HttpRedirected) &&
             previousLoadedNavigation &&
             previousLoadedNavigation.finalUrl === history.finalUrl
           ) {
@@ -263,8 +283,7 @@ export default class FrameNavigationsObserver {
           // Don't accept adding a slash as a page change
           const isInPageUrlAdjust =
             history.navigationReason === 'inPage' &&
-            (history.finalUrl ?? '').replace(previousLoadedNavigation.finalUrl ?? '', '').length <=
-              1;
+            history.finalUrl === previousLoadedNavigation.finalUrl + '/';
 
           if (!isInPageUrlAdjust) isTriggered = true;
         }

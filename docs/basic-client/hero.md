@@ -315,16 +315,22 @@ const h1 = await replay.detachedElements.get('title');
 
 #### **Returns**: `Promise<void>`
 
-### hero.click _(mousePosition, verification?)_ {#click}
+### hero.click _(mousePosition, options?)_ {#click}
 
-Executes a click interaction. This is a shortcut for `hero.interact({ click: mousePosition })`. See the [Interactions page](./interactions.md) for more details.
+Click an element or a point in the viewport.
+
+```js
+const button = hero.document.querySelector('button');
+await hero.click(button, { clickVerification: 'exactElement' });
+```
 
 #### **Arguments**:
 
-- mousePosition [`MousePosition`](./interactions.md#mouseposition)
-- verification [`ClickVerficiation`](./interactions.md#clickverification)
+- mousePosition A [SuperElement](../awaited-dom/super-element.md) or an `[x, y]` pair.
+- options `object`. Optional.
+  - clickVerification [ClickVerification](./interactions.md#clickverification). For element targets, choose `elementAtPath` (default), `exactElement`, or `none`. Coordinates skip element verification.
 
-#### **Returns**: `Promise`
+#### **Returns**: `Promise<void>`
 
 ### hero.close _()_ {#close}
 
@@ -573,9 +579,21 @@ Alias for [Tab.fetch()](../advanced-client/tab.md#fetch)
 
 Alias for [Tab.findResource()](../advanced-client/tab.md#find-resource)
 
-### hero.flowCommand _(commandFn, exitState?, options?)_ {#flow-command}
+### hero.flowCommand _(commandFn, optionsOrExitState?)_ {#flow-command}
 
-Alias for [Tab.flowCommand](../advanced-client/tab.md#flow-command)
+Alias for [Tab.flowCommand](../advanced-client/tab.md#flow-command) on the active tab. Pass an exit-state callback directly as the second argument, or combine `exitState` and `maxRetries` in one options object.
+
+```js
+await hero.flowCommand(
+  async () => {
+    await hero.click(hero.document.querySelector('#save'));
+  },
+  {
+    exitState: assert => assert(hero.document.querySelector('#saved').$exists, true),
+    maxRetries: 5,
+  },
+);
+```
 
 ### hero.getFrameEnvironment _(frameElement)_ {#get-frame-environment}
 
@@ -589,13 +607,21 @@ Alias for [Tab.getComputedStyle()](../advanced-client/tab.md#computed-style)
 
 Alias for [Tab.getJsValue()](../advanced-client/tab.md#get-js-value)
 
-### hero.goBack _(timeoutMs?)_
+### hero.goBack _(options?)_
 
-Alias for [Tab.goBack](../advanced-client/tab.md#back)
+Alias for [Tab.goBack](../advanced-client/tab.md#back) on the active tab.
 
-### hero.goForward _(timeoutMs?)_
+```js
+await hero.goBack({ timeoutMs: 120000 });
+```
 
-Alias for [Tab.goForward](../advanced-client/tab.md#forward)
+### hero.goForward _(options?)_
+
+Alias for [Tab.goForward](../advanced-client/tab.md#forward) on the active tab.
+
+```js
+await hero.goForward({ timeoutMs: 120000 });
+```
 
 ### hero.goto _(href, options?: { timeoutMs?, referrer?, handleChallenges? })_ {#goto}
 
@@ -617,9 +643,13 @@ Alias for [Tab.querySelectorAll](../advanced-client/tab.md#query-selector-all)
 
 Alias for [Tab.registerFlowHandler](../advanced-client/tab.md#register-flow-handler)
 
-### hero.reload _(timeoutMs?)_ {#reload}
+### hero.reload _(options?)_ {#reload}
 
-Alias for [Tab.reload](../advanced-client/tab.md#reload)
+Alias for [Tab.reload](../advanced-client/tab.md#reload) on the active tab.
+
+```js
+await hero.reload({ timeoutMs: 120000 });
+```
 
 ### hero.takeScreenshot _(options?)_ {#take-screenshot}
 

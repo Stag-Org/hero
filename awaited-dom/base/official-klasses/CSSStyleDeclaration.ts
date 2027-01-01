@@ -89,7 +89,7 @@ export function CSSStyleDeclarationGenerator() {
       return awaitedIterator.iterateNodePointers(this);
     }
 
-    [index: number]: string;
+    [index: number]: Promise<string>;
 
     public [Symbol.for('nodejs.util.inspect.custom')]() {
       return inspectInstanceProperties(this, CSSStyleDeclarationPropertyKeys, CSSStyleDeclarationConstantKeys);

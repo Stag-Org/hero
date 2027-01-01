@@ -16,27 +16,32 @@
     "./lib/*": {
       "hero-source": "./lib/*.ts",
       "types": "./lib/*.d.ts",
-      "require": "./lib/*.js"
+      "require": "./lib/*.js",
+      "default": "./lib/*.js"
     },
     "./dbs/*": {
       "hero-source": "./dbs/*.ts",
       "types": "./dbs/*.d.ts",
-      "require": "./dbs/*.js"
+      "require": "./dbs/*.js",
+      "default": "./dbs/*.js"
     },
     "./models/*": {
       "hero-source": "./models/*.ts",
       "types": "./models/*.d.ts",
-      "require": "./models/*.js"
+      "require": "./models/*.js",
+      "default": "./models/*.js"
     },
     "./interfaces/*": {
       "hero-source": "./interfaces/*.ts",
       "types": "./interfaces/*.d.ts",
-      "require": "./interfaces/*.js"
+      "require": "./interfaces/*.js",
+      "default": "./interfaces/*.js"
     },
     "./connections/*": {
       "hero-source": "./connections/*.ts",
       "types": "./connections/*.d.ts",
-      "require": "./connections/*.js"
+      "require": "./connections/*.js",
+      "default": "./connections/*.js"
     }
   },
   "dependencies": {
