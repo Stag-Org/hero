@@ -315,6 +315,9 @@ export default class Interactor implements IInteractionsHelper {
             interactRect.nodeId &&
             (await MouseListener.scrollIntoView(this.frame, interactRect.nodeId))
           ) {
+            // A cross-process scroll can reach the outer document after the child returns.
+            // Wait for its viewport before resolving the next step's absolute coordinates.
+            if (this.frame.isOopif()) await this.frame.page.mainFrame.waitForScrollStop();
             return;
           }
           if (isRectVisible.all) return;
