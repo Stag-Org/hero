@@ -21,6 +21,7 @@ declare global {
 class DomReplayer {
   private paintEvents: IFrontendDomChangeEvent[][] = [];
   private loadedIndex = -1;
+  private paintSignatures: string[] = [];
 
   private pendingDelegatedEventsByChildNodeId: {
     [nodeId: number]: { changes: IFrontendDomChangeEvent[]; isReverse: boolean };
@@ -52,7 +53,8 @@ class DomReplayer {
 
   public reset(): void {
     this.paintEvents.length = 0;
-    this.loadedIndex = 0;
+    this.paintSignatures = [];
+    this.loadedIndex = -1;
     this.pendingDelegatedEventsByChildNodeId = {};
     this.pendingDomChanges = [];
     this.frameContentWindows = new WeakMap();
@@ -60,13 +62,22 @@ class DomReplayer {
   }
 
   public loadPaintEvents(newPaintEvents: IFrontendDomChangeEvent[][]): void {
-    this.pendingDomChanges.length = 0;
-    for (let i = 0; i < newPaintEvents.length; i += 1) {
-      const paint = newPaintEvents[i] || [];
-      if (!this.paintEvents[i] || paint.length !== this.paintEvents[i].length) {
-        this.paintEvents[i] = paint;
+    // Capture the input before replay adds previous values to the events.
+    const signatures = newPaintEvents.map(paint => JSON.stringify(paint ?? []));
+    let first = 0;
+    while (first < signatures.length && this.paintSignatures[first] === signatures[first]) first++;
+    if (first <= this.loadedIndex) {
+      if (document.readyState === 'loading') {
+        this.pendingDomChanges.length = 0;
+        this.loadedIndex = -1;
+      } else {
+        this.setPaintIndex(first - 1);
       }
     }
+    this.paintEvents.length = first;
+    for (let i = first; i < newPaintEvents.length; i++)
+      this.paintEvents.push(newPaintEvents[i] ?? []);
+    this.paintSignatures = signatures;
     debugLog('Loaded PaintEvents', newPaintEvents);
   }
 
