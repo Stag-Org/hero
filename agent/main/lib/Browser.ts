@@ -181,6 +181,7 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
   }
 
   public async launch(): Promise<Browser> {
+    if (this.isShuttingDown) throw new CanceledPromiseError('This Browser has been shut down');
     if (this.isLaunchStarted) {
       await this.launchPromise.promise;
       return this;
@@ -311,27 +312,32 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
     if (this.hasShutDown) throw new CanceledPromiseError('This Browser has been shut down');
     if (!this.isLaunchStarted) throw new Error('This Browser has not had launch() called on it');
 
-    const error = await this.launchPromise.promise;
-    if (error) throw error;
+    const launchError = await this.launchPromise.promise;
+    if (launchError) throw launchError;
 
     if (this.isShuttingDown) throw new Error('Shutting down');
 
     options.isIncognito ??= true;
 
-    if (!options.isIncognito) {
-      let defaultContext = this.defaultBrowserContext;
-      if (!defaultContext) {
-        defaultContext = new BrowserContext(this, false, options);
-        await this.onNewContext(defaultContext, options.hooks);
-      }
-      defaultContext.proxy = options.proxy;
-      return defaultContext;
+    const existing = !options.isIncognito && this.defaultBrowserContext;
+    if (existing) {
+      existing.proxy = options.proxy;
+      return existing;
     }
-
-    const isolatedContext = new BrowserContext(this, true, options);
-    await isolatedContext.open();
-    await this.onNewContext(isolatedContext, options.hooks);
-    return isolatedContext;
+    const context = new BrowserContext(this, options.isIncognito, options);
+    try {
+      if (options.isIncognito) await context.open();
+      await this.onNewContext(context, options.hooks);
+      return context;
+    } catch (error) {
+      // The constructor subscribes to protocol messages even before open has returned an id.
+      await context
+        .close()
+        .catch(cleanupError =>
+          log.warn('Browser.ContextCleanup', { error: cleanupError, sessionId: null }),
+        );
+      throw error;
+    }
   }
 
   public async connectToPage(
