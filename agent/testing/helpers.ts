@@ -308,8 +308,35 @@ export async function http2Get(
     createConnection: () => tlsSocket,
   });
   Helpers.onClose(() => client.close());
-  const responseStream = await client.request(headers);
-  await new Promise(resolve => responseStream.once('response', resolve));
+  return await readHttp2Response(client, headers);
+}
+
+export async function readHttp2Response(
+  client: http2.ClientHttp2Session,
+  headers: http2.OutgoingHttpHeaders,
+): Promise<string> {
+  const responseStream = client.request(headers);
+  const ready = createPromise<void>(10e3, 'Timeout waiting for HTTP/2 response headers');
+  const onHeaders = (): void => ready.resolve();
+  const onInterrupted = (): void =>
+    ready.reject(new Error('HTTP/2 stream closed before response headers'));
+  responseStream.once('response', onHeaders);
+  responseStream.once('aborted', onInterrupted);
+  responseStream.once('close', onInterrupted);
+  responseStream.once('error', ready.reject);
+  client.once('error', ready.reject);
+  try {
+    await ready.promise;
+  } catch (error) {
+    responseStream.destroy();
+    throw error;
+  } finally {
+    responseStream.off('response', onHeaders);
+    responseStream.off('aborted', onInterrupted);
+    responseStream.off('close', onInterrupted);
+    responseStream.off('error', ready.reject);
+    client.off('error', ready.reject);
+  }
   return (await readableToBuffer(responseStream)).toString();
 }
 
