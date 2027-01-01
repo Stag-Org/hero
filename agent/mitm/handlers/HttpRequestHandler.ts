@@ -137,6 +137,7 @@ export default class HttpRequestHandler extends BaseHttpHandler {
   }
 
   protected onError(kind: string, error: Error): void {
+    if (this.context.didFailIntercept) return;
     const isCanceled = error instanceof CanceledPromiseError;
 
     const url = this.context.url.href;
