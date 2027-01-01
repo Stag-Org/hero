@@ -353,26 +353,26 @@ export default class Interactor implements IInteractionsHelper {
         // a double click is two presses: the first reports detail 1 (and fires a click), the second detail 2
         if (command === InteractionCommand.doubleclick) {
           await this.mouse.down({ button, clickCount: 1 });
+          try {
+            if (delayMillis) await waitFor(delayMillis, resolvable);
+          } finally {
+            await this.mouse.up({ button, clickCount: 1 });
+          }
           if (delayMillis) await waitFor(delayMillis, resolvable);
-          await this.mouse.up({ button, clickCount: 1 });
+        }
+
+        let release = command === InteractionCommand.clickUp;
+        try {
+          if (command !== InteractionCommand.clickUp) {
+            await this.mouse.down({ button, clickCount });
+            release = true;
+          }
           if (delayMillis) await waitFor(delayMillis, resolvable);
-        }
-
-        if (command !== InteractionCommand.clickUp) {
-          await this.mouse.down({ button, clickCount });
-        }
-        if (delayMillis) {
-          await waitFor(delayMillis, resolvable);
-        }
-
-        // don't click up if verification failed
-        if (mouseResultVerifier) {
-          const result = await mouseResultVerifier();
-          if (!result.didClickLocation) break;
-        }
-
-        if (command !== InteractionCommand.clickDown) {
-          await this.mouse.up({ button, clickCount });
+          if (mouseResultVerifier && !(await mouseResultVerifier()).didClickLocation) break;
+          // An explicit successful press is paired with a later clickUp.
+          if (command === InteractionCommand.clickDown) release = false;
+        } finally {
+          if (release) await this.mouse.up({ button, clickCount });
         }
 
         break;
@@ -458,9 +458,14 @@ export default class Interactor implements IInteractionsHelper {
       return [rect.x, rect.y];
     }
 
+    let viewport = this.viewportSize;
+    if (constrainToViewport && this.frame.parentId) {
+      const root = await this.frame.page.mainFrame.getWindowOffset();
+      viewport = { width: root.innerWidth, height: root.innerHeight };
+    }
     const point = await rectUtils.createPointInRect(rect, {
       paddingPercent: { height: 10, width: 10 },
-      constrainToViewport: constrainToViewport ? this.viewportSize : undefined,
+      constrainToViewport: constrainToViewport ? viewport : undefined,
     });
     return [point.x, point.y];
   }
@@ -476,6 +481,12 @@ export default class Interactor implements IInteractionsHelper {
       for (const step of group) {
         if (commandsNeedingScroll.has(InteractionCommand[step.command]) && step.mousePosition) {
           if (isMousePositionXY(step.mousePosition)) {
+            if (!this.viewportSize) await this.getWindowOffset();
+            const [x, y] = step.mousePosition;
+            if (x >= 0 && y >= 0 && x < this.viewportSize.width && y < this.viewportSize.height) {
+              groupCommands.push(step);
+              continue;
+            }
             relativeToScrollOffset ??= await this.scrollOffset;
           }
           groupCommands.push({

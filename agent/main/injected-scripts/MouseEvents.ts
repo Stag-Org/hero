@@ -79,6 +79,8 @@ class MouseEvents {
         throw new Error(`"mouseup" listener not found`);
       }
 
+      // Input dispatch has completed. A missed press cannot arrive after listener removal.
+      this.pendingEventResolve?.({ didClickLocation: false, pageX: 0, pageY: 0 });
       return this.pendingEvent;
     } finally {
       this.clearEvent(nodeId);
@@ -114,6 +116,23 @@ class MouseEvents {
     };
 
     if (!result.didClickLocation) {
+      // The driver must still release the button. Keep the rejected gesture from
+      // activating a replacement element, then disarm before the next press.
+      const guard = new AbortController();
+      const options = { capture: true, signal: guard.signal };
+      const clear = (): void => guard.abort();
+      const cancel = (next: MouseEvent): void => {
+        if (!next.isTrusted || next.button !== event.button) return;
+        next.preventDefault();
+        next.stopImmediatePropagation();
+        if (next.type === 'mouseup') setTimeout(clear, 0);
+        else clear();
+      };
+      window.addEventListener('mouseup', cancel, options);
+      window.addEventListener('click', cancel, options);
+      window.addEventListener('auxclick', cancel, options);
+      window.addEventListener('mousedown', clear, options);
+      window.addEventListener('blur', clear, options);
       event.cancelBubble = true;
       event.preventDefault();
       event.stopPropagation();
@@ -137,7 +156,7 @@ class MouseEvents {
 
   private static clearEvent(nodeId: number) {
     if (this.targetNodeId === nodeId) {
-      window.removeEventListener('mousedown', this.onMousedown);
+      window.removeEventListener('mousedown', this.onMousedown, true);
       this.pendingEvent = undefined;
       this.pendingEventResolve = undefined;
       this.targetNodeId = undefined;
