@@ -55,3 +55,10 @@ test('slots provide the shadow button name and ordered content exactly once', as
     expect(value).not.toMatch(/Unassigned|Fallback/);
   }
 });
+
+test('rendered table cell and row boundaries survive serialization', async () => {
+  const [, md] = await read(
+    '<table><tr><th>Item</th><th>Price</th></tr><tr><td>Pro</td><td>$20</td></tr></table>',
+  );
+  expect(md).toContain('| Pro | $20 |');
+});

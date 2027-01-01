@@ -79,6 +79,7 @@ export const pageHtmlScript = `(function heroMcpPageHtml(mainOnly) {
       out.push('<' + name + attrs + '>');
       if (voidTags.has(tag)) continue;
       serialize(el, out, skipChrome);
+      out.push('</' + name + '>');
     }
   }
 
