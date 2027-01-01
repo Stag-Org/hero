@@ -7,11 +7,13 @@ import CorePlugin from './lib/CorePlugin';
 
 interface IExecuteJsPlugin {
   /** Runs fn in the isolated world (or the session's defaultJsWorld), which the page can't see. */
-  executeJs<T extends any[]>(fn: string | ((...args: T) => any), ...args: T): Promise<any>;
+  executeJs(expression: string | (() => any)): Promise<any>;
+  executeJs<T extends any[]>(fn: (...args: T) => any, ...args: T): Promise<any>;
   /** Runs fn in the given world. Use { world: 'main' } to reach page globals and functions. */
+  executeJs(options: IJsWorldOptions, expression: string | (() => any)): Promise<any>;
   executeJs<T extends any[]>(
     options: IJsWorldOptions,
-    fn: string | ((...args: T) => any),
+    fn: (...args: T) => any,
     ...args: T
   ): Promise<any>;
 }
