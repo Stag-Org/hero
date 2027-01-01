@@ -72,3 +72,11 @@ test('ignores packets that are not a SYN', () => {
     ]),
   ).toEqual([]);
 });
+
+test('rounding a high lifetime never exceeds an unsigned byte', () => {
+  const [packet] = parse([
+    '01:21:04.244561 IP (tos 0x0, ttl 254, id 2481, offset 0, flags [DF], proto TCP (6), length 60)',
+      '    127.0.0.1.40726 > 127.0.0.1.8443: Flags [S], cksum 0xfe30 (incorrect -> 0x5fd3), seq 2714795071, win 65495, options [mss 65495,sackOK,TS val 2061539113 ecr 0,nop,wscale 10], length 0',
+  ]);
+  expect(packet.ttl).toBe(255);
+});
