@@ -270,6 +270,55 @@ function collectArgumentFrames(path: IJsPath, frames: Set<Promise<CoreFrameEnvir
   }
 }
 
+// A lazy path and all its descendants share the same method step by identity.
+// Two calls with identical arguments produce distinct steps and distinct effects.
+const savedCalls = new WeakMap<object, Promise<IExecJsPathResult<null>>>();
+
+function hasStatefulSteps(path: IJsPath): boolean {
+  return path.some(
+    step =>
+      Array.isArray(step) &&
+      (step[0] === 'iterateNext' ||
+        step[0] === 'insertCell' ||
+        step.some(arg => jsPathArgs.has(arg) && hasStatefulSteps(arg.$$jsPath))),
+  );
+}
+
+async function resolveStatefulSteps(
+  frame: CoreFrameEnvironment,
+  path: IJsPath,
+): Promise<IJsPath | null> {
+  const resolved: IJsPath = [];
+  for (const step of path) {
+    if (!Array.isArray(step)) {
+      resolved.push(step);
+      continue;
+    }
+    const [name, ...args] = step;
+    for (let i = 0; i < args.length; i += 1) {
+      const arg = args[i];
+      if (!arg || !jsPathArgs.has(arg) || !hasStatefulSteps(arg.$$jsPath)) continue;
+      const nested = await resolveStatefulSteps(frame, arg.$$jsPath);
+      args[i] = nested ? getAwaitedPathAsMethodArg(new AwaitedPath(null, ...nested)) : null;
+    }
+    if (name !== 'iterateNext' && name !== 'insertCell') {
+      resolved.push([name, ...args]);
+      continue;
+    }
+    let call = savedCalls.get(step);
+    if (!call) {
+      while (args.length && args[args.length - 1] === undefined) args.pop();
+      call = frame.execJsPath<null>([...resolved, [name, ...args], [getNodePointerFnName]]);
+      savedCalls.set(step, call);
+    }
+    const result = await call;
+    if (result.pathError) throw new Error(result.pathError.error);
+    if (!result.nodePointer) return null;
+    resolved.splice(0, resolved.length, result.nodePointer.id);
+  }
+  return resolved;
+}
+
 export async function execJsPath<T>(
   coreFrame: CoreFrameEnvironment,
   awaitedOptions: IAwaitedOptions,
@@ -281,6 +330,11 @@ export async function execJsPath<T>(
   owners.delete(awaitedOptions.coreFrame);
   if (owners.size && (await Promise.all(owners)).some(owner => owner !== coreFrame)) {
     throw new TypeError('A DOM method cannot use a node from another frame.');
+  }
+  if (hasStatefulSteps(path)) {
+    const resolved = await resolveStatefulSteps(coreFrame, path);
+    if (!resolved) return { value: null as T, nodePointer: null };
+    path = resolved;
   }
   return await coreFrame.execJsPath<T>(path);
 }
