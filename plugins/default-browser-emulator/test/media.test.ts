@@ -51,7 +51,7 @@ testIfNotOnGithubWindows('can use widevine', async () => {
   expect(accessKey).toBe('MediaKeys');
 });
 
-test('plays m3u8', async () => {
+test('reports MediaSource support for H.264 and AAC in MP4', async () => {
   const agent = pool.createAgent({
     logger,
   });

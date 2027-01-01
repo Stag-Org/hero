@@ -32,10 +32,10 @@ export default async function setScreensize(
   const windowHeight =
     viewport.windowHeight ??
     (emulationProfile.browserEngine.isHeaded ? viewport.screenHeight : null);
-  if (windowWidth && windowHeight) {
+  if (windowWidth || windowHeight) {
     const bounds: Protocol.Browser.Bounds = {
-      width: windowWidth,
-      height: windowHeight,
+      ...(windowWidth ? { width: windowWidth } : {}),
+      ...(windowHeight ? { height: windowHeight } : {}),
       windowState: 'normal',
     };
     const position = realWindowPosition(viewport);
@@ -54,7 +54,7 @@ export default async function setScreensize(
           x.cssVisualViewport ?? x.visualViewport;
         viewport.height = visualViewport.clientHeight;
         viewport.width = visualViewport.clientWidth;
-        viewport.deviceScaleFactor = visualViewport.scale;
+        // VisualViewport.scale is the pinch zoom. Preserve the device scale from the profile.
         return viewport;
       }),
     );
