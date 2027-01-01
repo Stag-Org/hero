@@ -541,14 +541,21 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
   }
 
   private applyDefaultLaunchArgs(options: IBrowserUserConfig): void {
+    const disableMitm = env.disableMitm || options.disableMitm;
     const launchArgs = [
-      ...this.engine.launchArguments,
+      ...this.engine.launchArguments.filter(arg => {
+        // A reused engine can still carry flags from the previous launch.
+        if (disableMitm && arg === '--ignore-certificate-errors') return false;
+        return options.useRemoteDebuggingPort
+          ? arg !== '--remote-debugging-pipe'
+          : !arg.startsWith('--remote-debugging-port=');
+      }),
       '--no-startup-window',
       '--use-mock-keychain', // Use mock keychain on Mac to prevent blocking permissions dialogs
       '--disable-features=AimEnabled', // Disable ai search assist eligibility (this causes unexpected internal network traffic otherwise: "https://www.google.com/async/folae?async=_fmt:pb")
     ];
 
-    if (!options.disableMitm) {
+    if (!disableMitm) {
       launchArgs.push('--ignore-certificate-errors');
     }
 
@@ -578,8 +585,8 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
         launchArgs.push('--no-sandbox');
       }
     }
-    if (options.useRemoteDebuggingPort) {
-      this.engine.useRemoteDebuggingPort = true;
+    this.engine.useRemoteDebuggingPort = !!options.useRemoteDebuggingPort;
+    if (this.engine.useRemoteDebuggingPort) {
       launchArgs.push('--remote-debugging-port=0');
     } else {
       launchArgs.push('--remote-debugging-pipe');
