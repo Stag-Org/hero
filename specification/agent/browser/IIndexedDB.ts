@@ -13,6 +13,8 @@ export interface IObjectStore {
   // null: the store uses out-of-line keys
   keyPath: string | string[] | null;
   autoIncrement: boolean;
+  // Next generated key, absent in older profiles.
+  keyGeneratorValue?: number;
   indexes: IObjectStoreIndex[];
 }
 
