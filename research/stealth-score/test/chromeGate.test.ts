@@ -129,3 +129,9 @@ describe('Chrome gate', () => {
     expect(clean.passed).toBe(false);
   });
 });
+test('a required result absent from both reports fails the gate', () => {
+  const before = run('old', [comparison({})]);
+  const after = run('new', [comparison({})]);
+  expect(compareRuns(before, after, ['required (example)']).passed).toBe(false);
+  expect(compareRuns({ ...before, runErrors: ['setup'] }, after).passed).toBe(false);
+});

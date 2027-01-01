@@ -107,24 +107,45 @@ describeSuite('DoubleAgent', () => {
       Helpers.needsClosing.push(hero);
       return hero;
     }, skippedPluginIds);
-    await runAssignments(heroFactory, userAgentsToTestPath, Path.join(workDir, 'hero'), 5);
+    await runAssignments(heroFactory, userAgentsToTestPath, Path.join(workDir, 'hero'), 5).catch(
+      error => {
+        runErrors.push('hero assignment failed: ' + String(error));
+      },
+    );
 
     const controlFactory = new ControlRunnerFactory(
       engine.executablePath,
       [certificateSpkiFlag()],
       skippedPluginIds,
     );
-    await runAssignments(controlFactory, userAgentsToTestPath, Path.join(workDir, 'control'), 1);
+    await runAssignments(
+      controlFactory,
+      userAgentsToTestPath,
+      Path.join(workDir, 'control'),
+      1,
+    ).catch(error => {
+      runErrors.push('control assignment failed: ' + String(error));
+    });
     runErrors.push(...heroFactory.errors, ...controlFactory.errors);
 
     const expectedPluginIds = pluginIds.filter(x => !skippedPluginIds.includes(x));
     for (const userAgentId of userAgentIds) {
       for (const browser of ['hero', 'control'] as const) {
-        results[browser][userAgentId] = analyzeAssignment(
-          Path.join(workDir, browser),
-          userAgentId,
-          expectedPluginIds,
-        );
+        try {
+          const result = analyzeAssignment(
+            Path.join(workDir, browser),
+            userAgentId,
+            expectedPluginIds,
+          );
+          results[browser][userAgentId] = result;
+          for (const check of result.checks) {
+            if (check.status === 'fail' && /:(collected|scored)$/.test(check.id))
+              runErrors.push([browser, userAgentId, check.id].join(' '));
+          }
+          if (!result.probes) runErrors.push(browser + ' ' + userAgentId + ' no probes');
+        } catch (error) {
+          runErrors.push(browser + ' ' + userAgentId + ' ' + String(error));
+        }
       }
     }
   }, 1200e3);

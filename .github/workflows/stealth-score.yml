@@ -171,7 +171,6 @@ jobs:
         working-directory: research
         run: |
           status=0
-          default_status=0
           for browser in $BROWSER_IDS; do
             reports=""
             if [ "$IS_GATE" = "true" ]; then reports="$GITHUB_WORKSPACE/research/stealth-score/reports/$browser"; fi
@@ -179,6 +178,7 @@ jobs:
             # the pool run (#148) reports what a detector sees across sessions; the gate compares single sessions
             if [ "$IS_GATE" != "true" ]; then suites="$suites doubleAgentPool"; fi
             for suite in $suites; do
+              suite_status=0
               echo "::group::$suite on $browser"
               sudo ip netns exec offline sudo -u "$(id -un)" env "PATH=$PATH" "HOME=$HOME" \
                 "DA_PROFILES_DATA_DIR=$DA_PROFILES_DATA_DIR" "ULX_DEFAULT_BROWSER_ID=$browser" \
@@ -187,13 +187,13 @@ jobs:
                 xvfb-run -a -s "-screen 0 1920x1080x24" \
                 pnpm exec vitest run "stealth-score/test/$suite.test.js" --testTimeout=120000 || {
                   status=1
-                  if [ "$browser" = "$DEFAULT_BROWSER_ID" ]; then default_status=1; fi
+                  suite_status=1
                 }
+              printf '%s | %s | %s\\n' "$browser" "$suite" "$suite_status" >> "$GITHUB_STEP_SUMMARY"
               echo "::endgroup::"
             done
           done
-          if [ "$IS_GATE" != "true" ]; then exit $status; fi
-          exit $default_status
+          exit "$status"
 
       - name: Compare the Chrome versions
         # also after the current default's run failed, so the comparison is still shown
