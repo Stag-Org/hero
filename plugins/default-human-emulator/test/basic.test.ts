@@ -69,12 +69,15 @@ describe('move', () => {
       logger: log as IBoundLog,
     });
     const commands: IInteractionStep[] = [];
-    // @ts-ignore
-    await humanEmulator.scroll(
-      {
-        command: 'move',
-        mousePosition: [['document', 'querySelector', 'x']],
-      },
+    await humanEmulator.playInteractions(
+      [
+        [
+          {
+            command: 'move' as IInteractionStep['command'],
+            mousePosition: [['document', 'querySelector', 'x']],
+          },
+        ],
+      ],
       async step => {
         commands.push(step);
       },
@@ -91,6 +94,7 @@ describe('move', () => {
       }),
     );
 
+    expect(commands.every(step => step.command === 'move')).toBe(true);
     expect(commands.length).toBeGreaterThanOrEqual(2);
   });
 });
@@ -223,3 +227,22 @@ function createInteractHelper(extras: Partial<IInteractionsHelper>): IInteractio
     ...extras,
   };
 }
+test('move preserves explicit coordinates after scroll adjustment', async () => {
+  const emulator = new HumanEmulator({ logger: log as IBoundLog });
+  const commands: IInteractionStep[] = [];
+  await emulator.playInteractions(
+    [[{ command: 'move', mousePosition: [25, 50] } as IInteractionStep]],
+    async step => {
+      commands.push(step);
+    },
+    createInteractHelper({
+      async lookupBoundingRect() {
+        return { x: 25, y: 47, width: 1, height: 1 };
+      },
+      createPointInRect() {
+        throw new Error('explicit coordinates need no sampling');
+      },
+    }),
+  );
+  expect(commands.at(-1)?.mousePosition).toEqual([25, 47]);
+});
