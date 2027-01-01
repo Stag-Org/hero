@@ -376,6 +376,25 @@ class ObjectAtPath {
     return NodeTracker.watchNode(this.objectAtPath);
   }
 
+  private setLocationProperty(name: string, value: string): void {
+    const location = this.objectAtPath;
+    if (!(location instanceof Location)) throw new TypeError('Expected a Location');
+    switch (name) {
+      case 'hash':
+      case 'host':
+      case 'hostname':
+      case 'href':
+      case 'pathname':
+      case 'port':
+      case 'protocol':
+      case 'search':
+        location[name] = value;
+        break;
+      default:
+        throw new TypeError('Unknown Location property');
+    }
+  }
+
   private getComputedStyle(pseudoElement?: string): CSSStyleDeclaration {
     return window.getComputedStyle(this.objectAtPath, pseudoElement);
   }

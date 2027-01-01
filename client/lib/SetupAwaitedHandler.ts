@@ -41,6 +41,7 @@ async function getProperty<T, TClass>(
   instance: TClass,
   name: string,
 ): Promise<T> {
+  if (stateHandler.className === 'Location') return runLocation(stateHandler, instance, name);
   const { awaitedPath, coreFrame, awaitedOptions } = await getAwaitedState(stateHandler, instance);
   const finalPath = awaitedPath.addProperty(instance as any, name);
 
@@ -48,13 +49,55 @@ async function getProperty<T, TClass>(
   return cleanResult(stateHandler, instance, result, new Error().stack ?? '');
 }
 
-async function setProperty<T, TClass>(
+// Assignment expressions cannot return a promise. Location wrappers created by
+// successive document lookups share the frame promise, not their local state.
+const locationOperations = new WeakMap<IAwaitedOptions['coreFrame'], Promise<unknown>>();
+
+function runLocation<T, TClass>(
+  stateHandler: IStateHandler<TClass>,
+  instance: TClass,
+  step: string | [string, ...unknown[]],
+  isWrite = false,
+): Promise<T> {
+  const key = (stateHandler.getState(instance).awaitedOptions as IAwaitedOptions).coreFrame;
+  const previous = locationOperations.get(key) ?? Promise.resolve();
+  const pending = previous.then(async () => {
+    const { awaitedPath, coreFrame, awaitedOptions } = await getAwaitedState(
+      stateHandler,
+      instance,
+    );
+    const path: IJsPath = [...awaitedPath.toJSON(), step];
+    const result = await execJsPath<T>(coreFrame, awaitedOptions, path);
+    return cleanResult(stateHandler, instance, result, new Error().stack ?? '');
+  });
+  // Read and method errors go directly to their caller. A setter has no
+  // promise to await, so surface a failed write on the next Location operation.
+  const tail = isWrite ? pending : pending.catch(() => undefined);
+  locationOperations.set(key, tail);
+  void tail.then(
+    () => {
+      if (locationOperations.get(key) === tail) locationOperations.delete(key);
+    },
+    () => undefined,
+  );
+  return pending;
+}
+
+function setProperty<T, TClass>(
   stateHandler: IStateHandler<TClass>,
   instance: TClass,
   name: string,
   value: T,
-): Promise<void> {
-  await awaitRemoteInitializer(stateHandler.getState(instance));
+): void {
+  if (stateHandler.className === 'Location') {
+    void runLocation(
+      stateHandler,
+      instance,
+      ['__setLocationProperty__', name, String(value)],
+      true,
+    );
+    return;
+  }
   stateHandler.setState(instance, { [name]: value });
 }
 
@@ -64,6 +107,8 @@ async function runMethod<T, TClass>(
   name: string,
   args: any[],
 ): Promise<T> {
+  if (stateHandler.className === 'Location')
+    return runLocation(stateHandler, instance, [name, ...args]);
   const { awaitedPath, coreFrame, awaitedOptions } = await getAwaitedState(stateHandler, instance);
   while (args.length && args[args.length - 1] === undefined) args.pop();
   const finalPath = awaitedPath.addMethod(instance as any, name, ...args);
