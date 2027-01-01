@@ -736,6 +736,7 @@ export default class Tab
   ): Promise<IResourceMeta[]> {
     const timer = new Timer(options?.timeoutMs ?? 60e3, this.waitTimeouts);
     const resourcesById: Record<number, IResourceMeta> = {};
+    const excluded = new Set(options?.excludeResourceIds);
     const promise = createPromise();
     let sinceCommandId: number | undefined = -1;
     if (options?.sinceCommandId !== undefined && Number.isInteger(options.sinceCommandId)) {
@@ -753,6 +754,7 @@ export default class Tab
 
     const onResource = (resourceMeta: IResourceMeta): void => {
       if (
+        excluded.has(resourceMeta.id) ||
         resourcesById[resourceMeta.id] ||
         !this.isResourceFilterMatch(resourceMeta, filter, sinceCommandId)
       )
