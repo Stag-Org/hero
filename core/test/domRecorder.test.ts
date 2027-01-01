@@ -262,13 +262,37 @@ function sort() {
     await tab!.flushDomChanges();
 
     const domChanges = session.db.domChanges.all();
+    const frames = session.db.frames.all();
+    expect(frames).toHaveLength(4);
     const domFrames = domChanges.filter(x => x.tagName === 'IFRAME');
+    // Match each iframe to its owning document, independent of upload order.
+    const links = frames
+      .filter(x => x.id !== tab!.mainFrameId)
+      .map(frame => {
+        const owner = domChanges.filter(x => x.frameId === frame.parentId);
+        const node = owner.find(
+          x => x.nodeId === frame.domNodeId && x.action === DomActionType.added,
+        );
+        return {
+          name: frame.name,
+          tag: node?.tagName,
+          recordedName: node?.attributes?.name,
+          recorded: !!node,
+          hasDocument: owner.some(x => x.action === DomActionType.newDocument),
+        };
+      });
+    for (const name of ['test1', 'srcTest', 'subframe']) {
+      expect(links).toContainEqual({
+        name,
+        tag: 'IFRAME',
+        recordedName: name,
+        recorded: true,
+        hasDocument: true,
+      });
+    }
     expect(domFrames).toHaveLength(3);
     const outer = domFrames.filter(x => x.frameId === tab!.mainFrameId);
     expect(outer).toHaveLength(2);
-
-    const frames = session.db.frames.all();
-    expect(frames).toHaveLength(4);
     const test1 = frames.find(x => x.name === 'test1');
     expect(test1).toBeTruthy();
     expect(test1!.domNodeId).toBe(outer[0].nodeId);
