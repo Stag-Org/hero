@@ -64,6 +64,7 @@ class JsPath {
         value: await objectAtPath.lookup().objectAtPath,
       };
 
+      if (objectAtPath.missingShadowRoot) result.missingShadowRoot = true;
       if (objectAtPath.hasNodePointerLoad && !isPrimitive(result.value)) {
         result.nodePointer = objectAtPath.extractNodePointer();
       }
@@ -103,6 +104,7 @@ class JsPath {
 let lastContainerOffset: { x: number; y: number };
 
 class ObjectAtPath {
+  public missingShadowRoot = false;
   public objectAtPath: Node | any;
   public nodePath?: (Node | any)[];
   public hasNodePointerLoad?: boolean;
@@ -294,6 +296,7 @@ class ObjectAtPath {
           this.objectAtPath = parent[prop];
           if (prop === 'shadowRoot' && this.objectAtPath === null && 'ShadowRoots' in window) {
             // maybe a closed root: ask the agent to hand it over (#40)
+            this.missingShadowRoot = true;
             window.ShadowRoots.noteHost(parent, true);
           }
         } else {
@@ -325,6 +328,7 @@ class ObjectAtPath {
     };
     return {
       value: null,
+      ...(this.missingShadowRoot ? { missingShadowRoot: true } : {}),
       pathError,
     };
   }

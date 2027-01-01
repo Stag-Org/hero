@@ -409,13 +409,14 @@ export default class Frame extends TypedEventEmitter<IFrameEvents> implements IF
     });
 
     const cancelForNavigation = new CanceledPromiseError('Frame navigated');
-    const cancelOnNavigate = (): void => {
+    const cancelOnNavigate = (event: { navigatedInDocument?: boolean }): void => {
+      if (event.navigatedInDocument) return;
       interactionResolvable.reject(cancelForNavigation);
     };
     let frameCancelEvent: IRegisteredEventListener | undefined;
     try {
       this.interactor.play(interactionGroups, interactionResolvable);
-      frameCancelEvent = this.events.once(this, 'frame-navigated', cancelOnNavigate);
+      frameCancelEvent = this.events.on(this, 'frame-navigated', cancelOnNavigate);
       await interactionResolvable.promise;
     } catch (error) {
       if (error === cancelForNavigation) return;
