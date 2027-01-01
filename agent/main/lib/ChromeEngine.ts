@@ -66,9 +66,7 @@ ${remedyMessage}`);
   }
 
   static default(): ChromeEngine {
-    const Chrome = require(this.defaultPackageName) as any;
-    const engine = new Chrome();
-    return new ChromeEngine(engine);
+    return this.fromPackageName(this.defaultPackageName);
   }
 }
 

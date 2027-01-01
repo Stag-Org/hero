@@ -65,7 +65,7 @@ export default class DevtoolsPreferences {
           apply(target, thisArg, args) {
             const json = args[0];
             for (const method of toIntercept) {
-              if (json.includes(toIntercept)) {
+              if (json.includes(method)) {
                 return window.${devtoolsPreferencesCallback}(json);
               }
             }

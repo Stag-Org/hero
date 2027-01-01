@@ -85,7 +85,13 @@ export async function ensureChromeBundleId(
   // before it re-signs, so a bundle with Hero's ID is only safe to launch once the lock is gone.
   const info = await readInfoPlist(appPath).catch(() => null);
   if (info) assertVersion(appPath, info, expectedVersion);
-  if (info && info.CFBundleIdentifier !== googleChromeBundleId && !(await exists(lockPath))) return;
+  if (
+    info &&
+    info.CFBundleIdentifier !== googleChromeBundleId &&
+    !(await exists(lockPath)) &&
+    (info.CFBundleIdentifier !== heroChromeBundleId || (await isSignatureValid(appPath)))
+  )
+    return;
 
   await withLock(lockPath, async () => {
     const current = await readInfoPlist(appPath);
