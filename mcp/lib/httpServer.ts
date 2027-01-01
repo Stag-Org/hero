@@ -45,6 +45,16 @@ export default async function startHttpServer(
   }
   const path = options.path ?? '/mcp';
   const timers = new Map<StreamableHTTPServerTransport, NodeJS.Timeout>();
+  let shuttingDown = false;
+  const pending = new Set<Promise<void>>();
+  let failure: { error: unknown } | undefined;
+  function track(work: Promise<void>): void {
+    const saved = work.catch(error => {
+      failure ??= { error };
+    });
+    pending.add(saved);
+    void saved.then(() => pending.delete(saved));
+  }
   const transports = new Map<string, StreamableHTTPServerTransport>();
 
   const server = http.createServer(async (req, res) => {
@@ -59,11 +69,15 @@ export default async function startHttpServer(
       }
       const sessionId = req.headers['mcp-session-id'] as string;
       const body = req.method === 'POST' ? await readJson(req) : undefined;
+      if (shuttingDown) {
+        res.writeHead(503).end();
+        return;
+      }
       let transport = sessionId ? transports.get(sessionId) : undefined;
 
       if (!transport) {
         if (sessionId || req.method !== 'POST' || !isInitializeRequest(body)) {
-          res.writeHead(400, { 'content-type': 'application/json' }).end(
+          res.writeHead(sessionId ? 404 : 400, { 'content-type': 'application/json' }).end(
             JSON.stringify({
               jsonrpc: '2.0',
               error: { code: -32000, message: 'No valid MCP session: initialize first.' },
@@ -73,7 +87,7 @@ export default async function startHttpServer(
           return;
         }
         // remote clients don't reach this machine's or its network's services unless the operator allows it
-        const { server: mcpServer } = createHeroMcpServer({
+        const { server: mcpServer, closeSession } = createHeroMcpServer({
           ...options,
           allowPrivateNetwork: options.allowPrivateNetwork ?? false,
         });
@@ -87,7 +101,8 @@ export default async function startHttpServer(
           clearTimeout(timers.get(newTransport));
           timers.delete(newTransport);
           if (newTransport.sessionId) transports.delete(newTransport.sessionId);
-          void mcpServer.close();
+          track(closeSession());
+          track(mcpServer.close());
         };
         await mcpServer.connect(newTransport);
         transport = newTransport;
@@ -99,7 +114,7 @@ export default async function startHttpServer(
         setTimeout(() => {
           if (active.sessionId) transports.delete(active.sessionId);
           timers.delete(active);
-          void active.close().catch(() => null);
+          track(active.close());
         }, options.idleTimeoutMs ?? 900000).unref(),
       );
       await active.handleRequest(req, res, body);
@@ -118,8 +133,21 @@ export default async function startHttpServer(
     server,
     url: `http://${host}:${address.port}${path}`,
     async close() {
-      for (const transport of transports.values()) await transport.close().catch(() => null);
-      await new Promise(resolve => server.close(resolve));
+      shuttingDown = true;
+      const stopped = new Promise<void>(resolve => server.close(() => resolve()));
+      await Promise.all(
+        [...transports.values()].map(async transport => {
+          try {
+            await transport.close();
+          } catch (error) {
+            failure ??= { error };
+          }
+        }),
+      );
+      server.closeIdleConnections();
+      await stopped;
+      while (pending.size) await Promise.all(pending);
+      if (failure) throw failure.error;
     },
   };
 }

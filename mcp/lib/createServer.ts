@@ -30,6 +30,7 @@ async function runTool(fn: () => Promise<string | CallToolResult>): Promise<Call
 export default function createHeroMcpServer(options: IHeroMcpOptions = {}): {
   server: McpServer;
   session: HeroMcpSession;
+  closeSession: () => Promise<void>;
 } {
   const session = new HeroMcpSession(options);
   const run = (fn: () => Promise<string | CallToolResult>) => runTool(() => session.enqueue(fn));
@@ -190,6 +191,8 @@ export default function createHeroMcpServer(options: IHeroMcpOptions = {}): {
     );
   }
 
-  server.server.onclose = () => void session.close().catch(() => null);
-  return { server, session };
+  let closing: Promise<void> | undefined;
+  const closeSession = (): Promise<void> => (closing ??= session.close());
+  server.server.onclose = () => void closeSession().catch(() => null);
+  return { server, session, closeSession };
 }
