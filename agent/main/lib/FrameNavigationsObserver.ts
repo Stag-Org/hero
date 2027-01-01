@@ -291,13 +291,6 @@ export default class FrameNavigationsObserver {
     timeoutMs: number | undefined,
     startCommandId?: number,
   ): Promise<INavigation | undefined> {
-    const existing = this.statusTriggers.find(
-      x => x.status === status && x.startCommandId === startCommandId,
-    );
-    if (existing) {
-      return existing.resolvable.promise;
-    }
-
     const resolvable = new Resolvable<INavigation | undefined>(
       timeoutMs ?? 60e3,
       `Timeout waiting for navigation "${status}"`,

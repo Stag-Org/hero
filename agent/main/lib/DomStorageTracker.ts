@@ -324,6 +324,19 @@ export default class DomStorageTracker extends TypedEventEmitter<IDomStorageEven
       });
       const originStorage = this.storageForOrigin(event.origin);
       const startNames = new Set(originStorage.indexedDB.map(x => x.name));
+      const live = new Set(dbs.databaseNames);
+      for (const name of startNames) {
+        if (live.has(name)) continue;
+        originStorage.indexedDB = originStorage.indexedDB.filter(x => x.name !== name);
+        this.emit('dom-storage-updated', {
+          action: 'remove',
+          type: 'indexedDB',
+          key: name,
+          value: null,
+          securityOrigin,
+          timestamp,
+        });
+      }
       for (const name of dbs.databaseNames) {
         const existing = startNames.has(name);
         if (existing) continue;

@@ -378,7 +378,7 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
       startCommandId: this.lastActivityId,
     };
     this.browserContext.commandMarker.incrementMark?.('goBack');
-    await this.navigateToHistory(-1);
+    if ((await this.navigateToHistory(-1)) === null) return this.mainFrame.url;
     if (this.mainFrame.isDefaultUrl) return this.mainFrame.url;
 
     await this.mainFrame.waitForLoad({
@@ -397,7 +397,7 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
       startCommandId: this.lastActivityId,
     };
     this.browserContext.commandMarker.incrementMark?.('goForward');
-    await this.navigateToHistory(1);
+    if ((await this.navigateToHistory(1)) === null) return this.mainFrame.url;
     if (this.mainFrame.isDefaultUrl) return this.mainFrame.url;
 
     await this.mainFrame.waitForLoad({
@@ -575,7 +575,7 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
 
   async reset(): Promise<void> {
     if (this.isClosing || this.closePromise.isResolved) return this.closePromise.promise;
-    if (this.devtoolsSession.isConnected()) return;
+    if (!this.devtoolsSession.isConnected()) return;
     this.mainFrame.navigations.reset();
     this.networkManager.reset();
     this.framesManager.reset();
@@ -720,7 +720,10 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
       this.devtoolsSession.send('Page.getNavigationHistory'),
     );
     const entry = history.entries[history.currentIndex + delta];
-    if (!entry) return null;
+    if (!entry) {
+      this.mainFrame.navigations.initiatedUserAction = undefined;
+      return null;
+    }
     await Promise.all([
       this.whileDocumentSwaps(() =>
         this.devtoolsSession.send('Page.navigateToHistoryEntry', { entryId: entry.id }),

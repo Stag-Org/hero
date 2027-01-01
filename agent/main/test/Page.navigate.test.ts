@@ -214,6 +214,7 @@ describe('Page.navigate', () => {
   describe('history', () => {
     it('page.goBack should work', async () => {
       expect(await page.goBack()).toBe('about:blank');
+      expect(page.mainFrame.navigations.initiatedUserAction).toBeUndefined();
 
       await page.goto(server.emptyPage);
       await page.goto(server.url('grid.html'));

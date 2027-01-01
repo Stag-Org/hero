@@ -359,7 +359,8 @@ export default class Frame extends TypedEventEmitter<IFrameEvents> implements IF
     options?: IWaitForOptions & { loadStatus?: ILoadStatus },
   ): Promise<INavigation | undefined> {
     if (this.isOopif() && !this.url) {
-      await new Promise(resolve => this.events.once(this, 'frame-navigated', resolve));
+      if (!this.isAttached) throw new CanceledPromiseError('Frame detached before navigation');
+      await this.waitOn('frame-navigated', undefined, options?.timeoutMs ?? 60e3);
     }
     return await this.navigationsObserver.waitForLoad(
       options?.loadStatus ?? LoadStatus.JavascriptReady,
@@ -554,12 +555,19 @@ export default class Frame extends TypedEventEmitter<IFrameEvents> implements IF
       const parentFrame = this.parentFrame;
       if (!parentFrame || this.frameElementDevtoolsNodeId) return this.frameElementDevtoolsNodeId;
 
-      this.frameElementDevtoolsNodeId = parentFrame.devtoolsSession
+      const pending = parentFrame.devtoolsSession
         .send('DOM.getFrameOwner', { frameId: this.id }, this)
         .then(owner => parentFrame.resolveDevtoolsNodeId(owner.backendNodeId, true));
 
-      // don't dispose... will cleanup frame
-      return await this.frameElementDevtoolsNodeId;
+      this.frameElementDevtoolsNodeId = pending;
+      const clear = (): void => {
+        if (this.frameElementDevtoolsNodeId === pending)
+          this.frameElementDevtoolsNodeId = undefined;
+      };
+      void pending.then(id => {
+        if (!id) clear();
+      }, clear);
+      return await pending;
     } catch (error) {
       // ignore errors looking this up
       this.logger.info('Failed to lookup isolated node', {
