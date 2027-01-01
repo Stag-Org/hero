@@ -252,36 +252,38 @@ function sort() {
     const session = tab!.session;
 
     expect(tab!.page.frames).toHaveLength(4);
-    await tab!.page.frames[1].waitForLifecycleEvent('load');
-    await tab!.page.frames[2].waitForLifecycleEvent('load');
-    // await tab.page.frames[3].waitOn('frame-lifecycle', f => f.name === 'load');
+    for (const frame of tab!.page.frames) {
+      await frame.waitForLifecycleEvent('load');
+      await tab!.frameEnvironmentsByDevtoolsId.get(frame.id)!.isReady;
+    }
 
-    // triggers all flush actions
-    await tab!.getDomChanges();
+    // The nested iframe belongs to a child document. Drain every recorder
+    // before reading the tab-wide database snapshot.
+    await tab!.flushDomChanges();
 
     const domChanges = session.db.domChanges.all();
     const domFrames = domChanges.filter(x => x.tagName === 'IFRAME');
     expect(domFrames).toHaveLength(3);
-
-    await tab!.frameEnvironmentsByDevtoolsId.get(tab!.page.frames[3].id)!.isReady;
-
-    // triggers all flush actions
-    await tab!.getDomChanges();
+    const outer = domFrames.filter(x => x.frameId === tab!.mainFrameId);
+    expect(outer).toHaveLength(2);
 
     const frames = session.db.frames.all();
     expect(frames).toHaveLength(4);
     const test1 = frames.find(x => x.name === 'test1');
     expect(test1).toBeTruthy();
-    expect(test1!.domNodeId).toBe(domFrames[0].nodeId);
+    expect(test1!.domNodeId).toBe(outer[0].nodeId);
 
     const srcTest = frames.find(x => x.name === 'srcTest');
     expect(srcTest).toBeTruthy();
-    expect(srcTest!.domNodeId).toBe(domFrames[1].nodeId);
-    expect(srcTest!.parentId).toBe(frames[0].id);
+    expect(srcTest!.domNodeId).toBe(outer[1].nodeId);
+    expect(test1!.parentId).toBe(tab!.mainFrameId);
+    expect(srcTest!.parentId).toBe(tab!.mainFrameId);
 
     const subframe = frames.find(x => x.name === 'subframe');
     expect(subframe).toBeTruthy();
-    expect(subframe!.domNodeId).toBe(domFrames[2].nodeId);
+    const inner = domFrames.filter(x => x.frameId === srcTest!.id);
+    expect(inner).toHaveLength(1);
+    expect(subframe!.domNodeId).toBe(inner[0].nodeId);
     expect(subframe!.parentId).toBe(srcTest!.id);
 
     await tab!.session.close();
