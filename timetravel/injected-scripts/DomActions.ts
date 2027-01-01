@@ -46,6 +46,13 @@ class DomActions {
     let parentNode: Node | null | undefined;
     try {
       parentNode = this.getNode(isReverse ? event.previousParentNodeId : event.parentNodeId);
+      if (
+        event.nodeType === Node.DOCUMENT_FRAGMENT_NODE &&
+        parentNode instanceof HTMLTemplateElement
+      ) {
+        NodeTracker.restore(event.nodeId, parentNode.content);
+        return;
+      }
       node = this.deserializeNode(event, parentNode as Element, isReverse);
 
       if (action === DomActionType.added) this.onNodeAdded(node, parentNode, event, isReverse);
@@ -270,14 +277,15 @@ class DomActions {
 
     for (const [name, value] of Object.entries(attributes)) {
       const ns = namespaces ? namespaces[name] : null;
+      const local = ns ? name.split(':').pop()! : name;
       try {
         if (previousAttributes)
-          previousAttributes[name] = ns ? node.getAttributeNS(ns, name) : node.getAttribute(name);
+          previousAttributes[name] = ns ? node.getAttributeNS(ns, local) : node.getAttribute(name);
         if (name === 'xmlns' || name.startsWith('xmlns') || node.tagName === 'HTML' || !ns) {
           if (value === null) node.removeAttribute(name);
           else node.setAttribute(name, value as any);
         } else if (value === null) {
-          node.removeAttributeNS(ns || null, name);
+          node.removeAttributeNS(ns || null, local);
         } else {
           node.setAttributeNS(ns || null, name, value as any);
         }

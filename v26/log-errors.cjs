@@ -33,7 +33,7 @@ for (const f of fs.readdirSync(sessionsDir).filter(x => x.endsWith('.db'))) {
     console.log(`   ${r.action}  ${String(r.data).slice(0, 220)}`);
   }
   for (const r of db
-    .prepare("select type, message from PageLogs where type in ('error','warning') limit 8")
+    .prepare("select type, message from PageLogs where type in ('error','warning','events.page-error','events.error') limit 8")
     .all()) {
     console.log(`   page ${r.type}: ${String(r.message).slice(0, 200)}`);
   }
