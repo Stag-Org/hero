@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Checks docker/hero-service.sh with a service image, through a registry on this machine, so downloading and
-# updating are checked too. For CI: it uses the container name hero-core, and refuses to start if there is one.
+# updating are checked too. Use a private copy of the CLI with an invocation-specific container.
 #
 #   docker/check-cli.sh <image>
 set -euo pipefail
@@ -8,39 +8,45 @@ set -euo pipefail
 built="${1:?usage: docker/check-cli.sh <image>}"
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 work="$(mktemp -d)"
-registry=hero-service-check-registry
-
-if docker container inspect hero-core > /dev/null 2>&1; then
-  echo "There is a hero-core container on this machine; this check would replace it." >&2
-  exit 1
-fi
-
+suffix="$(basename "$work" | tr '[:upper:]' '[:lower:]')"
+service="hero-check-$suffix"
+registry="$service-registry"
+registry_id=
 cleanup() {
-  docker rm -f hero-core "$registry" > /dev/null 2>&1 || true
+  local cid
+  cid="$(docker inspect --format '{{.Id}}' "$service" 2>/dev/null || true)"
+  if [ -n "$cid" ] && [ "$(docker inspect --format '{{index .Config.Labels "hero.check"}}' "$cid" 2>/dev/null || true)" = "$suffix" ]; then
+    docker rm -f "$cid" >/dev/null 2>&1 || true
+  fi
+  if [ -n "$registry_id" ]; then docker rm -f "$registry_id" >/dev/null 2>&1 || true; fi
   rm -rf "$work"
 }
 trap cleanup EXIT
 
 fail() {
   echo "FAILED: $1" >&2
-  docker logs --tail 20 hero-core >&2 2> /dev/null || true
+  docker logs --tail 20 "$service" >&2 2> /dev/null || true
   exit 1
 }
 
 # has <text> <output>
 has() { grep -qF -- "$1" <<< "$2" || fail "expected '$1' in: $2"; }
 
-docker run -d --name "$registry" -p 127.0.0.1:5000:5000 registry:3 > /dev/null
-export HERO_CORE_IMAGE=localhost:5000/hero-core-service:latest
+registry_id="$(docker run -d --name "$registry" -p 127.0.0.1::5000 registry:3)"
+address="$(docker port "$registry_id" 5000/tcp)"
+export HERO_CORE_IMAGE="$address/hero-core-service:latest"
 for _ in $(seq 30); do
-  if curl -fs http://localhost:5000/v2/ > /dev/null; then break; fi
+  if curl -fs "http://$address/v2/" > /dev/null; then break; fi
   sleep 1
 done
 docker tag "$built" "$HERO_CORE_IMAGE"
 docker push -q "$HERO_CORE_IMAGE"
 docker image rm "$HERO_CORE_IMAGE" > /dev/null
 
-"$here/hero-service.sh" install "$work/bin" > /dev/null
+sed -e "s/^name=hero-core$/name=$service/" -e "s/docker run -d /docker run -d --label hero.check=$suffix /" "$here/hero-service.sh" > "$work/check.sh"
+grep -qx "name=$service" "$work/check.sh" || fail 'could not isolate service name'
+grep -q -- "--label hero.check=$suffix " "$work/check.sh" || fail 'missing ownership label'
+bash "$work/check.sh" install "$work/bin" > /dev/null
 "$work/bin/hero-service" install "$work/bin" > /dev/null
 echo 'not ours' > "$work/hero-service"
 if "$here/hero-service.sh" install "$work" 2> /dev/null; then fail "install replaced another file"; fi
@@ -51,8 +57,10 @@ if hero-service status > /dev/null; then fail "status succeeds without a contain
 if hero-service run true 2> /dev/null; then fail "run works without a container"; fi
 echo "ok: install, help and errors"
 
-has 'is ready on localhost:1919' "$(HERO_CORE_PORT=1919 hero-service start)"
-has 'running (healthy) on localhost:1919' "$(hero-service status)"
+startup="$(HERO_CORE_PORT=0 hero-service start)"
+port="$(docker port "$service" 1818/tcp | cut -d: -f2)"
+has "is ready on localhost:$port" "$startup"
+has "running (healthy) on localhost:$port" "$(hero-service status)"
 has '"event":"started"' "$(hero-service logs --tail 100)"
 has 'A client opened a test page.' "$(hero-service test)"
 echo "ok: start (with a download), status, logs and test"
@@ -71,19 +79,19 @@ hero-service restart > /dev/null
 [ "$before" = "$(hero-service env)" ] || fail "a restart changed the address or token"
 echo "ok: run, env, stop and restart"
 
-container="$(docker inspect --format '{{.Id}}' hero-core)"
+container="$(docker inspect --format '{{.Id}}' "$service")"
 has 'This is the newest image.' "$(hero-service version)"
 has 'Already on the newest image.' "$(hero-service update)"
-[ "$container" = "$(docker inspect --format '{{.Id}}' hero-core)" ] || fail "update replaced a current container"
+[ "$container" = "$(docker inspect --format '{{.Id}}' "$service")" ] || fail "update replaced a current container"
 printf 'FROM %s\nLABEL check=newer\n' "$built" | docker build -q -t "$HERO_CORE_IMAGE" - > /dev/null
 docker push -q "$HERO_CORE_IMAGE" > /dev/null
 has 'There is a newer image.' "$(hero-service version)"
-has 'is ready on localhost:1919' "$(hero-service update)"
-[ "$(docker inspect --format '{{index .Config.Labels "check"}}' hero-core)" = newer ] || fail "update kept the old image"
+has "is ready on localhost:$port" "$(hero-service update)"
+[ "$(docker inspect --format '{{index .Config.Labels "check"}}' "$service")" = newer ] || fail "update kept the old image"
 [ "$before" = "$(hero-service env)" ] || fail "update changed the address or token"
 echo "ok: version and update"
 
 if hero-service remove < /dev/null 2> /dev/null; then fail "remove doesn't ask"; fi
 hero-service remove --yes > /dev/null
-if docker container inspect hero-core > /dev/null 2>&1; then fail "remove left the container"; fi
+if docker container inspect "$service" > /dev/null 2>&1; then fail "remove left the container"; fi
 echo "ok: remove"

@@ -151,15 +151,34 @@ jobs:
       packages: write
     env:
       VERSION: ${{ needs.version.outputs.version }}
-      LATEST: ${{ needs.version.outputs.latest }}
     steps:
       - name: Tag both architectures as one image
         env:
           REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$REGISTRY_TOKEN"
-          tags=(-t "$IMAGE:$VERSION")
-          if [ "$LATEST" = true ]; then tags+=(-t "$IMAGE:latest"); fi
-          docker buildx imagetools create "${tags[@]}" "$IMAGE:$VERSION-amd64" "$IMAGE:$VERSION-arm64"
+          docker buildx imagetools create -t "$IMAGE:$VERSION" "$IMAGE:$VERSION-amd64" "$IMAGE:$VERSION-arm64"
           docker buildx imagetools inspect "$IMAGE:$VERSION"
           echo "Published \`$IMAGE:$VERSION\`" >> "$GITHUB_STEP_SUMMARY"
+
+  promote:
+    needs: [version, publish]
+    runs-on: ubuntu-latest
+    concurrency:
+      group: hero-core-service-latest
+      cancel-in-progress: false
+    permissions:
+      packages: write
+      contents: read
+    steps:
+      - name: Recheck the package tag under the publication lock
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          NODE_AUTH_TOKEN: ${{ secrets.CHROME_BUILDS_READ_TOKEN }}
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}" >> ~/.npmrc
+          latest="$(npm view @stag-org/hero@latest version --registry https://npm.pkg.github.com)"
+          if [ "$VERSION" != "$latest" ]; then exit 0; fi
+          docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$REGISTRY_TOKEN"
+          docker buildx imagetools create -t "$IMAGE:latest" "$IMAGE:$VERSION"
