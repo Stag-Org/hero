@@ -2,7 +2,6 @@ import { IBoundLog } from '@stag-org/commons/interfaces/ILog';
 import { CanceledPromiseError } from '@stag-org/commons/interfaces/IPendingWaitEvent';
 import EventSubscriber from '@stag-org/commons/lib/EventSubscriber';
 import { TypedEventEmitter } from '@stag-org/commons/lib/eventUtils';
-import Resolvable from '@stag-org/commons/lib/Resolvable';
 import IDomStorage, {
   IDomStorageForOrigin,
 } from '@stag-org/unblocked-specification/agent/browser/IDomStorage';
@@ -47,8 +46,7 @@ export default class DomStorageTracker extends TypedEventEmitter<IDomStorageEven
   private readonly page: Page;
   private readonly networkManager: NetworkManager;
   private processingPromise = Promise.resolve();
-  private readonly indexedDBListUpdatingOrigins = new Set<string>();
-  private readonly indexedDBContentUpdatingOrigins = new Set<string>();
+  private queuedUpdates = new Set<string>();
 
   private trackedOrigins = new Set<string>();
 
@@ -107,8 +105,7 @@ export default class DomStorageTracker extends TypedEventEmitter<IDomStorageEven
 
   public reset(): void {
     for (const key of Object.keys(this.storageByOrigin)) delete this.storageByOrigin[key];
-    this.indexedDBContentUpdatingOrigins.clear();
-    this.indexedDBListUpdatingOrigins.clear();
+    this.queuedUpdates = new Set();
     this.processingPromise = Promise.resolve();
     this.trackedOrigins.clear();
   }
@@ -289,12 +286,7 @@ export default class DomStorageTracker extends TypedEventEmitter<IDomStorageEven
     const list = isLocalStorage ? originStorage.localStorage : originStorage.sessionStorage;
     if (!list?.length) return;
 
-    for (const entry of list) {
-      if (!entry || !entry[0]) {
-        console.warn('Invalid DomStorage entry', { entry, list });
-        continue;
-      }
-      const key = entry[0];
+    for (const [key] of list.splice(0)) {
       this.emit('dom-storage-updated', {
         action: 'remove',
         type: isLocalStorage ? 'localStorage' : 'sessionStorage',
@@ -305,14 +297,27 @@ export default class DomStorageTracker extends TypedEventEmitter<IDomStorageEven
     }
   }
 
-  private async onIndexedDBListUpdated(event: IndexedDBListUpdatedEvent): Promise<void> {
+  // Coalesce queued work, but queue another read if the earlier read is already in flight.
+  private enqueueRefresh(key: string, read: () => Promise<void>): Promise<void> {
+    const queued = this.queuedUpdates;
+    if (!queued.has(key)) {
+      queued.add(key);
+      this.processingPromise = this.processingPromise.then(async () => {
+        if (queued !== this.queuedUpdates) return;
+        queued.delete(key);
+        await read();
+      });
+    }
+    return this.processingPromise;
+  }
+
+  private onIndexedDBListUpdated(event: IndexedDBListUpdatedEvent): Promise<void> {
+    return this.enqueueRefresh(JSON.stringify([event.origin]), () => this.refreshList(event));
+  }
+
+  private async refreshList(event: IndexedDBListUpdatedEvent): Promise<void> {
     const timestamp = Date.now();
     const securityOrigin = event.origin;
-    if (this.indexedDBListUpdatingOrigins.has(securityOrigin)) return;
-    this.indexedDBListUpdatingOrigins.add(securityOrigin);
-
-    const resolvable = new Resolvable<void>();
-    this.processingPromise = this.processingPromise.then(() => resolvable.promise);
     try {
       const dbs = await this.devtoolsSession.send('IndexedDB.requestDatabaseNames', {
         securityOrigin,
@@ -343,20 +348,17 @@ export default class DomStorageTracker extends TypedEventEmitter<IDomStorageEven
         error,
         event,
       });
-    } finally {
-      this.indexedDBListUpdatingOrigins.delete(securityOrigin);
-      resolvable.resolve();
     }
   }
 
-  private async onIndexedDBContentUpdated(event: IndexedDBContentUpdatedEvent): Promise<void> {
-    const { origin: securityOrigin, databaseName, objectStoreName } = event;
-    if (this.indexedDBContentUpdatingOrigins.has(securityOrigin)) return;
-    this.indexedDBContentUpdatingOrigins.add(securityOrigin);
+  private onIndexedDBContentUpdated(event: IndexedDBContentUpdatedEvent): Promise<void> {
+    const key = JSON.stringify([event.origin, event.databaseName, event.objectStoreName]);
+    return this.enqueueRefresh(key, () => this.refreshContent(event));
+  }
 
+  private async refreshContent(event: IndexedDBContentUpdatedEvent): Promise<void> {
+    const { origin: securityOrigin, databaseName, objectStoreName } = event;
     const timestamp = Date.now();
-    const resolvable = new Resolvable<void>();
-    this.processingPromise = this.processingPromise.then(() => resolvable.promise);
     try {
       const db = await this.getLatestIndexedDB(securityOrigin, databaseName);
       const objectStore = db.objectStores.find(x => x.name === objectStoreName);
@@ -391,9 +393,6 @@ export default class DomStorageTracker extends TypedEventEmitter<IDomStorageEven
         error,
         event,
       });
-    } finally {
-      this.indexedDBContentUpdatingOrigins.delete(securityOrigin);
-      resolvable.resolve();
     }
   }
 

@@ -70,14 +70,7 @@ async function readStoreData(store: IDBObjectStore) {
       const cursor = (event.target as IDBRequest<IDBCursorWithValue>).result;
       if (cursor) {
         const key = store.keyPath === null ? cursor.key : undefined;
-        let value = cursor.value;
-        if (
-          typeof value === 'object' &&
-          !('toJSON' in value && typeof value.toJSON === 'function')
-        ) {
-          value = { ...value };
-        }
-        data.push(TypeSerializer.stringify({ key, value }));
+        data.push(TypeSerializer.stringify({ key, value: cursor.value }));
         cursor.continue();
       } else {
         resolve();

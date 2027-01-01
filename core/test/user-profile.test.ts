@@ -1,3 +1,4 @@
+import TypeSerializer from '@stag-org/commons/lib/TypeSerializer';
 import { Helpers } from '@stag-org/hero-testing';
 import { InteractionCommand } from '@stag-org/unblocked-specification/agent/interact/IInteractions';
 import IUserProfile from '@stag-org/hero-interfaces/IUserProfile';
@@ -726,6 +727,8 @@ describe('UserProfile IndexedDb tests', () => {
           .transaction('store2', 'readwrite')
           .objectStore('store2');
         insertStore.add(new Date(), '1');
+        insertStore.add([1, 2], '2');
+        insertStore.add(null, '3');
         insertStore.transaction.oncomplete = () => {
          document.body.classList.add('ready');
         }
@@ -812,7 +815,9 @@ describe('UserProfile IndexedDb tests', () => {
       expect(db.objectStores[1].keyPath).not.toBeTruthy();
 
       expect(db.data!.store1).toHaveLength(2);
-      expect(db.data!.store2).toHaveLength(1);
+      expect(db.data!.store2).toHaveLength(3);
+      expect(TypeSerializer.parse(db.data!.store2[1]).value).toEqual([1, 2]);
+      expect(TypeSerializer.parse(db.data!.store2[2]).value).toBeNull();
     }
     {
       const meta = await connection.createSession({

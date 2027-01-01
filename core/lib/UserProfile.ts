@@ -19,6 +19,7 @@ export default class UserProfile {
   public static async export(session: Session): Promise<IUserProfile> {
     const cookies = await session.requireBrowserContext().getCookies();
 
+    const liveOrigins = new Set<string>();
     const exportedStorage: IDomStorage = { ...(session.options.userProfile?.storage ?? {}) };
     for (const tab of session.tabsById.values()) {
       const page = tab.page;
@@ -29,6 +30,8 @@ export default class UserProfile {
         databaseNames,
         frame,
       } of await page.domStorageTracker.getStorageByOrigin()) {
+        // Keep the first live tab's snapshot, including its tab-local session storage.
+        if (liveOrigins.has(origin)) continue;
         const originStorage: IDomStorageForOrigin = {
           ...storageForOrigin,
           indexedDB: storageForOrigin.indexedDB.map(x => ({
@@ -48,6 +51,7 @@ export default class UserProfile {
                 isolateFromWebPageEnvironment: true,
               },
             );
+            liveOrigins.add(origin);
             originStorage.localStorage = liveData.localStorage;
             originStorage.sessionStorage = liveData.sessionStorage;
             originStorage.indexedDB = liveData.indexedDB.filter(Boolean);
@@ -268,8 +272,8 @@ ${script}
           data: { ...x.data },
           objectStores: [...x.objectStores],
         })),
-        sessionStorage: originStorage.sessionStorage.map(x => ({ ...x })),
-        localStorage: originStorage.localStorage.map(x => ({ ...x })),
+        sessionStorage: originStorage.sessionStorage.map(x => [...x]),
+        localStorage: originStorage.localStorage.map(x => [...x]),
       };
     }
   }
