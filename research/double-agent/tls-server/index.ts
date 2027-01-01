@@ -51,6 +51,8 @@ export default class TlsServer extends EventEmitter {
 
     this.child.on('message', this.handleChildMessage.bind(this));
 
+    // A failed spawn can return a child without an IPC channel. Its error event carries the cause.
+    if (!this.child.connected || typeof this.child.send !== 'function') return;
     this.child.send({
       start: { ...this.options, port },
     });

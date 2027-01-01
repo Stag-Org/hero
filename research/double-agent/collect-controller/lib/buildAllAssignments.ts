@@ -48,29 +48,24 @@ function buildAssignmentsOverTime(
 ): IAssignment[] {
   const type = AssignmentType.OverTime;
   const assignments: IAssignment[] = [];
-  const selUserAgents = userAgentsToTest.filter((x) => x.pickTypes.includes(pickType));
-  if (!selUserAgents.length) return [];
+  const candidates = userAgentsToTest
+    .filter(x=>x.pickTypes.includes(pickType))
+    .map(agent=>({agent, weight:agent.usagePercent[pickType], credit:0}))
+    .filter(x=>Number.isFinite(x.weight) && x.weight>0);
+  if (!candidates.length) return [];
+  const total = candidates.reduce((sum,x)=>sum+x.weight,0);
 
-  const sortedUserAgents = selUserAgents.sort((a: IUserAgentToTest, b: IUserAgentToTest) => {
-    return a.usagePercent[pickType] - b.usagePercent[pickType];
-  });
-  const countByUserAgentId: { [userAgentId: string]: number } = {};
-
+  // Smooth weighted round robin avoids bias when the configured weights do not sum to 100.
   while (assignments.length < Config.collect.overTimeSessionCount) {
-    let userAgentToTest: IUserAgentToTest;
-    let userAgentString: string;
-    let userAgentId: string;
-    for (userAgentToTest of sortedUserAgents) {
-      userAgentString = userAgentToTest.string;
-      userAgentId = createUserAgentIdFromIds(
-        userAgentToTest.operatingSystemId,
-        userAgentToTest.browserId,
-      );
-      countByUserAgentId[userAgentId] ??= 0;
-      const pctIncluded = (countByUserAgentId[userAgentId] / assignments.length) * 100;
-      if (pctIncluded < userAgentToTest.usagePercent[pickType]) break;
+    let selected = candidates[0];
+    for (const candidate of candidates) {
+      candidate.credit += candidate.weight;
+      if (candidate.credit > selected.credit) selected = candidate;
     }
-    countByUserAgentId[userAgentId] += 1;
+    selected.credit -= total;
+    const userAgentToTest=selected.agent;
+    const userAgentString=userAgentToTest.string;
+    const userAgentId=createUserAgentIdFromIds(userAgentToTest.operatingSystemId,userAgentToTest.browserId);
     assignments.push(
       buildAssignment(
         createOverTimeSessionKey(pickType, assignments.length, userAgentId),

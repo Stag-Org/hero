@@ -73,7 +73,15 @@ else
 fi
 
 echo "3. A basic assignment"
-assignment="$(controller_get --max-time 30 "$controller/?userId=da-check-$(date +%s)")"
+check_user="da-check-$(date +%s)-$$-$RANDOM"
+finish_check() {
+  if ! controller_get -f --max-time 10 "$controller/finish?userId=$check_user" >/dev/null; then
+    echo "Failed to release check assignment $check_user" >&2
+    exit 1
+  fi
+}
+trap finish_check EXIT
+assignment="$(controller_get --max-time 30 "$controller/?userId=$check_user")"
 mapfile -t urls < <(grep -oE '(https?|wss?)://[^"\\ ]+' <<<"$assignment" | sort -u)
 if [[ ${#urls[@]} -eq 0 ]]; then
   fail "the assignment has no URLs. Response: ${assignment:0:300}"
