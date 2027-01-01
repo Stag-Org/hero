@@ -757,6 +757,37 @@ async function waitForSteadyCount(getCount: () => number): Promise<number> {
 }
 
 describe('MitM proxy access', () => {
+  it('releases the first listener if a later bind fails', async () => {
+    const proxy = new MitmServer({ certificateGenerator });
+    vi.spyOn((proxy as any).httpsServer, 'listen').mockImplementationOnce(() => {
+      throw new Error('bind failure');
+    });
+    await expect((proxy as any).listen()).rejects.toThrow('bind failure');
+    expect(proxy.httpPort).toBeUndefined();
+    expect((proxy as any).httpServer.listening).toBe(false);
+  });
+
+  it('refuses closed sessions and shuts down an orphaned dedicated proxy', async () => {
+    const proxy = await MitmServer.start(certificateGenerator);
+    Helpers.needsClosing.push(proxy);
+    const closed = { isClosing: true } as any;
+    expect(() => proxy.registerSession(closed, false)).toThrow(/closed/);
+    expect(proxy.httpPort).toBeTruthy();
+    expect(() => proxy.registerSession(closed, true)).toThrow(/closed/);
+    expect(proxy.httpPort).toBeUndefined();
+  });
+
+  it('returns a terminal response while the request session closes', async () => {
+    const proxy = await MitmServer.start(certificateGenerator);
+    Helpers.needsClosing.push(proxy);
+    const session = createSession(proxy);
+    const response = { writeHead: vi.fn(), end: vi.fn() };
+    vi.spyOn(proxy as any, 'readSessionId').mockReturnValue(session.sessionId);
+    await session.close();
+    await (proxy as any).onHttpRequest(false, { headers: {}, socket: {} }, response);
+    expect(response.writeHead).toHaveBeenCalledWith(503);
+    expect(response.end).toHaveBeenCalledOnce();
+  });
   it('should listen on the loopback address only', async () => {
     const listenSpy = vi.spyOn(Server.prototype, 'listen');
     const mitmServer = await MitmServer.start(certificateGenerator);
