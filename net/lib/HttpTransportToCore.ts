@@ -58,7 +58,11 @@ export default class HttpTransportToCore
         throw new RemoteError({ code: result.statusCode as any, message: result.body });
       }
       responsePayload = TypeSerializer.parse(result.body);
-      if (result.statusCode !== 200 && !(responsePayload instanceof Error)) {
+      if (responsePayload instanceof Error) throw responsePayload;
+      if (responsePayload.responseId != null && responsePayload.responseId !== responseId) {
+        throw new Error('HTTP response id does not match the request');
+      }
+      if (result.statusCode !== 200 && !(responsePayload.data instanceof Error)) {
         responsePayload.data = new RemoteError(responsePayload.data);
       }
       responsePayload.responseId ??= responseId;
@@ -105,8 +109,6 @@ export default class HttpTransportToCore
     }>();
 
     const request = httpModule.request(url, options, async res => {
-      this.pendingRequestsToPromise.delete(request);
-
       try {
         // a response to a client request always has a status code
         const statusCode = res.statusCode as number;
@@ -132,6 +134,12 @@ export default class HttpTransportToCore
       }
     });
     this.pendingRequestsToPromise.set(request, resolvable.promise);
+    // Receiving headers does not finish a request. Keep its entry until the
+    // response body (or redirect chain) settles, including pre-header errors.
+    const cleanup = (): void => {
+      this.pendingRequestsToPromise.delete(request);
+    };
+    void resolvable.promise.then(cleanup, cleanup);
     request.setSocketKeepAlive(true);
     request.once('error', resolvable.reject);
     request.end(payload);

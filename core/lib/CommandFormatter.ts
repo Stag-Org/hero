@@ -107,10 +107,10 @@ export default class CommandFormatter {
           ? `${step[0]}(${step.slice(1).map(x => JSON.stringify(x))})`
           : step;
       }
-    } else if (meta.resultType && meta.result) {
+    } else if (meta.resultType && meta.result != null) {
       const result = meta.result;
       command.result = result;
-      if (meta.resultType === 'Object' && result.value) {
+      if (meta.resultType === 'Object' && result.value != null) {
         const resultType = typeof result.value;
         if (
           resultType === 'string' ||

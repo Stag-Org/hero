@@ -8,7 +8,9 @@ export default function addGlobalInstance(...constructors: Function[]): void {
 
     Object.defineProperty(constructor, Symbol.hasInstance, {
       value: function hasInstance(candidate: any): boolean {
-        return this === constructor && !!candidate?.[instanceSymbol];
+        if (this !== constructor)
+          return Function.prototype[Symbol.hasInstance].call(this, candidate);
+        return !!candidate?.[instanceSymbol];
       },
     });
   }

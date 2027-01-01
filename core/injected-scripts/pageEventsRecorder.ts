@@ -104,6 +104,7 @@ class PageEventsRecorder {
   private readonly propertyTrackingElements = new Map<Node, Map<string, string | boolean>>();
   private readonly stylesheets = new Map<HTMLStyleElement | HTMLLinkElement, string[]>();
 
+  private readonly qualifiedNames = new WeakMap<Element, Map<string, string>>();
   private readonly detached = new WeakMap<
     Node,
     { observer: MutationObserver; records: MutationRecord[] }
@@ -125,6 +126,7 @@ class PageEventsRecorder {
       const documentSerial = this.serializeNode(document);
       if (documentSerial) this.pushChange(DomActionType.added, documentSerial, stamp);
       this.serializeDocument(stamp);
+      this.observeDocument();
       this.uploadChanges();
     }
   }
@@ -146,14 +148,20 @@ class PageEventsRecorder {
         stamp,
       );
     }
-    this.serializeDocument(stamp);
+    if (!this.didSerializeDocument) {
+      this.serializeDocument(stamp);
+      this.observeDocument();
+    }
+    this.uploadChanges();
+  }
+
+  private observeDocument(): void {
     this.observer.observe(document, {
       attributes: true,
       childList: true,
       subtree: true,
       characterData: true,
     });
-    this.uploadChanges();
   }
 
   public trackElement(element: Element): void {
@@ -181,6 +189,9 @@ class PageEventsRecorder {
   }
 
   public trackFocus(eventType: FocusType, focusEvent: FocusEvent) {
+    // focusin can fire synchronously before the observer callback.
+    if (!NodeTracker.has(focusEvent.target as Node))
+      this.convertMutationsToChanges(this.observer.takeRecords());
     const nodeId = NodeTracker.getNodeId(focusEvent.target as Node);
     const relatedNodeId = NodeTracker.getNodeId(focusEvent.relatedTarget as Node);
     const time = Date.now();
@@ -467,7 +478,7 @@ class PageEventsRecorder {
 
         // A batch of changes includes changes in a set of nodes.
         // Since we're flattening, only the first one should be added after the mutation sibling.
-        let isFirstAdded = true;
+        let previousAdded = mutation.previousSibling;
         for (let i = 0, length = mutation.addedNodes.length; i < length; i += 1) {
           const node = mutation.addedNodes[i];
           const detached = this.detached.get(node);
@@ -480,10 +491,8 @@ class PageEventsRecorder {
           const serial = this.serializeNode(node);
           if (!serial) continue;
           serial.parentNodeId = NodeTracker.getNodeId(target);
-          serial.previousSiblingId = NodeTracker.getNodeId(
-            isFirstAdded ? mutation.previousSibling : node.previousSibling,
-          );
-          isFirstAdded = false;
+          serial.previousSiblingId = NodeTracker.getNodeId(previousAdded);
+          previousAdded = node;
           // if we get a re-order of nodes, sometimes we'll remove nodes, and add them again
           const existing = addedNodeMap.get(node);
           if (existing && !removedNodes.has(node)) {
@@ -504,7 +513,14 @@ class PageEventsRecorder {
         if (!NodeTracker.has(target)) {
           this.serializeNodeToRoot(target, stamp, addedNodeMap);
         }
-        const attributeName = mutation.attributeName;
+        const local = mutation.attributeName;
+        if (!local) continue;
+        const el = target as Element;
+        const ns = mutation.attributeNamespace;
+        const attr = el.getAttributeNodeNS(ns, local);
+        const attributeName =
+          attr?.name ?? (ns && this.qualifiedNames.get(el)?.get(ns + '|' + local)) ?? local;
+        if (attr?.namespaceURI) this.rememberName(el, attr);
         let serial = addedNodeMap.get(target) || this.serializeNode(target);
         if (!serial || !attributeName) continue;
 
@@ -523,10 +539,7 @@ class PageEventsRecorder {
         }
 
         serial.attributes ??= {};
-        serial.attributes[attributeName] = (target as Element).getAttributeNS(
-          mutation.attributeNamespace,
-          attributeName,
-        );
+        serial.attributes[attributeName] = attr?.value ?? null;
         if (mutation.attributeNamespace && mutation.attributeNamespace !== '') {
           serial.attributeNamespaces ??= {};
           serial.attributeNamespaces[attributeName] = mutation.attributeNamespace;
@@ -583,6 +596,18 @@ class PageEventsRecorder {
     addedNodes: Map<Node, INodeData>,
   ): void {
     const parentId = NodeTracker.getNodeId(node);
+    if (node instanceof HTMLTemplateElement && !NodeTracker.has(node.content)) {
+      const fragment = this.serializeNode(node.content)!;
+      fragment.parentNodeId = parentId;
+      this.pushChange(DomActionType.added, fragment, changeTime);
+      this.serializeChildren(node.content, changeTime, addedNodes);
+      this.observer.observe(node.content, {
+        attributes: true,
+        childList: true,
+        subtree: true,
+        characterData: true,
+      });
+    }
     for (const child of node.childNodes) {
       const nodeId = NodeTracker.getNodeId(child);
       const knownParentId = nodeId !== undefined ? this.nodeIdToParentNodeId[nodeId] : undefined;
@@ -609,6 +634,8 @@ class PageEventsRecorder {
     changeTime: number,
     addedNodes: Map<Node, INodeData>,
   ): void {
+    const hostId = NodeTracker.getNodeId(element);
+    if (hostId !== undefined && this.doNotTrackElementsById.has(hostId)) return;
     const shadowRoot = element.shadowRoot;
     if (!shadowRoot) {
       // a custom element may have a closed root: the agent checks noted hosts (#40)
@@ -628,6 +655,12 @@ class PageEventsRecorder {
       subtree: true,
       characterData: true,
     });
+  }
+
+  private rememberName(element: Element, attr: Attr): void {
+    let names = this.qualifiedNames.get(element);
+    if (!names) this.qualifiedNames.set(element, (names = new Map()));
+    names.set(attr.namespaceURI + '|' + attr.localName, attr.name);
   }
 
   private serializeNode(node: Node | null): INodeData | undefined {
@@ -674,6 +707,7 @@ class PageEventsRecorder {
             const attr = element.attributes[i];
             data.attributes[attr.name] = attr.value;
             if (attr.namespaceURI && attr.namespaceURI !== defaultNamespaceUri) {
+              this.rememberName(element, attr);
               if (!data.attributeNamespaces) data.attributeNamespaces = {};
               data.attributeNamespaces[attr.name] = attr.namespaceURI;
             }
