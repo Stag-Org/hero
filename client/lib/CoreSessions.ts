@@ -28,11 +28,21 @@ export default class CoreSessions {
   public create(
     options: ISessionCreateOptions,
     callsiteLocator: CallsiteLocator,
+    signal?: AbortSignal,
   ): Promise<CoreSession> {
     const sessionResolvable = new Resolvable<CoreSession>();
+    const cancel = (error: Error): void => {
+      signal?.removeEventListener('abort', onAbort);
+      if (sessionResolvable.resolved) sessionResolvable.resolved.terminate(error, true);
+      else sessionResolvable.reject(error);
+    };
+    const onAbort = (): void => cancel(signal?.reason);
+    if (signal?.aborted) return Promise.reject(signal.reason);
+    signal?.addEventListener('abort', onAbort, { once: true });
     void this.queue
       .run<void>(
         async () => {
+          if (sessionResolvable.isResolved) return;
           const sessionMeta = await this.connection.commandQueue.run<
             ITabSessionMeta & { sessionToken: string }
           >('Core.createSession', options);
@@ -49,7 +59,10 @@ export default class CoreSessions {
           }
           const id = coreSession.sessionId;
           this.sessionsById.set(id, coreSession);
-          coreSession.once('close', () => this.sessionsById.delete(id));
+          coreSession.once('close', () => {
+            signal?.removeEventListener('abort', onAbort);
+            this.sessionsById.delete(id);
+          });
 
           sessionResolvable.resolve(coreSession);
           // wait for close before "releasing" this slot
@@ -57,7 +70,7 @@ export default class CoreSessions {
         },
         { timeoutMillis: this.sessionTimeoutMillis },
       )
-      .catch(sessionResolvable.reject);
+      .catch(cancel);
     return sessionResolvable.promise;
   }
 
@@ -81,7 +94,7 @@ export default class CoreSessions {
     const hasSessions = this.sessionsById.size > 0;
     this.queue.stop(closeError);
     for (const session of this.sessionsById.values()) {
-      session.close(true).catch(() => null);
+      session.terminate(closeError, false);
     }
     return hasSessions;
   }

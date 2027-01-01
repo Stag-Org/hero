@@ -81,6 +81,7 @@ export default class CoreCommandQueue {
 
   private readonly internalState: {
     queue: Queue;
+    stoppedError?: Error;
     commandsToRecord: NonNullable<ICoreCommandRequestPayload['recordCommands']>;
     interceptQueue?: Queue;
     recoveryQueue?: Queue;
@@ -233,6 +234,7 @@ export default class CoreCommandQueue {
     if (this.connection.disconnectAction) {
       throw new DisconnectedError(this.connection.transport.host);
     }
+    if (this.internalState.stoppedError) return Promise.reject(this.internalState.stoppedError);
     for (const arg of args) {
       if (Array.isArray(arg)) {
         convertJsPathArgs(arg);
@@ -282,6 +284,7 @@ export default class CoreCommandQueue {
           return await this.sendRequest<T>({ ...commandPayload, recordCommands });
         } catch (error) {
           if (
+            state.stoppedError ||
             queue !== this.internalQueue ||
             generation !== state.generation ||
             error instanceof DisconnectedError
@@ -311,6 +314,7 @@ export default class CoreCommandQueue {
     this.internalState.generation += 1;
     this.internalState.recoveryQueue?.stop();
     this.internalState.recoveryQueue = undefined;
+    this.internalState.stoppedError = undefined;
     this.internalQueue.reset();
   }
 
@@ -319,6 +323,7 @@ export default class CoreCommandQueue {
   }
 
   public stop(cancelError: CanceledPromiseError): void {
+    this.internalState.stoppedError = cancelError;
     clearTimeout(this.flushOnTimeout);
     this.internalState.generation += 1;
     this.internalState.recoveryQueue?.stop(cancelError);
@@ -387,6 +392,8 @@ export default class CoreCommandQueue {
       throw new DisconnectedError(this.connection.transport.host);
     }
 
+    if (this.internalState.stoppedError && payload.command !== 'Session.close')
+      throw this.internalState.stoppedError;
     return await this.connection.sendRequest({
       meta: this.meta,
       ...payload,

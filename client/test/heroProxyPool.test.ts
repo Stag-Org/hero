@@ -92,7 +92,11 @@ describe('Hero with a proxy pool', () => {
       upstreamProxyUrl: { pool, tags: { country: 'DE' }, stickyKey: 'account-7' },
     });
     await hero.connect();
-    expect(acquire).toHaveBeenCalledWith({ tags: { country: 'DE' }, stickyKey: 'account-7' });
+    expect(acquire).toHaveBeenCalledWith({
+      tags: { country: 'DE' },
+      stickyKey: 'account-7',
+      signal: expect.any(AbortSignal),
+    });
     expect(createSessionOptions(connectionToCore).upstreamProxyUrl).toBe('http://b.test:2');
     await hero.close();
   });

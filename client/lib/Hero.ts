@@ -1,5 +1,7 @@
 import { IJsWorldOptions } from '@stag-org/hero-interfaces/IJsWorld';
 import { BlockedResourceType } from '@stag-org/hero-interfaces/ITabOptions';
+import Resolvable from '@stag-org/commons/lib/Resolvable';
+import TimeoutError from '@stag-org/commons/interfaces/TimeoutError';
 import { bindFunctions } from '@stag-org/commons/lib/utils';
 import ISessionCreateOptions from '@stag-org/hero-interfaces/ISessionCreateOptions';
 import SuperDocument from '@stag-org/awaited-dom/impl/super-klasses/SuperDocument';
@@ -127,6 +129,8 @@ export default class Hero extends AwaitedEventTarget<IHeroEvents> {
   #activeTab!: Tab;
   #connected = false;
   #isClosingPromise?: Promise<void>;
+  readonly #lifetime = new AbortController();
+  #timeout?: NodeJS.Timeout;
 
   #upstreamProxyRequest?: IHeroProxyPoolOptions;
   #upstreamProxyLease?: HeroProxyLease;
@@ -199,6 +203,12 @@ export default class Hero extends AwaitedEventTarget<IHeroEvents> {
     );
 
     this.#didAutoCreateConnection = this.#connectionToCore !== connect;
+    const budget = this.#connectionToCore.options.instanceTimeoutMillis;
+    if (budget != null) {
+      this.#timeout = setTimeout(() => {
+        this.#lifetime.abort(new TimeoutError('Hero exceeded instanceTimeoutMillis'));
+      }, budget).unref();
+    }
   }
 
   public get activeTab(): Tab {
@@ -342,6 +352,10 @@ export default class Hero extends AwaitedEventTarget<IHeroEvents> {
   }
 
   public close(): Promise<void> {
+    if (!this.#connected) {
+      clearTimeout(this.#timeout);
+      this.#lifetime.abort(new CanceledPromiseError('Hero has been closed'));
+    }
     return (this.#isClosingPromise ??= this.#closeSession());
   }
 
@@ -778,14 +792,23 @@ export default class Hero extends AwaitedEventTarget<IHeroEvents> {
       if (this.#isClosingPromise)
         return Promise.reject(new CanceledPromiseError('Hero has been closed'));
       this.#coreSessionPromise = this.#leaseUpstreamProxy()
-        .then(() => this.#connectionToCore.createSession(this.#options, this.#callsiteLocator))
+        .then(() =>
+          this.#connectionToCore.createSession(
+            this.#options,
+            this.#callsiteLocator,
+            this.#lifetime.signal,
+          ),
+        )
         .then(async session => {
           if (!session) throw new CanceledPromiseError('No connection to Hero Core established.');
           try {
+            this.#lifetime.signal.throwIfAborted();
             this.#upstreamProxyLease?.onSessionCreated(session);
             this.#connected = true;
             session.once('close', () => {
+              clearTimeout(this.#timeout);
               this.#connected = false;
+              this.#upstreamProxyLease?.close();
             });
             this.#directEventEmitter.emit('connected');
             return session;
@@ -797,6 +820,7 @@ export default class Hero extends AwaitedEventTarget<IHeroEvents> {
         })
         .catch(err => {
           const error = err instanceof Error ? err : new Error(String(err));
+          clearTimeout(this.#timeout);
           this.#upstreamProxyLease?.onSessionFailed(error);
           return error;
         });
@@ -814,6 +838,7 @@ export default class Hero extends AwaitedEventTarget<IHeroEvents> {
     }
 
     return this.#coreSessionPromise.then(coreSession => {
+      this.#lifetime.signal.throwIfAborted();
       if (coreSession instanceof CoreSession) return coreSession;
       // core disconnected before the session was created
       if (coreSession === null) {
@@ -824,12 +849,34 @@ export default class Hero extends AwaitedEventTarget<IHeroEvents> {
   }
 
   async #leaseUpstreamProxy(): Promise<void> {
+    const { signal } = this.#lifetime;
+    signal.throwIfAborted();
     if (!this.#upstreamProxyRequest) return;
     const { pool, tags, stickyKey } = this.#upstreamProxyRequest;
-    const lease = await pool.acquire({ tags, stickyKey });
-    this.#upstreamProxyLease = new HeroProxyLease(lease);
-    this.#options.upstreamProxyUrl = lease.url;
-    if (lease.exitCheck) this.#options.upstreamProxyExitCheck = lease.exitCheck;
+    // Third-party providers may ignore cancellation. Return any late lease
+    // without letting the pending acquire hold up close().
+    const pending = new Resolvable<IProxyLease>();
+    const cancel = (): void => pending.reject(signal.reason);
+    signal.addEventListener('abort', cancel, { once: true });
+    try {
+      void pool
+        .acquire({ tags, stickyKey, signal })
+        .then(acquired => {
+          if (pending.isResolved) acquired.release();
+          else pending.resolve(acquired);
+        })
+        .catch(pending.reject);
+      const lease = await pending;
+      if (signal.aborted) {
+        lease.release();
+        throw signal.reason;
+      }
+      this.#upstreamProxyLease = new HeroProxyLease(lease);
+      this.#options.upstreamProxyUrl = lease.url;
+      if (lease.exitCheck) this.#options.upstreamProxyExitCheck = lease.exitCheck;
+    } finally {
+      signal.removeEventListener('abort', cancel);
+    }
   }
 
   async #sendToActiveTab(toPluginId: string, ...args: any[]): Promise<any> {
@@ -940,6 +987,7 @@ class HeroProxyLease implements IProxyLease {
   }
 
   onSessionFailed(error: Error): void {
+    if (this.#isClosed) return;
     const outcome = getProxyOutcomeForError(error);
     this.#isClosed = true;
     try {

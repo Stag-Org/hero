@@ -1,3 +1,4 @@
+import Resolvable from '@stag-org/commons/lib/Resolvable';
 import { EventEmitter } from 'events';
 import ISessionMeta, { ITabSessionMeta } from '@stag-org/hero-interfaces/ISessionMeta';
 import { IJsPath } from '@stag-org/js-path';
@@ -54,6 +55,7 @@ export default class CoreSession
   private commandId = 0;
   private keepAlivePrompt: CoreKeepAlivePrompt | null = null;
   private isClosing = false;
+  private isClosed = false;
   private closingPromise: Promise<{ didKeepAlive: boolean; message?: string }> | null = null;
 
   constructor(
@@ -189,9 +191,21 @@ export default class CoreSession
 
   // END OF PRIVATE APIS FOR DATASTORE ///////////////////////////////////////////////////////////////
 
+  // A lost transport cannot deliver the remote close event. A deadline cannot
+  // wait behind the very command (or output flush) that exceeded the budget.
+  public terminate(error: Error, closeRemote: boolean): void {
+    if (this.isClosed) return;
+    this.commandQueue.stop(error);
+    for (const tab of this.tabsById.values()) tab.commandQueue.stop(error);
+    if (closeRemote) {
+      void this.commandQueue.runOutOfBand('Session.close', true).catch(() => null);
+    }
+    this.finishClose();
+  }
+
   public async close(force = false): Promise<void> {
     await this.closingPromise;
-    if (this.isClosing) return;
+    if (this.isClosing || this.isClosed) return;
 
     try {
       this.isClosing = true;
@@ -199,10 +213,14 @@ export default class CoreSession
       this.closingPromise = this.doClose(force);
       const result = await this.closingPromise;
       this.closingPromise = null;
-      if (result?.didKeepAlive === true) {
+      if (result?.didKeepAlive === true && !this.isClosed) {
         this.isClosing = false;
-        const didClose = new Promise(resolve => this.addEventListener(null, 'close', resolve));
+        const didClose = new Resolvable<void>();
+        this.once('close', didClose.resolve);
+        await this.addEventListener(null, 'close', didClose.resolve);
+        if (this.isClosed) return;
         await this.watchRelaunchLogs();
+        if (this.isClosed) return;
         this.keepAlivePrompt = new CoreKeepAlivePrompt(
           result.message ?? '',
           this.close.bind(this, true),
@@ -210,9 +228,16 @@ export default class CoreSession
         await didClose;
       }
     } finally {
-      this.emit('close');
-      loggerSessionIdNames.delete(this.sessionId);
+      this.finishClose();
     }
+  }
+
+  private finishClose(): void {
+    if (this.isClosed) return;
+    this.isClosed = true;
+    this.closeCliPrompt();
+    loggerSessionIdNames.delete(this.sessionId);
+    this.emit('close');
   }
 
   public async addEventListener(
