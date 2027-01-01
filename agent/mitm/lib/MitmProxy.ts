@@ -337,7 +337,28 @@ export default class MitmProxy {
     socket.write('HTTP/1.1 200 Connection established\r\n\r\n');
     // we need first byte of data to detect if request is SSL encrypted
     if (!head || head.length === 0) {
-      head = await new Promise<Buffer>(resolve => socket.once('data', resolve));
+      head = await new Promise<Buffer>(resolve => {
+        function finish(data = Buffer.alloc(0) as Buffer): void {
+          socket.off('data', finish);
+          socket.off('end', abort);
+          socket.off('close', abort);
+          socket.off('error', abort);
+          resolve(data);
+        }
+        function abort(): void {
+          finish();
+        }
+        if (socket.destroyed || socket.readableEnded) return abort();
+        socket.once('end', abort);
+        socket.once('close', abort);
+        socket.once('error', abort);
+        socket.once('data', finish);
+      });
+      if (!head.length) {
+        this.serverConnects.delete(socket);
+        socket.destroy();
+        return;
+      }
     }
 
     socket.pause();
@@ -532,9 +553,11 @@ export default class MitmProxy {
         this.httpsServer.addContext(hostname, context);
       });
 
+    const pending = this.secureContexts[hostname];
     try {
-      await this.secureContexts[hostname];
+      await pending;
     } catch (error) {
+      if (this.secureContexts[hostname] === pending) delete this.secureContexts[hostname];
       if (error instanceof CanceledPromiseError || this.isClosing) return;
       throw error;
     }
@@ -584,7 +607,7 @@ export default class MitmProxy {
   ): CertificateGenerator {
     sslCaDir ??= env.defaultStorageDirectory;
 
-    return new CertificateGenerator({ storageDir: sslCaDir });
+    return new CertificateGenerator({ storageDir: sslCaDir, store });
   }
 
   public static async start(certificateGenerator: ICertificateGenerator): Promise<MitmProxy> {

@@ -54,7 +54,17 @@ export default class DnsOverTlsSocket {
     if (!this.isConnected) {
       this.isConnected = this.connect();
     }
-    await this.isConnected;
+    const attempt = this.isConnected;
+    try {
+      await attempt;
+    } catch (error) {
+      if (this.isConnected === attempt) {
+        this.isConnected = undefined;
+        this.mitmSocket?.close();
+        this.mitmSocket = null;
+      }
+      throw error;
+    }
     return this.getDnsResponse(host);
   }
 
@@ -81,16 +91,15 @@ export default class DnsOverTlsSocket {
       keepAlive: true,
       debug: env.isDebug,
     });
+    this.buffer = null;
     this.mitmSocket = mitmSocket;
 
     await mitmSocket.connect(session.requestAgent.socketSession, 10e3);
 
     // connect() resolves only after the socket is ready
-    this.events.on(
-      mitmSocket.socket as NonNullable<MitmSocket['socket']>,
-      'data',
-      this.onData.bind(this),
-    );
+    this.events.on(mitmSocket.socket as NonNullable<MitmSocket['socket']>, 'data', data => {
+      if (this.mitmSocket === mitmSocket) this.onData(data);
+    });
 
     const onCloseRegistration = this.events.on(mitmSocket, 'close', () => {
       // The connection broke while queries were in flight. They would wait for their timeout, so
