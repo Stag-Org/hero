@@ -54,8 +54,15 @@ describeIfRecording('Input recording (#53)', () => {
         world: 'main',
       });
       recording.source = 'hero';
-      Fs.writeFileSync(Path.join(outDir, `hero-${os}.json`), JSON.stringify(recording));
       expect(recording.complete).toBe(true);
+      const temp = Fs.mkdtempSync(Path.join(outDir, '.recording-'));
+      try {
+        const path = Path.join(temp, 'data.json');
+        Fs.writeFileSync(path, JSON.stringify(recording));
+        Fs.renameSync(path, Path.join(outDir, `hero-${os}.json`));
+      } finally {
+        Fs.rmSync(temp, { recursive: true, force: true });
+      }
     },
     120e3,
   );

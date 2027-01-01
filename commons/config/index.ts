@@ -65,6 +65,9 @@ export default class UlixeeConfig {
     runtimeLocation?: IRuntimeLocation,
     defaultToGlobal = true,
   ): string | null {
+    if (!runtimeLocation && process.env.NODE_ENV === 'test' && process.env.HERO_TEST_ROOT) {
+      return defaultToGlobal ? this.globalConfigDirectory : null;
+    }
     runtimeLocation = this.useRuntimeLocationDefaults(runtimeLocation);
     const key = this.getLocationKey(runtimeLocation);
     if (!this.cachedConfigLocations[key]) {
