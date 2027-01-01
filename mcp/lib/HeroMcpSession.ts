@@ -146,7 +146,7 @@ export default class HeroMcpSession {
           }),
         ]);
         if (generation !== this.generation) throw new ToolError('Session closed.');
-        await this.observe(hero.activeTab);
+        if (heroOptions.mode !== 'browserless') await this.observe(hero.activeTab);
         if (generation !== this.generation) throw new ToolError('Session closed.');
       } catch (error) {
         void hero.close().catch(() => null);
