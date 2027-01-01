@@ -110,12 +110,17 @@ describe('launchProcess', () => {
   });
 
   it('ends and lets go of Chrome when taskkill fails on Windows (#390)', async () => {
+    const nodeProcess = process as unknown as { getActiveResourcesInfo(): string[] };
+    const activeChildren = (): number =>
+      nodeProcess.getActiveResourcesInfo().filter(x => x === 'ProcessWrap').length;
+    const beforeLaunch = activeChildren();
     const browser = new Browser({ ...BrowserUtils.defaultBrowserEngine });
     Helpers.needsClosing.push(browser);
     await browser.launch();
     const browserProcess = (browser as any).process;
     const chrome: ChildProcessModule.ChildProcess = browserProcess.launchedProcess;
 
+    const unref = vi.spyOn(chrome, 'unref');
     // taskkill exits 1 when one process of the tree can't be ended, after ending the others
     const realExecSync = ChildProcessModule.execSync;
     const execSync = vi.spyOn(ChildProcessModule, 'execSync').mockImplementation(((
@@ -148,8 +153,16 @@ describe('launchProcess', () => {
       new Promise(resolve => setTimeout(() => resolve('still running'), 5e3)),
     ]);
     expect(exit).toEqual({ code: null, signal: 'SIGKILL' });
-    const nodeProcess = process as unknown as { getActiveResourcesInfo(): string[] };
-    expect(nodeProcess.getActiveResourcesInfo()).not.toContain('ProcessWrap');
+    expect(unref).toHaveBeenCalled();
+    unref.mockRestore();
     expect(chrome.stdio.every(io => !io || io.destroyed)).toBe(true);
+    // In virtual mode the Chrome exit listener starts asynchronous Xvfb shutdown.
+    // Wait for that separate child before checking all process handles in this worker.
+    if (browser.engine.isVirtualDisplay) await browser.close();
+    // A child emits exit before libuv releases its handle. Check for a leak
+    // relative to this test's baseline, including any pre-existing worker helpers.
+    await vi.waitFor(() => expect(activeChildren()).toBeLessThanOrEqual(beforeLaunch), {
+      timeout: 5000,
+    });
   });
 });

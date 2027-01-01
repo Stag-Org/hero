@@ -7,7 +7,7 @@
 #   research/stealth-score/scripts/run-on-this-machine.sh
 #
 # - Everything is served by the tests on this machine (127.0.0.1); no bot-protected site is contacted.
-# - Reports go to research/stealth-score/reports/<date>-<os>/ (gitignored). Keep them local.
+# - Reports go to research/stealth-score/reports/<date>-<os>-<run>/ (gitignored). Keep them local.
 # - Needs: openssl, git, and DoubleAgent's four host names on 127.0.0.1 (hosts.sh adds them).
 set -euo pipefail
 
@@ -56,7 +56,8 @@ if [ -n "$wrong" ]; then
 fi
 
 # 3. Run both suites. DoubleAgent's creates its own certificate, with openssl.
-reports="$research/stealth-score/reports/$(date +%Y-%m-%d)-$(uname -s | tr '[:upper:]' '[:lower:]')"
+mkdir -p "$research/stealth-score/reports"
+reports="$(mktemp -d "$research/stealth-score/reports/$(date +%Y-%m-%d)-$(uname -s | tr '[:upper:]' '[:lower:]')-XXXXXXXX")"
 status=0
 cd "$research"
 for suite in detectors doubleAgent; do
@@ -67,7 +68,13 @@ done
 
 echo
 for file in summary.txt doubleagent-summary.txt; do
-  [ -f "$reports/$file" ] && cat "$reports/$file" && echo
+  if [ -f "$reports/$file" ]; then
+    cat "$reports/$file"
+    echo
+  else
+    echo "Missing summary $file for this run" >&2
+    status=1
+  fi
 done
 echo "Full reports (keep them local): $reports"
 exit $status
