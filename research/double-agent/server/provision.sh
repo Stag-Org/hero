@@ -12,7 +12,7 @@
 #
 # What it does:
 #   1. apt packages: build tools (pcap compiles from source), libpcap-dev, tcpdump, rsync, certbot, ufw
-#   2. nvm + Node 24 (not 26: the pcap module doesn't compile on it), pnpm (through corepack) and pm2, started by systemd
+#   2. nvm + Node 24 (not 26: the pcap module doesn't compile on it), pnpm and pm2, started by systemd
 #   3. ufw: opens 22, 80 (Let's Encrypt), 443, 3001-20000 (plugin servers) and UDP 3478 (STUN). Port 3000
 #      (collect-controller) only from the addresses in CONTROLLER_ALLOW_FROM (space or comma separated; `anywhere`
 #      opens it to every address, leaving the token as the only check). Unset, it stays closed.
@@ -28,7 +28,7 @@
 set -euo pipefail
 
 NODE_MAJOR=24
-PNPM_MAJOR=12 # keep in step with "devEngines" in double-agent/package.json; corepack installs its newest release
+PNPM_MAJOR=12 # keep in step with "devEngines" in double-agent/package.json; npm installs the matching major
 NVM_VERSION=v0.40.3
 DA_DIR="$HOME/double-agent"
 
@@ -66,13 +66,9 @@ nvm alias default "$NODE_MAJOR"
 nvm use default
 set -eu
 NODE_BIN_DIR="$(dirname "$(command -v node)")"
-# Node 24 still ships corepack (Node 25 dropped it); it puts a pnpm shim in Node's bin directory
-corepack enable pnpm
-corepack install -g "pnpm@$PNPM_MAJOR"
-# Global packages (pm2) go to Node's bin directory, which `source nvm.sh` already puts on PATH, so
-# deploy.sh and the Rsync workflow find pm2 without extra setup
-export PNPM_HOME="$NODE_BIN_DIR"
-pnpm add -g pm2
+# Use the Node bin directory also used by non-interactive deployment sessions.
+corepack disable pnpm
+npm install -g "pnpm@$PNPM_MAJOR" pm2
 
 # Restart `da` after a reboot. The deploy workflow runs `pm2 save` after it starts the process.
 pm2 startup systemd -u root --hp "$HOME" >/dev/null
@@ -113,25 +109,19 @@ CONTROLLER_TOKEN="${CONTROLLER_TOKEN:-$(openssl rand -hex 32)}"
 # the file holds the token: only root reads it
 touch "$DA_DIR/.env"
 chmod 600 "$DA_DIR/.env"
-cat >"$DA_DIR/.env" <<EOF
-# Written by double-agent/server/provision.sh. Rsync deploys don't overwrite this file, except for
-# DA_CONTROLLER_TOKEN, which the Rsync workflow sets to the repository secret of the same name.
-# The build copies it next to the code, where it overrides .env.defaults.
+env_update="$(mktemp "$DA_DIR/.env.XXXXXXXX")"
+awk '!/^(MAIN_DOMAIN|SUB_DOMAIN|TLS_DOMAIN|CROSS_DOMAIN|TCP_NETWORK_DEVICE|STUN_PORT|DA_CONTROLLER_TOKEN)=/' "$DA_DIR/.env" > "$env_update"
+cat >> "$env_update" <<EOF
 MAIN_DOMAIN=$MAIN_DOMAIN
 SUB_DOMAIN=$SUB_DOMAIN
 TLS_DOMAIN=$TLS_DOMAIN
 CROSS_DOMAIN=$CROSS_DOMAIN
-
-# The interface the TCP plugin captures packets on (the default is lo0, the macOS loopback)
 TCP_NETWORK_DEVICE=$NET_DEVICE
-
-# The WebRTC plugin's own STUN server (UDP; the AWS security group must allow it too)
 STUN_PORT=3478
-
-# collect-controller's token: every caller sends it ("Authorization: Bearer <token>")
 DA_CONTROLLER_TOKEN=$CONTROLLER_TOKEN
 EOF
-grep -v '^DA_CONTROLLER_TOKEN=' "$DA_DIR/.env"
+mv "$env_update" "$DA_DIR/.env"
+log "Updated server environment"
 
 #### 5. ~/.npmrc #######################################################################################
 log "Writing ~/.npmrc for GitHub Packages"
@@ -183,7 +173,11 @@ else
   mkdir -p /etc/letsencrypt/renewal-hooks/deploy
   cat >/etc/letsencrypt/renewal-hooks/deploy/restart-double-agent.sh <<EOF
 #!/usr/bin/env bash
-PATH="$NODE_BIN_DIR:\$PATH" pm2 restart da --update-env || true
+export HOME="$HOME" PM2_HOME="${PM2_HOME:-$HOME/.pm2}"
+PATH="$NODE_BIN_DIR:\$PATH" pm2 restart da --update-env || {
+ echo "Failed to restart da after renewal" >&2
+ exit 1
+}
 EOF
   chmod +x /etc/letsencrypt/renewal-hooks/deploy/restart-double-agent.sh
   systemctl list-timers certbot.timer --no-pager || true
