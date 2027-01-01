@@ -191,7 +191,7 @@ export default class TypeSerializer {
     }
 
     if (ArrayBuffer.isView(value)) {
-      const buffer = new Uint8Array(value.buffer);
+      const buffer = new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
       return {
         __type: Types.ArrayBuffer64,
         value: this.Uint8ArrayToBase64String(buffer),
@@ -207,8 +207,9 @@ export default class TypeSerializer {
       };
     }
 
-    if (type === 'object' && 'toJSON' in value) {
-      return value.toJSON();
+    if (type === 'object' && typeof value.toJSON === 'function') {
+      const json = value.toJSON();
+      return json === value ? value : this.replace(json, options);
     }
 
     return value;
@@ -269,6 +270,7 @@ export default class TypeSerializer {
     if (type === Types.Buffer64 || type === Types.ArrayBuffer64) {
       const buffer = this.base64StringToUint8Array(value);
       if (!entry.arrayType) {
+        if (type === Types.ArrayBuffer64) return buffer.buffer;
         if (this.isNodejs) return Buffer.from(buffer);
         // Chrome doesnt have buffer type in this case just dont parse it
         // and leave as is. If needed you can still manually handle this

@@ -138,3 +138,22 @@ test('the copy injected into pages should send back what it can not revive', () 
   expect(inPage.buffer).toEqual({ __type: 'Buffer64', value: expect.any(String) });
   expect(TypeSerializer.parse(PageTypeSerializer.stringify(inPage))).toEqual(testObject);
 });
+
+test('keeps only view bytes and recursively encodes custom JSON output', () => {
+  const bytes = Uint8Array.of(10, 20, 30, 40);
+  const x = TypeSerializer.parse(
+    TypeSerializer.stringify({
+      toJSON: () => ({
+        a: bytes.subarray(1, 3),
+        b: new DataView(bytes.buffer, 1, 1),
+        c: bytes.buffer,
+        d: 42n,
+      }),
+    }),
+  );
+  expect(x.a).toEqual(Uint8Array.of(20, 30));
+  expect(x.b.byteLength).toBe(1);
+  expect(x.b.getUint8(0)).toBe(20);
+  expect(x.c).toBeInstanceOf(ArrayBuffer);
+  expect(x.d).toBe(42n);
+});
