@@ -62,7 +62,7 @@ export default class DomStateGenerator {
       tabId,
       sessionId,
       needsProcessing: true,
-      mainFrameIds: sessionDb.frames.mainFrameIds(),
+      mainFrameIds: sessionDb.frames.mainFrameIds(tabId),
       db,
       dbLocation: Path.dirname(sessionDb.path),
       loadingRange: [...loadingRange],
@@ -103,7 +103,10 @@ export default class DomStateGenerator {
     }
     for (const session of savedState.sessions) {
       const sessionId = session.sessionId;
-      const pending = this.sessionRegistry.retain(sessionId).catch(() => null);
+      const dbPath = session.dbLocation
+        ? Session.getDbPath(sessionId, this.core, session.dbLocation)
+        : undefined;
+      const pending = this.sessionRegistry.retain(sessionId, dbPath).catch(() => null);
       this.readers.push(pending);
       const db = await pending;
 
@@ -232,7 +235,9 @@ export default class DomStateGenerator {
       }
 
       // get all dom changes since the last navigation
-      const domChangeRecords = db.domChanges.getChangesSinceNavigation(lastNavigation.id);
+      const domChangeRecords = db.domChanges
+        .getChangesSinceNavigation(lastNavigation.id)
+        .filter(change => change.tabId === tabId);
       session.domRecording = DomChangesTable.toDomRecording(
         domChangeRecords,
         session.mainFrameIds,
@@ -341,7 +346,12 @@ export default class DomStateGenerator {
     session.mirrorPage = new MirrorPage(networkInterceptor, domRecording, false);
 
     const fromSessionId = this.emulateSessionId ?? session.sessionId;
-    this.browserContext ??= MirrorContext.createFromSessionDb(fromSessionId, this.core, false)
+    this.browserContext ??= MirrorContext.createFromSessionDb(
+      fromSessionId,
+      this.core,
+      false,
+      fromSessionId === session.sessionId ? session.dbLocation : undefined,
+    )
       // biome-ignore lint/suspicious/noShadow: the outer name is declared after this one
       .then(context => context.once('close', this.clearContext.bind(this)))
       .catch(err => err);
