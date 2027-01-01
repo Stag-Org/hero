@@ -255,14 +255,13 @@ Alias for [tab.mainFrameEnvironment.getComputedStyle](../advanced-client/frame-e
 - element [`SuperElement`](../awaited-dom/super-element.md) An element loaded in this tab environment.
 - pseudoElement `string?` Optional string specifying the pseudo-element to match (eg, ::before, ::after, etc). More information can be found on [w3c](https://www.w3.org/TR/css-pseudo-4/).
 
-#### **Returns**: [`Promise<CssStyleDeclaration>`](../awaited-dom/css-style-declaration.md)
+#### **Returns**: [`CSSStyleDeclaration`](../awaited-dom/css-style-declaration.md)
 
 ```js
 await hero.goto('https://example.org');
-const { document, getComputedStyle } = hero.activeTab;
-const selector = document.querySelector('h1');
-const style = await getComputedStyle(selector);
-const opacity = await style.getProperty('opacity');
+const tab = hero.activeTab;
+const style = tab.getComputedStyle(tab.document.querySelector('h1'));
+const opacity = await style.getPropertyValue('opacity');
 ```
 
 ### tab.getJsValue *(path, options?)* {#get-js-value}
@@ -605,7 +604,7 @@ Alias for [tab.mainFrameEnvironment.waitForLoad](../advanced-client/frame-enviro
 
 #### **Arguments**:
 
-- status `NavigationRequested | HttpRequested | HttpResponsed | HttpRedirected | DomContentLoaded | PaintingStable` The load status event to wait for.
+- status `NavigationRequested | HttpRequested | HttpResponded | HttpRedirected | DomContentLoaded | PaintingStable` The load status event to wait for.
 - options `object`
   - timeoutMs `number`. Timeout in milliseconds. Default `30,000`.
   - sinceCommandId `number`. A `commandId` from which to look for status changed.
@@ -685,7 +684,7 @@ By default, this command will find [Resources](../advanced-client/resource.md) l
   - type [`ResourceType`](../advanced-client/resource#type) A resource type to filter on
   - filterFn `function(resource: Resource): Promise<boolean>` A function to allow further filtering of returned resources. Return true to use a specific Resource, false to continue searching.
 - options `object` Accepts any of the following:
-  - timeoutMs `number`. Timeout in milliseconds. Default `60,000`.
+  - timeoutMs `number`. Timeout in milliseconds. Default `30,000`.
   - sinceCommandId `number`. A `commandId` from which to look for resources. Defaults to previous command.
   - throwIfTimeout `boolean`. Throw an exception if a timeout occurs. Default `true`.
 
@@ -694,10 +693,9 @@ By default, this command will find [Resources](../advanced-client/resource.md) l
 ```js
 const { activeTab } = hero;
 
-await activeTab.goto('http://example.com');
-const lastCommandId = activeTab.lastCommandId;
-
-await hero.querySelector('#submit').$click(button);
+// On a page where #submit starts an XHR request
+const lastCommandId = await activeTab.lastCommandId;
+await hero.click(activeTab.document.querySelector('#submit'));
 
 const xhrAfterSubmit = await activeTab.waitForResource(
   {
@@ -722,7 +720,7 @@ By default, this command will find [Resources](../advanced-client/resource.md) l
   - type [`ResourceType`](../advanced-client/resource#type) A resource type to filter on
   - filterFn `function(resource: Resource, done: Callback): Promise<boolean>` A function to allow further filtering of returned resources. Return true to include a Resource, false to exclude. Calling `done` finishes execution.
 - options `object` Accepts any of the following:
-  - timeoutMs `number`. Timeout in milliseconds. Default `60,000`.
+  - timeoutMs `number`. Timeout in milliseconds. Default `30,000`.
   - sinceCommandId `number`. A `commandId` from which to look for resources. Defaults to previous command.
   - throwIfTimeout `boolean`. Throw an exception if a timeout occurs. Default `true`.
 

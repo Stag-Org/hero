@@ -45,7 +45,7 @@ Gets the cookie with the given `name` equal to `keyName`.
 
 - keyName `string`. The cookie name to retrieve.
 
-#### **Returns**: [`Promise<Cookie[]>`](#cookie)
+#### **Returns**: [`Promise<Cookie | undefined>`](#cookie)
 
 ### cookieStorage.key *(index)*
 
@@ -60,9 +60,10 @@ Gets the `name` of the cookie with the given `index`. This is a zero-based index
 The function below calls a callback for each cookie key (or name).
 
 ```js
-function forEachKey(callback) {
-  for (var i = 0; i < cookieStorage.length; i++) {
-    callback(cookieStorage.key(i));
+async function forEachKey(callback) {
+  const count = await cookieStorage.length;
+  for (let i = 0; i < count; i++) {
+    await callback(await cookieStorage.key(i));
   }
 }
 ```
@@ -85,8 +86,8 @@ Sets a cookie for the currently loaded origin.
 
 - keyName `string`. The cookie name.
 - value `string`. The cookie value.
-- expires `Data`. An optional expiration date for the cookie.
 - options:
+  - expires `Date | number`. An optional expiration date for the cookie.
   - httpOnly `boolean`. Whether to set the cookie to be only accessible via http requests.
   - secure `boolean`. If the cookie should only apply to https secured urls.
   - sameSite `Strict | Lax | None`. The same site setting for the cookie.
