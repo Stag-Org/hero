@@ -39,54 +39,61 @@ export class PipeTransport implements IConnectionTransport {
     const pipeRead = childProcess.stdio[4] as NodeJS.ReadableStream;
     this.pipeWrite = pipeWrite;
     this.events.on(pipeRead, 'data', this.onData.bind(this));
-    this.events.on(pipeRead, 'close', this.onReadClosed.bind(this));
+    this.events.on(pipeRead, 'close', () => this.disconnect());
     this.events.on(pipeRead, 'error', error => {
       if (error.code === 'EPIPE') {
         error.stack = `Could not read connection with Browser Process: ${error.message}`;
       }
       log.error('PipeTransport.ReadError', { error, sessionId: null });
+      this.disconnect(error);
     });
     this.events.on(pipeWrite, 'error', error => {
       if (error.code === 'EPIPE') {
         error.stack = `Could not write to connection with Browser Process: ${error.message}`;
       }
-      if (!this.connectedPromise.isResolved) this.connectedPromise.reject(error);
       if (this.isClosed) return;
       if (error.code !== 'EPIPE') {
         log.error('PipeTransport.WriteError', { error, sessionId: null });
       }
+      this.disconnect(error);
     });
   }
 
   send(message: string): boolean {
-    if (!this.isClosed) {
+    if (this.isClosed) return false;
+    try {
       this.pipeWrite.write(`${message}\0`, error => {
-        if (this.connectedPromise.isResolved) return;
-        if (error) {
-          this.connectedPromise.reject(error);
-        } else {
-          this.connectedPromise.resolve();
-        }
+        if (error) this.disconnect(error);
+        else this.connectedPromise.resolve();
       });
-      return true;
+      return !this.isClosed;
+    } catch (error) {
+      this.disconnect(error as Error);
+      return false;
     }
-    return false;
   }
 
   close(): void {
     if (this.isClosed) return;
     this.isClosed = true;
+    this.pendingChunks.length = 0;
+    this.connectedPromise.reject(new Error('Browser pipe closed'), true);
     this.events.close('error');
   }
 
   private emit(message: string): void {
-    if (this.onMessageFn) setImmediate(this.onMessageFn, message);
+    if (!this.onMessageFn) return;
+    setImmediate(() => {
+      if (!this.isClosed) this.onMessageFn?.(message);
+    });
   }
 
-  private onReadClosed(): void {
+  private disconnect(error?: Error): void {
+    if (this.isClosed) return;
+    if (error) this.connectedPromise.reject(error, true);
+    this.close();
     log.info('PipeTransport.Closed');
     for (const close of this.onCloseFns) close();
-    this.close();
   }
 
   private onData(buffer: Buffer): void {
