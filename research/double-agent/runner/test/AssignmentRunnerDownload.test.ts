@@ -4,6 +4,9 @@ import * as Os from 'os';
 import * as Path from 'path';
 import Config from '@double-agent/config';
 import Server from '@double-agent/collect-controller/lib/Server';
+import { PassThrough } from 'stream';
+import AssignmentsClient from '../lib/AssignmentsClient';
+import { writeUserAgentsToTest } from '../lib/collectUserAgentsToTest';
 import AssignmentRunner from '../lib/AssignmentRunner';
 import { IRunnerFactory } from '../interfaces/IRunnerFactory';
 
@@ -75,8 +78,11 @@ test('runs assignments with the token and downloads their profiles into its own 
       }),
     };
     const outDir = Path.join(tmpDir, 'out');
+    const stale = Path.join(outDir, 'individual', 'obsolete');
+    await Fs.mkdir(stale, { recursive: true });
     await new AssignmentRunner(factory, userAgentsToTestPath, outDir, 1).run();
 
+    expect(existsSync(stale)).toBe(false);
     const assignmentDir = Path.join(outDir, 'individual', 'mac-os-14--chrome-120-0');
     expect(existsSync(Path.join(assignmentDir, 'raw-data', 'http-basic-headers.json'))).toBe(true);
     expect(existsSync(Path.join(assignmentDir, 'assignment.json'))).toBe(true);
@@ -87,4 +93,27 @@ test('runs assignments with the token and downloads their profiles into its own 
     Config.runner.controllerToken = controllerToken;
     await server.close();
   }
+});
+
+test('an interrupted response rejects and preserves the last completed batch', async () => {
+  const client = new AssignmentsClient('broken');
+  const out = Path.join(tmpDir, 'rollback');
+  await Fs.mkdir(out);
+  await Fs.writeFile(Path.join(out, 'last'), 'complete');
+  const input = new PassThrough();
+  vi.spyOn(client as any, 'get').mockImplementation(async () => {
+    setImmediate(() => {
+      input.write(Buffer.alloc(20));
+      input.destroy(new Error('interrupted'));
+    });
+    return input;
+  });
+  await expect(client.downloadAll(out, true)).rejects.toThrow(/interrupted/);
+  expect(await Fs.readFile(Path.join(out, 'last'), 'utf8')).toBe('complete');
+});
+test('empty browser selection preserves the prior assignment list', async () => {
+  const path = Path.join(tmpDir, 'selected');
+  await Fs.writeFile(path + '.json', 'previous');
+  await expect(writeUserAgentsToTest({ browserIds: [] }, path)).rejects.toThrow();
+  expect(await Fs.readFile(path + '.json', 'utf8')).toBe('previous');
 });

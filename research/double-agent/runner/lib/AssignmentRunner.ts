@@ -103,7 +103,7 @@ export default class AssignmentRunner {
 
     await this.queue.onIdle();
     // collect-controller keeps the profiles in its own folder, possibly on another machine
-    await assignmentsClient.downloadAll(this.assignmentsDataOutDir);
+    await assignmentsClient.downloadAll(this.assignmentsDataOutDir, true);
     if (this.beforeFinishFn) await this.beforeFinishFn();
     await assignmentsClient.finish();
     if (errors.length) {
