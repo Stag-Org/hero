@@ -17,7 +17,8 @@ Streamable HTTP at /mcp and needs HERO_MCP_TOKEN (clients send "Authorization: B
 async function main(argv: string[]): Promise<void> {
   const args = new Map<string, string | true>();
   for (let i = 0; i < argv.length; i += 1) {
-    const [name, inline] = argv[i].split('=');
+    const [name, ...parts] = argv[i].split('=');
+    const inline = parts.length ? parts.join('=') : undefined;
     const next = argv[i + 1];
     if (inline !== undefined) args.set(name, inline);
     else if (next && !next.startsWith('--')) {

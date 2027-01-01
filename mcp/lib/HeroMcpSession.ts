@@ -368,13 +368,13 @@ export default class HeroMcpSession {
       }, ref);
     }
     const tab = await this.getTab();
-    const { y, height } = await tab.getJsValue<{ y: number; height: number }>(
-      '({ y: window.scrollY, height: window.innerHeight })',
+    const { x, y, height } = await tab.getJsValue<{ x: number; y: number; height: number }>(
+      '({ x: window.scrollX, y: window.scrollY, height: window.innerHeight })',
       { world: 'isolated' },
     );
     const target = Math.max(0, y + (direction === 'down' ? 1 : -1) * Math.round(height * 0.8));
     const hero = await this.getHero();
-    await hero.interact({ scroll: [0, target] });
+    await hero.interact({ scroll: [x, target] });
     return await this.describePage(tab);
   }
 

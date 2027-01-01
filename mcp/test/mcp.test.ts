@@ -10,7 +10,7 @@ import { Dns, IDnsEntry } from '@stag-org/unblocked-agent-mitm/lib/Dns';
 import createHeroMcpServer from '../lib/createServer';
 import startHttpServer from '../lib/httpServer';
 import HeroMcpSession, { IHeroMcpOptions } from '../lib/HeroMcpSession';
-import { htmlToMarkdown } from '../lib/markdown';
+import { htmlToMarkdown, pageToMarkdown } from '../lib/markdown';
 
 let koaServer: ITestKoaServer;
 let baseUrl: string;
@@ -535,6 +535,13 @@ test('the HTTP transport refuses a connection without the token', async () => {
       body: JSON.stringify(initialize),
     });
   expect((await post({})).status).toBe(401);
+  const malformed = await fetch(http.url, {
+    method: 'POST',
+    headers: { authorization: 'Bearer ' + token },
+    body: '{',
+  });
+  expect(malformed.status).toBe(400);
+  expect(await malformed.json()).toMatchObject({ error: { code: -32700 } });
   expect((await post({ authorization: 'Bearer wrong-token-of-the-same-size!!' })).status).toBe(401);
 
   const client = new Client({ name: 'test', version: '1.0.0' });
@@ -573,4 +580,13 @@ test('Markdown lists use one space after the marker and keep numbering', () => {
       '<ul><li>a<ul><li>b</li></ul></li><li>c</li></ul><ol start="3"><li>x</li><li>y</li></ol>',
     ),
   ).toBe('- a\n  - b\n- c\n\n3. x\n4. y');
+});
+
+test('preserves code whitespace, table data and hard output limits', () => {
+  expect(htmlToMarkdown('<pre><span>a</span>\n\n\nb</pre>')).toContain('a\n\n\nb');
+  expect(htmlToMarkdown('<table><tr><td>x</td><td>y</td></tr></table>')).toContain('| x | y |');
+  for (const limit of [0, 1, 10, 50]) {
+    const result = pageToMarkdown({ html: 'a'.repeat(60), title: '', url: '', source: '' }, limit);
+    expect(result.length).toBeLessThanOrEqual(limit);
+  }
 });

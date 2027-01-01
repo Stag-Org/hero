@@ -117,6 +117,32 @@ export function htmlToMarkdown(html: string): string {
       filter: node => node.nodeName === 'TABLE' && !(node as HTMLTableElement).rows.length,
       replacement: () => '\n\n',
     });
+    turndown.addRule('dataTable', {
+      filter: node => node.nodeName === 'TABLE' && !!(node as HTMLTableElement).rows.length,
+      replacement(_content, node) {
+        const rows = Array.from((node as HTMLTableElement).rows, row =>
+          Array.from(row.cells, cell =>
+            turndown!
+              .turndown(cell.innerHTML)
+              .trim()
+              .replace(/\s*\n+\s*/g, '<br>')
+              .replace(/\|/g, '\\|'),
+          ),
+        );
+        const width = Math.max(...rows.map(row => row.length));
+        const line = (row: string[]): string =>
+          '| ' + Array.from({ length: width }, (_, i) => row[i] ?? '').join(' | ') + ' |';
+        const first = (node as HTMLTableElement).rows[0];
+        const header = Array.from(first.cells).every(cell => cell.tagName === 'TH')
+          ? rows.shift()!
+          : [];
+        return (
+          '\n\n' +
+          [line(header), line(Array(width).fill('---')), ...rows.map(line)].join('\n') +
+          '\n\n'
+        );
+      },
+    });
     turndown.addRule('cell', {
       filter: ['td', 'th'],
       replacement(content, node) {
@@ -155,7 +181,7 @@ export function htmlToMarkdown(html: string): string {
       },
     });
     turndown.addRule('codeLines', {
-      filter: node => node.nodeName === 'PRE' && !!node.querySelector('br,div,p,li'),
+      filter: node => node.nodeName === 'PRE',
       replacement(_content, node) {
         function lines(part: Node): string {
           if (part.nodeName === 'BR') return '\n';
@@ -190,17 +216,18 @@ export function htmlToMarkdown(html: string): string {
       },
     });
   }
-  return turndown
-    .turndown(html)
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
+  return turndown.turndown(html).trim();
 }
 
 export function pageToMarkdown(page: IPageHtml, maxChars: number): string {
   let markdown = htmlToMarkdown(page.html);
   if (page.title && !markdown.startsWith('# ')) markdown = `# ${page.title}\n\n${markdown}`;
   if (markdown.length > maxChars) {
-    markdown = `${markdown.slice(0, maxChars)}\n\n… (cut at ${maxChars} characters)`;
+    const marker = '\n\n… (cut at ' + maxChars + ' characters)';
+    markdown =
+      maxChars <= marker.length
+        ? '…'.slice(0, Math.max(0, maxChars))
+        : markdown.slice(0, maxChars - marker.length) + marker;
   }
   return markdown;
 }
