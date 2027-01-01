@@ -116,9 +116,15 @@ describe('Frames Out of Process', () => {
 
     const { frame } = await framePromise;
     expect(frame.isOopif()).toBe(false);
-    const nav = frame.waitForLoad({ loadStatus: 'JavascriptReady' });
-    await navigateFrame(page, 'frame1', `${server.crossProcessBaseUrl}/empty.html`);
-    await nav;
+    const target = `${server.crossProcessBaseUrl}/empty.html`;
+    const navigation = page.waitOn(
+      'frame-navigated',
+      event => event.frame === frame && event.frame.url === target,
+    );
+    await navigateFrame(page, 'frame1', target);
+    await navigation;
+    const nav = await frame.waitForLoad({ loadStatus: 'JavascriptReady' });
+    expect(nav?.finalUrl ?? nav?.requestedUrl).toBe(target);
     expect(frame.isOopif()).toBe(true);
     await detachFrame(page, 'frame1');
     if (browser.majorVersion >= 109) expect(page.frames).toHaveLength(1);
