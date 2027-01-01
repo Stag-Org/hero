@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hero input recorder</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  body { font: 15px/1.4 system-ui, sans-serif; margin: 0; color: #222; }
+  header { padding: 12px 20px; background: #f4f4f4; border-bottom: 1px solid #ddd; }
+  header h1 { font-size: 18px; margin: 0 0 6px; }
+  #status { font-weight: 600; }
+  main { padding: 20px; }
+  .task { margin: 0 0 24px; }
+  .task h2 { font-size: 15px; margin: 0 0 8px; }
+  #targets { position: relative; height: 360px; border: 1px dashed #bbb; }
+  .target { position: absolute; width: 64px; height: 40px; border: 0; border-radius: 6px; background: #d9e6ff; font: inherit; }
+  .target.next { background: #2f6fed; color: #fff; }
+  .target.done { background: #e6f4e6; color: #555; }
+  #dbl { width: 140px; height: 48px; font: inherit; }
+  #text { width: 520px; font: inherit; padding: 6px; }
+  #scroller .filler { height: 2400px; margin-bottom: 16px; border-left: 4px solid #ccd; background: linear-gradient(#fff, #eef); }
+  #scroll-target { margin: 0 0 80px 0; }
+  button.done-btn { margin-top: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Hero input recorder</h1>
+  <div>Do the four tasks in order with your <label><input type="radio" name="device" value="mouse" checked> mouse</label>
+    <label><input type="radio" name="device" value="trackpad"> trackpad</label>, at your normal speed. Then press
+    <button id="download" type="button">Download recording</button>.
+    <span id="status">Not started.</span></div>
+</header>
+<main>
+  <section class="task">
+    <h2>1. Click the blue button each time (8 clicks)</h2>
+    <div id="targets"></div>
+  </section>
+  <section class="task">
+    <h2>2. Double-click this button</h2>
+    <button id="dbl" type="button">Double-click me</button> <span id="dbl-result"></span>
+  </section>
+  <section class="task">
+    <h2>3. Click the box and type: <code>The quick brown fox jumps over the lazy dog.</code></h2>
+    <input id="text" type="text" autocomplete="off" spellcheck="false">
+  </section>
+  <section class="task">
+    <h2>4. Scroll down the page with the wheel or trackpad (not the scroll bar) and click the button at the bottom</h2>
+    <div id="scroller"><div class="filler"></div><button id="scroll-target" type="button">Click me</button></div>
+  </section>
+</main>
+<script>
+(() => {
+  // fixed positions (percent of the area), so every recording has the same distances and target sizes
+  const targetSpots = [
+    [8, 12], [82, 70], [45, 40], [10, 80], [88, 15], [55, 85], [30, 20], [70, 45],
+  ];
+  const sentence = 'The quick brown fox jumps over the lazy dog.';
+  const start = performance.now();
+  const events = [];
+  const tasks = { clicks: 0, dblclick: false, typed: false, scrolled: false };
+  const statusEl = document.getElementById('status');
+
+  const round = n => (typeof n === 'number' ? Math.round(n * 1000) / 1000 : n);
+  function pick(e, keys) {
+    const out = {};
+    for (const key of keys) if (key in e) out[key] = round(e[key]);
+    return out;
+  }
+  const mouseKeys = [
+    'clientX', 'clientY', 'screenX', 'screenY', 'pageX', 'pageY', 'offsetX', 'offsetY', 'movementX', 'movementY',
+    'button', 'buttons', 'detail', 'altKey', 'ctrlKey', 'metaKey', 'shiftKey',
+  ];
+  const pointerKeys = [
+    'pointerId', 'pointerType', 'isPrimary', 'pressure', 'tangentialPressure', 'width', 'height', 'tiltX', 'tiltY',
+    'twist', 'altitudeAngle', 'azimuthAngle',
+  ];
+  const wheelKeys = ['deltaX', 'deltaY', 'deltaZ', 'deltaMode', 'wheelDelta', 'wheelDeltaX', 'wheelDeltaY'];
+  const keyKeys = ['key', 'code', 'location', 'repeat', 'isComposing', 'keyCode', 'which', 'charCode'];
+  const inputKeys = ['inputType', 'data', 'isComposing'];
+
+  function record(e) {
+    const entry = {
+      type: e.type,
+      t: round(e.timeStamp - start),
+      isTrusted: e.isTrusted,
+      target: e.target && e.target.id ? e.target.id : e.target && e.target.className ? e.target.className : e.target && e.target.nodeName,
+    };
+    if (e instanceof MouseEvent) Object.assign(entry, pick(e, mouseKeys));
+    if (typeof PointerEvent !== 'undefined' && e instanceof PointerEvent) {
+      Object.assign(entry, pick(e, pointerKeys));
+      if (e.type === 'pointermove' && e.getCoalescedEvents) {
+        const coalesced = e.getCoalescedEvents();
+        entry.coalesced = coalesced.map(c => [round(c.timeStamp - start), round(c.clientX), round(c.clientY)]);
+      }
+      if (e.type === 'pointermove' && e.getPredictedEvents) entry.predicted = e.getPredictedEvents().length;
+    }
+    if (e instanceof WheelEvent) Object.assign(entry, pick(e, wheelKeys));
+    if (e instanceof KeyboardEvent) Object.assign(entry, pick(e, keyKeys));
+    if (typeof InputEvent !== 'undefined' && e instanceof InputEvent) Object.assign(entry, pick(e, inputKeys));
+    events.push(entry);
+  }
+
+  const types = [
+    'pointerover', 'pointerenter', 'pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'pointerout',
+    'pointerleave', 'gotpointercapture', 'lostpointercapture', 'mouseover', 'mouseenter', 'mousedown', 'mousemove',
+    'mouseup', 'mouseout', 'mouseleave', 'click', 'dblclick', 'auxclick', 'contextmenu', 'wheel', 'scroll',
+    'keydown', 'keypress', 'keyup', 'beforeinput', 'input', 'compositionstart', 'compositionend', 'focus', 'blur',
+    'selectionchange',
+  ];
+  for (const type of types) {
+    document.addEventListener(type, record, { capture: true, passive: true });
+  }
+  window.addEventListener('scroll', record, { passive: true });
+
+  // task 1
+  const area = document.getElementById('targets');
+  const buttons = targetSpots.map(([x, y], i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'target';
+    b.id = `target-${i}`;
+    b.textContent = String(i + 1);
+    b.style.left = `calc(${x}% - 32px)`;
+    b.style.top = `calc(${y}% - 20px)`;
+    area.appendChild(b);
+    return b;
+  });
+  function markNext() {
+    buttons.forEach((b, i) => {
+      b.classList.toggle('next', i === tasks.clicks);
+      b.classList.toggle('done', i < tasks.clicks);
+    });
+  }
+  markNext();
+  area.addEventListener('click', e => {
+    if (e.target === buttons[tasks.clicks]) {
+      tasks.clicks += 1;
+      markNext();
+      updateStatus();
+    }
+  });
+
+  // task 2
+  document.getElementById('dbl').addEventListener('dblclick', () => {
+    tasks.dblclick = true;
+    document.getElementById('dbl-result').textContent = 'Done.';
+    updateStatus();
+  });
+
+  // task 3
+  document.getElementById('text').addEventListener('input', e => {
+    tasks.typed = e.target.value.trim() === sentence;
+    updateStatus();
+  });
+
+  // task 4
+  document.getElementById('scroll-target').addEventListener('click', () => {
+    tasks.scrolled = true;
+    updateStatus();
+  });
+
+  function isComplete() {
+    return tasks.clicks >= buttons.length && tasks.dblclick && tasks.typed && tasks.scrolled;
+  }
+  function updateStatus() {
+    statusEl.textContent = isComplete()
+      ? 'All four tasks done. Download the recording.'
+      : `Clicks ${tasks.clicks}/${buttons.length}, double-click ${tasks.dblclick ? 'done' : 'to do'}, typing ${tasks.typed ? 'done' : 'to do'}, scroll ${tasks.scrolled ? 'done' : 'to do'}.`;
+  }
+  updateStatus();
+
+  function environment() {
+    const device = document.querySelector('input[name=device]:checked').value;
+    return {
+      device,
+      userAgent: navigator.userAgent,
+      platform: navigator.platform,
+      userAgentDataPlatform: navigator.userAgentData ? navigator.userAgentData.platform : null,
+      devicePixelRatio: window.devicePixelRatio,
+      screen: { width: screen.width, height: screen.height, availWidth: screen.availWidth, availHeight: screen.availHeight },
+      window: {
+        screenX: window.screenX, screenY: window.screenY, outerWidth: window.outerWidth, outerHeight: window.outerHeight,
+        innerWidth: window.innerWidth, innerHeight: window.innerHeight,
+      },
+      maxTouchPoints: navigator.maxTouchPoints,
+      pointerFine: matchMedia('(pointer: fine)').matches,
+      hover: matchMedia('(hover: hover)').matches,
+      targets: buttons.map(b => {
+        const r = b.getBoundingClientRect();
+        return { id: b.id, x: round(r.x), y: round(r.y), width: round(r.width), height: round(r.height) };
+      }),
+      recordedAt: new Date().toISOString(),
+    };
+  }
+
+  // read by Hero's recording script
+  window.inputRecording = () => ({ version: 1, complete: isComplete(), tasks, environment: environment(), events });
+
+  document.getElementById('download').addEventListener('click', () => {
+    const data = window.inputRecording();
+    const os = /Windows/.test(navigator.userAgent) ? 'windows' : /Mac OS X/.test(navigator.userAgent) ? 'mac' : 'other';
+    const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `input-recording-${os}-${data.environment.device}-${Date.now()}.json`;
+    a.click();
+  });
+})();
+</script>
+</body>
+</html>
