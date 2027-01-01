@@ -88,6 +88,7 @@ function latestStableChrome(): string {
 }
 
 function toChecks(detector: IDetector, posted: any): ICheckResult[] {
+  if (posted.timedOut) throw new Error(detector.id + ': readiness timed out');
   if (posted.error)
     throw new Error(`${detector.id}: the page could not collect results: ${posted.error}`);
   return detector.toChecks(posted.results);

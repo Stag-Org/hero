@@ -77,7 +77,14 @@ export function compareRuns(current: IRun, candidate: IRun, required: string[] =
     if (before.informational) continue;
     const key = keyOf(before);
     const after = candidateByKey.get(key);
-    if (!after) {
+    if (
+      !after ||
+      after.informational ||
+      after.missing?.length ||
+      before.missing?.length ||
+      !after.checks ||
+      !before.checks
+    ) {
       lines.push({ key, added: [], gone: [], missing: true });
       continue;
     }

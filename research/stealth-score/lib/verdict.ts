@@ -54,6 +54,9 @@ export function compare(
   const worse: string[] = [];
   const failingForBoth: string[] = [];
   const missing = new Set<string>();
+  if (!detector.reportsFailuresOnly) {
+    for (const [id, status] of control) if (status !== 'na' && !heroStatus.has(id)) missing.add(id);
+  }
   for (const check of heroChecks) {
     if (check.status === 'na') {
       if (hasResult(control.get(check.id))) missing.add(check.id);
@@ -88,7 +91,15 @@ export function compare(
     if (counted.includes(id)) continue;
     // a check that is gone from Hero's results isn't fixed: the detector no longer reports it (unless the detector
     // lists only what it flags)
-    if (!hasResult(heroStatus.get(id))) missing.add(id);
+    const plugin = id.split(':')[0];
+    const unscored =
+      detector.id === 'doubleagent' &&
+      [heroStatus, control].some(
+        results =>
+          results.get(plugin + ':collected') !== 'pass' ||
+          (results.has(plugin + ':scored') && results.get(plugin + ':scored') !== 'pass'),
+      );
+    if (unscored || !hasResult(heroStatus.get(id))) missing.add(id);
     else fixed.push({ check: id, issue: entry.issue });
   }
 
