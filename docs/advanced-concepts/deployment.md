@@ -48,6 +48,8 @@ If you want to run Hero all in one process, you'll want to run a fullstack deplo
 pnpm add @stag-org/hero @stag-org/hero-core
 ```
 
+If pnpm blocks dependency scripts, run `pnpm approve-builds`. Review the list and approve only the trusted packages this installation needs for Chrome, the SQLite binding (`better-sqlite3`), and the Hero socket worker (`@stag-org/unblocked-agent-mitm-socket`). Then run `pnpm install` again.
+
 To connect your client and core, you'll create a transport bridge that will pipe commands back and forth.
 
 ```javascript

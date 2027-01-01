@@ -18,6 +18,8 @@ To get started using Hero in your project, we have a "playground" that allows yo
 pnpm add @stag-org/hero-playground
 ```
 
+If pnpm blocks dependency scripts, run `pnpm approve-builds`. Review the list and approve only the trusted packages this installation needs for Chrome, the SQLite binding (`better-sqlite3`), and the Hero socket worker (`@stag-org/unblocked-agent-mitm-socket`). Then run `pnpm install` again.
+
 You can drop the "-playground" whenever you want and use Hero directly (the core functionality is exactly the same):
 
 ```bash

@@ -38,6 +38,10 @@ function compile(dir, base) {
     JSON.stringify({ version: 3, file: `${name}.js`, sources: [`${name}.ts`] }),
   );
   write(dir, `${base}.d.ts`, 'export {};\n');
+  recordOutputs(
+    dir,
+    ['.js', '.js.map', '.d.ts'].map(ext => Path.join(dir, base + ext)),
+  );
 }
 
 const injected = 'plugins/default-browser-emulator/injected-scripts';
@@ -166,4 +170,14 @@ test('distribution includes every public workspace', () => {
       assert.ok(pkg.private || packages.includes(folder), folder);
     }
   }
+});
+
+test('a same-second edit keeps both replacement sources and blocks packaging', () => {
+  const { dir, git } = repo(['pkg/out.ts']);
+  compile(dir, 'pkg/out');
+  git('rm', '-q', 'pkg/out.ts');
+  write(dir, 'pkg/out.js', 'module.exports=1;\n//# sourceMappingURL=out.js.map');
+  write(dir, 'pkg/out.d.ts', 'export declare const x:number;');
+  for (let i = 0; i < 2; i += 1) assert.throws(() => removeStaleOutput(dir, true), /ambiguous/);
+  for (const ext of ['.js', '.d.ts']) assert.ok(exists(dir, 'pkg/out' + ext));
 });

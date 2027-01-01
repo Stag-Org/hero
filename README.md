@@ -22,6 +22,8 @@ You can get a playground started with Hero very quickly. A playground is a one-t
 pnpm add @stag-org/hero-playground
 ```
 
+If pnpm blocks dependency scripts, run `pnpm approve-builds`. Review the list and approve only the trusted packages this installation needs for Chrome, the SQLite binding (`better-sqlite3`), and the Hero socket worker (`@stag-org/unblocked-agent-mitm-socket`). Then run `pnpm install` again.
+
 Once you're ready to graduate to deploying, check out the docs here: [Deploying Hero](./docs/advanced-concepts/deployment).
 
 ## Support matrix
