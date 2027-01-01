@@ -96,7 +96,7 @@ export default class Resolvable<T = any> implements IResolvablePromise<T>, Promi
 
   private rejectWithTimeout(message?: string): void {
     const error = new TimeoutError(message);
-    error.stack = `TimeoutError: ${message}\n${this.stack}`;
+    error.stack = `TimeoutError: ${error.message}\n${this.stack}`;
     this.reject(error, true);
   }
 }

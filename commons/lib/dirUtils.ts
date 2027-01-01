@@ -42,9 +42,18 @@ export function getClosestPackageJson(path: string): any | undefined {
 
 export function getDataDirectory(): string {
   if (process.env.NODE_ENV === 'test' && process.env.ULX_DATA_DIR) {
-    const envPath = parseEnvPath(process.env.ULX_DATA_DIR);
+    const configured = process.env.ULX_DATA_DIR;
+    const envPath = parseEnvPath(
+      configured.startsWith('<DATA>')
+        ? configured.replace('<DATA>', () => platformDataDirectory())
+        : configured,
+    );
     if (envPath) return envPath;
   }
+  return platformDataDirectory();
+}
+
+function platformDataDirectory(): string {
   if (process.platform === 'linux') {
     return process.env.XDG_DATA_HOME || Path.join(os.homedir(), '.local', 'share');
   }
