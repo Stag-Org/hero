@@ -76,6 +76,9 @@ export default class ResourcesTable extends SqliteTable<IResourcesRecord> {
   }
 
   public updateSeenAtCommandId(id: number, seenAtCommandId: number | undefined): void {
+    const pending = this.findPendingInserts(row => row[0] === id);
+    const index = this.columns.findIndex(column => column[0] === 'seenAtCommandId');
+    for (const row of pending) row[index] = seenAtCommandId;
     this.db
       .prepare(`update ${this.tableName} set seenAtCommandId=? where id=?`)
       .run(seenAtCommandId, id);

@@ -717,14 +717,13 @@ export default class Tab
     // wait for a real url to be requested
     if (newTab.url === 'about:blank' || !newTab.url) {
       const millis = Date.now() - startTime.getTime();
-      timeoutMs -= millis;
       await newTab.navigations
-        .waitOn('navigation-requested', undefined, timeoutMs)
+        .waitOn('navigation-requested', undefined, Math.max(1, timeoutMs - millis))
         .catch(() => null);
     }
 
     const timeoutMsElapsed = Date.now() - startTime.getTime();
-    timeoutMs -= timeoutMsElapsed;
+    timeoutMs = Math.max(1, timeoutMs - timeoutMsElapsed);
     await newTab.mainFrameEnvironment.waitForLoad(LoadStatus.JavascriptReady, {
       timeoutMs,
     });

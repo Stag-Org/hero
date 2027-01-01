@@ -50,3 +50,24 @@ test('session and network timers retry after contention while explicit flush sti
     Fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('storage lookups see pending rows and enumeration preserves insertion order', () => {
+  const db = new SessionDb('pending-storage', ':memory:');
+  try {
+    const filter = {
+      action: 'add',
+      securityOrigin: 'https://example.org',
+      type: 'localStorage',
+      key: 'key',
+    } as any;
+    db.storageChanges.insert(1, 1, { ...filter, value: 'a', timestamp: 1 });
+    expect(db.storageChanges.findChange(1, filter)?.value).toBe('a');
+    expect(db.storageChanges.findChange(2, filter)).toBeFalsy();
+    db.storageChanges.insert(1, 1, { ...filter, value: 'b', timestamp: 2 });
+    db.flush();
+    expect(db.storageChanges.all().map(x => x.value)).toEqual(['a', 'b']);
+    expect(db.storageChanges.findChange(1, filter)?.value).toBe('a');
+  } finally {
+    db.close();
+  }
+});
