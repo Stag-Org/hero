@@ -11,7 +11,7 @@ const { log } = Log(module);
 export interface ICoreServerOptions {
   /**
    * The secret every client must send to connect, as `Authorization: Bearer <secret>`
-   * (the Hero client sends it when given `connectionToCore: { host, authToken }`). At least 16 characters.
+   * (the Hero client sends it when given `connectionToCore: { host, authToken }`). At least 16 characters without whitespace.
    */
   authToken: string;
   /** Port to listen on. Default 0 (any free port). */
@@ -42,6 +42,7 @@ export default class CoreServer {
     return `${host}:${address.port}`;
   }
 
+  private readonly connections = new Set<ReturnType<HeroCore['addConnection']>>();
   private readonly httpServer: http.Server;
   private readonly wsServer: WebSocket.Server;
   private readonly authTokenHash: Buffer;
@@ -59,6 +60,8 @@ export default class CoreServer {
         `A CoreServer needs an authToken of at least ${CoreServer.minAuthTokenLength} characters. Clients must send it to connect.`,
       );
     }
+    if (/\s/.test(options.authToken))
+      throw new Error('A CoreServer authToken cannot contain whitespace.');
     this.authTokenHash = hash(options.authToken);
     this.allowedOrigins = new Set(options.allowedOrigins ?? []);
     this.httpServer = http.createServer((req, res) => {
@@ -102,8 +105,10 @@ export default class CoreServer {
   }
 
   public async close(): Promise<void> {
+    const draining = [...this.connections];
     for (const client of this.wsServer.clients) client.terminate();
     await new Promise<void>(resolve => this.wsServer.close(() => resolve()));
+    await Promise.all(draining.map(connection => connection.disconnect()));
     await new Promise<void>(resolve => {
       this.httpServer.close(() => resolve());
       this.httpServer.closeAllConnections();
@@ -125,7 +130,9 @@ export default class CoreServer {
 
   private onConnection(webSocket: WebSocket, req: http.IncomingMessage): void {
     const transport = new WsTransportToClient(webSocket, req);
-    this.core.addConnection(transport);
+    const connection = this.core.addConnection(transport);
+    this.connections.add(connection);
+    connection.once('disconnected', () => this.connections.delete(connection));
   }
 }
 
