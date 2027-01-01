@@ -68,7 +68,15 @@ async function runMethod<T, TClass>(
   while (args.length && args[args.length - 1] === undefined) args.pop();
   const finalPath = awaitedPath.addMethod(instance as any, name, ...args);
   const assigned = name === 'assignedElements' || name === 'assignedNodes';
-  const path = assigned ? finalPath.addMethod(instance as any, getNodePointerFnName) : finalPath;
+  // These Web IDL objects expose methods and prototype getters. Preserve the
+  // result of this invocation, including the individual rectangles of a list.
+  const wrapResult =
+    name === 'getBoundingClientRect' ||
+    name === 'getClientRects' ||
+    name === 'slice' ||
+    name === 'convertToBlob';
+  const path =
+    assigned || wrapResult ? finalPath.addMethod(instance as any, getNodePointerFnName) : finalPath;
   const result = await execJsPath<T>(coreFrame, awaitedOptions, path.toJSON());
   if (result?.nodePointer && !result.pathError) {
     if (assigned) {
@@ -76,7 +84,7 @@ async function runMethod<T, TClass>(
         createInstanceWithNodePointer(stateHandler, finalPath, awaitedOptions, node),
       ) as T;
     }
-    if (result.value == null && !result.nodePointer.iterableItems) {
+    if (wrapResult || (result.value == null && !result.nodePointer.iterableItems)) {
       return createInstanceWithNodePointer(
         stateHandler,
         finalPath,

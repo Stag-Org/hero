@@ -62,6 +62,9 @@ class JsPath {
         (objectAtPath.hasNodePointerLoad || result.value instanceof Node) &&
         !isPrimitive(result.value)
       ) {
+        // Async methods such as convertToBlob return a promise. Track the
+        // resolved object, which owns the properties later paths will read.
+        objectAtPath.objectAtPath = result.value;
         result.nodePointer = objectAtPath.extractNodePointer();
       }
 
@@ -80,9 +83,26 @@ class JsPath {
         (result.nodePointer?.iterableIsNodePointers || result.value instanceof Node)
       ) {
         result.value = undefined;
-      }
-      // serialize special types
-      else if (result.value && !isPrimitive(result.value) && !isPojo(result.value)) {
+      } else if (result.value instanceof ValidityState) {
+        // Validity flags are inherited getters, invisible to Object.keys.
+        const state = result.value;
+        result.value = {
+          badInput: state.badInput,
+          customError: state.customError,
+          patternMismatch: state.patternMismatch,
+          rangeOverflow: state.rangeOverflow,
+          rangeUnderflow: state.rangeUnderflow,
+          stepMismatch: state.stepMismatch,
+          tooLong: state.tooLong,
+          tooShort: state.tooShort,
+          typeMismatch: state.typeMismatch,
+          valid: state.valid,
+          valueMissing: state.valueMissing,
+        };
+      } else if (
+        (typeof result.value === 'number' && !Number.isFinite(result.value)) ||
+        (!isPrimitive(result.value) && !isPojo(result.value))
+      ) {
         result.isValueSerialized = true;
         result.value = TypeSerializer.replace(result.value);
       }
