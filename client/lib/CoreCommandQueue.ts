@@ -328,8 +328,7 @@ export default class CoreCommandQueue {
     payload: Omit<ICoreCommandRequestPayload, 'meta' | 'messageId' | 'sendTime'>,
   ): Promise<T> {
     if (this.connection.disconnectAction) {
-      // commands sent while disconnecting resolve with null instead of failing
-      return Promise.resolve(null as T);
+      throw new DisconnectedError(this.connection.transport.host);
     }
 
     return await this.connection.sendRequest({

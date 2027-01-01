@@ -138,7 +138,7 @@ export default class CoreEventHeap {
     waitForPending
       .then(() => {
         const listenerFn = this.listenerFnById.get(listenerId);
-        if (listenerFn) listenerFn(...eventArgs);
+        if (listenerFn) return listenerFn(...eventArgs);
         return null;
       })
       .catch(error => {
@@ -170,7 +170,7 @@ export default class CoreEventHeap {
         if (!Array.isArray(result)) result = [result];
         processedArgs = result;
       }
-      listenerFn(...processedArgs);
+      return listenerFn(...processedArgs);
     };
   }
 }

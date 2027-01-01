@@ -14,7 +14,18 @@ export default class Queue<TResult = any> extends TypedEventEmitter<{
   idle: void;
   stopped: { error?: Error };
 }> {
-  public concurrency = 1;
+  private limit = 1;
+  public get concurrency(): number {
+    return this.limit;
+  }
+  public set concurrency(value: number) {
+    const increased = value > this.limit;
+    this.limit = value;
+    if (!increased) return;
+    while (!this.stopDequeuing && this.queue.length && this.canRunMoreConcurrently()) {
+      void this.next().catch(() => null);
+    }
+  }
   public idletimeMillis = 500;
   public idlePromise = createPromise();
   public get isActive(): boolean {

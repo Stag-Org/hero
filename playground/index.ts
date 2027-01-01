@@ -6,35 +6,45 @@ import TransportBridge from '@stag-org/net/lib/TransportBridge';
 export * from '@stag-org/hero';
 export { Core };
 
-let _heroCore: Core;
+let current: Core | undefined;
+const users = new WeakMap<Core, number>();
 function initCore(): Core {
-  if (_heroCore) return _heroCore;
-  Core.events.once('browser-has-no-open-windows', ({ browser }) => browser.close());
-  Core.events.once('all-browsers-closed', () => {
-    // biome-ignore lint/suspicious/noConsole: prints to the console on purpose
-    console.log('Automatically shutting down Hero Core (Browser Closed)');
-    return Core.shutdown();
+  if (current) return current;
+  const core = new Core();
+  current = core;
+  core.on('browser-has-no-open-windows', ({ browser }) => browser.close());
+  core.once('close', () => {
+    if (current === core) current = undefined;
   });
-  _heroCore = new Core();
-  return _heroCore;
+  core.once('all-browsers-closed', () => core.close());
+  return core;
 }
 
-let counter = 0;
 export default class Hero extends DefaultHero {
-  constructor(createOptions: IHeroCreateOptions = {}) {
-    counter += 1;
-    if (counter > 1) {
-      console.warn(`You've launched multiple instances of Hero using Hero Playgrounds. @ulixee/hero-playgrounds is intended to help you get started with examples, but will try to automatically shut down after the first example is run. 
-      
-If you're starting to run real production scenarios, you likely want to look into converting to a Client/Core setup: 
+  private readonly playgroundCore: Core;
+  private closingPlayground?: Promise<void>;
 
-https://ulixee.org/docs/hero/advanced-concepts/client-vs-core
-`);
-    }
+  constructor(createOptions: IHeroCreateOptions = {}) {
     const transportBridge = new TransportBridge();
     createOptions.connectionToCore = new ConnectionToHeroCore(transportBridge.transportToCore);
     // the bridge connects this script to the Core it started, in this process
-    initCore().addConnection(transportBridge.transportToClient, { trusted: true });
+    const core = initCore();
+    core.addConnection(transportBridge.transportToClient, { trusted: true });
     super(createOptions);
+    this.playgroundCore = core;
+    users.set(core, (users.get(core) ?? 0) + 1);
+  }
+
+  public override close(): Promise<void> {
+    this.closingPlayground ??= super.close().finally(async () => {
+      const core = this.playgroundCore;
+      const remaining = (users.get(core) ?? 1) - 1;
+      users.set(core, remaining);
+      if (!remaining) {
+        if (current === core) current = undefined;
+        await core.close();
+      }
+    });
+    return this.closingPlayground;
   }
 }

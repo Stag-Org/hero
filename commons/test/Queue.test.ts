@@ -24,3 +24,22 @@ test('drops an entry whose timeout expired while it waited, without running it (
   expect(queue.size).toBe(0);
   expect(queue.activeCount).toBe(0);
 });
+
+test('increasing capacity starts queued tasks without another enqueue', async () => {
+  const queue = new Queue('capacity', 1);
+  let unblock!: () => void;
+  const first = queue.run(
+    () =>
+      new Promise<void>(resolve => {
+        unblock = resolve;
+      }),
+  );
+  const second = queue.run(async () => 2);
+  queue.concurrency = 2;
+  try {
+    expect(await second).toBe(2);
+  } finally {
+    unblock();
+  }
+  await first;
+});

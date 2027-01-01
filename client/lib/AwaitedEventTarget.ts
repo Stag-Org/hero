@@ -48,10 +48,15 @@ export default class AwaitedEventTarget<T> implements IAwaitedEventTarget<T> {
     listenerFn: T[K] & Function,
     options?: unknown,
   ): Promise<void> {
-    const wrappedListener = (...args: Arguments<T[K]>): Promise<void> | void => {
-      listenerFn.call(this, ...args);
-      // remove the function that was registered: the original was never added (#207)
-      return this.removeEventListener(eventType, wrappedListener as any);
+    let fired = false;
+    const wrappedListener = async (...args: Arguments<T[K]>): Promise<void> => {
+      if (fired) return;
+      fired = true;
+      try {
+        await listenerFn.call(this, ...args);
+      } finally {
+        await this.removeEventListener(eventType, wrappedListener as any);
+      }
     };
     return this.addEventListener(eventType, wrappedListener as any, options);
   }
