@@ -46,11 +46,11 @@ export default class MirrorNetwork {
   }
 
   public registerDoctype(url: string, doctype: string | null): void {
-    this.doctypesByUrl[url] = doctype;
+    this.doctypesByUrl[url.split('#', 1)[0]] = doctype;
   }
 
   public close(): void {
-    this.resourceLookup = {};
+    this.cancelPending('Closing mirror network');
     this.loadResourceDetails = null;
   }
 
@@ -59,7 +59,7 @@ export default class MirrorNetwork {
   ): Promise<Fetch.FulfillRequestRequest> {
     const { url, method } = request.request;
     if (request.resourceType === 'Document' || url === 'about:blank') {
-      let doctype = this.doctypesByUrl[url] ?? '';
+      let doctype = this.doctypesByUrl[url.split('#', 1)[0]] ?? '';
       // only a plain doctype goes ahead of the mirror markup
       if (!/^<!DOCTYPE [^<>]*>$/i.test(doctype)) doctype = '';
       return {
@@ -92,8 +92,11 @@ export default class MirrorNetwork {
     if (!match.hasResponse && match.responsePromise) {
       const responsePromise = match.responsePromise.promise;
       this.waitForPendingResources.add(responsePromise);
-      match = await responsePromise;
-      this.waitForPendingResources.delete(responsePromise);
+      try {
+        match = await responsePromise;
+      } finally {
+        this.waitForPendingResources.delete(responsePromise);
+      }
     }
 
     if (this.useResourcesOnce) {
@@ -141,10 +144,6 @@ export default class MirrorNetwork {
     // https://bugs.chromium.org/p/chromium/issues/detail?id=1138839
     if (contentEncoding) {
       body = await decompressBuffer(resource.body, contentEncoding);
-      headers.splice(
-        headers.findIndex(x => x.name === 'content-encoding'),
-        1,
-      );
     }
     return {
       requestId: request.requestId,
@@ -204,21 +203,24 @@ export default class MirrorNetwork {
     resources: (IResourceSummary | IResourcesRecord)[],
     loadDetails: IMirrorNetworkConfig['loadResourceDetails'],
   ): void {
+    this.cancelPending('Replacing resources');
     this.loadResourceDetails = loadDetails;
-    for (const resourceSet of Object.values(this.resourceLookup)) {
-      for (const resource of resourceSet) {
-        if (resource.responsePromise && !resource.responsePromise.isResolved)
-          resource.responsePromise.reject(new CanceledPromiseError('Replacing resources'), true);
-      }
-    }
-    this.resourceLookup = {};
     for (let resource of resources) {
       if (!(resource as IResourceSummary).method) {
         resource = ResourcesTable.toResourceSummary(resource as IResourcesRecord);
       }
-      resource = resource as IResourceSummary;
-      this.addResource(resource);
+      this.addResource(resource as IResourceSummary);
     }
+  }
+
+  private cancelPending(reason: string): void {
+    for (const resourceSet of Object.values(this.resourceLookup)) {
+      for (const resource of resourceSet) {
+        if (resource.responsePromise && !resource.responsePromise.isResolved)
+          resource.responsePromise.reject(new CanceledPromiseError(reason), true);
+      }
+    }
+    this.resourceLookup = {};
   }
 
   private getMockHeaders(resource: ISessionResourceDetails): {
@@ -235,12 +237,9 @@ export default class MirrorNetwork {
     for (const [key, header] of Object.entries(resource.headers)) {
       const name = key.toLowerCase();
 
-      for (const entry of this.headersFilter) {
-        if (name.match(entry)) continue;
-      }
-
       if (name === 'content-encoding') {
         contentEncoding = header as string;
+        continue;
       }
 
       if (name === 'transfer-encoding' && header === 'chunked') {
@@ -251,8 +250,13 @@ export default class MirrorNetwork {
 
       if (name === 'content-type' && header.includes('javascript')) {
         isJavascript = true;
-        break;
       }
+      if (
+        this.headersFilter.some(entry =>
+          typeof entry === 'string' ? name === entry.toLowerCase() : name.match(entry),
+        )
+      )
+        continue;
 
       if (Array.isArray(header)) {
         for (const value of header) {
