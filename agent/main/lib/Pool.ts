@@ -101,10 +101,7 @@ export default class Pool extends TypedEventEmitter<{
   public createAgent(options?: IAgentCreateOptions): Agent {
     options ??= {};
     if (this.options.defaultBrowserEngine) {
-      options.browserEngine ??= {
-        ...this.options.defaultBrowserEngine,
-        launchArguments: [...this.options.defaultBrowserEngine.launchArguments],
-      };
+      options.browserEngine ??= Browser.copyEngine(this.options.defaultBrowserEngine);
     }
     options.plugins ??= [...this.plugins];
     options.pluginConfigs ??= structuredClone(this.pluginConfigs);

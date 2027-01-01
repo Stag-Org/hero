@@ -40,6 +40,26 @@ let browserIdCounter = 0;
 export default class Browser extends TypedEventEmitter<IBrowserEvents> implements IBrowser {
   // the first Chrome whose Extensions.loadUnpacked takes enableInIncognito
   public static readonly minExtensionsMajorVersion = 146;
+
+  public static copyEngine(engine: IBrowserEngine): IBrowserEngine {
+    const generated = generatedProfiles.get(engine);
+    const copy: IBrowserEngine = Object.assign(
+      Object.create(Object.getPrototypeOf(engine)),
+      engine,
+    );
+    copy.launchArguments = engine.launchArguments.filter(
+      arg => !generated || arg !== '--user-data-dir=' + generated,
+    );
+    if (generated && copy.userDataDir === generated) copy.userDataDir = undefined;
+    if (engine.env) copy.env = { ...engine.env };
+    // A custom validator may refer to private class fields that a shallow copy cannot carry.
+    if (
+      engine.verifyLaunchable &&
+      engine.verifyLaunchable !== ChromeEngine.prototype.verifyLaunchable
+    )
+      copy.verifyLaunchable = engine.verifyLaunchable.bind(engine);
+    return copy;
+  }
   // set by launch(); a browser is used only after launch() resolves
   public devtoolsSession!: DevtoolsSession;
   public readonly id: string;
@@ -118,19 +138,7 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
     private debugLog = false,
   ) {
     super();
-    this.engine = engine;
-    const generated = generatedProfiles.get(engine);
-    if (engine instanceof ChromeEngine) {
-      this.engine = new ChromeEngine(engine.source);
-      if (engine.userDataDir !== generated) this.engine.userDataDir = engine.userDataDir;
-    } else if (generated) {
-      this.engine = Object.assign(Object.create(Object.getPrototypeOf(engine)), engine, {
-        userDataDir: engine.userDataDir === generated ? undefined : engine.userDataDir,
-        launchArguments: engine.launchArguments.filter(
-          arg => arg !== `--user-data-dir=${generated}`,
-        ),
-      });
-    }
+    this.engine = Browser.copyEngine(engine);
     this.id = String((browserIdCounter += 1));
     browserUserConfig ??= {};
     this.usesDefaultContext = browserUserConfig.disableIncognito === true;
