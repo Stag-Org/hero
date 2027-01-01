@@ -110,6 +110,14 @@ class PageEventsRecorder {
 
   constructor() {
     this.observer = new MutationObserver(this.onMutation.bind(this));
+    const onLocation = (): void => this.getLocationChange(Date.now());
+    // pushState and replaceState can both occur before the next mutation.
+    (window as Window & { navigation?: EventTarget }).navigation?.addEventListener(
+      'currententrychange',
+      onLocation,
+    );
+    window.addEventListener('hashchange', onLocation);
+    window.addEventListener('popstate', onLocation);
 
     if (document) {
       this.recordDocument();
