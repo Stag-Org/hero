@@ -158,6 +158,8 @@ export default class TypeSerializer {
 
     if (value instanceof Error || Object.prototype.toString.call(value) === '[object Error]') {
       const { name, message, stack, ...data } = value;
+      if (Object.prototype.hasOwnProperty.call(value, 'cause') && value.cause !== value)
+        data.cause = value.cause;
       const extras = this.replaceValues(data, options);
       return {
         __type: Types.Error,

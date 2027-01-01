@@ -65,14 +65,18 @@ export function isPortInUseOnHost(port: number | string, host = 'localhost'): Pr
 }
 
 export function escapeUnescapedChar(str: string, char: string): string {
-  let i = str.indexOf(char);
-  while (i !== -1) {
-    if (str[i - 1] !== '\\') {
-      str = `${str.substr(0, i)}\\${str.substr(i)}`;
-    }
-    i = str.indexOf(char, i + 2);
+  if (!char) return str;
+  let offset = 0;
+  let result = '';
+  for (let i = str.indexOf(char); i !== -1; i = str.indexOf(char, offset)) {
+    result += str.slice(offset, i);
+    let start = i;
+    while (start > 0 && str[start - 1] === '\\') start--;
+    if ((i - start) % 2 === 0) result += '\\';
+    result += char;
+    offset = i + char.length;
   }
-  return str;
+  return result + str.slice(offset);
 }
 
 function isClass(func: any): boolean {

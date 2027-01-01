@@ -10,7 +10,7 @@ export default class UlixeeConfig {
     return this.globalConfig;
   }
 
-  public static isCacheEnabled = process.env.NODE_END === 'production';
+  public static isCacheEnabled = process.env.NODE_ENV === 'production';
 
   private static globalConfigDirectory = Path.join(getDataDirectory(), 'ulixee');
   private static globalConfig: UlixeeConfig;

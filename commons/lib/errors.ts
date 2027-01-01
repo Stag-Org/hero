@@ -10,6 +10,7 @@ class UlixeeError extends Error {
     // Calling parent constructor of base Error class.
     super(message);
 
+    this.name = 'UlixeeError';
     this.code = code;
 
     // Capturing stack trace, excluding constructor call from it.
@@ -39,6 +40,7 @@ class AbortError extends Error {
 
   constructor(message = 'The operation was aborted') {
     super(message);
+    this.name = 'AbortError';
     this.code = AbortError.code;
   }
 

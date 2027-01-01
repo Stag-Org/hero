@@ -14,7 +14,17 @@ export default class PendingMessages<IPayload> {
       if (!includeHooks && this.dontCancelIds.has(id)) {
         continue;
       }
-      this.reject(id, error);
+      // Each rejection gets its own request stack. Preserve subclass fields and cause.
+      const copy = Object.create(
+        Object.getPrototypeOf(error),
+        Object.getOwnPropertyDescriptors(error),
+      );
+      Object.defineProperty(copy, 'stack', {
+        value: error.stack,
+        writable: true,
+        configurable: true,
+      });
+      this.reject(id, copy);
     }
   }
 
