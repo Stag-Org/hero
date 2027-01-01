@@ -71,6 +71,10 @@ export default class Frame extends TypedEventEmitter<IFrameEvents> implements IF
     return this.internalFrame?.url || undefined;
   }
 
+  public get documentLoaderId(): string | undefined {
+    return this.internalFrame?.loaderId;
+  }
+
   public get isDefaultUrl(): boolean {
     return !this.url || this.url === ':' || this.url === DEFAULT_PAGE;
   }
