@@ -77,7 +77,9 @@ class JsPath {
 
       if (
         !objectAtPath.hasCustomMethodLookup &&
-        (result.nodePointer?.iterableIsNodePointers || result.value instanceof Node)
+        (result.nodePointer?.iterableIsNodePointers ||
+          (result.nodePointer as INodePointer | undefined)?.iterableNodePointerIndices ||
+          result.value instanceof Node)
       ) {
         result.value = undefined;
       }
@@ -394,23 +396,18 @@ class ObjectAtPath {
     const ids = objectAtPath instanceof HTMLElement ? [nodeId] : [];
 
     if (isIterableOrArray(objectAtPath)) {
-      state.iterableItems = Array.from(objectAtPath);
-
-      if (
-        state.iterableItems.length &&
-        !Array.isArray(state.iterableItems[0]) &&
-        isCustomType(state.iterableItems[0])
-      ) {
+      const indices: number[] = [];
+      state.iterableItems = Array.from(objectAtPath, (item: any, index: number) => {
+        if (Array.isArray(item) || isPojo(item) || !isCustomType(item)) return item;
+        const pointer = this.createNodePointer(item, true);
+        indices.push(index);
+        if (item instanceof HTMLElement) ids.push(pointer.id);
+        return pointer;
+      });
+      if (indices.length && indices.length === state.iterableItems.length) {
         state.iterableIsNodePointers = true;
-        const items = state.iterableItems;
-        state.iterableItems = [];
-        for (const item of items) {
-          const nodePointer = this.createNodePointer(item, true);
-          state.iterableItems.push(nodePointer);
-          if (item instanceof HTMLElement) {
-            ids.push(nodePointer.id);
-          }
-        }
+      } else if (indices.length) {
+        state.iterableNodePointerIndices = indices;
       }
     }
 
