@@ -1,4 +1,7 @@
 import * as Path from 'path';
+import * as Fs from 'node:fs';
+import * as Os from 'node:os';
+import { execFileSync } from 'node:child_process';
 // the TypeScript 5/6 compiler API, which TypeScript 7 does not have (#340)
 import * as ts from 'typescript6';
 
@@ -47,11 +50,19 @@ test('every strict type check turns on noImplicitAny (#245)', () => {
 
 test('the published emulator finds its data where copy:dist puts it (#59)', () => {
   const scripts: Record<string, string> = require(Path.join(rootDir, 'package.json')).scripts;
-  const copy = scripts['copy:dist'].match(
-    /cp -r "emulator-data" "build-dist\/plugins\/default-browser-emulator\/([^"]+)"/,
-  );
-  expect(copy).toBeTruthy();
-  // build-dist's paths.json is paths.dist.json (tools/repo-tools/adjustPaths)
-  const distPaths = require(Path.join(rootDir, 'plugins/default-browser-emulator/paths.dist.json'));
-  expect(Path.normalize(distPaths['emulator-data'])).toBe(Path.normalize(copy![1]));
+  const script = 'scripts/copy-dist-data.js';
+  expect(scripts['copy:dist'].split(' && ')).toContain('node ' + script);
+  const root = Fs.mkdtempSync(Path.join(Os.tmpdir(), 'hero-packaging-'));
+  try {
+    // Read the marker through the same path the published package uses.
+    const pkg = 'plugins/default-browser-emulator';
+    const paths = require(Path.join(rootDir, pkg, 'paths.dist.json'));
+    Fs.mkdirSync(Path.join(root, 'emulator-data'));
+    Fs.writeFileSync(Path.join(root, 'emulator-data', 'marker'), 'present');
+    execFileSync(process.execPath, [Path.join(rootDir, script)], { cwd: root });
+    const data = Path.resolve(root, 'build-dist', pkg, paths['emulator-data']);
+    expect(Fs.readFileSync(Path.join(data, 'marker'), 'utf8')).toBe('present');
+  } finally {
+    Fs.rmSync(root, { recursive: true, force: true });
+  }
 });

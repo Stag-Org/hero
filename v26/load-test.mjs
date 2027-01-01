@@ -18,7 +18,18 @@ const scope =
     }
   }) || '@stag-org';
 
-const pkgs = [
+// Use the workspace manifest for this fork. Some packages expose only subpaths.
+const probes = {
+  'awaited-dom': 'awaited-dom/base/StateMachine',
+  commons: 'commons/lib/utils',
+  'hero-interfaces': 'hero-interfaces/IDomChangeEvent',
+  'unblocked-specification': 'unblocked-specification/agent/browser/IBrowser',
+};
+const workspacePackages = Object.keys(createRequire(import.meta.url)('./package.json').dependencies)
+  .filter(name => name.startsWith('@stag-org/'))
+  .map(name => name.split('/')[1])
+  .map(name => probes[name] ?? name);
+const upstreamPackages = [
   'commons/lib/utils',
   'net',
   'js-path',
@@ -35,7 +46,8 @@ const pkgs = [
   'hero',
   'hero-core',
   'hero-playground',
-].map(p => `${scope}/${p}`);
+];
+const pkgs = (scope === '@stag-org' ? workspacePackages : upstreamPackages).map(p => `${scope}/${p}`);
 console.log('package scope:', scope);
 
 let failed = 0;
@@ -48,7 +60,9 @@ for (const p of pkgs) {
     console.log('CJS FAIL', p, '->', e.code || '', e.message.split('\n')[0]);
   }
 }
-for (const p of [`${scope}/hero`, `${scope}/hero-core`]) {
+const esmPackages = [`${scope}/hero`, `${scope}/hero-core`];
+if (scope === '@stag-org') esmPackages.push(`${scope}/hero-playground`);
+for (const p of esmPackages) {
   try {
     const url = pathToFileURL(req.resolve(p)).href.replace(/index\.(cjs|js)$/, 'index.mjs');
     const m = await import(url);

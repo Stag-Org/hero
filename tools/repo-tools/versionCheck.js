@@ -27,6 +27,7 @@ for (const pkgPath of Array.from(pkgPaths)) {
   checkDependencies('dependency', pkg?.dependencies, pkgPath);
   checkDependencies('devDependency', pkg?.devDependencies, pkgPath);
   checkDependencies('peerDependencies', pkg?.peerDependencies, pkgPath);
+  checkDependencies('optionalDependencies', pkg?.optionalDependencies, pkgPath);
   // a check leaves the manifests as they are; only "fix" rewrites them (#248)
   if (shouldFix) Fs.writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n');
 }
@@ -39,6 +40,7 @@ for (const sourcePkgPath of Array.from(pkgPaths)) {
     checkDependencies('dependency', pkg?.dependencies, pkgPath);
     checkDependencies('devDependency', pkg?.devDependencies, pkgPath);
     checkDependencies('peerDependencies', pkg?.peerDependencies, pkgPath);
+    checkDependencies('optionalDependencies', pkg?.optionalDependencies, pkgPath);
     if (shouldFix) Fs.writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n');
   }
 }

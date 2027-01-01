@@ -622,6 +622,11 @@ export default class Session
     }
 
     this.events.close();
+    try {
+      this.commandRecorder.finishSessionClose(hookFailure?.error);
+    } catch (error) {
+      this.logger.warn('Session.closeCommandError', { error });
+    }
     this.commandRecorder.cleanup();
     this.plugins.cleanup();
 

@@ -265,7 +265,14 @@ export default class MirrorPage extends TypedEventEmitter<{
             url: loadingDocument.url,
           });
         }
-        const loader = await this.page.navigate(loadingDocument.url);
+        // A fragment-only navigation reuses the old document and its node IDs.
+        const target = loadingDocument.url;
+        const current = this.page.mainFrame.url;
+        if (target.includes('#') && current?.split('#')[0] === target.split('#')[0]) {
+          const blank = await this.page.navigate('about:blank');
+          await this.page.mainFrame.waitForLifecycleEvent('DOMContentLoaded', blank.loaderId);
+        }
+        const loader = await this.page.navigate(target);
 
         this.emit('goto', { url: loadingDocument.url, loaderId: loader.loaderId });
         await this.page.mainFrame.waitForLifecycleEvent('DOMContentLoaded', loader.loaderId);
