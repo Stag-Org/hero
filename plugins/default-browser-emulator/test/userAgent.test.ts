@@ -437,9 +437,10 @@ self.addEventListener('message', async event => {
     expect(windowScope.userAgent).toBe(dedicatedWorker.userAgent);
     expect(windowScope.userAgent).toBe(serviceWorker.userAgent);
     expect(windowScope.userAgent).toBe(sharedWorker.userAgent);
-    expect(windowScope.memory).toBe(dedicatedWorker.memory);
-    expect(windowScope.memory).toBe(serviceWorker.memory);
-    expect(windowScope.memory).toBe(sharedWorker.memory);
+    expect(windowScope.deviceMemory).toEqual(expect.any(Number));
+    expect(windowScope.deviceMemory).toBe(dedicatedWorker.deviceMemory);
+    expect(windowScope.deviceMemory).toBe(serviceWorker.deviceMemory);
+    expect(windowScope.deviceMemory).toBe(sharedWorker.deviceMemory);
     await agent.close();
   });
 });

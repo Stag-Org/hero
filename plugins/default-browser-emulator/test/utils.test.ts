@@ -141,3 +141,12 @@ test('gives each session its own script name and hidden key (#43)', () => {
   expect(script.match(/\/\/# sourceURL=.*/g)).toEqual([`//# sourceURL=${first.scriptName}`]);
   expect(first.scriptName).not.toContain(first.hiddenKey);
 });
+
+test('a custom script without a callback needs no callback registration', () => {
+  const builder = new DomOverridesBuilder();
+  builder.addPageScript('void 0;', {});
+  expect(builder.build().callbacks).toHaveLength(0);
+  const fn = vi.fn();
+  builder.addPageScript('void 0;', { callbackName: 'observe' }, fn);
+  expect(builder.build().callbacks).toEqual([{ name: 'observe', fn }]);
+});
