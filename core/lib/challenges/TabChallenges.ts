@@ -74,6 +74,15 @@ export default class TabChallenges {
     const isMainFrame = !resource.frameId || resource.frameId === this.tab.mainFrameId;
     if (isMainFrame) {
       if (resource.isRedirect) return;
+      // An unattended challenge belongs to the document that produced it.
+      if (
+        !this.isWaiting &&
+        this.active &&
+        this.lastMainDocument &&
+        this.lastMainDocument.id !== resource.id
+      ) {
+        this.resolve(this.active, 'failed', false, 'hero');
+      }
       this.lastMainDocument = resource;
     }
     try {
@@ -89,6 +98,7 @@ export default class TabChallenges {
   public async detect(): Promise<IActiveChallenge | null> {
     if (this.tab.isClosing) return null;
     const input = await this.getDetectionInput();
+    if (this.tab.isClosing) return null;
     for (const detector of this.getDetectors()) {
       let detected: IDetectedChallenge | null;
       try {
@@ -107,13 +117,21 @@ export default class TabChallenges {
         return this.active;
       }
       if (this.active) {
-        // a different challenge replaced the one being tracked: that one ended without passing
-        this.resolve(this.active, 'failed', false, 'hero');
+        // A subframe on the successful replacement document has a separate
+        // lifetime from the previous main-document result.
+        const status = this.lastMainDocument?.response?.statusCode ?? 0;
+        const replacedDocument =
+          this.active.kind === 'interstitial' &&
+          detected.kind === 'widget' &&
+          this.active.documentResourceId !== this.lastMainDocument?.id &&
+          status >= 200 &&
+          status < 300;
+        this.resolve(this.active, replacedDocument ? 'passed' : 'failed', false, 'hero');
       }
       this.active = {
         ...detected,
         url: input.document?.url ?? this.tab.url,
-        detectedAt: Date.now(),
+        detectedAt: Math.max(Date.now(), (this.results.at(-1)?.detectedAt ?? 0) + 1),
         documentResourceId:
           detected.kind === 'interstitial' ? this.lastMainDocument?.id : undefined,
       };
@@ -156,7 +174,10 @@ export default class TabChallenges {
     const handler = this.getHandler();
     if (handler) {
       handledBy = 'handler';
-      const outcome = await handler({ ...challenge }, this.tab);
+      const outcome = await this.waitForHandler(handler, challenge, deadline);
+      if (this.tab.isClosing) throw new CanceledPromiseError('The tab is closing');
+      if (this.active !== challenge)
+        return this.results.find(x => x.detectedAt === challenge.detectedAt) ?? null;
       if (outcome) return this.resolve(challenge, outcome, false, handledBy);
     }
 
@@ -165,9 +186,7 @@ export default class TabChallenges {
       if (this.tab.isClosing) throw new CanceledPromiseError('The tab is closing');
       if (this.active !== challenge) {
         // resolved by a navigation (or replaced by another challenge)
-        const last = this.results[this.results.length - 1];
-        if (last && last.detectedAt === challenge.detectedAt) return last;
-        return this.waitForChallenge({ timeoutMs: deadline - Date.now() });
+        return this.results.find(x => x.detectedAt === challenge.detectedAt) ?? null;
       }
       if (await this.isCleared(challenge)) {
         return this.resolve(challenge, 'passed', didClick, handledBy);
@@ -181,6 +200,29 @@ export default class TabChallenges {
       return this.resolve(challenge, 'passed', didClick, handledBy);
     }
     return this.resolve(challenge, didClick ? 'failed' : 'timeout', didClick, handledBy);
+  }
+
+  private async waitForHandler(
+    handler: IChallengeHandler,
+    challenge: IActiveChallenge,
+    deadline: number,
+  ): Promise<IChallengeOutcome | void> {
+    if (this.tab.isClosing) throw new CanceledPromiseError('The tab is closing');
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) return 'timeout';
+    let timer: NodeJS.Timeout | undefined;
+    let cancel: () => void;
+    const limit = new Promise<IChallengeOutcome>((resolve, reject) => {
+      cancel = () => reject(new CanceledPromiseError('The tab is closing'));
+      this.tab.once('close', cancel);
+      timer = setTimeout(() => resolve('timeout'), remaining);
+    });
+    try {
+      return await Promise.race([handler({ ...challenge }, this.tab), limit]);
+    } finally {
+      clearTimeout(timer);
+      this.tab.off('close', cancel!);
+    }
   }
 
   private async detectAfterLoad(timeoutMs: number): Promise<IActiveChallenge | null> {
@@ -200,6 +242,7 @@ export default class TabChallenges {
     didClick: boolean,
     handledBy: IChallengeResult['handledBy'],
   ): IChallengeResult {
+    if (this.tab.isClosing) throw new CanceledPromiseError('The tab is closing');
     const existing = this.results.find(x => x.detectedAt === challenge.detectedAt);
     if (existing) return existing;
     const now = Date.now();
