@@ -1,7 +1,7 @@
 import Database = require('better-sqlite3');
 import Log from '@stag-org/commons/lib/Logger';
 import SqliteTable from '@stag-org/commons/lib/SqliteTable';
-import { Database as SqliteDatabase, Transaction } from 'better-sqlite3';
+import { Database as SqliteDatabase } from 'better-sqlite3';
 import * as fs from 'fs';
 import * as Path from 'path';
 import env from '../env';
@@ -12,7 +12,7 @@ const { log } = Log(module);
 export default class NetworkDb {
   public readonly certificates: CertificatesTable;
   private db: SqliteDatabase | null;
-  private readonly batchInsert: Transaction;
+  private readonly batchInsert: () => void;
   private readonly saveInterval: NodeJS.Timeout;
   private readonly tables: SqliteTable<any>[] = [];
 
@@ -22,7 +22,13 @@ export default class NetworkDb {
     } catch {}
     this.db = new Database(Path.join(databaseDir, 'network.db'));
     this.certificates = new CertificatesTable(this.db);
-    this.saveInterval = setInterval(this.flush.bind(this), 5e3).unref();
+    this.saveInterval = setInterval(() => {
+      try {
+        this.flush();
+      } catch (error) {
+        log.error('NetworkDb.flushError', { sessionId: null, error });
+      }
+    }, 5e3).unref();
     if (env.enableSqliteWal) {
       this.db.unsafeMode(false);
       this.db.pragma('journal_mode = WAL');
@@ -31,26 +37,7 @@ export default class NetworkDb {
 
     this.tables = [this.certificates];
 
-    this.batchInsert = this.db.transaction(() => {
-      for (const table of this.tables) {
-        try {
-          table.runPendingInserts();
-        } catch (error) {
-          if (
-            String(error).match(/attempt to write a readonly database/) ||
-            String(error).match(/database is locked/)
-          ) {
-            clearInterval(this.saveInterval);
-            this.db = null;
-          }
-          log.error('NetworkDb.flushError', {
-            sessionId: null,
-            error,
-            table: table.tableName,
-          });
-        }
-      }
-    });
+    this.batchInsert = SqliteTable.createBatchWriter(this.db, this.tables);
   }
 
   public close(): void {
@@ -65,6 +52,6 @@ export default class NetworkDb {
 
   public flush(): void {
     if (!this.db || this.db.readonly) return;
-    this.batchInsert.immediate();
+    this.batchInsert();
   }
 }
