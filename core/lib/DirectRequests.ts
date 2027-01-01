@@ -310,6 +310,7 @@ export default class DirectRequests {
         method: context.method,
         headers: context.requestHeaders,
         timestamp: context.requestTime ?? startTime,
+        postDataTooLargeToRecord: context.requestPostDataTooLargeToRecord,
       },
     };
     if (context.status) {
@@ -317,6 +318,10 @@ export default class DirectRequests {
         ...event.response,
         url: context.url.href,
       };
+    }
+    if (body && body.length > session.mitmRequestSession.maxRecordedBodyBytes) {
+      if (meta.response) meta.response.bodyTooLargeToRecord = true;
+      body = undefined;
     }
     session.db.resources.insert(
       undefined,

@@ -165,3 +165,13 @@ test('redirects handle mixed case locations and exclude non-followed statuses', 
   expect(location(300)).toBeUndefined();
   expect(location(305)).toBeUndefined();
 });
+
+test('an error after releasing a socket cannot abort its next borrower', () => {
+  const socket = { close: vi.fn() };
+  const direct = Object.assign(Object.create(DirectHttpRequest.prototype), {
+    released: true,
+    context: { proxyToServerMitmSocket: socket },
+  });
+  direct.abort();
+  expect(socket.close).not.toHaveBeenCalled();
+});

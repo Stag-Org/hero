@@ -86,6 +86,7 @@ export default class MitmRequestAgent {
 
     await this.assignSocket(ctx, requestSettings as any);
 
+    this.checkActive(ctx);
     ctx.cacheHandler?.onRequest();
 
     ctx.setState(ResourceState.BeforeSendRequest);
@@ -114,6 +115,11 @@ export default class MitmRequestAgent {
 
     requestSettings.headers = ctx.requestHeaders;
     return this.http1Request(ctx, requestSettings);
+  }
+
+  private checkActive(ctx: IMitmRequestContext): void {
+    if (this.isClosed || this.session.isClosing || ctx.requestCanceled)
+      throw new CanceledPromiseError('Request canceled before dispatch');
   }
 
   public freeSocket(ctx: IMitmRequestContext): void {
@@ -173,6 +179,8 @@ export default class MitmRequestAgent {
 
     const dnsLookupTime = new Date();
     const ipIfNeeded = await session.lookupDns(options.host);
+    if (this.isClosed || session.isClosing)
+      throw new CanceledPromiseError('The request session closed');
 
     const mitmSocket = new MitmSocket(session.sessionId, session.logger, {
       host: ipIfNeeded || options.host,
@@ -194,7 +202,14 @@ export default class MitmRequestAgent {
       mitmSocket.setProxyUrl(session.upstreamProxyUrl);
     }
 
-    await mitmSocket.connect(this.socketSession, timeoutMillis);
+    try {
+      await mitmSocket.connect(this.socketSession, timeoutMillis);
+      if (this.isClosed || session.isClosing)
+        throw new CanceledPromiseError('The request session closed');
+    } catch (error) {
+      mitmSocket.close();
+      throw error;
+    }
 
     if (options.isWebsocket) {
       mitmSocket.socket?.setNoDelay(true);
@@ -256,6 +271,7 @@ export default class MitmRequestAgent {
     ctx: IMitmRequestContext,
     requestSettings: http.RequestOptions,
   ): Promise<http.ClientRequest> {
+    this.checkActive(ctx);
     const httpModule = ctx.isSSL ? https : http;
     ctx.setState(ResourceState.CreateProxyToServerRequest);
 
@@ -341,11 +357,16 @@ export default class MitmRequestAgent {
   /////// ////////// Http2 helpers //////////////////////////////////////////////////////////////////
 
   private async http2Request(ctx: IMitmRequestContext): Promise<http2.ClientHttp2Stream> {
+    this.checkActive(ctx);
     const client = await this.createHttp2Session(ctx);
+    this.checkActive(ctx);
     ctx.setState(ResourceState.CreateProxyToServerRequest);
     // Node ignores priority options since 24.2 and 22.23 (DEP0194). The MITM socket adds Chrome's stream priority
     // to each HEADERS frame instead, from the request's `priority` header (mitm-socket/go/h2_priority.go, #47).
-    return client.request(ctx.requestHeaders, { waitForTrailers: true });
+    return client.request(ctx.requestHeaders, {
+      waitForTrailers: true,
+      ...(ctx.method === 'DELETE' ? { endStream: false } : {}),
+    });
   }
 
   private async createHttp2Session(ctx: IMitmRequestContext): Promise<ClientHttp2Session> {
