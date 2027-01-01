@@ -100,6 +100,7 @@ export default class Interactor implements IInteractionsHelper {
   private isReady?: Promise<void>;
 
   private readonly frame: Frame;
+  private readonly rearmByResult = new WeakMap<IMouseResult, () => Promise<INodeVisibility>>();
   private readonly typing = new WeakSet<IResolvablePromise>();
 
   public isTyping(pending: IResolvablePromise): boolean {
@@ -258,7 +259,11 @@ export default class Interactor implements IInteractionsHelper {
     const mouseListener = new MouseListener(this.frame, nodeId);
     const nodeVisibility = await mouseListener.register();
 
-    let mouseResult: IMouseResult;
+    let mouseResult: IMouseResult | undefined;
+    const rearm = (): Promise<INodeVisibility> => {
+      mouseResult = undefined;
+      return mouseListener.register();
+    };
 
     return {
       nodeVisibility,
@@ -266,6 +271,7 @@ export default class Interactor implements IInteractionsHelper {
         if (mouseResult) return mouseResult;
 
         mouseResult = await mouseListener.didTriggerMouseEvent();
+        this.rearmByResult.set(mouseResult, rearm);
         mouseResult.didStartInteractWithPaintingStable =
           this.preInteractionPaintStableStatus?.isStable === true;
         return mouseResult;
@@ -367,13 +373,23 @@ export default class Interactor implements IInteractionsHelper {
 
         // a double click is two presses: the first reports detail 1 (and fires a click), the second detail 2
         if (command === InteractionCommand.doubleclick) {
+          let first: IMouseResult | undefined;
           await this.mouse.down({ button, clickCount: 1 });
           try {
             if (delayMillis) await waitFor(delayMillis, resolvable);
+            first = await mouseResultVerifier?.();
+            if (first && !first.didClickLocation) break;
           } finally {
             await this.mouse.up({ button, clickCount: 1 });
           }
           if (delayMillis) await waitFor(delayMillis, resolvable);
+          // A click handler can replace the target. Arm the original node
+          // again and retire the check without pressing if it disappeared.
+          const rearm = first && this.rearmByResult.get(first);
+          if (rearm && !(await rearm()).isClickable) {
+            await mouseResultVerifier?.();
+            break;
+          }
         }
 
         let release = command === InteractionCommand.clickUp;
