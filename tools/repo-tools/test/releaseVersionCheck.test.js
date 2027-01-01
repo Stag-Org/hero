@@ -38,3 +38,11 @@ void test('checks the version it is given instead of lerna.json', () => {
   ]);
   assert.equal(status, 1);
 });
+
+void test('a missing built workspace blocks promotion', () => {
+  const { checkReleaseVersions } = require('../releaseVersionCheck');
+  assert.throws(
+    () => checkReleaseVersions(fixtureDir, '1.0.0', Path.join(fixtureDir, 'absent')),
+    /Missing or mismatched built package/,
+  );
+});

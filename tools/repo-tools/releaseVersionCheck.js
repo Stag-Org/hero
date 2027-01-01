@@ -30,10 +30,19 @@ function readPublishedPackages(rootDir) {
  * Every way the published packages differ from `version`: a package with another version, or one
  * that depends on another published package at another version.
  */
-function checkReleaseVersions(rootDir, version) {
+function checkReleaseVersions(rootDir, version, builtDir) {
   const packages = readPublishedPackages(rootDir);
   if (!packages.length) throw new Error(`No published packages found in ${rootDir}`);
 
+  if (builtDir) {
+    for (const item of packages) {
+      const manifest = readJson(builtDir, item.dir, 'package.json');
+      if (!manifest || manifest.private || manifest.name !== item.manifest.name)
+        throw new Error('Missing or mismatched built package ' + item.dir);
+      item.manifest = manifest;
+      item.fileOf = () => item.dir + '/package.json';
+    }
+  }
   const names = new Set(packages.map(x => x.manifest.name));
   const mismatches = [];
   for (const { dir, manifest, fileOf } of packages) {

@@ -11,7 +11,7 @@ const { checkReleaseVersions } = require('../releaseVersionCheck');
 const rootDir = process.cwd();
 const version =
   process.argv[2] || JSON.parse(readFileSync(`${rootDir}/lerna.json`, 'utf8')).version;
-const { packages, mismatches } = checkReleaseVersions(rootDir, version);
+const { packages, mismatches } = checkReleaseVersions(rootDir, version, process.argv[3]);
 
 for (const { file, message } of mismatches) {
   console.log(

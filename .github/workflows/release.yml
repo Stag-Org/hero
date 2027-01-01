@@ -191,10 +191,9 @@ jobs:
           assets=(*.gz connect.checksum)
           if gh release view "v$VERSION" >/dev/null 2>&1; then
             echo "//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}" >> ~/.npmrc
-            if npm view "@stag-org/unblocked-agent-mitm-socket@$VERSION" version --registry https://npm.pkg.github.com >/dev/null 2>&1; then
-              echo "::error::@stag-org/unblocked-agent-mitm-socket@$VERSION is already published with this release's connect.checksum: the release's binaries must not be replaced. Release a new version instead."
-              exit 1
-            fi
+            # Refuse to overwrite assets unless the registry returns a complete version list.
+            versions="$(npm view @stag-org/unblocked-agent-mitm-socket versions --json --registry https://npm.pkg.github.com)"
+            node -e 'const versions=JSON.parse(process.argv[1]); if(!Array.isArray(versions)||!versions.length||versions.some(v=>typeof v!=="string")||versions.includes(process.env.VERSION)) throw Error("Cannot confirm that the socket version is unpublished")' "$versions"
             gh release upload "v$VERSION" "${assets[@]}" --clobber
             gh release edit "v$VERSION" --draft=false
           else

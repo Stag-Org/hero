@@ -24,6 +24,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: hero-package-promotion
+  cancel-in-progress: false
+
 jobs:
   publish:
     name: Publish ${{ inputs.ref }}
@@ -73,6 +77,8 @@ jobs:
         env:
           REF: ${{ inputs.ref }}
         run: |
+          node tools/repo-tools/bin/release-version-check.js "${REF#v}"
+          node tools/repo-tools/bin/release-version-check.js "${REF#v}" build-dist
           version=$(node -p "require('./lerna.json').version")
           if [ "v$version" != "$REF" ]; then
             echo "::error::lerna.json has version $version, but the tag is $REF"
@@ -104,18 +110,25 @@ jobs:
         working-directory: build-dist
         run: |
           set -euo pipefail
-          for manifest in $(find . -name package.json -not -path '*/node_modules/*' -not -path './package.json' | sort); do
-            dir=$(dirname "$manifest")
-            read -r name version private <<<"$(node -p "const p=require('$manifest'); [p.name, p.version, !!p.private].join(' ')")"
-            if [ "$private" = "true" ] || [[ "$name" != @stag-org/* ]]; then continue; fi
-            # its own version, published by the repo-tools job below (tsconfig.dist.json leaves it out of build-dist)
-            if [ "$name" = "@stag-org/repo-tools" ]; then continue; fi
-            if pnpm view "$name@$version" version >/dev/null 2>&1; then
-              echo "$name@$version is already published"
-              continue
+          # Only the manifests validated above are candidates for publication.
+          list=$(mktemp)
+          node -e "for(const p of require('../tools/repo-tools/releaseVersionCheck').readPublishedPackages('..')) console.log(p.dir)" > "$list"
+          test -s "$list"
+          packages=()
+          while IFS= read -r dir; do
+            spec=$(node -p 'const p=require("./"+process.argv[1]+"/package.json");p.name+"@"+p.version' "$dir")
+            packages+=("$spec")
+            if ! npm view "$spec" version --registry https://npm.pkg.github.com >/dev/null 2>&1; then
+              (cd "$dir" && pnpm publish --tag "staging-$GITHUB_RUN_ID" --no-git-checks)
             fi
-            echo "Publishing $name@$version"
-            (cd "$dir" && pnpm publish --tag latest --no-git-checks)
+          done < "$list"
+          for spec in "${packages[@]}"; do
+            actual="$(npm view "$spec" version --registry https://npm.pkg.github.com)"
+            test "$actual" = "${spec##*@}"
+          done
+          # A retry promotes the whole set, including uploads from an earlier attempt.
+          for spec in "${packages[@]}"; do
+            npm dist-tag add "$spec" latest --registry https://npm.pkg.github.com
           done
 
   repo-tools:

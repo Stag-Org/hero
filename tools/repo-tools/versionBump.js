@@ -4,6 +4,12 @@ const { readWorkspaceGlobs } = require('./workspaces');
 
 const baseDir = process.cwd();
 const pkgJson = readFileSync(`${baseDir}/package.json`, 'utf-8');
+function defaultBump() {
+  const current = workspaces.length
+    ? JSON.parse(readFileSync(`${baseDir}/lerna.json`, 'utf8')).version
+    : JSON.parse(pkgJson).version;
+  return current?.includes('-') ? 'prerelease' : 'patch';
+}
 const workspaces = readWorkspaceGlobs(baseDir).filter(
   x => !x.startsWith('..') && !x.includes('/build'),
 );
@@ -23,7 +29,7 @@ function restorePackageJson() {
 
 (async () => {
   if (!workspaces.length) {
-    const versionArgs = [process.argv[2] ?? 'patch'];
+    const versionArgs = [process.argv[2] ?? defaultBump()];
     check(
       spawnSync('pnpm', ['version', ...versionArgs, '--no-git-tag-version'], {
         cwd: baseDir,
@@ -50,7 +56,7 @@ function restorePackageJson() {
       'exec',
       'lerna',
       'version',
-      process.argv[2] ?? 'patch',
+      process.argv[2] ?? defaultBump(),
       '--conventional-commits',
       // CHANGELOG.md at the root is the only changelog, written by hand (RELEASING.md)
       '--no-changelog',
