@@ -66,11 +66,7 @@ Shut down the Pool, all Agents and Mitm services.
 
 #### **ReturnType**: void
 
-### pool.hook(hooks)
-
-Adds hooks to the Plugins.
-
-#### **ReturnType**: void
+Register hooks on an individual Agent with `agent.hook(hooks)` before opening it.
 
 ## Events
 

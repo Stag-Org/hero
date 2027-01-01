@@ -45,9 +45,9 @@ Creates a new BrowserContext.
   - isIncognito `boolean` Whether to launch an incognito window. Defaults to `true`.
   - commandMarker `ICommandMarker` Optional object to keep track of command checkpoints.
 
-### getContext(id): BrowserContext
+### browserContextsById.get(id): BrowserContext | undefined
 
-Gets a BrowserContext by id. If no id is provided, returns the default Browser Context (eg, non-incognito)
+Pass a context ID or use `undefined` for the default context. A missing key returns `undefined`.
 
 ## Hooks
 

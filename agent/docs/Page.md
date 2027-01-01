@@ -11,7 +11,7 @@ Pages must be created from a [BrowserContext](./BrowserContext.md#newpageoptions
 ## Properties
 
 - id `string` A Devtools TargetId for the Page.
-- pageId `number` Assigned, auto-incrementing ID for the Page.
+- tabId `number` Assigned, auto-incrementing ID for the Page.
 - devtoolsSession [DevtoolsSession](./DevtoolsSession.md) A DevtoolsSession bound to this Page.
 - mainFrame [Frame](./Frame.md) The main Frame of the page. This Frame and Id will remain consistent for a given Page.
 - frames [Frame[]](./Frame.md) List of active Frames (eg, still attached to the DOM).
@@ -99,7 +99,7 @@ Add a new script to run on all new Frames created from this Page, as well as bef
 - isolateFromWebpage `boolean`. Should this script run in the same Javascript memory as the main webpage, or should it be isolated. NOTE: to manipulate the default DOM objects and methods, you must set this flag to `false`. Defaults to `true`.
 - callbacks `object`. Optional callback function details
   - \<key\> `string`. The name of the callback function
-  - \<value\> `(identifier: string, frameId: string) => void` Optional callback to trigger when this Page Binding is triggered. Will also emit the event `page-callback-triggered`.
+  - \<value\> `(payload: string, frame: IFrame) => Promise<void> | void` Optional callback to trigger when this Page Binding is triggered. Will also emit the event `page-callback-triggered`.
 
 ### removeDocumentScript(scriptId): Promise<void>
 
@@ -139,7 +139,7 @@ Navigates the main [Frame](./Frame.md) to a url. Returns the "LoaderId" of the n
 
 - url `string`. The url to load.
 - options
-  - referer `string`. Optional referer to list in the initial HTTP request.
+  - referrer `string`. Optional referrer to list in the initial HTTP request.
 
 ### page.goto(url, options): Promise<IResourceMeta>
 
@@ -160,12 +160,12 @@ Wait for the load status of the main [Frame](./Frame.md) to complete.
 
 #### **Arguments**:
 
-- status `NavigationRequested | HttpRequested | HttpResponsed | HttpRedirected | DomContentLoaded | PaintingStable` The load status event to wait for.
+- status `NavigationRequested | HttpRequested | HttpResponded | HttpRedirected | DomContentLoaded | PaintingStable` The load status event to wait for.
 - options `object`
-  - timeoutMs `number`. Timeout in milliseconds. Default `30,000`.
+  - timeoutMs `number`. Timeout in milliseconds. Default `60,000`.
   - sinceCommandId `number`. A `commandId` from which to look for status changed.
 
-#### **Returns** `Promise<void>`
+#### **Returns** `Promise<INavigation | undefined>`
 
 The following are possible statuses and their meanings:
 

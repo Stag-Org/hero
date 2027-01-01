@@ -71,7 +71,7 @@ Low-level Devtools Protocol level method to wait for a raw Lifecycle event to oc
 - loaderId? `string`. Optional loaderId to specifically wait for. Defaults to the `activeLoaderId`.
 - timeoutMs `number`. Timeout in milliseconds. Default `30,000`.
 
-### frame.waitForLoad(options): Promise<INavigation>
+### frame.waitForLoad(options): Promise<INavigation | undefined>
 
 Wait for the load status of this Frame to complete (if not already completed).
 
@@ -79,10 +79,10 @@ Wait for the load status of this Frame to complete (if not already completed).
 
 - options `object`
   - loadStatus `LoadStatus` The load status event to wait for. Default `JavascriptReady`
-  - timeoutMs `number`. Timeout in milliseconds. Default `30,000`.
+  - timeoutMs `number`. Timeout in milliseconds. Default `60,000`.
   - sinceCommandId `number`. A `commandId` from which to look for status changed.
 
-#### **Returns** `Promise<INavigation>` The navigation that fulfilled this request.
+#### **Returns** `Promise<INavigation | undefined>` The navigation that fulfilled this request.
 
 The following are possible `LoadStatuses` and their meanings:
 
@@ -204,17 +204,7 @@ Wait for a Navigation Loader to complete.
 
 Waits until the default loader has activated.
 
-### frame.getActiveContextId(): Promise<number>
-
-Gets the default Execution Context Id (to use in low-level `Runtime.evaluate` calls).
-
-### frame.waitForActiveContextId(isolatedFromWebPage): Promise<number>
-
-Wait until an Execution Context Id has been created. If `isolatedFromWebPage` is true, waits until the `__agent_world__` isolated execution context is created for the current Frame.
-
-#### **Arguments**:
-
-- isolatedFromWebPage `boolean`. Should wait for the isolated context to be available.
+For isolated execution use `frame.evaluate(expression, { isolateFromWebPageEnvironment: true })`. Frame manages the execution context internally.
 
 ## Hooks
 
