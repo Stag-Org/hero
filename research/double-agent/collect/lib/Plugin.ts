@@ -169,18 +169,16 @@ export default abstract class Plugin extends EventEmitter implements IPlugin {
   }
 
   public async stop(): Promise<void> {
-    await Promise.all([
-      this.http2Server?.stop(),
-      this.httpServer?.stop(),
-      this.httpsServer?.stop(),
-    ]);
-    for (const server of [this.http2Server, this.httpServer, this.httpsServer]) {
-      if (server) releasePort(server.port);
-    }
-    for (const tls of Object.values(this.tlsServerBySessionId)) {
-      await tls.stop();
-      releasePort(tls.port);
-    }
+    const servers = { http2: this.http2Server, http: this.httpServer, https: this.httpsServer };
+    await Promise.all(
+      Object.entries(servers).map(async ([protocol, server]) => {
+        if (!server) return;
+        await server.stop();
+        releasePort(server.port);
+        this.emit(`${protocol}-stopped`);
+      }),
+    );
+    for (const id of Object.keys(this.tlsServerBySessionId)) await this.closeServersForSession(id);
   }
 
   public async closeServersForSession(sessionId: string): Promise<void> {
@@ -188,6 +186,7 @@ export default abstract class Plugin extends EventEmitter implements IPlugin {
     await this.tlsServerBySessionId[sessionId].stop();
     releasePort(this.tlsServerBySessionId[sessionId].port);
     delete this.tlsServerBySessionId[sessionId];
+    this.emit('tls-stopped');
   }
 
   public getServer(

@@ -19,9 +19,14 @@ export default class PuppeteerRunnerFactory implements IRunnerFactory {
 
   public async spawnRunner(assignment: IAssignment): Promise<IRunner> {
     const browserContext = await this.browser.createBrowserContext();
-    const page = await browserContext.newPage();
-    await page.setUserAgent(assignment.userAgentString);
-    return new PuppeteerRunner(page);
+    try {
+      const page = await browserContext.newPage();
+      await page.setUserAgent(assignment.userAgentString);
+      return new PuppeteerRunner(page);
+    } catch (error) {
+      await browserContext.close();
+      throw error;
+    }
   }
 
   public async stopFactory(): Promise<void> {

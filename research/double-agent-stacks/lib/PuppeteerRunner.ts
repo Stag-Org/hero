@@ -40,8 +40,7 @@ export default class PuppeteerRunner extends BaseRunner {
         visible: true,
       });
       console.log('%s Click -- %s', step, page.clickElementSelector);
-      await clickable.click();
-      await this.page.waitForNavigation();
+      await Promise.all([this.page.waitForNavigation(), clickable.click()]);
       console.log('%s Location Changed -- %s', step, page.url);
     }
 
@@ -52,6 +51,6 @@ export default class PuppeteerRunner extends BaseRunner {
   }
 
   async stop(): Promise<void> {
-    await this.page.close();
+    await this.page.browserContext().close();
   }
 }

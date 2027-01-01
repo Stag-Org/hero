@@ -21,7 +21,12 @@ export default class SessionTracker {
     const sessionId = randomBytes(16).toString('hex');
     console.log('CREATED SESSION ', sessionId, userAgentId);
     const session = new Session(sessionId, userAgentId, assignmentType, this, this.pluginDelegate);
-    await session.startServers();
+    try {
+      await session.startServers();
+    } catch (error) {
+      await session.close();
+      throw error;
+    }
 
     this.sessions.set(sessionId, session);
     this.scheduleSessionExpiry(sessionId);
@@ -63,8 +68,8 @@ export default class SessionTracker {
   }
 
   public async shutdown(): Promise<void> {
-    await Promise.allSettled([...this.sessions.values()].map((x) => x.close()));
-    await Promise.allSettled(this.pluginDelegate.plugins.map((x) => x.stop()));
+    await Promise.allSettled([...this.sessions.values()].map(x => x.close()));
+    await Promise.allSettled(this.pluginDelegate.plugins.map(x => x.stop()));
     this.clearAllSessionExpiry();
   }
 

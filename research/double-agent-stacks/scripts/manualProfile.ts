@@ -27,4 +27,7 @@ async function manualProfile(): Promise<void> {
   console.log('Downloaded to %s', `${dataDir}/individual/${userId}`);
 }
 
-manualProfile().catch(console.error);
+manualProfile().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});
