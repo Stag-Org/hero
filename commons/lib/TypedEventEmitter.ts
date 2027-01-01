@@ -14,6 +14,8 @@ export default class TypedEventEmitter<T> extends EventEmitter implements ITyped
 
   #logger?: IBoundLog;
 
+  // Node's once methods synchronously register their own wrapper via on/prependListener.
+  private replayOnce = false;
   private pendingIdCounter = 0;
   private pendingWaitEventsById = new Map<number, IPendingWaitEvent>();
 
@@ -85,10 +87,13 @@ export default class TypedEventEmitter<T> extends EventEmitter implements ITyped
     };
     this.on(eventType, callbackFn);
 
-    return promise.promise.finally(() => {
+    const waiting = promise.promise.finally(() => {
       this.off(eventType, callbackFn);
       this.pendingWaitEventsById.delete(id);
     });
+    // The caller can abandon this wait after racing it against a separate operation.
+    void waiting.catch(() => undefined);
+    return waiting;
   }
 
   public addEventEmitter<Y, K extends keyof T & keyof Y & (string | symbol)>(
@@ -111,6 +116,8 @@ export default class TypedEventEmitter<T> extends EventEmitter implements ITyped
     listenerFn: (this: this, event: T[K]) => any,
     includeUnhandledEvents = false,
   ): this {
+    includeUnhandledEvents ||= this.replayOnce;
+    this.replayOnce = false;
     super.on(eventType, listenerFn);
     // if we're adding an error logger, we can remove the default logger
     if (eventType === 'error' && listenerFn !== (this.defaultErrorLogger as any)) {
@@ -124,15 +131,7 @@ export default class TypedEventEmitter<T> extends EventEmitter implements ITyped
     eventType: K,
     listenerFn: (this: this, event: T[K]) => any,
   ): this {
-    // if we're removing an error logger, we should add back the default logger
-    if (
-      eventType === 'error' &&
-      listenerFn !== (this.defaultErrorLogger as any) &&
-      super.listenerCount(eventType) === 1
-    ) {
-      super.on('error', this.defaultErrorLogger);
-    }
-    return super.off(eventType, listenerFn);
+    return this.removeListener(eventType, listenerFn);
   }
 
   public override once<K extends keyof T & (string | symbol)>(
@@ -140,9 +139,12 @@ export default class TypedEventEmitter<T> extends EventEmitter implements ITyped
     listenerFn: (this: this, event: T[K]) => any,
     includeUnhandledEvents = false,
   ): this {
-    super.once(eventType, listenerFn);
-    this.onEventListenerAdded?.(eventType);
-    return this.replayOrClearMissedEvents(includeUnhandledEvents, eventType);
+    this.replayOnce = includeUnhandledEvents;
+    try {
+      return super.once(eventType, listenerFn);
+    } finally {
+      this.replayOnce = false;
+    }
   }
 
   public override emit<K extends keyof T & (string | symbol)>(
@@ -177,7 +179,11 @@ export default class TypedEventEmitter<T> extends EventEmitter implements ITyped
     eventType: K,
     listenerFn: (this: this, event: T[K]) => any,
   ): this {
-    return super.removeListener(eventType, listenerFn);
+    super.removeListener(eventType, listenerFn);
+    if (eventType === 'error' && !super.listenerCount('error')) {
+      super.on('error', this.defaultErrorLogger);
+    }
+    return this;
   }
 
   public override prependListener<K extends keyof T & (string | symbol)>(
@@ -185,7 +191,13 @@ export default class TypedEventEmitter<T> extends EventEmitter implements ITyped
     listenerFn: (this: this, event: T[K]) => void,
     includeUnhandledEvents = false,
   ): this {
+    includeUnhandledEvents ||= this.replayOnce;
+    this.replayOnce = false;
     super.prependListener(eventType, listenerFn);
+    if (eventType === 'error' && listenerFn !== (this.defaultErrorLogger as any)) {
+      super.off('error', this.defaultErrorLogger);
+    }
+    this.onEventListenerAdded?.(eventType);
     return this.replayOrClearMissedEvents(includeUnhandledEvents, eventType);
   }
 
@@ -194,12 +206,16 @@ export default class TypedEventEmitter<T> extends EventEmitter implements ITyped
     listenerFn: (this: this, event: T[K]) => void,
     includeUnhandledEvents = false,
   ): this {
-    super.prependOnceListener(eventType, listenerFn);
-    return this.replayOrClearMissedEvents(includeUnhandledEvents, eventType);
+    this.replayOnce = includeUnhandledEvents;
+    try {
+      return super.prependOnceListener(eventType, listenerFn);
+    } finally {
+      this.replayOnce = false;
+    }
   }
 
   protected defaultErrorLogger(this: this, error: Error): void {
-    if (this.#logger) this.#logger.error('EventListenerError', error);
+    if (this.#logger) this.#logger.error('EventListenerError', { error });
     else console.warn('EventListenerError', error);
   }
 

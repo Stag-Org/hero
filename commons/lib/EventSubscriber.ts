@@ -20,10 +20,15 @@ export default class EventSubscriber implements IEventSubscriber {
     handler: (...args: Parameters<Func>) => ReturnType<Func>,
     includeUnhandledEvents?: boolean,
   ): IRegisteredEventListener {
-    emitter.on(eventName, handler, includeUnhandledEvents);
     const id = idCounter++;
     const registeredEvent = { id, emitter, eventName, handler };
     this.registeredEventListeners.add(registeredEvent);
+    try {
+      emitter.on(eventName, handler, includeUnhandledEvents);
+    } catch (error) {
+      this.off(registeredEvent);
+      throw error;
+    }
     return registeredEvent;
   }
 
@@ -46,8 +51,13 @@ export default class EventSubscriber implements IEventSubscriber {
       return handler(...args);
     };
     const registeredEvent = { id, emitter, eventName, handler: finalHandler };
-    emitter.once(eventName, finalHandler, includeUnhandledEvents);
     this.registeredEventListeners.add(registeredEvent);
+    try {
+      emitter.once(eventName, finalHandler, includeUnhandledEvents);
+    } catch (error) {
+      this.off(registeredEvent);
+      throw error;
+    }
     return registeredEvent;
   }
 
@@ -69,6 +79,7 @@ export default class EventSubscriber implements IEventSubscriber {
       listener.emitter.off(listener.eventName, listener.handler);
     }
     this.registeredEventListeners.clear();
+    this.groups = {};
   }
 
   group(name: string, ...listeners: IRegisteredEventListener[]): void {
@@ -79,7 +90,8 @@ export default class EventSubscriber implements IEventSubscriber {
   endGroup(name: string): void {
     const events = this.groups[name];
     delete this.groups[name];
-    if (events) this.off(...events);
+    if (events)
+      this.off(...events.filter(event => this.registeredEventListeners.has(event as any)));
   }
 
   private removeHandlerById(id: number): void {

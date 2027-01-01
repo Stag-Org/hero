@@ -78,7 +78,7 @@ export default class FrameEnvironment
 
   public get childFrameEnvironments(): FrameEnvironment[] {
     return [...this.tab.frameEnvironmentsById.values()].filter(
-      x => x.frame.parentId === this.devtoolsFrameId && this.isAttached,
+      x => x.frame.parentId === this.devtoolsFrameId && x.isAttached,
     );
   }
 
@@ -295,7 +295,9 @@ export default class FrameEnvironment
     const domChangesTimestamp = this.lastDomChangeTimestamp;
 
     const elements: IDetachedElement[] = [];
-    if (nodePointer.iterableItems && nodePointer.iterableIsNodePointers) {
+    // A select is iterable over its options but is itself the element to snapshot.
+    const isSelect = nodePointer.type === 'HTMLSelectElement';
+    if (!isSelect && nodePointer.iterableItems && nodePointer.iterableIsNodePointers) {
       for (const item of nodePointer.iterableItems as INodePointer[]) {
         elements.push({
           name,
@@ -312,7 +314,7 @@ export default class FrameEnvironment
           timestamp,
         });
       }
-    } else if (!nodePointer.iterableItems) {
+    } else if (isSelect || !nodePointer.iterableItems) {
       elements.push({
         name,
         nodePointerId: nodePointer.id,
@@ -600,17 +602,24 @@ b) Use the UserProfile feature to set cookies for 1 or more domains before they'
 
       if (action === DomActionType.newDocument || action === DomActionType.location) {
         const url = domChange[1].textContent;
-        documentNavigation = this.navigations.findMostRecentHistory(x => x.finalUrl === url);
+        // HTTP responses do not include the document fragment. In-page
+        // location changes still require a match on the complete URL.
+        if (action === DomActionType.newDocument) {
+          const documentUrl = url?.split('#', 1)[0];
+          documentNavigation = this.navigations.findMostRecentHistory(
+            x =>
+              x.navigationReason !== 'inPage' &&
+              !!documentUrl &&
+              x.finalUrl?.split('#', 1)[0] === documentUrl,
+          );
+          this.lastDomChangeDocumentNavigationId = documentNavigation?.id;
+        } else {
+          documentNavigation = this.navigations.findMostRecentHistory(x => x.finalUrl === url);
+        }
 
         if (documentNavigation) {
           if (action === DomActionType.location && documentNavigation.initiatedTime < timestamp) {
             this.frame.navigations.adjustInPageLocationChangeTime(documentNavigation, timestamp);
-          }
-          if (
-            action === DomActionType.newDocument &&
-            documentNavigation.id > (this.lastDomChangeDocumentNavigationId ?? 0)
-          ) {
-            this.lastDomChangeDocumentNavigationId = documentNavigation.id;
           }
         }
       }
