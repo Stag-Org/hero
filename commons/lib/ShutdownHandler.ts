@@ -84,6 +84,7 @@ export default class ShutdownHandler {
       }
     }
     this.onShutdownFns.push(...keepList);
+    if (keepList.length) this.hasRunHandlers = false;
 
     log.stats('ShutdownHandler.shutdownComplete', {
       signal,
