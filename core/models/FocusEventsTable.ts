@@ -4,6 +4,12 @@ import { FocusEventType, IFocusEvent } from '@stag-org/hero-interfaces/IFocusEve
 
 export default class FocusEventsTable extends SqliteTable<IFocusRecord> {
   constructor(db: SqliteDatabase) {
+    if (!db.readonly) {
+      const columns = db.pragma('table_info(FocusEvents)') as { name: string }[];
+      if (columns.length && !columns.some(column => column.name === 'commandId')) {
+        db.exec('ALTER TABLE FocusEvents ADD COLUMN commandId INTEGER');
+      }
+    }
     super(db, 'FocusEvents', [
       ['tabId', 'INTEGER'],
       ['frameId', 'INTEGER'],
@@ -11,6 +17,7 @@ export default class FocusEventsTable extends SqliteTable<IFocusRecord> {
       ['targetNodeId', 'INTEGER'],
       ['relatedTargetNodeId', 'INTEGER'],
       ['timestamp', 'DATETIME'],
+      ['commandId', 'INTEGER'],
     ]);
   }
 
@@ -21,9 +28,9 @@ export default class FocusEventsTable extends SqliteTable<IFocusRecord> {
     focusEvent: IFocusEvent,
   ): IFocusRecord {
     const [event, targetNodeId, relatedTargetNodeId, timestamp] = focusEvent;
-    const record = [tabId, frameId, event, targetNodeId, relatedTargetNodeId, timestamp];
+    const record = [tabId, frameId, event, targetNodeId, relatedTargetNodeId, timestamp, commandId];
     this.queuePendingInsert(record);
-    return { tabId, frameId, event, targetNodeId, relatedTargetNodeId, timestamp };
+    return { tabId, frameId, event, targetNodeId, relatedTargetNodeId, timestamp, commandId };
   }
 }
 
@@ -34,4 +41,5 @@ export interface IFocusRecord {
   targetNodeId?: number;
   relatedTargetNodeId?: number;
   timestamp: number;
+  commandId?: number | null;
 }
