@@ -403,6 +403,7 @@ export default class FramesManager extends TypedEventEmitter<IFrameManagerEvents
     if ((await this.frameReadiness.get(devtoolsSession)) === false) return;
     if (this.isClosed) return;
     const startUrl = this.main?.url;
+    const previousLoader = this.framesById.get(navigatedEvent.frame.id)?.documentLoaderId;
     const frame = this.recordFrame(devtoolsSession, navigatedEvent.frame);
     // if main frame, clear out other frames
     if (!frame.parentId) {
@@ -410,6 +411,9 @@ export default class FramesManager extends TypedEventEmitter<IFrameManagerEvents
         this.attachedFrameIds.clear();
         this.attachedFrameIds.add(frame.id);
       }
+      this.clearChildFrames();
+    } else if (previousLoader && previousLoader !== navigatedEvent.frame.loaderId) {
+      this.detachDescendants(frame.id);
       this.clearChildFrames();
     }
     frame.onNavigated(navigatedEvent.frame, navigatedEvent);
@@ -449,6 +453,24 @@ export default class FramesManager extends TypedEventEmitter<IFrameManagerEvents
     this.framesById.get(frameId)?.onNavigatedWithinDocument(url);
   }
 
+  private detachDescendants(parentId: string): void {
+    // Remote descendants may never send individual detach events.
+    const children = new Map<string, string[]>();
+    for (const frame of this.framesById.values()) {
+      if (!frame.parentId) continue;
+      const siblings = children.get(frame.parentId) ?? [];
+      siblings.push(frame.id);
+      children.set(frame.parentId, siblings);
+    }
+    const subtree = new Set([parentId]);
+    for (const id of subtree) {
+      for (const child of children.get(id) ?? []) {
+        this.attachedFrameIds.delete(child);
+        subtree.add(child);
+      }
+    }
+  }
+
   private async onFrameDetached(
     devtoolsSession: DevtoolsSession,
     frameDetachedEvent: FrameDetachedEvent,
@@ -465,7 +487,9 @@ export default class FramesManager extends TypedEventEmitter<IFrameManagerEvents
         (parentId !== undefined &&
           devtoolsSession === this.framesById.get(parentId)?.devtoolsSession))
     ) {
+      this.detachDescendants(frameId);
       this.attachedFrameIds.delete(frameId);
+      this.clearChildFrames();
     } else if (reason === 'swap') {
       const frame = this.framesById.get(frameId);
       if (frame) {
