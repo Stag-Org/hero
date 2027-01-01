@@ -174,6 +174,20 @@ function sort() {
     await tab!.session.close();
   });
 
+  it('stores the text of an inline stylesheet exactly once', async () => {
+    koaServer.get('/style-text', ctx => {
+      ctx.body = '<html><head><style>body{color:red}</style></head><body>test</body></html>';
+    });
+    const meta = await connectionToClient.createSession();
+    const tab = Session.getTab(meta)!;
+    Helpers.needsClosing.push(tab.session);
+    await tab.goto(koaServer.baseUrl + '/style-text');
+    await tab.waitForLoad('DomContentLoaded');
+    expect(
+      (await tab.getDomChanges()).filter(x => x.textContent === 'body{color:red}'),
+    ).toHaveLength(1);
+  });
+
   it('detects attribute changes', async () => {
     koaServer.get('/test4', ctx => {
       ctx.body = `<body>

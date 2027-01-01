@@ -484,7 +484,12 @@ class PageEventsRecorder {
 
         // sometimes we get 1 change per attribute - put them all in one change
         const previous = this.domChanges[this.domChanges.length - 1];
-        if (previous && previous[1].id === serial.id) {
+        if (
+          previous &&
+          previous[0] === DomActionType.attribute &&
+          previous[2] === stamp &&
+          previous[1].id === serial.id
+        ) {
           serial = previous[1];
           shouldPushChange = false;
         }
@@ -667,7 +672,7 @@ class PageEventsRecorder {
 
         if (data.tagName === 'STYLE') {
           this.trackStylesheet(element as HTMLStyleElement);
-          data.textContent = element.textContent ?? undefined;
+          // Text nodes carry inline CSS. Assigning it on the parent too duplicates the rule.
         }
 
         if (!this.isListeningForInteractionEvents && !hiddenTags.has(data.tagName)) {

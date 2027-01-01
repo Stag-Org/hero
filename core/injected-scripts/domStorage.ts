@@ -19,64 +19,72 @@ async function exportIndexedDbs(dbNames: string[]) {
     dbNames.map(async name => {
       const openDBRequest = window.indexedDB.open(name);
 
-      const idbDatabase = await new Promise<IDBDatabase>(resolve => {
+      const idbDatabase = await new Promise<IDBDatabase>((resolve, reject) => {
+        openDBRequest.onerror = () => reject(openDBRequest.error);
         openDBRequest.onsuccess = event => {
           resolve((event.target as IDBRequest).result as IDBDatabase);
         };
       });
-      const objectStoreNames = Array.from(idbDatabase.objectStoreNames);
-      if (!objectStoreNames.length) return;
+      try {
+        const objectStoreNames = Array.from(idbDatabase.objectStoreNames);
+        if (!objectStoreNames.length) return;
 
-      const transaction = idbDatabase.transaction(objectStoreNames, 'readonly');
-      const rejectPromise = new Promise<IIndexedDB>((_, reject) => (transaction.onerror = reject));
+        const transaction = idbDatabase.transaction(objectStoreNames, 'readonly');
 
-      const data: NonNullable<IIndexedDB['data']> = {};
-      const db: IIndexedDB = {
-        name,
-        version: idbDatabase.version,
-        objectStores: [],
-        data,
-      };
+        const data: NonNullable<IIndexedDB['data']> = {};
+        const db: IIndexedDB = {
+          name,
+          version: idbDatabase.version,
+          objectStores: [],
+          data,
+        };
 
-      for (const objectStoreName of objectStoreNames) {
-        const store = transaction.objectStore(objectStoreName);
-        db.objectStores.push({
-          name: objectStoreName,
-          indexes: Array.from(store.indexNames).map(idxName => {
-            const index = store.index(idxName);
-            return {
-              name: index.name,
-              keyPath: index.keyPath,
-              unique: index.unique,
-              multiEntry: index.multiEntry,
-            };
-          }),
-          keyPath: store.keyPath,
-          autoIncrement: store.autoIncrement,
-        });
+        for (const objectStoreName of objectStoreNames) {
+          const store = transaction.objectStore(objectStoreName);
+          db.objectStores.push({
+            name: objectStoreName,
+            indexes: Array.from(store.indexNames).map(idxName => {
+              const index = store.index(idxName);
+              return {
+                name: index.name,
+                keyPath: index.keyPath,
+                unique: index.unique,
+                multiEntry: index.multiEntry,
+              };
+            }),
+            keyPath: store.keyPath,
+            autoIncrement: store.autoIncrement,
+          });
 
-        data[objectStoreName] = await readStoreData(store);
+          data[objectStoreName] = await readStoreData(store);
+        }
+        return db;
+      } finally {
+        idbDatabase.close();
       }
-      return Promise.race([db, rejectPromise]);
     }),
   );
 }
 
 async function readStoreData(store: IDBObjectStore) {
   const data: string[] = [];
-  await new Promise<void>(resolve => {
+  await new Promise<void>((resolve, reject) => {
     const cursorQuery = store.openCursor();
     cursorQuery.onsuccess = event => {
       const cursor = (event.target as IDBRequest<IDBCursorWithValue>).result;
       if (cursor) {
         const key = store.keyPath === null ? cursor.key : undefined;
-        data.push(TypeSerializer.stringify({ key, value: cursor.value }));
-        cursor.continue();
+        try {
+          data.push(TypeSerializer.stringify({ key, value: cursor.value }));
+          cursor.continue();
+        } catch (error) {
+          reject(error);
+        }
       } else {
         resolve();
       }
     };
-    cursorQuery.onerror = () => resolve();
+    cursorQuery.onerror = () => reject(cursorQuery.error);
   });
   return data;
 }
