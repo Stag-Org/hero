@@ -91,9 +91,14 @@ console.log(
       source: `Stag-Org/browser-profile-data ${Path.relative(Path.dirname(Path.dirname(profileDir)), profileDir)}/browser-fingerprints.json`,
       vendor: vendorAndRenderer[0],
       renderer: vendorAndRenderer[1],
-      webGl: captured?.parameters && Array.isArray(captured.extensions)
-        ? { parameters: captured.parameters, extensions: captured.extensions, shaderPrecisionFormats: captured.shaderPrecisionFormats ?? {} }
-        : { parameters, extensions, shaderPrecisionFormats },
+      webGl:
+        captured?.parameters && Array.isArray(captured.extensions)
+          ? {
+              parameters: captured.parameters,
+              extensions: captured.extensions,
+              shaderPrecisionFormats: captured.shaderPrecisionFormats ?? {},
+            }
+          : { parameters, extensions, shaderPrecisionFormats },
     },
     null,
     2,
