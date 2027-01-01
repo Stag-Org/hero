@@ -676,7 +676,20 @@ export default class Frame extends TypedEventEmitter<IFrameEvents> implements IF
   }
 
   public onNavigatedWithinDocument(url: string): void {
-    if (this.url === url) return;
+    if (this.url === url) {
+      // History entries can differ only in state. A requested traversal still needs
+      // an acknowledgement, without a new document or a synthetic URL change.
+      const action = this.navigations.initiatedUserAction?.reason;
+      if (this.activeLoaderId && (action === 'goBack' || action === 'goForward')) {
+        this.navigations.initiatedUserAction = undefined;
+        this.emit('frame-navigated', {
+          frame: this,
+          navigatedInDocument: true,
+          loaderId: this.activeLoaderId,
+        });
+      }
+      return;
+    }
     // we're using params on about:blank, so make sure to strip for url
     if (url.startsWith(DEFAULT_PAGE)) url = DEFAULT_PAGE;
 
