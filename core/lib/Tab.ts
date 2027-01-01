@@ -296,7 +296,18 @@ export default class Tab
                 response.statusCode = resource.statusCode;
               }
 
-              if (resource.headers) {
+              if (Array.isArray(resource.headers)) {
+                const values = new Map<string, string[]>();
+                for (const { name, value } of resource.headers) {
+                  const key = name.toLowerCase();
+                  const list = values.get(key) ?? [];
+                  list.push(value);
+                  values.set(key, list);
+                }
+                for (const [key, list] of values) {
+                  response.setHeader(key, list.length === 1 ? list[0] : list);
+                }
+              } else if (resource.headers) {
                 for (const [key, value] of Object.entries(resource.headers)) {
                   response.setHeader(key, value);
                 }
