@@ -39,7 +39,7 @@ Create a new [Page](./Page.md) in this context.
 
 - options `IPageCreateOptions` Optional configuration
   - groupName `string` Optional label for the type of page. Can be useful for later figuring out what type of page was created (if supporting different options).
-  - runPageScripts `boolean` Optional flag to disable running the initialization page hooks. Defaults to `false`.
+  - runPageScripts `boolean` Optional flag to control initialization hooks. Defaults to `true`. Set it to `false` to skip these hooks.
   - enableDomStorageTracker `boolean` Optional flag to enable tracking IndexedDB and Local/Session storage events (via page.domStorageTracker).
   - triggerPopupOnPageId `string` A page to trigger popups on (if not the opener - eg, alt+click).
   - installJsPathIntoDefaultContext `boolean` Should the JsPath library be installed into the same Javascript Environment that a webpage script uses (as opposed to the "isolated context" invisible to a webpage script)

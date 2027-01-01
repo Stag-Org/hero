@@ -16,7 +16,7 @@ When you install Unblocked Agent, it also downloads a recent version of Chrome (
 
 Browsers will be saved to a shared location on each OS. Each browser version will be downloaded only once and can be shared across multiple Agent npm installations.
 
-- Mac: ~/Library/Cache/
+- Mac: ~/Library/Caches/
 - Linux: ~/.cache (environment variable XDG_CACHE_HOME)
 - Windows: ~/AppData/Local (environment variable LOCALAPPDATA)
 
@@ -25,6 +25,6 @@ Browsers will be saved to a shared location on each OS. Each browser version wil
 The built-in Logger is setup to route logs to a given "SessionId" for each Agent, Pool or any other separator you wish. See the [TestLogger](../testing/TestLogger.ts) setup for an example.
 
 A few built-in log settings are available:
-`DEBUG=ubk*` - will print all Unbreakable logs
-`DEBUG=ubk:devtools` - logs devtools logs for Unbreakable
-`DEBUG=ubk:mitm` - includes mitm logs.
+`DEBUG=ulx,ulx:devtools` - includes general and DevTools logs
+`DEBUG=ulx:devtools` - logs devtools logs for Unbreakable
+`DEBUG=ulx:mitm` - includes mitm logs.
