@@ -1,3 +1,4 @@
+import { InternalPropertiesSymbol } from '../lib/internal';
 import { Helpers } from '@stag-org/hero-testing';
 import UlixeeHostsConfig from '@stag-org/commons/config/hosts';
 import * as VersionUtils from '@stag-org/commons/lib/VersionUtils';
@@ -166,4 +167,27 @@ describe('CallsiteLocator tests', () => {
       expect(scriptInstance.getCurrent()).toHaveLength(2);
     })();
   });
+});
+
+it('keeps failed tab creation out of live tabs and closes sessions on initialization failure', async () => {
+  const connectionToCore = new MockConnectionToCore(defaultMockedPayload);
+  const hero = new Hero({ connectionToCore });
+  await hero.connect();
+  const original = hero.activeTab;
+  const session = await hero[InternalPropertiesSymbol].coreSessionPromise;
+  vi.spyOn(session, 'newTab').mockRejectedValueOnce(new Error('creation failed'));
+  await expect(hero.newTab()).rejects.toThrow('creation failed');
+  await hero.closeTab({} as any);
+  vi.spyOn(session, 'getTabs').mockResolvedValue([session.firstTab]);
+  expect(await hero.tabs).toEqual([original]);
+  await hero.close();
+  const failed = new Hero({ connectionToCore });
+  await failed.on('connected', () => {
+    throw new Error('plugin failed');
+  });
+  await expect(failed.connect()).rejects.toThrow('plugin failed');
+  expect(
+    connectionToCore.outgoingSpy.mock.calls.filter(c => c[0].command === 'Session.close'),
+  ).toHaveLength(2);
+  await connectionToCore.disconnect();
 });

@@ -129,6 +129,10 @@ export default class CoreSession
 
   public async getTabs(): Promise<CoreTab[]> {
     const tabSessionMetas = await this.commandQueue.run<ITabSessionMeta[]>('Session.getTabs');
+    const current = new Set(tabSessionMetas.map(x => x.tabId));
+    for (const id of this.tabsById.keys()) {
+      if (!current.has(id)) this.tabsById.delete(id);
+    }
     for (const tabMeta of tabSessionMetas) {
       this.addTab(tabMeta);
     }

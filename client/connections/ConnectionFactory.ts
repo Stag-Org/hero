@@ -36,14 +36,14 @@ export default class ConnectionFactory {
     if (options.host) {
       const host = Promise.resolve(options.host).then(ConnectionToHeroCore.resolveHost);
       const transport = new WsTransportToCore(host, { authToken: options.authToken });
-      connection = new ConnectionToHeroCore(transport, undefined, callsiteLocator);
+      connection = new ConnectionToHeroCore(transport, { ...options, version }, callsiteLocator);
     } else if (process.env.HERO_CORE_HOST) {
       // a remote Core named by the environment (for example the development Core service, #153)
       const host = ConnectionToHeroCore.resolveHost(process.env.HERO_CORE_HOST);
       const transport = new WsTransportToCore(host, {
         authToken: options.authToken ?? process.env.HERO_CORE_AUTH_TOKEN,
       });
-      connection = new ConnectionToHeroCore(transport, undefined, callsiteLocator);
+      connection = new ConnectionToHeroCore(transport, { ...options, version }, callsiteLocator);
     } else {
       const hostConfig = UlixeeHostsConfig.global.getVersionHostConfig(version);
 

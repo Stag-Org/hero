@@ -126,6 +126,7 @@ export default class Hero extends AwaitedEventTarget<IHeroEvents> {
   // both set together with #coreSessionPromise, in #getCoreSessionOrReject
   #tabs!: Tab[];
   #activeTab!: Tab;
+  #connected = false;
   #isClosingPromise?: Promise<void>;
 
   #upstreamProxyRequest?: IHeroProxyPoolOptions;
@@ -138,7 +139,7 @@ export default class Hero extends AwaitedEventTarget<IHeroEvents> {
 
   get [InternalPropertiesSymbol](): ISharedInternalProperties {
     const coreSessionPromise = (): Promise<CoreSession> => this.#getCoreSessionOrReject();
-    const isConnected = (): boolean => !!this.#coreSessionPromise;
+    const isConnected = (): boolean => this.#connected && !this.#isClosingPromise;
     return {
       clientPlugins: this.#clientPlugins,
       get coreSessionPromise() {
@@ -361,19 +362,19 @@ export default class Hero extends AwaitedEventTarget<IHeroEvents> {
 
   public async newTab(): Promise<Tab> {
     const coreTab = this.#getCoreSessionOrReject().then(x => x.newTab());
+    await coreTab;
     const tab = createTab(this, coreTab, this.#callsiteLocator);
     this.#tabs.push(tab);
     return tab;
   }
 
   public async closeTab(tab: Tab): Promise<void> {
-    const tabIdx = this.#tabs.indexOf(tab);
-    this.#tabs.splice(tabIdx, 1);
-    if (this.#tabs.length) {
-      this.#activeTab = this.#tabs[0];
-    }
+    if (!this.#tabs?.includes(tab)) return;
     const coreTab = await getCoreTab(tab);
     await coreTab.close();
+    const index = this.#tabs.indexOf(tab);
+    if (index >= 0) this.#tabs.splice(index, 1);
+    if (this.#activeTab === tab && this.#tabs.length) this.#activeTab = this.#tabs[0];
   }
 
   public async focusTab(tab: Tab): Promise<void> {
@@ -413,6 +414,7 @@ export default class Hero extends AwaitedEventTarget<IHeroEvents> {
   public async waitForNewTab(options?: IWaitForOptions): Promise<Tab> {
     const coreTab = await getCoreTab(this.activeTab);
     const newCoreTab = coreTab.waitForNewTab(options);
+    await newCoreTab;
     const tab = createTab(this, newCoreTab, this.#callsiteLocator);
     this.#tabs.push(tab);
     return tab;
@@ -757,17 +759,27 @@ export default class Hero extends AwaitedEventTarget<IHeroEvents> {
     if (!this.#coreSessionPromise) {
       this.#coreSessionPromise = this.#leaseUpstreamProxy()
         .then(() => this.#connectionToCore.createSession(this.#options, this.#callsiteLocator))
-        .then(session => {
-          if (session instanceof CoreSession) {
+        .then(async session => {
+          if (!session) throw new CanceledPromiseError('No connection to Hero Core established.');
+          try {
             this.#upstreamProxyLease?.onSessionCreated(session);
             this.#initializeClientPlugins(this.#clientPlugins);
+            this.#connected = true;
+            session.once('close', () => {
+              this.#connected = false;
+            });
+            this.#directEventEmitter.emit('connected');
+            return session;
+          } catch (error) {
+            this.#connected = false;
+            await session.close(true).catch(() => null);
+            throw error;
           }
-          this.#directEventEmitter.emit('connected');
-          return session;
         })
         .catch(err => {
-          this.#upstreamProxyLease?.onSessionFailed(err);
-          return err;
+          const error = err instanceof Error ? err : new Error(String(err));
+          this.#upstreamProxyLease?.onSessionFailed(error);
+          return error;
         });
 
       const coreTab = this.#coreSessionPromise
@@ -819,7 +831,12 @@ export default class Hero extends AwaitedEventTarget<IHeroEvents> {
   async #refreshedTabs(): Promise<Tab[]> {
     const session = await this.#getCoreSessionOrReject();
     const coreTabs = await session.getTabs();
-    const tabIds = await Promise.all(this.#tabs.map(x => x.tabId));
+    const wrappers = [...this.#tabs];
+    const tabIds = await Promise.all(wrappers.map(x => x.tabId));
+    const live = new Set(coreTabs.map(x => x.tabId));
+    this.#tabs = this.#tabs.filter(
+      tab => !wrappers.includes(tab) || live.has(tabIds[wrappers.indexOf(tab)]),
+    );
     for (const coreTab of coreTabs) {
       const hasTab = tabIds.includes(coreTab.tabId);
       if (!hasTab) {
@@ -827,6 +844,7 @@ export default class Hero extends AwaitedEventTarget<IHeroEvents> {
         this.#tabs.push(tab);
       }
     }
+    if (!this.#tabs.includes(this.#activeTab) && this.#tabs.length) this.#activeTab = this.#tabs[0];
     return this.#tabs;
   }
 }
@@ -839,7 +857,9 @@ async function getCoreFrameForInteractions(
   for (const interaction of interactions) {
     if (typeof interaction !== 'object') continue;
     for (const element of Object.values(interaction)) {
-      const coreFrame = await getCoreFrameEnvironmentForPosition(element);
+      const target =
+        element && typeof element === 'object' && 'element' in element ? element.element : element;
+      const coreFrame = await getCoreFrameEnvironmentForPosition(target);
       if (coreFrame) return coreFrame;
     }
   }
@@ -903,9 +923,12 @@ class HeroProxyLease implements IProxyLease {
 
   onSessionFailed(error: Error): void {
     const outcome = getProxyOutcomeForError(error);
-    if (outcome) this.report(outcome);
     this.#isClosed = true;
-    this.lease.release();
+    try {
+      if (outcome) this.report(outcome);
+    } finally {
+      this.lease.release();
+    }
   }
 
   close(): void {
