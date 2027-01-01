@@ -1157,7 +1157,9 @@ ${data}`,
     core: Core,
     isTrustedClient = false,
     sessionToken?: string,
+    signal?: AbortSignal,
   ): Promise<{ session: Session; tab: Tab | null; isSessionResume: boolean }> {
+    signal?.throwIfAborted();
     let session: Session | undefined;
     let tab: Tab | null = null;
     let isSessionResume = false;
@@ -1190,10 +1192,25 @@ ${data}`,
     try {
       if (!session) {
         await core.start();
+        signal?.throwIfAborted();
         session = new Session(options, core, isTrustedClient, sessionToken);
         createdSession = session;
 
-        await session.openBrowser();
+        // A queued agent releases its admission waiter on close. Only a newly
+        // allocated agent belongs to this creation attempt.
+        const agent = session.agent;
+        const cancel = (): void => {
+          void agent.close().catch(() => null);
+        };
+        signal?.addEventListener('abort', cancel, { once: true });
+        try {
+          if (signal?.aborted) cancel();
+          signal?.throwIfAborted();
+          await session.openBrowser();
+          signal?.throwIfAborted();
+        } finally {
+          signal?.removeEventListener('abort', cancel);
+        }
       }
       tab ??= await session.createTab();
     } catch (error) {
