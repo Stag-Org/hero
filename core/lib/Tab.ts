@@ -808,6 +808,8 @@ export default class Tab
   }
 
   public waitForMillis(millis: number): Promise<void> {
+    // Timer(0) disables timeouts, but a zero delay is already complete.
+    if (millis <= 0) return Promise.resolve();
     return new Timer(millis, this.waitTimeouts).waitForTimeout();
   }
 
