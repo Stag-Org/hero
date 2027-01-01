@@ -100,12 +100,12 @@ export default class TimetravelTicks {
     for (const [type, events] of Object.entries(interactions)) {
       for (let i = 0; i < events.length; i += 1) {
         const event = events[i];
-        this.addTick(type as any, i, event);
+        const tick = this.addTick(type as any, 0, event);
 
         const tabEvents = (this.tabsById[event.tabId] as unknown as Record<string, unknown[]>)[
           type
         ];
-        tabEvents.push(event);
+        tick.eventTypeIndex = tabEvents.push(event) - 1;
       }
     }
   }
@@ -115,7 +115,8 @@ export default class TimetravelTicks {
       if (!domRecording) continue;
       const newDocumentUrlByPaintIndex: { [index: number]: string } = {};
       for (const document of domRecording.documents) {
-        newDocumentUrlByPaintIndex[document.paintEventIndex] = document.url;
+        if (document.isMainframe)
+          newDocumentUrlByPaintIndex[document.paintEventIndex] = document.url;
       }
 
       let idx = 0;
@@ -138,7 +139,7 @@ export default class TimetravelTicks {
         delete this.tabsById[tab.tabId];
         continue;
       }
-      const firstDocument = domRecording.documents[0];
+      const firstDocument = domRecording.documents.find(x => x.isMainframe);
       if (!firstDocument) continue;
 
       let lastEvents: Pick<
@@ -261,7 +262,21 @@ export default class TimetravelTicks {
       isMajor: eventType === 'command',
     } as ITick;
 
-    const tabDetails = tabId ? this.tabsById[tabId] : Object.values(this.tabsById)[0];
+    const tabDetails = tabId
+      ? (this.tabsById[tabId] ??= {
+          tabId,
+          ticks: [],
+          mouse: [],
+          scroll: [],
+          focus: [],
+          domRecording: {
+            documents: [],
+            paintEvents: [],
+            mainFrameIds: new Set(),
+            domNodePathByFrameId: {},
+          },
+        })
+      : Object.values(this.tabsById)[0];
     tabDetails.ticks.push(newTick);
     return newTick;
   }

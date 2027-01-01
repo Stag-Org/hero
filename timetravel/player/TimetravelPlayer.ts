@@ -55,24 +55,29 @@ export default class TimetravelPlayer extends TypedEventEmitter<{
   }
 
   public async setTabState(state: ITabDetails[]): Promise<void> {
-    this.loadedPromise ??= new Resolvable();
+    const loading = (this.loadedPromise ??= new Resolvable());
+    try {
+      for (const tabDetails of state) {
+        const timetravelTab = this.tabsById.get(tabDetails.tabId);
+        if (timetravelTab) {
+          timetravelTab.updateTabDetails(tabDetails);
+          continue;
+        }
+        const mirrorPage = await this.context.getMirrorPage(tabDetails.tabId);
+        const tab = new TimetravelTab(tabDetails, mirrorPage);
+        this.events.on(tab, 'new-offset', this.onNewOffset.bind(this, tabDetails.tabId));
+        this.events.on(tab, 'new-paint-index', this.onNewPaintIndex.bind(this, tabDetails.tabId));
+        this.events.on(tab, 'new-tick-command', this.onNewTickCommand.bind(this));
+        this.tabsById.set(tabDetails.tabId, tab);
 
-    for (const tabDetails of state) {
-      const timetravelTab = this.tabsById.get(tabDetails.tabId);
-      if (timetravelTab) {
-        timetravelTab.updateTabDetails(tabDetails);
-        continue;
+        this.activeTabId ??= tabDetails.tabId;
       }
-      const mirrorPage = await this.context.getMirrorPage(tabDetails.tabId);
-      const tab = new TimetravelTab(tabDetails, mirrorPage);
-      this.events.on(tab, 'new-offset', this.onNewOffset.bind(this, tabDetails.tabId));
-      this.events.on(tab, 'new-paint-index', this.onNewPaintIndex.bind(this, tabDetails.tabId));
-      this.events.on(tab, 'new-tick-command', this.onNewTickCommand.bind(this));
-      this.tabsById.set(tabDetails.tabId, tab);
-
-      this.activeTabId ??= tabDetails.tabId;
+      loading.resolve();
+    } catch (error) {
+      if (this.loadedPromise === loading) this.loadedPromise = null;
+      loading.reject(error as Error, true);
+      throw error;
     }
-    this.loadedPromise.resolve();
   }
 
   private async load(): Promise<void> {

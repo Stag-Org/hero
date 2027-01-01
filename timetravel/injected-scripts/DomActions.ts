@@ -50,7 +50,10 @@ class DomActions {
         this.setNodeAttributes(node as Element, event, isReverse);
       if (action === DomActionType.property)
         this.setNodeProperties(node as Element, event, isReverse);
-      if (action === DomActionType.text) node.textContent = event.textContent ?? null;
+      if (action === DomActionType.text) {
+        if (!isReverse) event.previousTextContent = node.textContent ?? '';
+        node.textContent = (isReverse ? event.previousTextContent : event.textContent) ?? null;
+      }
       if (node instanceof HTMLIFrameElement || node instanceof HTMLFrameElement) {
         this.onFrameModified(node, event);
       }
@@ -289,18 +292,12 @@ class DomActions {
         const sheet = (node as HTMLStyleElement).sheet as CSSStyleSheet;
         const newRules = value as string[];
 
-        if (getPrevious) data.previousProperties[name] = [];
-        let i = 0;
-        for (i = 0; i < sheet.cssRules.length; i += 1) {
-          const newRule = newRules[i];
-          const currentRule = sheet.cssRules[i].cssText;
-          if (getPrevious) (data.previousProperties[name] as string[]).push(currentRule);
-          if (newRule !== currentRule) {
-            sheet.deleteRule(i);
-            if (newRule) sheet.insertRule(newRule, i);
-          }
-        }
-        for (; i < newRules.length; i += 1) {
+        if (getPrevious)
+          data.previousProperties[name] = Array.from(sheet.cssRules, rule => rule.cssText);
+        while (sheet.cssRules.length > newRules.length) sheet.deleteRule(sheet.cssRules.length - 1);
+        for (let i = 0; i < newRules.length; i += 1) {
+          if (sheet.cssRules[i]?.cssText === newRules[i]) continue;
+          if (i < sheet.cssRules.length) sheet.deleteRule(i);
           sheet.insertRule(newRules[i], i);
         }
       } else {
