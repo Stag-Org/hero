@@ -105,9 +105,12 @@ function headingIds(text) {
   const plain = text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
   if (plain) ids.push(plain);
   // "hero.detachedElements", "tab.waitForFileChooser(filter?)": the member name alone
-  const member = /([A-Za-z_$][\w$]*)\s*(?:\(|$)/.exec(
-    text.replace(/[`*]/g, '').trim().split('.').pop() ?? '',
-  );
+  const label = text
+    .replace(/\s*W3C\s*$/i, '')
+    .replace(/[\x60*]/g, '')
+    .replace(/\s+_\(/, '(')
+    .trim();
+  const member = /([A-Za-z_$][\w$]*)\s*$/.exec(label.split('(')[0]);
   if (member) ids.push(member[1].toLowerCase());
   return [...new Set(ids)];
 }
@@ -141,11 +144,11 @@ export class DocsSite {
     for (const file of this.files) this.pages.set(file, this.render(file));
   }
 
-  render(file) {
-    const source = Fs.readFileSync(Path.join(docsDir, file), 'utf8');
+  render(file, source = Fs.readFileSync(Path.join(docsDir, file), 'utf8')) {
     const md = new MarkdownIt({ html: true, linkify: true });
     const links = [];
     const headings = [];
+    let title;
     const ids = new Set();
     const fileDir = Path.posix.dirname(file);
 
@@ -167,6 +170,14 @@ export class DocsSite {
             .replace(/<[^>]+>/g, ' ')
             .replace(/\s+/g, ' ')
             .trim();
+          if (token.tag === 'h1') {
+            title ??= inline.children
+              .filter(t => ['text', 'code_inline'].includes(t.type))
+              .map(t => t.content)
+              .join('')
+              .replace(/\s+/g, ' ')
+              .trim();
+          }
           const all = [...new Set([...(explicit ? [explicit[1]] : []), ...headingIds(text)])].map(
             id => {
               let unique = id;
@@ -181,6 +192,13 @@ export class DocsSite {
             headings.push(text.replace(/[`*_]/g, '').trim());
         }
         for (const child of [token, ...(token.children ?? [])]) {
+          if (child.type === 'html_inline' || child.type === 'html_block') {
+            child.content = child.content.replace(
+              /(<a\b[^>]*?\s+href\s*=\s*)(["'])(.*?)\2/gi,
+              (_, prefix, quote, href) =>
+                prefix + quote + this.rewriteHref(href, fileDir, file, links) + quote,
+            );
+          }
           if (child.type !== 'link_open') continue;
           child.attrSet('href', this.rewriteHref(child.attrGet('href'), fileDir, file, links));
         }
@@ -208,9 +226,7 @@ export class DocsSite {
     };
 
     const html = md.render(source);
-    const title =
-      /^#\s+(.+)$/m.exec(source)?.[1].replace(/[`*]/g, '').trim() ??
-      Path.posix.basename(file, '.md');
+    title ||= Path.posix.basename(file, '.md');
     const text = new MarkdownIt({ html: true })
       .render(source.replace(/```[\s\S]*?```/g, ' ').replace(/\{#[\w-]+\}/g, ''))
       .replace(/<[^>]+>/g, ' ')
@@ -230,7 +246,11 @@ export class DocsSite {
       if (!local) return href;
       return this.rewriteHref(Path.posix.relative(fileDir, local) || '.', fileDir, file, links);
     }
-    const [pathPart, hash] = href.split('#');
+    const [location, ...fragments] = href.split('#');
+    const hash = fragments.join('#');
+    const queryStart = location.indexOf('?');
+    const query = queryStart < 0 ? '' : location.slice(queryStart);
+    const pathPart = queryStart < 0 ? location : location.slice(0, queryStart);
     if (!pathPart) {
       links.push({ from: file, to: file, hash });
       return href;
@@ -238,7 +258,7 @@ export class DocsSite {
     const target = Path.posix.normalize(Path.posix.join(fileDir, decodeURIComponent(pathPart)));
     if (target.startsWith('..')) {
       const repoPath = Path.posix.normalize(Path.posix.join('docs', target));
-      return `${repoUrl}${repoPath}${hash ? `#${hash}` : ''}`;
+      return `${repoUrl}${repoPath}${query}${hash ? `#${hash}` : ''}`;
     }
     const page = [target, `${target}.md`, `${target.replace(/\/$/, '')}/README.md`].find(p =>
       this.files.includes(p),
@@ -247,11 +267,11 @@ export class DocsSite {
       from: file,
       to: page ?? target,
       hash,
-      missing: !page && !Fs.existsSync(Path.join(docsDir, target)),
+      missing: !page,
     });
     if (!page) return href;
     const relative = Path.posix.relative(fileDir, toHtmlPath(page));
-    return `${relative}${hash ? `#${hash}` : ''}`;
+    return `${relative}${query}${hash ? `#${hash}` : ''}`;
   }
 
   check() {
@@ -280,7 +300,7 @@ export class DocsSite {
       u: toHtmlPath(p.file),
       t: p.title,
       h: p.headings,
-      b: p.text.slice(0, 20000),
+      b: p.text,
     }));
   }
 
@@ -321,7 +341,7 @@ export class DocsSite {
 <header>
   <a class="brand" href="${base}index.html">${siteTitle}</a>
   <div class="search">
-    <input id="search" type="search" placeholder="Search (press /)" autocomplete="off" aria-label="Search the docs">
+    <input id="docs-search-input" type="search" placeholder="Search (press /)" autocomplete="off" aria-label="Search the docs">
     <ol id="results" hidden></ol>
   </div>
 </header>

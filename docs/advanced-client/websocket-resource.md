@@ -2,7 +2,7 @@
 
 > Websocket Resources are core websocket connections between a client and server.
 
-Instances of this class are associated with a resource returned from [`tab.waitForResource`](../advanced-client/tab.md##wait-for-resource), listening for resources [`tab.on('resource')`](../advanced-client/tab.md#resource-event) or from the initial window document load. It contains all properties of a `Resource` in addition to an ability to subscribe to messages sent back and forth.
+Instances of this class are associated with a resource returned from [`tab.waitForResource`](../advanced-client/tab.md#wait-for-resource), listening for resources [`tab.on('resource')`](../advanced-client/tab.md#resource-event) or from the initial window document load. It contains all properties of a `Resource` in addition to an ability to subscribe to messages sent back and forth.
 
 ## Properties
 
