@@ -281,8 +281,15 @@ function sort() {
           hasDocument: owner.some(x => x.action === DomActionType.newDocument),
         };
       });
+    // Include only this fixture's frame relationships and event sequence on failure.
+    const timeline = frames.map(frame => ({
+      frame: [frame.name, frame.id, frame.parentId, frame.domNodeId],
+      events: domChanges
+        .filter(x => x.frameId === frame.id)
+        .map(x => [x.eventIndex, x.action, x.tagName ?? x.nodeType, x.nodeId]),
+    }));
     for (const name of ['test1', 'srcTest', 'subframe']) {
-      expect(links).toContainEqual({
+      expect(links, JSON.stringify(timeline)).toContainEqual({
         name,
         tag: 'IFRAME',
         recordedName: name,
