@@ -105,6 +105,10 @@ class PageEventsRecorder {
   private readonly stylesheets = new Map<HTMLStyleElement | HTMLLinkElement, string[]>();
 
   private readonly qualifiedNames = new WeakMap<Element, Map<string, string>>();
+  private readonly detached = new WeakMap<
+    Node,
+    { observer: MutationObserver; records: MutationRecord[] }
+  >();
   private readonly observer: MutationObserver;
   private recordedDocument?: Document;
 
@@ -417,9 +421,7 @@ class PageEventsRecorder {
     }
   }
 
-  private convertMutationsToChanges(mutations: MutationRecord[]): void {
-    const stamp = Date.now();
-
+  private convertMutationsToChanges(mutations: MutationRecord[], stamp = Date.now()): void {
     this.getLocationChange(stamp);
     this.getPropertyChanges(stamp);
 
@@ -446,6 +448,25 @@ class PageEventsRecorder {
             isFirstRemoved ? mutation.previousSibling : node.previousSibling,
           );
           this.pushChange(DomActionType.removed, serial, stamp);
+          if (
+            !node.isConnected &&
+            !this.detached.has(node) &&
+            !this.doNotTrackElementsById.has(serial.id)
+          ) {
+            // MutationObserver stops reporting a detached subtree after this callback.
+            // Hold its changes locally until the subtree becomes visible again.
+            const records: MutationRecord[] = [];
+            const observer = new MutationObserver(batch => {
+              for (const record of batch) records.push(record);
+            });
+            observer.observe(node, {
+              childList: true,
+              attributes: true,
+              characterData: true,
+              subtree: true,
+            });
+            this.detached.set(node, { observer, records });
+          }
           isFirstRemoved = false;
         }
 
@@ -454,6 +475,13 @@ class PageEventsRecorder {
         let previousAdded = mutation.previousSibling;
         for (let i = 0, length = mutation.addedNodes.length; i < length; i += 1) {
           const node = mutation.addedNodes[i];
+          const detached = this.detached.get(node);
+          if (detached) {
+            this.detached.delete(node);
+            const records = detached.records.concat(detached.observer.takeRecords());
+            detached.observer.disconnect();
+            if (records.length) this.convertMutationsToChanges(records, stamp);
+          }
           const serial = this.serializeNode(node);
           if (!serial) continue;
           serial.parentNodeId = NodeTracker.getNodeId(target);
