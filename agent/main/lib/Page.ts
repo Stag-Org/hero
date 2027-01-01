@@ -220,9 +220,14 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
   async setNetworkRequestInterceptor(
     networkRequestsFn: (
       request: Protocol.Fetch.RequestPausedEvent,
-    ) => Promise<Protocol.Fetch.FulfillRequestRequest>,
+    ) => Promise<Protocol.Fetch.FulfillRequestRequest | Protocol.Fetch.ContinueRequestRequest>,
+    disableSessionLogging = false,
   ): Promise<void> {
-    return await this.networkManager.setNetworkInterceptor(networkRequestsFn, true);
+    // Network events supply the resource id awaited by goto, even for a local response.
+    return await this.networkManager.setNetworkInterceptor(
+      networkRequestsFn,
+      disableSessionLogging,
+    );
   }
 
   interact(...interactionGroups: IInteractionGroup[]): Promise<void> {

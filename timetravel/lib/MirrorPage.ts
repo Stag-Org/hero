@@ -108,7 +108,7 @@ export default class MirrorPage extends TypedEventEmitter<{
       }
 
       const promises: (Promise<any> | null)[] = [
-        page.setNetworkRequestInterceptor(this.network.mirrorNetworkRequests),
+        page.setNetworkRequestInterceptor(this.network.mirrorNetworkRequests, true),
       ];
 
       const marker = page as unknown as { [installedScriptsSymbol]?: boolean };

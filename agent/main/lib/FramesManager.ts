@@ -731,7 +731,8 @@ export default class FramesManager extends TypedEventEmitter<IFrameManagerEvents
     if (
       !isKnownResource &&
       (resource.browserServedFromCache ||
-        ['blob:', 'file:'].includes(resource.url?.protocol ?? '') ||
+        resource.browserFulfilled ||
+        ['blob:', 'file:', 'data:'].includes(resource.url?.protocol ?? '') ||
         !this.resources.hasRegisteredMitm)
     ) {
       this.resources

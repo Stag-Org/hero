@@ -106,7 +106,7 @@ export default class Resources
 
   public cleanup(): void {
     this.navigationTimeouts.clear();
-    this.mitmRequestsPendingBrowserRequest.length = 0;
+    this.cancelPending();
     this.mitmErrorsByUrl.clear();
     this.resourcesById.clear();
     this.cookiesByDomain.clear();
@@ -309,17 +309,17 @@ export default class Resources
     }
     resourceId ??= this.getBrowserRequestLatestResource(resource.browserRequestId)?.id;
 
-    // this function will resolve any pending resourceId for a navigation
-    return this.emitBrowserRequestFailed(
-      tabId,
-      // browser resources have no proxy id of their own: use the matched resource's
-      MitmRequestContext.toEmittedResource({ ...resource, id: resourceId } as any),
-      loadError,
-    );
+    const context = MitmRequestContext.createFromResourceRequest(resource);
+    if (resourceId) context.id = resourceId;
+    const details = MitmRequestContext.toEmittedResource(context);
+    if (frameId !== undefined) details.frameId = frameId;
+    return this.emitBrowserRequestFailed(tabId, details, loadError);
   }
 
   public resolveBrowserRequest(mitmResource: IHttpResourceLoadDetails): void {
-    const pendingBrowserRequest = this.findMatchingRequest(mitmResource, 'noMitmResourceId');
+    const pendingBrowserRequest = this.mitmRequestsPendingBrowserRequest.find(
+      pending => pending.mitmResourceId === mitmResource.id,
+    );
     if (pendingBrowserRequest && !pendingBrowserRequest.browserRequestedPromise.isResolved) {
       pendingBrowserRequest.browserRequestedPromise.resolve();
     }
