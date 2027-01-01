@@ -1110,8 +1110,10 @@ ${data}`,
       throw new Error(`The stored Hero session "${resumeSessionId}" has no session record.`);
     }
     if (record.createSessionOptions) {
-      const { upstreamProxyUrl } = options;
+      const { upstreamProxyUrl, sessionId } = options;
       Object.assign(options, record.createSessionOptions);
+      if (sessionId === undefined) delete options.sessionId;
+      else options.sessionId = sessionId;
       // stored records have no proxy password: keep the url the script provided
       if (upstreamProxyUrl && isRedactedUrl(record.createSessionOptions.upstreamProxyUrl)) {
         options.upstreamProxyUrl = upstreamProxyUrl;

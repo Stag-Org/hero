@@ -251,7 +251,7 @@ export default class HeroCore extends TypedEventEmitter<THeroCoreEvents & { clos
   public getUtilityContext(): Promise<BrowserContext> {
     if (this.utilityBrowserContext) return this.utilityBrowserContext;
 
-    this.utilityBrowserContext = this.pool
+    const pending = this.pool
       .getBrowser(
         DefaultBrowserEmulator.default(),
         `utility-${this.id}`,
@@ -263,7 +263,11 @@ export default class HeroCore extends TypedEventEmitter<THeroCoreEvents & { clos
       )
       .then(browser => browser.newContext({ logger: log as IBoundLog, isIncognito: true }));
 
-    return this.utilityBrowserContext;
+    this.utilityBrowserContext = pending;
+    void pending.catch(() => {
+      if (this.utilityBrowserContext === pending) this.utilityBrowserContext = null;
+    });
+    return pending;
   }
 
   public async start(): Promise<void> {
@@ -374,11 +378,13 @@ export default class HeroCore extends TypedEventEmitter<THeroCoreEvents & { clos
 
   public static async start(options: ICoreConfigureOptions = {}): Promise<HeroCore> {
     // this method only creates a single core. To create multiple, you can create them individually, but you usually want a single core
-    if (this.instances.length > 0) {
-      return this.instances[0];
+    const core = this.instances[0] ?? new HeroCore(options);
+    try {
+      await core.start();
+    } catch (error) {
+      await core.close().catch(() => null);
+      throw error;
     }
-    const core = new HeroCore(options);
-    await core.start();
     return core;
   }
 

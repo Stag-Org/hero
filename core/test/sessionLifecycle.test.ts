@@ -190,3 +190,16 @@ test('closing Core finalizes directly created sessions and refuses reuse', async
   await expect(core.start()).rejects.toThrow(/closed Core/);
   expect(() => core.addConnection()).toThrow(/closed Core/);
 });
+
+test('static startup waits for an existing Core and drops a failed instance', async () => {
+  const core = new Core({ disableSessionPersistence: true });
+  Helpers.onClose(core.close);
+  const startup = new Resolvable<void>();
+  vi.spyOn(core.pool, 'start').mockReturnValue(startup.promise);
+  const first = Core.start();
+  const second = Core.start();
+  startup.reject(new Error('pool not ready'), true);
+  await expect(first).rejects.toThrow('pool not ready');
+  await expect(second).rejects.toThrow('pool not ready');
+  expect(Core.instances).not.toContain(core);
+});

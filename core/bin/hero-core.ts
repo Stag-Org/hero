@@ -56,8 +56,8 @@ async function start(): Promise<void> {
   const core = await HeroCore.start();
   const server = new CoreServer(core, { authToken, ...args });
   const address = await server.listen();
-  // clients on this machine connect through localhost, whatever address the server listens on
-  const localHost = `localhost:${address.slice(address.lastIndexOf(':') + 1)}`;
+  // A wildcard listen address is not a client destination.
+  const localHost = address.replace(/^0\.0\.0\.0:/, '127.0.0.1:').replace(/^\[::\]:/, '[::1]:');
   const hosts = UlixeeHostsConfig.global;
   hosts.setVersionHost(version, localHost, authToken);
 
