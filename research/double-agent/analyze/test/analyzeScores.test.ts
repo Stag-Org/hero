@@ -34,7 +34,8 @@ test('a user agent with no data or no probes is incomplete, not 100 (#217)', () 
       Fs.writeFileSync(Path.join(probesDir, 'probes', `${plugin.id}.json`), '[]');
       Fs.writeFileSync(Path.join(probesDir, 'probe-buckets', `${plugin.id}.json`), '[]');
     }
-    Fs.mkdirSync(Path.join(dir, 'individual', userAgentId, 'raw-data'), { recursive: true });
+    Fs.mkdirSync(Path.join(dir, 'individual', userAgentId), { recursive: true });
+    Fs.writeFileSync(Path.join(dir, 'individual', userAgentId, 'assignment.json'), '{}');
 
     const analyze = new Analyze(1, probesDir);
     expect(analyze.addIndividual(Path.join(dir, 'individual'), userAgentId)).toEqual([]);
@@ -42,6 +43,26 @@ test('a user agent with no data or no probes is incomplete, not 100 (#217)', () 
     const scores = analyze.generateTestResults();
     expect(scores.individualByUserAgentId[userAgentId]).toBe(null);
     expect(scores.incompleteByUserAgentId[userAgentId]).toContain('browser-dom-environment');
+    const raw = Path.join(dir, 'individual', userAgentId, 'raw-data');
+    Fs.mkdirSync(raw);
+    Fs.writeFileSync(Path.join(raw, 'fixture.json'), JSON.stringify({ userAgentId, data: {} }));
+    analyze.plugins = [
+      {
+        id: 'fixture',
+        hasProbesFor: () => true,
+        runIndividual: () => Array(200000).fill({ humanScore: 95 }),
+      } as any,
+    ];
+    expect(analyze.addIndividual(Path.join(dir, 'individual'), userAgentId)).toHaveLength(200000);
+    if (process.platform !== 'win32') {
+      const key = 'popular-00:' + userAgentId;
+      Fs.mkdirSync(Path.join(dir, key));
+      Fs.mkdirSync(Path.join(dir, 'popular-stale'));
+      expect(analyze.addOverTime(dir, 'popular' as any)).toHaveLength(1);
+      expect(
+        analyze.generateTestResults().sessionsByPickType.popular[0].humanScore.overTime,
+      ).toBeNull();
+    }
   } finally {
     Fs.rmSync(dir, { recursive: true, force: true });
   }

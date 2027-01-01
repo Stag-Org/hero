@@ -13,3 +13,17 @@ test('a browser that never tries HTTP/3 fails against one that did', () => {
     ),
   ).toEqual(['h3.attempted:BooleanCheck', 'h3.quicVersion:StringCheck']);
 });
+
+test('distinguishes absence in a reference from an unexpected value', () => {
+  const yes = profile({ attempted: true, quicVersion: '00000001' });
+  const no = profile({ attempted: false });
+  expect(scoreAgainst(Http3Upgrade, 'http3-upgrade', [yes, no], no)).toEqual([]);
+  expect(
+    scoreAgainst(
+      Http3Upgrade,
+      'http3-upgrade',
+      [yes, no],
+      profile({ attempted: true, quicVersion: 'other' }),
+    ),
+  ).toHaveLength(1);
+});

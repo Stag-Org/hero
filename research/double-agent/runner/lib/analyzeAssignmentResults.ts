@@ -4,7 +4,6 @@ import Analyze from '@double-agent/analyze';
 import { IResultFlag } from '@double-agent/analyze/lib/Plugin';
 import { probesDataDir } from '@double-agent/config/paths';
 import { UserAgentToTestPickType } from '@double-agent/config/interfaces/IUserAgentToTest';
-import { createOverTimeSessionKey } from '@double-agent/collect-controller/lib/buildAllAssignments';
 
 export default async function analyzeAssignmentResults(
   assignmentsDataDir: string,
@@ -21,14 +20,8 @@ export default async function analyzeAssignmentResults(
 
   for (const pickType of [UserAgentToTestPickType.popular, UserAgentToTestPickType.random]) {
     const sessionsDir = Path.resolve(assignmentsDataDir, `overtime-${pickType}`);
-    const userAgentIdFlagsMapping = analyze.addOverTime(sessionsDir, pickType);
-    let i = 0;
-    for (const userAgentId of Object.keys(userAgentIdFlagsMapping)) {
-      const flags = userAgentIdFlagsMapping[userAgentId];
-      const sessionKey = createOverTimeSessionKey(pickType, i, userAgentId);
-      const flagsDir = Path.resolve(sessionsDir, sessionKey, `flags`);
-      await saveFlagsToPluginFiles(flagsDir, [flags]);
-      i++;
+    for (const { sessionKey, flags } of analyze.addOverTime(sessionsDir, pickType)) {
+      await saveFlagsToPluginFiles(Path.join(sessionsDir, sessionKey, 'flags'), flags);
     }
   }
 

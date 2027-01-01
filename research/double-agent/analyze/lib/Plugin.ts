@@ -96,6 +96,12 @@ export default abstract class Plugin {
       const isOptional = probeBucket.optionalUserAgentIds?.includes(userAgentId);
       for (const probe of probeBucket.probes) {
         if (probe.checkType !== checkType) continue;
+        if (
+          isOptional &&
+          !checksById[probe.check.id] &&
+          probeBucket.absentCheckIds?.[userAgentId]?.includes(probe.check.id)
+        )
+          continue;
         const toCheck = checksBySignature[probe.check.signature];
         const humanScore = probe.check.generateHumanScore(toCheck, profileCountOverTime);
 
