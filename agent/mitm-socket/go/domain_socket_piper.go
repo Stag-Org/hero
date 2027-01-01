@@ -65,6 +65,9 @@ func (piper *DomainSocketPiper) copy(dst net.Conn, src net.Conn, isReadingFromRe
 
 	for {
 		src.SetReadDeadline(time.Now().Add(2 * time.Second)) // Set the deadline
+		if piper.isClosed.Load() || piper.signals.IsClosed() {
+			return
+		}
 		n, readErr = src.Read(data)
 
 		if n > 0 {
@@ -105,7 +108,7 @@ func (piper *DomainSocketPiper) copy(dst net.Conn, src net.Conn, isReadingFromRe
 		}
 
 		if readErr == io.EOF {
-			if isReadingFromRemote && totalBytes > 0 {
+			if isReadingFromRemote {
 				SendToIpc(piper.id, "eof", nil)
 				// Control messages cannot signal EOF to a reader on the data pipe.
 				// Complete all writes first, including a final (n > 0, io.EOF) read.

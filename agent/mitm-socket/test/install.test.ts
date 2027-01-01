@@ -294,7 +294,7 @@ test.skipIf(process.platform === 'win32')(
           Path.join(dir, 'bin/go'),
           `#!/bin/sh
 if [ "$1" = version ]; then
-  echo 'go version go1.27.1 linux/amd64'
+  echo 'go version go1.27.1-X:experiment linux/amd64'
 else
   echo "$GOOS/$GOARCH" > connect
 fi

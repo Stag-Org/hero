@@ -132,3 +132,35 @@ test('a worker that never answers is released at the connection deadline', async
   await expect(socket.connect(session, 1000)).rejects.toThrow(/Timeout connecting/);
   expect(socket.isClosing).toBe(true);
 });
+
+test.each([
+  'remote error: tls: handshake failure',
+  'i/o timeout',
+  'HTTP_PROXY_ERR connection refused (502) Error: upstream unavailable',
+])('IPC keeps the complete cause %s', message => {
+  const socket = makeSocket();
+  const reject = vi.fn();
+  Object.assign(socket, { connectPromise: { reject, isResolved: false } });
+  socket.onMessage({ status: 'error', error: message });
+  const cause = reject.mock.calls[0][0];
+  if (message.startsWith('HTTP_PROXY_ERR')) expect(cause.proxyStatusCode).toBe(502);
+  else expect(cause.message).toContain(message);
+  expect(socket.connectError).toBe(message);
+});
+test('a timed out certificate request leaves no retained entry', async () => {
+  vi.useFakeTimers();
+  try {
+    const generator = Object.create(CertificateGenerator.prototype);
+    Object.defineProperty(generator, 'waitForConnected', { value: Promise.resolve() });
+    const pendingCertsById = new Map();
+    Object.assign(generator, { pendingCertsById, sendIpcMessage: async () => {} });
+    const rejected = expect(generator.generateCerts('example.test')).rejects.toThrow();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(pendingCertsById.size).toBe(1);
+    await vi.advanceTimersByTimeAsync(10000);
+    await rejected;
+    expect(pendingCertsById.size).toBe(0);
+  } finally {
+    vi.useRealTimers();
+  }
+});
