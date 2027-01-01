@@ -16,6 +16,8 @@ async function writeUserAgentsToTest(
 ): Promise<void> {
   const userAgentsToTest = await collectUserAgentsToTest(userAgentConfig);
 
+  if (!userAgentsToTest.length)
+    throw new Error('No user agents selected. Check probe data and browser IDs.');
   const outDir = Path.dirname(outFilePath);
   await FsPromises.mkdir(outDir, { recursive: true });
 

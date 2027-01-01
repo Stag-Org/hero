@@ -28,6 +28,7 @@ interface IRequestParams {
 }
 
 interface IActiveUser {
+  folder?: string;
   id: string;
   assignmentsById: Map<string, IAssignment>;
   isBasic?: boolean;
@@ -226,17 +227,9 @@ export default class Server {
     if (!userId)
       return sendJson(res, { message: 'Please provide a userId header or query param' }, 500);
 
-    let activeScraper = this.activeUsersById.get(userId);
-    if (!activeScraper) {
-      activeScraper = createActiveUser(userId);
-      activeScraper.isBasic = true;
-      this.activeUsersById.set(userId, activeScraper);
-    }
-
-    for (const assignment of activeScraper.assignmentsById.values()) {
-      const session = this.collect.getSession(assignment.sessionId);
-      await this.collect.deleteSession(session);
-    }
+    const activeScraper = createActiveUser(userId);
+    activeScraper.isBasic = true;
+    await this.replaceUser(activeScraper);
 
     const assignment = buildAssignment(userId, 0, params.userAgentId);
     activeScraper.assignmentsById = new Map([[assignment.id, assignment]]);
@@ -275,13 +268,29 @@ export default class Server {
         return sendJson(res, { message: 'Duplicate assignment ID' }, 400);
       activeScraper.assignmentsById.set(assignment.id, assignment);
     }
-    this.activeUsersById.set(userId, activeScraper);
+    await this.replaceUser(activeScraper);
 
     const assignments = [...activeScraper.assignmentsById.values()].map(assignment => {
       return { ...assignment, pagesByPlugin: undefined };
     });
 
     sendJson(res, { assignments });
+  }
+
+  private async replaceUser(next: IActiveUser): Promise<void> {
+    const previous = this.activeUsersById.get(next.id);
+    this.activeUsersById.set(next.id, next);
+    if (previous) {
+      next.folder = next.id + '.' + randomUUID();
+      for (const assignment of previous.assignmentsById.values()) {
+        if (!assignment.sessionId) continue;
+        const session = this.collect.getSession(assignment.sessionId);
+        if (session) await this.collect.deleteSession(session);
+      }
+      while (previous.pendingWrites.size) await Promise.all([...previous.pendingWrites]);
+      await Fs.rm(await this.userPath(previous), { recursive: true, force: true });
+    }
+    if (this.activeUsersById.get(next.id) !== next) throw new Error('Collection superseded');
   }
 
   private async activateAssignment(
@@ -313,6 +322,7 @@ export default class Server {
     assignment.pagesByPlugin = session.generatePages();
 
     session.onSavePluginProfile = (plugin: Plugin, data: any, filenameSuffix: string) => {
+      if (this.activeUsersById.get(userId) !== activeScraper) return;
       const filename = `${plugin.id}${filenameSuffix ? `--${filenameSuffix}` : ''}`;
       this.saveFile(
         activeScraper,
@@ -360,7 +370,8 @@ export default class Server {
     // only this assignment is done: the user's others can still be downloaded (#234)
     activeScraper.assignmentsById.delete(assignmentId);
     const isLastAssignment = activeScraper.assignmentsById.size === 0;
-    if (isLastAssignment) this.activeUsersById.delete(userId);
+    if (isLastAssignment && this.activeUsersById.get(userId) === activeScraper)
+      this.activeUsersById.delete(userId);
     await waitForWrites(activeScraper, assignment.id);
     // what was sent stays on this machine no longer; once the user is gone, nothing can download the rest
     const removePath = isLastAssignment
@@ -415,7 +426,7 @@ export default class Server {
       const session = this.collect.getSession(assignment.sessionId);
       await this.collect.deleteSession(session);
     }
-    this.activeUsersById.delete(userId);
+    if (this.activeUsersById.get(userId) === activeScraper) this.activeUsersById.delete(userId);
 
     // the profiles were downloaded (/download): nothing stays on this machine
     await waitForWrites(activeScraper);
@@ -521,7 +532,7 @@ export default class Server {
   // A path in the user's folder. Refuses one outside the data folder, also when links in it point elsewhere.
   private async userPath(activeScraper: IActiveUser, ...parts: string[]): Promise<string> {
     const root = this.realDataDir ?? this.dataDir;
-    const path = Path.resolve(root, activeScraper.id, ...parts);
+    const path = Path.resolve(root, activeScraper.folder ?? activeScraper.id, ...parts);
     assertInside(root, path);
     const realPath = await Fs.realpath(path).catch(() => null);
     if (realPath) assertInside(root, realPath);

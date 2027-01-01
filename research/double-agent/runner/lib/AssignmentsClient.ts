@@ -3,7 +3,9 @@ import Config from '@double-agent/config';
 import { promises as Fs } from 'fs';
 import fetch from 'node-fetch';
 import * as qs from 'querystring';
-import { Stream } from 'stream';
+import { Readable } from 'stream';
+import { pipeline } from 'stream/promises';
+import publishDirectory from './publishDirectory';
 import * as Tar from 'tar';
 
 export { IAssignment };
@@ -18,46 +20,36 @@ export default class AssignmentsClient {
   }
 
   async downloadAssignmentProfiles(assignmentId: string, filesDir: string): Promise<void> {
-    const filesStream = await this.get<Stream>(`/download/${assignmentId}`, {
-      userId: this.userId,
-    });
-
-    await Fs.mkdir(filesDir, { recursive: true }).catch(() => null);
-    await new Promise((resolve, reject) => {
-      filesStream
-        .pipe(
-          Tar.extract({
-            cwd: filesDir,
-            strict: true,
-            preserveOwner: false,
-          }),
-        )
-        .on('finish', resolve)
-        .on('error', reject);
-    });
+    await Fs.mkdir(filesDir, { recursive: true });
+    await this.extract(`/download/${assignmentId}`, filesDir);
   }
 
   /**
    * Downloads the profiles of all this user's assignments into filesDir (individual/<id>/raw-data/..., and
    * overtime-<pickType>/<id>/...).
    */
-  async downloadAll(filesDir: string): Promise<void> {
-    const filesStream = await this.get<Stream>(`/download`, { userId: this.userId });
-
-    await Fs.mkdir(filesDir, { recursive: true }).catch(() => null);
-
-    await new Promise((resolve, reject) => {
-      filesStream
-        .pipe(
-          Tar.extract({
-            cwd: filesDir,
-            strict: true,
-            preserveOwner: false,
-          }),
-        )
-        .on('finish', resolve)
-        .on('error', reject);
+  async downloadAll(filesDir: string, replaceBatch = false): Promise<void> {
+    // Manual collections share an output tree with other users.
+    if (!replaceBatch) {
+      await Fs.mkdir(filesDir, { recursive: true });
+      await this.extract('/download', filesDir);
+      return;
+    }
+    await publishDirectory(filesDir, /^(individual|overtime-.+)$/, async staging => {
+      await this.extract(`/download`, staging);
     });
+  }
+
+  private async extract(path: string, dir: string): Promise<void> {
+    const source = await this.get<Readable>(path, { userId: this.userId });
+    await pipeline(
+      source,
+      Tar.extract({
+        cwd: dir,
+        strict: true,
+        preserveOwner: false,
+      }) as unknown as NodeJS.WritableStream,
+    );
   }
 
   async activate(assignmentId: string): Promise<IAssignment> {

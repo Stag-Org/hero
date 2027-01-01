@@ -285,3 +285,18 @@ test('a failed profile write prevents a successful download', async () => {
   collect.getSession(assignment.sessionId).onSavePluginProfile({ id: 'tcp' }, cycle);
   expect((await request('/download?userId=broken')).status).toBe(500);
 });
+
+test('a replacement collection excludes stale profiles and late writes', async () => {
+  const create = async () =>
+    JSON.parse(
+      (await request('/?userId=replace&userAgentId=mac-os-14--chrome-120-0')).body.toString(),
+    ).assignment;
+  const first = await create();
+  const write = collect.getSession(first.sessionId).onSavePluginProfile;
+  write({ id: 'obsolete' }, {});
+  const second = await create();
+  write({ id: 'late' }, {});
+  collect.getSession(second.sessionId).onSavePluginProfile({ id: 'fresh' }, {});
+  const result = await request(`/download/${second.id}?userId=replace`);
+  expect(await listArchive(result.body)).toEqual(['fresh.json']);
+});
