@@ -156,6 +156,13 @@ describe('basic waitForElement tests', () => {
 <div id="wrapper" style="padding: 10px;">
 <div id="elem1" style="width: 50px; height: 25px; margin: 15px">I am 1</div>
 <div id="elem2" style="width: 50px; height: 25px; margin: 15px">I am 2</div>
+<div id="cover" style="position:absolute;width:26px;height:14px;background:black;"></div>
+<script>
+  const rect = document.querySelector('#elem1').getBoundingClientRect();
+  const cover = document.querySelector('#cover');
+  cover.style.left = rect.left + rect.width / 2 - 13 + 'px';
+  cover.style.top = rect.top + rect.height / 2 - 7 + 'px';
+</script>
 </div>
 </body>`;
     });
@@ -167,6 +174,8 @@ describe('basic waitForElement tests', () => {
     await expect(tab.querySelector('#elem1').$waitForVisible()).resolves.toBeTruthy();
 
     await expect(tab.querySelector('#elem2').$waitForVisible()).resolves.toBeTruthy();
+    await expect(tab.querySelector('#elem1').$isClickable).resolves.toBe(false);
+    await expect(tab.querySelector('#elem2').$isClickable).resolves.toBe(true);
   });
 
   it('will wait for an element above the fold to be on screen', async () => {
@@ -183,7 +192,7 @@ describe('basic waitForElement tests', () => {
     const { tab } = await createSession();
     await tab.goto(`${koaServer.baseUrl}/waitForElementTestOnScreen`);
 
-    await expect(tab.querySelector('a#waitToShow').$waitForVisible()).resolves.toBeTruthy();
+    await expect(tab.querySelector('a#waitToShow').$waitForClickable()).resolves.toBeTruthy();
   });
 
   it('will wait until an element off the bottom of the page comes into view', async () => {
@@ -202,7 +211,7 @@ describe('basic waitForElement tests', () => {
     const { tab } = await createSession();
     await tab.goto(`${koaServer.baseUrl}/waitForElementTestOffBottom`);
 
-    await expect(tab.querySelector('a#waitToShow').$waitForVisible()).resolves.toBeTruthy();
+    await expect(tab.querySelector('a#waitToShow').$waitForClickable()).resolves.toBeTruthy();
   });
 
   it('can wait for an element to be hidden', async () => {
@@ -221,12 +230,8 @@ describe('basic waitForElement tests', () => {
     const { tab } = await createSession();
     await tab.goto(`${koaServer.baseUrl}/waitForHidden`);
 
-    try {
-      // In this case, the element might be null if removed and cleaned up depending on timing. We need to just wait
-      await tab.querySelector('a#waitToRemove').$waitForHidden();
-    } catch (err) {
-      expect(err).not.toBeTruthy();
-    }
+    await tab.querySelector('a#waitToRemove').$waitForHidden();
+    await expect(tab.querySelector('a#waitToRemove').$exists).resolves.toBe(false);
   });
 });
 

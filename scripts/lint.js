@@ -5,6 +5,7 @@
 // on the pull request.
 const { execFileSync, spawnSync } = require('child_process');
 const Path = require('path');
+const { existsSync } = require('fs');
 
 const root = process.cwd();
 const repoRoot = Path.resolve(__dirname, '..');
@@ -17,7 +18,8 @@ const files = execFileSync(
 )
   .split('\0')
   .filter(file => file && !file.endsWith('.d.ts'))
-  .filter(file => root !== repoRoot || !file.startsWith('research/'));
+  .filter(file => root !== repoRoot || !file.startsWith('research/'))
+  .filter(file => existsSync(file));
 
 // the Biome of the repository root, also for research/
 const biome = require.resolve('@biomejs/biome/bin/biome', { paths: [repoRoot] });

@@ -42,6 +42,7 @@ describe('Fetch tests', () => {
       ctx.body = { got: '2' };
     });
     const hero = new Hero();
+    Helpers.needsClosing.push(hero);
 
     await hero.goto(`${koaServer.baseUrl}/`);
     await hero.waitForPaintingStable();
@@ -67,6 +68,7 @@ describe('Fetch tests', () => {
       ctx.body = { got: 'request' };
     });
     const hero = new Hero();
+    Helpers.needsClosing.push(hero);
 
     await hero.goto(`${koaServer.baseUrl}/`);
     await hero.waitForPaintingStable();
@@ -89,6 +91,7 @@ describe('Fetch tests', () => {
       ctx.body = Buffer.from('This is a test');
     });
     const hero = new Hero();
+    Helpers.needsClosing.push(hero);
 
     await hero.goto(`${koaServer.baseUrl}/`);
     await hero.waitForPaintingStable();

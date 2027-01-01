@@ -127,7 +127,7 @@ jobs:
               while IFS= read -r -d '' file; do
                 case "$file" in
                   .github/workflows/lint-and-test.yml|tools/repo-tools/*) tests=true; break ;;
-                  .github/workflows/*.yml|.github/workflows/*.yaml|.github/scripts/workflows.test.js|.github/ISSUE_TEMPLATE/*|*.md|docs/links.yaml) ;;
+                  .github/workflows/*.yml|.github/workflows/*.yaml|.github/ISSUE_TEMPLATE/*|*.md|docs/links.yaml) ;;
                   *) tests=true; break ;;
                 esac
               done < "$files"

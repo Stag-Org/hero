@@ -38,7 +38,7 @@ describe('Multi-tab scenarios', () => {
     const newTab = await hero.waitForNewTab();
 
     expect(await hero.tabs).toHaveLength(2);
-    expect(newTab.tabId).not.toBe(hero.activeTab.tabId);
+    expect(await newTab.tabId).not.toBe(await hero.activeTab.tabId);
     expect(await newTab.url).toBe(`${koaServer.baseUrl}/newTab`);
     await hero.focusTab(newTab);
     expect(await hero.activeTab.url).toBe(`${koaServer.baseUrl}/newTab`);

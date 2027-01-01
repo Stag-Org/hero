@@ -9,9 +9,12 @@ const Hero = require('@stag-org/hero');
   console.log('Opened Browser');
   const hero = new Hero({ showChromeInteractions: true, showChrome: true });
 
-  await hero.goto(url, 5e3);
-  await hero.waitForPaintingStable();
+  try {
+    await hero.goto(url, { timeoutMs: 5e3 });
+    await hero.waitForPaintingStable();
 
-  await hero.waitForMillis(5e3);
-  await hero.close();
+    await hero.waitForMillis(5e3);
+  } finally {
+    await hero.close();
+  }
 })();

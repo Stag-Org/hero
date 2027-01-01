@@ -13,7 +13,10 @@ export default class SourceLoader {
   }
 
   static clearFileCache(filepath: string): void {
-    delete this.fileContentsCache[filepath];
+    const key = SourceMapSupport.getCacheKey(filepath);
+    delete this.fileContentsCache[key];
+    delete this.sourceLines[key];
+    SourceMapSupport.clearCache(filepath);
   }
 
   static getSource(
@@ -22,25 +25,26 @@ export default class SourceLoader {
     if (!codeLocation) return null;
 
     const sourcePosition = SourceMapSupport.getOriginalSourcePosition(codeLocation, true);
-    const source = sourcePosition.source;
+    const source = sourcePosition.source ?? sourcePosition.filename;
     if (!source) return null;
 
+    const key = SourceMapSupport.getCacheKey(source);
     const code = sourcePosition.content;
-    if (!this.sourceLines[source]) {
+    if (!this.sourceLines[key]) {
       const file = code || this.getFileContents(source);
       if (!file) return null;
-      this.sourceLines[source] = file.split(/\r?\n/);
+      this.sourceLines[key] = file.split(/\r?\n/);
     }
 
-    (sourcePosition as any).code = this.sourceLines[source][sourcePosition.line - 1];
-    return sourcePosition as any;
+    const line = this.sourceLines[key][sourcePosition.line - 1];
+    return line === undefined ? null : { ...sourcePosition, source, code: line };
   }
 
   static getSourceLines(codeLocation: ISourceCodeLocation): string[] {
     if (!codeLocation) return [];
 
     const source = this.getSource(codeLocation);
-    if (source?.code && source.source) return this.sourceLines[source.source];
+    if (source?.source) return this.sourceLines[SourceMapSupport.getCacheKey(source.source)];
     return [];
   }
 
@@ -70,5 +74,6 @@ export default class SourceLoader {
   static setFileContents(filepath: string, data: string): void {
     const cacheKey = SourceMapSupport.getCacheKey(filepath);
     this.fileContentsCache[cacheKey] = data;
+    delete this.sourceLines[cacheKey];
   }
 }

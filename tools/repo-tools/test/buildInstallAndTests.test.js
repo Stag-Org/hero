@@ -99,11 +99,19 @@ void test('the lockfile pins each dependency of the root package.json with its r
     Fs.readFileSync(Path.join(repoRoot, 'pnpm-lock.yaml'), 'utf8'),
     importer => (importer === '.' ? root : undefined),
   );
+  // pnpm may include a separate package-manager document. Only inspect root importer blocks.
+  const rootImporters = [...narrowed.matchAll(/^ {2}\.:\n((?:(?: {4}.*)?\n)*)/gm)].map(
+    match => match[1],
+  );
+  assert.ok(rootImporters.length);
   for (const section of ['dependencies', 'devDependencies']) {
+    const sections = rootImporters.map(
+      block => block.split('    ' + section + ':\n')[1]?.split(/\n {4}\S/)[0] ?? '',
+    );
     for (const [name, range] of Object.entries(root[section] ?? {})) {
       const key = /^[\w-]+$/.test(name) ? name : `'${name}'`;
       assert.ok(
-        narrowed.includes(`      ${key}:\n        specifier: ${range}\n`),
+        sections.some(block => block.includes(`      ${key}:\n        specifier: ${range}\n`)),
         `${section} ${name}@${range} is not in pnpm-lock.yaml with that range`,
       );
     }

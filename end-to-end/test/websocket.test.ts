@@ -68,6 +68,7 @@ describe('Websocket tests', () => {
 </html>`;
     });
     const hero = new Hero();
+    Helpers.needsClosing.push(hero);
     const beforeNavigation = await hero.lastCommandId;
     await hero.goto(`${koaServer.baseUrl}/ws-test`);
 
