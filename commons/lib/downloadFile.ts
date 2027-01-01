@@ -1,3 +1,4 @@
+import { pipeline } from 'stream';
 import * as http from 'http';
 import { HttpsProxyAgent } from 'https-proxy-agent';
 import * as https from 'https';
@@ -27,9 +28,10 @@ export default function downloadFile(
       return;
     }
     const file = createWriteStream(destinationPath);
-    file.once('finish', downloaderPromise.resolve);
-    file.once('error', downloaderPromise.reject);
-    response.pipe(file);
+    pipeline(response, file, error => {
+      if (error) downloaderPromise.reject(error);
+      else downloaderPromise.resolve();
+    });
     totalBytes = parseInt(response.headers['content-length'] ?? '', 10);
     if (progressCallback) response.on('data', onData);
   });

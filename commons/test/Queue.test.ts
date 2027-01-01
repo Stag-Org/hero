@@ -53,3 +53,22 @@ test('increasing capacity starts queued tasks without another enqueue', async ()
   }
   await first;
 });
+
+test('reset cancels active work and preserves priority order for new entries', async () => {
+  const queue = new Queue('restart', 1);
+  const active = queue.run(() => new Promise<void>(() => {}));
+  queue.reset();
+  await expect(active).rejects.toThrow('Canceling Queue Item');
+  const order: number[] = [];
+  await Promise.all(
+    [10, 9, 1, 4, 6, 9].map(priority =>
+      queue.run(
+        async () => {
+          order.push(priority);
+        },
+        { priority },
+      ),
+    ),
+  );
+  expect(order).toEqual([10, 9, 9, 6, 4, 1]);
+});

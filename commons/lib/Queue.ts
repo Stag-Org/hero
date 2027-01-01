@@ -196,9 +196,10 @@ export default class Queue<TResult = any> extends TypedEventEmitter<{
 
     this.activeCount += 1;
     try {
-      const res = await Promise.race([next.cb(), this.abortPromise.promise]);
-      if (this.abortPromise.isResolved) {
-        return this.reject(next, await this.abortPromise.promise);
+      const abort = this.abortPromise;
+      const res = await Promise.race([next.cb(), abort.promise]);
+      if (abort.isResolved) {
+        return this.reject(next, await abort.promise);
       }
 
       next.promise.resolve(res);
@@ -226,7 +227,7 @@ export default class Queue<TResult = any> extends TypedEventEmitter<{
   private getInsertionIndex(priority: bigint): number {
     for (let i = this.queue.length - 1; i >= 0; i -= 1) {
       const entry = this.queue[i];
-      if (entry.priority > priority) return i;
+      if (entry.priority >= priority) return i + 1;
     }
     // splice() treated the old implicit undefined as 0: keep inserting at the front.
     return 0;
