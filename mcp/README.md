@@ -53,7 +53,7 @@ Install from GitHub Packages (see the repository README for the `.npmrc` line), 
 
 ```bash
 pnpm exec hero-mcp                     # stdio, with a Hero Core in the same process
-pnpm exec hero-mcp --core localhost:1818   # use a Hero Core you already run
+pnpm exec hero-mcp --core localhost:1818   # set HERO_CORE_AUTH_TOKEN for this Core first
 HERO_MCP_TOKEN=$(openssl rand -hex 24) pnpm exec hero-mcp --http --port 8931   # Streamable HTTP at /mcp
 ```
 
