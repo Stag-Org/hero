@@ -237,6 +237,10 @@ export default class HttpRequestHandler extends BaseHttpHandler {
     const { events } = this.context;
     const clientToProxyRequest = this.live('clientToProxyRequest');
     const proxyToClientResponse = this.live('proxyToClientResponse');
+    events.on(proxyToClientResponse, 'close', () => {
+      if (!proxyToClientResponse.writableFinished && !this.released)
+        this.onError('DownstreamClosed', new CanceledPromiseError('Client closed'));
+    });
     events.on(clientToProxyRequest, 'error', this.onError.bind(this, 'ClientToProxy.RequestError'));
     events.on(
       proxyToClientResponse,
@@ -272,9 +276,10 @@ export default class HttpRequestHandler extends BaseHttpHandler {
     const recorder = new BodyRecorder(this.live('requestSession').maxRecordedBodyBytes);
     // a hook can replace the stream
     for await (const chunk of this.live('requestPostDataStream')) {
-      recorder.add(chunk);
+      const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      recorder.add(buffer);
       // read the browser's body only as fast as the website takes it
-      if (!proxyToServerRequest.write(chunk, onWriteError)) {
+      if (!proxyToServerRequest.write(buffer, onWriteError)) {
         await waitForDrain(proxyToServerRequest);
       }
     }
@@ -349,7 +354,7 @@ export default class HttpRequestHandler extends BaseHttpHandler {
     await this.live('requestSession').willSendHttpResponseBody(this.context);
     // a hook can replace the stream
     for await (const chunk of this.live('responseBodyStream')) {
-      const buffer = chunk as Buffer;
+      const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
       context.responseBodySize += buffer.length;
       const data = this.live('cacheHandler').onResponseData(buffer);
       await this.safeWriteToClient(data);

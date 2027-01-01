@@ -169,7 +169,7 @@ export default class MitmProxy {
   public removeSessionTracking(sessionId: string): void {
     const ports = this.portsBySessionId[sessionId] || [];
     for (const port of ports) {
-      delete this.sessionIdByPort[port];
+      if (this.sessionIdByPort[port] === sessionId) delete this.sessionIdByPort[port];
     }
     delete this.portsBySessionId[sessionId];
     const session = this.sessionById[sessionId];
@@ -571,6 +571,11 @@ export default class MitmProxy {
     this.portsBySessionId[sessionId] ??= new Set();
     this.portsBySessionId[sessionId].add(localPort);
     this.sessionIdByPort[localPort] = sessionId;
+    loopbackProxySocket.once('close', () => {
+      this.serverConnects.delete(loopbackProxySocket);
+      this.portsBySessionId[sessionId]?.delete(localPort);
+      if (this.sessionIdByPort[localPort] === sessionId) delete this.sessionIdByPort[localPort];
+    });
   }
 
   public static createCertificateGenerator(

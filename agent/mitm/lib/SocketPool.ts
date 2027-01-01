@@ -66,13 +66,17 @@ export default class SocketPool {
         return Promise.resolve(http2Session.mitmSocket);
       }
 
-      if (this.pooled >= this.maxConnections && (this.pending.length || this.free.size === 0)) {
+      if (
+        !isWebsocket &&
+        this.pooled >= this.maxConnections &&
+        (this.pending.length || this.free.size === 0)
+      ) {
         const pending = new Resolvable<void>();
         this.pending.push(pending);
         await pending.promise;
       }
 
-      if (this.free.size) {
+      if (!isWebsocket && this.free.size) {
         const first = this.free.values().next().value;
         if (first) {
           this.free.delete(first);

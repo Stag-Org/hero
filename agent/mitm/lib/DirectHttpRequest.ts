@@ -186,8 +186,9 @@ export default class DirectHttpRequest {
 
     const data: Buffer[] = [];
     for await (const chunk of ctx.requestPostDataStream) {
-      data.push(chunk);
-      request.write(chunk);
+      const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      data.push(buffer);
+      request.write(buffer);
     }
     delete ctx.requestPostDataStream;
     await new Promise<void>(resolve => request.end(resolve));

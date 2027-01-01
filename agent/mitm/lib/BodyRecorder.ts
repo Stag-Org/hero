@@ -14,7 +14,8 @@ export default class BodyRecorder {
 
   constructor(private readonly maxBytes: number) {}
 
-  public add(chunk: Uint8Array): void {
+  public add(value: Uint8Array | string): void {
+    const chunk = typeof value === 'string' ? Buffer.from(value) : value;
     if (this.isTooLarge || !chunk?.length) return;
     const length = this.length + chunk.length;
     if (length > this.maxBytes) {
