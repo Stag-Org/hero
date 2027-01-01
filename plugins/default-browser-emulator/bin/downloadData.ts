@@ -4,7 +4,6 @@ import * as Tar from 'tar';
 import { createWriteStream } from 'fs';
 import * as Fs from 'fs/promises';
 import * as Path from 'path';
-import * as Os from 'os';
 import type { Readable } from 'stream';
 import { pipeline } from 'stream/promises';
 import { emulatorDataDir } from '../paths';
@@ -15,7 +14,9 @@ import { emulatorDataDir } from '../paths';
 const url = 'https://github.com/Stag-Org/unblocked-emulator-data/archive/refs/heads/main.tar.gz';
 
 export async function installArchive(input: Readable, destination: string): Promise<void> {
-  const tmp = await Fs.mkdtemp(Path.join(Os.tmpdir(), 'hero-data-'));
+  await Fs.mkdir(Path.dirname(destination), { recursive: true });
+  const tmp = await Fs.mkdtemp(Path.join(Path.dirname(destination), '.hero-data-'));
+  let preserveBackup = false;
   try {
     const archive = Path.join(tmp, 'dataset.tar.gz');
     const stage = Path.join(tmp, 'extracted');
@@ -42,14 +43,39 @@ export async function installArchive(input: Readable, destination: string): Prom
       throw new Error('The dataset has no profile matching its browser engine manifest');
     }
     await Fs.mkdir(destination, { recursive: true });
-    for (const profile of profiles) {
-      await Fs.cp(Path.join(stage, profile.name), Path.join(destination, profile.name), {
-        recursive: true,
-      });
+    // The destination can be a Git submodule. Replace only the managed entries.
+    const lock = Path.join(destination, '.install-lock');
+    await Fs.mkdir(lock);
+    const undo: (() => Promise<void>)[] = [];
+    try {
+      for (const name of [...profiles.map(p => p.name), manifest]) {
+        const current = Path.join(destination, name);
+        const backup = Path.join(tmp, 'saved-' + name);
+        const incoming = Path.join(stage, name);
+        try {
+          await Fs.rename(current, backup);
+          undo.push(() => Fs.rename(backup, current));
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+        }
+        await Fs.rename(incoming, current);
+        undo.push(() => Fs.rename(current, incoming));
+      }
+    } catch (error) {
+      for (const restore of undo.reverse()) {
+        try {
+          await restore();
+        } catch {
+          preserveBackup = true;
+        }
+      }
+      if (preserveBackup) throw new Error('Dataset rollback incomplete. Retained files at ' + tmp);
+      throw error;
+    } finally {
+      await Fs.rmdir(lock);
     }
-    await Fs.copyFile(Path.join(stage, manifest), Path.join(destination, manifest));
   } finally {
-    await Fs.rm(tmp, { recursive: true, force: true });
+    if (!preserveBackup) await Fs.rm(tmp, { recursive: true, force: true });
   }
 }
 

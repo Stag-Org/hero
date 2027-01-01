@@ -99,39 +99,59 @@ export default async function lookupPublicIp(
   }
 }
 
-export function httpGet(requestUrl: string, requestOptions: RequestOptions): Promise<string> {
+export function httpGet(
+  requestUrl: string,
+  requestOptions: RequestOptions,
+  redirects = 0,
+): Promise<string> {
   const httpModule = requestUrl.startsWith('https') ? https : http;
 
   return new Promise<string>((resolve, reject) => {
-    const request = httpModule.request(requestUrl, requestOptions, async res => {
+    const request = httpModule.request(requestUrl, requestOptions, res => {
       const statusCode = res.statusCode ?? 0;
       if (statusCode >= 300 && statusCode < 400 && res.headers.location) {
-        resolve(httpGet(res.headers.location, requestOptions));
+        res.resume();
+        if (redirects >= 3) {
+          reject(new Error('Too many lookup redirects'));
+          return;
+        }
+        resolve(httpGet(res.headers.location, requestOptions, redirects + 1));
         return;
       }
 
       res.on('error', reject);
       res.setEncoding('utf8');
       let result = '';
-      for await (const chunk of res) {
+      res.on('data', chunk => {
         result += chunk;
-      }
-      resolve(result);
+      });
+      res.on('end', () => resolve(result));
     });
+    const timer = setTimeout(() => request.destroy(new Error('Lookup timed out')), 15000);
+    request.once('close', () => clearTimeout(timer));
     request.on('error', reject);
     request.end();
   });
 }
 
 export async function http2Get(path: string, h2Client: http2.ClientHttp2Session): Promise<string> {
-  const res = await h2Client.request({ ':path': path });
-
-  res.setEncoding('utf8');
-  let result = '';
-  for await (const chunk of res) {
-    result += chunk;
-  }
-  return result;
+  return new Promise<string>((resolve, reject) => {
+    h2Client.on('error', reject);
+    const res = h2Client.request({ ':path': path });
+    const timer = setTimeout(() => {
+      reject(new Error('Lookup timed out'));
+      h2Client.destroy();
+    }, 15000);
+    res.once('close', () => clearTimeout(timer));
+    res.on('error', reject);
+    res.on('aborted', () => reject(new Error('Lookup aborted')));
+    let result = '';
+    res.setEncoding('utf8');
+    res.on('data', chunk => {
+      result += chunk;
+    });
+    res.on('end', () => resolve(result));
+  });
 }
 
 const parsedLookupServicesByUrl = new Map<string, RequestOptions>();
