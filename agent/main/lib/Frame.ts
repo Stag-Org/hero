@@ -328,16 +328,19 @@ export default class Frame extends TypedEventEmitter<IFrameEvents> implements IF
         throw new CanceledPromiseError(cancelMessage);
       }
 
-      const isNotFoundError =
-        (err as { code?: number }).code === ContextNotFoundCode ||
-        (err as ProtocolError).remoteError?.code === ContextNotFoundCode;
-      if (isNotFoundError) {
+      const failure = (err as ProtocolError).remoteError ?? (err as Error & { code?: number });
+      if (
+        failure.code === ContextNotFoundCode &&
+        /cannot find (?:default execution )?context|execution context was destroyed|could not find a valid context/i.test(
+          failure.message,
+        )
+      ) {
         this.resetContextIds();
-        const activeContextId = await this.waitForContextId(isolateFromWebPageEnvironment);
-
-        let retries = options?.retriesWaitingForLoad ?? 0;
-        if (activeContextId !== contextId) {
-          retries += 1;
+        // A changed context earns one implicit retry only on the initial attempt.
+        let retries = options?.retriesWaitingForLoad;
+        if (retries === undefined) {
+          const activeContextId = await this.waitForContextId(isolateFromWebPageEnvironment);
+          retries = activeContextId && activeContextId !== contextId ? 1 : 0;
         }
         if (retries > 0) {
           // Cannot find context with specified id (ie, could be reloading or unloading)
