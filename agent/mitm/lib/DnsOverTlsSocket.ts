@@ -71,6 +71,10 @@ export default class DnsOverTlsSocket {
   public close(): void {
     if (this.isClosing) return;
     this.isClosing = true;
+    for (const entry of this.pending.values()) {
+      entry.resolvable.reject(new CanceledPromiseError('Disconnecting Dns Socket'), true);
+    }
+    this.pending.clear();
     this.mitmSocket?.close();
     this.events.close();
     this.requestSession = null;
@@ -165,14 +169,13 @@ export default class DnsOverTlsSocket {
   }
 
   private disconnect(): void {
-    for (const [, entry] of this.pending) {
-      entry.resolvable.reject(new CanceledPromiseError('Disconnecting Dns Socket'), true);
-    }
     this.close();
   }
 
   private query(...questions: IQuestion[]): number {
-    const id = randomBytes(2).readUInt16BE(0);
+    if (this.pending.size >= 65536) throw new Error('All DNS transaction ids are in use');
+    let id = randomBytes(2).readUInt16BE(0);
+    while (this.pending.has(id)) id = (id + 1) % 65536;
     const dnsQuery = dnsPacket.streamEncode({
       flags: dnsPacket.RECURSION_DESIRED,
       id,

@@ -8,7 +8,10 @@ import DnsOverTlsSocket from './DnsOverTlsSocket';
 import RequestSession from '../handlers/RequestSession';
 
 export class Dns {
+  /** Explicit host overrides, shared with test fixtures and embedders. */
   public static dnsEntries = new Map<string, IResolvablePromise<IDnsEntry>>();
+  // Resolver settings and transport lifetime belong to this session.
+  private readonly entries = new Map<string, IResolvablePromise<IDnsEntry>>();
   public socket: DnsOverTlsSocket | null = null;
   private readonly dnsSettings: IDnsSettings = {};
 
@@ -42,7 +45,7 @@ export class Dns {
     try {
       if (this.dnsSettings.dnsOverTlsConnection) {
         const dnsEntry = await this.lookupDnsEntry(host);
-        const ip = this.nextIp(dnsEntry);
+        const ip = this.nextIp(dnsEntry) ?? dnsEntry.aRecords[0]?.ip;
         if (ip) return ip;
       }
     } catch (error) {
@@ -60,6 +63,7 @@ export class Dns {
   }
 
   public close(): void {
+    this.entries.clear();
     this.socket?.close();
     this.socket = null;
     this.requestSession = null;
@@ -76,7 +80,7 @@ export class Dns {
     dnsEntry: IResolvablePromise<IDnsEntry>,
   ): Promise<void> {
     try {
-      Dns.cacheLookup(host, dnsEntry);
+      this.cacheLookup(host, dnsEntry);
       const lookupAddresses = await dns.lookup(host.split(':')[0], {
         all: true,
         family: 4,
@@ -94,7 +98,7 @@ export class Dns {
   }
 
   private async lookupDnsEntry(host: string): Promise<IDnsEntry> {
-    const existing = Dns.dnsEntries.get(host);
+    const existing = this.entries.get(host);
     if (existing && !existing.isResolved) return existing.promise;
 
     this.socket ??= new DnsOverTlsSocket(
@@ -119,7 +123,7 @@ export class Dns {
     dnsEntry: IResolvablePromise<IDnsEntry>,
   ): Promise<void> {
     try {
-      Dns.cacheLookup(host, dnsEntry);
+      this.cacheLookup(host, dnsEntry);
       const response = await socket.lookupARecords(host);
       const entry = <IDnsEntry>{
         aRecords: response.answers
@@ -150,7 +154,7 @@ export class Dns {
   }
 
   private async getNextCachedARecord(name: string): Promise<string | null> {
-    const cached = await Dns.dnsEntries.get(name)?.promise;
+    const cached = await (Dns.dnsEntries.get(name) ?? this.entries.get(name))?.promise;
     if (cached?.aRecords?.length) {
       return this.nextIp(cached);
     }
@@ -158,13 +162,13 @@ export class Dns {
   }
 
   /**
-   * Shares a lookup in progress with other sessions, and forgets it once it fails, timeouts
-   * included: a cached rejection would fail that host for every session until restart (#211).
+   * Shares a lookup in progress within this session, and forgets it once it fails, timeouts
+   * included: a cached rejection would fail that host until session shutdown (#211).
    */
-  private static cacheLookup(host: string, dnsEntry: IResolvablePromise<IDnsEntry>): void {
-    Dns.dnsEntries.set(host, dnsEntry);
+  private cacheLookup(host: string, dnsEntry: IResolvablePromise<IDnsEntry>): void {
+    this.entries.set(host, dnsEntry);
     dnsEntry.promise.catch(() => {
-      if (Dns.dnsEntries.get(host) === dnsEntry) Dns.dnsEntries.delete(host);
+      if (this.entries.get(host) === dnsEntry) this.entries.delete(host);
     });
   }
 }
