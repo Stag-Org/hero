@@ -26,16 +26,14 @@ func (piper *DomainSocketPiper) Pipe(remote net.Conn) {
 	client := piper.client
 
 	piper.wg.Add(2)
-	clientHasDataChan := make(chan bool, 1)
-	// Pipe data
-	go piper.copy(client, remote, clientHasDataChan, true)
-	go piper.copy(remote, client, clientHasDataChan, false)
+	go piper.copy(client, remote, true)
+	go piper.copy(remote, client, false)
 
 	piper.wg.Wait()
 	SendToIpc(piper.id, "closing", nil)
 }
 
-func (piper *DomainSocketPiper) copy(dst net.Conn, src net.Conn, clientHasData chan bool, isReadingFromRemote bool) {
+func (piper *DomainSocketPiper) copy(dst net.Conn, src net.Conn, isReadingFromRemote bool) {
 	var totalBytes int64
 	var n int
 	var w int
@@ -44,7 +42,6 @@ func (piper *DomainSocketPiper) copy(dst net.Conn, src net.Conn, clientHasData c
 	var writeErr error
 	var readErr error
 	var direction string
-	var waitForData bool
 
 	if piper.debug {
 		if isReadingFromRemote {
@@ -59,26 +56,10 @@ func (piper *DomainSocketPiper) copy(dst net.Conn, src net.Conn, clientHasData c
 	defer piper.wg.Done()
 
 	for {
-		if isReadingFromRemote == true && waitForData {
-			select {
-			case <-clientHasData:
-				waitForData = false
-			case <-time.After(50 * time.Millisecond):
-				if piper.signals.IsClosed() || piper.isClosed.Load() {
-					return
-				}
-			}
-			if waitForData {
-				continue
-			}
-		}
 		src.SetReadDeadline(time.Now().Add(2 * time.Second)) // Set the deadline
 		n, readErr = src.Read(data)
 
 		if n > 0 {
-			if isReadingFromRemote == false && len(clientHasData) == 0 {
-				clientHasData <- true
-			}
 			toWrite := data[0:n]
 			if piper.h2Priority != nil {
 				if isReadingFromRemote {
@@ -115,26 +96,22 @@ func (piper *DomainSocketPiper) copy(dst net.Conn, src net.Conn, clientHasData c
 			fmt.Printf("[id=%d] Read %d bytes %s. Total: %d\n", piper.id, n, direction, totalBytes)
 		}
 
-		if n == 0 && readErr == io.EOF {
-			if isReadingFromRemote {
-				if totalBytes == 0 {
-					piper.isClosed.Store(true)
+		if readErr == io.EOF {
+			if isReadingFromRemote && totalBytes > 0 {
+				SendToIpc(piper.id, "eof", nil)
+				// Control messages cannot signal EOF to a reader on the data pipe.
+				// Complete all writes first, including a final (n > 0, io.EOF) read.
+				if half, ok := dst.(interface{ CloseWrite() error }); ok && half.CloseWrite() == nil {
 					return
 				}
-
-				SendToIpc(piper.id, "eof", nil)
-				if len(clientHasData) > 0 {
-					// drain
-					<-clientHasData
-				}
-				waitForData = true
-			} else {
-				piper.isClosed.Store(true)
-				return
+				// Byte-mode named pipes have no half-close.
+				_ = dst.Close()
 			}
+			piper.isClosed.Store(true)
+			return
 		}
 
-		if readErr != nil && readErr != io.EOF {
+		if readErr != nil {
 			neterr, ok = readErr.(net.Error)
 			// if not a timeout, stop and return
 			if !ok || !neterr.Timeout() {

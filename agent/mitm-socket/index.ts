@@ -1,5 +1,5 @@
 import * as net from 'net';
-import { unlink } from 'fs';
+import { nanoid } from 'nanoid';
 import { TypedEventEmitter } from '@stag-org/commons/lib/eventUtils';
 import Resolvable from '@stag-org/commons/lib/Resolvable';
 import { createIpcSocketPath } from '@stag-org/commons/lib/IpcUtils';
@@ -7,7 +7,7 @@ import IHttpSocketWrapper from '@stag-org/unblocked-specification/agent/net/IHtt
 import EventSubscriber from '@stag-org/commons/lib/EventSubscriber';
 import IHttpSocketConnectOptions from '@stag-org/unblocked-specification/agent/net/IHttpSocketConnectOptions';
 import { IBoundLog } from '@stag-org/commons/interfaces/ILog';
-import TimeoutError from '@stag-org/commons/interfaces/TimeoutError';
+import { CanceledPromiseError } from '@stag-org/commons/interfaces/IPendingWaitEvent';
 import { UpstreamProxyErrorCode } from '@stag-org/unblocked-specification/agent/net/UpstreamProxyErrors';
 import MitmSocketSession from './lib/MitmSocketSession';
 import CertificateError from './lib/CertificateError';
@@ -69,6 +69,7 @@ export default class MitmSocket
 
   private server: net.Server;
   private connectPromise?: Resolvable<void>;
+  private listening = new Resolvable<void>();
   private socketReadyPromise = new Resolvable<void>();
   private events = new EventSubscriber();
   private readonly callStack: string;
@@ -85,19 +86,25 @@ export default class MitmSocket
     this.logger = logger.createChild(module);
     this.connectOpts.isSsl ??= true;
 
-    this.socketPath = createIpcSocketPath(`agent-${sessionId}-${this.id}`);
+    this.socketPath = createIpcSocketPath(`agent-${nanoid()}`);
 
     // start listening
     this.server = new net.Server().unref();
     this.events.on(this.server, 'connection', this.onConnected.bind(this));
+    this.events.once(this.server, 'listening', () => this.listening.resolve());
     this.events.on(this.server, 'error', error => {
       if (this.isClosing) return;
       this.logger.warn('IpcSocketServerError', { error });
+      this.listening.reject(error, true);
+      this.connectPromise?.reject(error, true);
+      this.close();
     });
-
-    unlink(this.socketPath, () => {
+    try {
       this.server.listen(this.socketPath);
-    });
+    } catch (error) {
+      this.listening.reject(error as Error, true);
+      this.close();
+    }
 
     this.createTime = new Date();
     this.close = this.close.bind(this);
@@ -132,15 +139,14 @@ export default class MitmSocket
     this.isClosing = true;
     clearTimeout(this.closeAfterConnectErrorTimeout);
     this.closeTime = new Date();
-    if (!this.connectPromise?.isResolved) {
-      this.connectPromise?.reject(
-        buildConnectError(
-          this.connectError ?? `Failed to connect to ${this.serverName}`,
-          this.callStack,
-          this.serverName,
-        ),
-      );
-    }
+    const error = buildConnectError(
+      this.connectError ?? `Failed to connect to ${this.serverName}`,
+      this.callStack,
+      this.serverName,
+    );
+    this.listening.reject(error, true);
+    this.connectPromise?.reject(error, true);
+    this.socketReadyPromise.reject(error, true);
     this.emit('close');
     this.cleanupSocket();
     this.closedPromise.resolve(this.closeTime);
@@ -187,30 +193,36 @@ export default class MitmSocket
   }
 
   public async connect(session: MitmSocketSession, connectTimeoutMillis = 30e3): Promise<void> {
-    if (!this.server.listening) {
-      await new Promise(resolve => this.events.once(this.server, 'listening', resolve));
+    if (!session || session.isClosing) {
+      this.close();
+      throw new CanceledPromiseError('Socket session closed before connecting');
     }
-    if (session.isClosing || this.isClosing || !session) return;
-
     // minimum of 1 second
     if (connectTimeoutMillis < 1e3) connectTimeoutMillis = 1e3;
 
-    this.connectPromise = new Resolvable<void>(
+    this.connectPromise = new Resolvable<void>();
+    const timeout = new Resolvable<void>(
       connectTimeoutMillis,
-      `Timeout connecting to ${this.serverName ?? 'host'} at ${this.connectOpts.host}:${
-        this.connectOpts.port
-      }`,
+      `Timeout connecting to ${this.serverName ?? 'host'} at ${this.connectOpts.host}:${this.connectOpts.port}`,
     );
-
     try {
-      await Promise.all([
-        session.requestSocket(this),
-        this.connectPromise.promise,
-        this.socketReadyPromise.promise,
+      await Promise.race([
+        timeout.promise,
+        Promise.all([
+          this.listening.promise.then(() => {
+            if (this.isClosing || session.isClosing)
+              throw new CanceledPromiseError('Socket closed before connecting');
+            return session.requestSocket(this);
+          }),
+          this.connectPromise.promise,
+          this.socketReadyPromise.promise,
+        ]),
       ]);
     } catch (error) {
-      if (error instanceof TimeoutError && (session.isClosing || this.isClosing)) return;
+      this.close();
       throw error;
+    } finally {
+      timeout.resolve();
     }
   }
 
@@ -251,21 +263,22 @@ export default class MitmSocket
         this.emit('eof');
       });
     } else if (status === 'closing') {
+      // A control message can overtake buffered response bytes. Let the data
+      // socket deliver its own end before destroying it.
+      if (this.receivedEOF && this.socket && !this.socket.destroyed) return;
       setImmediate(this.close.bind(this));
     }
   }
 
   public onExit(): void {
-    this.triggerConnectErrorIfNeeded(true);
+    if (!this.connectPromise?.isResolved || !this.socketReadyPromise.isResolved)
+      this.connectError ??= 'Socket process exited during connect';
+    this.triggerConnectErrorIfNeeded();
     this.close();
   }
 
-  private triggerConnectErrorIfNeeded(isExiting = false): void {
+  private triggerConnectErrorIfNeeded(): void {
     if (this.connectPromise?.isResolved) return;
-    if (isExiting && !this.connectError) {
-      this.connectPromise?.resolve();
-      return;
-    }
     this.connectPromise?.reject(
       buildConnectError(
         this.connectError ?? `Socket process exited during connect`,
@@ -292,7 +305,7 @@ export default class MitmSocket
         this.connectError = this.connectError.split('Error:').pop()?.trim() ?? this.connectError;
       }
 
-      this.triggerConnectErrorIfNeeded(false);
+      this.triggerConnectErrorIfNeeded();
     }
     this.close();
   }
@@ -305,7 +318,6 @@ export default class MitmSocket
     this.server.unref().close();
     this.server.removeAllListeners();
     this.isConnected = false;
-    unlink(this.socketPath, () => null);
     delete this.socket;
   }
 }

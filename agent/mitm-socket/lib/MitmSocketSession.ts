@@ -27,12 +27,8 @@ export default class MitmSocketSession extends BaseIpcHandler {
         ...socket.connectOpts,
       });
     } catch (error) {
-      if (this.isClosing) {
-        return;
-      }
-      this.logger.info('MitmSocketSession.requestSocketError', {
-        error,
-      });
+      if (!this.isClosing) this.logger.info('MitmSocketSession.requestSocketError', { error });
+      throw error;
     }
   }
 
