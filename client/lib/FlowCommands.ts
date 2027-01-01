@@ -8,7 +8,9 @@ export default class FlowCommands {
   private readonly flowCommands: FlowCommand<any>[] = [];
 
   public get runningFlowCommand(): FlowCommand | undefined {
-    return this.flowCommands.find(x => x.isRunning);
+    for (let i = this.flowCommands.length - 1; i >= 0; i--)
+      if (this.flowCommands[i].isRunning) return this.flowCommands[i];
+    return undefined;
   }
 
   public get isRunning(): boolean {
@@ -27,15 +29,18 @@ export default class FlowCommands {
     const parentFlow = this.runningFlowCommand;
 
     let flowCommand: FlowCommand<T> | undefined;
-    if (parentFlow && parentFlow.retryNumber > 0) {
-      const callsiteJson = JSON.stringify(callsitePath);
-      flowCommand = this.flowCommands.find(
-        x => x.parentId === parentFlow.id && callsiteJson === JSON.stringify(x.callsitePath),
-      ) as any;
-    }
-    if (flowCommand) {
-      flowCommand.retryNumber += 1;
-      return flowCommand;
+    if (parentFlow) {
+      const key = JSON.stringify(callsitePath);
+      const slot = parentFlow.nextChildSlot(key);
+      if (parentFlow.retryNumber > 0) {
+        flowCommand = this.flowCommands.filter(
+          x => x.parentId === parentFlow.id && JSON.stringify(x.callsitePath) === key,
+        )[slot] as FlowCommand<T> | undefined;
+        if (flowCommand) {
+          flowCommand.prepareRetry(commandFn, exitState, options);
+          return flowCommand;
+        }
+      }
     }
 
     flowCommand = new FlowCommand(

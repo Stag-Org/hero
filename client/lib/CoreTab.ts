@@ -120,6 +120,7 @@ export default class CoreTab implements IJsPathEventTarget {
           retryNumber: i,
         } as any;
 
+        this.commandQueue.recordFailure(error, this.commandQueue.retryingCommand);
         const { triggeredFlowHandler } = await this.triggerFlowHandlers();
         if (!triggeredFlowHandler) break;
 
@@ -235,6 +236,7 @@ export default class CoreTab implements IJsPathEventTarget {
         }
       }),
     );
+    matchingStates.sort((a, b) => this.flowHandlers.indexOf(a) - this.flowHandlers.indexOf(b));
     if (!matchingStates.length) return { matchedFlowHandlers: matchingStates };
 
     try {
@@ -366,6 +368,12 @@ export default class CoreTab implements IJsPathEventTarget {
     await this.commandQueue.runOutOfBand('Tab.dismissDialog', accept, promptText);
   }
 
+  public onDisconnect(listener: () => void): () => void {
+    this.connection.on('disconnected', listener);
+    if (this.connection.disconnectAction) listener();
+    return () => this.connection.off('disconnected', listener);
+  }
+
   public async addEventListener(
     jsPath: IJsPath | null | undefined,
     eventType: string,
@@ -374,8 +382,10 @@ export default class CoreTab implements IJsPathEventTarget {
     extras?: Partial<ICoreCommandRequestPayload>,
   ): Promise<void> {
     if (this.commandQueue.commandMetadata) {
-      extras ??= {};
-      Object.assign(extras, this.commandQueue.commandMetadata);
+      const provided = Object.fromEntries(
+        Object.entries(extras ?? {}).filter(([, v]) => v !== undefined),
+      );
+      extras = { ...this.commandQueue.commandMetadata, ...provided };
     }
     await this.eventHeap.addListener(jsPath, eventType, listenerFn, options, extras);
   }

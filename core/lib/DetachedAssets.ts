@@ -9,10 +9,12 @@ export default class DetachedAssets {
     elements: string[];
     snippets: string[];
   }> {
+    if (!db.readonly) db.flush();
     return Promise.resolve(db.getCollectedAssetNames());
   }
 
   public static getSnippets(db: SessionDb, name: string): IDataSnippet[] {
+    if (!db.readonly) db.flush();
     return db.snippets.getByName(name);
   }
 

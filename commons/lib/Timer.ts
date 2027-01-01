@@ -17,7 +17,7 @@ export default class Timer {
     // NOTE: A zero value will NOT timeout. This is to give users an ability to not timeout certain requests
     this.timeout =
       timeoutMillis > 0 ? setTimeout(this.expire.bind(this), timeoutMillis).unref() : null;
-    if (registry && this.timeout) {
+    if (registry) {
       registry.push({ reject: this.expirePromise.reject, timeout: this.timeout });
     }
   }
@@ -28,7 +28,7 @@ export default class Timer {
 
   public clear(): void {
     if (this.registry) {
-      const idx = this.registry.findIndex(x => x.timeout === this.timeout);
+      const idx = this.registry.findIndex(x => x.reject === this.expirePromise.reject);
       if (idx >= 0) this.registry.splice(idx, 1);
     }
     if (this.timeout) clearTimeout(this.timeout);
@@ -42,7 +42,7 @@ export default class Timer {
   }
 
   public isExpired(): boolean {
-    return this.elapsedMillis() >= this.timeoutMillis;
+    return this.timeoutMillis > 0 && this.elapsedMillis() >= this.timeoutMillis;
   }
 
   public isResolved(): boolean {

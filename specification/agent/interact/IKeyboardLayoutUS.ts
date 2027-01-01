@@ -245,7 +245,6 @@ export const KeyboardKey = {
   '~': 243,
   '{': 244,
   '}': 246,
-  '|': 220,
   '"': 247,
   SoftLeft: 248,
   SoftRight: 249,
@@ -254,6 +253,7 @@ export const KeyboardKey = {
   EndCall: 252,
   VolumeDown: 253,
   VolumeUp: 254,
+  '|': 255,
 } as const;
 
 export function getKeyboardKey(keyCode: IKeyboardKeyCode): IKeyboardKey | undefined {

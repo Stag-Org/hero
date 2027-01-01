@@ -1,3 +1,4 @@
+import { EventEmitter } from 'node:events';
 import * as Fs from 'fs';
 import * as Path from 'path';
 import { getDataDirectory } from '../lib/dirUtils';
@@ -6,12 +7,17 @@ import { isPortInUse } from '../lib/utils';
 import { TypedEventEmitter } from '../lib/eventUtils';
 
 export default class UlixeeHostsConfig extends TypedEventEmitter<{ change: void }> {
+  private static current?: UlixeeHostsConfig;
   public static get global(): UlixeeHostsConfig {
-    return new UlixeeHostsConfig(Path.join(getDataDirectory(), 'ulixee'));
+    const path = Path.join(getDataDirectory(), 'ulixee');
+    if (this.current?.directoryPath !== path) this.current = new UlixeeHostsConfig(path);
+    else if (!this.current.#watchHandle) this.current.reload();
+    return this.current;
   }
 
   public hostByVersion: IUlixeeHostsConfig['hostByVersion'] = {};
   #watchHandle?: Fs.FSWatcher;
+  #lastDiskState?: string;
 
   private get configPath(): string {
     return Path.join(this.directoryPath, 'hosts');
@@ -23,19 +29,17 @@ export default class UlixeeHostsConfig extends TypedEventEmitter<{ change: void 
       Fs.mkdirSync(this.configPath, { recursive: true });
     }
 
-    // not supported on linux!
+    // Version files are direct children. Watching the directory catches in-place
+    // writes on Linux too, where stat polling the directory misses them.
     this.onEventListenerAdded = event => {
-      if (event !== 'change') return;
-      if (process.platform === 'win32' || process.platform === 'darwin') {
-        this.#watchHandle = Fs.watch(
-          this.configPath,
-          { recursive: true, persistent: false },
-          this.reload.bind(this, true),
-        );
-      } else {
-        Fs.watchFile(this.configPath, { persistent: false }, this.reload.bind(this, true));
-      }
+      if (event !== 'change' || this.#watchHandle) return;
+      this.#watchHandle = Fs.watch(this.configPath, { persistent: false }, () => this.reload(true));
     };
+    EventEmitter.prototype.on.call(this, 'removeListener', (event: string | symbol) => {
+      if (event !== 'change' || this.listenerCount('change')) return;
+      this.#watchHandle?.close();
+      this.#watchHandle = undefined;
+    });
     this.reload();
   }
 
@@ -92,24 +96,29 @@ export default class UlixeeHostsConfig extends TypedEventEmitter<{ change: void 
 
   private reload(checkForChange = false): void {
     const prev = checkForChange ? JSON.stringify(this.hostByVersion) : '';
-    this.hostByVersion = {};
+    const hosts: typeof this.hostByVersion = {};
 
     for (const file of Fs.readdirSync(this.configPath)) {
       if (file.endsWith('.json')) {
         const versionPath = Path.join(this.configPath, file);
         const version = file.replace('.json', '');
         try {
-          this.hostByVersion[version] = JSON.parse(Fs.readFileSync(versionPath, 'utf8'));
+          hosts[version] = JSON.parse(Fs.readFileSync(versionPath, 'utf8'));
         } catch {}
       }
     }
 
-    if (checkForChange && prev !== JSON.stringify(this.hostByVersion)) {
+    const diskState = JSON.stringify(hosts);
+    if (this.#lastDiskState === diskState) return;
+    this.#lastDiskState = diskState;
+    this.hostByVersion = hosts;
+    if (checkForChange && prev !== diskState) {
       this.emit('change');
     }
   }
 
   private save(version: string): void {
+    this.#lastDiskState = undefined;
     const versionPath = Path.join(this.configPath, `${version}.json`);
     const host = this.hostByVersion[version];
     if (!host) {

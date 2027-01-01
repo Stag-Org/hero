@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
     inputs:
       dry_run:
-        description: 'Check and build only: no tag, release or packages'
+        description: "Check and build only: no tag, release or packages"
         type: boolean
         default: true
 
@@ -76,12 +76,13 @@ jobs:
           if git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" >/dev/null; then
             echo "::error::Tag v$VERSION already exists: bump the version first"
             exit 1
-          fi
-          echo "//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}" >> ~/.npmrc
-          if pnpm view "@stag-org/hero@$VERSION" version --registry https://npm.pkg.github.com >/dev/null 2>&1; then
-            echo "::error::@stag-org/hero@$VERSION is already published"
+          elif [ "$?" -ne 2 ]; then
+            # git ls-remote --exit-code returns 2 only for a successful query with no matches.
+            echo "::error::Could not check tag v$VERSION on origin"
             exit 1
           fi
+          echo "//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}" >> ~/.npmrc
+          node .github/scripts/version-availability.js "$VERSION"
 
       - name: CHANGELOG.md has the version
         env:
@@ -161,7 +162,7 @@ jobs:
       - name: Build the connect binaries
         uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7
         with:
-          version: '~> v2'
+          version: "~> v2"
           args: release --clean --skip=validate --skip=publish
           workdir: ${{ github.workspace }}/agent/mitm-socket
         env:
@@ -172,8 +173,7 @@ jobs:
 
       - name: Push the tag
         if: ${{ !inputs.dry_run }}
-        # A tag pushed with this workflow's token does not start the "New Version" workflow, so the release is made
-        # once, here. Pushing a tag that is already there at the same commit (a re-run) changes nothing.
+        # This job also creates the GitHub release below. A retry can push the same tag at the same commit.
         run: git push origin "refs/tags/v$VERSION"
 
       - name: Create the release

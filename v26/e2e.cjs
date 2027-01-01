@@ -73,7 +73,8 @@ ws.onmessage = e => { document.querySelector('#ws').textContent = e.data; };
   await new Promise(r => server.listen(0, '127.0.0.1', r));
   const port = server.address().port;
 
-  const hero = new Hero();
+  // Save page console messages alongside exceptions in PageLogs for log-errors.cjs.
+  const hero = new Hero({ pageConsole: true });
   let sessionId;
   try {
     sessionId = await hero.sessionId;

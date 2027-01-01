@@ -74,6 +74,19 @@ export default class VirtualDisplay {
         { stdio: ['ignore', 'ignore', 'pipe', 'pipe'], detached: false },
       );
       this.process = child;
+      // Node cannot await shutdown callbacks in the exit event. Keep this fallback
+      // until the child itself closes, including while a normal stop is in flight.
+      const stopOnExit = () => {
+        if (child.pid && child.exitCode === null && child.signalCode === null) {
+          try {
+            child.kill('SIGKILL');
+          } catch {
+            // The display already exited.
+          }
+        }
+      };
+      process.once('exit', stopOnExit);
+      child.once('close', () => process.off('exit', stopOnExit));
       const stderr: string[] = [];
       child.stderr!.on('data', chunk => stderr.push(chunk.toString()));
 
