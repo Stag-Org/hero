@@ -72,6 +72,16 @@ export default class DefaultSessionRegistry implements ISessionRegistry {
     return entry.db;
   }
 
+  public async release(db: SessionDb): Promise<void> {
+    const entry = this.byPath[this.resolvePath(db.sessionId, db.path)];
+    if (!entry || entry.db !== db) return;
+    if (!db.readonly) {
+      if (entry.connections > 1) entry.connections -= 1;
+      return;
+    }
+    await this.close(db.sessionId, false, db.path);
+  }
+
   public async close(
     sessionId: string,
     isDeleteRequested: boolean,

@@ -39,6 +39,7 @@ export default class DomStateGenerator {
   private isEvaluating = false;
 
   private sessionRegistry: ISessionRegistry;
+  private readonly readers: Promise<SessionDb | null>[] = [];
 
   constructor(
     readonly id: string,
@@ -56,6 +57,7 @@ export default class DomStateGenerator {
   ): void {
     const sessionId = sessionDb.sessionId;
     const db = this.sessionRegistry.retain(sessionId, sessionDb.path).catch(() => null);
+    this.readers.push(db);
     this.sessionsById.set(sessionId, {
       tabId,
       sessionId,
@@ -69,18 +71,20 @@ export default class DomStateGenerator {
   }
 
   public async close(): Promise<void> {
-    if (this.browserContext) {
-      const browserContext = this.browserContext;
+    try {
+      const context = await this.browserContext;
       this.browserContext = null;
-      const context = await browserContext;
-      if (!context || context instanceof Error) return;
-      await context.close();
+      if (context && !(context instanceof Error)) await context.close();
+    } finally {
+      for (const session of this.sessionsById.values()) session.mirrorPage = undefined;
+      this.core = null as unknown as Core;
+      await Promise.all(
+        this.readers.splice(0).map(async pending => {
+          const db = await pending;
+          if (db) await this.sessionRegistry.release?.(db);
+        }),
+      );
     }
-    for (const session of this.sessionsById.values()) {
-      session.mirrorPage = undefined;
-    }
-    // release Core; nothing uses this generator after close
-    this.core = null as unknown as Core;
   }
 
   public async import(savedState: IDomStateGeneratorAssertionBatch): Promise<void> {
@@ -99,7 +103,9 @@ export default class DomStateGenerator {
     }
     for (const session of savedState.sessions) {
       const sessionId = session.sessionId;
-      const db = await this.sessionRegistry.retain(sessionId).catch(() => null);
+      const pending = this.sessionRegistry.retain(sessionId).catch(() => null);
+      this.readers.push(pending);
+      const db = await pending;
 
       this.sessionsById.set(sessionId, {
         ...session,

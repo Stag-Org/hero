@@ -130,9 +130,9 @@ export default class CommandFormatter {
           command.resultNodeIds = result.nodePointer.iterableItems.map((x: { id: number }) => x.id);
         }
       } else if (meta.resultType === 'Array' && result.length) {
-        if (result[0].nodePointerId) {
+        if (result.some((x: { nodePointerId?: number } | null) => x?.nodePointerId)) {
           command.resultNodeIds = result
-            .map((x: { nodePointerId?: number }) => x.nodePointerId)
+            .map((x: { nodePointerId?: number }) => x?.nodePointerId)
             .filter(Boolean);
         }
       }
