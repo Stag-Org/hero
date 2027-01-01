@@ -64,6 +64,9 @@ class MouseEvents {
       this.pendingEventResolve = resolve;
     });
 
+    // A visibility check can abandon this gesture without dispatching input.
+    // Keep didTrigger available but do not intercept an unrelated future press.
+    if (visibility.isClickable === false) return visibility;
     window.addEventListener('mousedown', this.onMousedown, {
       once: true,
       capture: true,
