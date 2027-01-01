@@ -340,23 +340,19 @@ export default class FrameNavigations
     finalUrl: string | undefined,
     loaderId?: string,
   ): INavigation | null {
-    const match = this.findMostRecentHistory(x => {
-      if (x.resourceIdResolvable.isResolved) return false;
-      if (loaderId && x.loaderId !== loaderId) return false;
-      if (browserRequestId && x.browserRequestId && browserRequestId !== x.browserRequestId)
-        return false;
-      return true;
-    });
-
-    if (!match) return null;
-
-    // hash won't be in the http request
-    const frameRequestedUrl = match.requestedUrl?.split('#')?.shift();
-
-    if ((match.finalUrl && finalUrl === match.finalUrl) || requestedUrl === frameRequestedUrl) {
-      return match;
-    }
-    return null;
+    return (
+      this.findMostRecentHistory(x => {
+        if (x.resourceIdResolvable.isResolved) return false;
+        if (loaderId && x.loaderId !== loaderId) return false;
+        if (browserRequestId && x.browserRequestId && browserRequestId !== x.browserRequestId)
+          return false;
+        // An unrelated newer request can still be waiting for its IDs.
+        return Boolean(
+          (x.finalUrl && finalUrl === x.finalUrl) ||
+            (requestedUrl && requestedUrl === x.requestedUrl?.split('#')[0]),
+        );
+      }) ?? null
+    );
   }
 
   public onResourceLoaded(

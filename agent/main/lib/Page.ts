@@ -327,7 +327,8 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
     }
     this.browserContext.commandMarker.incrementMark?.('goto');
 
-    const navigation = this.mainFrame.navigations.onNavigationRequested(
+    const { navigations, navigationsObserver } = this.mainFrame;
+    const navigation = navigations.onNavigationRequested(
       'goto',
       formattedUrl,
       this.lastActivityId,
@@ -353,10 +354,32 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
           // the proxy can give a more specific reason than Chrome (eg, a certificate that failed verification)
           throw navigation?.navigationError ?? error;
         });
-      if (navigation) this.mainFrame.navigations.assignLoaderId(navigation, loader.loaderId);
+      if (navigation) navigations.assignLoaderId(navigation, loader.loaderId);
+
+      // A frame-navigated listener may already have started an unrelated goto.
+      // Redirects share the initial loader. A fragment change has no HTTP loader.
+      let destination = navigation;
+      if (
+        navigation &&
+        loader.loaderId &&
+        navigation.statusChanges.has(LoadStatus.HttpRedirected)
+      ) {
+        destination =
+          navigations.findMostRecentHistory(
+            entry => entry.loaderId === loader.loaderId && entry.id >= navigation.id,
+          ) ?? navigation;
+      } else if (navigation && !loader.loaderId) {
+        destination =
+          navigations.history.find(
+            entry =>
+              entry.id > navigation.id &&
+              entry.navigationReason === 'inPage' &&
+              entry.finalUrl === formattedUrl,
+          ) ?? navigation;
+      }
 
       const resourceId = await timer.waitForPromise(
-        this.mainFrame.navigationsObserver.waitForNavigationResourceId(),
+        navigationsObserver.waitForNavigationResourceId(destination),
         timeoutMessage,
       );
       return resourceId === undefined ? undefined : this.browserContext.resources.get(resourceId);
