@@ -11,6 +11,7 @@ export default class DomNode {
   previousSiblingId?: number;
   childNodeIds: number[] = [];
   tagName?: string;
+  namespaceUri?: string;
   classes?: Set<string>;
   id?: string | null;
   // null: the attribute was removed
@@ -18,6 +19,10 @@ export default class DomNode {
   properties: { [name: string]: string } = {};
   nodeType?: NodeType;
   changes: IDomChangeRecord[] = [];
+
+  get isInShadowTree(): boolean {
+    return this.nodeType === NodeType.ShadowRoot || this.parentNode?.isInShadowTree === true;
+  }
 
   get isConnected(): boolean {
     if (this.#isConnectedToHierarchy === false) return false;
@@ -60,6 +65,7 @@ export default class DomNode {
   apply(change: IDomChangeRecord): void {
     this.changes.push(change);
 
+    if (change.namespaceUri) this.namespaceUri = change.namespaceUri;
     if (change.tagName) this.tagName = change.tagName;
     if (change.nodeType) this.nodeType = change.nodeType;
     if (change.textContent !== undefined) this.#textContent = change.textContent;
