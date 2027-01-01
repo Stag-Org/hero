@@ -85,6 +85,23 @@ class JsPath {
           result.value instanceof Node)
       ) {
         result.value = undefined;
+      } else if (typeof TextTrack !== 'undefined' && result.value instanceof TextTrack) {
+        const { id, kind, label, language, mode, cues } = result.value;
+        result.value = {
+          id,
+          kind,
+          label,
+          language,
+          mode,
+          cues: cues
+            ? Array.from(cues, cue => ({
+                id: cue.id,
+                startTime: cue.startTime,
+                endTime: cue.endTime,
+                text: 'text' in cue ? cue.text : undefined,
+              }))
+            : null,
+        };
       } else if (result.value instanceof ValidityState) {
         // Validity flags are inherited getters, invisible to Object.keys.
         const state = result.value;
@@ -400,6 +417,7 @@ class ObjectAtPath {
   }
 
   private getNodeId(): number | undefined {
+    if (this.objectAtPath == null) return undefined;
     return NodeTracker.watchNode(this.objectAtPath);
   }
 

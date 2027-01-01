@@ -36,6 +36,14 @@ function applyMixins(klass: any, otherKlasses: any[]): void {
     do {
       nextPrototype = Object.getPrototypeOf(currentPrototype);
       if (!nextPrototype) break;
+      // Generated DOM constants have matching static and instance fields.
+      // A mixin contributes methods without running the field initializers.
+      const source = currentPrototype.constructor;
+      for (const key of Object.getOwnPropertyNames(source)) {
+        if (!/^[A-Z][A-Z_0-9]*$/.test(key) || key in klass.prototype) continue;
+        const value = Object.getOwnPropertyDescriptor(source, key)?.value;
+        if (typeof value === 'number') Object.defineProperty(klass.prototype, key, { value, writable: true, configurable: true });
+      }
       Object.getOwnPropertyNames(currentPrototype).forEach(name => {
         if (name === 'constructor') return;
         if (props.has(name)) return;

@@ -8,6 +8,8 @@ beforeAll(async () => {
   const server = await Helpers.runKoaServer();
   server.get('/values', ctx => {
     ctx.body = `<html><body><div style="width:120px">test</div>
+    <video><track label="English" kind="subtitles"></video>
+    <section autocapitalize="words"><span id="01"></span><span></span></section>
     <canvas width="2" height="2"></canvas><input type=number required><input type=file>
     <script>
       const data = new DataTransfer();
@@ -65,4 +67,27 @@ test('tracks the resolved Blob returned by an async canvas conversion', async ()
   const blob = await canvas.convertToBlob();
   expect(await blob.type).toBe('image/png');
   expect(await blob.size).toBeGreaterThan(0);
+});
+
+test('DOM constants and named collection properties survive composition', async () => {
+  const section = hero.querySelector('section');
+  expect(section.ELEMENT_NODE).toBe(await section.nodeType);
+  expect(await section.autoCapitalize).toBe('words');
+  expect(await (section.children as any)['01'].id).toBe('01');
+  const list = section.querySelectorAll('span');
+  const first = await list;
+  const iterator = first[Symbol.iterator]();
+  expect(Array.from(first)).toHaveLength(2);
+  expect(iterator.next().done).toBe(false);
+  await list.forEach((_value, index, parent) => {
+    expect(parent).toBe(list);
+    expect(parent[index]).toBeDefined();
+  });
+});
+test('returns text track properties', async () => {
+  expect(await hero.querySelector('track').track).toMatchObject({
+    kind: 'subtitles',
+    label: 'English',
+    mode: 'disabled',
+  });
 });

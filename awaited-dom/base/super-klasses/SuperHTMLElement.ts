@@ -128,7 +128,7 @@ export function SuperHTMLElementGenerator(ElementCSSInlineStyle: Constructable<I
     }
 
     public get autoCapitalize(): Promise<string> {
-      return awaitedHandler.getProperty<string>(this, 'autoCapitalize', false);
+      return awaitedHandler.getProperty<string>(this, 'autocapitalize', false);
     }
 
     public get dir(): Promise<string> {

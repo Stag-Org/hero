@@ -19,6 +19,7 @@ export default class AwaitedIterator<TClass, T> {
 
   public async load(instance: TClass): Promise<T[]> {
     const nodePointerInstance = await this.nodeFactory.createInstanceWithNodePointer(instance);
+    if (nodePointerInstance == null) throw new Error('Cannot iterate a collection that resolved to null');
     const iterator = this.iterateNodePointers(nodePointerInstance);
     const result = [];
     let next;
@@ -30,6 +31,7 @@ export default class AwaitedIterator<TClass, T> {
   }
 
   public iterateNodePointers(instance: TClass): Iterator<T> {
+    if (instance == null) throw new Error('Cannot iterate a collection that resolved to null');
     const state = this.getState(instance);
     const awaitedPath = state.awaitedPath;
     const nodePointer = this.nodeFactory.getNodePointer(instance);
@@ -42,13 +44,14 @@ export default class AwaitedIterator<TClass, T> {
       throw new Error(`Please add an await to ${awaitedPath.hasNodeId ? 're-' : ''}run this iterator`);
     }
 
+    const items = nodePointer.iterableItems;
     const pointerIndices = new Set(nodePointer.iterableNodePointerIndices);
     let index = 0;
     const defaultCreateChild = AwaitedIterator.creators[state.createIterableName as string];
     return {
       next: (): IteratorResult<T, T> => {
-        if (index < nodePointer.iterableItems!.length) {
-          const value = nodePointer.iterableItems![index];
+        if (index < items.length) {
+          const value = items[index];
           index += 1;
           if (!nodePointer.iterableIsNodePointers && !pointerIndices.has(index - 1)) {
             return { value: value as any, done: false };
@@ -69,8 +72,10 @@ export default class AwaitedIterator<TClass, T> {
           }
         } else {
           // clear out iterable ids
-          nodePointer.iterableItems = undefined;
-          state.restoreThen?.();
+          if (nodePointer.iterableItems === items) {
+            nodePointer.iterableItems = undefined;
+            state.restoreThen?.();
+          }
           return { value: undefined as any, done: true };
         }
       },

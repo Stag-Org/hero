@@ -14,7 +14,7 @@ export default class HTMLElementIsolate implements IHTMLElementIsolate {
   }
 
   public get autoCapitalize(): Promise<string> {
-    return awaitedHandler.getProperty<string>(this, 'autoCapitalize', false);
+    return awaitedHandler.getProperty<string>(this, 'autocapitalize', false);
   }
 
   public get dir(): Promise<string> {
