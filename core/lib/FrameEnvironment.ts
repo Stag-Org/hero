@@ -603,9 +603,8 @@ b) Use the UserProfile feature to set cookies for 1 or more domains before they'
         documentNavigation = this.navigations.findMostRecentHistory(x => x.finalUrl === url);
 
         if (documentNavigation) {
-          if (action === DomActionType.location && documentNavigation.initiatedTime < timestamp) {
-            this.frame.navigations.adjustInPageLocationChangeTime(documentNavigation, timestamp);
-          }
+          // A recorder flush may observe a history change later than the navigation itself.
+          // Keep the original navigation and lifecycle times.
           if (
             action === DomActionType.newDocument &&
             documentNavigation.id > (this.lastDomChangeDocumentNavigationId ?? 0)
