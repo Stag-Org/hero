@@ -26,6 +26,7 @@ class DomReplayer {
     [nodeId: number]: { changes: IFrontendDomChangeEvent[]; isReverse: boolean };
   } = {};
 
+  private childHistory: IFrontendDomChangeEvent[] = [];
   private pendingDomChanges: IFrontendDomChangeEvent[] = [];
   private frameContentWindows = new WeakMap<Window, { isReady: boolean; frameNodeId: number }>();
 
@@ -44,6 +45,7 @@ class DomReplayer {
 
   public reset(): void {
     this.paintEvents.length = 0;
+    this.childHistory.length = 0;
     this.loadedIndex = 0;
     this.pendingDelegatedEventsByChildNodeId = {};
     this.pendingDomChanges = [];
@@ -111,7 +113,22 @@ class DomReplayer {
         if (frameIdPath && window.selfFrameIdPath !== frameIdPath) {
           this.delegateToChildFrame(changeEvent, isReverse);
         } else {
-          window.DomActions.replayDomEvent(changeEvent, isReverse);
+          // postMessage clones each delivery, including reverse requests. Only
+          // the receiving frame has the original node positions and values.
+          let local = changeEvent;
+          if (!window.isMainFrame) {
+            const last = this.childHistory.at(-1);
+            if (!isReverse) this.childHistory.push(changeEvent);
+            else if (
+              last &&
+              last.nodeId === changeEvent.nodeId &&
+              last.action === changeEvent.action
+            ) {
+              local = last;
+              this.childHistory.pop();
+            }
+          }
+          window.DomActions.replayDomEvent(local, isReverse);
         }
       } catch (err) {
         debugLog('ERROR applying change', changeEvent, err);
