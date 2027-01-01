@@ -49,6 +49,7 @@ export default class CoreTab implements IJsPathEventTarget {
   public frameEnvironmentsById = new Map<number, CoreFrameEnvironment>();
   protected readonly meta: ISessionMeta & { sessionName?: string; tabId: number };
   private readonly flowCommands = new FlowCommands(this);
+  private handlingFlow = false;
   private readonly flowHandlers: IFlowHandler[] = [];
   private readonly connection: ConnectionToHeroCore;
   private readonly mainFrameId: number;
@@ -199,6 +200,19 @@ export default class CoreTab implements IJsPathEventTarget {
   }
 
   public async triggerFlowHandlers(): Promise<{
+    triggeredFlowHandler?: IFlowHandler;
+    matchedFlowHandlers: IFlowHandler[];
+  }> {
+    if (this.handlingFlow) return { matchedFlowHandlers: [] };
+    this.handlingFlow = true;
+    try {
+      return await this.checkAndRunFlowHandlers();
+    } finally {
+      this.handlingFlow = false;
+    }
+  }
+
+  private async checkAndRunFlowHandlers(): Promise<{
     triggeredFlowHandler?: IFlowHandler;
     matchedFlowHandlers: IFlowHandler[];
   }> {

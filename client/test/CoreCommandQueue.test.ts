@@ -102,3 +102,10 @@ test('reconnecting renews command and session queues', async () => {
   await expect(connection.commandQueue.run('again')).resolves.toEqual({});
   await expect((connection as any).coreSessions.queue.run(async () => 42)).resolves.toBe(42);
 });
+
+test('an undelivered request rejects on disconnect', async () => {
+  const q = Object.assign(Object.create(CoreCommandQueue.prototype), {
+    connection: { disconnectAction: {}, transport: { host: 'local' } },
+  });
+  await expect(q.sendRequest({})).rejects.toBeInstanceOf(DisconnectedError);
+});

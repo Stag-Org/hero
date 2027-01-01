@@ -14,3 +14,16 @@ test('connects to the Core it starts in this process as a trusted connection', a
     await hero.close();
   }
 });
+
+test('only the last browserless client shuts down the playground', async () => {
+  const first = new Hero({ mode: 'browserless' });
+  const second = new Hero({ mode: 'browserless' });
+  try {
+    await Promise.all([first.sessionId, second.sessionId]);
+    await Promise.all([first.close(), first.close()]);
+    expect(Core.instances).toHaveLength(1);
+  } finally {
+    await second.close();
+  }
+  expect(Core.instances).toHaveLength(0);
+});

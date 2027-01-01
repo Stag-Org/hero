@@ -321,7 +321,6 @@ export default class ProxyPool extends EventEmitter implements IProxyProvider {
           () => fail(this.#exhaustedError(options)),
           this.#acquireTimeoutMs,
         );
-        pending.timer.unref?.();
       }
       const signal = options.signal;
       if (signal) {
@@ -329,6 +328,7 @@ export default class ProxyPool extends EventEmitter implements IProxyProvider {
         signal.addEventListener('abort', pending.onAbort, { once: true });
       }
       this.#pending.push(pending);
+      if (this.#pending.length === 1) for (const proxy of this.#proxies) proxy.restTimer?.ref?.();
     });
   }
 
@@ -429,7 +429,7 @@ export default class ProxyPool extends EventEmitter implements IProxyProvider {
       if (sticky === proxy) this.#stickyProxies.delete(key);
     }
     proxy.restTimer = setTimeout(() => this.#restore(proxy), restMs);
-    proxy.restTimer.unref?.();
+    if (!this.#pending.length) proxy.restTimer.unref?.();
     this.emit('retired', {
       proxy: proxy.name,
       reason,
@@ -551,6 +551,7 @@ export default class ProxyPool extends EventEmitter implements IProxyProvider {
   #removePending(pending: IPendingAcquire): void {
     const index = this.#pending.indexOf(pending);
     if (index >= 0) this.#pending.splice(index, 1);
+    if (!this.#pending.length) for (const proxy of this.#proxies) proxy.restTimer?.unref?.();
     clearTimeout(pending.timer);
     if (pending.onAbort) pending.options.signal?.removeEventListener('abort', pending.onAbort);
   }
