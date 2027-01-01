@@ -117,23 +117,28 @@ export default class Plugins implements IUnblockedPlugins {
       this.profile.browserEngine = new ChromeEngine(this.profile.browserEngine);
     }
 
-    for (const Plugin of pluginClasses) {
-      const config = pluginConfigs[Plugin.id];
-      let plugin: IUnblockedPlugin<any>;
-      // true shortcircuits and doesn't check shouldActivate
-      if (config === true) {
-        plugin = new Plugin(this.profile);
-      } else if (config === false || Plugin.shouldActivate?.(this.profile, config) === false) {
-        continue;
-      } else {
-        plugin = new Plugin(this.profile, config);
-      }
+    try {
+      for (const Plugin of pluginClasses) {
+        const config = pluginConfigs[Plugin.id];
+        let plugin: IUnblockedPlugin<any>;
+        // true shortcircuits and doesn't check shouldActivate
+        if (config === true) {
+          plugin = new Plugin(this.profile);
+        } else if (config === false || Plugin.shouldActivate?.(this.profile, config) === false) {
+          continue;
+        } else {
+          plugin = new Plugin(this.profile, config);
+        }
 
-      this.instances.push(plugin);
-      this.hook(plugin, false);
+        this.instances.push(plugin);
+        this.hook(plugin, false);
+      }
+    } catch (error) {
+      this.onClose();
+      throw error;
     }
 
-    if (!this.profile.browserEngine && !pluginClasses?.length) {
+    if (!this.profile.browserEngine && !this.instances.length) {
       try {
         this.profile.browserEngine = ChromeEngine.default();
       } catch {
@@ -165,7 +170,9 @@ export default class Plugins implements IUnblockedPlugins {
         continue;
       }
       type IAnyHook = (...args: unknown[]) => unknown;
-      const callbackFn = (hooksToAdd as unknown as Record<string, IAnyHook>)[name].bind(hooksToAdd);
+      const hook = (hooksToAdd as unknown as Record<string, IAnyHook | undefined>)[name];
+      if (hook === undefined) continue;
+      const callbackFn = hook.bind(hooksToAdd);
       (this.hooksByName as unknown as Record<string, IAnyHook[]>)[name].push(callbackFn);
       if (runConfigure && name === 'configure' && !this.isStarted) {
         const result = callbackFn(this.profile) as Promise<void> | void;
@@ -175,7 +182,13 @@ export default class Plugins implements IUnblockedPlugins {
   }
 
   public onClose(): void {
-    for (const close of this.hooksByName.onClose.splice(0)) close();
+    for (const close of this.hooksByName.onClose.splice(0)) {
+      try {
+        close();
+      } catch (error) {
+        this.profile?.logger?.warn('Plugins.closeError', { error });
+      }
+    }
     this.instances.length = 0;
     // drop the profile (and the objects it holds) when the agent closes; nothing reads it afterwards
     this.profile = null as unknown as IEmulationProfile;
