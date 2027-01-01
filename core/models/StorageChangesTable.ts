@@ -21,7 +21,7 @@ export default class StorageChangesTable extends SqliteTable<IStorageChangesEntr
       ['meta', 'TEXT'],
       ['timestamp', 'INTEGER'],
     ]);
-    this.defaultSortOrder = 'id ASC';
+    this.defaultSortOrder = 'rowid ASC';
   }
 
   public insert(
@@ -52,6 +52,15 @@ export default class StorageChangesTable extends SqliteTable<IStorageChangesEntr
     tabId: number,
     filter: Omit<IStorageChangesEntry, 'tabId' | 'timestamp' | 'value' | 'meta'>,
   ): IStorageChangesEntry {
+    const [pending] = this.findPendingRecords(
+      row =>
+        row[0] === tabId &&
+        row[1] === filter.securityOrigin &&
+        row[2] === filter.type &&
+        row[3] === filter.action &&
+        row[4] === filter.key,
+    );
+    if (pending) return pending;
     return <any>this.db
       .prepare(
         `select * from ${this.tableName}

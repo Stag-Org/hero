@@ -125,7 +125,7 @@ export default class DomStateListener extends TypedEventEmitter<IDomStateEvents>
       }
       if (assertType === 'resource') {
         const filter = args[0];
-        const resource = this.tab.findResource(filter);
+        const resource = await this.tab.findResource(filter);
         if (comparison === '!!' && !resource) failCounts.resource.push(filter);
       }
       if (assertType === 'storage') {
