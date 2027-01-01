@@ -586,7 +586,9 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
 
     this.events.on(worker, 'console', this.emit.bind(this, 'console'));
     this.events.on(worker, 'page-error', this.emit.bind(this, 'page-error'));
-    this.events.on(worker, 'close', () => this.workersById.delete(targetId));
+    this.events.on(worker, 'close', () => {
+      if (this.workersById.get(targetId) === worker) this.workersById.delete(targetId);
+    });
 
     this.emit('worker', { worker });
     return worker.isReady;
