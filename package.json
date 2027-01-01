@@ -12,7 +12,7 @@
     "build:dist": "node scripts/remove-stale-output.js --dist && shx rm -rf build-dist && tsc -b tsconfig.dist.json && pnpm run copy:dist",
     "build:simple": "pnpm install --frozen-lockfile && pnpm run tsc && pnpm --filter @stag-org/unblocked-agent-mitm-socket run build",
     "build:dist-local": "pnpm run build:dist && cd build-dist && pnpm install --no-frozen-lockfile",
-    "copy:dist": "node tools/repo-tools/bin/after-build.js --dist && shx cp -r \"emulator-data\" \"build-dist/plugins/default-browser-emulator/data\" && node tools/repo-tools/bin/paths.js build-dist",
+    "copy:dist": "node tools/repo-tools/bin/after-build.js --dist && node scripts/copy-dist-data.js && node tools/repo-tools/bin/paths.js build-dist",
     "clean": "tsc -b --clean tsconfig.json",
     "da:start": "cd research && pnpm --filter @double-agent/collect-controller run start",
     "tsc": "node scripts/remove-stale-output.js --compile",
