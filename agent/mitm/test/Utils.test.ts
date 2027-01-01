@@ -98,3 +98,21 @@ test('choose the latest preceding redirect without the fragment or a future matc
   session.lookupSourceRedirect(request);
   expect(request.previousUrl).toBe('https://origin.test/20');
 });
+
+test('a rejected navigation notification is reported and later providers still run', async () => {
+  const session = Object.create(RequestSession.prototype);
+  const next = vi.fn();
+  const error = new Error('notification');
+  session.hooks = [
+    {
+      websiteHasFirstPartyInteraction: async () => {
+        throw error;
+      },
+    },
+    { websiteHasFirstPartyInteraction: next },
+  ];
+  session.logger = { warn: vi.fn() };
+  await session.recordDocumentUserActivity({ url: 'https://example.org/' });
+  expect(session.logger.warn).toHaveBeenCalledWith('DocumentUserActivity.failed', { error });
+  expect(next).toHaveBeenCalledTimes(1);
+});

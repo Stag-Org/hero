@@ -226,26 +226,27 @@ test('copies only the emulation settings of the options onto the profile', () =>
   expect(plugins.profile.options).toBe(options);
 });
 
-test.each(['beforeHttpRequestBody', 'beforeHttpResponseBody'] as const)(
-  '%s runs hook replacements in order',
-  async name => {
-    const plugins = Object.create(Plugins.prototype);
-    const steps: number[] = [];
-    plugins.hooksByName = {
-      [name]: [
-        async () => {
-          await Promise.resolve();
-          steps.push(1);
-        },
-        async () => {
-          steps.push(2);
-        },
-      ],
-    };
-    await plugins[name]({});
-    expect(steps).toEqual([1, 2]);
-  },
-);
+test.each([
+  'beforeHttpRequestBody',
+  'beforeHttpResponseBody',
+  'websiteHasFirstPartyInteraction',
+] as const)('%s runs hook replacements in order', async name => {
+  const plugins = Object.create(Plugins.prototype);
+  const steps: number[] = [];
+  plugins.hooksByName = {
+    [name]: [
+      async () => {
+        await Promise.resolve();
+        steps.push(1);
+      },
+      async () => {
+        steps.push(2);
+      },
+    ],
+  };
+  await plugins[name]({});
+  expect(steps).toEqual([1, 2]);
+});
 
 test('injected providers receive panel metadata and close exactly once', async () => {
   const plugins = new Plugins({}, [], {});
@@ -260,4 +261,18 @@ test('injected providers receive panel metadata and close exactly once', async (
   plugins.onClose();
   expect.soft(onDevtoolsPanelAttached).toHaveBeenCalledWith(session, info);
   expect(onClose).toHaveBeenCalledTimes(1);
+});
+
+test('first party interaction rejections reach the response handler', async () => {
+  const plugins = Object.create(Plugins.prototype);
+  plugins.hooksByName = {
+    websiteHasFirstPartyInteraction: [
+      async () => {
+        throw new Error('interaction failed');
+      },
+    ],
+  };
+  await expect(
+    plugins.websiteHasFirstPartyInteraction(new URL('https://example.org')),
+  ).rejects.toThrow('interaction failed');
 });

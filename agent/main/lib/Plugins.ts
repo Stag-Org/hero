@@ -349,8 +349,8 @@ export default class Plugins implements IUnblockedPlugins {
     await Promise.all(this.hooksByName.afterHttpResponse.map(fn => fn(resource)));
   }
 
-  public websiteHasFirstPartyInteraction(url: URL): void {
-    for (const fn of this.hooksByName.websiteHasFirstPartyInteraction) void fn(url);
+  public async websiteHasFirstPartyInteraction(url: URL): Promise<void> {
+    for (const fn of this.hooksByName.websiteHasFirstPartyInteraction) await fn(url);
   }
 
   private trackConfigure(promise: Promise<unknown>): void {
