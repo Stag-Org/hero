@@ -125,3 +125,28 @@ test('retries a failed resolver connection with a clean receive buffer', async (
   expect((await socket.lookupARecords('a.test')).answers).toHaveLength(1);
   expect(connect).toHaveBeenCalledTimes(2);
 });
+
+test('close rejects outstanding queries immediately', async () => {
+  const socket = createDnsSocket();
+  const internal = socket as any;
+  internal.mitmSocket = { socket: { write: vi.fn() }, close: vi.fn() };
+  const result = internal.getDnsResponse('pending.test');
+  expect(pendingQueries(socket)).toBe(1);
+  socket.close();
+  expect(pendingQueries(socket)).toBe(0);
+  await expect(result).rejects.toThrow(/Disconnecting/);
+});
+
+test('occupied transaction ids cannot be overwritten', () => {
+  const socket = createDnsSocket();
+  const internal = socket as any;
+  internal.mitmSocket = { socket: { write: vi.fn() }, close: vi.fn() };
+  const has = vi
+    .spyOn(internal.pending, 'has')
+    .mockReturnValueOnce(true)
+    .mockReturnValueOnce(false);
+  const id = internal.query({ type: 'A', class: 'IN', name: 'local.test' });
+  expect(id).toBe((Number(has.mock.calls[0][0]) + 1) % 65536);
+  expect(has).toHaveBeenCalledTimes(2);
+  socket.close();
+});
