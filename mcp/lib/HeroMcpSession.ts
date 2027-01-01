@@ -80,6 +80,8 @@ function connectToLocalCore(maxConcurrentClientCount?: number): ConnectionToHero
 export default class HeroMcpSession {
   public pagesLoaded = 0;
   private readonly reservations = new Set<symbol>();
+  private lastRef = 0;
+  private refDocument?: { tab: Tab; timeOrigin: number; offset: number; nodeIds: Set<number> };
   private documents = new WeakMap<Tab, number>();
   private hero: Hero | null = null;
   private localClient?: ConnectionToHeroCore;
@@ -239,9 +241,16 @@ export default class HeroMcpSession {
 
   public async snapshot(ref?: number): Promise<string> {
     const tab = await this.getTab();
+    const timeOrigin = await this.documentTime(tab);
+    if (this.refDocument?.tab !== tab || this.refDocument.timeOrigin !== timeOrigin) {
+      this.refDocument = { tab, timeOrigin, offset: this.lastRef, nodeIds: new Set() };
+    }
+    const doc = this.refDocument;
     const result = await tab.getJsValue<ISnapshotResult>(
       `${snapshotScript}(${JSON.stringify({
-        ref,
+        ref: ref === undefined ? undefined : this.resolveRef(tab, timeOrigin, ref),
+        offset: doc.offset,
+        timeOrigin,
         maxChars: this.options.maxSnapshotChars ?? 15e3,
       })})`,
       { world: 'isolated' },
@@ -249,6 +258,10 @@ export default class HeroMcpSession {
     if (result.error) throw new ToolError(result.error);
     // the URL of the document the outline came from
     await this.leaveIfNotAllowed(tab, result.url);
+    for (const id of result.nodeIds) {
+      doc.nodeIds.add(id);
+      this.lastRef = Math.max(this.lastRef, doc.offset + id);
+    }
     const header = `Page: ${result.title || '(no title)'} (${result.url})\n${result.refs} elements with a ref${
       result.truncated ? '; shortened to fit the size limit' : ''
     }.`;
@@ -300,7 +313,7 @@ export default class HeroMcpSession {
   }
 
   public async select(ref: number, value: string): Promise<string> {
-    return await this.act(async (hero, element, tab) => {
+    return await this.act(async (hero, element, tab, nodeId) => {
       await element.focus();
       const choice = await tab.getJsValue<{
         from: number;
@@ -310,7 +323,7 @@ export default class HeroMcpSession {
         error?: string;
       }>(
         `(() => {
-          const el = NodeTracker.getWatchedNodeWithId(${ref}, false);
+          const el = NodeTracker.getWatchedNodeWithId(${nodeId}, false);
           if (!el || el.tagName !== 'SELECT') return { error: 'ref ${ref} is not a select element' };
           const wanted = ${JSON.stringify(value)};
           const options = [...el.options];
@@ -330,7 +343,7 @@ export default class HeroMcpSession {
       // A closed select emits a change on every arrow step. Use the keyboard
       // only when that single change can reach the requested option.
       const check = `(() => {
-        const el = NodeTracker.getWatchedNodeWithId(${ref},false);
+        const el = NodeTracker.getWatchedNodeWithId(${nodeId},false);
         const option = NodeTracker.getWatchedNodeWithId(${choice.optionId},false);
         const wanted = ${JSON.stringify(value)};
         if (!el?.isConnected || !option?.isConnected || option.closest('select') !== el ||
@@ -392,6 +405,10 @@ export default class HeroMcpSession {
       await this.checkLocation(tab);
       return await this.describePage(tab);
     }
+    const timeOrigin = condition.text ? 0 : await this.documentTime(tab);
+    const nodeId = condition.text
+      ? undefined
+      : this.resolveRef(tab, timeOrigin, Number(condition.ref));
     const check = condition.text
       ? `(() => {
           const text = ${JSON.stringify(condition.text)};
@@ -405,9 +422,7 @@ export default class HeroMcpSession {
           }
           return !!document.body && matches(document.body);
         })()`
-      : `(() => { const el = NodeTracker.getWatchedNodeWithId(${Number(
-          condition.ref,
-        )}, false); return !!el && el.isConnected; })()`;
+      : `(() => { const el = NodeTracker.getWatchedNodeWithId(${nodeId}, false); return performance.timeOrigin === ${timeOrigin} && !!el && el.isConnected; })()`;
     const started = Date.now();
     for (;;) {
       if (await tab.getJsValue<boolean>(check, { world: 'isolated' })) {
@@ -508,32 +523,49 @@ export default class HeroMcpSession {
     return tab;
   }
 
-  private async getElement(tab: Tab, ref: number): Promise<ISuperElement> {
+  private resolveRef(tab: Tab, timeOrigin: number, ref: number): number {
+    const doc = this.refDocument;
+    if (doc?.tab !== tab || doc.timeOrigin !== timeOrigin || !doc.nodeIds.has(ref - doc.offset)) {
+      throw new ToolError(`ref ${ref} is not on this page. Take a new snapshot.`);
+    }
+    return ref - doc.offset;
+  }
+
+  private async getElement(
+    tab: Tab,
+    ref: number,
+    nodeId: number,
+    timeOrigin: number,
+  ): Promise<ISuperElement> {
     const exists = await tab.getJsValue<boolean>(
-      `(() => { const el = NodeTracker.getWatchedNodeWithId(${Number(
-        ref,
-      )}, false); return !!el && el.isConnected; })()`,
+      `(() => { const el = NodeTracker.getWatchedNodeWithId(${nodeId}, false); return performance.timeOrigin === ${timeOrigin} && !!el && el.isConnected && el.ownerDocument === document; })()`,
       { world: 'isolated' },
     );
     if (!exists) {
       throw new ToolError(`ref ${ref} is not on this page. Take a new snapshot.`);
     }
     const coreFrame = tab.mainFrameEnvironment[InternalPropertiesSymbol].coreFramePromise;
-    return createSuperElement(new AwaitedPath(null).withNodeId(null, ref), { coreFrame });
+    return createSuperElement(new AwaitedPath(null).withNodeId(null, nodeId), { coreFrame });
   }
 
   /** Runs an action on a ref, then follows a navigation or new tab it caused, applying the domain rules. */
   private async act(
-    action: (hero: Hero, element: ISuperElement, tab: Tab) => Promise<string | void>,
+    action: (
+      hero: Hero,
+      element: ISuperElement,
+      tab: Tab,
+      nodeId: number,
+    ) => Promise<string | void>,
     ref: number,
   ): Promise<string> {
     const hero = await this.getHero();
     const tab = await this.getTab();
-    const element = await this.getElement(tab, Number(ref));
     const before = await this.documentTime(tab);
+    const nodeId = this.resolveRef(tab, before, Number(ref));
+    const element = await this.getElement(tab, ref, nodeId, before);
     const tabsBefore = (await hero.tabs).length;
 
-    const actionNote = await action(hero, element, tab);
+    const actionNote = await action(hero, element, tab, nodeId);
     // give a click time to start a navigation
     await tab.waitForMillis(300);
 
