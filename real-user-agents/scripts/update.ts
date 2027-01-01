@@ -24,11 +24,6 @@ export default async function update(): Promise<void> {
     importOsVersions(),
   ]);
 
-  const data = await loadData();
-  await OsGenerator.run(data);
-  await BrowserGenerator.run(data);
-  await UserAgentGenerator.run(data);
-
   const [browserVersions, osVersions, macVersions, winVersions] = await Promise.all([
     readStatcounterData('external-raw/statcounter/browser_version.json'),
     readStatcounterData('external-raw/statcounter/os_combined.json'),
@@ -45,6 +40,10 @@ export default async function update(): Promise<void> {
     byOsId: osMarketshareGenerator.toJSON(),
     byBrowserId: browserMarketshareGenerator.toJSON(),
   });
+  const data = await loadData();
+  await OsGenerator.run(data);
+  await BrowserGenerator.run(data);
+  await UserAgentGenerator.run(data);
 }
 
 async function readStatcounterData(path: string): Promise<IStatcounterMarketshare> {

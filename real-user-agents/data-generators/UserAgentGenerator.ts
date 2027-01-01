@@ -2,10 +2,8 @@ import * as Fs from 'fs';
 import { compareVersions } from 'compare-versions';
 import IUserAgent from '../interfaces/IUserAgent';
 import { createBrowserId } from '../lib/BrowserUtils';
-import Browsers from '../lib/Browsers';
 import extractUserAgentMeta from '../lib/extractUserAgentMeta';
 import { IRealUserAgentsData } from '../data';
-import OperatingSystems from '../lib/OperatingSystems';
 import UserAgent from '../lib/UserAgent';
 import findUaClientHintsPlatformVersion from '../lib/findUaClientHintsPlatformVersion';
 
@@ -107,16 +105,15 @@ export default class UserAgentGenerator {
       };
     }
 
-    for (const browser of Object.values(Browsers.all())) {
-      const userAgents = Object.values(byId).filter(x => x.browserId === browser.id);
-      const osPercentTotal = userAgents.reduce((total, x) => {
-        return total + OperatingSystems.byId(x.operatingSystemId).marketshare;
-      }, 0);
-      for (const userAgent of userAgents) {
-        const os = OperatingSystems.byId(userAgent.operatingSystemId);
-        const percentOfOsTraffic = os ? os.marketshare / osPercentTotal : 0;
-        userAgent.marketshare = Math.floor(browser.marketshare * percentOfOsTraffic * 100) / 100;
-      }
+    const { byOsId, byBrowserId } = data.marketshare;
+    const totals = new Map<string, number>();
+    for (const { browserId, operatingSystemId } of Object.values(byId)) {
+      totals.set(browserId, (totals.get(browserId) ?? 0) + (byOsId[operatingSystemId] ?? 0));
+    }
+    for (const agent of Object.values(byId)) {
+      const total = totals.get(agent.browserId) ?? 0;
+      const fraction = total > 0 ? (byOsId[agent.operatingSystemId] ?? 0) / total : 0;
+      agent.marketshare = Math.floor((byBrowserId[agent.browserId] ?? 0) * fraction * 100) / 100;
     }
 
     const values = Object.entries(byId).sort(([, a], [, b]) => {
