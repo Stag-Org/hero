@@ -176,8 +176,8 @@ export default class Plugins implements IUnblockedPlugins {
   public onClose(): void {
     for (const close of this.hooksByName.onClose.splice(0)) close();
     this.instances.length = 0;
-    // drop the profile (and the objects it holds) when the agent closes; nothing reads it afterwards
-    this.profile = null as unknown as IEmulationProfile;
+    // Release live references while allowing late readers of optional fields.
+    this.profile = {};
   }
 
   public addDomOverride(
