@@ -10,8 +10,13 @@ export default class MirrorContext {
     sessionId: string,
     core: Core,
     headed = true,
+    sessionDbDirectory?: string,
   ): Promise<BrowserContext> {
-    const options = await Session.restoreOptionsFromSessionRecord({}, sessionId, core);
+    const options = await Session.restoreOptionsFromSessionRecord(
+      { sessionDbDirectory },
+      sessionId,
+      core,
+    );
     delete options.resumeSessionId;
     delete options.resumeSessionStartLocation;
     options.showChromeInteractions = headed;
