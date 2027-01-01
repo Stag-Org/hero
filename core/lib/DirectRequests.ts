@@ -123,7 +123,13 @@ export default class DirectRequests {
 
       const setCookies = getHeaderValues(responseHeaders, 'set-cookie');
       if (setCookies.length) {
-        await this.cookies.storeSetCookies(currentUrl, setCookies, sameSiteContext);
+        // A top-level navigation can set cookies even when the outgoing
+        // cross-site POST could not send them. Fetch keeps its site restrictions.
+        await this.cookies.storeSetCookies(
+          currentUrl,
+          setCookies,
+          mode === 'navigate' ? 'strict' : sameSiteContext,
+        );
       }
       this.record(context, response.body, undefined, startTime);
 
