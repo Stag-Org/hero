@@ -65,7 +65,7 @@ export default class ConsoleMessage {
   }
 }
 
-function stringifyRemoteObject(remoteObject: Protocol.Runtime.RemoteObject): unknown {
+export function remoteValue(remoteObject: Protocol.Runtime.RemoteObject): unknown {
   if (remoteObject.unserializableValue) {
     if (remoteObject.type === 'bigint' && typeof BigInt !== 'undefined') {
       return BigInt(remoteObject.unserializableValue.replace('n', ''));
@@ -84,6 +84,11 @@ function stringifyRemoteObject(remoteObject: Protocol.Runtime.RemoteObject): unk
         throw new Error(`Unsupported unserializable value: ${remoteObject.unserializableValue}`);
     }
   }
+  return remoteObject.value;
+}
+
+function stringifyRemoteObject(remoteObject: Protocol.Runtime.RemoteObject): unknown {
+  if (remoteObject.unserializableValue) return remoteValue(remoteObject);
   if (remoteObject.type === 'object' && remoteObject.preview) {
     return JSON.stringify(previewToObject(remoteObject.preview));
   }
