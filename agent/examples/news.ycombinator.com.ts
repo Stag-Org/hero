@@ -63,7 +63,7 @@ async function run() {
   
       const links = [...extraElem.querySelectorAll('.subtext > a')];
       const commentsLink = links[links.length - 1];
-      if (commentsLink) record.comments = parseInt(commentsLink.textContent,10);
+      record.comments = commentsLink ? parseInt(commentsLink.textContent, 10) || 0 : 0;
   
       if (titleElem) record.url = titleElem.getAttribute('href');
       return record;
@@ -88,7 +88,8 @@ async function run() {
   console.log('-- MOVED MOUSE OVER EACH story ---------------');
 
   const lastId = storyNodeIds[storyNodeIds.length - 1];
-  const lastStoryComment = await page.mainFrame.evaluate<IJsPath>(`(() => {
+  const lastStoryComment = await page.mainFrame.evaluate<IJsPath>(
+    `(() => {
     const nodeId = ${lastId};
     const story = NodeTracker.getWatchedNodeWithId(nodeId);
     const extraElem =  story.nextElementSibling;
@@ -96,7 +97,9 @@ async function run() {
     const commentsLink = links[links.length - 1];
       
     if (commentsLink) return [NodeTracker.watchNode(commentsLink)];
-  })()`);
+  })()`,
+    { isolateFromWebPageEnvironment: true },
+  );
 
   if (lastStoryComment) {
     console.log(`-- GOT LAST COMMENT LINK [${lastStoryComment.toString()}]---------------`);

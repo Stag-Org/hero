@@ -11,6 +11,8 @@ Connections take "transports" that allow it to run over different types of conne
 Pass a host string, connection options or an existing `ConnectionToHeroCore` instance in the `connectionToCore` field of [Hero](../basic-client/hero.md).
 
 ```js
+import Hero from '@stag-org/hero';
+
 const hero = new Hero({
   connectionToCore: { host: 'localhost:1818', maxConcurrency: 4 },
 });
@@ -21,6 +23,8 @@ const hero = new Hero({
 Set `dataDir` in the process that starts Core. For example, with the default `HeroCore` export from `@stag-org/hero-core`:
 
 ```js
+import HeroCore from '@stag-org/hero-core';
+
 const core = new HeroCore({ dataDir: './hero-data' });
 ```
 

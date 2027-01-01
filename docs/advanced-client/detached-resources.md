@@ -9,31 +9,35 @@ Examples of this include JSON files, HTML Documents, PDFs, etc.
 Saving them for extraction can be desirable because you can reload them into a [HeroReplay](../basic-client/hero-replay.md) instance repeatedly without having to restart a Headless browser (which can be significantly slower). Once they're saved, you can rapidly iterate on your extraction logic (eg, to transform a JSON payload) until it produces the desired output.
 
 ```js
-import Hero from '@stag-org/hero-playground';
+import Hero, { HeroReplay } from '@stag-org/hero-playground';
 
-async function run() {
+// Use a page that loads JSON through XMLHttpRequest.
+async function capture(url) {
   const hero = new Hero();
-  await hero.activeTab.on('resource', async resource => {
-    if (resource.type === 'XHR') {
-      await resource.$extractLater('xhr');
-    }
-  });
-  await hero.goto('https://example.org');
-  await hero.waitForPaintingStable();
-}
-
-async function replay(sessionId) {
-  const heroReplay = new HeroReplay(sessionId);
-  const xhrs = await heroReplay.detachedResources.getAll('xhr');
-  const gridsomeData = [];
-  for (const xhr of xhrs) {
-    // NOTE: synchronous APIs.
-    const jsonObject = xhr.json;
-    if (xhr.json?.data) {
-      gridsomeData.push(xhr.json.data);
-    }
+  try {
+    await hero.goto(url);
+    const xhr = await hero.waitForResource({ type: 'XHR' });
+    await hero.addToDetached('xhr', xhr);
+    return {
+      replaySessionId: await hero.sessionId,
+      replaySessionToken: await hero.sessionToken,
+    };
+  } finally {
+    await hero.close();
   }
 }
+
+async function replay(options) {
+  const saved = new HeroReplay(options);
+  try {
+    const xhrs = await saved.detachedResources.getAll('xhr');
+    return xhrs.map(xhr => xhr.json);
+  } finally {
+    await saved.close();
+  }
+}
+
+// const data = await replay(await capture(url));
 ```
 
 ## Properties

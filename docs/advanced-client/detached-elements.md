@@ -4,18 +4,18 @@
 
 DetachedElements cannot be constructed. You access it through [hero.detachedElements](../basic-client/hero.md#detachedElements) or [heroReplay.detachedElements](../basic-client/hero-replay.md#detachedElements).
 
-Retrieved elements are decendants of the DetachedElement not AwaitedDOM, which means they have no need for promises or awaits.
+Retrieved elements are descendants of the DetachedElement not AwaitedDOM, which means they have no need for promises or awaits.
 
 ```js
 await hero.goto('https://example.org');
 const h1 = await hero.querySelector('h1').$waitForVisible();
 // Extract the DOM Element at this moment in time.
-await h1.$extract('title');
+await hero.addToDetached('title', h1);
 // ... do other things
-const h1 = await hero.detachedElements.get('title');
+const saved = await hero.detachedElements.get('title');
 // NOTE: synchronous APIs. No longer running in browser.
-const text = h1.textContent;
-const dataset = h1.dataset;
+const text = saved?.textContent;
+const dataset = saved?.dataset;
 ```
 
 ## Properties

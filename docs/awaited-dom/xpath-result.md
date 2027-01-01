@@ -35,8 +35,8 @@ A <code>Node</code> representing the value of the single node result, which may 
 NOTE: The returned SuperNode will behave like all AwaitedDOM SuperNodes: nothing will be retrieved until you await the node or child property.
 
  ```js
-  await result.singleNodeResult === null; // null if not present
-  await result.singleNodeResult.textContent; // gets text
+  const match = await result.singleNodeValue;
+  if (match) console.log(await match.textContent);
  ```
 
 
@@ -63,8 +63,8 @@ If the result is a node set, this method iterates over it and returns the next n
 NOTE: The iterated SuperNodes will behave like all AwaitedDOM SuperNodes: nothing will be retrieved until you await the node or child property.
 
  ```js
-  await result.iterateNext() === null; // null if not present
-  await result.iterateNext().textContent; // gets text
+  const next = await result.iterateNext();
+  if (next) console.log(await next.textContent);
  ```
 
 
