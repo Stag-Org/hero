@@ -69,7 +69,7 @@ export function MediaListGenerator() {
       return awaitedIterator.iterateNodePointers(this);
     }
 
-    [index: number]: string;
+    [index: number]: Promise<string | null>;
 
     public [Symbol.for('nodejs.util.inspect.custom')]() {
       return inspectInstanceProperties(this, MediaListPropertyKeys, MediaListConstantKeys);
