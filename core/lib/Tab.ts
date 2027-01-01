@@ -847,10 +847,11 @@ export default class Tab
     frameId?: number,
     sinceCommandId?: number,
   ): Promise<IDomChangeRecord[]> {
-    await this.mainFrameEnvironment.flushPageEventsRecorder();
+    const targetFrameId = frameId ?? this.mainFrameId;
+    await this.frameEnvironmentsById.get(targetFrameId)?.flushPageEventsRecorder();
     this.session.db.flush();
 
-    return this.session.db.domChanges.getFrameChanges(frameId ?? this.mainFrameId, sinceCommandId);
+    return this.session.db.domChanges.getFrameChanges(targetFrameId, sinceCommandId);
   }
 
   public registerFlowHandler(

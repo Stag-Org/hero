@@ -78,7 +78,7 @@ export default class FrameEnvironment
 
   public get childFrameEnvironments(): FrameEnvironment[] {
     return [...this.tab.frameEnvironmentsById.values()].filter(
-      x => x.frame.parentId === this.devtoolsFrameId && this.isAttached,
+      x => x.frame.parentId === this.devtoolsFrameId && x.isAttached,
     );
   }
 
