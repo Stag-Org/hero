@@ -122,6 +122,7 @@ class PageEventsRecorder {
       const documentSerial = this.serializeNode(document);
       if (documentSerial) this.pushChange(DomActionType.added, documentSerial, stamp);
       this.serializeDocument(stamp);
+      this.observeDocument();
       this.uploadChanges();
     }
   }
@@ -143,14 +144,20 @@ class PageEventsRecorder {
         stamp,
       );
     }
-    this.serializeDocument(stamp);
+    if (!this.didSerializeDocument) {
+      this.serializeDocument(stamp);
+      this.observeDocument();
+    }
+    this.uploadChanges();
+  }
+
+  private observeDocument(): void {
     this.observer.observe(document, {
       attributes: true,
       childList: true,
       subtree: true,
       characterData: true,
     });
-    this.uploadChanges();
   }
 
   public trackElement(element: Element): void {
@@ -178,6 +185,9 @@ class PageEventsRecorder {
   }
 
   public trackFocus(eventType: FocusType, focusEvent: FocusEvent) {
+    // focusin can fire synchronously before the observer callback.
+    if (!NodeTracker.has(focusEvent.target as Node))
+      this.convertMutationsToChanges(this.observer.takeRecords());
     const nodeId = NodeTracker.getNodeId(focusEvent.target as Node);
     const relatedNodeId = NodeTracker.getNodeId(focusEvent.relatedTarget as Node);
     const time = Date.now();
@@ -447,16 +457,14 @@ class PageEventsRecorder {
 
         // A batch of changes includes changes in a set of nodes.
         // Since we're flattening, only the first one should be added after the mutation sibling.
-        let isFirstAdded = true;
+        let previousAdded = mutation.previousSibling;
         for (let i = 0, length = mutation.addedNodes.length; i < length; i += 1) {
           const node = mutation.addedNodes[i];
           const serial = this.serializeNode(node);
           if (!serial) continue;
           serial.parentNodeId = NodeTracker.getNodeId(target);
-          serial.previousSiblingId = NodeTracker.getNodeId(
-            isFirstAdded ? mutation.previousSibling : node.previousSibling,
-          );
-          isFirstAdded = false;
+          serial.previousSiblingId = NodeTracker.getNodeId(previousAdded);
+          previousAdded = node;
           // if we get a re-order of nodes, sometimes we'll remove nodes, and add them again
           const existing = addedNodeMap.get(node);
           if (existing && !removedNodes.has(node)) {
@@ -598,6 +606,8 @@ class PageEventsRecorder {
     changeTime: number,
     addedNodes: Map<Node, INodeData>,
   ): void {
+    const hostId = NodeTracker.getNodeId(element);
+    if (hostId !== undefined && this.doNotTrackElementsById.has(hostId)) return;
     const shadowRoot = element.shadowRoot;
     if (!shadowRoot) {
       // a custom element may have a closed root: the agent checks noted hosts (#40)
