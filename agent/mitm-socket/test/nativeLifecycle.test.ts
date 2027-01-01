@@ -1,6 +1,10 @@
 import { TestLogger } from '@stag-org/unblocked-agent-testing';
 import { createIpcSocketPath } from '@stag-org/commons/lib/IpcUtils';
 import { nanoid } from 'nanoid';
+import * as Fs from 'node:fs';
+import * as Os from 'node:os';
+import * as Path from 'node:path';
+import CertificateGenerator from '../lib/CertificateGenerator';
 import * as net from 'net';
 import { once } from 'events';
 import MitmSocket from '../index';
@@ -97,4 +101,34 @@ test('a close-delimited response delivers all bytes and ends the data stream', a
     session.close();
     server.close();
   }
+});
+
+test('each worker creates its own directory and closing prevents deferred listen', async () => {
+  const root = Fs.mkdtempSync(Path.join(Os.tmpdir(), 'worker-dirs-'));
+  try {
+    for (const name of ['one', 'two']) {
+      const storageDir = Path.join(root, name);
+      const worker = new CertificateGenerator({ storageDir });
+      worker.close();
+      await new Promise(resolve => setImmediate(resolve));
+      expect(worker['ipcServer'].listening).toBe(false);
+      expect(Fs.existsSync(storageDir)).toBe(true);
+    }
+  } finally {
+    Fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+test('worker exit settles certificate initialization even before the first reply', async () => {
+  const worker = new CertificateGenerator();
+  worker['waitForConnect'].resolve();
+  const pending = worker['generateCerts']('example.test');
+  worker.close();
+  await expect(pending).resolves.toBeUndefined();
+  expect(worker['waitForInit'].isResolved).toBe(true);
+});
+test('a worker that never answers is released at the connection deadline', async () => {
+  const socket = makeSocket();
+  const session = { requestSocket: async () => {} } as unknown as MitmSocketSession;
+  await expect(socket.connect(session, 1000)).rejects.toThrow(/Timeout connecting/);
+  expect(socket.isClosing).toBe(true);
 });
