@@ -444,7 +444,7 @@ export default class MirrorPage extends TypedEventEmitter<{
     for (const paint of domRecording.paintEvents) {
       const existing = this.paintEventByTimestamp[paint.timestamp];
 
-      if (loadedDocument && paint.timestamp > loadedDocument.paintStartTimestamp) {
+      if (loadedDocument && paint.timestamp >= loadedDocument.paintStartTimestamp) {
         if (!nextDocument || paint.timestamp < nextDocument.paintStartTimestamp) {
           this.isLoadedDocumentDirty = true;
         }
