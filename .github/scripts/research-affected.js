@@ -2,7 +2,7 @@
 // the emulator data, the root's build setup, or a product package research/ links (research/pnpm-workspace.yaml's
 // link: overrides) or one those depend on, outside its tests and docs.
 //
-//   git diff --name-only BASE...HEAD | node .github/scripts/research-affected.js   (prints true or false)
+//   git diff --name-only --no-renames -z BASE...HEAD | node .github/scripts/research-affected.js --null   (prints true or false)
 const Fs = require('fs');
 const Path = require('path');
 const { readWorkspaceGlobs } = require('../../tools/repo-tools/workspaces');
@@ -79,6 +79,7 @@ function researchAffected(files, rootDir = root) {
 module.exports = { researchAffected, linkedProductDirs };
 
 if (require.main === module) {
-  const files = Fs.readFileSync(0, 'utf8').split('\n').filter(Boolean);
+  const delimiter = process.argv.includes('--null') ? '\0' : '\n';
+  const files = Fs.readFileSync(0, 'utf8').split(delimiter).filter(Boolean);
   console.log(researchAffected(files) ? 'true' : 'false');
 }
