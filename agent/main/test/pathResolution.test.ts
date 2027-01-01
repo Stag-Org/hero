@@ -4,6 +4,7 @@ import { JsPath } from '../lib/JsPath';
 function setup() {
   let live = 7;
   const frame = {
+    getContainerOffset: async () => ({ x: 0, y: 0 }),
     page: { installJsPathIntoIsolatedContext: false },
     evaluate: vi.fn(async (script: string) => {
       const [path] = JSON.parse('[' + script.slice(script.indexOf('(') + 1, -1) + ']');
