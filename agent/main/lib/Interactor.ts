@@ -433,7 +433,7 @@ export default class Interactor implements IInteractionsHelper {
             } else if ('shortcut' in keyboardCommand) {
               await this.keyboard.command(keyboardCommand.shortcut);
             } else if ('string' in keyboardCommand) {
-              const text = keyboardCommand.string;
+              const text = keyboardCommand.string.replace(/\r\n/g, '\n');
               for (const char of text) {
                 if (resolvable.isResolved) return;
                 if (char in KeyboardKey) {
