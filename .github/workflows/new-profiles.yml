@@ -26,6 +26,10 @@ permissions:
   contents: write
   packages: read # install @stag-org packages from GitHub Packages
 
+concurrency:
+  group: browser-profile-data
+  cancel-in-progress: false
+
 jobs:
   profiler:
     # Scheduled runs are off until the data pipeline is set up (issue #3): set repository variable DATA_PIPELINE_ENABLED=true to turn them on.

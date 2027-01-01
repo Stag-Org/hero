@@ -2,7 +2,7 @@ import '@stag-org/commons/lib/SourceMapSupport';
 import '../env'; // load our env before DA
 import '@double-agent/config/load';
 import { execFileSync, spawnSync } from 'child_process';
-import { existsSync, promises as Fs, rmSync } from 'fs';
+import { existsSync, promises as Fs } from 'fs';
 import * as Path from 'path';
 import Axios from 'axios';
 import { existsAsync } from '@stag-org/commons/lib/fileUtils';
@@ -40,9 +40,7 @@ const defaultShouldRunLocal = Boolean(JSON.parse(process.env.RUN_LOCAL ?? 'true'
 const defaultShouldCommit = Boolean(JSON.parse(process.env.COMMIT ?? 'false'));
 
 const baseDomsDir = Path.resolve(BrowserProfiler.profiledDoms, 'local');
-const tmpDir = Path.resolve(BrowserProfiler.profiledDoms, '.tmp');
-if (existsSync(tmpDir)) rmSync(tmpDir, { recursive: true });
-
+import { randomUUID } from 'crypto';
 export default async function runLocalDoms(
   shouldRunDockers = defaultShouldRunDockers,
   shouldRunLocal = defaultShouldRunLocal,
@@ -68,15 +66,23 @@ export default async function runLocalDoms(
       }
     }
     if (shouldRunLocal) {
-      const latest = browserEngineOption.versions.find(x => x.mac);
+      const latest = browserEngineOption.versions.find(x =>
+        process.platform === 'darwin'
+          ? x.mac
+          : process.platform === 'linux'
+            ? x.linux
+            : process.platform === 'win32' && x.win,
+      );
+      if (!latest) {
+        console.log('Skipping unavailable platform build', process.platform, major);
+        continue;
+      }
       const fullVersion = latest.fullVersion;
       await runLocalChromes(fullVersion, major, 1);
       await runLocalChromes(fullVersion, major, 2);
     }
   }
 
-  // cleanup tmp dir
-  // if (await existsAsync(tmpDir)) await Fs.rm(tmpDir, { recursive: true });
   if (shouldCommit) {
     const cwd = BrowserProfiler.dataDir;
     const path = Path.relative(cwd, baseDomsDir);
@@ -143,7 +149,13 @@ async function runDockerChromes(
       await new Promise(resolve => setTimeout(resolve, 5e3));
     }
 
-    await saveDomAssignmentOutput(userAgentId, assignment);
+    await saveDomAssignmentOutput(
+      userAgentId,
+      assignment,
+      engineName,
+      headType + '-' + automationType,
+      i,
+    );
   }
 }
 
@@ -199,7 +211,13 @@ async function runLocalChromes(
       await stopChrome();
     }
 
-    await saveDomAssignmentOutput(userAgentId, assignment);
+    await saveDomAssignmentOutput(
+      userAgentId,
+      assignment,
+      engineName,
+      headType + '-' + automationType,
+      i,
+    );
   }
 }
 
@@ -210,7 +228,7 @@ function createTagName(
   automationType: string,
   i: number,
 ): string {
-  return `${engine}--${headType}-${automationType}--${i}`;
+  return [engine, majorVersion, headType, automationType, i].join('-');
 }
 
 function createBrowserId(engine: string, majorVersion: string): string {
@@ -256,12 +274,14 @@ async function runLocalSafaris(majorVersion: string, i: number): Promise<void> {
       }
     }
 
-    await saveDomAssignmentOutput(userAgentId, assignment);
+    await saveDomAssignmentOutput(userAgentId, assignment, engine, 'headed', i);
   }
 }
 
 async function createAssignment(tag: string, userAgentId: string): Promise<IAssignment> {
-  return await new AssignmentsClient(tag).createSingleUserAgentIdAssignment(userAgentId);
+  return await new AssignmentsClient(
+    [userAgentId, tag, randomUUID()].join('-'),
+  ).createSingleUserAgentIdAssignment(userAgentId);
 }
 
 function extractDomAssignmentUrl(assignment: IAssignment): string[] {
@@ -277,20 +297,28 @@ async function waitUntilDomAssignmentFinishes(assignment: IAssignment, url: stri
 async function saveDomAssignmentOutput(
   userAgentId: string,
   assignment: IAssignment,
+  name: string,
+  features: string,
+  i: number,
 ): Promise<void> {
-  const tmpFilesDir = await saveAssignmentToProfileDir(assignment, tmpDir);
-  const tmpFileNames = await Fs.readdir(tmpFilesDir);
-  const [name, features, i] = assignment.id.split('--');
-  const filesDirName = `${userAgentId.replace('chrome', name).replace('-headless', '')}--${
-    features || 'none'
-  }`;
-  const filesDir = Path.join(baseDomsDir, filesDirName);
-  if (!(await existsAsync(filesDir))) await Fs.mkdir(filesDir, { recursive: true });
+  await Fs.mkdir(baseDomsDir, { recursive: true });
+  const tmpDir = await Fs.mkdtemp(Path.join(baseDomsDir, '.local-'));
+  try {
+    const tmpFilesDir = await saveAssignmentToProfileDir(assignment, tmpDir);
+    const tmpFileNames = await Fs.readdir(tmpFilesDir);
 
-  for (const tmpFileName of tmpFileNames) {
-    const newFileName = tmpFileName.replace('.json.gz', `--${i}.json.gz`);
-    await Fs.rename(`${tmpFilesDir}/${tmpFileName}`, `${filesDir}/${newFileName}`);
+    const filesDirName = `${userAgentId.replace('chrome', name).replace('-headless', '')}--${
+      features || 'none'
+    }`;
+    const filesDir = Path.join(baseDomsDir, filesDirName);
+    if (!(await existsAsync(filesDir))) await Fs.mkdir(filesDir, { recursive: true });
+
+    for (const tmpFileName of tmpFileNames) {
+      const newFileName = tmpFileName.replace('.json.gz', `--${i}.json.gz`);
+      await Fs.rename(`${tmpFilesDir}/${tmpFileName}`, `${filesDir}/${newFileName}`);
+    }
+  } finally {
+    await Fs.rm(tmpDir, { recursive: true, force: true });
   }
-  await Fs.rm(tmpFilesDir, { recursive: true });
   console.log(`SAVED ${assignment.id} -> ${userAgentId}`);
 }

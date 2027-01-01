@@ -1,5 +1,7 @@
 import '../env';
-import { existsSync, promises as Fs, rmSync } from 'fs';
+import { promises as Fs } from 'fs';
+import { randomUUID } from 'crypto';
+import { publishPair } from '../lib/domPair';
 import * as Path from 'path';
 import getAllPlugins from '@double-agent/collect/lib/getAllPlugins';
 import Queue from 'p-queue';
@@ -12,10 +14,6 @@ import SeleniumRunners, { ISingleAssignmentOptions } from '../lib/SeleniumRunner
 import BrowserStack from '../lib/BrowserStack';
 
 export const baseDomsDir = Path.resolve(BrowserProfiler.profiledDoms, 'browserstack');
-const tmpDir = Path.resolve(BrowserProfiler.profiledDoms, '.tmp');
-// clean up tmp dir
-if (existsSync(tmpDir)) rmSync(tmpDir, { recursive: true });
-
 const runners = new SeleniumRunners();
 
 export const features = 'headed-selenium';
@@ -66,8 +64,6 @@ export default async function runBrowserstack(): Promise<void> {
       }
     }
 
-    await Fs.mkdir(domDir, { recursive: true });
-
     const browserStackAgent = await BrowserStack.createAgent(operatingSystem, browser);
     if (!browserStackAgent) continue;
 
@@ -97,46 +93,31 @@ async function createSecondDomProfile(
 
 /**
  * Collects a second browser-dom-environment dump with `run` and files it in domDir next to the one
- * from the profile run, as <file>--1.json.gz (a symlink to the profile's) and <file>--2.json.gz.
+ * from the profile run, as <file>--1.json.gz and <file>--2.json.gz.
  */
 export async function saveSecondDomProfile(
   run: (options: ISingleAssignmentOptions) => Promise<boolean>,
   userAgentId: string,
   domDir: string,
 ): Promise<boolean> {
-  const tmpFilesDir = Path.join(tmpDir, userAgentId);
-  const didSucceed = await run({
-    rerunPluginIds: [browserDomPlugin.id],
-    downloadDir: tmpFilesDir,
-    userId: `${userAgentId}-doms`,
-  });
-  if (!didSucceed) return false;
-  await Fs.mkdir(domDir, { recursive: true });
-
-  // 1. Symlink-in starting profiles
-  const profilesDir = BrowserProfiler.userAgentDir(userAgentId);
-  for (const profileFileName of await Fs.readdir(profilesDir)) {
-    if (profileFileName.startsWith(browserDomPlugin.id)) {
-      const sourcePath = Path.join(profilesDir, profileFileName);
-      const destPath = Path.join(domDir, profileFileName.replace('.json.gz', '--1.json.gz'));
-      const relativeSourcePath = Path.relative(domDir, sourcePath);
-      if (await existsAsync(destPath)) {
-        await Fs.unlink(destPath);
-      }
-
-      await Fs.symlink(relativeSourcePath, destPath);
-    }
+  await Fs.mkdir(Path.dirname(domDir), { recursive: true });
+  const tmpFilesDir = await Fs.mkdtemp(Path.join(Path.dirname(domDir), '.download-'));
+  try {
+    const didSucceed = await run({
+      rerunPluginIds: [browserDomPlugin.id],
+      downloadDir: tmpFilesDir,
+      userId: userAgentId + '-doms-' + randomUUID(),
+    });
+    if (!didSucceed) return false;
+    await publishPair(
+      BrowserProfiler.userAgentDir(userAgentId),
+      tmpFilesDir,
+      domDir,
+      browserDomPlugin.id,
+      browserDomPlugin.outputFiles,
+    );
+    return true;
+  } finally {
+    await Fs.rm(tmpFilesDir, { recursive: true, force: true });
   }
-
-  // 2. Copy the newly generated profile files into the browserstack doms dir
-  for (const tmpFileName of await Fs.readdir(tmpFilesDir)) {
-    const destFileName = tmpFileName.replace('.json.gz', `--2.json.gz`);
-
-    if (await existsAsync(`${domDir}/${destFileName}`)) {
-      await Fs.unlink(`${domDir}/${destFileName}`);
-    }
-    await Fs.rename(`${tmpFilesDir}/${tmpFileName}`, `${domDir}/${destFileName}`);
-  }
-  await Fs.rm(tmpFilesDir, { recursive: true }).catch(() => null);
-  return true;
 }
