@@ -1267,6 +1267,7 @@ export interface IHTMLFontElement extends IHTMLElement {
 // HTMLFormElement //////////
 
 export interface IHTMLFormElement extends IHTMLElement {
+  readonly elements: ISuperHTMLCollection;
   readonly acceptCharset: Promise<string>;
   readonly action: Promise<string>;
   readonly autocomplete: Promise<string>;
