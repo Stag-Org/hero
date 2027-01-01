@@ -91,3 +91,31 @@ func TestPiperDeliversResponseBeforeEOF(t *testing.T) {
 		t.Fatal("piper never stopped")
 	}
 }
+
+func TestTerminalReadUnblocksReverseWrite(t *testing.T) {
+	encoderMutex.Lock()
+	if encoder == nil {
+		encoder = json.NewEncoder(io.Discard)
+	}
+	encoderMutex.Unlock()
+	client, clientPeer := net.Pipe()
+	remote, remotePeer := net.Pipe()
+	defer client.Close()
+	defer clientPeer.Close()
+	defer remote.Close()
+	defer remotePeer.Close()
+	piper := &DomainSocketPiper{client: client, signals: &Signals{}}
+	done := make(chan struct{})
+	go func() { piper.Pipe(remote); close(done) }()
+	clientPeer.SetWriteDeadline(time.Now().Add(time.Second))
+	if _, err := clientPeer.Write([]byte("upload")); err != nil {
+		t.Fatal(err)
+	}
+	remote.SetReadDeadline(time.Now())
+	piper.Close()
+	select {
+	case <-done:
+	case <-time.After(3 * time.Second):
+		t.Fatal("blocked upload outlived shutdown")
+	}
+}

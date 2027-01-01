@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 )
 
 func DialAddrViaHttpProxy(dialer net.Dialer, addr string, proxyUrl *url.URL, allowInsecure bool, userAgent string) (net.Conn, error) {
@@ -25,8 +26,8 @@ func DialAddrViaHttpProxy(dialer net.Dialer, addr string, proxyUrl *url.URL, all
 		Host:   addr,
 		Header: make(http.Header),
 	}
-    if userAgent != "" {
-	    connectReq.Header.Set("User-Agent", userAgent)
+	if userAgent != "" {
+		connectReq.Header.Set("User-Agent", userAgent)
 	}
 
 	if proxyUrl.User != nil {
@@ -47,6 +48,15 @@ func DialAddrViaHttpProxy(dialer net.Dialer, addr string, proxyUrl *url.URL, all
 		return nil, errors.New(responseMessage)
 	}
 
+	owned := true
+	defer func() {
+		if owned {
+			_ = conn.Close()
+		}
+	}()
+	if err := conn.SetDeadline(time.Now().Add(setupTimeout)); err != nil {
+		return nil, err
+	}
 	if isSecure {
 		proxyTlsConfig := &tls.Config{}
 		if allowInsecure {
@@ -80,7 +90,6 @@ func DialAddrViaHttpProxy(dialer net.Dialer, addr string, proxyUrl *url.URL, all
 		responseMessage := fmt.Sprintf("HTTP_PROXY_ERR reading CONNECT response failed (%s)", err)
 		return nil, errors.New(responseMessage)
 	}
-	defer resp.Body.Close()
 
 	if resp.StatusCode != 200 {
 		body, err := ioutil.ReadAll(io.LimitReader(resp.Body, 500))
@@ -91,6 +100,10 @@ func DialAddrViaHttpProxy(dialer net.Dialer, addr string, proxyUrl *url.URL, all
 		responseMessage := fmt.Sprintf("HTTP_PROXY_ERR connection refused (%d)\n%s", resp.StatusCode, string(body))
 		return nil, errors.New(responseMessage)
 	}
+	if err := conn.SetDeadline(time.Time{}); err != nil {
+		return nil, err
+	}
+	owned = false
 	return conn, nil
 }
 

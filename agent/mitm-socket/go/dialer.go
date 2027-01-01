@@ -6,8 +6,10 @@ import (
 	"time"
 )
 
+const setupTimeout = 15 * time.Second
+
 func Dial(addr string, connectArgs ConnectArgs, sessionArgs SessionArgs) (net.Conn, error) {
-	var dialTimeout = time.Duration(15) * time.Second
+	var dialTimeout = setupTimeout
 
 	/// Dial the server
 	dialer := net.Dialer{

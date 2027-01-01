@@ -54,6 +54,14 @@ func (piper *DomainSocketPiper) copy(dst net.Conn, src net.Conn, isReadingFromRe
 	data := make([]byte, 5*1096)
 
 	defer piper.wg.Done()
+	// A terminal read ends the reverse upload too. Wake a blocked Write on
+	// this connection without aborting a successful half-close.
+	defer func() {
+		if piper.isClosed.Load() || piper.signals.IsClosed() {
+			_ = src.SetWriteDeadline(time.Now())
+			_ = dst.SetReadDeadline(time.Now())
+		}
+	}()
 
 	for {
 		src.SetReadDeadline(time.Now().Add(2 * time.Second)) // Set the deadline
