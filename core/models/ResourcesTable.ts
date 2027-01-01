@@ -399,6 +399,8 @@ from ${this.tableName}${whereClause}`,
     IResourcesRecord,
     'responseEncoding' | 'responseHeaders' | 'statusCode' | 'responseData'
   > | null {
+    const pending = this.findPendingRecords(x => x[0] === resourceId);
+    if (pending.length) return pending[pending.length - 1];
     const record = <
       Pick<IResourcesRecord, 'responseEncoding' | 'responseHeaders' | 'statusCode' | 'responseData'>
     >this.db

@@ -69,3 +69,19 @@ describe('MirrorNetwork', () => {
     expect(loadResourceDetails).not.toHaveBeenCalled();
   });
 });
+
+it('answers a paused request even when the stored response disappeared', async () => {
+  const network = new MirrorNetwork({
+    ignoreJavascriptRequests: true,
+    useResourcesOnce: true,
+    loadResourceDetails: () => {
+      throw new Error('record missing');
+    },
+  });
+  const url = 'https://site.test/missing.png';
+  network.addResource(resource(1, url, 'image/png'));
+  await expect(network.mirrorNetworkRequests(requestFor(url))).resolves.toMatchObject({
+    responseCode: 504,
+    requestId: 'request-' + url,
+  });
+});

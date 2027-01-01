@@ -218,8 +218,11 @@ class DomActions {
         event.eventIndex,
       );
       if (href && window.location.href !== href) {
+        const sameDocument = window.location.href.split('#')[0] === href.split('#')[0];
         window.location.href = href;
+        if (!sameDocument) return;
       }
+      if (href && window.waitForFramesReady) window.parent.postMessage({ action: 'ready' }, '*');
       return;
     }
 
