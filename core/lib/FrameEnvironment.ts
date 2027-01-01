@@ -686,12 +686,12 @@ b) Use the UserProfile feature to set cookies for 1 or more domains before they'
     this.filePathsToClean.push(tmpDir);
     const filepaths: string[] = [];
     for (const [index, file] of files.entries()) {
-      const dir = Path.join(tmpDir, String(index));
+      const dir = files.length === 1 ? tmpDir : Path.join(tmpDir, String(index));
       const fileName = Path.join(dir, Path.basename(file.name));
       if (Path.dirname(fileName) !== dir) {
         throw new Error(`Invalid file name for upload: ${JSON.stringify(file.name)}`);
       }
-      await Fs.promises.mkdir(dir);
+      if (dir !== tmpDir) await Fs.promises.mkdir(dir);
       filepaths.push(fileName);
       await Fs.promises.writeFile(fileName, file.data);
     }
