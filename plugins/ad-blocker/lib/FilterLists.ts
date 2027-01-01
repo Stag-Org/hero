@@ -81,7 +81,19 @@ function adblocker(): typeof import('@ghostery/adblocker') {
   return require('@ghostery/adblocker');
 }
 
+function sourceVersion(dataDir: string, lists: string[]): string {
+  return JSON.stringify(
+    lists
+      .map(list => {
+        const stat = Fs.statSync(getListFile(dataDir, list), { bigint: true });
+        return [getListId(list), String(stat.mtimeNs), String(stat.ino), String(stat.size)];
+      })
+      .sort(),
+  );
+}
+
 function compile(dataDir: string, lists: string[]): FiltersEngine {
+  const inputs = sourceVersion(dataDir, lists);
   const text = lists.map(list => Fs.readFileSync(getListFile(dataDir, list), 'utf8')).join('\n');
   const engine = adblocker().FiltersEngine.parse(text, {
     loadCosmeticFilters: false,
@@ -94,6 +106,8 @@ function compile(dataDir: string, lists: string[]): FiltersEngine {
   const engineFile = getEngineFile(dataDir, lists);
   Fs.writeFileSync(`${engineFile}.tmp`, engine.serialize());
   Fs.renameSync(`${engineFile}.tmp`, engineFile);
+  Fs.writeFileSync(`${engineFile}.sources`, inputs);
+  enginesByFile.delete(engineFile);
   return engine;
 }
 
@@ -110,6 +124,8 @@ export function loadEngine(dataDir: string, lists: string[] = defaultLists): Fil
   const engineFile = getEngineFile(dataDir, lists);
   let mtimeMs: number;
   try {
+    if (Fs.readFileSync(`${engineFile}.sources`, 'utf8') !== sourceVersion(dataDir, lists))
+      return compile(dataDir, lists);
     mtimeMs = Fs.statSync(engineFile).mtimeMs;
   } catch {
     const engine = compile(dataDir, lists);

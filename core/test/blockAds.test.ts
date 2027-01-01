@@ -6,7 +6,11 @@ import { Helpers, Hero } from '@stag-org/hero-testing';
 import { ITestKoaServer } from '@stag-org/hero-testing/helpers';
 import { createPromise } from '@stag-org/commons/lib/utils';
 import { Dns, IDnsEntry } from '@stag-org/unblocked-agent-mitm/lib/Dns';
-import { getAdBlockerDir, updateLists } from '@stag-org/ad-blocker-plugin/lib/FilterLists';
+import {
+  getAdBlockerDir,
+  loadEngine,
+  updateLists,
+} from '@stag-org/ad-blocker-plugin/lib/FilterLists';
 
 let koaServer: ITestKoaServer;
 let port: number;
@@ -217,4 +221,26 @@ test('resets a blocked HTTP/2 stream without failing the rest of the connection'
   const script = await hero.findResource({ url: /ad\.js/ });
   expect(script!.blockedBy).toBe('||ads.test^$third-party');
   expect(await hero.document.querySelector('#out').textContent).toBeTruthy();
+});
+
+test('recompiles overlapping filter list sets when one input changes', async () => {
+  const lists = ['https://a.test/rules', 'https://b.test/rules'];
+  let text = '||example.test^';
+  const fetchMock = vi
+    .spyOn(globalThis, 'fetch')
+    .mockImplementation(async () => new Response(text));
+  const dir = Fs.mkdtempSync(Path.join(dataDir, 'overlap-'));
+  try {
+    await updateLists(dir, lists);
+    const before = loadEngine(dir, lists);
+    text = '||changed.test^\n||additional.test^';
+    await updateLists(dir, [lists[0]]);
+    const after = loadEngine(dir, lists);
+    expect(after.getFilters().networkFilters.length).toBeGreaterThan(
+      before.getFilters().networkFilters.length,
+    );
+  } finally {
+    fetchMock.mockRestore();
+    Fs.rmSync(dir, { recursive: true, force: true });
+  }
 });

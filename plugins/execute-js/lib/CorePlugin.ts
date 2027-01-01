@@ -12,7 +12,7 @@ export default class ExecuteJsCorePlugin extends CorePlugin {
     { frame, page }: IOnClientCommandMeta,
     args: IExecuteJsArgs,
   ): Promise<any> {
-    const { fnName, fnSerialized } = args;
+    const { fnSerialized } = args;
     const world = args.world ?? this.sessionSummary.options?.defaultJsWorld ?? 'isolated';
     frame ??= page.mainFrame;
     let result: any;
@@ -29,11 +29,6 @@ export default class ExecuteJsCorePlugin extends CorePlugin {
       throw thrown;
     }
 
-    if ((result as any)?.error) {
-      this.logger.error<any>(fnName, { error: result.error });
-      throw new Error((result as any).error as string);
-    } else {
-      return result as any;
-    }
+    return result;
   }
 }

@@ -302,3 +302,17 @@ return peerConnection
     return candidates;
   });
 })()`;
+
+test('never caches an HTTP error as the machine IP', async () => {
+  let status = 503;
+  const service = await Helpers.runHttpServer({
+    handler: (_req, res) => {
+      res.statusCode = status;
+      res.end(status === 503 ? 'unavailable' : '203.0.113.5');
+    },
+  });
+  const url = `http://127.0.0.1:${service.port}/`;
+  await expect(lookupPublicIp(url)).rejects.toThrow(/503/);
+  status = 200;
+  await expect(lookupPublicIp(url)).resolves.toBe('203.0.113.5');
+});

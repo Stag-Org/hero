@@ -174,3 +174,13 @@ test('it runs in the isolated world by default, out of sight of the page', async
   ).rejects.toThrow('{ world: "main" }');
   await hero.close();
 });
+
+test('preserves an error field on successful values', async () => {
+  const value = { error: 'invalid input', status: 422 };
+  const plugin = Object.create(ExecuteJsCorePlugin.prototype);
+  plugin.logger = { error: vi.fn() };
+  const frame = { evaluate: async () => value };
+  await expect(
+    plugin.onClientCommand({ frame }, { world: 'main', fnSerialized: 'value' }),
+  ).resolves.toEqual(value);
+});
