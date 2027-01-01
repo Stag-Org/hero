@@ -236,7 +236,7 @@ export default class ConnectionToCore<
 
   protected onResponse(message: ICoreResponsePayload<any, any>): void {
     const id = message.responseId;
-    if (message.data instanceof Error) {
+    if (message.data instanceof Error && message.errorAsData !== true) {
       let responseError = message.data;
       const isDisconnected =
         !!this.disconnectAction ||

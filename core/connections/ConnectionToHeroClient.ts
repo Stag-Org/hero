@@ -101,6 +101,7 @@ export default class ConnectionToHeroClient
     const args = payload.args.map(x => (x === null ? undefined : x));
 
     let data: any;
+    let errorAsData = false;
     try {
       this.activeCommandMessageIds.add(messageId);
       if (recordCommands) await this.recordCommands(meta, payload.sendTime, recordCommands);
@@ -108,6 +109,7 @@ export default class ConnectionToHeroClient
 
       // make sure to get tab metadata
       data = this.serializeToMetadata(data);
+      errorAsData = data instanceof Error;
     } catch (thrown) {
       const error = thrown as Error;
       const isClosing = session?.isClosing || !!this.disconnectPromise;
@@ -140,6 +142,7 @@ export default class ConnectionToHeroClient
 
     const response: ICoreResponsePayload<any, any> = {
       responseId: messageId,
+      ...(errorAsData ? { errorAsData: true as const } : {}),
       data,
     };
     try {
