@@ -64,18 +64,7 @@ export async function waitForVisible(
   selector: string,
   timeoutMs = 10e3,
 ): Promise<INodeVisibility> {
-  let visibility: INodeVisibility | undefined;
-  await wait(
-    async () => {
-      visibility = await frame.jsPath.getNodeVisibility(['document', ['querySelector', selector]]);
-      if (visibility.isVisible) {
-        return true;
-      }
-    },
-    { loopDelayMs: 100, timeoutMs },
-  );
-  // wait() runs the callback at least once, so visibility is set
-  return visibility!;
+  return waitForNode(frame, selector, timeoutMs, 'isVisible');
 }
 
 export async function waitForExists(
@@ -83,40 +72,30 @@ export async function waitForExists(
   selector: string,
   timeoutMs = 10e3,
 ): Promise<void> {
-  await wait(
-    async () => {
-      const visibility = await frame.jsPath.getNodeVisibility([
-        'document',
-        ['querySelector', selector],
-      ]);
-      if (visibility.nodeExists) {
-        return true;
-      }
-    },
-    { loopDelayMs: 100, timeoutMs },
-  );
+  await waitForNode(frame, selector, timeoutMs, 'nodeExists');
 }
 
-function wait(
-  callbackFn: () => Promise<boolean | undefined>,
-  options: { timeoutMs?: number; loopDelayMs?: number } = {},
-): Promise<boolean> {
-  options.timeoutMs ??= 30e3;
-  const end = Date.now() + options.timeoutMs;
-
-  return new Promise<boolean>(async (resolve, reject) => {
-    while (Date.now() <= end) {
-      const isComplete = await callbackFn().catch(reject);
-      if (isComplete) {
-        resolve(true);
-        return;
-      }
-      if (options.loopDelayMs) {
-        await delay(options.loopDelayMs);
-      }
-    }
-    resolve(false);
-  });
+async function waitForNode(
+  frame: Frame,
+  selector: string,
+  timeoutMs: number,
+  condition: 'isVisible' | 'nodeExists',
+): Promise<INodeVisibility> {
+  const end = Date.now() + timeoutMs;
+  do {
+    const visibility = await frame.jsPath.getNodeVisibility([
+      'document',
+      ['querySelector', selector],
+    ]);
+    if (visibility[condition]) return visibility;
+    const remaining = end - Date.now();
+    if (remaining <= 0) break;
+    await delay(Math.min(100, remaining));
+  } while (Date.now() <= end);
+  const expected = condition === 'isVisible' ? 'be visible' : 'exist';
+  throw new Error(
+    'Timed out after ' + timeoutMs + 'ms waiting for ' + selector + ' to ' + expected,
+  );
 }
 
 function delay(millis: number): Promise<void> {
