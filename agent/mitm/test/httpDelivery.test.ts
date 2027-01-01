@@ -118,3 +118,27 @@ test('a downstream close before or during end releases the completed upstream le
     expect(response.eventNames()).toEqual([]);
   }
 });
+
+test('delivers a 413 before a blocked upload finishes', async () => {
+  const upstream = new PassThrough();
+  const onResponse = vi.fn();
+  const handler = handlerWith({
+    clientToProxyRequest: new PassThrough(),
+    events: {
+      once: (stream: EventEmitter, event: string, cb: () => void) => stream.once(event, cb),
+    },
+    proxyToServerMitmSocket: { closedPromise: { promise: new Promise(() => {}) } },
+  });
+  Object.assign(handler, {
+    createProxyToServerRequest: async () => upstream,
+    forwardEarlyHints: vi.fn(),
+    onResponse,
+    writeRequest: async () => {
+      upstream.emit('response', { statusCode: 413 });
+      await new Promise(() => {});
+    },
+  });
+  void handler.onRequest();
+  await new Promise(resolve => setImmediate(resolve));
+  expect(onResponse).toHaveBeenCalledWith({ statusCode: 413 }, undefined, undefined);
+});

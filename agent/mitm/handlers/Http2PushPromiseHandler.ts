@@ -137,6 +137,8 @@ export default class Http2PushPromiseHandler {
     try {
       if (cache.shouldServeCachedData) {
         if (!proxyToClientPushStream.destroyed) {
+          this.context.status = 200;
+          proxyToClientPushStream.respond({ ...this.context.responseHeaders, ':status': 200 });
           proxyToClientPushStream.write(cache.cacheData, err => {
             if (err) this.onHttp2PushError('Http2PushProxyToClient.CacheWriteError', err);
           });
@@ -145,7 +147,10 @@ export default class Http2PushPromiseHandler {
           serverToProxyPushStream.close(http2.constants.NGHTTP2_REFUSED_STREAM);
         }
       } else {
-        proxyToClientPushStream.respond(this.context.responseHeaders, { waitForTrailers: true });
+        proxyToClientPushStream.respond(
+          { ...this.context.responseHeaders, ':status': this.context.status ?? 200 },
+          { waitForTrailers: true },
+        );
         events.on(proxyToClientPushStream, 'wantTrailers', (): void => {
           // node leaves no header undefined in a received header map
           this.context.responseTrailers = trailers as IHttpHeaders | undefined;

@@ -49,7 +49,11 @@ export default class CacheHandler {
     if (!CacheHandler.isEnabled) return;
 
     // only cache get (don't do preflight, post, etc)
-    if (ctx.method === 'GET' && !HeadersHandler.getRequestHeader(ctx, 'if-none-match')) {
+    if (
+      ctx.method === 'GET' &&
+      !HeadersHandler.getRequestHeader(ctx, 'range') &&
+      !HeadersHandler.getRequestHeader(ctx, 'if-none-match')
+    ) {
       const cache = this.responseCache?.get(ctx.url.href);
 
       if (cache?.etag) {
@@ -64,7 +68,7 @@ export default class CacheHandler {
   public onHttp2PushStream(): void {
     this.ctx.setState(ResourceState.CheckCacheOnRequest);
     if (!CacheHandler.isEnabled) return;
-    if (this.ctx.method === 'GET') {
+    if (this.ctx.method === 'GET' && !HeadersHandler.getRequestHeader(this.ctx, 'range')) {
       const cached = this.responseCache?.get(this.ctx.url.href);
       if (cached) {
         this.didProposeCachedResource = true;
@@ -97,7 +101,10 @@ export default class CacheHandler {
     const body = this.recorder?.body;
     if (
       ctx.method === 'GET' &&
-      !this.didProposeCachedResource &&
+      ctx.status === 200 &&
+      !HeadersHandler.getRequestHeader(ctx, 'range') &&
+      !Object.keys(ctx.responseHeaders ?? {}).some(key => key.toLowerCase() === 'content-range') &&
+      !this.shouldServeCachedData &&
       !ctx.didInterceptResource &&
       body?.length
     ) {

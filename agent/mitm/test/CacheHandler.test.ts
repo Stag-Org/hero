@@ -42,3 +42,19 @@ test('answers a 304 with the cached body even if the entry was evicted meanwhile
   expect(handler.cacheData?.toString()).toBe('cached body');
   expect(ctx.responseHeaders['Content-Length']).toBe(String('cached body'.length));
 });
+
+test('never stores partial responses or proposes a full response for a range', () => {
+  const url = 'https://site.test/partial';
+  const cache = new HttpResponseCache(2);
+  const ctx = createContext(url);
+  ctx.status = 206;
+  ctx.responseHeaders = { ETag: '"range"', 'Content-Range': 'bytes 0-2/99' };
+  const handler = new CacheHandler(cache, ctx);
+  handler.onResponseData(Buffer.from('abc'));
+  handler.onResponseEnd();
+  expect(cache.get(url)).toBeNull();
+  cache.add(url, Buffer.from('complete'), { ETag: '"all"' });
+  ctx.requestHeaders.Range = 'bytes=0-2';
+  handler.onRequest();
+  expect(handler.didProposeCachedResource).toBe(false);
+});

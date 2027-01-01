@@ -34,6 +34,29 @@ export default class HttpUpgradeHandler extends BaseHttpHandler {
       }
 
       this.context.events.once(proxyToServerRequest, 'upgrade', this.onResponse.bind(this));
+      this.context.events.once(proxyToServerRequest, 'response', response => {
+        if (!(response instanceof http.IncomingMessage)) return;
+        // Node already decoded chunked framing. Delimit the rejection by closing the tunnel.
+        this.context.serverToProxyResponse = response;
+        const rejected = new http.ServerResponse(
+          this.context.clientToProxyRequest as http.IncomingMessage,
+        );
+        rejected.assignSocket(this.clientSocket);
+        rejected.shouldKeepAlive = false;
+        const headers = { ...response.headers };
+        delete headers['transfer-encoding'];
+        delete headers.upgrade;
+        headers.connection = 'close';
+        rejected.once('finish', () => {
+          this.clientSocket.end();
+          this.context.proxyToServerMitmSocket?.close();
+          this.cleanup();
+        });
+        rejected.on('error', this.onError.bind(this, 'Upgrade.RejectionWrite'));
+        response.on('error', this.onError.bind(this, 'Upgrade.RejectionRead'));
+        rejected.writeHead(response.statusCode ?? 502, headers);
+        response.pipe(rejected);
+      });
       // the browser can leave before the server answers: then nothing else would close either side
       this.context.events.once(this.clientSocket, 'end', () => {
         if (this.context.serverToProxyResponse) return;

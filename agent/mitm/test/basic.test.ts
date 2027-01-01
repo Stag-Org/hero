@@ -430,6 +430,8 @@ describe('basic MitM tests', () => {
       const cacheResponse = (path: string, chunks: Buffer[]): void => {
         const ctx = {
           method: 'GET',
+          status: 200,
+          requestHeaders: {},
           url: new URL(`https://example.org${path}`),
           didInterceptResource: false,
           responseHeaders: { ETag: '"1"' },
