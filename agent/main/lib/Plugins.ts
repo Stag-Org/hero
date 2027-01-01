@@ -6,6 +6,7 @@ import IUnblockedPlugin, {
   IUnblockedPluginClass,
   PluginConfigs,
 } from '@stag-org/unblocked-specification/plugin/IUnblockedPlugin';
+import type Protocol from 'devtools-protocol';
 import { URL } from 'url';
 import {
   IInteractionGroups,
@@ -173,9 +174,7 @@ export default class Plugins implements IUnblockedPlugins {
   }
 
   public onClose(): void {
-    for (const plugin of this.instances) {
-      plugin.onClose?.();
-    }
+    for (const close of this.hooksByName.onClose.splice(0)) close();
     this.instances.length = 0;
     // drop the profile (and the objects it holds) when the agent closes; nothing reads it afterwards
     this.profile = null as unknown as IEmulationProfile;
@@ -246,8 +245,13 @@ export default class Plugins implements IUnblockedPlugins {
     await Promise.all(this.hooksByName.onNewBrowserContext.map(fn => fn(context)));
   }
 
-  public async onDevtoolsPanelAttached(devtoolsSession: IDevtoolsSession): Promise<any> {
-    await Promise.all(this.hooksByName.onDevtoolsPanelAttached.map(fn => fn(devtoolsSession)));
+  public async onDevtoolsPanelAttached(
+    devtoolsSession: IDevtoolsSession,
+    targetInfo?: Protocol.Target.TargetInfo,
+  ): Promise<any> {
+    await Promise.all(
+      this.hooksByName.onDevtoolsPanelAttached.map(fn => fn(devtoolsSession, targetInfo)),
+    );
   }
 
   public async onDevtoolsPanelDetached(devtoolsSession: IDevtoolsSession): Promise<any> {
