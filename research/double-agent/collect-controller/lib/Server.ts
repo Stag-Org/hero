@@ -347,21 +347,22 @@ export default class Server {
     } catch (error) {
       console.error('ERROR sending the profiles of %s', assignmentId, error);
       res.destroy();
-    } finally {
-      await this.collect.deleteSession(session);
-      // only this assignment is done: the user's others can still be downloaded (#234)
-      activeScraper.assignmentsById.delete(assignmentId);
-      const isLastAssignment = activeScraper.assignmentsById.size === 0;
-      if (isLastAssignment) this.activeUsersById.delete(userId);
-      await waitForWrites(activeScraper);
-      // what was sent stays on this machine no longer; once the user is gone, nothing can download the rest
-      const removePath = isLastAssignment
-        ? await this.userPath(activeScraper)
-        : await this.userPath(activeScraper, ...assignmentDirParts(assignment));
-      await Fs.rm(removePath, { recursive: true, force: true }).catch(error =>
-        console.error('ERROR removing the profiles of %s', assignmentId, error),
-      );
+      // Keep the session and files available for a retry.
+      return;
     }
+    await this.collect.deleteSession(session);
+    // only this assignment is done: the user's others can still be downloaded (#234)
+    activeScraper.assignmentsById.delete(assignmentId);
+    const isLastAssignment = activeScraper.assignmentsById.size === 0;
+    if (isLastAssignment) this.activeUsersById.delete(userId);
+    await waitForWrites(activeScraper);
+    // what was sent stays on this machine no longer; once the user is gone, nothing can download the rest
+    const removePath = isLastAssignment
+      ? await this.userPath(activeScraper)
+      : await this.userPath(activeScraper, ...assignmentDirParts(assignment));
+    await Fs.rm(removePath, { recursive: true, force: true }).catch(error =>
+      console.error('ERROR removing the profiles of %s', assignmentId, error),
+    );
   }
 
   private async downloadAll(
@@ -605,12 +606,15 @@ function assignmentDirParts(assignment: IAssignment): string[] {
 }
 
 async function pipeDirToStream(dirPath: string, res: http.ServerResponse): Promise<void> {
-  const entries = (await Fs.readdir(dirPath).catch(() => [] as string[])).filter(
+  const entries = (await Fs.readdir(dirPath).catch(error => {
+    if (error.code === 'ENOENT') return [] as string[];
+    throw error;
+  })).filter(
     x => !x.startsWith('.'),
   );
   res.writeHead(200, { 'content-type': 'application/gzip' });
   if (!entries.length) {
-    res.end(emptyTarGz);
+    await pipeline(new PassThrough().end(emptyTarGz),res);
     return;
   }
   await pipeline(

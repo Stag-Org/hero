@@ -22,11 +22,7 @@ export default class PuppeteerRunner extends BaseRunner {
       });
       console.log('%s Waiting for statusCode -- %s', step, page.url);
       const statusCode = await response.status();
-      if (statusCode >= 400) {
-        console.log(`${statusCode} ERROR: `, await response.text());
-        console.log(page.url);
-        process.exit();
-      }
+      if (statusCode >= 400) throw new Error('HTTP ' + statusCode + ' while loading ' + page.url);
     }
     this.hasNavigated = true;
 

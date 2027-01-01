@@ -246,3 +246,24 @@ async function listArchive(archive: Buffer): Promise<string[]> {
   });
   return paths;
 }
+
+test('an interrupted assignment download can be retried', async () => {
+  const userId = 'retry';
+  const { assignment } = JSON.parse(
+    (await request('/?userId=retry&userAgentId=mac-os-14--chrome-120-0')).body.toString(),
+  );
+  collect.getSession(assignment.sessionId).onSavePluginProfile({ id: 'tcp' }, { data: {} });
+  const failed = {
+    writeHead: () => {
+      throw new Error('client disconnected');
+    },
+    destroy: vi.fn(),
+  };
+  await (server as any).downloadAssignmentProfiles(null, failed, {
+    userId,
+    assignmentId: assignment.id,
+  });
+  expect(failed.destroy).toHaveBeenCalled();
+  const download = await request('/download/' + assignment.id + '?userId=retry');
+  expect(await listArchive(download.body)).toEqual(['tcp.json']);
+});
