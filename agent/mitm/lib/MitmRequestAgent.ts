@@ -194,9 +194,7 @@ export default class MitmRequestAgent {
     });
     mitmSocket.dnsResolvedIp = ipIfNeeded && isIP(ipIfNeeded) ? ipIfNeeded : undefined;
     mitmSocket.dnsLookupTime = dnsLookupTime;
-    this.events.on(mitmSocket, 'connect', () =>
-      session.emit('socket-connect', { socket: mitmSocket }),
-    );
+    mitmSocket.once('connect', () => session.emit('socket-connect', { socket: mitmSocket }));
 
     if (session.upstreamProxyUrl) {
       mitmSocket.setProxyUrl(session.upstreamProxyUrl);
