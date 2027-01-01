@@ -82,6 +82,10 @@ export default class CoreServer {
         callback(true);
       },
     });
+    // ws also forwards errors from the underlying HTTP server.
+    this.wsServer.on('error', error =>
+      log.warn('CoreServer.ServerError', { error, sessionId: null }),
+    );
     this.wsServer.on('connection', this.onConnection.bind(this));
   }
 
@@ -100,7 +104,10 @@ export default class CoreServer {
   public async close(): Promise<void> {
     for (const client of this.wsServer.clients) client.terminate();
     await new Promise<void>(resolve => this.wsServer.close(() => resolve()));
-    await new Promise<void>(resolve => this.httpServer.close(() => resolve()));
+    await new Promise<void>(resolve => {
+      this.httpServer.close(() => resolve());
+      this.httpServer.closeAllConnections();
+    });
   }
 
   private getRefusal(req: http.IncomingMessage): { status: number; reason: string } | null {

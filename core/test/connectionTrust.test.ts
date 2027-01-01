@@ -46,3 +46,15 @@ describe('connection trust', () => {
     expect(added[0].isTrusted).toBe(false);
   });
 });
+
+test('a busy port rejects listen without an uncaught websocket error', async () => {
+  const authToken = 'test-secret-0123456789abcdef';
+  const first = new CoreServer(core, { authToken });
+  const port = Number((await first.listen()).split(':').pop());
+  const other = new CoreServer(core, { authToken, port });
+  try {
+    await expect(other.listen()).rejects.toMatchObject({ code: 'EADDRINUSE' });
+  } finally {
+    await Promise.all([other.close(), first.close()]);
+  }
+});
