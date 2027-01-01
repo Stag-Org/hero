@@ -1,3 +1,6 @@
+import DomStateHandler from '../lib/DomStateHandler';
+import DisconnectedError from '@stag-org/net/errors/DisconnectedError';
+import ConnectionToHeroCore from '../connections/ConnectionToHeroCore';
 import CoreCommandQueue from '../lib/CoreCommandQueue';
 import CallsiteLocator from '../lib/CallsiteLocator';
 
@@ -36,4 +39,66 @@ test('commands sent from outside an intercept still reach Core (#210)', async ()
   releaseIntercept();
   await expect(intercepted).resolves.toBe('Inside.command-intercepted');
   expect(sent).toEqual(['Outside.command']);
+});
+
+test('a later failure cannot replace the original retry', async () => {
+  const seen: string[] = [];
+  const queue = new CoreCommandQueue(
+    null,
+    {
+      sendRequest: async ({ command, retryNumber }: any) => {
+        seen.push(command);
+        if (!retryNumber) throw new Error('failed');
+        return command;
+      },
+    } as any,
+    null,
+    new CallsiteLocator(),
+  );
+  let attempts = 0;
+  queue.registerCommandRetryHandlerFn(async () => {
+    attempts += 1;
+    if (attempts === 1) {
+      await queue.run('other').catch(() => null);
+    }
+    return true;
+  });
+  await expect(queue.run('original')).resolves.toBe('original');
+  expect(seen).toEqual(['original', 'other', 'original']);
+});
+
+test('DOM waits reject asynchronous definitions and predicates and surface disconnects', async () => {
+  const disconnected = new DisconnectedError();
+  const tab = {
+    commandQueue: { intercept: (_fn: any, run: any) => run() },
+    addEventListener: async () => {
+      throw disconnected;
+    },
+  } as any;
+  const bad = new DomStateHandler(
+    {
+      all: async () => {
+        throw new Error('late');
+      },
+    },
+    undefined,
+    tab,
+    [],
+  );
+  await expect(bad.waitFor()).rejects.toThrow('synchronous');
+  const handler = new DomStateHandler({ all: () => {} }, undefined, tab, []);
+  await expect(
+    (handler as any).isAssertionValid(Promise.resolve(1), async () => true),
+  ).rejects.toThrow('promises');
+  await expect(handler.waitFor()).rejects.toBe(disconnected);
+  await expect(handler.check()).resolves.toBe(false);
+});
+
+test('reconnecting renews command and session queues', async () => {
+  const connection = new ConnectionToHeroCore({ on: () => {}, off: () => {} } as any);
+  vi.spyOn(connection, 'sendRequest').mockResolvedValue({} as any);
+  await (connection as any).afterDisconnectHook();
+  await (connection as any).afterConnect({ startTime: Date.now() });
+  await expect(connection.commandQueue.run('again')).resolves.toEqual({});
+  await expect((connection as any).coreSessions.queue.run(async () => 42)).resolves.toBe(42);
 });

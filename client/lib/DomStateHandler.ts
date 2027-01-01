@@ -138,7 +138,7 @@ export default class DomStateHandler {
       return success;
     } catch (error) {
       timer.clear();
-      if (!(error instanceof DisconnectedError)) {
+      if (!once || !(error instanceof DisconnectedError)) {
         waitError = error as Error;
         throw error;
       }
@@ -211,9 +211,11 @@ export default class DomStateHandler {
   private async createAssertionSets(): Promise<IStateAndAssertion<any>[]> {
     const assertionSets: IStateAndAssertion<any>[] = [];
 
-    this.domState.all((statePromise, assertion) => {
+    const declaration = this.domState.all((statePromise, assertion) => {
       assertionSets.push([Promise.resolve(statePromise).catch(err => err), assertion]);
     });
+
+    if (isPromise(declaration)) throw new Error('DomState definitions must be synchronous');
 
     // wait for all to complete
     for (const assertion of assertionSets) {
@@ -226,7 +228,6 @@ export default class DomStateHandler {
   private async collectAssertionCommands(): Promise<void> {
     // run first pass where we just collect all the commands
     // we're going to get periodic updates that we're going to intercept as mock results
-    let result: any;
 
     await this.#coreTab.commandQueue.intercept(
       (meta, command, ...args) => {
@@ -243,9 +244,13 @@ export default class DomStateHandler {
       async () => {
         const runCommands: Promise<any>[] = [];
         // trigger a run so we can see commands that get triggered
-        result = this.domState.all(statePromise => {
+        const result = this.domState.all(statePromise => {
           runCommands.push(Promise.resolve(statePromise).catch(() => null));
         });
+        if (isPromise(result))
+          throw new Error(
+            'DomState all(assert) returns a Promise. Each state function must have synchronous assertions.',
+          );
         await Promise.all(runCommands);
       },
     );
@@ -255,14 +260,6 @@ export default class DomStateHandler {
         throw new Error(
           `"${command}" can't be used inside a State assertion block. Use an equivalent function that checks current state - eg, waitForState(PaintingStable) -> isPaintingStable`,
         );
-    }
-
-    if (isPromise(result)) {
-      throw new Error(
-        `DomState (${
-          this.name ?? 'no name'
-        }) all(assert) returns a Promise. Each state function must have synchronous assertions.`,
-      );
     }
   }
 
@@ -277,5 +274,8 @@ export default class DomStateHandler {
 }
 
 function isPromise(value: any): boolean {
-  return !!value && typeof value === 'object' && 'then' in value && typeof 'then' === 'function';
+  if (typeof value?.then !== 'function') return false;
+  // Report the invalid declaration synchronously, even if its promise later rejects.
+  void Promise.resolve(value).catch(() => null);
+  return true;
 }

@@ -23,6 +23,7 @@ export default class ConnectionToHeroCore extends ConnectionToCore<any, {}> {
   public options: IConnectionToCoreOptions;
 
   private coreSessions: CoreSessions;
+  private queuesStopped = false;
 
   constructor(
     transport: ITransport,
@@ -82,6 +83,15 @@ export default class ConnectionToHeroCore extends ConnectionToCore<any, {}> {
   }
 
   protected async afterConnect(connectAction: IConnectAction): Promise<void> {
+    if (this.queuesStopped) {
+      this.commandQueue.reset();
+      this.coreSessions = new CoreSessions(
+        this,
+        this.options.maxConcurrency,
+        this.options.instanceTimeoutMillis,
+      );
+      this.queuesStopped = false;
+    }
     const connectOptions = <ICoreConfigureOptions>{
       maxConcurrentClientCount: this.options.maxConcurrency,
       maxConcurrentClientsPerBrowser: this.options.maxConcurrency,
@@ -109,11 +119,13 @@ export default class ConnectionToHeroCore extends ConnectionToCore<any, {}> {
   }
 
   protected async afterDisconnectHook(): Promise<void> {
+    this.queuesStopped = true;
     this.coreSessions.stop(new DisconnectedFromCoreError(this.transport.host));
     this.commandQueue.stop(new DisconnectedFromCoreError(this.transport.host));
   }
 
   protected async beforeDisconnect(disconnectAction: IConnectAction): Promise<void> {
+    this.queuesStopped = true;
     const hasSessions = this.coreSessions?.size > 0;
     this.commandQueue.stop(new DisconnectedFromCoreError(this.transport.host));
     const connectAction = this.connectAction;
