@@ -88,7 +88,14 @@ or set ULX_MITM_SOCKET_RELEASES_URL to the release to download it from and use i
   }
 
   console.log('Downloading Agent connect library from %s (checksum=%s)', filepath, checksum);
-  const zippedFile = await download(filepath);
+  let zippedFile;
+  try {
+    zippedFile = await download(filepath);
+  } catch (error) {
+    if (!tryBuild(programName)) throw error;
+    saveVersion();
+    process.exit(0);
+  }
 
   const downloadedChecksum = getFileChecksum(zippedFile);
   if (downloadedChecksum !== checksum) {
@@ -217,7 +224,8 @@ async function getSourceChecksum(filename) {
   const expectedChecksum = match ? match.split(/\s+/).shift() : undefined;
 
   if (!expectedChecksum) {
-    throw new Error(`connect.checksum has no checksum for ${filename}`);
+    console.warn(`connect.checksum has no checksum for ${filename}`);
+    return null;
   }
 
   return expectedChecksum;
@@ -230,7 +238,7 @@ function compile() {
     execSync('go build', { cwd: `${__dirname}/go` });
     return true;
   } catch (err) {
-    console.log('Error compiling Agent MitmSocket library.\n\nWill download instead.', err.message);
+    console.log('Error compiling Agent MitmSocket library.', err.message);
     return false;
   }
 }

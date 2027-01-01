@@ -74,6 +74,20 @@ func readPrivateKeyFromDisk(file string) (*rsa.PrivateKey, error) {
 
 // NewAuthority creates a new CA certificate and associated private key.
 func NewAuthority() (*x509.Certificate, *rsa.PrivateKey, error) {
+	// Serialize across worker processes. A crashed owner must be investigated
+	// instead of guessing whether it is safe to remove its lock.
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		err := os.Mkdir(".authority-lock", 0700)
+		if err == nil {
+			break
+		}
+		if !errors.Is(err, os.ErrExist) || time.Now().After(deadline) {
+			return nil, nil, err
+		}
+		time.Sleep(25 * time.Millisecond)
+	}
+	defer os.Remove(".authority-lock")
 	var caFile string = "ca.der"
 	var caKeyFile string = "caKey.der"
 
@@ -85,7 +99,7 @@ func NewAuthority() (*x509.Certificate, *rsa.PrivateKey, error) {
 		keyFromDisk, err := readPrivateKeyFromDisk(caKeyFile)
 		if err != nil {
 			log.Print("Error reading private key from disk", caKeyFile, err)
-		} else {
+		} else if keyFromDisk.PublicKey.Equal(certFromDisk.PublicKey) {
 			return certFromDisk, keyFromDisk, nil
 		}
 	}
@@ -134,7 +148,7 @@ func NewAuthority() (*x509.Certificate, *rsa.PrivateKey, error) {
 		return nil, nil, err
 	}
 
-	err = os.WriteFile(caFile, raw, 0600)
+	err = saveAuthorityFile(caFile, raw)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -143,7 +157,7 @@ func NewAuthority() (*x509.Certificate, *rsa.PrivateKey, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	err = os.WriteFile(caKeyFile, privBytes, 0600)
+	err = saveAuthorityFile(caKeyFile, privBytes)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -254,4 +268,21 @@ func (c *CertConfig) CreateCert(hostname string) ([]byte, int64, error) {
 	certPEM := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: derBytes})
 
 	return certPEM, expireDate.Unix(), nil
+}
+
+func saveAuthorityFile(path string, data []byte) error {
+	f, err := os.CreateTemp(".", path+".tmp-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(f.Name())
+	_, writeErr := f.Write(data)
+	closeErr := f.Close()
+	if writeErr != nil {
+		return writeErr
+	}
+	if closeErr != nil {
+		return closeErr
+	}
+	return os.Rename(f.Name(), path)
 }

@@ -218,6 +218,12 @@ export default class MitmSocket
           this.socketReadyPromise.promise,
         ]),
       ]);
+      if (this.isClosing || !this.socket || this.socket.destroyed)
+        throw buildConnectError(
+          this.connectError ?? 'Socket closed during connect',
+          this.callStack,
+          this.serverName,
+        );
     } catch (error) {
       this.close();
       throw error;
@@ -290,6 +296,7 @@ export default class MitmSocket
 
   private onError(message: string): void {
     this.errorTime = new Date();
+    this.connectError ??= message.trim();
     this.logger.info('MitmSocket.error', { message, host: this.connectOpts.host });
     if (
       message.includes('panic: runtime error:') ||
