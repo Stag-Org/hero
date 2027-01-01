@@ -1,4 +1,5 @@
 import * as Fs from 'fs';
+import { requireAll } from './requiredInputs';
 import Queue from 'p-queue';
 import { By, until, Builder, Capabilities, WebDriver } from 'selenium-webdriver';
 import Axios from 'axios';
@@ -73,23 +74,22 @@ export default async function importBrowserstackUserAgents(): Promise<void> {
   console.log(`TOTAL OF ${capabilities.length} browsers. ${todoList.length} need Processing.`);
   console.log('---------------------');
 
-  for (let i = 0; i < todoList.length; i += 1) {
-    const { capability, osId, id } = todoList[i];
-    void queue.add(() => getRunnerForAgent(capability, osId, id, i));
+  const tasks = todoList.map(({ capability, osId, id }, i) =>
+    queue.add(() => getRunnerForAgent(capability, osId, id, i)),
+  );
+  try {
+    await requireAll(tasks, () => {
+      Fs.writeFileSync(userAgentsPath, `${JSON.stringify(userAgentsData, null, 2)}\n`);
+    });
+  } finally {
+    await Promise.allSettled([
+      ...[...drivers].map(async x => x.quit()),
+      new Promise<void>(resolve => browserStack.stop(resolve)),
+    ]);
+    drivers.clear();
+    server.close();
   }
-
-  await queue.onIdle();
-  await queue.onEmpty();
-  Fs.writeFileSync(userAgentsPath, `${JSON.stringify(userAgentsData, null, 2)}\n`);
-  console.log('---------------------');
-  console.log(`FINISHED ${todoList.length} browsers`);
-  setTimeout(() => process.exit(), 10e3).unref();
-  await Promise.allSettled([
-    ...[...drivers].map(x => x.quit()),
-    drivers.clear(),
-    new Promise<void>(resolve => browserStack.stop(resolve)),
-  ]);
-  server.close();
+  console.log('Finished importing ' + todoList.length + ' browsers');
 }
 
 async function getRunnerForAgent(
@@ -136,6 +136,7 @@ async function getRunnerForAgent(
     console.log(`${i} - USERAGENT: `, useragent);
   } catch (error) {
     console.error('ERROR getting useragent for profile', agent, error);
+    throw error;
   } finally {
     if (driver) {
       drivers.delete(driver);

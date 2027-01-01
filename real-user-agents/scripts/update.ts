@@ -1,5 +1,6 @@
 import '@stag-org/commons/lib/SourceMapSupport';
 import * as Fs from 'fs';
+import { requireAll } from './requiredInputs';
 import { readFileAsJson } from '@stag-org/commons/lib/fileUtils';
 import OsGenerator from '../data-generators/OsGenerator';
 import BrowserGenerator from '../data-generators/BrowserGenerator';
@@ -15,7 +16,7 @@ import updateStatcounterData from './updateStatcounterData';
 import importOsVersions from './importOsVersions';
 
 export default async function update(): Promise<void> {
-  await Promise.allSettled([
+  await requireAll([
     updateStatcounterData(),
     importChromiumData(),
     updateStableChromeVersions(),
@@ -44,8 +45,6 @@ export default async function update(): Promise<void> {
     byOsId: osMarketshareGenerator.toJSON(),
     byBrowserId: browserMarketshareGenerator.toJSON(),
   });
-  // make sure to end
-  process.exit();
 }
 
 async function readStatcounterData(path: string): Promise<IStatcounterMarketshare> {
@@ -60,5 +59,8 @@ function saveMarketshare(marketshare: any): Promise<void> {
 }
 
 if (process.argv[2] === 'run') {
-  update().catch(console.error);
+  update().catch(error => {
+    console.error(error);
+    process.exitCode = 1;
+  });
 }

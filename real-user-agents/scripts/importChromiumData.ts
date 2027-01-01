@@ -1,5 +1,6 @@
 import '@stag-org/commons/lib/SourceMapSupport';
 import * as Fs from 'fs';
+import { chromiumVersions } from './requiredInputs';
 import { Agent } from '@stag-org/unblocked-agent';
 import { getDataFilePath } from '../lib/paths';
 
@@ -19,7 +20,10 @@ export default async function importChromiumData(): Promise<void> {
     }
   })()`);
     const filePath = getDataFilePath('chromiumBuildVersions.json');
-    await Fs.promises.writeFile(filePath, `${JSON.stringify(versions, null, 2)}\n`);
+    await Fs.promises.writeFile(
+      filePath,
+      `${JSON.stringify(chromiumVersions(versions), null, 2)}\n`,
+    );
   } finally {
     await agent.close();
   }
