@@ -154,7 +154,7 @@ Get the [FrameEnvironment](../advanced-client/frame-environment.md) object corre
 
 #### **Arguments**:
 
-- element [`SuperElement`](../awaited-dom/super-element.md) A frame or iframe element loaded in this frame environment (ie, a direct child element of this frame document.md).
+- element [`SuperElement`](../awaited-dom/super-element.md) A frame or iframe element loaded in this frame environment (ie, a direct child element of this frame document).
 
 #### **Returns**: [`Promise<Frame>`](../advanced-client/frame-environment.md)
 
@@ -188,13 +188,13 @@ const opacity = await style.getPropertyValue('opacity');
 
 ### frameEnvironment.getComputedVisibility *(element* {#get-computed-visibility}
 
-Determines if a node from the [mainFrameEnvironment](tab.md#main-frame-environment) is visible to an end user. This method checks whether a node (or containing element.md) has:
+Determines if a node from the [mainFrameEnvironment](tab.md#main-frame-environment) is visible to an end user. This method checks whether a node (or containing element) has:
 
 - layout: width, height, x and y.
 - opacity: non-zero opacity.
 - css visibility: the element does not have a computed style where visibility=hidden.
 - no overlay: no other element which overlays more than one fourth of this element and has at least 1 pixel over the center of the element.
-- on the visible screen (not beyond the horizontal or vertical viewport.md)
+- on the visible screen (not beyond the horizontal or vertical viewport)
 
 Alias for [tab.mainFrameEnvironment.getComputedVisibility](../advanced-client/frame-environment.md#get-computed-visibility).
 
@@ -202,7 +202,7 @@ Alias for [tab.mainFrameEnvironment.getComputedVisibility](../advanced-client/fr
 
 - node [`SuperNode`](../awaited-dom/super-node.md). The node to compute visibility.
 
-#### **Returns**: `Promise<INodeVisibility>` Boolean values indicating if the node (or closest element.md) is visible to an end user.
+#### **Returns**: `Promise<INodeVisibility>` Boolean values indicating if the node (or closest element) is visible to an end user.
 
 - INodeVisibility `object`
   - isVisible `boolean`. The node is visible (`nodeExists`, `hasContainingElement`, `isConnected`, `hasCssOpacity`,`hasCssDisplay`,`hasCssVisibility` `hasDimensions`).

@@ -173,5 +173,5 @@ hero.interact({ clickDown: [55, 42] }, { doubleclick: [5, 5] });
 You can fix this by releasing the down:
 
 ```js
-hero.interact({ clickDown: [55, 42] }, 'up', { doubleclick: [5, 5] });
+hero.interact({ clickDown: [55, 42] }, 'clickUp', { doubleclick: [5, 5] });
 ```

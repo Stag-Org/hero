@@ -189,7 +189,7 @@ Perform an XPath query with this node provided as the "ContextScope". NOTE: you 
 This is often useful to mix and match with querySelectors when you want to select on Text values of nodes.
 
 ```js
-await hero.querySelector('ul').$xpathSelector('.//[.,"LAX"]');
+await hero.querySelector('ul').$xpathSelector('.//*[normalize-space(.)="LAX"]');
 ```
 
 #### **Arguments**:

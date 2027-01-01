@@ -45,7 +45,7 @@ The server speaks plain `ws://`. Keep it on a private network or behind TLS (see
 If you want to run Hero all in one process, you'll want to run a fullstack deployment. Make sure you add both client and core to your project.
 
 ```bash
-pnpm add @stag-org/hero @stag-org/hero-core
+pnpm add @stag-org/hero @stag-org/hero-core @stag-org/net
 ```
 
 If pnpm blocks dependency scripts, run `pnpm approve-builds`. Review the list and approve only the trusted packages this installation needs for Chrome, the SQLite binding (`better-sqlite3`), and the Hero socket worker (`@stag-org/unblocked-agent-mitm-socket`). Then run `pnpm install` again.
@@ -55,7 +55,7 @@ To connect your client and core, you'll create a transport bridge that will pipe
 ```javascript
 import HeroCore from '@stag-org/hero-core';
 import { TransportBridge } from '@stag-org/net';
-import { ConnectionToHeroCore } from '@stag-org/hero';
+import Hero, { ConnectionToHeroCore } from '@stag-org/hero';
 
 const bridge = new TransportBridge();
 const connectionToCore = new ConnectionToHeroCore(bridge.transportToCore);
@@ -67,8 +67,15 @@ heroCore.addConnection(bridge.transportToClient, { trusted: true });
 async function main() {
   // hero will connect directly
   const hero = new Hero({ connectionToCore });
-  await hero.goto('https://example.org');
+  try {
+    await hero.goto('https://example.org');
+    console.log(await hero.document.title);
+  } finally {
+    await hero.close();
+  }
 }
+
+await main().finally(() => connectionToCore.disconnect()).finally(() => heroCore.close());
 ```
 
 ## Serve Core with CoreServer
@@ -95,7 +102,7 @@ If you have an existing HTTP server and you want to run your client code separat
 Add `@stag-org/hero-core` and `@stag-org/net` to your server project:
 
 ```bash
-pnpm add @stag-org/hero-core @stag-org/net
+pnpm add @stag-org/hero-core @stag-org/net ws
 ```
 
 ```js

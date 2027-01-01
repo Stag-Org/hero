@@ -26,16 +26,19 @@ Here's how you would do it with Hero:
 ```js
 import Hero from '@stag-org/hero-playground';
 
-const { document } = hero;
-
-const elems = document.querySelectorAll('ul');
-for (const elem of await elems) {
-  console.log('SELECT FROM items WHERE id=?', [await elem.id]);
-  // ^^ WORKS
+const hero = new Hero();
+try {
+  await hero.goto('https://example.org');
+  const elems = hero.document.querySelectorAll('a');
+  for (const elem of await elems) {
+    console.log(await elem.textContent);
+  }
+} finally {
+  await hero.close();
 }
 ```
 
-Hero's Awaited DOM allows you to keep all calls within your script context. It also follows the W3C spec to a T. In fact, go ahead and copy lines 3 through 7 and run paste them into your browser's DevTools. They run perfectly.
+Await each value when you need it. Hero resolves the DOM operations in the page.
 
 ### Doing It with Puppeteer
 

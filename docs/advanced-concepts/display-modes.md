@@ -38,7 +38,7 @@ ignored.
   also keeps covered windows painting (`--disable-backgrounding-occluded-windows`), and every page
   acts as focused, as the active page in headless Chrome does.
 - **Input.** Headed Chrome ignores input until a page has shown its first frame, so in headed and
-  virtual mode an interaction first waits for the document's first paint (at most a second).
+  virtual mode an interaction first waits for the document's first paint (at most five seconds).
 - **Rendering.** With no GPU, Chrome renders WebGL in software (SwiftShader), as headless Chrome
   does. Hero passes `--enable-unsafe-swiftshader` in virtual mode, because headed Chrome otherwise
   has no WebGL at all on a machine without a GPU. Hero logs `Browser.Rendering` after launch with

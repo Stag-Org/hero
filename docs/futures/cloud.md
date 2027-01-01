@@ -34,8 +34,7 @@ Stag-Org client driving the older upstream Core, which [MIGRATING.md](../../MIGR
 
 These are now no-ops with comments explaining what was there. The client no longer looks for
 `@ulixee/cloud` or recommends it, but still reads the hosts file. The errors point to `CoreServer`
-and `@stag-org/hero-playground`. The examples are still broken without Cloud: `new Hero()` with no
-host finds no Core, and `examples/server.ts` starts a `CoreServer` without registering it.
+and `@stag-org/hero-playground`. Start a local Core with `pnpm exec hero-core start` to register it for clients on this machine. Playground runs Core in the same process.
 
 ## 1. A development-only Core service
 
@@ -99,15 +98,7 @@ const hero = new Hero({
 });
 ```
 
-Two small additions would make this feel like Cloud did:
-
-1. **Environment defaults in the client.** When `connectionToCore` isn't given, read
-   `HERO_CORE_HOST` and `HERO_CORE_AUTH_TOKEN`. Existing scripts, the examples and the end-to-end
-   tests would then run against the service without code changes.
-2. **Local registration.** A `hero-core start` command (in `@stag-org/hero-core`) that starts a
-   `CoreServer` on localhost and writes the hosts file entry, as Cloud did. `new Hero()` would find
-   it with no options. The hosts file has no field for the token, so either add one (the file is
-   per user, under the data directory) or let localhost-only servers skip the token.
+The client reads `HERO_CORE_HOST` and `HERO_CORE_AUTH_TOKEN` for remote connections. For local development, `hero-core start` writes a hosts entry that `new Hero()` can discover.
 
 ### What it gives us
 
