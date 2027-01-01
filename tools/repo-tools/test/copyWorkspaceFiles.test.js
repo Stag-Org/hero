@@ -37,3 +37,19 @@ void test('the build copy takes dotfiles and leaves out node_modules (#253)', as
     Fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+void test('rejects a failed workspace copy', async () => {
+  const dependency = require.cache[require.resolve('copyfiles')];
+  const original = dependency.exports;
+  const id = require.resolve('../copyWorkspaceFiles');
+  const cached = require.cache[id];
+  try {
+    dependency.exports = (_files, _options, done) => setImmediate(done, new Error('copy failed'));
+    delete require.cache[id];
+    const copy = require(id);
+    await assert.rejects(copy({}, Path.resolve(__dirname, '../../..'), 'build'), /copy failed/);
+  } finally {
+    dependency.exports = original;
+    require.cache[id] = cached;
+  }
+});

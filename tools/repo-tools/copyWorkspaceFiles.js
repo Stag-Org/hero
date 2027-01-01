@@ -69,8 +69,9 @@ module.exports = function copyWorkspace(pkg, baseDir, copyToDir) {
   // (eg test fixtures' .env files) are copied for the standard build only
   const options = { exclude: '**/node_modules/**', all: isStandardBuild };
 
-  return new Promise(resolve => {
-    copyfiles([...copyArgs, copyToDir], options, () => {
+  return new Promise((resolve, reject) => {
+    copyfiles([...copyArgs, copyToDir], options, error => {
+      if (error) return reject(error);
       console.log('Files Copied');
       resolve();
     });

@@ -5,7 +5,7 @@ const Fs = require('node:fs');
 const Os = require('node:os');
 const Path = require('node:path');
 const { test } = require('node:test');
-const { removeStaleOutput } = require('./remove-stale-output');
+const { removeStaleOutput, recordOutputs } = require('./remove-stale-output');
 
 // a repository with the root .gitignore's patterns, holding the given tracked files, compiled the way tsc does
 function repo(tracked) {
@@ -101,6 +101,10 @@ test('removes a deleted injected script, which is compiled without a source map 
     write(dir, `${injected}/${base}.js`, '"use strict";\n');
     write(dir, `${injected}/${base}.d.ts`, 'export {};\n');
   }
+  recordOutputs(
+    dir,
+    ['foo.js', 'foo.d.ts'].map(name => Path.join(dir, injected, name)),
+  );
   git('rm', '-q', `${injected}/foo.ts`);
   write(dir, `${injected}/new.js`, 'hand-written, not yet added\n');
   removeStaleOutput(dir);
@@ -125,5 +129,41 @@ test('keeps a hand-written x.js that replaced x.ts, and removes its stale map an
     assert.equal(exists(dir, `pkg/lib/${base}.js`), true, `${base}.js`);
     assert.equal(exists(dir, `pkg/lib/${base}.js.map`), false, `${base}.js.map`);
     assert.equal(exists(dir, `pkg/lib/${base}.d.ts`), false, `${base}.d.ts`);
+  }
+});
+
+test('keeps unrecorded or edited injected JavaScript even with a stale declaration', () => {
+  const { dir, git } = repo([`${injected}/edited.ts`]);
+  for (const base of ['edited', 'unknown']) {
+    write(dir, `${injected}/${base}.js`, 'original');
+    write(dir, `${injected}/${base}.d.ts`, 'export {};');
+  }
+  recordOutputs(
+    dir,
+    ['edited.js', 'edited.d.ts'].map(name => Path.join(dir, injected, name)),
+  );
+  git('rm', '-q', `${injected}/edited.ts`);
+  write(dir, `${injected}/edited.js`, 'replacement');
+  recordOutputs(dir, []);
+  removeStaleOutput(dir);
+  assert.equal(Fs.readFileSync(Path.join(dir, injected, 'edited.js'), 'utf8'), 'replacement');
+  assert.ok(exists(dir, `${injected}/unknown.js`));
+});
+
+test('distribution includes every public workspace', () => {
+  const { readWorkspaceGlobs } = require('../tools/repo-tools/workspaces');
+  const root = Path.resolve(__dirname, '..');
+  const { packages } = require('../package.dist.json').workspaces;
+  for (const glob of readWorkspaceGlobs(root)) {
+    if (packages.includes(glob)) continue;
+    const paths = glob.endsWith('/*')
+      ? Fs.readdirSync(Path.join(root, glob.slice(0, -2))).map(name => glob.slice(0, -1) + name)
+      : [glob];
+    for (const folder of paths) {
+      const path = Path.join(root, folder, 'package.json');
+      if (!Fs.existsSync(path)) continue;
+      const pkg = JSON.parse(Fs.readFileSync(path, 'utf8'));
+      assert.ok(pkg.private || packages.includes(folder), folder);
+    }
   }
 });

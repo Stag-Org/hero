@@ -6,11 +6,13 @@
   "workspaces": {
     "packages": [
       "agent/*",
+      "awaited-dom",
       "client",
       "commons",
       "core",
       "interfaces",
       "js-path",
+      "mcp",
       "net",
       "playground",
       "plugin-utils",
