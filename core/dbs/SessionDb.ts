@@ -1,6 +1,6 @@
 import Log from '@stag-org/commons/lib/Logger';
 import SqliteTable from '@stag-org/commons/lib/SqliteTable';
-import Database, { Database as SqliteDatabase, Transaction } from 'better-sqlite3';
+import Database, { Database as SqliteDatabase } from 'better-sqlite3';
 import env from '../env';
 import AwaitedEventsTable from '../models/AwaitedEventsTable';
 import ChallengesTable from '../models/ChallengesTable';
@@ -78,7 +78,7 @@ export default class SessionDb {
   public output!: OutputTable;
   public readonly sessionId: string;
 
-  private batchInsert?: Transaction;
+  private batchInsert?: () => void;
   private readonly saveInterval?: NodeJS.Timeout;
 
   private db: SqliteDatabase | null;
@@ -96,29 +96,19 @@ export default class SessionDb {
       db.pragma('synchronous = NORMAL');
     }
     if (!readonly) {
-      this.saveInterval = setInterval(this.flush.bind(this), 5e3).unref();
+      this.saveInterval = setInterval(() => {
+        try {
+          this.flush();
+        } catch (error) {
+          log.error('SessionDb.flushError', { sessionId: this.sessionId, error });
+        }
+      }, 5e3).unref();
     }
 
     this.attach(db);
 
     if (!readonly) {
-      this.batchInsert = db.transaction(() => {
-        for (const table of this.tables) {
-          try {
-            table.runPendingInserts();
-          } catch (error) {
-            if (String(error).match('attempt to write a readonly database')) {
-              clearInterval(this.saveInterval);
-              this.db = null;
-            }
-            log.error('SessionDb.flushError', {
-              sessionId: this.sessionId,
-              error: String(error),
-              table: table.tableName,
-            });
-          }
-        }
-      });
+      this.batchInsert = SqliteTable.createBatchWriter(db, this.tables);
     }
   }
 
@@ -169,19 +159,7 @@ export default class SessionDb {
   }
 
   public flush(): void {
-    if (this.batchInsert) {
-      try {
-        this.batchInsert.immediate();
-      } catch (error) {
-        if (
-          String(error).match(/attempt to write a readonly database/) ||
-          String(error).match(/database is locked/)
-        ) {
-          clearInterval(this.saveInterval);
-        }
-        throw error;
-      }
-    }
+    this.batchInsert?.();
   }
 
   private attach(db: SqliteDatabase): void {

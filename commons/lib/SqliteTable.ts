@@ -51,13 +51,25 @@ export default abstract class SqliteTable<T> {
     this.insertCallbackFn = undefined;
   }
 
-  public runPendingInserts(): void {
-    const records = [...this.pendingInserts];
-    this.pendingInserts.length = 0;
+  public static createBatchWriter(db: SqliteDatabase, tables: SqliteTable<any>[]): () => void {
+    const insert = db.transaction(() =>
+      tables.map(table => {
+        const count = table.pendingInserts.length;
+        for (let i = 0; i < count; i += 1) table.insertStatement.run(...table.pendingInserts[i]);
+        return count;
+      }),
+    );
+    return () => {
+      // A successful final insert still leaves COMMIT free to fail. Retire only committed rows.
+      const counts = insert.immediate();
+      for (const [idx, count] of counts.entries()) {
+        if (count) tables[idx].pendingInserts.splice(0, count);
+      }
+    };
+  }
 
-    for (const record of records) {
-      this.insertStatement.run(...record);
-    }
+  public runPendingInserts(): void {
+    SqliteTable.createBatchWriter(this.db, [this])();
   }
 
   public insertNow(record: IRecord): void {
