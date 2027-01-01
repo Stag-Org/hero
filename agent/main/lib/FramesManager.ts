@@ -525,7 +525,8 @@ export default class FramesManager extends TypedEventEmitter<IFrameManagerEvents
   private recurseFrameTree(devtoolsSession: DevtoolsSession, frameTree: FrameTree): void {
     const { frame, childFrames } = frameTree;
     if (devtoolsSession === this.devtoolsSession) {
-      this.mainFrameId = frame.id;
+      // Descendants in the page session are still child frames.
+      if (!frame.parentId) this.mainFrameId = frame.id;
       this.recordFrame(devtoolsSession, frame, true);
     } else if (!this.framesById.has(frame.id)) {
       this.recordFrame(devtoolsSession, frame, true);
