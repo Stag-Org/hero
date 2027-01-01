@@ -104,6 +104,26 @@ test('should override a function and clean error stacks', async () => {
   expect(perms).not.toMatch(/anonymous-\d/);
 });
 
+test('a multiline error preserves its message and counts only stack frames', async () => {
+  const server = await Helpers.runHttpServer();
+  const context = await browser.newContext({ logger: log as IBoundLog });
+  Helpers.onClose(() => context.close());
+  const page = await context.newPage();
+  const { script } = getOverrideScript(InjectedScript.ERROR, {
+    applyStackTraceLimit: true,
+    removeInjectedLines: false,
+    fixConsoleStack: false,
+  });
+  await page.addNewDocumentScript(script, false);
+  await page.goto(server.baseUrl);
+  const message = Array.from({ length: 12 }, (_, i) => 'line' + i).join('\n');
+  const stack = await page.evaluate<string>(
+    `(()=>{Error.stackTraceLimit=1;function example(){return new Error(${JSON.stringify(message)}).stack} return example()})()`,
+  );
+  expect(stack.split('\n').slice(0, 12).join('\n')).toBe('Error: ' + message);
+  expect(stack.split('\n').slice(12)).toEqual([expect.stringContaining('example')]);
+});
+
 test('should be able to combine multiple single instance overrides', async () => {
   class TestClass {
     public doSomeWork(param: string) {

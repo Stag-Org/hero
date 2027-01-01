@@ -43,7 +43,7 @@ export function getHostOperatingSystem(platform: string = process.platform): IHo
       platformVersion: contract ?? (build >= 22000 ? '19.0.0' : '10.0.0'),
     };
   } else if (platform === 'darwin') {
-    const productVersion = readMacProductVersion();
+    const productVersion = readMacProductVersion() || '15.0.0';
     const [major = '15', minor = '0', patch = '0'] = productVersion.split('.');
     result = {
       platform: 'macOS',

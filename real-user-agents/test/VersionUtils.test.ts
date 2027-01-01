@@ -1,6 +1,11 @@
+import findVersions from '../lib/findUaClientHintsPlatformVersion';
 import UserAgent from '../lib/UserAgent';
 import { findClosestVersionMatch } from '../lib/VersionUtils';
 import getLocalOperatingSystemMeta from '../lib/getLocalOperatingSystemMeta';
+
+test('a release list includes its exact base version', () => {
+  expect(findVersions('mac-os-15')).toContain('15.0.0');
+});
 
 test('it should findClosestVersionMatch even if minor is not matched', async () => {
   const versionMatch1 = findClosestVersionMatch('10-16', ['11']);
