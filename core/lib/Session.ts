@@ -43,7 +43,7 @@ import { IOutputChangeRecord } from '../models/OutputTable';
 import env from '../env';
 import DetachedAssets from './DetachedAssets';
 import { assertValidSessionId } from './SessionIds';
-import { isRedactedUrl, redactSessionOptions } from './redactSecrets';
+import { redactSessionOptions } from './redactSecrets';
 import { createSessionToken, hashSessionToken } from './SessionTokens';
 import DirectRequests from './DirectRequests';
 import { IHttpRequestInit, IHttpResponse } from '@stag-org/hero-interfaces/IHttpRequest';
@@ -64,6 +64,28 @@ const launchOptionKeys = [
   'useRemoteDebuggingPort',
   'allowExternalDriver',
 ];
+
+function normalizeBooleanOptions(options: ISessionCreateOptions): void {
+  for (const key of Object.keys(options)) {
+    if (
+      key === 'showChrome' ||
+      key === 'showChromeAlive' ||
+      key === 'showChromeInteractions' ||
+      key === 'pageConsole' ||
+      key === 'sessionKeepAlive' ||
+      key === 'sessionPersistence'
+    ) {
+      const v = options[key];
+      if (typeof v === 'string') {
+        options[key] = Boolean(JSON.parse((v as string).toLowerCase()));
+      }
+    }
+  }
+}
+
+function definedOptions(options: ISessionCreateOptions): ISessionCreateOptions {
+  return Object.fromEntries(Object.entries(options).filter(([, value]) => value !== undefined));
+}
 
 function assertNoLaunchOptions(options: ISessionCreateOptions, isTrustedClient: boolean): void {
   if (isTrustedClient || Core.allowClientLaunchOptions) return;
@@ -197,21 +219,7 @@ export default class Session
     this.sessionToken = sessionToken;
     this.sessionTokenHash = hashSessionToken(sessionToken);
 
-    for (const key of Object.keys(options)) {
-      if (
-        key === 'showChrome' ||
-        key === 'showChromeAlive' ||
-        key === 'showChromeInteractions' ||
-        key === 'pageConsole' ||
-        key === 'sessionKeepAlive' ||
-        key === 'sessionPersistence'
-      ) {
-        const v = options[key];
-        if (typeof v === 'string') {
-          options[key] = Boolean(JSON.parse((v as string).toLowerCase()));
-        }
-      }
-    }
+    normalizeBooleanOptions(options);
     options.sessionPersistence ??= core.options.disableSessionPersistence !== true;
 
     assertNoLaunchOptions(options, isTrustedClient);
@@ -830,7 +838,8 @@ export default class Session
       // create a new tab
     }
     // the browser is already running, so the options it was launched with keep their values
-    const resumeOptions: Record<string, unknown> = { ...options };
+    normalizeBooleanOptions(options);
+    const resumeOptions: Record<string, unknown> = { ...definedOptions(options) };
     for (const key of launchOptionKeys) delete resumeOptions[key];
     Object.assign(this.options, resumeOptions);
     this.commands.presetMeta = null;
@@ -1109,20 +1118,20 @@ ${data}`,
     if (!record) {
       throw new Error(`The stored Hero session "${resumeSessionId}" has no session record.`);
     }
-    if (record.createSessionOptions) {
-      const { upstreamProxyUrl, sessionId } = options;
-      Object.assign(options, record.createSessionOptions);
-      if (sessionId === undefined) delete options.sessionId;
-      else options.sessionId = sessionId;
-      // stored records have no proxy password: keep the url the script provided
-      if (upstreamProxyUrl && isRedactedUrl(record.createSessionOptions.upstreamProxyUrl)) {
-        options.upstreamProxyUrl = upstreamProxyUrl;
-      }
-    }
-    options.userAgent = record.userAgentString;
-    options.locale = record.locale;
-    options.timezoneId = record.timezoneId;
-    options.viewport = record.viewport;
+    // The record supplies defaults. Never reuse the source id for a new session.
+    const supplied = definedOptions(options);
+    Object.assign(
+      options,
+      record.createSessionOptions,
+      {
+        userAgent: record.userAgentString,
+        locale: record.locale,
+        timezoneId: record.timezoneId,
+        viewport: record.viewport,
+      },
+      supplied,
+    );
+    if (supplied.sessionId === undefined) delete options.sessionId;
 
     options.userProfile ??= {};
     options.userProfile.deviceProfile ??= record.deviceProfile;
