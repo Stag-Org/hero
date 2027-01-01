@@ -73,8 +73,9 @@ export default class HttpTransportToCore
     if (this.isDisconnecting) return;
     this.isDisconnecting = true;
     await Promise.allSettled(this.pendingRequestsToPromise.values());
-    this.emit('disconnected');
     this.isConnected = false;
+    this.isDisconnecting = false;
+    this.emit('disconnected');
     return Promise.resolve();
   }
 
@@ -95,7 +96,7 @@ export default class HttpTransportToCore
       throw new CanceledPromiseError('Canceling request due to disconnected state');
     }
     const httpModule = url.protocol === 'https:' ? https : http;
-    options.agent ??= url.protocol === 'https:' ? this.httpsAgent : this.httpAgent;
+    options = { ...options, agent: url.protocol === 'https:' ? this.httpsAgent : this.httpAgent };
 
     const resolvable = new Resolvable<{
       statusCode: number;
@@ -110,6 +111,7 @@ export default class HttpTransportToCore
         // a response to a client request always has a status code
         const statusCode = res.statusCode as number;
         if (statusCode >= 300 && statusCode < 400 && res.headers.location) {
+          res.resume();
           const redirectUrl = new URL(res.headers.location, url);
           return resolvable.resolve(this.request(redirectUrl, payload, options));
         }

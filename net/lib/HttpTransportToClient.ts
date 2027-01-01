@@ -30,13 +30,17 @@ export default class HttpTransportToClient
     const res = this.response;
 
     try {
+      const payload = TypeSerializer.stringify(message);
       res.writeHead(200, {
         'Content-Type': 'text/json',
       });
-      res.end(TypeSerializer.stringify(message));
+      res.end(payload);
     } catch (err) {
-      res.writeHead(500);
-      res.end(String(err));
+      if (res.headersSent) res.destroy();
+      else {
+        res.writeHead(500);
+        res.end(String(err));
+      }
     }
     this.emit('disconnected');
     return Promise.resolve();
@@ -61,10 +65,8 @@ export default class HttpTransportToClient
     let args: any;
     if (body.length) {
       const bodyText = Buffer.concat(body).toString();
-      if (
-        req.headers['content-type'] === 'text/json' ||
-        req.headers['content-type'] === 'application/json'
-      ) {
+      const mime = req.headers['content-type']?.split(';', 1)[0].trim().toLowerCase();
+      if (mime === 'application/json' || mime === 'text/json') {
         args = TypeSerializer.parse(bodyText);
       } else {
         args = QueryString.parse(bodyText);

@@ -213,3 +213,28 @@ test('an http connection fails only a request whose response can not be read', a
     httpServer.close();
   }
 });
+
+test('disconnecting the direct bridge retires both transports', () => {
+  const bridge = new TransportBridge();
+  bridge.transportToCore.disconnect();
+  expect(bridge.transportToClient.isConnected).toBe(false);
+  const other = new TransportBridge();
+  other.transportToClient.emit('disconnected');
+  expect(other.transportToCore.isConnected).toBe(false);
+});
+
+test('an HTTP transport can reconnect after a completed disconnect', async () => {
+  const peer = new HttpTransportToCore('http://127.0.0.1');
+  await peer.connect();
+  await peer.disconnect();
+  await peer.connect();
+  expect(peer.isDisconnecting).toBe(false);
+  await peer.disconnect();
+});
+
+test('disconnect rejects every caller waiting for a WebSocket handshake', async () => {
+  const peer = new WsTransportToCore('ws://127.0.0.1:1');
+  const attempts = [peer.connect(), peer.connect()];
+  peer.disconnect();
+  for (const result of await Promise.allSettled(attempts)) expect(result.status).toBe('rejected');
+});
