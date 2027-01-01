@@ -58,7 +58,10 @@ export default class InterceptorHandler {
     return true;
   }
 
-  public static getRequestDetails(ctx: Pick<IMitmRequestContext, 'method' | 'requestHeaders'>): {
+  public static getRequestDetails(
+    ctx: Pick<IMitmRequestContext, 'method' | 'requestHeaders' | 'documentUrl'>,
+  ): {
+    documentUrl?: string;
     method: string;
     headers: IHttpHeaders;
   } {
@@ -66,7 +69,7 @@ export default class InterceptorHandler {
     for (const [name, value] of Object.entries(ctx.requestHeaders ?? {})) {
       headers[name.toLowerCase()] = value;
     }
-    return { method: ctx.method, headers };
+    return { method: ctx.method, headers, documentUrl: ctx.documentUrl };
   }
 
   /**

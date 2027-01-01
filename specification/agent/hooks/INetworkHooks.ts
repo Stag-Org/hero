@@ -52,6 +52,8 @@ export default interface INetworkHooks {
 }
 
 export interface IInterceptRequestDetails {
+  /** Document reported by the browser when available. */
+  documentUrl?: string;
   method?: string;
   /** The request headers, with lower-case names. */
   headers?: IHttpHeaders;
