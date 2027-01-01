@@ -164,3 +164,44 @@ test('a timed out certificate request leaves no retained entry', async () => {
     vi.useRealTimers();
   }
 });
+
+test('long socket names stay within Darwin byte limits', () => {
+  if (process.platform === 'win32') return;
+  const name = 'é'.repeat(100);
+  expect(Buffer.byteLength(createIpcSocketPath(name))).toBeLessThanOrEqual(103);
+  expect(createIpcSocketPath(name)).not.toBe(createIpcSocketPath(name + 'b'));
+});
+
+test('a native connected message waits for the data channel before notifying callers', async () => {
+  const socket = makeSocket();
+  const connected = vi.fn(() => expect(socket.socket).toBeDefined());
+  socket.on('connect', connected);
+  let peer: net.Socket | undefined;
+  const session = {
+    requestSocket: async () => {
+      socket.onMessage({ status: 'connected' });
+      expect(connected).not.toHaveBeenCalled();
+      peer = net.connect(socket.socketPath);
+      await once(peer, 'connect');
+    },
+  } as unknown as MitmSocketSession;
+  try {
+    await socket.connect(session);
+    expect(connected).toHaveBeenCalledTimes(1);
+    expect(socket.ipcConnectionTime).toBeInstanceOf(Date);
+  } finally {
+    peer?.destroy();
+    socket.close();
+  }
+});
+
+test('worker exit after the control acknowledgement rejects the pending data connection', async () => {
+  const socket = makeSocket();
+  const session = {
+    requestSocket: async () => {
+      socket.onMessage({ status: 'connected' });
+      socket.onExit();
+    },
+  } as unknown as MitmSocketSession;
+  await expect(socket.connect(session)).rejects.toThrow(/process exited/);
+});
