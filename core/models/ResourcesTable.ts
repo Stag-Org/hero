@@ -423,7 +423,7 @@ from ${this.tableName}${whereClause}`,
       );
     }
 
-    return record?.requestPostData != null ? Buffer.from(record.requestPostData) : null;
+    return record?.requestPostData?.length ? Buffer.from(record.requestPostData) : null;
   }
 
   public async getResourceBodyById(
