@@ -38,10 +38,15 @@ export default class FrameOutOfProcess {
   }
 
   public async initialize(): Promise<void> {
+    this.domStorageTracker.addEventEmitter(this.page, ['dom-storage-updated']);
+    this.devtoolsSession.once('disconnected', () => this.domStorageTracker.close());
     this.page.bindSessionEvents(this.devtoolsSession);
     const results = await Promise.all([
       this.networkManager.initializeFromParent(this.page.networkManager).catch(err => err),
       this.page.framesManager.initialize(this.devtoolsSession).catch(err => err),
+      this.devtoolsSession
+        .send('Page.setInterceptFileChooserDialog', { enabled: true })
+        .catch(err => err),
       this.domStorageTracker.initialize().catch(err => err),
       this.devtoolsSession
         .send('Target.setAutoAttach', {
