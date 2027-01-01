@@ -250,6 +250,10 @@ export default class CoreTab implements IJsPathEventTarget {
 
   public async getCoreFrameEnvironments(): Promise<CoreFrameEnvironment[]> {
     const frameMetas = await this.commandQueue.run<IFrameMeta[]>('Tab.getFrameEnvironments');
+    const live = new Set(frameMetas.map(x => x.id));
+    for (const id of this.frameEnvironmentsById.keys()) {
+      if (!live.has(id)) this.frameEnvironmentsById.delete(id);
+    }
     for (const frameMeta of frameMetas) {
       this.getCoreFrameForMeta(frameMeta);
     }
@@ -330,7 +334,12 @@ export default class CoreTab implements IJsPathEventTarget {
   }
 
   public async waitForFileChooser(options?: IWaitForOptions): Promise<IFileChooserPrompt> {
-    return await this.commandQueue.run('Tab.waitForFileChooser', options);
+    const prompt = await this.commandQueue.run<IFileChooserPrompt>(
+      'Tab.waitForFileChooser',
+      options,
+    );
+    if (!this.frameEnvironmentsById.has(prompt.frameId)) await this.getCoreFrameEnvironments();
+    return prompt;
   }
 
   public async waitForResources(
