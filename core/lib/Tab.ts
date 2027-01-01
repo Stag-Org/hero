@@ -77,6 +77,7 @@ export default class Tab
 
   public readonly parentTabId?: number;
   public session: Session;
+  private static readonly configuredInterceptors = new WeakSet<object>();
   public readonly frameEnvironmentsById = new Map<number, FrameEnvironment>();
   public readonly frameEnvironmentsByDevtoolsId = new Map<string, FrameEnvironment>();
   public page: Page;
@@ -234,6 +235,7 @@ export default class Tab
       interceptor = mitmSession.interceptorHandlers[mitmSession.interceptorHandlers.length - 1];
     }
     const types = (interceptor.types ??= []);
+    types.length = 0;
     let enableJs = true;
 
     if (blockedResourceTypes.includes('None')) {
@@ -286,6 +288,11 @@ export default class Tab
     const mitmSession = this.session.mitmRequestSession;
 
     if (interceptedResources) {
+      // The list is session-wide. Only replace entries installed by this option.
+      const handlers = mitmSession.interceptorHandlers;
+      for (let i = handlers.length - 1; i >= 0; i -= 1) {
+        if (Tab.configuredInterceptors.has(handlers[i])) handlers.splice(i, 1);
+      }
       for (const resource of interceptedResources) {
         if (resource) {
           const interceptor: NonNullable<typeof mitmSession>['interceptorHandlers'][number] = {
@@ -323,6 +330,7 @@ export default class Tab
             },
           };
 
+          Tab.configuredInterceptors.add(interceptor);
           mitmSession.interceptorHandlers.push(interceptor);
         }
       }
