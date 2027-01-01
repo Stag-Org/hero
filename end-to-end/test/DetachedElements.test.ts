@@ -37,6 +37,7 @@ describe('basic Element tests', () => {
       replaySessionToken: await hero.sessionToken,
       connectionToCore: Hero.getDirectConnectionToCore(),
     });
+    Helpers.needsClosing.push(heroReplayWithSessionId);
     const elementsB = await heroReplayWithSessionId.detachedElements.getAll('b');
     expect(elementsB[0].outerHTML).toBe(`<div class="test2">
             <ul><li>Test 2</li></ul>
@@ -72,6 +73,7 @@ describe('basic Element tests', () => {
       replaySessionToken: sessionToken,
       connectionToCore: Hero.getDirectConnectionToCore(),
     });
+    Helpers.needsClosing.push(heroReplay);
     const valid = await heroReplay.detachedElements.getAll('valid');
     expect(valid).toHaveLength(3);
     expect(valid[0].outerHTML).toBe('<li class="valid">Test 1</li>');
@@ -128,8 +130,8 @@ describe('basic Element tests', () => {
 
 async function openBrowser(path: string): Promise<[Hero, CoreSession]> {
   const hero = new Hero();
-  const coreSession = await hero[InternalPropertiesSymbol].coreSessionPromise;
   Helpers.needsClosing.push(hero);
+  const coreSession = await hero[InternalPropertiesSymbol].coreSessionPromise;
   await hero.goto(`${koaServer.baseUrl}${path}`);
   await hero.waitForPaintingStable();
   return [hero, coreSession];

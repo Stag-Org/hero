@@ -52,7 +52,7 @@ test('will trigger a flow handler when an error occurs', async () => {
 
 test('can handle multiple simultaneous handlers', async () => {
   koaServer.get('/simulflow', ctx => {
-    ctx.body = `<body><h1>Hi</h1><div id="test" style="display: none"></div></body>`;
+    ctx.body = `<body><h1>Hi</h1><div id="test">Ready</div></body>`;
   });
   const hero = await openBrowser('/simulflow');
 
@@ -63,7 +63,7 @@ test('can handle multiple simultaneous handlers', async () => {
   );
   await hero.registerFlowHandler(
     'flow2',
-    assert => assert(hero.url, 'https://test.com'),
+    assert => assert(hero.url, koaServer.baseUrl + '/simulflow'),
     () => Promise.resolve(),
   );
   await hero.registerFlowHandler(
@@ -80,7 +80,10 @@ test('can handle multiple simultaneous handlers', async () => {
     () => Promise.resolve(),
   );
 
-  await expect(hero.activeTab.triggerFlowHandlers()).resolves.toHaveProperty('matchedFlowHandlers');
+  await expect(hero.activeTab.triggerFlowHandlers()).resolves.toEqual({
+    matchedFlowHandlers: ['flow', 'flow2'],
+    triggeredFlowHandler: 'flow',
+  });
 });
 
 test('bubbles up handler errors to the line of code that triggers the handlers', async () => {

@@ -4,6 +4,13 @@ import * as Path from 'path';
 import { pathToFileURL } from 'url';
 
 // the packages with their own CommonJS and ESM entry files (#246, #256), and their package.json exports (#255)
+const moduleUrl = (file: string): string => pathToFileURL(file).href;
+
+test('escapes special checkout path characters in ESM imports', () => {
+  const path = Path.join(__dirname, 'a #b%', 'index.mjs');
+  expect(moduleUrl(path)).toContain('a%20%23b%25/index.mjs');
+});
+
 const packages = ['core', 'client', 'playground', 'agent/main'];
 
 const runtimeExports = (module: any): string[] =>
@@ -23,7 +30,7 @@ describe.each(packages)('%s entry points', folder => {
       [
         '--input-type=module',
         '-e',
-        `const m = await import(${JSON.stringify(pathToFileURL(mjs).href)});
+        `const m = await import(${JSON.stringify(moduleUrl(mjs))});
          console.log(JSON.stringify(Object.keys(m).filter(x => x !== 'default' && m[x] !== undefined)));`,
       ],
       { encoding: 'utf8', env: { ...process.env, NODE_ENV: 'test' } },
