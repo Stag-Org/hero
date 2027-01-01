@@ -153,7 +153,7 @@ Returns a list of [FrameEnvironments](../advanced-client/frame-environment.md) l
 
 `True` if the "load" event has triggered on the active tab.
 
-NOTE: this event does not fire in some circumstances (such as a long-loading asset.md). You frequently just want to know if the page has loaded for a user (see [isPaintingStable](#is-painting-stable)).
+NOTE: this event does not fire in some circumstances (such as a long-loading asset). You frequently just want to know if the page has loaded for a user (see [isPaintingStable](#is-painting-stable)).
 
 Wait for this event to trigger with [Tab.waitForLoad(AllContentLoaded)](../advanced-client/tab.md#wait-for-load).
 
@@ -201,7 +201,7 @@ Retrieves metadata about the hero configuration:
 - sessionName `string`. The unique session name that will be visible in Replay.
 - timezoneId `string`. The configured unicode TimezoneId or host default (eg, America/New_York).
 - locale `string`. The configured locale in use (eg, en-US).
-- geolocation `IGeolocation`. The configured geolocation of the user (if set.md).
+- geolocation `IGeolocation`. The configured geolocation of the user (if set).
 - viewport `IViewport`. The emulated viewport size and location.
 - blockedResourceTypes `BlockedResourceType[]`. The blocked resource types.
 - blockedResourceUrls `(string | RegExp)[]`. The blocked urls.
@@ -276,7 +276,7 @@ Get/set default properties to be applied to all Hero instances.
 - blockedResourceTypes `BlockedResourceType[]`. Controls browser resource loading. Valid options are listed [here](../overview/configuration.md#blocked-resources).
 - blockedResourceUrls: `(string | RegExp)[]`. Also controls browser resource loading. See for more information [here](../overview/configuration.md#blocked-urls).
 - userProfile `IUserProfile`. A json object matching the format created by [hero.exportUserProfile()](#export-profile). This property allows restoring user storage and cookies from a previous session.
-- shutdownOnProcessSignals `boolean`. Default `true`. Should Hero connections interrupt and cleanup on process abort signals (eg, SIGINT, SIGTERM, SIGQUIt.md).
+- shutdownOnProcessSignals `boolean`. Default `true`. Should Hero connections interrupt and cleanup on process abort signals (eg, SIGINT, SIGTERM, SIGQUIT).
 
 #### **Type**: `IHeroDefaults` described above.
 

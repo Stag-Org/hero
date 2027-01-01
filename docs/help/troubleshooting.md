@@ -51,14 +51,13 @@ _*NOTE:*_ you must initialize this Logger BEFORE any Hero code is accessed.
 For example:
 
 ```js
-const debug = require('debug')('MyHero');
-const Logger = require('@stag-org/commons/Logger');
+const debug = console.debug;
+const { injectLogger } = require('@stag-org/commons/lib/Logger');
 
 let logId = 0;
 
 class CustomLogger {
-  boundContext: any;
-  level: string;
+  level = 'info';
   constructor(module, boundContext) {
     this.boundContext = boundContext;
     this.filename = module.filename;
@@ -81,7 +80,6 @@ class CustomLogger {
   }
   createChild(module, boundContext) {
     const Constructor = this.constructor;
-    // @ts-ignore
     return new Constructor(module, {
       ...this.boundContext,
       ...boundContext,

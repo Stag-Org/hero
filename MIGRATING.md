@@ -161,22 +161,13 @@ _Chrome packages since 2.0.0-alpha.35 (default Chrome 143); Chrome 158 default s
   `@stag-org/chrome-130-0` in this fork (see
   [Older Chromes are `@stag-org` packages too](#older-chromes-are-stag-org-packages-too)).
 - **Chrome launcher:** `@ulixee/chrome-app` in Ulixee Hero; `@stag-org/chrome-app` in this fork.
-- **Chrome download:** public releases of ulixee/chrome-versions in Ulixee Hero; releases of the
-  private Stag-Org/chrome-versions repository, through the GitHub API in this fork.
+- **Chrome download** uses the GitHub Container Registry by default, with archived releases as a fallback.
 - **Emulation data:** up to Chrome 143 in Ulixee Hero; adds Chrome 158 profiles (macOS 13, 14, 15,
   26, 27; Windows 10, 11; Linux runtime polyfills) in this fork.
 
-Installing `@stag-org/chrome-158-0` downloads Chrome with a GitHub token that can read
-Stag-Org/chrome-versions. The installer uses the first of `CHROME_VERSIONS_TOKEN`, `GITHUB_TOKEN`,
-`GH_TOKEN`, `NODE_AUTH_TOKEN`, or the `//npm.pkg.github.com/:_authToken` line of an `.npmrc`. The
-token needs Contents: read on that repository (a classic token with `repo` and `read:packages`
-works). Without one, the Chrome download fails.
+The Chrome installer tries `ghcr.io/stag-org/chrome-builds` first. Registry access requires read access to the package (`read:packages` for a classic token). The fallback uses archived release assets in `Stag-Org/chrome-versions-private` and requires read access to that repository's contents. New builds may exist only in the registry.
 
-Two variables change where Chrome comes from:
-
-- `CHROME_VERSIONS_DOWNLOAD_URL`: a mirror that serves `<version>/chrome_<version>_<os>.tar.gz`
-  without authentication.
-- `CHROME_VERSIONS_REPO`: another `owner/repo` whose releases hold the same files.
+The installer checks `CHROME_VERSIONS_TOKEN`, `GITHUB_PACKAGES_TOKEN`, `GITHUB_TOKEN`, `GH_TOKEN`, `NODE_AUTH_TOKEN`, then the GitHub Packages entry in `.npmrc`. Set `CHROME_BUILDS_SOURCE` to `registry` or `releases` to select a single source. Override those locations with `CHROME_BUILDS_IMAGE` or `CHROME_VERSIONS_REPO`. An explicit `CHROME_VERSIONS_DOWNLOAD_URL` selects a mirror.
 
 The 158 emulation data starts at macOS 13: BrowserStack has no Chrome 158 on macOS 12, so a user
 agent for macOS 12 maps to macOS 13 data. Chrome 130 and 135 are still tested, weekly instead of on
@@ -216,11 +207,11 @@ _Since 2.0.0-alpha.38._ Hero looks up `@stag-org/chrome-N-0` only, as Ulixee Her
 `@ulixee/chrome-N-0`. A Ulixee Chrome package you installed yourself (`@ulixee/chrome-143-0`, for
 example) is no longer used: install the `@stag-org` package of that version instead.
 
-**Old behaviour:** to run an older Chrome, install its package and name it as the default.
+For a published older version, install the package and set the corresponding browser ID.
 
 ```sh
-npm i @ulixee/chrome-143-0            # from npmjs.com, no token needed
-export ULX_DEFAULT_BROWSER_ID=chrome-143-0
+npm i @stag-org/chrome-135-0
+export ULX_DEFAULT_BROWSER_ID=chrome-135-0
 ```
 
 In this fork, a Chrome version Stag-Org doesn't publish yet (Ulixee built 131 to 134 and 136 to 144)
