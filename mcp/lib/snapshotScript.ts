@@ -39,12 +39,20 @@ export const snapshotScript = `(function heroMcpSnapshot(options) {
   };
   const quote = text => JSON.stringify(text);
 
+  function children(node) {
+    if (node.tagName === 'SLOT') {
+      const assigned = node.assignedNodes({ flatten: true });
+      if (assigned.length) return assigned;
+    }
+    return (node.shadowRoot || node).childNodes;
+  }
+
   function isVisible(el) {
     if (el.getAttribute('aria-hidden') === 'true') return false;
     const computed = getComputedStyle(el);
     if (computed.display === 'contents') return computed.visibility !== 'hidden';
     if (typeof el.checkVisibility === 'function') {
-      return el.checkVisibility({ visibilityProperty: true, contentVisibilityAuto: true });
+      return el.checkVisibility({ visibilityProperty: true });
     }
     const style = getComputedStyle(el);
     return style.display !== 'none' && style.visibility !== 'hidden';
@@ -76,6 +84,12 @@ export const snapshotScript = `(function heroMcpSnapshot(options) {
     return landmarks[tag] || '';
   }
 
+  function renderedText(node) {
+    if (node.nodeType === Node.TEXT_NODE) return node.textContent;
+    if (node.nodeType === Node.ELEMENT_NODE && (!isVisible(node) || skipTags.has(node.tagName))) return '';
+    return Array.from(children(node), renderedText).join(' ');
+  }
+
   function nameOf(el, role) {
     const label = el.getAttribute('aria-label');
     if (label) return clean(label);
@@ -93,6 +107,7 @@ export const snapshotScript = `(function heroMcpSnapshot(options) {
       return clean(el.placeholder || el.title || el.name || '');
     }
     if (role === 'iframe') return clean(el.title || el.name || el.src || '');
+    if (el.shadowRoot || el.querySelector('slot')) return clean(renderedText(el) || el.title || '');
     return clean(el.innerText || el.textContent || el.title || '');
   }
 
@@ -136,8 +151,10 @@ export const snapshotScript = `(function heroMcpSnapshot(options) {
   }
 
   function walk(node, depth, skipText) {
-    for (const child of node.childNodes) {
+    const hiddenText = node.nodeType === Node.ELEMENT_NODE && getComputedStyle(node).visibility === 'hidden';
+    for (const child of children(node)) {
       if (child.nodeType === Node.TEXT_NODE) {
+        if (hiddenText) continue;
         if (skipText) continue;
         const text = clean(child.textContent);
         if (text) add(depth, 'text', 'text: ' + quote(text));
@@ -151,7 +168,13 @@ export const snapshotScript = `(function heroMcpSnapshot(options) {
         if (label) add(depth, 'text', 'img ' + quote(clean(label)));
         continue;
       }
-      if (!isVisible(el)) continue;
+      if (!isVisible(el)) {
+        const style = getComputedStyle(el);
+        if (style.display !== 'none' && style.visibility === 'hidden' && el.getAttribute('aria-hidden') !== 'true') {
+          walk(el, depth, skipText);
+        }
+        continue;
+      }
 
       const role = roleOf(el);
       const isInteractive =
@@ -182,7 +205,6 @@ export const snapshotScript = `(function heroMcpSnapshot(options) {
       if (el.tagName === 'SELECT') continue;
       // the text of a link or button is its name, so don't repeat it, but keep controls nested inside
       walk(el, childDepth, skipText || isInteractive);
-      if (el.shadowRoot) walk(el.shadowRoot, childDepth, skipText || isInteractive);
     }
   }
 
