@@ -55,3 +55,39 @@ func TestPiperSimultaneousEOF(t *testing.T) {
 		remote.Close()
 	}
 }
+
+func TestPiperDeliversResponseBeforeEOF(t *testing.T) {
+	encoderMutex.Lock()
+	if encoder == nil {
+		encoder = json.NewEncoder(io.Discard)
+	}
+	encoderMutex.Unlock()
+	client, reader := net.Pipe()
+	upstream, writer := net.Pipe()
+	defer client.Close()
+	defer reader.Close()
+	defer upstream.Close()
+	defer writer.Close()
+	piper := &DomainSocketPiper{client: client, signals: &Signals{}}
+	done := make(chan struct{})
+	go func() {
+		piper.Pipe(upstream)
+		close(done)
+	}()
+	const payload = "HTTP/1.0 200 OK\r\n\r\ncomplete body"
+	reader.SetReadDeadline(time.Now().Add(3 * time.Second))
+	go func() {
+		_, _ = io.WriteString(writer, payload)
+		writer.Close()
+	}()
+	body, err := io.ReadAll(reader)
+	if err != nil || string(body) != payload {
+		t.Fatalf("response %q, error %v", body, err)
+	}
+	reader.Close()
+	select {
+	case <-done:
+	case <-time.After(4 * time.Second):
+		t.Fatal("piper never stopped")
+	}
+}

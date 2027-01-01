@@ -3,7 +3,6 @@ import * as os from 'os';
 import Log from '@stag-org/commons/lib/Logger';
 import * as net from 'net';
 import { Readable } from 'stream';
-import { unlink } from 'fs';
 import Resolvable from '@stag-org/commons/lib/Resolvable';
 import { IBoundLog } from '@stag-org/commons/interfaces/ILog';
 import { CanceledPromiseError } from '@stag-org/commons/interfaces/IPendingWaitEvent';
@@ -28,7 +27,6 @@ let hasInitializedStore = false;
 export default abstract class BaseIpcHandler {
   public isClosing = false;
   public get waitForConnected(): Promise<void> {
-    this.hasWaitListeners = true;
     return this.waitForConnect.promise;
   }
 
@@ -39,8 +37,7 @@ export default abstract class BaseIpcHandler {
   protected abstract logger: IBoundLog;
   protected options: IGoIpcOpts;
 
-  private hasWaitListeners = false;
-  private waitForConnect = new Resolvable<void>();
+  private waitForConnect = new Resolvable<void>(30e3, 'Timed out waiting for the socket worker');
   private child?: ChildProcess;
   private readonly ipcServer = new net.Server();
   private ipcSocket?: net.Socket;
@@ -69,17 +66,31 @@ export default abstract class BaseIpcHandler {
     bindFunctions(this);
 
     const ipcSocketPath = this.options.ipcSocketPath as string; // set by getDefaultOptions
-    unlink(ipcSocketPath, () => {
-      this.ipcServer.listen(ipcSocketPath);
-      this.spawnChild();
+    this.ipcServer.once('connection', this.onIpcConnection);
+    this.ipcServer.on('error', this.onError);
+    this.waitForConnect.promise.catch(this.onError);
+    // Let the subclass finish initialization before reporting startup errors.
+    queueMicrotask(() => {
+      if (this.isClosing || this.isExited) return;
+      try {
+        this.ipcServer.listen(ipcSocketPath, () => {
+          try {
+            this.spawnChild();
+          } catch (error) {
+            this.onError(error as Error);
+          }
+        });
+      } catch (error) {
+        this.onError(error as Error);
+      }
     });
-    this.ipcServer.once('connection', this.onIpcConnection.bind(this));
   }
 
   public close(): void {
     if (this.isClosing) return;
     const parentLogId = this.logger.info(`${this.handlerName}.Closing`);
     this.isClosing = true;
+    this.waitForConnect.reject(new CanceledPromiseError('Canceling ipc connect'), true);
 
     if (this.child) {
       try {
@@ -107,9 +118,6 @@ export default abstract class BaseIpcHandler {
       // don't log cleanup issue
     }
 
-    if (!this.waitForConnect.isResolved && this.hasWaitListeners) {
-      this.waitForConnect.reject(new CanceledPromiseError('Canceling ipc connect'), true);
-    }
     this.logger.stats(`${this.handlerName}.Closed`, {
       parentLogId,
     });
@@ -131,6 +139,10 @@ export default abstract class BaseIpcHandler {
   }
 
   private onIpcConnection(socket: net.Socket): void {
+    if (this.isClosing || this.isExited) {
+      socket.destroy();
+      return;
+    }
     this.ipcSocket = socket;
     this.ipcSocket.on('data', this.onIpcData.bind(this));
     this.ipcSocket.on('error', err => {
@@ -144,24 +156,27 @@ export default abstract class BaseIpcHandler {
     this.waitForConnect.resolve();
   }
 
-  private onExit(): void {
+  private onExit(code?: number | null, signal?: NodeJS.Signals | null): void {
     if (this.isExited) return;
     this.isExited = true;
-    this.beforeExit();
-
-    this.ipcServer.unref().close(() => {
-      unlink(this.options.ipcSocketPath as string, () => null);
-    });
-    if (this.ipcSocket) {
-      this.ipcSocket.unref().end();
+    this.waitForConnect.reject(
+      new Error(`Socket worker exited before connecting (${signal ?? code ?? 'closed'})`),
+      true,
+    );
+    try {
+      this.beforeExit();
+    } finally {
+      // net.Server owns its bound Unix path. Never unlink a path whose bind failed.
+      this.ipcServer.unref().close();
+      this.ipcSocket?.destroy();
     }
   }
 
   private onError(error: Error): void {
-    if (this.isClosing) return;
-    this.logger.error(`${this.handlerName}.onError`, {
-      error,
-    });
+    if (this.isClosing || this.isExited) return;
+    this.waitForConnect.reject(error, true);
+    this.logger.error(`${this.handlerName}.onError`, { error });
+    this.close();
   }
 
   private onIpcData(buffer: Buffer): void {

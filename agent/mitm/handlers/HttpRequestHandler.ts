@@ -59,14 +59,12 @@ export default class HttpRequestHandler extends BaseHttpHandler {
       // now write request - make sure socket doesn't exit before writing
       const didWriteRequest = await Promise.race([this.writeRequest(), socketClosedPromise]);
 
-      if (didWriteRequest instanceof Date) {
-        throw new Error('Socket closed before request written');
-      }
-
-      // wait for response and make sure socket doesn't exit before writing
+      // On a reused connection the server can answer the header probe and close
+      // before writeRequest finishes. Prefer an already received response to EOF.
       const response = await Promise.race([responsePromise, socketClosedPromise]);
-
       if (response instanceof Date) {
+        if (didWriteRequest instanceof Date)
+          throw new Error('Socket closed before request written');
         throw new Error('Socket closed before response received');
       }
       await this.onResponse(...response);
