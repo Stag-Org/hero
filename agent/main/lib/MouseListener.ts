@@ -34,6 +34,12 @@ export default class MouseListener {
     );
   }
 
+  public static async scrollIntoView(frame: Frame, nodeId: number): Promise<boolean> {
+    return frame.evaluate<boolean>(`${InjectedScripts.MouseEvents}.scrollIntoView(${nodeId})`, {
+      isolateFromWebPageEnvironment: frame.page.installJsPathIntoIsolatedContext,
+    });
+  }
+
   public static async waitForScrollStop(
     frame: Frame,
     timeoutMs?: number,

@@ -33,7 +33,9 @@ class Log implements ILog {
 
   public readonly boundContext: any = {};
   private readonly module: string;
-  private logtimeById: { [parentId: number]: number } = {};
+  // Log ids never repeat. Reuse slots and check the id before reading a timestamp.
+  private static readonly historySize = 4096;
+  private readonly logtimeById: { id: number; time: number }[] = [];
 
   constructor(module: NodeModule, boundContext?: any) {
     this.module = module ? extractPathFromModule(module) : '';
@@ -113,8 +115,9 @@ class Log implements ILog {
     const id = logId;
     const timestamp = new Date();
     const now = timestamp.getTime();
-    const startTime = parentId ? this.logtimeById[parentId] : now;
-    this.logtimeById[id] = now;
+    const parent = parentId ? this.logtimeById[parentId % Log.historySize] : undefined;
+    const startTime = parent && parent.id === parentId ? parent.time : now;
+    this.logtimeById[id % Log.historySize] = { id, time: now };
     const entry: ILogEntry = {
       id,
       sessionId,

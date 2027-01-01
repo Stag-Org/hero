@@ -208,32 +208,29 @@ By default, this command will find resources loaded since the current [mainFrame
 
 #### **Returns**: [`Promise<Resource[]>`](../advanced-client/resource.md)
 
-### tab.flowCommand *(commandFn, exitState? | options?)* {#flow-command}
+### tab.flowCommand *(commandFn, optionsOrExitState?)* {#flow-command}
 
-A FlowCommand allows you define a "recovery" boundary in the case where an AwaitedDOM error triggers a FlowHandler and modifies your page state. In some cases, you may wish to ensure that a series of commands are re-run instead of a single failing command. For instance, if you lose focus on a modal-window field in the middle of typing, you will want to run the logic that prompted the modal-window to show up.
-
-FlowCommands can define an `exitState`, which will be tested before moving on. An `exitState` is a [`State`](#wait-for-state) object or callback function defined the same as the parameter to [`waitForState`](#wait-for-state). If your function completes and the `exitState` cannot be satisfied, all FlowHandlers will be triggered and the function will try again (up to the `maxRetries` times provided in options).
+Group commands that should run again together after a [FlowHandler](#register-flow-handler) resolves a problem. For example, if a dialog closes during typing, the next attempt can reopen it before entering the text again.
 
 ```js
-  await hero.flowCommand(async () => {
-    await hero.querySelector('#modalPrompt').$click();
-    await hero.querySelector('#field1').$type('text');
-  }, assert => {
-    assert(hero.querySelector('#field1').value, 'text'); // if false, 1. Prompt FlowHandlers, 2. Retry Command
-  });
+await tab.flowCommand(async () => {
+  await tab.document.querySelector('#modalPrompt').$click();
+  await tab.document.querySelector('input').$type('text');
+}, assert => {
+  assert(tab.document.querySelector('input').value, 'text');
+});
 ```
-
-Flow Commands can be nested within each other. If nested commands cannot be completed due to AwaitedDOM errors (interactions, dom errors, dom state timeouts), they will trigger the outer block to be re-tried.
 
 #### **Arguments**:
 
-- commandFn `() => Promise<T>`. Your command function containing one or more Hero commands to retry on AwaitedDOM errors (after resolving one or more FlowHandlers). Any returned value will be returned to the `tab.flowCommand` call.
-- exitState `DomState | function(assert: IPageStateAssert): void`. Optional [State](#wait-for-state) object that must resolve before continuing your script execution. If false, FlowHandlers will be retried to determine if another pass should be made.
-- options `object`. Optional options to configure this flowCommand. This must be your second argument to `flowCommand`
-  - exitState `DomState | function(assert: IPageStateAssert): void`. Optional [State](#wait-for-state) assertion. This parameter is used in place passing a [State](#wait-for-state) directly as a second parameter to `flowCommand`.
-  - maxRetries `number`. Default `3`. Optional number of times this FlowCommand should be retried before throwing an error.
+- commandFn `() => Promise<T>`. The commands to run on each attempt.
+- optionsOrExitState An optional [state](#wait-for-state) assertion callback or an object with the following optional fields.
+  - exitState A callback or a state object with an `all` callback. Pass a state object inside `{ exitState }`. Hero tests the state before accepting the result.
+  - maxRetries `number`. Maximum number of attempts, including the first. Defaults to `3`. The command can fail earlier if no handler resolves the problem.
 
-#### **Returns**: `Promise<T>`
+Nested flow commands can cause the outer command to run again when recovery requires repeating the enclosing steps.
+
+#### **Returns**: `Promise<T>` The successful command's return value.
 
 ### tab.focus *()* {#focus}
 
@@ -289,25 +286,35 @@ await hero.goto('https://example.org');
 const navigatorAgent = await hero.activeTab.getJsValue(`navigator.userAgent`);
 ```
 
-### tab.goBack *(timeoutMs)* {#back}
+### tab.goBack *(options?)* {#back}
 
-Navigates to a previous url in the navigation history.
+Go to the previous entry in this tab’s history.
 
-#### **Arguments**:
-
-- timeoutMs `number`. Optional timeout milliseconds. Default `30,000`. A value of `0` will never timeout.
-
-#### **Returns**: `Promise<string>` The new document url.
-
-### tab.goForward *(timeoutMs)* {#forward}
-
-Navigates forward in the navigation history stack.
+```js
+await tab.goBack({ timeoutMs: 120000 });
+```
 
 #### **Arguments**:
 
-- timeoutMs `number`. Optional timeout milliseconds. Default `30,000`. A value of `0` will never timeout.
+- options `object`. Optional.
+  - timeoutMs `number`. How long to wait for the new page to reach `PaintingStable`, in milliseconds. Defaults to `60000`. Use a positive value to allow time for the page to load.
 
-#### **Returns**: `Promise<string>` The new document url.
+#### **Returns**: `Promise<string>` The resulting document URL.
+
+### tab.goForward *(options?)* {#forward}
+
+Go to the next entry in this tab’s history.
+
+```js
+await tab.goForward({ timeoutMs: 120000 });
+```
+
+#### **Arguments**:
+
+- options `object`. Optional.
+  - timeoutMs `number`. How long to wait for the new page to reach `PaintingStable`, in milliseconds. Defaults to `60000`. Use a positive value to allow time for the page to load.
+
+#### **Returns**: `Promise<string>` The resulting document URL.
 
 ### tab.goto *(locationHref, options?: { timeoutMs?: number, referrer?: string, handleChallenges?: boolean | { timeoutMs?: number } })* {#goto}
 
@@ -422,15 +429,20 @@ await hero.flowCommand(async () => {
 
 #### **Returns**: `Promise<void>`
 
-### tab.reload *(timeoutMs?)* {#reload}
+### tab.reload *(options?)* {#reload}
 
-Reload the currently loaded url.
+Reload the current URL.
+
+```js
+await tab.reload({ timeoutMs: 120000 });
+```
 
 #### **Arguments**:
 
-- timeoutMs `number`. Optional timeout milliseconds. Default `30,000`. A value of `0` will never timeout.
+- options `object`. Optional.
+  - timeoutMs `number`. How long to wait for the reload, in milliseconds. Defaults to `30000`.
 
-#### **Returns**: [`Promise<Resource>`](../advanced-client/resource.md) The loaded resource representing this page.
+#### **Returns**: [`Promise<Resource>`](../advanced-client/resource.md) The resource for the reloaded page.
 
 ### tab.takeScreenshot *(options?)* {#take-screenshot}
 

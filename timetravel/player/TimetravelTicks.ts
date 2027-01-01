@@ -140,7 +140,6 @@ export default class TimetravelTicks {
         continue;
       }
       const firstDocument = domRecording.documents.find(x => x.isMainframe);
-      if (!firstDocument) continue;
 
       let lastEvents: Pick<
         ITick,
@@ -152,8 +151,8 @@ export default class TimetravelTicks {
         | 'documentUrl'
         | 'documentLoadPaintIndex'
       > = {
-        documentLoadPaintIndex: firstDocument.paintEventIndex,
-        documentUrl: firstDocument.url,
+        documentLoadPaintIndex: firstDocument?.paintEventIndex ?? -1,
+        documentUrl: firstDocument?.url ?? '',
       };
       const commandHighlightsById = new Map<number, ICommandWithResult>();
       for (const command of this.timeline.commands) {
@@ -233,13 +232,26 @@ export default class TimetravelTicks {
         Object.assign(tick, lastEvents);
         if (tick.eventType === 'init' || lastEvents.paintEventIndex === undefined) {
           tick.documentLoadPaintIndex = -1;
-          tick.documentUrl = firstDocument.url;
+          tick.documentUrl = firstDocument?.url ?? '';
           tick.paintEventIndex = -1;
         }
       }
 
       // filter afterwards so we get correct navigations
+      const start = this.timelineRange?.[0] ?? this.timeline.startTime ?? ticks[0]?.timestamp;
+      const end = this.timelineRange?.[1] ?? this.timeline.endTime ?? ticks.at(-1)?.timestamp;
       tab.ticks = ticks.filter(tick => {
+        if (
+          start === undefined ||
+          end === undefined ||
+          tick.timestamp < start ||
+          tick.timestamp > end
+        )
+          return false;
+        if (this.timelineRange || this.timeline.startTime === undefined) {
+          tick.timelineOffsetPercent =
+            end === start ? 0 : Math.round((1000 * (tick.timestamp - start)) / (end - start)) / 10;
+        }
         tick.timelineOffsetPercent ??= this.timeline.getTimelineOffsetForTimestamp(tick.timestamp);
         return tick.timelineOffsetPercent <= 100 && tick.timelineOffsetPercent >= 0;
       });

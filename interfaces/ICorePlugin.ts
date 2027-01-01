@@ -27,7 +27,7 @@ export interface ICorePluginClass<C extends object = any> {
 }
 
 export interface ICorePluginMethods {
-  onClientCommand?(meta: IOnClientCommandMeta, ...args: any[]): Promise<any>;
+  onClientCommand?(meta: IOnClientCommandMeta, ...args: any[]): Promise<any> | void;
 }
 
 export interface IOnClientCommandMeta {

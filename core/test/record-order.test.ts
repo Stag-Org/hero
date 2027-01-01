@@ -1,0 +1,84 @@
+import { createSession } from '@stag-org/hero-testing/helpers';
+import { Helpers } from '@stag-org/hero-testing';
+
+afterAll(Helpers.afterAll);
+afterEach(Helpers.afterEach);
+async function openLocal() {
+  const server = await Helpers.runKoaServer(true);
+  server.get('/fixture', ctx => {
+    ctx.body = '<body><p>before</p></body>';
+  });
+  const { tab } = await createSession();
+  await tab.goto(server.baseUrl + '/fixture');
+  await tab.waitForLoad('PaintingStable');
+  await tab.flushDomChanges();
+  return tab;
+}
+test('use the original sibling sequence of a batched insertion', async () => {
+  const tab = await openLocal();
+  await tab.getJsValue(
+    `(()=>{
+ const a=document.createElement('b'),b=document.createElement('i'),x=document.createElement('u');
+ document.body.append(a,b);b.before(x);return true;
+ })()`,
+    { world: 'main' },
+  );
+  await tab.flushDomChanges();
+  const changes = tab.session.db.domChanges.all();
+  const find = (tag: string) => changes.find(x => x.tagName === tag)!;
+  expect(find('I').previousSiblingId).toBe(find('B').nodeId);
+  expect(find('U').previousSiblingId).toBe(find('B').nodeId);
+});
+test('synchronous focus on a new descendant records the actual input', async () => {
+  const tab = await openLocal();
+  await tab.getJsValue(
+    `(()=>{
+ const wrapper=document.createElement('div');
+ wrapper.innerHTML='<input>';
+ document.body.append(wrapper);
+ wrapper.firstChild.focus();return true;
+ })()`,
+    { world: 'main' },
+  );
+  await tab.flushDomChanges();
+  const input = tab.session.db.domChanges.all().find(x => x.tagName === 'INPUT')!;
+  expect(tab.session.db.focusEvents.all().at(-1)?.targetNodeId).toBe(input.nodeId);
+});
+test('a recorder-excluded host does not leak its shadow descendants', async () => {
+  const tab = await openLocal();
+  await tab.getJsValue(
+    `(()=>{
+ const host=document.createElement('hero-replay');
+ window.doNotTrackElement(host);
+ document.body.append(host);
+ const root=host.attachShadow({mode:'open'});
+ root.innerHTML='<hero-pointer></hero-pointer>';
+ window.checkForShadowRoot(host);
+ return true;
+ })()`,
+    { world: 'isolated' },
+  );
+  await tab.flushDomChanges();
+  expect(tab.session.db.domChanges.all().some(x => x.tagName === 'HERO-POINTER')).toBe(false);
+});
+import { readFileSync } from 'node:fs';
+test('capture nodes parsed after initial serialization but before the first paint', async () => {
+  const tab = await openLocal();
+  const source = readFileSync(require.resolve('../injected-scripts/pageEventsRecorder'), 'utf8');
+  const tags = await tab.getJsValue(
+    `(()=>{
+ const exports={}, callbackName='test', records=[];
+ const callback=(_,data)=>records.push(...JSON.parse(data)[0]);
+ const ids=new Map();
+ const NodeTracker={has:n=>ids.has(n),getNodeId:n=>ids.get(n),track:n=>{if(!ids.has(n))ids.set(n,ids.size+1);return ids.get(n);}};
+ window.PaintEvents={};
+ ${source}
+ document.body.append(document.createElement('article'));
+ window.PaintEvents.onEventCallbackFn('FirstContentfulPaint',Date.now());
+ records.push(...window.extractDomChanges()[0]);
+ return records.filter(x=>x[1].tagName==='ARTICLE').length;
+ })()`,
+    { world: 'main' },
+  );
+  expect(tags).toBe(1);
+});

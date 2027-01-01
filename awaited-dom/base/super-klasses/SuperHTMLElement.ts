@@ -110,9 +110,10 @@ export function SuperHTMLElementGenerator(ElementCSSInlineStyle: Constructable<I
           }
 
           // delegate to indexer property
-          if ((typeof prop === 'string' || typeof prop === 'number') && !isNaN(prop as unknown as number)) {
-            const param = parseInt(prop as string, 10);
-            return target.item(param);
+          if (typeof prop === 'string' && /^(0|[1-9]\d*)$/.test(prop)) {
+            // Both forms and selects support indexed properties. Only selects have item().
+            const { awaitedPath, awaitedOptions } = getState(target);
+            return NodeFactory.instanceCreatorsByName.createSuperElement(awaitedPath.addProperty(target, prop), awaitedOptions);
           }
         },
       });
