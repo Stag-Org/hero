@@ -148,8 +148,11 @@ describe('launchProcess', () => {
       new Promise(resolve => setTimeout(() => resolve('still running'), 5e3)),
     ]);
     expect(exit).toEqual({ code: null, signal: 'SIGKILL' });
+    expect(chrome.stdio.every(io => !io || io.destroyed)).toBe(true);
+    // In virtual mode the Chrome exit listener starts asynchronous Xvfb shutdown.
+    // Wait for that separate child before checking all process handles in this worker.
+    if (browser.engine.isVirtualDisplay) await browser.close();
     const nodeProcess = process as unknown as { getActiveResourcesInfo(): string[] };
     expect(nodeProcess.getActiveResourcesInfo()).not.toContain('ProcessWrap');
-    expect(chrome.stdio.every(io => !io || io.destroyed)).toBe(true);
   });
 });
