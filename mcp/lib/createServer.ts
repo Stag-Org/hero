@@ -11,7 +11,7 @@ function text(value: string): CallToolResult {
   return { content: [{ type: 'text', text: value }] };
 }
 
-async function run(fn: () => Promise<string | CallToolResult>): Promise<CallToolResult> {
+async function runTool(fn: () => Promise<string | CallToolResult>): Promise<CallToolResult> {
   try {
     const result = await fn();
     return typeof result === 'string' ? text(result) : result;
@@ -32,6 +32,7 @@ export default function createHeroMcpServer(options: IHeroMcpOptions = {}): {
   session: HeroMcpSession;
 } {
   const session = new HeroMcpSession(options);
+  const run = (fn: () => Promise<string | CallToolResult>) => runTool(() => session.enqueue(fn));
   const server = new McpServer({ name: 'hero', version });
 
   server.registerTool(
@@ -174,7 +175,7 @@ export default function createHeroMcpServer(options: IHeroMcpOptions = {}): {
     'close',
     { description: 'Close the browser session. The next tool call starts a new one.' },
     () =>
-      run(async () => {
+      runTool(async () => {
         await session.close();
         return 'Closed.';
       }),
