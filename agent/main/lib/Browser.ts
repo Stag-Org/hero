@@ -362,7 +362,9 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
     const context = this.browserContextsById.get(id);
     if (context) return context;
     const fallback = this.defaultBrowserContext;
-    if (fallback?.reportedId && id !== fallback.reportedId) return undefined;
+    // An explicitly shared browser lets its external driver open additional contexts.
+    if (!this.allowExternalDriver && fallback?.reportedId && id !== fallback.reportedId)
+      return undefined;
     return fallback;
   }
 
