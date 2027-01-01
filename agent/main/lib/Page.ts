@@ -377,63 +377,42 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
     timeoutMs?: number;
     waitForLoadStatus?: LoadStatus;
   }): Promise<string | undefined> {
-    this.mainFrame.navigations.initiatedUserAction = {
-      reason: 'goBack',
-      startCommandId: this.lastActivityId,
-    };
-    this.browserContext.commandMarker.incrementMark?.('goBack');
-    if ((await this.navigateToHistory(-1)) === null) return this.mainFrame.url;
-    if (this.mainFrame.isDefaultUrl) return this.mainFrame.url;
-
-    await this.mainFrame.waitForLoad({
-      loadStatus: options?.waitForLoadStatus ?? LoadStatus.PaintingStable,
-      timeoutMs: options?.timeoutMs,
-    });
-    return this.mainFrame.url;
+    return this.traverseHistory(-1, options);
   }
 
   async goForward(options?: {
     timeoutMs?: number;
     waitForLoadStatus?: LoadStatus;
   }): Promise<string | undefined> {
-    this.mainFrame.navigations.initiatedUserAction = {
-      reason: 'goForward',
-      startCommandId: this.lastActivityId,
-    };
-    this.browserContext.commandMarker.incrementMark?.('goForward');
-    if ((await this.navigateToHistory(1)) === null) return this.mainFrame.url;
-    if (this.mainFrame.isDefaultUrl) return this.mainFrame.url;
-
-    await this.mainFrame.waitForLoad({
-      loadStatus: options?.waitForLoadStatus ?? LoadStatus.PaintingStable,
-      timeoutMs: options?.timeoutMs,
-    });
-    return this.mainFrame.url;
+    return this.traverseHistory(1, options);
   }
 
   async reload(options?: { timeoutMs?: number }): Promise<IResourceMeta | undefined> {
+    this.browserContext.commandMarker.incrementMark?.('reload');
     this.mainFrame.navigations.initiatedUserAction = {
       reason: 'reload',
       startCommandId: this.lastActivityId,
     };
-    this.browserContext.commandMarker.incrementMark?.('reload');
-
     const timer = new Timer(options?.timeoutMs ?? 30e3, this.waitTimeouts);
     const timeoutMessage = `Timeout waiting for "tab.reload()"`;
 
-    const loaderId = this.mainFrame.activeLoader?.id;
-    await timer.waitForPromise(this.devtoolsSession.send('Page.reload'), timeoutMessage);
-    if (this.mainFrame.activeLoader?.id === loaderId) {
-      await timer.waitForPromise(
-        this.mainFrame.waitOn('frame-navigated', undefined, options?.timeoutMs),
+    try {
+      const loaderId = this.mainFrame.activeLoader?.id;
+      await timer.waitForPromise(this.devtoolsSession.send('Page.reload'), timeoutMessage);
+      if (this.mainFrame.activeLoader?.id === loaderId) {
+        await timer.waitForPromise(
+          this.mainFrame.waitOn('frame-navigated', undefined, options?.timeoutMs),
+          timeoutMessage,
+        );
+      }
+      const resource = await timer.waitForPromise(
+        this.mainFrame.navigationsObserver.waitForNavigationResourceId(),
         timeoutMessage,
       );
+      return resource === undefined ? undefined : this.browserContext.resources.get(resource);
+    } finally {
+      timer.clear();
     }
-    const resource = await timer.waitForPromise(
-      this.mainFrame.navigationsObserver.waitForNavigationResourceId(),
-      timeoutMessage,
-    );
-    return resource === undefined ? undefined : this.browserContext.resources.get(resource);
   }
 
   async bringToFront(): Promise<void> {
@@ -719,22 +698,60 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
     this.browserContext = null as unknown as BrowserContext;
   }
 
-  private async navigateToHistory(delta: number): Promise<string | null> {
-    const history = await this.whileDocumentSwaps(() =>
-      this.devtoolsSession.send('Page.getNavigationHistory'),
-    );
-    const entry = history.entries[history.currentIndex + delta];
-    if (!entry) {
-      this.mainFrame.navigations.initiatedUserAction = undefined;
-      return null;
+  private async traverseHistory(
+    delta: -1 | 1,
+    options?: { timeoutMs?: number; waitForLoadStatus?: LoadStatus },
+  ): Promise<string | undefined> {
+    const action = delta < 0 ? 'goBack' : 'goForward';
+    const frame = this.mainFrame;
+    this.browserContext.commandMarker.incrementMark?.(action);
+    frame.navigations.initiatedUserAction = { reason: action, startCommandId: this.lastActivityId };
+    const timeoutMs = options?.timeoutMs ?? 30e3;
+    const timer = new Timer(timeoutMs, this.waitTimeouts);
+    const message = 'Timeout waiting for tab.' + action + '()';
+    const navigated = createPromise<void>();
+    const onNavigate = () => navigated.resolve();
+    try {
+      const history = await timer.waitForPromise(
+        this.whileDocumentSwaps(
+          () => this.devtoolsSession.send('Page.getNavigationHistory'),
+          timer,
+        ),
+        message,
+      );
+      const entry = history.entries[history.currentIndex + delta];
+      if (!entry) {
+        frame.navigations.initiatedUserAction = undefined;
+        return frame.url;
+      }
+      // The navigation event can arrive before the command reply.
+      frame.once('frame-navigated', onNavigate);
+      await timer.waitForPromise(
+        Promise.all([
+          this.whileDocumentSwaps(
+            () => this.devtoolsSession.send('Page.navigateToHistoryEntry', { entryId: entry.id }),
+            timer,
+          ),
+          navigated.promise,
+        ]),
+        message,
+      );
+      if (!frame.isDefaultUrl) {
+        const remaining =
+          timeoutMs > 0 ? Math.max(1, Math.ceil(timeoutMs - timer.elapsedMillis())) : timeoutMs;
+        await timer.waitForPromise(
+          frame.waitForLoad({
+            loadStatus: options?.waitForLoadStatus ?? LoadStatus.PaintingStable,
+            timeoutMs: remaining,
+          }),
+          message,
+        );
+      }
+      return frame.url;
+    } finally {
+      frame.off('frame-navigated', onNavigate);
+      timer.clear();
     }
-    await Promise.all([
-      this.whileDocumentSwaps(() =>
-        this.devtoolsSession.send('Page.navigateToHistoryEntry', { entryId: entry.id }),
-      ),
-      this.mainFrame.waitOn('frame-navigated'),
-    ]);
-    return entry.url;
   }
 
   // For a while after a navigation to another site commits (so after goto has returned), Chrome can
@@ -742,9 +759,10 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
   // document in place: a goBack straight after such a goto can be refused. Chrome took the command
   // again within 1.6 seconds in every case measured, so it's sent again until Chrome takes it, for up
   // to 5 seconds. Other errors are thrown as they come.
-  private async whileDocumentSwaps<T>(command: () => Promise<T>): Promise<T> {
+  private async whileDocumentSwaps<T>(command: () => Promise<T>, timer: Timer): Promise<T> {
     const giveUpAt = Date.now() + 5e3;
     for (;;) {
+      if (timer.timeout) timer.throwIfExpired();
       try {
         return await command();
       } catch (error) {
