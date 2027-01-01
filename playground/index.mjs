@@ -84,4 +84,5 @@ export {
   HttpResponse,
 };
 
+export const defaults = cjsImport.default.defaults;
 export default cjsImport.default;
