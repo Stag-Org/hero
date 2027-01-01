@@ -203,6 +203,7 @@ export default class HeroCore extends TypedEventEmitter<THeroCoreEvents & { clos
     transportToClient?: ITransport,
     options?: IConnectionToHeroClientOptions,
   ): ConnectionToHeroClient {
+    if (this.isClosing) throw new Error('Cannot add a connection to a closed Core');
     transportToClient ??= new EmittingTransportToClient();
     const connection = new ConnectionToHeroClient(transportToClient, this, options);
     connection.once('disconnected', () => this.connections.delete(connection));
@@ -266,6 +267,7 @@ export default class HeroCore extends TypedEventEmitter<THeroCoreEvents & { clos
   }
 
   public async start(): Promise<void> {
+    if (this.isClosing) throw new Error('Cannot start a closed Core');
     if (this.isStarting) return this.isStarting;
 
     HeroCore.registerSignals(this.options.shouldShutdownOnSignals);
@@ -273,7 +275,6 @@ export default class HeroCore extends TypedEventEmitter<THeroCoreEvents & { clos
       options: this.options,
       sessionId: null,
     });
-    this.isClosing = null;
     this.isStarting = this.pool.start();
     await this.isStarting;
 
@@ -299,8 +300,9 @@ export default class HeroCore extends TypedEventEmitter<THeroCoreEvents & { clos
       shutDownErrors = await Promise.all([
         ...[...this.connections].map(x => x.disconnect().catch(err => err)),
         this.utilityBrowserContext?.then(x => x.close()).catch(err => err),
-        this.pool?.close().catch(err => err),
       ]);
+      shutDownErrors.push(...(await Session.closeForCore(this)));
+      await this.pool?.close().catch(err => shutDownErrors.push(err));
       shutDownErrors = shutDownErrors.filter(Boolean);
 
       this.utilityBrowserContext = null;

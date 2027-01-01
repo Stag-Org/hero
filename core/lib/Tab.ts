@@ -279,6 +279,7 @@ export default class Tab
     }
 
     interceptor.urls = blockedUrls;
+    interceptor.hasParsed = false;
   }
 
   public setInterceptedResources(interceptedResources?: InterceptedResource[]): void {

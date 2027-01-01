@@ -176,3 +176,17 @@ test('paused sessions settle blocked commands and close despite rejected hooks',
   expect(Session.get(sessionId)).toBeUndefined();
   expect(core.pool.activeAgentsCount).toBe(0);
 });
+
+test('closing Core finalizes directly created sessions and refuses reuse', async () => {
+  const core = await startCoreWithOneSlot();
+  const { session } = await Session.create(
+    { mode: 'browserless', sessionPersistence: false },
+    core,
+  );
+  const id = session.id;
+  expect(Session.get(id)).toBe(session);
+  await core.close();
+  expect(Session.get(id)).toBeUndefined();
+  await expect(core.start()).rejects.toThrow(/closed Core/);
+  expect(() => core.addConnection()).toThrow(/closed Core/);
+});
