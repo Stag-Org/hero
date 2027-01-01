@@ -9,6 +9,7 @@ export type IProfileData = IProfileDataFingerprint[];
 export interface IProfileDataFingerprint {
   sessionHash: string;
   browserHash: string;
+  webGl?: { parameters: Record<string, unknown>; extensions: string[] };
   components: { key: string; value: object }[];
   userAgentString: string;
 }

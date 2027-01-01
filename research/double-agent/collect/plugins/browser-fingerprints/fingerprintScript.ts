@@ -86,6 +86,7 @@ export default function fingerprintScript(ctx: IRequestContext) {
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 3);
 
     const parameters = {};
+    const byEnum = {};
     for (const name of [
       'ALIASED_LINE_WIDTH_RANGE', 'ALIASED_POINT_SIZE_RANGE', 'ALPHA_BITS', 'BLUE_BITS', 'DEPTH_BITS',
       'GREEN_BITS', 'MAX_COMBINED_TEXTURE_IMAGE_UNITS', 'MAX_CUBE_MAP_TEXTURE_SIZE',
@@ -96,6 +97,7 @@ export default function fingerprintScript(ctx: IRequestContext) {
     ]) {
       const value = gl.getParameter(gl[name]);
       parameters[name] = value && typeof value === 'object' ? Array.from(value) : value;
+      byEnum[gl[name]] = parameters[name];
     }
     const debugInfo = gl.getExtension('WEBGL_debug_renderer_info');
     const vendorAndRenderer = debugInfo
@@ -105,6 +107,7 @@ export default function fingerprintScript(ctx: IRequestContext) {
       vendorAndRenderer,
       image: el.toDataURL(),
       parameters,
+      byEnum,
       extensions: (gl.getSupportedExtensions() || []).slice().sort(),
     };
   }
@@ -205,6 +208,11 @@ export default function fingerprintScript(ctx: IRequestContext) {
       body: JSON.stringify({
         originatedAt: '${ctx.url.pathname}',
         components,
+        // Preserve the readings already used for the hash separately from its input.
+        webGl: typeof webglReading === 'object' ? {
+          parameters: webglReading.byEnum,
+          extensions: webglReading.extensions,
+        } : undefined,
         browserHash,
         sessionHash,
       }),

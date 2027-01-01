@@ -9,4 +9,5 @@ export type IProfileData = {
   testedHeaders: string[];
   headers: IHeaderDataPage[];
   jsHighEntropyHints: object;
+  observations?: Record<string, object>;
 };

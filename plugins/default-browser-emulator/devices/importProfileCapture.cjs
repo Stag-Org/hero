@@ -21,7 +21,8 @@ const fingerprints = JSON.parse(
 const components = fingerprints.data[0].components;
 const get = key =>
   Array.isArray(components) ? components.find(x => x.key === key)?.value : components[key];
-const webgl = get('webgl');
+const captured = fingerprints.data[0].webGl;
+const webgl = captured?.parameters && Array.isArray(captured.extensions) ? [] : get('webgl');
 if (!Array.isArray(webgl)) throw new Error('No WebGL component in this profile');
 
 const lines = new Map();
@@ -90,7 +91,9 @@ console.log(
       source: `Stag-Org/browser-profile-data ${Path.relative(Path.dirname(Path.dirname(profileDir)), profileDir)}/browser-fingerprints.json`,
       vendor: vendorAndRenderer[0],
       renderer: vendorAndRenderer[1],
-      webGl: { parameters, extensions, shaderPrecisionFormats },
+      webGl: captured?.parameters && Array.isArray(captured.extensions)
+        ? { parameters: captured.parameters, extensions: captured.extensions, shaderPrecisionFormats: captured.shaderPrecisionFormats ?? {} }
+        : { parameters, extensions, shaderPrecisionFormats },
     },
     null,
     2,
