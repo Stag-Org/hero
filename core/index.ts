@@ -150,7 +150,6 @@ export default class HeroCore extends TypedEventEmitter<THeroCoreEvents & { clos
     super();
     bindFunctions(this);
     this.id = HeroCore.idCounter++;
-    HeroCore.instances.push(this);
 
     const dataDir = options.dataDir ?? HeroCore.dataDir;
     if (!dataDir)
@@ -167,27 +166,33 @@ export default class HeroCore extends TypedEventEmitter<THeroCoreEvents & { clos
       options.sessionRegistry ??
       new DefaultSessionRegistry(Path.join(this.dataDir, 'hero-sessions'));
     this.networkDb = new NetworkDb(this.dataDir);
-    this.corePluginsById = { ...(HeroCore.defaultCorePluginsById ?? {}) };
-    this.pool = new Pool({
-      certificateStore: this.networkDb.certificates,
-      dataDir: this.dataDir,
-      logger: log.createChild(module),
-      maxConcurrentAgents: options.maxConcurrentClientCount,
-      maxConcurrentAgentsPerBrowser: options.maxConcurrentClientsPerBrowser,
-      plugins: options.defaultUnblockedPlugins ?? HeroCore.defaultUnblockedPlugins,
-    });
-    this.setMaxListeners(this.pool.maxConcurrentAgents + 2);
+    try {
+      this.corePluginsById = { ...(HeroCore.defaultCorePluginsById ?? {}) };
+      this.pool = new Pool({
+        certificateStore: this.networkDb.certificates,
+        dataDir: this.dataDir,
+        logger: log.createChild(module),
+        maxConcurrentAgents: options.maxConcurrentClientCount,
+        maxConcurrentAgentsPerBrowser: options.maxConcurrentClientsPerBrowser,
+        plugins: options.defaultUnblockedPlugins ?? HeroCore.defaultUnblockedPlugins,
+      });
+      this.setMaxListeners(this.pool.maxConcurrentAgents + 2);
 
-    this.pool.addEventEmitter(this, [
-      'all-browsers-closed',
-      'browser-has-no-open-windows',
-      'browser-launched',
-    ]);
-    this.pool.addEventEmitter(HeroCore.events, [
-      'all-browsers-closed',
-      'browser-has-no-open-windows',
-      'browser-launched',
-    ]);
+      this.pool.addEventEmitter(this, [
+        'all-browsers-closed',
+        'browser-has-no-open-windows',
+        'browser-launched',
+      ]);
+      this.pool.addEventEmitter(HeroCore.events, [
+        'all-browsers-closed',
+        'browser-has-no-open-windows',
+        'browser-launched',
+      ]);
+    } catch (error) {
+      this.networkDb.close();
+      throw error;
+    }
+    HeroCore.instances.push(this);
   }
 
   /**

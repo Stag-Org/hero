@@ -1,5 +1,6 @@
 import ICommandMeta from '@stag-org/hero-interfaces/ICommandMeta';
 import { IJsPath } from '@stag-org/js-path';
+import { CanceledPromiseError } from '@stag-org/commons/interfaces/IPendingWaitEvent';
 import Resolvable from '@stag-org/commons/lib/Resolvable';
 import { TypedEventEmitter } from '@stag-org/commons/lib/eventUtils';
 import ICommandMarker from '@stag-org/unblocked-agent/interfaces/ICommandMarker';
@@ -75,6 +76,11 @@ export default class Commands
       this.commandLockPromise = new Resolvable();
     }
     this.emit('pause');
+  }
+
+  public cancelPausedCommands(): void {
+    this.commandLockPromise?.reject(new CanceledPromiseError('Session closing'), true);
+    this.commandLockPromise = null;
   }
 
   public resume(): void {

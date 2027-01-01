@@ -152,3 +152,27 @@ describe('a session that fails while it is built', () => {
     ).resolves.toHaveProperty('sessionId', 'rollback-build');
   });
 });
+
+test('Core registers only successful constructions', () => {
+  const before = [...Core.instances];
+  expect(() => new Core({ dataDir: '' })).toThrow('dataDir');
+  expect(Core.instances).toEqual(before);
+});
+
+test('paused sessions settle blocked commands and close despite rejected hooks', async () => {
+  const core = await startCoreWithOneSlot();
+  const connection = core.addConnection();
+  const { sessionId } = await connection.createSession({ mode: 'browserless' });
+  const session = Session.get(sessionId)!;
+  const failure = new Error('hook failed');
+  session.on('will-close', event => {
+    event.waitForPromise = Promise.reject(failure);
+  });
+  await session.pauseCommands();
+  const blocked = expect(session.getTabs()).rejects.toThrow('Session closing');
+  await session.flush();
+  await expect(session.close(true)).rejects.toThrow('hook failed');
+  await blocked;
+  expect(Session.get(sessionId)).toBeUndefined();
+  expect(core.pool.activeAgentsCount).toBe(0);
+});
