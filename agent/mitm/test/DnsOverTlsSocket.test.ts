@@ -116,3 +116,12 @@ test('should forget queries that time out', async () => {
   expect(pendingQueries(socket)).toBe(0);
   expect((await socket.lookupARecords('after-timeout.test')).answers).toHaveLength(1);
 }, 10e3);
+
+test('retries a failed resolver connection with a clean receive buffer', async () => {
+  const socket = createDnsSocket();
+  const connect = vi.spyOn(socket as any, 'connect').mockRejectedValueOnce(new Error('offline'));
+  await expect(socket.lookupARecords('first.test')).rejects.toThrow('offline');
+  (socket as any).buffer = Buffer.from([0xff]);
+  expect((await socket.lookupARecords('a.test')).answers).toHaveLength(1);
+  expect(connect).toHaveBeenCalledTimes(2);
+});
