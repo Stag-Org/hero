@@ -192,6 +192,9 @@ export default class Tab extends AwaitedEventTarget<IEventType> {
   ): Promise<FrameEnvironment | null> {
     const { awaitedPath, awaitedOptions } = awaitedPathState.getState(element);
     const elementCoreFrame = await awaitedOptions.coreFrame;
+    if (elementCoreFrame.coreTab !== (await this.#coreTabPromise)) {
+      throw new Error('The frame element belongs to another tab');
+    }
     const frameMeta = await elementCoreFrame.getChildFrameEnvironment(awaitedPath.toJSON());
     if (!frameMeta) return null;
 
@@ -441,6 +444,12 @@ export default class Tab extends AwaitedEventTarget<IEventType> {
 }
 
 addGlobalInstance(Tab);
+
+export function getElementCoreFrame(
+  element: IHTMLFrameElementIsolate | IHTMLIFrameElementIsolate | IHTMLObjectElementIsolate,
+): Promise<CoreFrameEnvironment> {
+  return awaitedPathState.getState(element).awaitedOptions.coreFrame;
+}
 
 export function getCoreTab(tab: Tab): Promise<CoreTab> {
   return tab[InternalPropertiesSymbol].coreTabPromise.then(x => {

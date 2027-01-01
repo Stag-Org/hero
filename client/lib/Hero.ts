@@ -66,7 +66,7 @@ import IInteractions, {
   IInteraction,
   ITypeInteraction,
 } from '../interfaces/IInteractions';
-import Tab, { createTab, getCoreTab } from './Tab';
+import Tab, { createTab, getCoreTab, getElementCoreFrame } from './Tab';
 import IHeroCreateOptions, { IHeroProxyPoolOptions } from '../interfaces/IHeroCreateOptions';
 import { IProxyLease, IProxyOutcome, IProxyProvider } from '../interfaces/IProxyProvider';
 import AwaitedEventTarget from './AwaitedEventTarget';
@@ -446,7 +446,11 @@ export default class Hero extends AwaitedEventTarget<IHeroEvents> {
   public async getFrameEnvironment(
     frameElement: IHTMLFrameElementIsolate | IHTMLIFrameElementIsolate | IHTMLObjectElementIsolate,
   ): Promise<FrameEnvironment | null> {
-    return await this.activeTab.getFrameEnvironment(frameElement);
+    const frame = await getElementCoreFrame(frameElement);
+    for (const tab of this.#tabs ?? []) {
+      if ((await getCoreTab(tab)) === frame.coreTab) return tab.getFrameEnvironment(frameElement);
+    }
+    throw new Error('The frame element does not belong to an open tab in this session');
   }
 
   public async interact(...interactions: IInteractions): Promise<void> {
@@ -854,15 +858,21 @@ addGlobalInstance(Hero);
 async function getCoreFrameForInteractions(
   interactions: IInteractions,
 ): Promise<CoreFrameEnvironment | undefined> {
+  let selected: CoreFrameEnvironment | undefined;
   for (const interaction of interactions) {
     if (typeof interaction !== 'object') continue;
     for (const element of Object.values(interaction)) {
       const target =
         element && typeof element === 'object' && 'element' in element ? element.element : element;
       const coreFrame = await getCoreFrameEnvironmentForPosition(target);
-      if (coreFrame) return coreFrame;
+      if (!coreFrame) continue;
+      if (selected && selected !== coreFrame) {
+        throw new Error('Interaction targets must belong to the same frame');
+      }
+      selected = coreFrame;
     }
   }
+  return selected;
 }
 
 function toProxyPoolOptions(option: IProxyProvider | IHeroProxyPoolOptions): IHeroProxyPoolOptions {
