@@ -16,7 +16,7 @@
     "clean": "tsc -b --clean tsconfig.json",
     "da:start": "cd research && pnpm --filter @double-agent/collect-controller run start",
     "tsc": "node scripts/remove-stale-output.js --compile",
-    "watch": "pnpm run tsc && tsc -b -w tsconfig.json",
+    "watch": "pnpm run tsc && node scripts/remove-stale-output.js --watch",
     "watch:dist": "tsc -b -w tsconfig.dist.json",
     "test": "pnpm run tsc && pnpm run test:build",
     "test:build": "cross-env ULX_DATA_DIR=.data-test NODE_ENV=test vitest run --testTimeout=60000",
