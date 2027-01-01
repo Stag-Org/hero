@@ -190,8 +190,8 @@ export default class Plugins implements IUnblockedPlugins {
       }
     }
     this.instances.length = 0;
-    // drop the profile (and the objects it holds) when the agent closes; nothing reads it afterwards
-    this.profile = null as unknown as IEmulationProfile;
+    // Release live references while allowing late readers of optional fields.
+    this.profile = {};
   }
 
   public addDomOverride(
