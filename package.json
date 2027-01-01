@@ -4,7 +4,7 @@
   "description": "The Web Browser Built for Scraping",
   "scripts": {
     "prepare": "husky",
-    "build": "pnpm install --frozen-lockfile && pnpm run tsc && cross-env ULX_MITM_REBUILD_SOCKET=1 pnpm --filter @stag-org/unblocked-agent-mitm-socket run build",
+    "build": "pnpm install --frozen-lockfile && pnpm run tsc && pnpm run build:socket",
     "build:docs": "tsx ./docs/scripts/generateAwaitedDOM.ts",
     "docs:dev": "node tools/docs-server/docs-server.mjs serve",
     "docs:build": "node tools/docs-server/docs-server.mjs build",
@@ -18,7 +18,8 @@
     "tsc": "node scripts/remove-stale-output.js --compile",
     "watch": "pnpm run tsc && node scripts/remove-stale-output.js --watch",
     "watch:dist": "tsc -b -w tsconfig.dist.json",
-    "test": "pnpm run tsc && pnpm run test:build",
+    "test": "pnpm run tsc && pnpm run build:socket && pnpm run test:build",
+    "build:socket": "cross-env ULX_MITM_REBUILD_SOCKET=1 pnpm --filter @stag-org/unblocked-agent-mitm-socket run build",
     "test:build": "cross-env ULX_DATA_DIR=.data-test NODE_ENV=test vitest run --testTimeout=60000",
     "test:debug": "pnpm run build && cross-env ULX_DATA_DIR=.data-test NODE_ENV=test vitest run --inspect-brk --no-file-parallelism",
     "test:debug:fast": "pnpm run tsc && cross-env ULX_DATA_DIR=.data-test NODE_ENV=test vitest run --inspect-brk --no-file-parallelism",
