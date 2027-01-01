@@ -16,7 +16,7 @@ export interface IPageHtml {
  */
 export const pageHtmlScript = `(function heroMcpPageHtml(mainOnly) {
   const skipTags = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'HEAD', 'META', 'LINK', 'IFRAME',
-    'OBJECT', 'EMBED', 'CANVAS', 'VIDEO', 'AUDIO', 'INPUT', 'SELECT', 'TEXTAREA', 'BUTTON', 'DIALOG']);
+    'OBJECT', 'EMBED', 'CANVAS', 'VIDEO', 'AUDIO', 'INPUT', 'SELECT', 'TEXTAREA', 'DIALOG']);
   const chromeTags = new Set(['NAV', 'FOOTER', 'ASIDE']);
   const chromeRoles = new Set(['navigation', 'contentinfo', 'complementary', 'banner', 'search']);
   const voidTags = new Set(['BR', 'HR', 'IMG']);
@@ -73,7 +73,9 @@ export const pageHtmlScript = `(function heroMcpPageHtml(mainOnly) {
   if (mainOnly) {
     const textLength = el => (el.innerText || '').length;
     const candidates = [...document.querySelectorAll('main, [role="main"], article')].filter(isVisible);
-    const best = candidates.sort((a, b) => textLength(b) - textLength(a))[0];
+    const articles = candidates.filter(el=>el.tagName === 'ARTICLE' && !el.parentElement?.closest('article'));
+    const eligible = articles.length > 1 ? candidates.filter(el => el.tagName !== 'ARTICLE') : candidates;
+    const best = eligible.sort((a, b) => textLength(b) - textLength(a))[0];
     // a main element with most of the page's text; else the body without navigation, header and footer
     if (best && textLength(best) > 0.3 * textLength(root)) {
       root = best;
