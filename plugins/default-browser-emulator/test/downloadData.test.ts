@@ -25,3 +25,22 @@ test('unpacks the catalog and data at the same level and rejects broken download
     await Fs.rm(root, { recursive: true, force: true });
   }
 });
+
+test('preserves unrelated destination entries when updating a profile', async () => {
+  const root = await Fs.mkdtemp(Path.join(Os.tmpdir(), 'update-'));
+  try {
+    const dest = Path.join(root, 'data');
+    const file = Path.join(root, 'data.tgz');
+    await Fs.mkdir(Path.join(dest, 'as-test'), { recursive: true });
+    await Fs.writeFile(Path.join(dest, 'keep'), 'mine');
+    await Fs.mkdir(Path.join(root, 'wrap/as-test'), { recursive: true });
+    await Fs.writeFile(Path.join(root, 'wrap/as-test/item'), 'fresh');
+    await Fs.writeFile(Path.join(root, 'wrap/browserEngineOptions.json'), '[{"id":"test"}]');
+    await Tar.create({ file, cwd: root, gzip: true }, ['wrap']);
+    await installArchive(createReadStream(file), dest);
+    expect(await Fs.readFile(Path.join(dest, 'keep'), 'utf8')).toBe('mine');
+    expect(await Fs.readFile(Path.join(dest, 'as-test/item'), 'utf8')).toBe('fresh');
+  } finally {
+    await Fs.rm(root, { recursive: true, force: true });
+  }
+});

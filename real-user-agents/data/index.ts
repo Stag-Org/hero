@@ -28,8 +28,22 @@ export default async function loadData(): Promise<IRealUserAgentsData> {
   return data;
 }
 
-function readJsonFile(path: string): Promise<any> {
-  return readFileAsJson(getDataFilePath(path));
+async function readJsonFile(path: string): Promise<any> {
+  const file = getDataFilePath(path);
+  const data = await readFileAsJson<unknown>(file);
+  const array = [
+    'external-raw/browserstack/userAgents.json',
+    'chromiumBuildVersions.json',
+    'stableChromeVersions.json',
+  ].includes(path);
+  if (
+    !data ||
+    typeof data !== 'object' ||
+    Array.isArray(data) !== array ||
+    !Object.keys(data).length
+  )
+    throw new Error('Missing, empty or malformed catalog input: ' + file);
+  return data;
 }
 
 export interface IRealUserAgentsData {
