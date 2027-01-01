@@ -220,7 +220,9 @@ export default class MitmRequestContext {
 
     const response = <IResourceResponse>{
       url: ctx.responseUrl,
-      statusCode: ctx.originalStatus ?? ctx.status,
+      statusCode: ctx.cacheHandler?.shouldServeCachedData
+        ? ctx.status
+        : (ctx.originalStatus ?? ctx.status),
       statusMessage: ctx.statusMessage,
       headers: ctx.responseHeaders,
       trailers: ctx.responseTrailers,
