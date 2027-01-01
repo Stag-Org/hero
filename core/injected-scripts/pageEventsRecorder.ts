@@ -106,7 +106,7 @@ class PageEventsRecorder {
 
   private readonly qualifiedNames = new WeakMap<Element, Map<string, string>>();
   private readonly observer: MutationObserver;
-  private didSerializeDocument = false;
+  private recordedDocument?: Document;
 
   constructor() {
     this.observer = new MutationObserver(this.onMutation.bind(this));
@@ -120,46 +120,38 @@ class PageEventsRecorder {
     window.addEventListener('popstate', onLocation);
 
     if (document) {
-      // preload with a document
-      const newDocument = {
-        id: -1,
-        textContent: this.location,
-      };
-      const stamp = Date.now();
-      this.pushChange(DomActionType.newDocument, newDocument, stamp);
-      const documentSerial = this.serializeNode(document);
-      if (documentSerial) this.pushChange(DomActionType.added, documentSerial, stamp);
-      this.serializeDocument(stamp);
-      this.observeDocument();
+      this.recordDocument();
       this.uploadChanges();
     }
   }
 
   public start() {
-    if (isStarted) {
-      return;
-    }
+    if (isStarted && this.recordedDocument === document) return;
     isStarted = true;
-    const stamp = Date.now();
-    if (!this.didSerializeDocument) {
-      // preload with a document
-      this.pushChange(
-        DomActionType.newDocument,
-        {
-          id: -1,
-          textContent: this.location,
-        },
-        stamp,
-      );
-    }
-    if (!this.didSerializeDocument) {
-      this.serializeDocument(stamp);
-      this.observeDocument();
-    }
+    this.recordDocument();
     this.uploadChanges();
   }
 
-  private observeDocument(): void {
+  private recordDocument(): void {
+    // A child frame can replace its initial empty document while retaining
+    // the recorder. The old observer cannot see the replacement's children.
+    if (!document || this.recordedDocument === document) return;
+    if (this.recordedDocument) {
+      this.observer.disconnect();
+      this.nodeIdToParentNodeId = {};
+      this.propertyTrackingElements.clear();
+      this.stylesheets.clear();
+      this.doNotTrackElementsById.clear();
+      this.isListeningForInteractionEvents = false;
+    }
+
+    this.recordedDocument = document;
+    this.location = window.self.location.href;
+    const stamp = Date.now();
+    this.pushChange(DomActionType.newDocument, { id: -1, textContent: this.location }, stamp);
+    const serial = this.serializeNode(document);
+    if (serial) this.pushChange(DomActionType.added, serial, stamp);
+    this.serializeChildren(document, stamp, new Map());
     this.observer.observe(document, {
       attributes: true,
       childList: true,
@@ -178,6 +170,7 @@ class PageEventsRecorder {
   }
 
   public extractChanges(): PageRecorderResultSet {
+    this.recordDocument();
     this.convertMutationsToChanges(this.observer.takeRecords());
     return this.pageResultset;
   }
@@ -335,13 +328,6 @@ class PageEventsRecorder {
       capture: true,
       passive: true,
     });
-  }
-
-  private serializeDocument(stamp: number) {
-    if (document) {
-      this.serializeChildren(document, stamp, new Map());
-      this.didSerializeDocument = true;
-    }
   }
 
   private getLocationChange(changeUnixTime: number) {
@@ -649,7 +635,13 @@ class PageEventsRecorder {
     }
 
     const id = NodeTracker.getNodeId(node);
-    if (id !== undefined && !this.elementsToTrack.has(node)) {
+    // A frame can already have a node ID before its first recording. Only
+    // reuse the ID alone after we have emitted an add record for this node.
+    if (
+      id !== undefined &&
+      Object.prototype.hasOwnProperty.call(this.nodeIdToParentNodeId, id) &&
+      !this.elementsToTrack.has(node)
+    ) {
       return { id };
     }
 

@@ -18,5 +18,8 @@
   },
   "publishConfig": {
     "registry": "https://npm.pkg.github.com"
+  },
+  "peerDependencies": {
+    "@stag-org/hero": "2.0.0-alpha.41"
   }
 }
