@@ -10,7 +10,7 @@ import IMitmRequestContext from '../interfaces/IMitmRequestContext';
 import ResourceState from '../interfaces/ResourceState';
 import InterceptorHandler from './InterceptorHandler';
 
-const redirectCodes = new Set([300, 301, 302, 303, 305, 307, 308]);
+const redirectCodes = new Set([301, 302, 303, 307, 308]);
 
 const {
   HTTP2_HEADER_PATH,
@@ -152,8 +152,9 @@ export default class HeadersHandler {
 
   public static checkForRedirectResponseLocation(context: IMitmRequestContext): URL | undefined {
     if (context.status !== undefined && redirectCodes.has(context.status)) {
-      const redirectLocation =
-        context.responseHeaders?.location || context.responseHeaders?.Location;
+      const redirectLocation = Object.entries(context.responseHeaders ?? {}).find(
+        ([key]) => key.toLowerCase() === 'location',
+      )?.[1];
       if (redirectLocation) {
         return new URL(redirectLocation as string, context.url);
       }

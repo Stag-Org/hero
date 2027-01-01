@@ -266,6 +266,8 @@ export default class MitmRequestContext {
     ctx.proxyToServerMitmSocket = mitmSocket;
     ctx.dnsResolvedIp = mitmSocket.dnsResolvedIp;
     ctx.isServerHttp2 = mitmSocket.isHttp2();
+    if (!ctx.clientToProxyRequest && !ctx.isHttp2Push)
+      ctx.protocol = ctx.isServerHttp2 ? 'h2' : 'http/1.1';
     ctx.localAddress = mitmSocket.localAddress;
     ctx.remoteAddress = mitmSocket.remoteAddress;
   }

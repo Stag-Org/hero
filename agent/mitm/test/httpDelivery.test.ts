@@ -1,3 +1,4 @@
+import HeadersHandler from '../handlers/HeadersHandler';
 import { EventEmitter } from 'events';
 import { PassThrough, Readable, Writable } from 'stream';
 import { constants } from 'http2';
@@ -141,4 +142,26 @@ test('delivers a 413 before a blocked upload finishes', async () => {
   void handler.onRequest();
   await new Promise(resolve => setImmediate(resolve));
   expect(onResponse).toHaveBeenCalledWith({ statusCode: 413 }, undefined, undefined);
+});
+
+test('each link in a combined Early Hints field is passed separately', () => {
+  const writeEarlyHints = vi.fn();
+  const handler = handlerWith({ proxyToClientResponse: { writeEarlyHints } });
+  (handler as any).writeEarlyHints({
+    link: '</one>; rel=preload; title="a, b", </two>; rel=preload',
+  });
+  expect(writeEarlyHints).toHaveBeenCalledWith({
+    link: ['</one>; rel=preload; title="a, b"', '</two>; rel=preload'],
+  });
+});
+test('redirects handle mixed case locations and exclude non-followed statuses', () => {
+  const location = (status: number) =>
+    HeadersHandler.checkForRedirectResponseLocation({
+      status,
+      url: new URL('https://example.test/'),
+      responseHeaders: { lOcAtIoN: '/next' },
+    } as any);
+  expect(location(302)?.pathname).toBe('/next');
+  expect(location(300)).toBeUndefined();
+  expect(location(305)).toBeUndefined();
 });
