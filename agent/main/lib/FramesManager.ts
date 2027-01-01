@@ -42,7 +42,12 @@ export default class FramesManager extends TypedEventEmitter<IFrameManagerEvents
   public readonly framesById = new Map<string, Frame>();
   public readonly framesByFrameId = new Map<number, Frame>();
   public readonly page: Page;
-  public readonly pendingNewDocumentScripts: { script: string; isolated: boolean }[] = [];
+  public readonly pendingNewDocumentScripts: {
+    script: string;
+    isolated: boolean;
+    identifier: string;
+    session: DevtoolsSession;
+  }[] = [];
 
   // set from the frame tree that initialize() loads
   public mainFrameId!: string;
@@ -294,7 +299,14 @@ export default class FramesManager extends TypedEventEmitter<IFrameManagerEvents
       source: script,
       worldName: installInIsolatedScope ? ISOLATED_WORLD : undefined,
     });
-    this.pendingNewDocumentScripts.push({ script, isolated: installInIsolatedScope });
+    // Registrations for a child session must not be replayed in the main document.
+    if (devtoolsSession !== this.devtoolsSession) return installedScript;
+    this.pendingNewDocumentScripts.push({
+      script,
+      isolated: installInIsolatedScope,
+      identifier: installedScript.identifier,
+      session: devtoolsSession,
+    });
     // sometimes we get a new anchor link that already has an initiated frame. If that's the case, newDocumentScripts won't trigger.
     // NOTE: we DON'T want this to trigger for internal pages (':', 'about:blank')
     if (this.main?.url?.startsWith('http')) {

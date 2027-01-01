@@ -1,3 +1,4 @@
+import Frame from '../lib/Frame';
 import sizeOf from 'image-size';
 import { TestLogger } from '@stag-org/unblocked-agent-testing';
 import { browserEngineOptions, PageHooks } from '@stag-org/unblocked-agent-testing/browserUtils';
@@ -160,6 +161,40 @@ describe('Pages', () => {
   });
 
   describe('addNewDocumentScript', () => {
+    it('runs a pending script once on the document already loaded at attachment', async () => {
+      await page.goto(server.emptyPage);
+      const original = page.mainFrame;
+      const attached = new Frame(
+        page.framesManager,
+        {
+          id: original.id,
+          loaderId: original.activeLoaderId!,
+          url: server.emptyPage,
+        } as any,
+        original.devtoolsSession,
+        page.logger,
+        () => true,
+        null,
+      );
+      page.framesManager.pendingNewDocumentScripts.push({
+        script: 'window.replays = (window.replays || 0) + 1',
+        isolated: false,
+        identifier: 'pending',
+        session: original.devtoolsSession,
+      });
+      await attached.runPendingNewDocumentScripts();
+      await attached.runPendingNewDocumentScripts();
+      expect(await page.evaluate('window.replays')).toBe(1);
+    });
+
+    it('does not evaluate a removed script on the initial blank document', async () => {
+      const removed = await page.addNewDocumentScript('window.dropped = 1', false);
+      await page.addNewDocumentScript('window.kept = 2', false);
+      await page.removeDocumentScript(removed.identifier);
+      expect(await page.evaluate('typeof window.dropped')).toBe('undefined');
+      expect(await page.evaluate('window.kept')).toBe(2);
+    });
+
     it('should evaluate before anything else on the page', async () => {
       await page.addNewDocumentScript(`window.injected = 123;`, false);
       await page.goto(server.url('tamperable.html'));
