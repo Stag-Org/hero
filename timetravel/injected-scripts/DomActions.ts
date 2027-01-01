@@ -21,6 +21,10 @@ const preserveElements = new Set<string>(['HTML', 'HEAD', 'BODY']);
 const svgNamespace = 'http://www.w3.org/2000/svg';
 
 class DomActions {
+  private static removedContents = new WeakMap<
+    IFrontendDomChangeEvent,
+    { children: Node[]; attributes: Attr[] }
+  >();
   public static onFrameModifiedCallbacks: ((
     element: HTMLIFrameElement | HTMLFrameElement,
     change: IFrontendDomChangeEvent,
@@ -118,17 +122,27 @@ class DomActions {
 
     NodeTracker.restore(nodeId, elem);
     if (action === DomActionType.removed) {
+      if (!isReverse)
+        this.removedContents.set(event, {
+          children: Array.from(elem.childNodes),
+          attributes: Array.from(elem.attributes),
+        });
       elem.innerHTML = '';
-      for (const attr of elem.attributes) {
+      for (const attr of Array.from(elem.attributes)) {
         elem.removeAttributeNS(attr.namespaceURI, attr.localName);
-        elem.removeAttribute(attr.name);
       }
       debugLog('WARN: script trying to remove preserved node', event, elem);
       return true;
     }
 
     if (action === DomActionType.added) {
-      elem.innerHTML = '';
+      const prior = isReverse ? this.removedContents.get(event) : undefined;
+      if (prior) elem.replaceChildren(...prior.children);
+      else elem.innerHTML = '';
+      if (prior) {
+        for (const attr of prior.attributes) elem.setAttributeNodeNS(attr);
+        this.removedContents.delete(event);
+      }
       if (elem.tagName === 'BODY' && 'reattachUI' in window) {
         window.reattachUI();
       }
@@ -304,7 +318,8 @@ class DomActions {
         const nodeProps = node as unknown as Record<string, unknown>;
         if (getPrevious)
           data.previousProperties[name] = nodeProps[name] as string | boolean | number;
-        nodeProps[name] = value;
+        // Assigning a reflected default (e.g. checkbox 'on') creates an attribute.
+        if (name !== 'value' || nodeProps[name] !== value) nodeProps[name] = value;
       }
     }
   }

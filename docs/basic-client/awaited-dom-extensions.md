@@ -65,32 +65,19 @@ The following methods are added to ([`Nodes`](../awaited-dom/super-node.md), [`E
 
 ### element.$addToDetachedElements _(name)_ {#addToDetachedElements}
 
-Converts the element to a [DetachedElement](./detached-element.md) and adds it to the [hero.detachedElements](./hero.md#detached-elements) object. The advantage of hero.detachedElements is you can use and reuse them from within [HeroReplay](./hero-replay.md) long after your Hero session has closed. This allows you to write extraction logic that can be easily iterated on without needing to reload the webpage(s).
-
-For example, below is a simple hero script that collects the `h1` element:
+Save a copy of the element under `name`. Await the save, then use [hero.detachedElements](./hero.md#detached-elements) to retrieve the copy. You can also retrieve saved elements in [HeroReplay](./hero-replay.md).
 
 ```js
-const hero = new Hero();
-await hero.goto('https://example.org');
 await hero.querySelector('h1').$addToDetachedElements('title');
-console.log('Session ID: ', await hero.sessionId);
-```
-
-You can create a second script that uses [HeroReplay](./hero-replay.md) to find the data you need without loading the website again:
-
-```js
-const hero = new HeroReplay({
-  /* previousSessionId */
-});
-const h1 = await hero.detachedElements.get('title');
-const h1Children = [...h1.querySelectorAll('div')].map(x => x.textContent);
+const title = await hero.detachedElements.get('title');
+console.log(title?.textContent);
 ```
 
 #### **Arguments**:
 
-- name `string`. The name used to retrieve this element from [hero.detachedElements](./hero.md#detached-elements).
+- name `string`. The name to use when retrieving the saved element.
 
-#### **Returns**: `Promise<DetachedElement>`
+#### **Returns**: `Promise<void>`
 
 ### element.$clearInputText _()_ {#clear-value}
 
@@ -227,20 +214,30 @@ Adds syntactic sugar to run an `Array.reduce` on the results and await a reduced
 
 #### **Returns**: `Promise<T>`
 
-### collection.$detach _(name?)_ {#detach}
+### collection.$detach _()_ {#collection-detach}
 
-Detaches all elements of a NodeList or HTMLElementCollection and converts them to [DetachedElement](./detached-element.md). Supplying a string as the first argument adds your elements to [hero.detachedElements](./hero.md#detachedElements).
+Return local copies of the matching elements. This call takes no arguments and leaves [hero.detachedElements](./hero.md#detached-elements) unchanged.
 
 ```js
-await hero.goto('https://example.org');
-await hero.querySelectorAll('h1 div').$addToDetachedElements('h1 divs');
-const h1 = await hero.detachedElements.getAll('h1 divs'); // will have 2 entries
-const h1Divs = h1.map(x => x.textContent);
+const items = await hero.querySelectorAll('li').$detach();
+const labels = items.map(item => item.textContent);
+```
+
+#### **Returns**: `Promise<Element[]>`
+
+### collection.$addToDetachedElements _(name?)_ {#collection-add-to-detached-elements}
+
+Save copies of the matching elements for later use. Supply a name to retrieve them together.
+
+```js
+await hero.querySelectorAll('li').$addToDetachedElements('items');
+const items = await hero.detachedElements.getAll('items');
+const labels = items.map(item => item.textContent);
 ```
 
 #### **Arguments**:
 
-- name `string`. The name given to all extracted HTML Elements. This name will be used to retrieve the elements from [hero.detachedElements](./hero.md#detached-elements).
+- name `string`. Optional name shared by the saved elements.
 
 #### **Returns**: `Promise<void>`
 

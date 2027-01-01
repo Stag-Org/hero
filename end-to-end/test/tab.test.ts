@@ -111,6 +111,7 @@ describe('Multi-tab scenarios', () => {
     const hero = new Hero();
     Helpers.needsClosing.push(hero);
 
+    const beforePage1 = await hero.lastCommandId;
     await hero.goto(`${koaServer.baseUrl}/page1`);
     // need to wait for all images to load
     await hero.activeTab.waitForLoad(LoadStatus.AllContentLoaded);
@@ -121,9 +122,13 @@ describe('Multi-tab scenarios', () => {
     await hero.click(hero.document.querySelector('a'));
 
     const tab1 = hero.activeTab;
-    const page1Logos = await tab1.waitForResources({
-      url: '/logo.png',
-    });
+    // The first tab loaded its images before the click that opened tab two.
+    const page1Logos = await tab1.waitForResources(
+      {
+        url: '/logo.png',
+      },
+      { sinceCommandId: beforePage1 ?? 0 },
+    );
     expect(page1Logos).toHaveLength(2);
     const urls = await Promise.all([page1Logos[0].request.url, page1Logos[1].request.url]);
     urls.sort();
@@ -136,9 +141,12 @@ describe('Multi-tab scenarios', () => {
     const tabs = await hero.tabs;
     expect(tabs).toHaveLength(2);
     const tab2 = tabs[1];
-    const page2Logos = await tab2.waitForResources({
-      url: '/logo.png?page=page2',
-    });
+    const page2Logos = await tab2.waitForResources(
+      {
+        url: '/logo.png?page=page2',
+      },
+      { sinceCommandId: startCommandId },
+    );
     expect(page2Logos).toHaveLength(1);
     expect(await page2Logos[0].request.url).toBe(`${koaServer.baseUrl}/logo.png?page=page2`);
     await tab2.focus();

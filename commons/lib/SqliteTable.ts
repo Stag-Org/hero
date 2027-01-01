@@ -42,9 +42,12 @@ export default abstract class SqliteTable<T> {
   public subscribe(callbackFn: (records: T[]) => void): void {
     if (this.insertCallbackFn) throw new Error('This table already has a subscriber');
     this.insertCallbackFn = callbackFn;
-    const pendingRecords = this.pendingInserts.map(x => this.insertToObject(x));
     this.lastSubscriptionPublishTime = Date.now();
-    process.nextTick(callbackFn, this.all().concat(pendingRecords));
+    process.nextTick(callbackFn, this.initialSubscriptionRecords());
+  }
+
+  protected initialSubscriptionRecords(): T[] {
+    return this.all().concat(this.pendingInserts.map(x => this.insertToObject(x)));
   }
 
   public unsubscribe(): void {

@@ -78,7 +78,7 @@ class NodeTracker {
   public static restore(id: number, node: Node): void {
     (node as ITrackedNode)[this.nodeIdSymbol] = id;
     this.watchedNodesById.set(id, node);
-    if (id > this.nextId) this.nextId = id + 1;
+    if (id >= this.nextId) this.nextId = id + 1;
   }
 }
 
