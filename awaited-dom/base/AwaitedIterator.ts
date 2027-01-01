@@ -42,6 +42,7 @@ export default class AwaitedIterator<TClass, T> {
       throw new Error(`Please add an await to ${awaitedPath.hasNodeId ? 're-' : ''}run this iterator`);
     }
 
+    const pointerIndices = new Set(nodePointer.iterableNodePointerIndices);
     let index = 0;
     const defaultCreateChild = AwaitedIterator.creators[state.createIterableName as string];
     return {
@@ -49,7 +50,7 @@ export default class AwaitedIterator<TClass, T> {
         if (index < nodePointer.iterableItems!.length) {
           const value = nodePointer.iterableItems![index];
           index += 1;
-          if (!nodePointer.iterableIsNodePointers) {
+          if (!nodePointer.iterableIsNodePointers && !pointerIndices.has(index - 1)) {
             return { value: value as any, done: false };
           } else {
             const { type, id } = value as INodePointer;
