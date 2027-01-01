@@ -992,7 +992,19 @@ export interface ITimeRanges {
 
 // ValidityState //////////
 
-export interface IValidityState {}
+export interface IValidityState {
+  readonly badInput?: boolean;
+  readonly customError?: boolean;
+  readonly patternMismatch?: boolean;
+  readonly rangeOverflow?: boolean;
+  readonly rangeUnderflow?: boolean;
+  readonly stepMismatch?: boolean;
+  readonly tooLong?: boolean;
+  readonly tooShort?: boolean;
+  readonly typeMismatch?: boolean;
+  readonly valid?: boolean;
+  readonly valueMissing?: boolean;
+}
 
 // VideoPlaybackQuality //////////
 
