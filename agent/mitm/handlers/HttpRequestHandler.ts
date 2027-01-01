@@ -368,7 +368,10 @@ export default class HttpRequestHandler extends BaseHttpHandler {
       proxyToClientResponse.addTrailers(context.responseTrailers);
     }
     await this.finishResponse();
-    if (this.earlyResponse) abortUpstream(context);
+    // The reuse probe can receive a complete response before writeRequest
+    // starts. Retire the lease only if the upload is still incomplete now.
+    if (this.earlyResponse && !context.proxyToServerRequest?.writableFinished)
+      abortUpstream(context);
     else this.live('requestSession').requestAgent.freeSocket(context);
     this.released = true;
     this.live('cacheHandler').onResponseEnd();
