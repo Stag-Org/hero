@@ -217,7 +217,7 @@ export interface ICSSStyleDeclaration {
 
   [Symbol.iterator](): Iterator<string>;
 
-  [index: number]: string;
+  [index: number]: Promise<string>;
 }
 
 // CSSStyleSheet //////////
@@ -321,7 +321,7 @@ export interface IDOMTokenList {
   values(): Promise<IterableIterator<string>>;
   [Symbol.iterator](): Iterator<string>;
 
-  [index: number]: string;
+  [index: number]: Promise<string | null>;
 }
 
 // Document //////////
@@ -671,7 +671,7 @@ export interface IMediaList {
 
   [Symbol.iterator](): Iterator<string>;
 
-  [index: number]: string;
+  [index: number]: Promise<string | null>;
 }
 
 // MediaStream //////////
