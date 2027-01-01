@@ -30,7 +30,7 @@ export default class ResourcesTable extends SqliteTable<IResourcesRecord> {
         ['requestHeaders', 'TEXT'],
         ['requestTrailers', 'TEXT'],
         ['requestTimestamp', 'DATETIME'],
-        ['requestPostData', 'TEXT'],
+        ['requestPostData', 'BLOB'],
         ['redirectedToUrl', 'TEXT'],
         ['statusCode', 'INTEGER'],
         ['statusMessage', 'TEXT'],
@@ -316,7 +316,7 @@ export default class ResourcesTable extends SqliteTable<IResourcesRecord> {
       JSON.stringify(meta.request.headers ?? {}),
       JSON.stringify(meta.request.trailers ?? {}),
       meta.request.timestamp,
-      postData?.toString(),
+      postData && Buffer.from(postData),
       extras.redirectedToUrl,
       meta.response?.statusCode,
       meta.response?.statusMessage,
@@ -423,7 +423,7 @@ from ${this.tableName}${whereClause}`,
       );
     }
 
-    return record?.requestPostData ? Buffer.from(record.requestPostData) : null;
+    return record?.requestPostData != null ? Buffer.from(record.requestPostData) : null;
   }
 
   public async getResourceBodyById(
@@ -509,7 +509,7 @@ export interface IResourcesRecord {
   requestHeaders: string;
   requestTrailers?: string;
   requestTimestamp: number;
-  requestPostData?: string;
+  requestPostData?: string | Buffer;
   redirectedToUrl?: string;
   statusCode?: number;
   statusMessage?: string;

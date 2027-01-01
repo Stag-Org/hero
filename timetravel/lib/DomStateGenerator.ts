@@ -196,10 +196,15 @@ export default class DomStateGenerator {
   }
 
   private async doEvaluate(): Promise<void> {
+    const validSessionIds: string[] = [];
     for (const session of this.sessionsById.values()) {
       const { db: dbPromise, loadingRange, tabId, sessionId, needsProcessing } = session;
       const db = await dbPromise;
-      if (!needsProcessing || !db) continue;
+      if (!db) continue;
+      if (!needsProcessing) {
+        if (session.domRecording) validSessionIds.push(sessionId);
+        continue;
+      }
 
       this.sessionAssertions.clearSessionAssertions(sessionId);
       const [start, end] = loadingRange;
@@ -248,6 +253,7 @@ export default class DomStateGenerator {
       const resources = db.resources.withResponseTimeInRange(tabId, start, end);
       this.processResources(resources, sessionId);
 
+      validSessionIds.push(sessionId);
       const storage = db.storageChanges.withTimeInRange(tabId, start, end);
       const mainFrameId = session.mainFrameIds.values().next().value;
       if (mainFrameId !== undefined) this.processStorageChanges(storage, sessionId, mainFrameId);
@@ -255,8 +261,6 @@ export default class DomStateGenerator {
 
     await this.checkResultsInPage();
 
-    // only use loaded sessions
-    const validSessionIds = [...this.sessionsById.values()].filter(x => x.db).map(x => x.sessionId);
     this.assertsByFrameId = this.sessionAssertions.getCommonSessionAssertions(
       validSessionIds,
       this.startingAssertsByFrameId,
