@@ -476,7 +476,7 @@ export default class DomStateGenerator {
         const existing = this.sessionAssertions.getSessionAssertionWithQuery(
           sessionId,
           frameId,
-          countWithTagPath,
+          DomStateAssertions.generateKey('xpath', [countWithTagPath]),
         );
 
         let count = (existing?.result as number) ?? 0;

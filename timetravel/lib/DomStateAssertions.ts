@@ -119,17 +119,15 @@ export default class DomStateAssertions {
   public static removeAssertsSharedBetweenStates(states: IFrameAssertions[]): void {
     for (const state of states) {
       for (const [frameId, asserts] of Object.entries(state)) {
-        for (const path of Object.keys(asserts)) {
+        for (const [path, assertion] of Object.entries(asserts)) {
           for (const otherState of states) {
             if (otherState === state) continue;
 
             // TODO: match frames better than just "id" (check frame loaded url/name/id/dom path)
             const otherAsserts = otherState[frameId];
-            if (!otherAsserts) {
-              break;
-            }
+            if (!otherAsserts) continue;
             // if path and result is same, delete
-            if (otherAsserts[path] && asserts[path].result === otherAsserts[path].result) {
+            if (otherAsserts[path] && assertion.result === otherAsserts[path].result) {
               delete otherAsserts[path];
               delete asserts[path];
             }
