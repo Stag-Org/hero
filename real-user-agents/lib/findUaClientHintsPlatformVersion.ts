@@ -27,7 +27,7 @@ export default function findUaClientHintsPlatformVersion(osId: string): string[]
     }
   } else if (osId.startsWith('mac')) {
     for (const release of Object.keys(data.osReleaseDates)) {
-      if (!release.startsWith(`${osId}-`)) continue;
+      if (release !== osId && !release.startsWith(`${osId}-`)) continue;
       const releaseVersion = release.replace(`mac-os-`, '');
       const parts = releaseVersion.split('-');
       uaClientHintsPlatformVersions.push(`${parts[0]}.${parts[1] ?? 0}.${parts[2] ?? 0}`);

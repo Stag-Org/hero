@@ -71,16 +71,17 @@ export function main({
     // a single first line, which never leaks any information
     if (lines.length <= 1) return { stack, stackTraces };
 
-    // First line never leak
-    safeLines.push(lines[0]);
+    // V8 appends one line per call site after the complete error message.
+    const headerLength = Math.max(1, lines.length - stackTraces.length);
+    for (let i = 0; i < headerLength; i++) safeLines.push(lines[i]);
 
-    // stack lines - first line = stackTraces array
-    for (let i = 1; i < lines.length; i++) {
+    for (let i = headerLength; i < lines.length; i++) {
       let line = lines[i];
-      let stackTrace: NodeJS.CallSite | undefined = stackTraces[i - 1];
+      let stackTrace: NodeJS.CallSite | undefined = stackTraces[i - headerLength];
 
-      // First line doesnt count for limit
-      if (safeLines.length > Error.stackTraceLimit && args.applyStackTraceLimit) break;
+      // Only frames count toward the limit.
+      if (safeLines.length - headerLength >= Error.stackTraceLimit && args.applyStackTraceLimit)
+        break;
 
       if (args.fixConsoleStack && line.includes(sourceUrl) && line.includes('console.')) {
         ({ line, stackTrace } = fixConsoleStack(line, stackTrace));
