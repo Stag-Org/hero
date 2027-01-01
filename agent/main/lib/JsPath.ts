@@ -102,23 +102,31 @@ export class JsPath implements IJsPathFunctions {
     return this.runJsPath<number>(`exec`, jsPath).then(x => x.value);
   }
 
-  public getNodePointer<T>(
+  public async getNodePointer<T>(
     jsPath: IJsPath,
-    containerOffset: IPoint = { x: 0, y: 0 },
+    containerOffset?: IPoint,
   ): Promise<IExecJsPathResult<T>> {
     const fnCall = this.getJsPathMethod(jsPath);
     if (fnCall !== getClientRectFnName && fnCall !== getNodePointerFnName) {
       jsPath = [...jsPath, [getNodePointerFnName]];
     }
-    return this.runJsPath<T>(`exec`, jsPath, containerOffset);
+    return this.runJsPath<T>(
+      `exec`,
+      jsPath,
+      containerOffset ?? (await this.frame.getContainerOffset()),
+    );
   }
 
-  public getNodeVisibility(jsPath: IJsPath): Promise<INodeVisibility> {
+  public async getNodeVisibility(jsPath: IJsPath): Promise<INodeVisibility> {
     const fnCall = this.getJsPathMethod(jsPath);
     if (fnCall !== getComputedVisibilityFnName) {
       jsPath = [...jsPath, [getComputedVisibilityFnName]];
     }
-    return this.runJsPath<INodeVisibility>(`exec`, jsPath).then(x => x.value);
+    return this.runJsPath<INodeVisibility>(
+      `exec`,
+      jsPath,
+      await this.frame.getContainerOffset(),
+    ).then(x => x.value);
   }
 
   public simulateOptionClick(jsPath: IJsPath): Promise<IExecJsPathResult<boolean>> {

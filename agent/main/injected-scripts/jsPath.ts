@@ -116,7 +116,7 @@ class ObjectAtPath {
     if (this.isTextNode) {
       return this.objectAtPath.parentElement;
     }
-    return this.objectAtPath as Element;
+    return this.objectAtPath instanceof Element ? this.objectAtPath : undefined;
   }
 
   public get boundingClientRect() {
@@ -127,7 +127,7 @@ class ObjectAtPath {
     if (this._obstructedByElement) return this._obstructedByElement;
     const element = this.closestElement;
     if (!element) return null;
-    const { x, y, width, height } = element.getBoundingClientRect();
+    const { x, y, width, height } = geometryTarget(element).getBoundingClientRect();
     const centerX = round(x + width / 2);
     const centerY = round(y + height / 2);
 
@@ -148,8 +148,13 @@ class ObjectAtPath {
     // adjust coordinates to get more accurate results
     const element = this.closestElement;
     if (!element) return false;
-    const isContained = element.contains(overlapping) || element === overlapping;
-    if (isContained) return false;
+    const target = geometryTarget(element);
+    let hit: Element | null = overlapping;
+    while (hit) {
+      if (target.contains(hit)) return false;
+      const root = hit.getRootNode();
+      hit = root instanceof ShadowRoot ? root.host : null;
+    }
 
     // make sure overlapping element is visible
     const style = getComputedStyle(overlapping);
@@ -231,9 +236,11 @@ class ObjectAtPath {
     visibility.boundingClientRect = rect;
     visibility.hasDimensions = !(rect.width === 0 && rect.height === 0);
     visibility.isOnscreenVertical =
-      rect.y + rect.height > 0 && rect.y < window.innerHeight + this.containerOffset.y;
+      rect.y + rect.height > this.containerOffset.y &&
+      rect.y < window.innerHeight + this.containerOffset.y;
     visibility.isOnscreenHorizontal =
-      rect.x + rect.width > 0 && rect.x < window.innerWidth + this.containerOffset.x;
+      rect.x + rect.width > this.containerOffset.x &&
+      rect.x < window.innerWidth + this.containerOffset.x;
 
     visibility.isVisible =
       visibility.hasCssVisibility &&
@@ -311,7 +318,11 @@ class ObjectAtPath {
   }
 
   public isFocused(): boolean {
-    return this.closestElement === document.activeElement;
+    const element = this.closestElement;
+    const root = element?.getRootNode();
+    return (
+      (root instanceof Document || root instanceof ShadowRoot) && root.activeElement === element
+    );
   }
 
   public toReturnError(error: Error): IExecJsPathResult {
@@ -336,17 +347,7 @@ class ObjectAtPath {
 
     const tag = element.tagName?.toLowerCase();
 
-    // if this is an option, get the rect of the select since option has no position
-    if (element instanceof HTMLOptionElement) {
-      let parent: HTMLElement | null = element;
-      while (parent && !(parent instanceof HTMLSelectElement)) {
-        parent = parent.parentElement;
-      }
-      // an option outside a select (eg in a datalist) keeps its own rect
-      if (parent) element = parent;
-    }
-
-    const rect = element.getBoundingClientRect();
+    const rect = geometryTarget(element).getBoundingClientRect();
     return {
       y: rect.y + this.containerOffset.y,
       x: rect.x + this.containerOffset.x,
@@ -440,6 +441,12 @@ class ObjectAtPath {
     }
     return element;
   }
+}
+
+// A collapsed option has no box. Measure and hit-test the same control, including
+// options inside optgroups. A datalist option has no owning select.
+function geometryTarget(element: Element): Element {
+  return element instanceof HTMLOptionElement ? (element.closest('select') ?? element) : element;
 }
 
 function generateNodePreview(node: Node): string {
