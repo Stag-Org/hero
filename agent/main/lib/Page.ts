@@ -95,6 +95,7 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
   public isClosed = false;
   public readonly isReady: Promise<void>;
   public windowOpenParams?: Protocol.Page.WindowOpenEvent;
+  private pendingWindowOpens?: WindowOpenEvent[];
   public installJsPathIntoIsolatedContext = true;
 
   // tabId is an assigned incremental id
@@ -580,6 +581,7 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
   async reset(): Promise<void> {
     if (this.isClosing || this.closePromise.isResolved) return this.closePromise.promise;
     if (!this.devtoolsSession.isConnected()) return;
+    this.pendingWindowOpens = undefined;
     this.mainFrame.navigations.reset();
     this.networkManager.reset();
     this.framesManager.reset();
@@ -716,6 +718,7 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
     this.networkManager = null as unknown as NetworkManager;
     this.domStorageTracker = null as unknown as DomStorageTracker;
     this.popupInitializeFn = undefined;
+    this.pendingWindowOpens = undefined;
     this.browserContext = null as unknown as BrowserContext;
   }
 
@@ -758,6 +761,8 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
   }
 
   private async initialize(): Promise<void> {
+    // Match in creation order before any popup can finish initializing out of order.
+    const windowOpenParams = this.opener?.pendingWindowOpens?.shift();
     const promises = [
       this.networkManager.initialize().catch(err => err),
       this.framesManager.initialize(this.devtoolsSession).catch(err => err),
@@ -808,10 +813,10 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
         await this.mainFrame.waitOn('frame-loader-created', undefined, 2e3).catch(() => null);
         if (this.isClosed) return;
       }
-      await this.opener.popupInitializeFn(this, this.opener.windowOpenParams);
+      await this.opener.popupInitializeFn(this, windowOpenParams);
       this.logger.stats('Popup initialized', {
         targetId: this.targetId,
-        windowOpenParams: this.opener.windowOpenParams,
+        windowOpenParams,
       });
     }
   }
@@ -859,6 +864,7 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
 
   private onWindowOpen(event: WindowOpenEvent): void {
     this.windowOpenParams = event;
+    (this.pendingWindowOpens ??= []).push(event);
   }
 
   private onJavascriptDialogOpening(dialog: JavascriptDialogOpeningEvent): void {
