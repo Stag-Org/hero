@@ -398,16 +398,34 @@ export default class Frame extends TypedEventEmitter<IFrameEvents> implements IF
   }
 
   public async interact(...interactionGroups: IInteractionGroups): Promise<void> {
-    const timeoutMs = 120e3;
-    const interactionResolvable = new Resolvable<void>(timeoutMs);
+    // Keep the existing overhead allowance in addition to the requested work.
+    // The default typing pace can consume 150 ms per character.
+    let budget = 120e3;
+    for (const group of interactionGroups) {
+      for (const step of group) {
+        if (step.command === 'waitForMillis') budget += Math.max(0, step.delayMillis || 0);
+        if (step.command !== 'type') continue;
+        const delay = Math.max(0, step.keyboardDelayBetween || 0);
+        const perKey = Math.max(200, delay + Math.max(0, step.keyboardKeyupDelay || 0));
+        const commands = step.keyboardCommands ?? [];
+        for (const key of commands) budget += perKey * ('string' in key ? key.string.length : 1);
+        budget += delay * Math.max(0, commands.length - 1);
+      }
+    }
+    const timeoutMs = Math.min(budget, 0x7fffffff);
     await this.navigationsObserver.waitForLoad(LoadStatus.JavascriptReady, {
-      timeoutMs,
+      timeoutMs: 120e3,
       doNotIncrementMarker: true,
     });
-    this.waitTimeouts.push({
+    const interactionResolvable = new Resolvable<void>(
+      timeoutMs,
+      'Timed out waiting for frame interaction after ' + timeoutMs + 'ms',
+    );
+    const registered = {
       timeout: interactionResolvable.timeout,
       reject: interactionResolvable.reject,
-    });
+    };
+    this.waitTimeouts.push(registered);
 
     const cancelForNavigation = new CanceledPromiseError('Frame navigated');
     const cancelOnNavigate = (event: { navigatedInDocument?: boolean }): void => {
@@ -425,6 +443,9 @@ export default class Frame extends TypedEventEmitter<IFrameEvents> implements IF
       throw error;
     } finally {
       if (frameCancelEvent) this.events.off(frameCancelEvent);
+      const index = this.waitTimeouts.indexOf(registered);
+      if (index >= 0) this.waitTimeouts.splice(index, 1);
+      if (registered.timeout) clearTimeout(registered.timeout);
     }
   }
 

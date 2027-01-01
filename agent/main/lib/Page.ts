@@ -450,7 +450,7 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
    * each event; it evaluates once per document, and never in headless Chrome.
    */
   async waitForInputReady(): Promise<void> {
-    if (!this.browserContext.browser.engine.isHeaded || this.isClosing || this.activeDialog) return;
+    if (this.isClosing || this.activeDialog || !this.browserContext.browser.engine.isHeaded) return;
     const frame = this.mainFrame;
     if (!frame) return;
     const loaderId = frame.activeLoaderId ?? '';
