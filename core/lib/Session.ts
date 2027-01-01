@@ -870,7 +870,10 @@ export default class Session
       event.error,
     );
     // don't broadcast intercepted resources
-    if (event.type === 'mitm-response' && !event.requestProcessingDetails.wasIntercepted) {
+    if (
+      (event.type === 'mitm-response' || event.type === 'browser-loaded') &&
+      !event.requestProcessingDetails.wasIntercepted
+    ) {
       const tab = event.tabId ? this.tabsById.get(event.tabId) : undefined;
       tab?.emit('resource', event.resource);
     }
