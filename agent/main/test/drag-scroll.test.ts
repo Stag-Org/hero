@@ -18,6 +18,9 @@ function fixture() {
   const frame = {
     logger: { createChild: () => ({}) },
     hooks: {},
+    // No DOM is installed in this wheel fixture. Element scrolling must
+    // fall back to the wheel when the target cannot be resolved.
+    evaluate: async () => false,
     page: { mouse },
     waitForScrollStop: async () => {},
   };
