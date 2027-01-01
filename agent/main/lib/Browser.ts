@@ -47,6 +47,7 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
   // the default (non-incognito) context is stored under undefined
   public readonly browserContextsById = new Map<string | undefined, BrowserContext>();
   public hooks: IBrowserHooks = {};
+  public readonly configuration: Promise<void>;
   public get name(): string {
     if (!this.version) return 'Unlaunched';
     return this.version.product.split('/').shift() ?? 'Unknown';
@@ -151,10 +152,11 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
     this.applyDefaultLaunchArgs(browserUserConfig);
     this.setUserDataDir();
 
-    if (hooks) {
-      this.hooks = hooks;
-      hooks.onNewBrowser?.(this, browserUserConfig);
-    }
+    if (hooks) this.hooks = hooks;
+    // Call synchronously for existing hooks, but keep their returned promise for
+    // pool matching and direct launches. Construction can precede launch by a turn.
+    this.configuration = Promise.resolve(hooks?.onNewBrowser?.(this, browserUserConfig));
+    void this.configuration.catch(() => null);
   }
 
   public async connect(transport: IConnectionTransport): Promise<Browser> {
@@ -166,6 +168,7 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
     this.isLaunchStarted = true;
     try {
       this.connection = new Connection(transport);
+      await this.configuration;
       this.devtoolsSession = this.connection.rootSession;
       this.bindDevtoolsEvents();
       this.connection.on('on-attach', this.emit.bind(this, 'new-session'));
@@ -195,6 +198,9 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
     let processEnv: NodeJS.ProcessEnv | undefined;
     try {
       this.isLaunchStarted = true;
+      await this.configuration;
+      if (this.isShuttingDown)
+        throw new CanceledPromiseError('Browser closed during configuration');
       await this.engine.verifyLaunchable?.();
       await prepareMacChromeBundle(this.engine);
       processEnv = await this.getProcessEnv();
