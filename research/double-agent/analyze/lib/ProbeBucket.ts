@@ -17,6 +17,7 @@ export default class ProbeBucket {
   public scorer: string;
   // user agents for which these probes are optional: only some of the user agent's reference profiles have them
   public optionalUserAgentIds: string[];
+  public absentCheckIds: Record<string, string[]> = {};
 
   constructor(
     id: string,
@@ -36,7 +37,7 @@ export default class ProbeBucket {
     this.matcher = matcher;
     this.scorer = scorer;
     this.probes = probes;
-    if (probes.some((x) => x.checkType !== checkType)) {
+    if (probes.some(x => x.checkType !== checkType)) {
       throw new Error('Probes within a ProbeBucket must share the same CheckType');
     }
   }
@@ -49,7 +50,8 @@ export default class ProbeBucket {
       userAgentIds: this.userAgentIds,
       matcher: this.matcher,
       scorer: this.scorer,
-      probeIds: this.probes.map((p) => p.id),
+      ...(Object.keys(this.absentCheckIds).length ? { absentCheckIds: this.absentCheckIds } : {}),
+      probeIds: this.probes.map(p => p.id),
       ...(this.optionalUserAgentIds.length
         ? { optionalUserAgentIds: this.optionalUserAgentIds }
         : {}),
@@ -80,10 +82,10 @@ export default class ProbeBucket {
   }
 
   public static load(probeBucketObj: any, probesById: { [id: string]: Probe }): ProbeBucket {
-    const probes = probeBucketObj.probeIds.map((id) => probesById[id]);
+    const probes = probeBucketObj.probeIds.map(id => probesById[id]);
     const { id, layerId, checkType, userAgentIds, matcher, scorer, optionalUserAgentIds } =
       probeBucketObj;
-    return new this(
+    const bucket = new this(
       id,
       layerId,
       checkType,
@@ -93,6 +95,8 @@ export default class ProbeBucket {
       probes,
       optionalUserAgentIds,
     );
+    bucket.absentCheckIds = probeBucketObj.absentCheckIds ?? {};
+    return bucket;
   }
 }
 

@@ -14,6 +14,8 @@ import ProbeBucket from './lib/ProbeBucket';
 import Layer from './lib/Layer';
 
 interface IResult {
+  sessionKey?: string;
+  missingData?: boolean;
   userAgentId: string;
   flags: IResultFlag[];
 }
@@ -58,7 +60,9 @@ export default class Analyze {
     const incomplete: string[] = [];
     this.incompleteByUserAgentId[userAgentId] = incomplete;
     const profileDir = Path.join(individualsDir, userAgentId, 'raw-data');
-    const profilePathsMap = extractProfilePathsMap(profileDir, userAgentId);
+    const profilePathsMap = Fs.existsSync(profileDir)
+      ? extractProfilePathsMap(profileDir, userAgentId)
+      : {};
     const file = Path.join(individualsDir, userAgentId, 'assignment.json');
     const assigned = Fs.existsSync(file)
       ? JSON.parse(Fs.readFileSync(file, 'utf8')).pagesByPlugin
@@ -82,7 +86,7 @@ export default class Analyze {
       const profile = importProfile<IBaseProfile>(profilePath);
 
       const flags = plugin.runIndividual(profile);
-      this.resultsMap.byUserAgentId[userAgentId].push(...flags);
+      for (const flag of flags) this.resultsMap.byUserAgentId[userAgentId].push(flag);
     }
 
     return this.resultsMap.byUserAgentId[userAgentId];
@@ -91,25 +95,37 @@ export default class Analyze {
   public addOverTime(sessionsDir: string, pickType: IUserAgentToTestPickType): IResult[] {
     const plugins = loadAllPlugins(this.probesDataDir);
     if (!Fs.existsSync(sessionsDir)) return [];
-    const dirNames = Fs.readdirSync(sessionsDir)
-      .filter(x => x.startsWith(pickType))
-      .sort();
-
-    for (const dirName of dirNames) {
-      const userAgentId = dirName.match(/^[^:]+:(.+)$/)[1];
+    const sessions = Fs.readdirSync(sessionsDir, { withFileTypes: true })
+      .filter(
+        x => x.isDirectory() && x.name.startsWith(pickType + '-') && /^[a-z]+-\d+:.+$/.test(x.name),
+      )
+      .map(x => x.name)
+      .sort()
+      .map(sessionKey => {
+        const userAgentId = sessionKey.slice(sessionKey.indexOf(':') + 1);
+        const profileDir = Path.join(sessionsDir, sessionKey, 'raw-data');
+        const paths = Fs.existsSync(profileDir)
+          ? extractProfilePathsMap(profileDir, userAgentId)
+          : {};
+        return { sessionKey, userAgentId, paths };
+      });
+    const counts = new Map(
+      plugins
+        .filter(p => p.runOverTime)
+        .map(p => [p.id, sessions.filter(s => s.paths[p.id]?.[s.userAgentId]).length]),
+    );
+    const results = (this.resultsMap.byPickType[pickType] = [] as IResult[]);
+    for (const { sessionKey, userAgentId, paths } of sessions) {
       const flags: IResultFlag[] = [];
-      const profileDir = Path.join(sessionsDir, dirName, 'raw-data');
-      const profilePathsMap = extractProfilePathsMap(profileDir, userAgentId);
+      let missingData = true;
       for (const plugin of plugins) {
-        if (!profilePathsMap[plugin.id] || !profilePathsMap[plugin.id][userAgentId]) continue;
-        const profilePath = profilePathsMap[plugin.id][userAgentId];
-        const profile = importProfile<IBaseProfile>(profilePath);
-
-        if (plugin.runOverTime) {
-          flags.push(...plugin.runOverTime(profile, dirNames.length));
-        }
+        const path = paths[plugin.id]?.[userAgentId];
+        if (!path || !plugin.runOverTime) continue;
+        const profile = importProfile<IBaseProfile>(path);
+        for (const flag of plugin.runOverTime(profile, counts.get(plugin.id))) flags.push(flag);
+        missingData = false;
       }
-      this.resultsMap.byPickType[pickType].push({ userAgentId, flags });
+      results.push({ sessionKey, userAgentId, flags, missingData });
     }
 
     return this.resultsMap.byPickType[pickType];
@@ -145,12 +161,15 @@ export default class Analyze {
       for (const sessionResult of this.resultsMap.byPickType[pickType]) {
         const { userAgentId, flags } = sessionResult;
         const humanScoreIndividual = humanScoreMap.individualByUserAgentId[userAgentId];
-        const humanScoreOverTime = flags.reduce(
-          (score, flag) => Math.min(score, flag.humanScore),
-          100,
-        );
+        const humanScoreOverTime = sessionResult.missingData
+          ? null
+          : flags.reduce((score, flag) => Math.min(score, flag.humanScore), 100);
         let humanScoreTotal: number | null = null;
-        if (humanScoreIndividual !== null && humanScoreIndividual !== undefined) {
+        if (
+          humanScoreOverTime !== null &&
+          humanScoreIndividual !== null &&
+          humanScoreIndividual !== undefined
+        ) {
           // the lower of the two, like the scores it is made of: individual + overTime / 2 was never below the
           // individual score, so failed over-time checks never lowered a session's total (#228)
           humanScoreTotal = Math.min(humanScoreIndividual, humanScoreOverTime);
@@ -226,7 +245,7 @@ export interface ISessionScore {
   userAgentId: string;
   humanScore: {
     individual: number | null;
-    overTime: number;
+    overTime: number | null;
     total: number | null;
   };
 }

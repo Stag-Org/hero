@@ -30,6 +30,7 @@ export default class ProbeBucketGenerator {
     // several machines can profile one user agent: a probe only some of them made is optional for it
     const profileKeysByUserAgentId = new Map<string, Set<string>>();
     const profileKeysBySignatureAndUserAgentId = new Map<string, Set<string>>();
+    const profilesByCheckId = new Map<string, Set<string>>();
     for (const check of meta.checks) {
       const signature = check.signature;
       probesByCheckSignature[signature] =
@@ -42,6 +43,9 @@ export default class ProbeBucketGenerator {
           profileKeysByUserAgentId.set(userAgentId, new Set());
         }
         profileKeysByUserAgentId.get(userAgentId).add(profileKey);
+        const idKey = JSON.stringify([userAgentId, check.id]);
+        if (!profilesByCheckId.has(idKey)) profilesByCheckId.set(idKey, new Set());
+        profilesByCheckId.get(idKey).add(profileKey);
         const key = `${signature}\n${userAgentId}`;
         if (!profileKeysBySignatureAndUserAgentId.has(key)) {
           profileKeysBySignatureAndUserAgentId.set(key, new Set());
@@ -153,6 +157,15 @@ export default class ProbeBucketGenerator {
         group.optionalUserAgentIds,
       );
 
+      // Different values in all references still require that the check exists.
+      for (const user of group.optionalUserAgentIds) {
+        const absent = [...new Set(probes.map(p => p.check.id))].filter(
+          id =>
+            profilesByCheckId.get(JSON.stringify([user, id]))?.size <
+            profileKeysByUserAgentId.get(user).size,
+        );
+        if (absent.length) probeBucket.absentCheckIds[user] = absent;
+      }
       this.probeBuckets.push(probeBucket);
       this.probeBucketCount += 1;
       this.probeCount += group.checkSignatures.length;
