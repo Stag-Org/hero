@@ -1,3 +1,5 @@
+import Plugin from '../lib/Plugin';
+import ProbeBucket from '../lib/ProbeBucket';
 import * as Fs from 'fs';
 import * as Os from 'os';
 /* eslint-disable global-require */
@@ -131,8 +133,38 @@ test('a failed over-time check lowers the session total (#228)', () => {
       { userAgentId, flags: [] },
     ];
     const scores = analyze.generateTestResults();
+    expect(scores.total.random).toBeNull();
+    analyze.resultsMap.byPickType.random=[{userAgentId:'unassigned',flags:[]}];
+    expect(JSON.parse(JSON.stringify(analyze.generateTestResults())).sessionsByPickType.random[0].humanScore.individual).toBeNull();
+    analyze.addOverTime(Path.join(dir,'absent'),'random');
+    expect(analyze.generateTestResults().sessionsByPickType.random).toEqual([]);
     expect(scores.sessionsByPickType.popular.map((x: any) => x.humanScore.total)).toEqual([0, 100]);
   } finally {
     Fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('new layers restart bucket numbering and keep IDs unique per layer',()=>{
+ const layer=()=>({id:'example',key:'zztest',pluginId:'example'} as any);
+ const make=(l:any)=>ProbeBucket.create(l,[{} as any],[],class {} as any,class {} as any).id;
+ const first=layer();
+ const id=make(first);
+ expect(make(first)).not.toBe(id);
+ expect(make(layer())).toBe(id);
+});
+
+test('a missing value does not blame another matching member of the same check', () => {
+  const plugin = Object.create(Plugin.prototype);
+  plugin.layers = [{ key: 'example', id: 'one' }];
+  plugin.probeBuckets = [{
+    layerId: 'one', userAgentIds: [],
+    probes: ['a','b','c'].map(signature => ({
+      checkType: 'Individual',
+      check: { signature, id: 'group', generateHumanScore: value => value ? 100 : 0 },
+    })),
+  }];
+  for (const values of [['a','b'],['b','a'],['a']]) {
+    const flags = plugin.runProbes('example','test',values.map(signature => ({ id:'group', signature })));
+    expect(flags.at(-1)).toMatchObject({checkSignature:'c',invalidCheckSignature:'[None Provided]'});
   }
 });
