@@ -5,6 +5,21 @@ import * as Path from 'path';
 import { Browser, Pool } from '../index';
 import IConnectionTransport from '../interfaces/IConnectionTransport';
 
+test('reusing a running browser engine does not reuse its temporary profile', () => {
+  for (const engine of [
+    BrowserUtils.defaultBrowserEngine,
+    { ...BrowserUtils.defaultBrowserEngine, launchArguments: [] },
+  ]) {
+    const first = new Browser(engine);
+    const second = new Browser(first.engine);
+    expect(second.engine.userDataDir).not.toBe(first.engine.userDataDir);
+    expect(second.engine.launchArguments).not.toContain(
+      `--user-data-dir=${first.engine.userDataDir}`,
+    );
+    expect(second.isEqualEngine(first.engine)).toBe(true);
+  }
+});
+
 test('failed connect rejects concurrent waiters and disposes the partial connection', async () => {
   const browser = new Browser(BrowserUtils.defaultBrowserEngine);
   const transport: IConnectionTransport = {

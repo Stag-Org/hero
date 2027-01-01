@@ -32,6 +32,8 @@ import TargetInfo = Protocol.Target.TargetInfo;
 const { log } = Log(module);
 
 const instanceId = nanoid(5);
+// Reusing an engine should reuse configuration, never another live browser's temporary profile.
+const generatedProfiles = new WeakMap<IBrowserEngine, string>();
 
 let browserIdCounter = 0;
 
@@ -117,10 +119,17 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
   ) {
     super();
     this.engine = engine;
-    // if chrome engine, make a copy
+    const generated = generatedProfiles.get(engine);
     if (engine instanceof ChromeEngine) {
       this.engine = new ChromeEngine(engine.source);
-      this.engine.userDataDir = engine.userDataDir;
+      if (engine.userDataDir !== generated) this.engine.userDataDir = engine.userDataDir;
+    } else if (generated) {
+      this.engine = Object.assign(Object.create(Object.getPrototypeOf(engine)), engine, {
+        userDataDir: engine.userDataDir === generated ? undefined : engine.userDataDir,
+        launchArguments: engine.launchArguments.filter(
+          arg => arg !== `--user-data-dir=${generated}`,
+        ),
+      });
     }
     this.id = String((browserIdCounter += 1));
     browserUserConfig ??= {};
@@ -362,7 +371,12 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
     // TODO order can mess this up, but sorting this can also alter it?
     for (let i = 0; i < engine.launchArguments.length; i += 1) {
       const launchArg = engine.launchArguments[i];
-      if (launchArg.startsWith('--user-data-dir=')) continue;
+      if (
+        this.temporaryProfile &&
+        generatedProfiles.has(engine) &&
+        launchArg.startsWith('--user-data-dir=')
+      )
+        continue;
       if (this.engine.launchArguments[i] !== launchArg) return false;
     }
     return true;
@@ -422,6 +436,7 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
         `${instanceId}-${this.id}-${this.engine.fullVersion.replace(/\./g, '-')}`,
       );
       this.engine.userDataDir = this.temporaryProfile;
+      generatedProfiles.set(this.engine, this.temporaryProfile);
     }
     args.push(`--user-data-dir=${this.engine.userDataDir}`);
   }
