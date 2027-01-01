@@ -1048,6 +1048,12 @@ importers:
 
   v26:
     dependencies:
+      '@stag-org/ad-blocker-plugin':
+        specifier: 2.0.0-alpha.41
+        version: link:../plugins/ad-blocker
+      '@stag-org/awaited-dom':
+        specifier: 2.0.0-alpha.41
+        version: link:../awaited-dom
       '@stag-org/commons':
         specifier: 2.0.0-alpha.41
         version: link:../commons
@@ -1066,6 +1072,12 @@ importers:
       '@stag-org/hero-core':
         specifier: 2.0.0-alpha.41
         version: link:../core
+      '@stag-org/hero-interfaces':
+        specifier: 2.0.0-alpha.41
+        version: link:../interfaces
+      '@stag-org/hero-mcp':
+        specifier: 2.0.0-alpha.41
+        version: link:../mcp
       '@stag-org/hero-playground':
         specifier: 2.0.0-alpha.41
         version: link:../playground

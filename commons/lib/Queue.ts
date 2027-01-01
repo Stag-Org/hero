@@ -52,19 +52,23 @@ export default class Queue<TResult = any> extends TypedEventEmitter<{
   ) {
     super();
     if (concurrency) this.concurrency = concurrency;
-    if (abortSignal) {
-      // clear the queue and throw if the query is aborted
-      abortSignal.addEventListener('abort', () => {
-        this.stop(new CodeError('Query aborted', 'ERR_QUERY_ABORTED'));
-      });
-    }
     void this.idlePromise.then(() => this.emit('idle'));
+    if (abortSignal) {
+      const abort = (): void => this.stop(new CodeError('Query aborted', 'ERR_QUERY_ABORTED'));
+      if (abortSignal.aborted) abort();
+      else abortSignal.addEventListener('abort', abort, { once: true });
+    }
   }
 
   public run<T>(
     cb: AsyncCallback<T>,
     options?: { timeoutMillis?: number; priority?: number | bigint },
   ): Promise<T> {
+    if (this.stopDequeuing) {
+      return Promise.reject(
+        this.abortPromise.resolved ?? new CanceledPromiseError('Canceling Queue Item'),
+      );
+    }
     const priority = BigInt(options?.priority ?? 0);
     const promise = createPromise<T>(options?.timeoutMillis);
     const entry: IQueueEntry = {
@@ -96,6 +100,8 @@ export default class Queue<TResult = any> extends TypedEventEmitter<{
 
   public stop(error?: CanceledPromiseError): void {
     const canceledError = error ?? new CanceledPromiseError('Canceling Queue Item');
+    this.stopDequeuing = true;
+    clearTimeout(this.idleTimout);
     this.abortPromise.resolve(canceledError);
     while (this.queue.length) {
       const next = this.queue.shift();
@@ -105,6 +111,7 @@ export default class Queue<TResult = any> extends TypedEventEmitter<{
       next.promise.promise.catch(() => null);
       this.reject(next, canceledError);
     }
+    if (!this.activeCount) this.idlePromise.resolve();
     this.emit('stopped', { error });
   }
 
@@ -175,7 +182,10 @@ export default class Queue<TResult = any> extends TypedEventEmitter<{
     clearTimeout(this.idleTimout);
 
     if (!this.canRunMoreConcurrently()) return;
-    if (this.stopDequeuing) return;
+    if (this.stopDequeuing) {
+      if (!this.activeCount && !this.queue.length) this.idlePromise.resolve();
+      return;
+    }
 
     let next = this.queue.shift();
     // an entry that settled while it waited (its timeout expired) has no caller left: don't run it

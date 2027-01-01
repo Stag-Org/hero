@@ -21,8 +21,8 @@ export default class XPathGenerator {
     return `count(${path})`;
   }
 
-  countTagsWithText(tag: string, text: string): string {
-    return `count(//${tag}[text()="${text}"])`;
+  countTagsWithText(tag: string | DomNode, text: string): string {
+    return `count(//${typeof tag === 'string' ? tag : this.step(tag)}[text()=${literal(text)}])`;
   }
 
   textContent(path: string): string {
@@ -33,21 +33,29 @@ export default class XPathGenerator {
     let newPath = basePath;
     if (domNode.attributes) {
       for (const [name, value] of Object.entries(domNode.attributes)) {
-        newPath += `[@${name}="${value}"]`;
+        newPath += value === null ? `[not(@${name})]` : `[@${name}=${literal(value)}]`;
       }
     }
     return newPath;
   }
 
   getIdPath(domNode: DomNode): string {
-    return `//${domNode.tagName}[@id="${domNode.id}"]`;
+    return `//${this.step(domNode)}[@id=${literal(domNode.id ?? '')}]`;
+  }
+
+  private step(node: DomNode): string {
+    if (!node.namespaceUri) return node.tagName ?? '*';
+    const name = node.tagName?.split(':').pop() ?? '';
+    return `*[local-name()=${literal(name)} and namespace-uri()=${literal(node.namespaceUri)}]`;
   }
 
   private getNodeRelativePath(domNode: DomNode, includeTagIndex = true): string {
-    let nodePath = `/${domNode.tagName}`;
+    let nodePath = `/${this.step(domNode)}`;
     const parent = domNode.parentNode;
     if (parent && includeTagIndex) {
-      const siblingsOfTag = parent.children.filter(x => x.tagName === domNode.tagName);
+      const siblingsOfTag = parent.children.filter(
+        x => x.tagName === domNode.tagName && x.namespaceUri === domNode.namespaceUri,
+      );
       if (siblingsOfTag.length > 1) {
         nodePath += `[${siblingsOfTag.indexOf(domNode) + 1}]`;
       }
@@ -67,4 +75,11 @@ export default class XPathGenerator {
     }
 })`;
   }
+}
+
+function literal(value: string): string {
+  if (!value.includes('"')) return `"${value}"`;
+  if (!value.includes("'")) return `'${value}'`;
+  const parts = value.split('"').map(part => `"${part}"`);
+  return `concat(${parts.join(`, '"', `)})`;
 }

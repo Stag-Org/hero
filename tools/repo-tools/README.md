@@ -20,6 +20,8 @@ Packages, because its server builds `research/double-agent/` without the rest of
 - `bin/paths.js`: rewrites paths in the built files so they point into the build tree
   (`adjustPaths.js`).
 - `bin/version-bump.js` (`pnpm run version:bump`) and `bin/version-check.js` (`pnpm run version:check`).
+  The check reports mismatches without writing manifests. Run `pnpm run version:fix` to update
+  workspace dependency pins, including optional dependencies and build or distribution overrides.
   `version-bump` runs `pnpm exec lerna version`, so the project must declare both `@lerna-lite/cli` (the
   `lerna` command) and `@lerna-lite/version`: an isolated install links only declared packages' commands (#373).
 - `bin/release-version-check.js`: the Release workflow's check that every package a release

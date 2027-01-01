@@ -1,5 +1,10 @@
 import '@stag-org/commons/lib/SourceMapSupport';
-import DefaultHero, { ConnectionToHeroCore, IHeroCreateOptions } from '@stag-org/hero';
+import DefaultHero, {
+  ConnectionToHeroCore,
+  IHeroCreateOptions,
+  HeroReplay as ClientReplay,
+  IHeroReplayCreateOptions,
+} from '@stag-org/hero';
 import Core from '@stag-org/hero-core';
 import TransportBridge from '@stag-org/net/lib/TransportBridge';
 
@@ -46,5 +51,16 @@ export default class Hero extends DefaultHero {
       }
     });
     return this.closingPlayground;
+  }
+}
+
+export class HeroReplay extends ClientReplay {
+  constructor(options: IHeroReplayCreateOptions) {
+    // Explicit connections and existing clients keep their own lifecycle.
+    super(
+      'hero' in options || ('connectionToCore' in options && options.connectionToCore)
+        ? options
+        : { hero: new Hero({ ...options } as IHeroCreateOptions) },
+    );
   }
 }

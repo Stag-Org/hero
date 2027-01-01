@@ -28,7 +28,7 @@ export default class MirrorContext {
       options,
       logger,
       deviceProfile: options?.userProfile?.deviceProfile,
-      id: sessionId,
+      // Let the pool assign an independent agent ID even for a live recording.
     });
 
     const _ = new CorePlugins(

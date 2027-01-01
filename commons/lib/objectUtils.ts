@@ -23,10 +23,7 @@ export function omit<T, Keys extends keyof T & string>(
   return result;
 }
 
-export function pick<T, Keys extends keyof T & string>(
-  object: T,
-  keys: Keys[],
-): Pick<T, Exclude<keyof T, Keys>> {
+export function pick<T, Keys extends keyof T & string>(object: T, keys: Keys[]): Pick<T, Keys> {
   const source: Record<string, unknown> = Object(object);
   const result = {} as any;
 
