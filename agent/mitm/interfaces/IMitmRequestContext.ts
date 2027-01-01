@@ -9,6 +9,8 @@ import ResourceState from './ResourceState';
 
 export default interface IMitmRequestContext extends IHttpResourceLoadDetails {
   connectTimeoutMillis?: number;
+  /** A direct request may expire during socket assignment or a hook. */
+  requestCanceled?: boolean;
   // null for requests the browser made without the proxy, and after the request is cleaned up
   clientToProxyRequest: http.IncomingMessage | http2.Http2ServerRequest | null;
   cacheHandler: CacheHandler | null;

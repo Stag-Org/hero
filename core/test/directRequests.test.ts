@@ -462,3 +462,54 @@ function summarizeClientHello(record: Buffer): { ciphers: number[]; extensions: 
   // Chrome shuffles extension order on every connection
   return { ciphers, extensions: extensions.sort((a, b) => a - b) };
 }
+
+test.each(['POST', 'DELETE'])(
+  'direct %s delivers full bodies under a small recording limit',
+  async method => {
+    let received = '';
+    const server = await Helpers.runHttp2Server((req, res) => {
+      req.on('data', chunk => {
+        received += chunk.toString();
+      });
+      req.on('end', () => res.end('complete reply'));
+    });
+    const { session } = await createSession({ mode: 'browserless' });
+    session.mitmRequestSession.maxRecordedBodyBytes = 3;
+    const result = await session.request(server.baseUrl + '/', { method, body: 'complete upload' });
+    expect(received).toBe('complete upload');
+    expect(result.body.toString()).toBe('complete reply');
+    session.db.flush();
+    const row = session.db.resources.all().find(x => x.id === result.id)!;
+    expect(row.responseBodyTooLargeToRecord).toBe(1);
+    expect(row.requestPostDataTooLargeToRecord).toBe(1);
+    expect(row.responseData).toBeFalsy();
+    expect(row.requestPostData).toBeFalsy();
+  },
+);
+
+test('a delayed hook cannot dispatch a timed out direct request', async () => {
+  const received = vi.fn();
+  const server = await Helpers.runHttpsServer((_req, res) => {
+    received();
+    res.end('late');
+  });
+  const { session } = await createSession({ mode: 'browserless' });
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => {
+    release = resolve;
+  });
+  const beforeHttpRequest = vi.fn(async () => {
+    await gate;
+  });
+  session.mitmRequestSession.hook({ beforeHttpRequest });
+  try {
+    await expect(session.request(server.baseUrl + '/', { timeoutMs: 1000 })).rejects.toThrow(
+      /timeout/i,
+    );
+    expect(beforeHttpRequest).toHaveBeenCalled();
+  } finally {
+    release();
+  }
+  await new Promise(resolve => setTimeout(resolve, 100));
+  expect(received).not.toHaveBeenCalled();
+});
