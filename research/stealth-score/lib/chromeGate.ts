@@ -69,7 +69,7 @@ function worseThanControl(comparison: IComparison): Set<string> {
 
 const keyOf = (x: IComparison): string => `${x.detector} (${x.profile})`;
 
-export function compareRuns(current: IRun, candidate: IRun): IGateResult {
+export function compareRuns(current: IRun, candidate: IRun, required: string[] = []): IGateResult {
   const lines: IGateLine[] = [];
   const candidateByKey = new Map(candidate.comparisons.map(x => [keyOf(x), x]));
   const currentKeys = new Set(current.comparisons.map(keyOf));
@@ -101,16 +101,22 @@ export function compareRuns(current: IRun, candidate: IRun): IGateResult {
       missingBefore: true,
     });
   }
+  for (const key of required) {
+    if (!lines.some(line => line.key === key))
+      lines.push({ key, missing: true, missingBefore: true, added: [], gone: [] });
+  }
   const emptyCurrent = !current.comparisons.some(x => !x.informational);
   const passed =
     !emptyCurrent &&
+    !current.runErrors.length &&
+    !current.missingFiles.length &&
     !candidate.missingFiles.length &&
     !candidate.runErrors.length &&
     lines.every(x => !x.missing && !x.missingBefore && !x.added.length);
   return {
     lines,
     emptyCurrent,
-    runErrors: candidate.runErrors.length,
+    runErrors: candidate.runErrors.length + current.runErrors.length,
     missingFiles: candidate.missingFiles,
     passed,
   };
@@ -155,7 +161,10 @@ if (require.main === module) {
     console.error(`No reports for the current default: ${current.missingFiles.join(', ')}`);
     process.exit(2);
   }
-  const result = compareRuns(current, candidate);
+  const required = ['rebrowser', 'creepjs', 'botd', 'doubleagent'].flatMap(name =>
+    ['windows-11', 'mac-os-15'].map(profile => name + ' (' + profile + ')'),
+  );
+  const result = compareRuns(current, candidate, required);
   // biome-ignore lint/suspicious/noConsole: prints to the console on purpose
   console.log(gateSummary(current, candidate, result));
   process.exitCode = result.passed ? 0 : 1;
