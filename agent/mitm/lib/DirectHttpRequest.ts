@@ -142,6 +142,9 @@ export default class DirectHttpRequest {
       ctx.events.on(request, 'error', reject);
       if (ctx.isServerHttp2) {
         const stream = request as http2.ClientHttp2Stream;
+        ctx.events.once(stream, 'trailers', (headers: http2.IncomingHttpHeaders) => {
+          ctx.responseTrailers = { ...headers } as IHttpHeaders;
+        });
         ctx.events.once(stream, 'close', () =>
           reject(new Error(`HTTP/2 stream closed before a response (code ${stream.rstCode})`)),
         );
@@ -227,13 +230,6 @@ export default class DirectHttpRequest {
     const response = ctx.serverToProxyResponse;
     if (!response) throw new Error('No response to read');
     ctx.setState(ResourceState.WriteProxyToClientResponseBody);
-
-    if (!(response instanceof http.IncomingMessage)) {
-      ctx.events.once(response, 'trailers', (headers: http2.IncomingHttpHeaders) => {
-        // node leaves no header undefined in a received header map
-        ctx.responseTrailers = { ...headers } as IHttpHeaders;
-      });
-    }
 
     ctx.responseBodySize = 0;
     ctx.responseBodyStream = response;

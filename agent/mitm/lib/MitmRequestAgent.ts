@@ -17,6 +17,7 @@ import EventSubscriber from '@stag-org/commons/lib/EventSubscriber';
 import IMitmRequestContext from '../interfaces/IMitmRequestContext';
 import MitmRequestContext from './MitmRequestContext';
 import RequestSession from '../handlers/RequestSession';
+import { requestPath } from './Utils';
 import HeadersHandler from '../handlers/HeadersHandler';
 import ResourceState from '../interfaces/ResourceState';
 import SocketPool from './SocketPool';
@@ -74,7 +75,7 @@ export default class MitmRequestAgent {
 
     const requestSettings: https.RequestOptions = {
       method: ctx.method,
-      path: url.pathname + url.search,
+      path: requestPath(url),
       host: url.hostname,
       port: url.port || (ctx.isSSL ? 443 : 80),
       headers: ctx.requestHeaders,
