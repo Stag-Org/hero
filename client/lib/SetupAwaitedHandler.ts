@@ -141,12 +141,17 @@ export async function getAwaitedState<TClass>(
 }
 
 // the nested paths created here: no other object is sent as one
-const jsPathArgs = new WeakSet<object>();
+// Keep ownership off the wire. A lazy method path can be reused after its
+// arguments have already been converted to nested paths.
+const jsPathArgs = new WeakMap<object, Promise<CoreFrameEnvironment> | undefined>();
 
-export function getAwaitedPathAsMethodArg(awaitedPath: AwaitedPath): { $$jsPath: IJsPath } {
+export function getAwaitedPathAsMethodArg(
+  awaitedPath: AwaitedPath,
+  owner?: Promise<CoreFrameEnvironment>,
+): { $$jsPath: IJsPath } {
   const arg = { $$jsPath: awaitedPath.toJSON() };
   convertJsPathArgs(arg.$$jsPath);
-  jsPathArgs.add(arg);
+  jsPathArgs.set(arg, owner);
   return arg;
 }
 
@@ -168,7 +173,10 @@ export function createInstanceWithNodePointer<TClass>(
   return element;
 }
 
-const { getState: getAwaitedPathState } = StateMachine<any, { awaitedPath?: AwaitedPath }>();
+const { getState: getAwaitedPathState } = StateMachine<
+  any,
+  { awaitedPath?: AwaitedPath; awaitedOptions?: IAwaitedOptions }
+>();
 
 export function convertJsPathArgs(path: IJsPath): void {
   for (const part of path) {
@@ -181,9 +189,9 @@ export function convertJsPathArgs(path: IJsPath): void {
         if (Array.isArray(param)) {
           convertJsPathArgs(param);
         } else {
-          const awaitedPath = getAwaitedPathState(param)?.awaitedPath;
+          const { awaitedPath, awaitedOptions } = getAwaitedPathState(param);
           if (awaitedPath) {
-            part[i] = getAwaitedPathAsMethodArg(awaitedPath);
+            part[i] = getAwaitedPathAsMethodArg(awaitedPath, awaitedOptions?.coreFrame);
           } else if (param && '$$jsPath' in param && !jsPathArgs.has(param)) {
             throw new TypeError(
               "A method argument can't have a $$jsPath property: Hero uses it to send a node as a nested path.",
@@ -195,12 +203,32 @@ export function convertJsPathArgs(path: IJsPath): void {
   }
 }
 
+function collectArgumentFrames(path: IJsPath, frames: Set<Promise<CoreFrameEnvironment>>): void {
+  for (const step of path) {
+    if (!Array.isArray(step)) continue;
+    for (const arg of step) {
+      if (Array.isArray(arg)) collectArgumentFrames(arg, frames);
+      else if (arg && typeof arg === 'object' && jsPathArgs.has(arg)) {
+        const owner = jsPathArgs.get(arg);
+        if (owner) frames.add(owner);
+        collectArgumentFrames((arg as { $$jsPath: IJsPath }).$$jsPath, frames);
+      }
+    }
+  }
+}
+
 export async function execJsPath<T>(
   coreFrame: CoreFrameEnvironment,
   awaitedOptions: IAwaitedOptions,
   path: IJsPath,
 ): Promise<IExecJsPathResult<T>> {
   convertJsPathArgs(path);
+  const owners = new Set<Promise<CoreFrameEnvironment>>();
+  collectArgumentFrames(path, owners);
+  owners.delete(awaitedOptions.coreFrame);
+  if (owners.size && (await Promise.all(owners)).some(owner => owner !== coreFrame)) {
+    throw new TypeError('A DOM method cannot use a node from another frame.');
+  }
   return await coreFrame.execJsPath<T>(path);
 }
 
