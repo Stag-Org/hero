@@ -1,4 +1,5 @@
 import { bindFunctions } from '@stag-org/commons/lib/utils';
+import TypeSerializer from '@stag-org/commons/lib/TypeSerializer';
 import Timer from '@stag-org/commons/lib/Timer';
 import Resolvable from '@stag-org/commons/lib/Resolvable';
 import { IJsPath } from '@stag-org/js-path';
@@ -239,12 +240,18 @@ export default class DomStateHandler {
       (meta, command, ...args) => {
         const record = [meta.frameId, command, args] as IRawCommand;
         // see if already logged
-        const serialized = JSON.stringify(record);
+        const serialized = TypeSerializer.stringify(record);
         if (this.#idBySerializedCommand.has(serialized)) return;
 
         this.#commandIdCounter += 1;
         const id = `${this.#commandIdCounter}-${command}`;
-        this.#rawCommandsById[id] = record;
+        // In-process listeners can normalize filters in place. Keep those writes
+        // separate from the arguments reused when replaying the assertion.
+        this.#rawCommandsById[id] = [
+          record[0],
+          command,
+          TypeSerializer.revive(TypeSerializer.replace(args)),
+        ];
         this.#idBySerializedCommand.set(serialized, id);
       },
       async () => {
@@ -274,7 +281,7 @@ export default class DomStateHandler {
     command: string,
     args: any[],
   ): string | undefined {
-    const key = JSON.stringify([frameId ?? null, command, args]);
+    const key = TypeSerializer.stringify([frameId ?? null, command, args]);
     return this.#idBySerializedCommand.get(key);
   }
 }
