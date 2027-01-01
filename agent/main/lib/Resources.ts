@@ -38,7 +38,7 @@ export default class Resources
   public readonly cookiesByDomain = new Map<string, Record<string, ICookie>>();
   protected logger: IBoundLog;
 
-  private navigationConnectTimeoutMs?: number;
+  private readonly navigationTimeouts = new Map<string, { timeoutMs: number }>();
   private readonly browserRequestIdToTabId = new Map<string, number>();
   private readonly mitmErrorsByUrl = new Map<
     string,
@@ -95,11 +95,17 @@ export default class Resources
     }
   }
 
-  public setNavigationConnectTimeoutMs(url: string, timeoutMs: number): void {
-    this.navigationConnectTimeoutMs = timeoutMs;
+  public setNavigationConnectTimeoutMs(url: string, timeoutMs: number): () => void {
+    url = url.split('#', 1)[0];
+    const entry = { timeoutMs };
+    this.navigationTimeouts.set(url, entry);
+    return () => {
+      if (this.navigationTimeouts.get(url) === entry) this.navigationTimeouts.delete(url);
+    };
   }
 
   public cleanup(): void {
+    this.navigationTimeouts.clear();
     this.mitmRequestsPendingBrowserRequest.length = 0;
     this.mitmErrorsByUrl.clear();
     this.resourcesById.clear();
@@ -246,6 +252,10 @@ export default class Resources
 
   public onBrowserResourceLoaded(tabId: number, resource: IBrowserResourceRequest): boolean {
     if (!this.isCollecting) return false;
+    const stale = this.mitmRequestsPendingBrowserRequest.findIndex(
+      x => x.browserRequestId === resource.browserRequestId && x.mitmResourceId === undefined,
+    );
+    if (stale >= 0) this.mitmRequestsPendingBrowserRequest.splice(stale, 1);
     const knownResource = this.getBrowserRequestLatestResource(resource.browserRequestId);
     if (knownResource) {
       if (!knownResource.response) {
@@ -292,6 +302,10 @@ export default class Resources
       resourceId = pendingRequest.mitmResourceId;
       const mitmResourceId = resourceId;
       if (mitmResourceId) setTimeout(() => this.requestIsResolved(mitmResourceId), 500).unref();
+      else {
+        const index = this.mitmRequestsPendingBrowserRequest.indexOf(pendingRequest);
+        if (index >= 0) this.mitmRequestsPendingBrowserRequest.splice(index, 1);
+      }
     }
     resourceId ??= this.getBrowserRequestLatestResource(resource.browserRequestId)?.id;
 
@@ -345,8 +359,11 @@ export default class Resources
   /////// MITM REQUESTS ////////////////////////////////////////////////////////////////////////////////////////////////
 
   public onInitialize(resource: IMitmRequestContext): void {
-    if (this.navigationConnectTimeoutMs !== undefined) {
-      resource.connectTimeoutMillis = this.navigationConnectTimeoutMs;
+    const key = resource.url.href.split('#', 1)[0];
+    const entry = this.navigationTimeouts.get(key);
+    if (entry && (!resource.resourceType || resource.resourceType === 'Document')) {
+      this.navigationTimeouts.delete(key);
+      resource.connectTimeoutMillis = entry.timeoutMs;
     }
   }
 

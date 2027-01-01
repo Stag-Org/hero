@@ -334,31 +334,35 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
       undefined,
     );
 
-    if (options?.timeoutMs) {
-      this.browserContext.resources.setNavigationConnectTimeoutMs(formattedUrl, options.timeoutMs);
+    const clearBudget = options?.timeoutMs
+      ? this.browserContext.resources.setNavigationConnectTimeoutMs(formattedUrl, options.timeoutMs)
+      : undefined;
+    try {
+      if (options?.referrer) {
+        navigateOptions = {
+          referrer: options?.referrer,
+        };
+      }
+
+      const timeoutMessage = `Timeout waiting for "tab.goto(${url})"`;
+
+      const timer = new Timer(options?.timeoutMs ?? 30e3, this.waitTimeouts);
+      const loader = await timer
+        .waitForPromise(this.navigate(formattedUrl, navigateOptions), timeoutMessage)
+        .catch(error => {
+          // the proxy can give a more specific reason than Chrome (eg, a certificate that failed verification)
+          throw navigation?.navigationError ?? error;
+        });
+      if (navigation) this.mainFrame.navigations.assignLoaderId(navigation, loader.loaderId);
+
+      const resourceId = await timer.waitForPromise(
+        this.mainFrame.navigationsObserver.waitForNavigationResourceId(),
+        timeoutMessage,
+      );
+      return resourceId === undefined ? undefined : this.browserContext.resources.get(resourceId);
+    } finally {
+      clearBudget?.();
     }
-    if (options?.referrer) {
-      navigateOptions = {
-        referrer: options?.referrer,
-      };
-    }
-
-    const timeoutMessage = `Timeout waiting for "tab.goto(${url})"`;
-
-    const timer = new Timer(options?.timeoutMs ?? 30e3, this.waitTimeouts);
-    const loader = await timer
-      .waitForPromise(this.navigate(formattedUrl, navigateOptions), timeoutMessage)
-      .catch(error => {
-        // the proxy can give a more specific reason than Chrome (eg, a certificate that failed verification)
-        throw navigation?.navigationError ?? error;
-      });
-    if (navigation) this.mainFrame.navigations.assignLoaderId(navigation, loader.loaderId);
-
-    const resourceId = await timer.waitForPromise(
-      this.mainFrame.navigationsObserver.waitForNavigationResourceId(),
-      timeoutMessage,
-    );
-    return resourceId === undefined ? undefined : this.browserContext.resources.get(resourceId);
   }
 
   waitForLoad(status: ILoadStatus, options?: IWaitForOptions): Promise<INavigation | undefined> {
