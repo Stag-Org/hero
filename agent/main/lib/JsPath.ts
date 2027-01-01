@@ -185,7 +185,10 @@ export class JsPath implements IJsPathFunctions {
   private mayNeedClosedShadowRoot(jsPath: IJsPath, result: IExecJsPathResult<any>): boolean {
     if (!this.frame.page.installJsPathIntoIsolatedContext) return false;
     if (!jsPath.some(step => step === 'shadowRoot')) return false;
-    return !!result?.pathError || (result?.value == null && !result?.nodePointer);
+    return (
+      result?.missingShadowRoot === true &&
+      (!!result.pathError || (result.value == null && !result.nodePointer))
+    );
   }
 
   private async runInjectedScriptFn<T>(fnName: string, ...args: ISerializable[]): Promise<T> {

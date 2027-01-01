@@ -84,6 +84,7 @@ export default class FramesManager extends TypedEventEmitter<IFrameManagerEvents
 
   // set by initialize()
   private isReady?: Promise<void>;
+  private readonly frameReadiness = new WeakMap<DevtoolsSession, Promise<boolean>>();
   // Set by close(). Frame events that were already waiting on isReady are dropped after it, because the
   // page clears its browser context right after closing this manager.
   private isClosed = false;
@@ -134,12 +135,12 @@ export default class FramesManager extends TypedEventEmitter<IFrameManagerEvents
       this.events.on(
         devtoolsSession,
         'Page.navigatedWithinDocument',
-        this.onFrameNavigatedWithinDocument,
+        this.onFrameNavigatedWithinDocument.bind(this, devtoolsSession),
       ),
       this.events.on(
         devtoolsSession,
         'Page.frameRequestedNavigation',
-        this.onFrameRequestedNavigation,
+        this.onFrameRequestedNavigation.bind(this, devtoolsSession),
       ),
       this.events.on(
         devtoolsSession,
@@ -151,7 +152,11 @@ export default class FramesManager extends TypedEventEmitter<IFrameManagerEvents
         'Page.frameAttached',
         this.onFrameAttached.bind(this, devtoolsSession),
       ),
-      this.events.on(devtoolsSession, 'Page.frameStoppedLoading', this.onFrameStoppedLoading),
+      this.events.on(
+        devtoolsSession,
+        'Page.frameStoppedLoading',
+        this.onFrameStoppedLoading.bind(this, devtoolsSession),
+      ),
       this.events.on(devtoolsSession, 'Runtime.bindingCalled', event =>
         this.isolatedCallbacks.onBindingCalled(devtoolsSession, event),
       ),
@@ -167,7 +172,7 @@ export default class FramesManager extends TypedEventEmitter<IFrameManagerEvents
       this.isolatedCallbacks.forgetSession(devtoolsSession);
     });
 
-    this.isReady = new Promise<void>(async (resolve, reject) => {
+    const ready = new Promise<void>(async (resolve, reject) => {
       try {
         const [framesResponse, , readyStateResult] = await Promise.all([
           devtoolsSession.send('Page.getFrameTree'),
@@ -216,7 +221,15 @@ export default class FramesManager extends TypedEventEmitter<IFrameManagerEvents
         reject(error);
       }
     });
-    return this.isReady;
+    if (devtoolsSession === this.devtoolsSession) this.isReady = ready;
+    this.frameReadiness.set(
+      devtoolsSession,
+      ready.then(
+        () => true,
+        () => false,
+      ),
+    );
+    return ready;
   }
 
   public reset(): void {
@@ -343,7 +356,7 @@ export default class FramesManager extends TypedEventEmitter<IFrameManagerEvents
     devtoolsSession: DevtoolsSession,
     target: TargetInfo,
   ): Promise<void> {
-    await this.isReady;
+    if ((await this.frameReadiness.get(devtoolsSession)) === false) return;
 
     const frame = this.framesById.get(target.targetId);
     if (frame) {
@@ -387,7 +400,7 @@ export default class FramesManager extends TypedEventEmitter<IFrameManagerEvents
     devtoolsSession: DevtoolsSession,
     navigatedEvent: FrameNavigatedEvent,
   ): Promise<void> {
-    await this.isReady;
+    if ((await this.frameReadiness.get(devtoolsSession)) === false) return;
     if (this.isClosed) return;
     const startUrl = this.main?.url;
     const frame = this.recordFrame(devtoolsSession, navigatedEvent.frame);
@@ -408,25 +421,30 @@ export default class FramesManager extends TypedEventEmitter<IFrameManagerEvents
     this.domStorageTracker.track(frame.securityOrigin);
   }
 
-  private async onFrameStoppedLoading(event: FrameStoppedLoadingEvent): Promise<void> {
-    await this.isReady;
+  private async onFrameStoppedLoading(
+    devtoolsSession: DevtoolsSession,
+    event: FrameStoppedLoadingEvent,
+  ): Promise<void> {
+    if ((await this.frameReadiness.get(devtoolsSession)) === false) return;
     const { frameId } = event;
 
     this.framesById.get(frameId)?.onStoppedLoading();
   }
 
   private async onFrameRequestedNavigation(
+    devtoolsSession: DevtoolsSession,
     navigatedEvent: FrameRequestedNavigationEvent,
   ): Promise<void> {
-    await this.isReady;
+    if ((await this.frameReadiness.get(devtoolsSession)) === false) return;
     const { frameId, url, reason, disposition } = navigatedEvent;
     this.framesById.get(frameId)?.requestedNavigation(url, reason, disposition);
   }
 
   private async onFrameNavigatedWithinDocument(
+    devtoolsSession: DevtoolsSession,
     navigatedEvent: NavigatedWithinDocumentEvent,
   ): Promise<void> {
-    await this.isReady;
+    if ((await this.frameReadiness.get(devtoolsSession)) === false) return;
     const { frameId, url } = navigatedEvent;
     this.framesById.get(frameId)?.onNavigatedWithinDocument(url);
   }
@@ -435,7 +453,7 @@ export default class FramesManager extends TypedEventEmitter<IFrameManagerEvents
     devtoolsSession: DevtoolsSession,
     frameDetachedEvent: FrameDetachedEvent,
   ): Promise<void> {
-    await this.isReady;
+    if ((await this.frameReadiness.get(devtoolsSession)) === false) return;
     const { frameId, reason } = frameDetachedEvent;
     const parentId = this.framesById.get(frameId)?.parentId;
     if (
@@ -461,7 +479,7 @@ export default class FramesManager extends TypedEventEmitter<IFrameManagerEvents
     devtoolsSession: DevtoolsSession,
     frameAttachedEvent: FrameAttachedEvent,
   ): Promise<void> {
-    await this.isReady;
+    if ((await this.frameReadiness.get(devtoolsSession)) === false) return;
     if (this.isClosed) return;
     const { frameId, parentFrameId } = frameAttachedEvent;
     const frame = this.framesById.get(frameId);
@@ -482,7 +500,7 @@ export default class FramesManager extends TypedEventEmitter<IFrameManagerEvents
     devtoolsSession: DevtoolsSession,
     event: LifecycleEventEvent,
   ): Promise<void> {
-    await this.isReady;
+    if ((await this.frameReadiness.get(devtoolsSession)) === false) return;
     if (this.isClosed) return;
     const { frameId, name, loaderId, timestamp } = event;
     const eventTime = this.networkManager.monotonicTimeToUnix(timestamp);

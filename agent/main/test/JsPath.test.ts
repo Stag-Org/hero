@@ -95,3 +95,18 @@ describe('JsPath method arguments', () => {
     expect(result.value).toBe(true);
   });
 });
+
+test('a successful void shadow-root action is not retried for another lookup', async () => {
+  const paths = Object.assign(Object.create(JsPath.prototype), {
+    replaceRedirectedJsPathNodePointer: vi.fn(),
+    runInjectedScriptFn: vi.fn().mockResolvedValue({ value: undefined }),
+    frame: {
+      page: {
+        installJsPathIntoIsolatedContext: true,
+        framesManager: { shadowRoots: { checkHosts: vi.fn().mockResolvedValue(true) } },
+      },
+    },
+  });
+  await paths.runJsPath('exec', ['document', 'shadowRoot', ['click']]);
+  expect(paths.runInjectedScriptFn).toHaveBeenCalledTimes(1);
+});
