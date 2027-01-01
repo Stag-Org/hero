@@ -18,29 +18,31 @@ const { sessionId: resumeSessionId, sessionToken: resumeSessionToken } = Fs.exis
     sessionKeepAlive: true,
     resumeSessionId,
     resumeSessionToken,
-    resumeSessionStartLocation: 'currentLocation', // 'currentLocation | pageStart', // default: currentLocation
+    resumeSessionStartLocation: 'currentLocation', // 'currentLocation | sessionStart', // default: currentLocation
   });
-  const sessionId = await hero.sessionId;
-  const sessionToken = await hero.sessionToken;
-  Fs.writeFileSync(sessionPath, JSON.stringify({ sessionId, sessionToken }), { mode: 0o600 });
-  await hero.goto('https://ulixee.org');
-  await hero.waitForPaintingStable();
+  try {
+    const sessionId = await hero.sessionId;
+    const sessionToken = await hero.sessionToken;
+    Fs.writeFileSync(sessionPath, JSON.stringify({ sessionId, sessionToken }), { mode: 0o600 });
+    await hero.goto('https://ulixee.org');
+    await hero.waitForPaintingStable();
 
-  await hero.click(hero.document.querySelector('h1'));
+    await hero.click(hero.document.querySelector('h1'));
 
-  await hero.click(hero.document.querySelector('.search-form  input'));
+    await hero.click(hero.document.querySelector('.search-form  input'));
 
-  // Uncomment one by one to see changes load
-  // await hero.type('flightss');
-  //
-  // await hero.interact({ click: hero.document.querySelectorAll('.datasets .description')[4] });
-  //
-  // await hero.waitForLocation('change');
-  // await hero.waitForPaintingStable();
-  //
-  // await hero.interact({ click: hero.document.querySelector('.related-datasets a') });
-  //
-  // await hero.click(hero.document.querySelector('a[href="/pricing"]'));
-
-  await hero.close();
+    // Uncomment one by one to see changes load
+    // await hero.type('flightss');
+    //
+    // await hero.interact({ click: hero.document.querySelectorAll('.datasets .description')[4] });
+    //
+    // await hero.waitForLocation('change');
+    // await hero.waitForPaintingStable();
+    //
+    // await hero.interact({ click: hero.document.querySelector('.related-datasets a') });
+    //
+    // await hero.click(hero.document.querySelector('a[href="/pricing"]'));
+  } finally {
+    await hero.close();
+  }
 })();
