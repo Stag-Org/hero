@@ -295,7 +295,9 @@ export default class FrameEnvironment
     const domChangesTimestamp = this.lastDomChangeTimestamp;
 
     const elements: IDetachedElement[] = [];
-    if (nodePointer.iterableItems && nodePointer.iterableIsNodePointers) {
+    // A select is iterable over its options but is itself the element to snapshot.
+    const isSelect = nodePointer.type === 'HTMLSelectElement';
+    if (!isSelect && nodePointer.iterableItems && nodePointer.iterableIsNodePointers) {
       for (const item of nodePointer.iterableItems as INodePointer[]) {
         elements.push({
           name,
@@ -312,7 +314,7 @@ export default class FrameEnvironment
           timestamp,
         });
       }
-    } else if (!nodePointer.iterableItems) {
+    } else if (isSelect || !nodePointer.iterableItems) {
       elements.push({
         name,
         nodePointerId: nodePointer.id,
