@@ -93,22 +93,20 @@ export async function startDockerAndLoadUrl(
   console.log(command);
   const child = spawn(command, { shell: true, stdio: 'pipe', cwd: dockerWorkingDirectory });
 
-  process.on('exit', () => stopDocker(dockerName));
-  process.on('SIGTERM', () => stopDocker(dockerName));
+  const stop = (): void => stopDocker(dockerName);
+  process.once('exit', stop);
+  process.once('SIGTERM', stop);
+  child.once('close', () => {
+    process.off('exit', stop);
+    process.off('SIGTERM', stop);
+  });
   child.stderr.setEncoding('utf8');
   child.stdout.setEncoding('utf8');
   child.stderr.pipe(process.stderr);
   child.stdout.pipe(process.stdout);
 
   if (hasDevtools) {
-    await new Promise<void>(resolve => {
-      child.stderr.on('data', msg => {
-        if (msg.includes('listening')) resolve();
-      });
-      child.stdout.on('data', msg => {
-        if (msg.includes('listening')) resolve();
-      });
-    });
+    await waitForDocker(child);
     await new Promise(resolve => setTimeout(resolve, 1e3));
     await navigateDevtoolsToUrl(url, 9222);
   }
@@ -119,4 +117,35 @@ export async function startDockerAndLoadUrl(
 export function stopDocker(dockerName: string): void {
   console.log(`STOPPING ${dockerName}`);
   execSync(`docker stop ${dockerName} || true`);
+}
+
+export function waitForDocker(child: ChildProcess, timeoutMs = 30000): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      finish(new Error('Docker startup timed out'));
+      child.kill();
+    }, timeoutMs);
+    function exit(code: number | null): void {
+      finish(new Error('Docker exited before readiness: ' + code));
+    }
+    function read(msg: string): void {
+      if (msg.includes('listening')) finish();
+    }
+    function finish(error?: Error): void {
+      clearTimeout(timer);
+      child.off('error', finish);
+      child.off('exit', exit);
+      child.off('close', exit);
+      child.stdout.off('data', read);
+      child.stderr.off('data', read);
+      if (error) reject(error);
+      else resolve();
+    }
+    child.once('error', finish);
+    child.once('exit', exit);
+    child.once('close', exit);
+    child.stdout.on('data', read);
+    child.stderr.on('data', read);
+    if (child.exitCode !== null || child.signalCode !== null) exit(child.exitCode);
+  });
 }

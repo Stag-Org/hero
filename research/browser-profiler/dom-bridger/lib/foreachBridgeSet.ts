@@ -17,8 +17,7 @@ export default function foreachBridgeSet(
   for (const key of Object.keys(dirGroupsMap)) {
     const fileNamesBySource = dirGroupsMap[key];
     if (bridge[0] !== bridge[1] && Object.keys(fileNamesBySource).length !== 2) {
-      console.log('CORRUPTED: ', key, Object.keys(fileNamesBySource));
-      delete dirGroupsMap[key];
+      throw new Error('Missing paired profile for ' + key);
     }
   }
 
@@ -46,7 +45,7 @@ export default function foreachBridgeSet(
       const fileKey = `${key}/${fileName}`;
       runFn(fileKey, dom1, dom2);
     } catch (err) {
-      console.log('couldn\t read file', err, { domDir1, domDir2 });
+      throw new Error('Failed to process ' + domDir1 + ' and ' + domDir2 + ': ' + String(err));
     }
   }
 }
