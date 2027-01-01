@@ -30,3 +30,37 @@ test('graceful GOAWAY drains active streams before closing transport', () => {
   expect(socket.close).toHaveBeenCalledTimes(1);
   pool.close();
 });
+
+test('a queued HTTP request cannot delay an upgrade or replace negotiated ALPN', async () => {
+  const pool = poolForTest();
+  const create = (alpn: string) =>
+    Object.assign(new EventEmitter(), { alpn, isHttp2: () => false, close: vi.fn() }) as any;
+  const http = create('h2');
+  const ws = create('http/1.1');
+  await pool.getSocket(false, async () => http);
+  const queued = pool.getSocket(false, async () => {
+    throw new Error('expected reuse');
+  });
+  await new Promise(resolve => setImmediate(resolve));
+  expect(await pool.getSocket(true, async () => ws)).toBe(ws);
+  expect(pool.alpn).toBe('h2');
+  pool.freeSocket(http);
+  expect(await queued).toBe(http);
+  for (const socket of [http, ws]) socket.emit('close');
+  expect((pool as any).events.registeredEventListeners.size).toBe(0);
+  pool.close();
+}, 2000);
+
+test('shared sessions never become idle sockets and stop accepting requests after EOF', () => {
+  const pool = poolForTest();
+  const socket = Object.assign(new EventEmitter(), { close: vi.fn(), receivedEOF: false });
+  const client = Object.assign(new EventEmitter(), { close: vi.fn() });
+  pool.registerHttp2Session(client as any, socket as any, {} as any);
+  pool.freeSocket(socket as any);
+  expect((pool as any).free.size).toBe(0);
+  socket.receivedEOF = true;
+  expect(pool.getHttp2Session()).toBeUndefined();
+  socket.emit('close');
+  expect(client.listenerCount('goaway')).toBe(0);
+  pool.close();
+});
