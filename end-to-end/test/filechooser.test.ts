@@ -146,7 +146,8 @@ describe('Filechooser tests', () => {
     await expect(input.files.length).resolves.toBe(2);
     const body = await input.files.item(0).arrayBuffer();
 
-    expect(body).toStrictEqual(file1);
+    expect(body).toBeInstanceOf(ArrayBuffer);
+    expect(Buffer.from(body)).toStrictEqual(file1);
     await expect(input.files.item(0).type).resolves.toBe('text/javascript');
 
     await hero.click(hero.document.querySelector('input[type=submit]'));
