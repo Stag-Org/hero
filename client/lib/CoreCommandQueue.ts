@@ -248,13 +248,17 @@ export default class CoreCommandQueue {
         if (error instanceof DisconnectedError) throw error;
 
         this.internalState.retryingCommand = commandPayload;
-        return this.tryRetryCommand<T>(error);
+        return this.tryRetryCommand<T>(error, commandPayload);
       })
       .catch(error => {
         this.decorateErrorStack(error, callsite);
         this.commandCounter?.emitter.emit('command-error', command, error);
         throw error;
       });
+  }
+
+  public reset(): void {
+    this.internalQueue.reset();
   }
 
   public willStop(): void {
@@ -334,14 +338,16 @@ export default class CoreCommandQueue {
     });
   }
 
-  private async tryRetryCommand<T>(error: Error): Promise<T> {
+  private async tryRetryCommand<T>(
+    error: Error,
+    retryingCommand: CoreCommandQueue['internalState']['lastCommand'],
+  ): Promise<T> {
     // don't retry within an existing "retry" run
     if (this.internalState.isCheckingForRetry || !this.shouldRetryCommands) throw error;
 
     // perform retries out of the "queue" so we don't get stuck
     let lastError = error;
     for (let retryNumber = 1; retryNumber < CoreCommandQueue.maxCommandRetries; retryNumber += 1) {
-      const retryingCommand = this.internalState.retryingCommand;
       const shouldRetry = await this.shouldRetryCommand(retryingCommand, lastError);
       if (!shouldRetry || !retryingCommand?.command) break;
 
