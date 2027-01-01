@@ -109,7 +109,7 @@ export default class ConnectionToHeroClient
       // make sure to get tab metadata
       data = this.serializeToMetadata(data);
     } catch (thrown) {
-      const error = thrown as Error;
+      const error = (thrown ?? new Error('Command rejected without an error')) as Error;
       const isClosing = session?.isClosing || !!this.disconnectPromise;
       // if we're closing, don't emit errors
       let shouldSkipLogging = isClosing && error instanceof CanceledPromiseError;
@@ -423,7 +423,7 @@ export default class ConnectionToHeroClient
 
     const commandRunner = new CommandRunner(command, args, {
       Session: session,
-      Events: meta ? events?.getEventTarget(meta) : undefined,
+      Events: meta && command.startsWith('Events.') ? events?.getEventTarget(meta) : undefined,
       Core: this,
       Tab: tab,
       FrameEnvironment: frame,
