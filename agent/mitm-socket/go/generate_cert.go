@@ -74,20 +74,27 @@ func readPrivateKeyFromDisk(file string) (*rsa.PrivateKey, error) {
 
 // NewAuthority creates a new CA certificate and associated private key.
 func NewAuthority() (*x509.Certificate, *rsa.PrivateKey, error) {
-	// Serialize across worker processes. A crashed owner must be investigated
-	// instead of guessing whether it is safe to remove its lock.
+	// A worker can exit before it finishes creating the pair. The operating
+	// system releases the file lock when the last owner handle closes.
+	lock, err := os.OpenFile(".authority.lock", os.O_CREATE|os.O_RDWR, 0600)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer lock.Close()
 	deadline := time.Now().Add(10 * time.Second)
 	for {
-		err := os.Mkdir(".authority-lock", 0700)
-		if err == nil {
+		busy, lockErr := tryAuthorityLock(lock)
+		if lockErr != nil {
+			return nil, nil, lockErr
+		}
+		if !busy {
 			break
 		}
-		if !errors.Is(err, os.ErrExist) || time.Now().After(deadline) {
-			return nil, nil, err
+		if time.Now().After(deadline) {
+			return nil, nil, errors.New("timed out waiting for authority storage")
 		}
 		time.Sleep(25 * time.Millisecond)
 	}
-	defer os.Remove(".authority-lock")
 	var caFile string = "ca.der"
 	var caKeyFile string = "caKey.der"
 
