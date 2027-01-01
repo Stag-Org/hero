@@ -193,13 +193,13 @@ export default class Queue<TResult = any> extends TypedEventEmitter<{
       next.promise.resolve(res);
       this.emit('run-completed', res);
     } catch (error) {
-      this.emit('run-error', error as Error);
-      this.reject(next, error as Error);
+      const reason = error instanceof Error ? error : new Error(String(error));
+      this.reject(next, reason);
+      this.emit('run-error', reason);
     } finally {
       this.activeCount -= 1;
+      process.nextTick(() => this.next().catch(() => null));
     }
-
-    process.nextTick(() => this.next().catch(() => null));
   }
 
   private reject(entry: IQueueEntry, sourceError: Error): void {

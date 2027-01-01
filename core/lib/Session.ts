@@ -98,6 +98,8 @@ export default class Session
     closed: { id: string; databasePath: string };
   }>();
 
+  private static readonly owned = new WeakMap<Core, Set<Session>>();
+  private finalization?: Promise<void>;
   private static readonly byId: { [id: string]: Session } = {};
 
   public readonly id: string;
@@ -191,6 +193,7 @@ export default class Session
     sessionToken = createSessionToken(),
   ) {
     super();
+    if (core.isClosing) throw new Error('Cannot create a session on a closed Core');
     this.sessionToken = sessionToken;
     this.sessionTokenHash = hashSessionToken(sessionToken);
 
@@ -567,6 +570,20 @@ export default class Session
 
     if (this._isClosing) return;
     this._isClosing = true;
+    const owned = Session.owned.get(this.core);
+    this.finalization = this.finalizeSession().finally(() => owned?.delete(this));
+    await this.finalization;
+  }
+
+  public static async closeForCore(core: Core): Promise<Error[]> {
+    const sessions = [...(this.owned.get(core) ?? [])];
+    const results = await Promise.allSettled(
+      sessions.map(session => session.finalization ?? session.close(true)),
+    );
+    return results.flatMap(r => (r.status === 'rejected' ? [r.reason as Error] : []));
+  }
+
+  private async finalizeSession(): Promise<void> {
     this.commands.cancelPausedCommands();
 
     let hookFailure: { error: unknown } | undefined;
@@ -682,6 +699,9 @@ export default class Session
       assertValidSessionId(sessionId);
     }
     sessionId ??= nanoid();
+    const owned = Session.owned.get(this.core) ?? new Set<Session>();
+    owned.add(this);
+    Session.owned.set(this.core, owned);
     Session.byId[sessionId] = this;
     return sessionId;
   }
@@ -813,6 +833,7 @@ export default class Session
   }
 
   private releaseUnstartedSession(): void {
+    Session.owned.get(this.core)?.delete(this);
     delete Session.byId[this.id];
     if (this.logSubscriptionId !== undefined) LogEvents.unsubscribe(this.logSubscriptionId);
     loggerSessionIdNames.delete(this.id);
