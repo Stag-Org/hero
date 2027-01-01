@@ -22,9 +22,8 @@ export default class TypedEventEmitter<T> extends EventEmitter implements ITyped
   private reemitterCountByEventType: { [eventType: string]: number } = {};
 
   constructor() {
-    super();
+    super({ captureRejections: true });
     this.defaultErrorLogger = this.defaultErrorLogger.bind(this);
-    if ('captureRejections' in this) (this as any).captureRejections = true;
     // add an error logger as a backup
     super.on('error', this.defaultErrorLogger);
   }
