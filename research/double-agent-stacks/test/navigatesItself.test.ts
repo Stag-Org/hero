@@ -1,4 +1,5 @@
 import ISessionPage from '@double-agent/collect/interfaces/ISessionPage';
+import UnblockedRunner from '../lib/UnblockedRunner';
 import PuppeteerRunner from '../lib/PuppeteerRunner';
 
 // A page whose own script opens the next page (#300): runners wait for that navigation instead of opening the next
@@ -30,4 +31,14 @@ test("a runner waits for the page's own navigation before the next step", async 
   // the next page is already open, so the runner doesn't load it again
   await runner.runPage({} as any, { url: 'https://main.test/page2?sessionId=1' }, '[1.2]');
   expect(gotos).toEqual([]);
+});
+
+test('both runners reject an HTTP failure so the batch can clean up', async () => {
+  const page = { goto: async () => ({ status: () => 503, response: { statusCode: 503 } }) } as any;
+  const runner = new UnblockedRunner({ browserContext: { resources: {} } } as any, page);
+  for (const client of [runner, new PuppeteerRunner(page)]) {
+    await expect(
+      client.runPage({} as any, { url: 'https://example.test/' }, 'test'),
+    ).rejects.toThrow('HTTP 503');
+  }
 });

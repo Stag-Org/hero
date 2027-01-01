@@ -26,11 +26,8 @@ export default class UnblockedRunner extends BaseRunner {
       const resource = await this.page.goto(sessionPage.url);
       console.log('%s Waiting for statusCode -- %s', step, sessionPage.url);
       const statusCode = resource.response.statusCode;
-      if (statusCode >= 400) {
-        console.log(`${statusCode} ERROR: `, resource.response.buffer?.toString());
-        console.log(sessionPage.url);
-        process.exit();
-      }
+      if (statusCode >= 400)
+        throw new Error('HTTP ' + statusCode + ' while loading ' + sessionPage.url);
     }
     this.hasNavigated = true;
     console.log('%s waitForPaintingStable -- %s', step, sessionPage.url);

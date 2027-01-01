@@ -27,7 +27,7 @@ export default class BrowserSpeechPlugin extends Plugin {
     const voices = (ctx.requestDetails.bodyJson as IVoice[]) ?? [];
     const profile = ctx.session.getPluginProfileData<IProfileData>(this, {});
     profile[ctx.server.protocol] = voices;
-    ctx.session.savePluginProfileData(this, profile);
+    ctx.session.savePluginProfileData(this, profile, { keepInMemory: true });
     ctx.res.setHeader('content-type', 'text/plain')
     ctx.res.end('ok');
   }
