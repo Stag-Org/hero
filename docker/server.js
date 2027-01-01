@@ -21,14 +21,11 @@ function readConfig(env) {
   if (authToken.length < minTokenLength) {
     throw new Error(`HERO_CORE_AUTH_TOKEN must be set to at least ${minTokenLength} characters.`);
   }
-  const port = Number(env.HERO_CORE_PORT ?? 1818);
-  if (!Number.isInteger(port) || port < 0 || port > 65535) {
-    throw new Error(`HERO_CORE_PORT is not a port: ${env.HERO_CORE_PORT}`);
-  }
+  const { host, port } = require('./listener')(env);
   return {
     authToken,
     port,
-    host: env.HERO_CORE_HOST || '0.0.0.0',
+    host,
     allowedOrigins: (env.HERO_CORE_ALLOWED_ORIGINS ?? '')
       .split(',')
       .map(x => x.trim())

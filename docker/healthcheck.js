@@ -3,8 +3,8 @@
 // it. Exits 0 if the connection opens within 5 seconds.
 const WebSocket = require('ws');
 
-const port = process.env.HERO_CORE_PORT ?? 1818;
-const socket = new WebSocket(`ws://127.0.0.1:${port}`, {
+const { port, url } = require('./listener')(process.env);
+const socket = new WebSocket(url, {
   headers: { authorization: `Bearer ${process.env.HERO_CORE_AUTH_TOKEN ?? ''}` },
   handshakeTimeout: 5e3,
 });
