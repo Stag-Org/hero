@@ -65,9 +65,10 @@ export default class ConnectionToHeroCore extends ConnectionToCore<any, {}> {
   public async createSession(
     options: ISessionCreateOptions,
     callsiteLocator: CallsiteLocator,
+    signal?: AbortSignal,
   ): Promise<CoreSession | null> {
     try {
-      return await this.coreSessions.create(options, callsiteLocator);
+      return await this.coreSessions.create(options, callsiteLocator, signal);
     } catch (error) {
       if (error instanceof DisconnectedError && this.disconnectAction) return null;
       throw error;
