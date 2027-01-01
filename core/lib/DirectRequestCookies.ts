@@ -32,6 +32,9 @@ export class BrowserCookieStore implements IDirectRequestCookieStore {
       this.browserContext,
     );
     for (const cookie of cookies) {
+      // Direct requests have no top-level partition key. Never flatten a
+      // partitioned cookie into the ordinary jar.
+      if (cookie.partitionKey || cookie.partitionKeyOpaque) continue;
       index += 1;
       await store.putCookie(
         toToughCookie(
@@ -58,29 +61,34 @@ export class BrowserCookieStore implements IDirectRequestCookieStore {
     sameSiteContext: ISameSiteContext,
   ): Promise<void> {
     const cookies = parseSetCookies(url, setCookies, sameSiteContext);
-    if (!cookies.length) return;
-    await this.browserContext.addCookies(
-      cookies.map(cookie => {
-        const expiryTime = cookie.expiryTime();
-        const sameSite = toChromeSameSite(cookie.sameSite);
-        return {
-          name: cookie.key,
-          value: cookie.value,
-          // a host-only cookie is set by url without a domain
-          domain: cookie.hostOnly ? undefined : (cookie.domain ?? undefined),
-          url: `${url.protocol}//${url.host}${cookie.path ?? '/'}`,
-          path: cookie.path ?? undefined,
-          secure: cookie.secure,
-          httpOnly: cookie.httpOnly,
-          sameSite,
-          // an expired cookie deletes the browser's copy
-          expires:
-            expiryTime === undefined || expiryTime === Infinity
-              ? undefined
-              : new Date(Math.max(expiryTime, 1e3)),
-        };
-      }),
-    );
+    for (const cookie of cookies) {
+      const expiryTime = cookie.expiryTime();
+      const sameSite = toChromeSameSite(cookie.sameSite);
+      try {
+        await this.browserContext.addCookies([
+          {
+            name: cookie.key,
+            value: cookie.value,
+            // a host-only cookie is set by url without a domain
+            domain: cookie.hostOnly ? undefined : (cookie.domain ?? undefined),
+            url: `${url.protocol}//${url.host}${cookie.path ?? '/'}`,
+            path: cookie.path ?? undefined,
+            secure: cookie.secure,
+            httpOnly: cookie.httpOnly,
+            sameSite,
+            // an expired cookie deletes the browser's copy
+            expires:
+              expiryTime === undefined || expiryTime === Infinity
+                ? undefined
+                : new Date(Math.max(expiryTime, 1e3)),
+          },
+        ]);
+      } catch (error) {
+        // Chrome can reject a single field which the local parser accepts.
+        // Keep transport and browser lifecycle errors observable.
+        if (!(error instanceof Error) || !/invalid cookie fields/i.test(error.message)) throw error;
+      }
+    }
   }
 
   public getCookies(): Promise<ICookie[]> {
@@ -111,10 +119,8 @@ export class MemoryCookieStore implements IDirectRequestCookieStore {
     sameSiteContext: ISameSiteContext,
   ): Promise<void> {
     for (const setCookie of setCookies) {
-      const cookie = Cookie.parse(setCookie);
+      const cookie = parseOrdinaryCookie(setCookie);
       if (!cookie) continue;
-      // like Chrome, a cookie without a SameSite attribute is Lax
-      cookie.sameSite ??= 'lax';
       await this.jar.setCookie(cookie, url.href, {
         sameSiteContext,
         http: true,
@@ -160,7 +166,9 @@ function parseSetCookies(
   const jar = new CookieJar(null, { rejectPublicSuffixes: false });
   const cookies: Cookie[] = [];
   for (const header of setCookies) {
-    const cookie = jar.setCookieSync(header, url.href, {
+    const parsed = parseOrdinaryCookie(header);
+    if (!parsed) continue;
+    const cookie = jar.setCookieSync(parsed, url.href, {
       sameSiteContext,
       http: true,
       ignoreError: true,
@@ -168,6 +176,13 @@ function parseSetCookies(
     if (cookie) cookies.push(cookie);
   }
   return cookies;
+}
+
+function parseOrdinaryCookie(header: string): Cookie | undefined {
+  const cookie = Cookie.parse(header);
+  if (!cookie || cookie.extensions?.some(x => /^partitioned(?:\s*=|$)/i.test(x.trim()))) return;
+  cookie.sameSite ??= 'lax';
+  return cookie;
 }
 
 function toToughCookie(cookie: ICookie, creation: Date): Cookie {

@@ -35,7 +35,11 @@ export function getProxyForUrl(url: string): URL | null {
 }
 
 function shouldProxy(hostname: string, port: number): boolean {
-  const NO_PROXY = (getEnv('npm_config_no_proxy') || getEnv('no_proxy')).toLowerCase();
+  const NO_PROXY = (
+    getEnv('npm_config_noproxy') ||
+    getEnv('npm_config_no_proxy') ||
+    getEnv('no_proxy')
+  ).toLowerCase();
   if (!NO_PROXY) {
     return true; // Always proxy if NO_PROXY is not set.
   }

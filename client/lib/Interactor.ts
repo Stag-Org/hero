@@ -39,7 +39,9 @@ const COMMAND_POS: { [k: string]: number } = {
   type: 11,
   keyUp: 12,
 };
-const MAX_COMMAND_POS = Object.keys(COMMAND_POS).length;
+function commandPosition(key: string): number {
+  return COMMAND_POS[key.replace(/(Left|Middle|Right)$/, '')] ?? COMMAND_POS.type;
+}
 
 export default class Interactor {
   public static async run(
@@ -52,7 +54,7 @@ export default class Interactor {
 }
 
 function convertToInteractionGroups(interactions: IInteractions): IInteractionGroups {
-  let lastPosition: ICoreMousePosition | undefined = [0, 0];
+  let lastPosition: ICoreMousePosition | undefined;
   const interactionGroups: IInteractionGroups = [];
   interactions.forEach(interaction => {
     if (typeof interaction === 'string') {
@@ -61,7 +63,11 @@ function convertToInteractionGroups(interactions: IInteractions): IInteractionGr
       interactionGroups.push([interactionStep]);
     } else {
       const interactionGroup = convertInteractionToInteractionGroup(interaction);
-      lastPosition = interactionGroup[interactionGroup.length - 1].mousePosition;
+      for (const step of interactionGroup) {
+        if (step.mousePosition && step.command !== CoreCommand.scroll)
+          lastPosition = step.mousePosition;
+      }
+      if (!interactionGroup.length) return;
       interactionGroups.push(interactionGroup);
     }
   });
@@ -70,7 +76,8 @@ function convertToInteractionGroups(interactions: IInteractions): IInteractionGr
 
 function convertToCoreMousePosition(
   mousePosition: IMousePositionXY | ISuperElement | ISuperElementWithVerification,
-): { mousePosition: ICoreMousePosition; verification?: IElementInteractVerification } {
+): { mousePosition?: ICoreMousePosition; verification?: IElementInteractVerification } {
+  if (mousePosition === null) return {};
   if (isMousePositionXY(mousePosition)) {
     return { mousePosition: mousePosition as IMousePositionXY };
   }
@@ -89,14 +96,17 @@ function convertToCoreMousePosition(
   if (!awaitedPath) throw new Error(`Element not found`);
   return {
     mousePosition: awaitedPath.toJSON(),
-    verification,
+    verification: verification ?? 'elementAtPath',
   };
 }
 
 function convertInteractionToInteractionGroup(interaction: IInteraction): IInteractionGroup {
   const iGroup: IInteractionGroup = [];
 
-  Object.entries(interaction).forEach(([key, value]) => {
+  const entries = Object.entries(interaction);
+  entries.sort(([a], [b]) => commandPosition(a) - commandPosition(b));
+  entries.forEach(([key, value]) => {
+    if (value === null && (key === Command.move || key === Command.scroll)) return;
     switch (key) {
       case Command.scroll: {
         const command = CoreCommand.scroll;
@@ -195,7 +205,10 @@ function convertInteractionToInteractionGroup(interaction: IInteraction): IInter
 
       case Command.keyPress: {
         const command = CoreCommand.type;
-        return iGroup.push({ command, keyboardCommands: [{ keyCode: value as IKeyboardKeyCode }] });
+        return iGroup.push({
+          command,
+          keyboardCommands: [{ keyCode: value as IKeyboardKeyCode }],
+        });
       }
       case Command.keyDown: {
         const command = CoreCommand.type;
@@ -215,10 +228,11 @@ function convertInteractionToInteractionGroup(interaction: IInteraction): IInter
       case Command.type: {
         const command = CoreCommand.type;
         const keyboardCommands: IKeyboardCommand[] = [];
-        if (typeof value === 'string') {
-          keyboardCommands.push({ string: value });
-        } else if (typeof value === 'number') {
-          keyboardCommands.push({ keyCode: value as IKeyboardKeyCode });
+        for (const item of Array.isArray(value) ? value : [value]) {
+          if (typeof item === 'string') keyboardCommands.push({ string: item });
+          else if (typeof item === 'number')
+            keyboardCommands.push({ keyCode: item as IKeyboardKeyCode });
+          else throw new TypeError('Expected text or keyboard key');
         }
         return iGroup.push({ command, keyboardCommands });
       }
@@ -230,19 +244,7 @@ function convertInteractionToInteractionGroup(interaction: IInteraction): IInter
     }
   });
 
-  const sortedIGroup = iGroup.sort((a, b) => {
-    const aPos: number = COMMAND_POS[a.command] || MAX_COMMAND_POS;
-    const bPos: number = COMMAND_POS[b.command] || MAX_COMMAND_POS;
-    if (aPos < bPos) {
-      return -1;
-    }
-    if (aPos > bPos) {
-      return 1;
-    }
-    return 0;
-  });
-
-  return sortedIGroup;
+  return iGroup;
 }
 
 function convertCommandToInteractionStep(interaction: ICommand): IInteractionStep {

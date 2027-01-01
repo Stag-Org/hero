@@ -4,7 +4,7 @@
 // Only ignored outputs whose bytes still match their recorded compiler emit may be removed.
 // Preserve ambiguous files, including edited declarations and JavaScript retaining a map footer.
 const { createHash } = require('node:crypto');
-const { execFileSync, spawnSync } = require('child_process');
+const { execFileSync, spawn, spawnSync } = require('child_process');
 const Fs = require('fs');
 const Path = require('path');
 
@@ -12,6 +12,8 @@ const skippedFolders = ['node_modules', 'build', 'build-dist', 'dist'];
 const injectedScripts = 'plugins/default-browser-emulator/injected-scripts';
 
 function removeStaleOutput(root, distribution = false) {
+  // Archives have no tracked/ignored distinction. Never guess which outputs are safe to delete.
+  if (!Fs.existsSync(Path.join(root, '.git'))) return;
   const outputs = readOutputs(root);
   const ambiguous = [];
   const git = args =>
@@ -176,10 +178,68 @@ function compile(root) {
   process.exitCode = result.status ?? 1;
 }
 
-module.exports = { removeStaleOutput, recordOutputs };
+// Consume each build separately. Failed builds must not lend their outputs to the next success.
+function watchReporter(root) {
+  const emitted = [];
+  return line => {
+    if (line.startsWith('TSFILE: ')) {
+      emitted.push(line.slice(8));
+      return;
+    }
+    const summary = /Found (\d+) errors?\. Watching for file changes\.$/.exec(line);
+    if (summary) {
+      if (summary[1] === '0') {
+        recordOutputs(root, emitted);
+        removeStaleOutput(root);
+      }
+      emitted.length = 0;
+    }
+    console.log(line);
+  };
+}
+
+function watch(root) {
+  const compiler = Path.join(Path.dirname(require.resolve('typescript/package.json')), 'bin/tsc');
+  const child = spawn(
+    process.execPath,
+    [
+      compiler,
+      '-b',
+      '-w',
+      'tsconfig.json',
+      ...process.argv.slice(3),
+      '--listEmittedFiles',
+      '--locale',
+      'en',
+      '--pretty',
+      'false',
+      '--preserveWatchOutput',
+    ],
+    { cwd: root, stdio: ['inherit', 'pipe', 'inherit'] },
+  );
+  const lines = require('node:readline').createInterface({
+    input: child.stdout,
+    crlfDelay: Infinity,
+  });
+  lines.on('line', watchReporter(root));
+  for (const signal of ['SIGINT', 'SIGTERM']) {
+    const stop = () => child.kill(signal);
+    process.once(signal, stop);
+    child.once('close', () => process.off(signal, stop));
+  }
+  const cleanup = () => child.kill();
+  process.once('exit', cleanup);
+  child.once('close', code => {
+    process.off('exit', cleanup);
+    process.exitCode = code ?? 1;
+  });
+}
+
+module.exports = { removeStaleOutput, recordOutputs, watchReporter };
 
 if (require.main === module) {
   const root = Path.resolve(__dirname, '..');
   removeStaleOutput(root, process.argv[2] === '--dist');
   if (process.argv[2] === '--compile') compile(root);
+  if (process.argv[2] === '--watch') watch(root);
 }

@@ -24,12 +24,12 @@ SetupAwaitedHandler.delegate.getProperty = function getProperty(...args) {
   return originGetProperty(...args);
 };
 
-// Errors are equal when their messages are, as under Jest. Vitest also compares their enumerable fields, and an
-// error that TypeSerializer revives has an enumerable message where the original's is not.
+// Serialization can change the stack and make message enumerable. Preserve the error's
+// class and name so a generic Error cannot replace a typed failure unnoticed.
 expect.addEqualityTesters([
-  function errorsEqualByMessage(a, b) {
+  function errorsEqualByTypeAndMessage(a, b) {
     if (!(a instanceof Error) || !(b instanceof Error)) return undefined;
-    return a.message === b.message;
+    return a.constructor === b.constructor && a.name === b.name && a.message === b.message;
   },
 ]);
 

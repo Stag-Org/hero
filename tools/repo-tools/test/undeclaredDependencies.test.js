@@ -102,3 +102,42 @@ void test('code in a data folder is checked', () => {
     'packages/a': { 'data-missing': ['data/index.ts'] },
   });
 });
+
+test('only erased imports can rely solely on @types', t => {
+  const dir = project({
+    'package.json': { devDependencies: { '@types/ws': '1', '@types/scope__typed': '1' } },
+    'run.js': "module.exports=require('ws');",
+    'use.ts': "import WebSocket from 'ws'; export const value = new WebSocket();",
+    'typed.ts': "import WebSocket from 'ws'; export type Alias = WebSocket;",
+    'dynamic.ts':
+      "import type X from '@scope/typed'; export const load = () => import('@scope/typed/sub');",
+    'reexport.ts': "export { default as WS } from 'ws';",
+  });
+  t.after(() => Fs.rmSync(dir, { recursive: true, force: true }));
+  assert.deepEqual(undeclaredDependencies(dir), {
+    '.': { '@scope/typed': ['dynamic.ts'], ws: ['reexport.ts', 'run.js', 'use.ts'] },
+  });
+});
+
+test('published declarations require consumer dependencies, even for type-only references', t => {
+  const dir = project({
+    'package.json': { workspaces: ['packages/*'] },
+    'packages/api/package.json': {
+      name: 'api',
+      devDependencies: { '@stag-org/commons': '1' },
+      dependencies: { '@types/ws': '1' },
+      peerDependencies: { peer: '1' },
+    },
+    'packages/api/IPage.d.ts':
+      "import type Events from '@stag-org/commons/lib/Events'; export interface IPage extends Events {}",
+    'packages/api/index.d.ts':
+      "export type A = import('other').A; export type {X} from 'peer'; export type {Y} from 'ws';",
+    'packages/api/test.ts': "import 'unpublished';",
+    'packages/dev/package.json': { private: true },
+    'packages/dev/index.d.ts': "import 'dev-only';",
+  });
+  t.after(() => Fs.rmSync(dir, { recursive: true, force: true }));
+  assert.deepEqual(undeclaredDependencies(dir, { declarations: true }), {
+    'packages/api': { '@stag-org/commons': ['IPage.d.ts'], other: ['index.d.ts'] },
+  });
+});

@@ -6,7 +6,10 @@
 // workspace owns against the root package.json. Run from the project root. Not a bin of the package.
 const { undeclaredDependencies } = require('../undeclaredDependencies');
 
-const result = undeclaredDependencies(process.cwd());
+const declarations = process.argv.includes('--declarations');
+const root = declarations ? require('node:path').resolve('build-dist') : process.cwd();
+if (declarations) require('node:fs').accessSync(require('node:path').join(root, 'package.json'));
+const result = undeclaredDependencies(root, { declarations });
 const lines = [];
 for (const [dir, names] of Object.entries(result)) {
   for (const [name, files] of Object.entries(names)) {
@@ -18,7 +21,7 @@ for (const [dir, names] of Object.entries(result)) {
 }
 if (lines.length) {
   console.error(
-    `${lines.join('\n')}\n\nDeclare each in dependencies, or devDependencies if only tests and scripts use it.`,
+    `${lines.join('\n')}\n\nDeclare each in dependencies. Only source dependencies for tests and scripts may use devDependencies.`,
   );
   process.exitCode = 1;
 } else {

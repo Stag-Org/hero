@@ -52,9 +52,9 @@ start_client() {
 
 page_read() { grep -qx page-read <<< "$(docker logs "$name-client" 2>&1)"; }
 
-page_read_or_exited() {
-  page_read || [ "$(docker inspect --format '{{.State.Running}}' "$name-client")" = false ]
-}
+client_exited() { [ "$(docker inspect --format '{{.State.Running}}' "$name-client")" = false ]; }
+
+page_read_or_exited() { page_read || client_exited; }
 
 # the status CoreServer answers a request on the published port with; further arguments go to curl
 status() { curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$@" "http://$address/" || true; }
@@ -96,7 +96,10 @@ code="$(status "${upgrade[@]}" -H 'Authorization: Bearer wrong-token')"
 echo "ok: 426 for plain HTTP, 401 without the token or with a wrong one"
 
 start_client "$name-server" 0
-until_ok 120 "the client didn't finish" page_read_or_exited
+# The client logs page-read before closing Hero. Require successful teardown too.
+until_ok 120 "the client didn't finish" client_exited
+code="$(docker inspect --format '{{.State.ExitCode}}' "$name-client")"
+[ "$code" = 0 ] || fail "the client exited with $code"
 page_read || fail "the client didn't read the page"
 echo "ok: a client reads a page in displayMode virtual"
 

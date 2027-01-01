@@ -42,7 +42,7 @@ function workspacePackageDirs(rootDir) {
  * stops at every folder with a package.json of its own, a workspace package or another project (research/,
  * tools/repo-tools), each checked on its own or not at all.
  */
-function sourceFiles(dir, packageDirs, rootDir = undefined, out = []) {
+function sourceFiles(dir, packageDirs, rootDir, declarations, out = []) {
   for (const entry of Fs.readdirSync(dir, { withFileTypes: true })) {
     if (skippedFolders.has(entry.name)) continue;
     const path = Path.join(dir, entry.name);
@@ -51,8 +51,12 @@ function sourceFiles(dir, packageDirs, rootDir = undefined, out = []) {
       // a nested workspace package is checked on its own
       if (packageDirs.has(path)) continue;
       if (rootDir && Fs.existsSync(Path.join(path, 'package.json'))) continue;
-      sourceFiles(path, packageDirs, rootDir, out);
-    } else if (/\.(ts|tsx|js|cjs|mjs)$/.test(entry.name) && !entry.name.endsWith('.d.ts')) {
+      sourceFiles(path, packageDirs, rootDir, declarations, out);
+    } else if (
+      declarations
+        ? /\.d\.[cm]?ts$/.test(entry.name)
+        : /\.(ts|tsx|js|cjs|mjs)$/.test(entry.name) && !entry.name.endsWith('.d.ts')
+    ) {
       out.push(path);
     }
   }
@@ -82,22 +86,39 @@ function shipsTypes(dir, name) {
   return Fs.existsSync(Path.join(dir, 'node_modules', name, 'index.d.ts'));
 }
 
+// Only transpile when a declared @types package might mask a missing runtime dependency.
+// The repository also uses ordinary imports for erased types.
+function runtimeImports(file, source) {
+  const { outputText } = ts.transpileModule(source, {
+    fileName: file,
+    compilerOptions: {
+      target: ts.ScriptTarget.ES2021,
+      module: ts.ModuleKind.CommonJS,
+      experimentalDecorators: true,
+    },
+  });
+  return new Set(
+    ts.preProcessFile(outputText, true, true).importedFiles.map(item => packageName(item.fileName)),
+  );
+}
+
 /**
  * For each workspace package of the project in `rootDir`, and for the root itself (the files no workspace package
  * owns, against the root package.json, keyed "."), the packages its files import (import, export from,
- * require and import() with a string literal) that its package.json doesn't declare. A package typed only by a
- * declared @types package counts as declared, and so does one listed in package.json's "optionalImports".
+ * require and import() with a string literal) that its package.json doesn't declare. A declared @types package only covers erased
+ * imports. Distribution checks read the emitted declarations and exclude development dependencies.
  *
  * A TypeScript file that imports an installed package without types of its own also needs that package's @types
  * package, when another workspace package declares it (so it exists): without it the import is silently `any`.
  *
  * Returns { [packageDir]: { [name]: [files] } }, relative to rootDir.
  */
-function undeclaredDependencies(rootDir) {
+function undeclaredDependencies(rootDir, { declarations = false } = {}) {
   const dirs = workspacePackageDirs(rootDir);
   const packageDirs = new Set(dirs);
   // the root, when it has a manifest (a project of one package has no workspaces)
-  const checked = Fs.existsSync(Path.join(rootDir, 'package.json')) ? [rootDir, ...dirs] : dirs;
+  const checked =
+    !declarations && Fs.existsSync(Path.join(rootDir, 'package.json')) ? [rootDir, ...dirs] : dirs;
   const typesInRepo = new Set();
   for (const dir of checked) {
     const pkg = JSON.parse(Fs.readFileSync(Path.join(dir, 'package.json'), 'utf8'));
@@ -109,23 +130,38 @@ function undeclaredDependencies(rootDir) {
   const result = {};
   for (const dir of checked) {
     const pkg = JSON.parse(Fs.readFileSync(Path.join(dir, 'package.json'), 'utf8'));
-    const declared = new Set(
-      ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'].flatMap(key =>
-        Object.keys(pkg[key] ?? {}),
-      ),
-    );
+    if (declarations && pkg.private) continue;
+    const fields = ['dependencies', 'peerDependencies', 'optionalDependencies'];
+    if (!declarations) fields.push('devDependencies');
+    const declared = new Set(fields.flatMap(key => Object.keys(pkg[key] ?? {})));
     // packages a tool loads only when someone has installed them by hand, listed on purpose
-    for (const name of pkg.optionalImports ?? []) declared.add(name);
+    if (!declarations) for (const name of pkg.optionalImports ?? []) declared.add(name);
     const missing = {};
-    for (const file of sourceFiles(dir, packageDirs, dir === rootDir ? rootDir : undefined)) {
-      const { importedFiles } = ts.preProcessFile(Fs.readFileSync(file, 'utf8'), true, true);
+    for (const file of sourceFiles(
+      dir,
+      packageDirs,
+      dir === rootDir ? rootDir : undefined,
+      declarations,
+    )) {
+      const source = Fs.readFileSync(file, 'utf8');
+      const { importedFiles } = ts.preProcessFile(source, true, true);
+      let runtime;
       for (const { fileName } of importedFiles) {
         const name = packageName(fileName);
-        if (!name) continue;
+        if (!name || (declarations && name === pkg.name)) continue;
         const typesName = typesPackageName(name);
         let needed;
-        if (!declared.has(name) && !declared.has(typesName)) needed = name;
-        else if (
+        if (!declared.has(name)) {
+          if (!declared.has(typesName)) needed = name;
+          else if (!declarations) {
+            if (!/\.tsx?$/.test(file)) needed = name;
+            else {
+              runtime ??= runtimeImports(file, source);
+              if (runtime.has(name)) needed = name;
+            }
+          }
+        } else if (
+          !declarations &&
           /\.tsx?$/.test(file) &&
           !declared.has(typesName) &&
           typesInRepo.has(typesName) &&

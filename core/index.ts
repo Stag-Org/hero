@@ -431,6 +431,7 @@ export default class HeroCore extends TypedEventEmitter<THeroCoreEvents & { clos
   }
 
   private static registerSignals(shouldShutdownOnSignals = true): void {
+    if (!this.isShutdownRegistered) ShutdownHandler.disableSignals = !shouldShutdownOnSignals;
     if (this.didRegisterSignals) {
       // shutdown() unregisters its callback: register it again for a Core that starts after a shutdown
       if (!this.isShutdownRegistered) ShutdownHandler.register(this.shutdown);
@@ -439,7 +440,6 @@ export default class HeroCore extends TypedEventEmitter<THeroCoreEvents & { clos
     }
     this.didRegisterSignals = true;
     this.isShutdownRegistered = true;
-    if (!shouldShutdownOnSignals) ShutdownHandler.disableSignals = true;
     this.shutdown = this.shutdown.bind(this);
     ShutdownHandler.register(this.shutdown);
 
