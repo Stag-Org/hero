@@ -136,7 +136,7 @@ export default class DevtoolsSessionLogger extends TypedEventEmitter<IDevtoolsLo
 
   private isOtherBrowserContextTarget(target: TargetInfo): boolean {
     if (!target?.browserContextId) return false;
-    return target.browserContextId !== this.browserContext?.id;
+    return target.browserContextId !== (this.browserContext?.id ?? this.browserContext?.reportedId);
   }
 
   private filterAndSendMessage(event: IDevtoolsLogEvents['devtools-message']): void {

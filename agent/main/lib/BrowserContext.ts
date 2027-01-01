@@ -62,6 +62,8 @@ export default class BrowserContext
   public domStorage?: IDomStorage;
   // set by open() for an incognito context; the default context gets it from its first target's info
   public id?: string;
+  // A reported identity does not grant ownership of the default context.
+  public reportedId?: string;
   public hooks: IBrowserContextHooks & IInteractHooks = {};
 
   public readonly browser: Browser;
@@ -146,6 +148,13 @@ export default class BrowserContext
         newWindow: this.browser.engine.isVirtualDisplay ? true : undefined,
       }));
       this.createdTargetIds.add(targetId);
+      if (!this.id && !this.reportedId) {
+        const { targetInfo } = await this.sendWithBrowserDevtoolsSession('Target.getTargetInfo', {
+          targetId,
+        });
+        this.reportedId = targetInfo.browserContextId;
+        this.targetsById.set(targetId, targetInfo);
+      }
       this.pageOptionsByTargetId.set(targetId, options);
 
       await this.attachToTarget(targetId);
