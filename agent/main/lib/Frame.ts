@@ -429,13 +429,15 @@ export default class Frame extends TypedEventEmitter<IFrameEvents> implements IF
 
     const cancelForNavigation = new CanceledPromiseError('Frame navigated');
     const cancelOnNavigate = (event: { navigatedInDocument?: boolean }): void => {
-      if (event.navigatedInDocument) return;
+      // A route change can move focus while a string is still being entered.
+      // Preserve in-document navigation for other interaction steps.
+      if (event.navigatedInDocument && !this.interactor.isTyping(interactionResolvable)) return;
       interactionResolvable.reject(cancelForNavigation);
     };
     let frameCancelEvent: IRegisteredEventListener | undefined;
     try {
-      this.interactor.play(interactionGroups, interactionResolvable);
       frameCancelEvent = this.events.on(this, 'frame-navigated', cancelOnNavigate);
+      this.interactor.play(interactionGroups, interactionResolvable);
       await interactionResolvable.promise;
     } catch (error) {
       if (error === cancelForNavigation) return;

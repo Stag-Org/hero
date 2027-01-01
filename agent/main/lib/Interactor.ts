@@ -99,6 +99,11 @@ export default class Interactor implements IInteractionsHelper {
   private isReady?: Promise<void>;
 
   private readonly frame: Frame;
+  private readonly typing = new WeakSet<IResolvablePromise>();
+
+  public isTyping(pending: IResolvablePromise): boolean {
+    return this.typing.has(pending);
+  }
 
   private get hooks(): IInteractHooks {
     return this.frame.hooks;
@@ -379,37 +384,44 @@ export default class Interactor implements IInteractionsHelper {
       }
 
       case InteractionCommand.type: {
-        let counter = 0;
-        for (const keyboardCommand of interactionStep.keyboardCommands ?? []) {
-          const delay = interactionStep.keyboardDelayBetween;
-          const keyupDelay = interactionStep.keyboardKeyupDelay;
-          if (counter > 0 && delay) {
-            await waitFor(delay, resolvable);
-          }
-
-          if ('keyCode' in keyboardCommand) {
-            const key = requireKeyboardKey(keyboardCommand.keyCode);
-            await this.keyboard.press(key, keyupDelay);
-          } else if ('up' in keyboardCommand) {
-            const key = requireKeyboardKey(keyboardCommand.up);
-            await this.keyboard.up(key);
-          } else if ('down' in keyboardCommand) {
-            const key = requireKeyboardKey(keyboardCommand.down);
-            await this.keyboard.down(key);
-          } else if ('shortcut' in keyboardCommand) {
-            await this.keyboard.command(keyboardCommand.shortcut);
-          } else if ('string' in keyboardCommand) {
-            const text = keyboardCommand.string;
-            for (const char of text) {
-              if (char in KeyboardKey) {
-                await this.keyboard.typeCharacter(char as IKeyboardKey, keyupDelay);
-              } else {
-                await this.keyboard.sendCharacter(char);
-              }
-              if (delay) await waitFor(delay, resolvable);
+        this.typing.add(resolvable);
+        try {
+          let counter = 0;
+          for (const keyboardCommand of interactionStep.keyboardCommands ?? []) {
+            if (resolvable.isResolved) return;
+            const delay = interactionStep.keyboardDelayBetween;
+            const keyupDelay = interactionStep.keyboardKeyupDelay;
+            if (counter > 0 && delay) {
+              await waitFor(delay, resolvable);
             }
+
+            if ('keyCode' in keyboardCommand) {
+              const key = requireKeyboardKey(keyboardCommand.keyCode);
+              await this.keyboard.press(key, keyupDelay);
+            } else if ('up' in keyboardCommand) {
+              const key = requireKeyboardKey(keyboardCommand.up);
+              await this.keyboard.up(key);
+            } else if ('down' in keyboardCommand) {
+              const key = requireKeyboardKey(keyboardCommand.down);
+              await this.keyboard.down(key);
+            } else if ('shortcut' in keyboardCommand) {
+              await this.keyboard.command(keyboardCommand.shortcut);
+            } else if ('string' in keyboardCommand) {
+              const text = keyboardCommand.string;
+              for (const char of text) {
+                if (resolvable.isResolved) return;
+                if (char in KeyboardKey) {
+                  await this.keyboard.typeCharacter(char as IKeyboardKey, keyupDelay);
+                } else {
+                  await this.keyboard.sendCharacter(char);
+                }
+                if (delay) await waitFor(delay, resolvable);
+              }
+            }
+            counter += 1;
           }
-          counter += 1;
+        } finally {
+          this.typing.delete(resolvable);
         }
         break;
       }
