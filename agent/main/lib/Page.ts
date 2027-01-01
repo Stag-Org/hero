@@ -123,6 +123,7 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
 
   public readonly logger: IBoundLog;
   private isClosing = false;
+  private closeAttempt?: Promise<void>;
   private closePromise = createPromise();
   private readonly events = new EventSubscriber();
 
@@ -192,7 +193,7 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
     ]);
 
     const session = this.devtoolsSession;
-    this.events.once(session, 'disconnected', this.emit.bind(this, 'close'));
+    this.events.once(session, 'disconnected', () => this.didClose());
     this.bindSessionEvents(session);
 
     const resources = this.browserContext.resources;
@@ -578,6 +579,7 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
   }
 
   async reset(): Promise<void> {
+    if (this.closeAttempt) return this.closeAttempt;
     if (this.isClosing || this.closePromise.isResolved) return this.closePromise.promise;
     if (!this.devtoolsSession.isConnected()) return;
     this.mainFrame.navigations.reset();
@@ -595,44 +597,50 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
   }
 
   async close(options?: { timeoutMs?: number }): Promise<void> {
-    if (this.isClosing || this.closePromise.isResolved) return this.closePromise.promise;
-    this.isClosing = true;
-    const parentLogId = this.logger.stats('Page.Closing');
-    options ??= {};
-    const timeoutMs = options.timeoutMs ?? 30e3;
+    if (this.closePromise.isResolved) return this.closePromise.promise;
+    const timer = new Timer(options?.timeoutMs ?? 30e3);
+    const message = 'Timeout waiting for page to close';
+    const joined = this.closeAttempt;
     try {
+      if (joined) return await timer.waitForPromise(joined, message);
+      this.isClosing = true;
+      const parentLogId = this.logger.stats('Page.Closing');
       const cancelMessage = 'Terminated command because Page closing';
       Timer.expireAll(this.waitTimeouts, new CanceledPromiseError(cancelMessage));
 
-      if (this.devtoolsSession.isConnected() && !this.isClosed) {
-        const timeout = setTimeout(() => this.didClose(), timeoutMs);
-        // trigger beforeUnload
-        try {
-          await this.devtoolsSession.send('Page.close');
-        } catch (err) {
-          const message = String((err as Error | undefined)?.message ?? '');
-          if (message.includes('Not attached to an active page')) {
-            // Chrome answers this while the page swaps its main frame (for example to an error
-            // page), and the page stays open. Close the target instead; it reports back as
-            // Target.targetDestroyed, which closes this Page.
-            await this.closeTargetFromBrowser();
-          } else if (message.includes('Target closed') || err instanceof CanceledPromiseError) {
-            this.didClose();
-          } else {
-            throw err;
-          }
-        }
-        if (!this.isClosed) {
-          // wait for Chrome to report the target gone, until the timeout above
-          await this.closePromise.promise;
-        }
-        clearTimeout(timeout);
-      } else {
-        this.didClose();
-      }
-      await this.closePromise.promise;
-    } finally {
+      // The close event may precede the command reply. A reply alone does not
+      // confirm closure, since a beforeunload prompt can leave the page open.
+      const closed = this.closePromise.promise;
+      const request = this.requestClose(timer).then(() => closed);
+      this.closeAttempt = timer.waitForPromise(Promise.race([request, closed]), message);
+      await this.closeAttempt;
       this.logger.stats('Page.Closed', { parentLogId });
+    } finally {
+      timer.clear();
+      if (!joined) {
+        this.closeAttempt = undefined;
+        this.isClosing = this.isClosed;
+      }
+    }
+  }
+
+  private async requestClose(timer: Timer): Promise<void> {
+    if (!this.devtoolsSession.isConnected()) return this.didClose();
+    try {
+      await this.devtoolsSession.send('Page.close');
+    } catch (err) {
+      if (this.isClosed || timer.isResolved()) return;
+      const message = String((err as Error | undefined)?.message ?? '');
+      if (message.includes('Not attached to an active page')) {
+        // The main frame can be swapping. Wait for targetDestroyed after the fallback too.
+        await this.browserContext.browser.devtoolsSession.send('Target.closeTarget', {
+          targetId: this.targetId,
+        });
+      } else if (message.includes('Target closed') || !this.devtoolsSession.isConnected()) {
+        this.didClose();
+      } else {
+        throw err;
+      }
     }
   }
 
@@ -695,17 +703,6 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
       this.events.on(session, 'Page.windowOpen', this.onWindowOpen.bind(this)),
       this.events.on(session, 'Page.screencastFrame', this.onScreencastFrame.bind(this)),
     );
-  }
-
-  private async closeTargetFromBrowser(): Promise<void> {
-    try {
-      await this.browserContext.browser.devtoolsSession.send('Target.closeTarget', {
-        targetId: this.targetId,
-      });
-    } catch {
-      // the target is already gone
-      this.didClose();
-    }
   }
 
   private cleanup(): void {
