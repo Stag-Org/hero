@@ -88,7 +88,7 @@ pull() {
 # create <token> <port>
 create() {
   # -e with only a name takes the value from the environment, so the token isn't in the process list
-  HERO_CORE_AUTH_TOKEN="$1" docker run -d --name "$name" --init --shm-size=2g \
+  HERO_CORE_AUTH_TOKEN="$1" docker run -d "${@:3}" --name "$name" --init --shm-size=2g \
     -p "127.0.0.1:$2:1818" -e HERO_CORE_AUTH_TOKEN "$image" > /dev/null
 }
 
@@ -179,7 +179,7 @@ show_version() {
   fi
 }
 
-update() {
+update() (
   need_container
   local old_image old_token old_port
   old_image="$(image_id)"
@@ -191,12 +191,38 @@ update() {
     echo "Already on the newest image."
     return 0
   fi
-  docker stop "$name" > /dev/null
-  docker rm "$name" > /dev/null
-  create "$old_token" "$old_port"
+  local saved="$name-previous-$$" was state_dir
+  was="$(state)"
+  state_dir="$(mktemp -d)"
+  # shellcheck disable=SC2329 # invoked by the EXIT trap
+  rollback() {
+    local status=$?
+    trap - EXIT
+    if [ -s "$state_dir/cid" ]; then
+      docker rm -f "$(cat "$state_dir/cid")" > /dev/null ||
+        echo "Failed to remove the replacement. The previous container is $saved." >&2
+    fi
+    rm -f "$state_dir/cid"
+    rmdir "$state_dir"
+    if docker rename "$saved" "$name"; then
+      if [ "$was" = running ]; then docker start "$name" > /dev/null; fi
+    else
+      echo "Could not restore $name. The previous container is $saved." >&2
+    fi
+    exit "$status"
+  }
+  # Keep the exact container, including its writable layer, until both checks pass.
+  docker rename "$name" "$saved" || { rmdir "$state_dir"; return 1; }
+  trap rollback EXIT
+  if [ "$was" = running ]; then docker stop "$saved" > /dev/null; fi
+  create "$old_token" "$old_port" --cidfile "$state_dir/cid"
   ready
+  trap - EXIT
+  rm -f "$state_dir/cid"
+  rmdir "$state_dir"
+  docker rm "$saved" > /dev/null
   echo "The previous image is still on disk. To delete it:  docker image rm $old_image"
-}
+)
 
 remove() {
   need_container
@@ -235,7 +261,10 @@ if [ $# -gt 0 ]; then shift; fi
 
 case "$command" in
   help | -h | --help) usage && exit ;;
-  install) install_command "$@" && exit ;;
+  install)
+    install_command "$@"
+    exit 0
+    ;;
   start | stop | restart | status | test | run | env | logs | version | update | remove) need_docker ;;
   *)
     echo "Unknown command: $command" >&2
