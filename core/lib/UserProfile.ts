@@ -1,3 +1,4 @@
+import { IFrame } from '@stag-org/unblocked-specification/agent/browser/IFrame';
 import IUserProfile from '@stag-org/hero-interfaces/IUserProfile';
 import IDomStorage, {
   IDomStorageForOrigin,
@@ -57,6 +58,7 @@ export default class UserProfile {
                 isolateFromWebPageEnvironment: true,
               },
             );
+            await this.captureKeyGenerators(frame, liveData);
             liveOrigins.add(origin);
             originStorage.localStorage = liveData.localStorage;
             originStorage.sessionStorage = liveData.sessionStorage;
@@ -129,10 +131,28 @@ export default class UserProfile {
       `window.exportDomStorage(${databaseNames})`,
       { isolateFromWebPageEnvironment: true },
     );
+    await this.captureKeyGenerators(frame, liveData);
     for (const db of liveData.indexedDB.filter(Boolean)) {
       const index = storage.indexedDB.findIndex(x => x.name === db.name);
       if (index >= 0) storage.indexedDB[index] = db;
       else storage.indexedDB.push(db);
+    }
+  }
+
+  private static async captureKeyGenerators(
+    frame: IFrame,
+    data: IDomStorageForOrigin,
+  ): Promise<void> {
+    for (const db of data.indexedDB.filter(Boolean)) {
+      for (const store of db.objectStores) {
+        if (!store.autoIncrement) continue;
+        const metadata = await frame.devtoolsSession.send('IndexedDB.getMetadata', {
+          securityOrigin: frame.securityOrigin,
+          databaseName: db.name,
+          objectStoreName: store.name,
+        });
+        store.keyGeneratorValue = metadata.keyGeneratorValue;
+      }
     }
   }
 
