@@ -78,7 +78,8 @@ class DomAssertions {
           const index = i;
           const promise = this.jsPath(path[0], comparison, expectedResult)
             .then(result => {
-              if (!result.isValid) results[index] = result.failedResult;
+              // JSON omits undefined object properties, but the index must survive.
+              if (!result.isValid) results[index] = result.failedResult ?? null;
             })
             .catch(err => {
               results[index] = `${err.name}: ${String(err)}`;

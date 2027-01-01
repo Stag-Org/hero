@@ -27,9 +27,10 @@ export default class FlowCommand<T = void> implements IFlowCommand {
 
   public isRunning = false;
   public isFlowStateChanged = false;
-  readonly options: IFlowCommandOptions;
+  options: IFlowCommandOptions;
+  private readonly childSlots = new Map<string, number>();
 
-  private readonly exitHandler?: DomStateHandler;
+  private exitHandler?: DomStateHandler;
   // set by the first run; only read on a retry after that run
   private lastResult!: T;
 
@@ -50,6 +51,27 @@ export default class FlowCommand<T = void> implements IFlowCommand {
     }
   }
 
+  public nextChildSlot(key: string): number {
+    const slot = this.childSlots.get(key) ?? 0;
+    this.childSlots.set(key, slot + 1);
+    return slot;
+  }
+
+  public prepareRetry(
+    command: () => Promise<T>,
+    exitState?: IDomState,
+    options?: IFlowCommandOptions,
+  ): void {
+    this.retryNumber++;
+    this.runCommandsFn = command;
+    this.options = options ?? {};
+    this.exitHandler = exitState
+      ? new DomStateHandler(exitState, undefined, this.coreTab, this.callsitePath, {
+          flowCommand: this,
+        })
+      : undefined;
+  }
+
   async run(): Promise<T> {
     // if we have previously tried this and it's still valid, break out
     if (this.retryNumber > 0 && !!this.exitHandler && (await this.isComplete)) {
@@ -59,12 +81,13 @@ export default class FlowCommand<T = void> implements IFlowCommand {
     // Retry until isComplete is satisfied, or we have retried a max number of times
     const maxRetries = this.options.maxRetries ?? CoreCommandQueue.maxCommandRetries;
     let lastError: Error | undefined;
-    for (let count = 0; count < maxRetries; count += 1) {
+    for (let count = 0; count <= maxRetries; count += 1) {
       lastError = undefined;
       try {
         this.isRunning = true;
         this.isFlowStateChanged = false; // clear out any flow state changes
-        this.retryNumber += count; // add to retry count because we might be nested
+        this.childSlots.clear();
+        if (count > 0) this.retryNumber++;
         this.setCommandState();
         this.lastResult = await this.runCommandsFn();
 
@@ -84,7 +107,7 @@ export default class FlowCommand<T = void> implements IFlowCommand {
 
         lastError = error as Error;
         const shouldRetry = await this.coreTab.shouldRetryFlowHandlers(
-          this.commandQueue.retryingCommand,
+          this.commandQueue.failedCommandFor(lastError),
           lastError,
         );
         if (!shouldRetry && !this.isFlowStateChanged) throw error;
@@ -97,7 +120,7 @@ export default class FlowCommand<T = void> implements IFlowCommand {
     throw (
       lastError ??
       new Error(
-        `The FlowCommand cannot be completed after ${maxRetries} tries. The Exit State is not satisfied.`,
+        `The FlowCommand cannot be completed after ${maxRetries + 1} tries. The Exit State is not satisfied.`,
       )
     );
   }

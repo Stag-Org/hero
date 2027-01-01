@@ -61,6 +61,7 @@ export default class ConnectionToHeroClient
     return this.core?.clearIdleConnectionsAfterMillis ?? 0;
   }
 
+  private readonly pendingFinalizations = new Set<Promise<void>>();
   private autoShutdownTimer?: NodeJS.Timeout;
   private readonly sessionIdToRemoteEvents = new Map<string, RemoteEvents>();
   // the sessionTokenHash of each session this connection created or was given (with its sessionToken). Kept after the
@@ -101,6 +102,7 @@ export default class ConnectionToHeroClient
     const args = payload.args.map(x => (x === null ? undefined : x));
 
     let data: any;
+    let errorAsData = false;
     try {
       this.activeCommandMessageIds.add(messageId);
       if (recordCommands) await this.recordCommands(meta, payload.sendTime, recordCommands);
@@ -108,8 +110,9 @@ export default class ConnectionToHeroClient
 
       // make sure to get tab metadata
       data = this.serializeToMetadata(data);
+      errorAsData = data instanceof Error;
     } catch (thrown) {
-      const error = thrown as Error;
+      const error = (thrown ?? new Error('Command rejected without an error')) as Error;
       const isClosing = session?.isClosing || !!this.disconnectPromise;
       // if we're closing, don't emit errors
       let shouldSkipLogging = isClosing && error instanceof CanceledPromiseError;
@@ -140,6 +143,7 @@ export default class ConnectionToHeroClient
 
     const response: ICoreResponsePayload<any, any> = {
       responseId: messageId,
+      ...(errorAsData ? { errorAsData: true as const } : {}),
       data,
     };
     try {
@@ -194,7 +198,7 @@ export default class ConnectionToHeroClient
     try {
       const logId = log.stats('ConnectionToClient.Disconnecting', { sessionId: null, fatalError });
       clearTimeout(this.autoShutdownTimer);
-      const closeAll: Promise<any>[] = [];
+      const closeAll: Promise<any>[] = [...this.pendingFinalizations];
       for (const id of this.sessionIdToRemoteEvents.keys()) {
         const session = Session.get(id);
         if (session) closeAll.push(session.close(true).catch(err => err));
@@ -305,7 +309,15 @@ export default class ConnectionToHeroClient
     if (!this.sessionIdToRemoteEvents.has(sessionId)) {
       const remoteEvents = new RemoteEvents(session, this.sendEvent);
       this.sessionIdToRemoteEvents.set(sessionId, remoteEvents);
-      session.once('closing', () => this.sessionIdToRemoteEvents.delete(sessionId));
+      session.once('closing', () => {
+        this.sessionIdToRemoteEvents.delete(sessionId);
+        const pending = session.close(true).then(
+          () => undefined,
+          () => undefined,
+        );
+        this.pendingFinalizations.add(pending);
+        void pending.then(() => this.pendingFinalizations.delete(pending));
+      });
       session.once('closed', this.checkForAutoShutdown);
     }
     return {
@@ -423,7 +435,7 @@ export default class ConnectionToHeroClient
 
     const commandRunner = new CommandRunner(command, args, {
       Session: session,
-      Events: meta ? events?.getEventTarget(meta) : undefined,
+      Events: meta && command.startsWith('Events.') ? events?.getEventTarget(meta) : undefined,
       Core: this,
       Tab: tab,
       FrameEnvironment: frame,

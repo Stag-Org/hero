@@ -60,6 +60,8 @@ export default class TimetravelTab extends TypedEventEmitter<{
   public currentTickIndex = -1;
   public focusedOffsetRange: [start: number, end: number] | null = null;
   private events = new EventSubscriber();
+  private playbackId = 0;
+  private cancelDelay?: () => void;
 
   // put in placeholder
   private focusedTickRange: [start: number, end: number] | null = null;
@@ -70,7 +72,7 @@ export default class TimetravelTab extends TypedEventEmitter<{
   ) {
     super();
     this.events.once(this.mirrorPage, 'close', () => {
-      this.isPlaying = false;
+      this.stopPlayback();
       this.currentTickIndex = -1;
       this.currentTimelineOffsetPct = 0;
     });
@@ -90,45 +92,59 @@ export default class TimetravelTab extends TypedEventEmitter<{
       if (tickIndex === this.ticks.length - 1) return false;
       await this.loadTick(this.nextTick);
     } else {
-      if (tickIndex === 0) return false;
+      if (tickIndex <= 0) return false;
       await this.loadTick(this.previousTick);
     }
     return true;
   }
 
   public async play(onTick?: (tick: ITick) => void): Promise<void> {
-    let pendingMillisDeficit = 0;
+    this.stopPlayback();
+    const id = this.playbackId;
     this.isPlaying = true;
-
-    for (let i = this.currentTickIndex; i < this.ticks.length; i += 1) {
-      if (!this.isPlaying) break;
-      if (i < 0) continue;
-
-      const startTime = Date.now();
-      await this.loadTick(i);
-      onTick?.(this.ticks[i]);
-      const fnDuration = Date.now() - startTime;
-
-      if (i < this.ticks.length - 1) {
-        const currentTick = this.ticks[i];
-        const nextTick = this.ticks[i + 1];
-        const diff = nextTick.timestamp - currentTick.timestamp;
-        const delay = diff - fnDuration - pendingMillisDeficit;
-
-        if (delay > 0) await new Promise(resolve => setTimeout(resolve, delay));
-        else if (delay < 0) pendingMillisDeficit = Math.abs(delay);
+    const start = Math.max(0, this.currentTickIndex);
+    const origin = Date.now();
+    try {
+      for (let i = start; i < this.ticks.length; i += 1) {
+        if (id !== this.playbackId) return;
+        await this.loadTick(i);
+        if (id !== this.playbackId) return;
+        onTick?.(this.ticks[i]);
+        if (id !== this.playbackId || i + 1 === this.ticks.length) return;
+        // An absolute deadline charges an overrun only until playback catches up.
+        const delay =
+          origin + (this.ticks[i + 1].timestamp - this.ticks[start].timestamp) - Date.now();
+        if (delay > 0)
+          await new Promise<void>(resolve => {
+            const timer = setTimeout(resolve, delay);
+            this.cancelDelay = () => {
+              clearTimeout(timer);
+              resolve();
+            };
+          });
+      }
+    } finally {
+      if (id === this.playbackId) {
+        this.stopPlayback();
+        this.emitOffset();
       }
     }
+  }
+
+  private stopPlayback(): void {
+    this.playbackId += 1;
     this.isPlaying = false;
-    this.emitOffset();
+    this.cancelDelay?.();
+    this.cancelDelay = undefined;
   }
 
   public pause(): void {
-    this.isPlaying = false;
+    this.stopPlayback();
     this.emitOffset();
   }
 
   public close(): void {
+    this.stopPlayback();
     this.events.close();
   }
 
@@ -156,6 +172,12 @@ export default class TimetravelTab extends TypedEventEmitter<{
 
   public findClosestTickIndex(timelineOffset: number): number {
     const ticks = this.ticks;
+    if (
+      ticks.length &&
+      this.currentTickIndex < 0 &&
+      timelineOffset <= ticks[0].timelineOffsetPercent
+    )
+      return 0;
     if (!ticks.length || this.currentTimelineOffsetPct === timelineOffset)
       return this.currentTickIndex;
 
@@ -215,10 +237,9 @@ export default class TimetravelTab extends TypedEventEmitter<{
 
     const startTick = this.currentTick;
     const startOffset = this.currentTimelineOffsetPct;
-    this.currentTickIndex = newTickIdx;
-    this.currentTimelineOffsetPct = specificTimelineOffset ?? newTick.timelineOffsetPercent;
-
+    const id = this.playbackId;
     await mirrorPage.load(newTick.paintEventIndex);
+    if (id !== this.playbackId) return;
 
     const { mouseEventIndex, scrollEventIndex } = newTick;
     const mouseEvent =
@@ -231,6 +252,9 @@ export default class TimetravelTab extends TypedEventEmitter<{
       await mirrorPage.showInteractions(nodesToHighlight, mouseEvent, scrollEvent);
     }
 
+    if (id !== this.playbackId) return;
+    this.currentTickIndex = newTickIdx;
+    this.currentTimelineOffsetPct = specificTimelineOffset ?? newTick.timelineOffsetPercent;
     if (newTick.commandId !== startTick?.commandId) {
       this.emit('new-tick-command', {
         commandId: newTick.commandId,

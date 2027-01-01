@@ -6,6 +6,7 @@ const isDist = relativeDirectory.includes('build-dist');
 console.log('Updating paths relative to %s', relativeDirectory);
 if (!relativeDirectory.startsWith('/')) relativeDirectory = `/${relativeDirectory}`;
 
+const outputRoot = path.resolve(process.cwd(), '.' + relativeDirectory);
 function processDir(dir) {
   for (const fileOrDir of fs.readdirSync(dir)) {
     if (fileOrDir === 'node_modules' || fileOrDir.startsWith('.')) continue;
@@ -22,7 +23,7 @@ function processDir(dir) {
       if (pathsJson.__modified__) continue;
 
       for (const [key, value] of Object.entries(pathsJson)) {
-        const sourceDir = path.resolve(dir.replace(relativeDirectory, ''));
+        const sourceDir = path.resolve(process.cwd(), path.relative(outputRoot, dir));
         const relative = path.relative(dir, sourceDir);
         const relativePath = path.join(dir, relative, value);
         if (fs.existsSync(relativePath)) {
@@ -42,4 +43,4 @@ function processDir(dir) {
   }
 }
 
-processDir(`${process.cwd()}${relativeDirectory}`);
+processDir(outputRoot);

@@ -51,24 +51,26 @@ export default class StorageChangesTable extends SqliteTable<IStorageChangesEntr
   public findChange(
     tabId: number,
     filter: Omit<IStorageChangesEntry, 'tabId' | 'timestamp' | 'value' | 'meta'>,
+    order: 'first' | 'latest' = 'first',
   ): IStorageChangesEntry {
-    const [pending] = this.findPendingRecords(
+    const pending = this.findPendingRecords(
       row =>
         row[0] === tabId &&
         row[1] === filter.securityOrigin &&
         row[2] === filter.type &&
         row[3] === filter.action &&
-        row[4] === filter.key,
-    );
-    if (pending) return pending;
-    return <any>this.db
+        (row[4] ?? null) === (filter.key ?? null),
+    ).at(order === 'latest' ? -1 : 0);
+    if (order === 'latest' && pending) return pending;
+    const stored = this.db
       .prepare(
         `select * from ${this.tableName}
                 where tabId = ? and securityOrigin = :securityOrigin
-                    and type = :type and action = :action and key = :key
-                limit 1`,
+                    and type = :type and action = :action and key IS :key
+                order by rowid ${order === 'latest' ? 'desc' : 'asc'} limit 1`,
       )
-      .get(tabId, filter);
+      .get(tabId, { ...filter, key: filter.key ?? null });
+    return (stored ?? pending) as IStorageChangesEntry;
   }
 
   public withTimeInRange(

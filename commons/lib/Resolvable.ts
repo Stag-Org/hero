@@ -23,7 +23,7 @@ export default class Resolvable<T = any> implements IResolvablePromise<T>, Promi
       this.rejectFn = reject;
     });
 
-    if (timeoutMillis !== undefined && timeoutMillis !== null) {
+    if (timeoutMillis !== undefined && timeoutMillis > 0) {
       this.timeout = setTimeout(
         this.rejectWithTimeout.bind(this, timeoutMessage),
         timeoutMillis,
@@ -40,12 +40,15 @@ export default class Resolvable<T = any> implements IResolvablePromise<T>, Promi
     this.resolveFn?.(value as T | PromiseLike<T>);
     this.isResolved = true;
     this.clean();
-    if (value && typeof value === 'object' && 'then' in value && typeof value.then === 'function') {
-      void Promise.resolve(value)
-        .then(x => {
+    if (value && (typeof value === 'object' || typeof value === 'function') && 'then' in value) {
+      // The promise resolver has already adopted the value. Asking a custom
+      // thenable to resolve again can repeat its work or yield a different result.
+      void this.promise.then(
+        x => {
           this.resolved = x;
-        })
-        .catch(this.reject);
+        },
+        () => undefined,
+      );
     } else {
       this.resolved = value as T;
     }

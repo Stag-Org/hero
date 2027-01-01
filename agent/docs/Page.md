@@ -113,14 +113,23 @@ Disable (or re-enable) Page scripts/javascript. This still allows the Isolated e
 
 - enabled `boolean` Whether to enable or disable
 
-### evaluate<T>(script, isolateFromWebpage): Promise<T>
+### evaluate<T>(expression, options?): Promise<T>
 
-Evaluate a Javascript expression/script on the main [Frame](./Frame.md) of this Page.
+Evaluate a JavaScript expression in the main [Frame](./Frame.md) of this page. Pass all options together as the second argument.
+
+```js
+const title = await page.evaluate('document.title', {
+  isolateFromWebPageEnvironment: true,
+  timeoutMs: 5000,
+});
+```
 
 #### **Arguments**:
 
-- script `string`. A Javascript expression to evaluate. Multiple lines need to be wrapped in a containing, self-calling function.
-- isolateFromWebpage `boolean`. Whether to isolate this expression from the webpage memory space. Default `false`.
+- expression `string`. The JavaScript to run. To run a function, include the call in the expression.
+- options `object`. All fields are optional.
+  - isolateFromWebPageEnvironment `boolean`. Set to `true` to use the isolated execution context. The default is `false`, which uses the page's JavaScript context.
+  - timeoutMs `number`. Timeout in milliseconds for the evaluation request.
 
 ### navigate(url, options): Promise<{loaderId: string}>
 

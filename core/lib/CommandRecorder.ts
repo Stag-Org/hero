@@ -12,6 +12,7 @@ export default class CommandRecorder {
   private readonly fnMap = new Map<string, AsyncFunc>();
   private logger: IBoundLog;
   private isClosed = false;
+  private pendingClose?: (result: unknown) => void;
   // both null after cleanup
   private owner: ICommandableTarget | null;
   private session: Session | null;
@@ -38,6 +39,11 @@ export default class CommandRecorder {
       sessionId: session.id,
       frameId,
     });
+  }
+
+  // A terminal session close releases the database before the wrapped method returns.
+  public finishSessionClose(error?: unknown): void {
+    this.pendingClose?.(error);
   }
 
   public cleanup(): void {
@@ -90,6 +96,15 @@ export default class CommandRecorder {
 
     const id = this.logger.info('Command.run', commandMeta);
 
+    let finished = false;
+    const finish = (value: unknown): void => {
+      if (finished) return;
+      finished = true;
+      if (this.pendingClose === finish) this.pendingClose = undefined;
+      const mainFrame = frame ?? (tab ?? session.getLastActiveTab())?.mainFrameEnvironment;
+      commands.onFinished(commandMeta, value, mainFrame?.navigations?.top?.id);
+    };
+    if (owner === session && functionName === 'close') this.pendingClose ??= finish;
     let result: T | Error | undefined;
     try {
       commands.onStart(commandMeta, Date.now());
@@ -101,8 +116,7 @@ export default class CommandRecorder {
       result = err as Error;
       throw err;
     } finally {
-      const mainFrame = frame ?? (tab ?? session.getLastActiveTab())?.mainFrameEnvironment;
-      commands.onFinished(commandMeta, result, mainFrame?.navigations?.top?.id);
+      finish(result);
       this.logger.stats('Command.done', { id: commandMeta.id, result, parentLogId: id });
     }
   }
