@@ -22,6 +22,9 @@ fail() {
     if docker container inspect "$container" > /dev/null 2>&1; then
       echo "--- $container" >&2
       docker logs "$container" >&2 || true
+      if [ "$container" = "$name-exec" ]; then
+        docker exec "$container" cat /tmp/server.log >&2 || true
+      fi
     fi
   done
   exit 1

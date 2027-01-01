@@ -26,7 +26,7 @@ Usage: $self <command>
   env              Print the variables scripts need: eval "\$($self env)"
   logs             Follow its logs; options go to docker logs, for example: $self logs --tail 50
 
-  version          Show its Hero version, and whether there is a newer image
+  version          Show the Hero version and whether the registry manifest changed
   update           Move to the newest image, keeping the token; deletes recorded sessions
   remove [--yes]   Delete the container, its token and its recorded sessions
 
@@ -51,7 +51,7 @@ need_docker() {
     PATH="$PATH:/Applications/Docker.app/Contents/Resources/bin"
   fi
   command -v docker > /dev/null || fail "Docker isn't installed, or isn't on the PATH."
-  docker version > /dev/null 2>&1 || fail "Docker isn't running."
+  docker version > /dev/null || fail "Docker version check failed. Check the Docker diagnostic above."
 }
 
 # running, exited, created... or nothing when there is no container
@@ -194,7 +194,7 @@ show_version() {
   if grep -qF "@$newest" <<< "$(docker image inspect --format '{{json .RepoDigests}}' "$(image_id)")"; then
     echo "This is the newest image."
   else
-    echo "There is a newer image. Move to it with: $self update"
+    echo "The registry manifest changed. It may affect another platform only. Run $self update to compare and apply the image for this platform."
   fi
 }
 

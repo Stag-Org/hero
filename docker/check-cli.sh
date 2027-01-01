@@ -86,7 +86,7 @@ has 'Already on the newest image.' "$(hero-service update)"
 [ "$container" = "$(docker inspect --format '{{.Id}}' "$service")" ] || fail "update replaced a current container"
 printf 'FROM %s\nLABEL check=newer\n' "$built" | docker build -q -t "$HERO_CORE_IMAGE" - > /dev/null
 docker push -q "$HERO_CORE_IMAGE" > /dev/null
-has 'There is a newer image.' "$(hero-service version)"
+has 'The registry manifest changed.' "$(hero-service version)"
 has "is ready on localhost:$port" "$(hero-service update)"
 [ "$(docker inspect --format '{{index .Config.Labels "check"}}' "$service")" = newer ] || fail "update kept the old image"
 [ "$before" = "$(hero-service env)" ] || fail "update changed the address or token"
