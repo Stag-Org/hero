@@ -55,8 +55,12 @@ export default class DomRebuilder {
   private clearStats(change: IDomChangeRecord): void {
     const { nodeCounts, nodesById } = this.domByFrameId[change.frameId];
     const node = nodesById[change.nodeId];
-    const hasClassChange = change.action === DomActionType.attribute && change.attributes?.class;
-    const hasIdChange = change.action === DomActionType.attribute && change.attributes?.id;
+    const hasClassChange =
+      change.action === DomActionType.attribute &&
+      Object.prototype.hasOwnProperty.call(change.attributes ?? {}, 'class');
+    const hasIdChange =
+      change.action === DomActionType.attribute &&
+      Object.prototype.hasOwnProperty.call(change.attributes ?? {}, 'id');
 
     if (node.id && (change.action === DomActionType.removed || hasIdChange)) {
       nodeCounts.byId[node.id]?.delete(node);
@@ -77,8 +81,12 @@ export default class DomRebuilder {
   private updateStats(change: IDomChangeRecord): void {
     const { nodeCounts, nodesById } = this.domByFrameId[change.frameId];
     const node = nodesById[change.nodeId];
-    const hasClassChange = change.action === DomActionType.attribute && change.attributes?.class;
-    const hasIdChange = change.action === DomActionType.attribute && change.attributes?.id;
+    const hasClassChange =
+      change.action === DomActionType.attribute &&
+      Object.prototype.hasOwnProperty.call(change.attributes ?? {}, 'class');
+    const hasIdChange =
+      change.action === DomActionType.attribute &&
+      Object.prototype.hasOwnProperty.call(change.attributes ?? {}, 'id');
 
     if (node.id && (hasIdChange || change.action === DomActionType.added)) {
       nodeCounts.byId[node.id] ??= new Set();

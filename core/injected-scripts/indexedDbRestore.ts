@@ -50,7 +50,8 @@ async function restoreIndexedDb(restoreDBs: IIndexedDB[]): Promise<void> {
             reject(err);
           }
         };
-        openDBRequest.onerror = reject;
+        openDBRequest.onerror = () =>
+          reject(openDBRequest.error ?? new Error('Failed to open IndexedDB'));
       });
     }),
   );
@@ -69,7 +70,12 @@ async function restoreData(db: IDBDatabase, restoreDB: IIndexedDB) {
     }
     await new Promise((resolve, reject) => {
       insertStore.transaction.oncomplete = resolve;
-      insertStore.transaction.onerror = reject;
+      insertStore.transaction.onerror = event =>
+        reject(
+          (event.target as IDBRequest)?.error ??
+            insertStore.transaction.error ??
+            new Error('IndexedDB write failed'),
+        );
     });
   }
 }

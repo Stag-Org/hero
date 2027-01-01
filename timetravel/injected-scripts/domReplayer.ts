@@ -254,6 +254,7 @@ class DomReplayer {
       if (window.parent === window || ev.source !== window.parent) return;
       if (ev.data.recipientFrameIdPath && !window.selfFrameIdPath) {
         window.selfFrameIdPath = ev.data.recipientFrameIdPath;
+        window.showMouseInteractions = true;
       }
       if (ev.data.action === 'dom') {
         replayer.applyDomChanges(ev.data.events.changes, ev.data.events.isReverse);

@@ -40,7 +40,7 @@ export default class TimelineWatch extends TypedEventEmitter<{
 
   public close(): void {
     if (!this.heroSession) return;
-    this.events.off();
+    this.events.close();
     this.closeTimer?.resolve();
   }
 

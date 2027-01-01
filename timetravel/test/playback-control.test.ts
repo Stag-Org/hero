@@ -76,3 +76,11 @@ test('failed playback releases automatic mode', async () => {
   await expect(tab.play()).rejects.toThrow('missing recording');
   expect(tab.isPlaying).toBe(false);
 });
+
+test('seeking inside a tick updates the offset without replaying the paint', async () => {
+  const { tab, mirror } = setup();
+  await tab.setTimelineOffset(0);
+  await tab.setTimelineOffset(15);
+  expect(tab.currentTimelineOffsetPct).toBe(15);
+  expect(mirror.load).toHaveBeenCalledTimes(1);
+});

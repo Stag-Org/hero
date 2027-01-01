@@ -1,3 +1,4 @@
+import { LoadStatus } from '@stag-org/unblocked-specification/agent/browser/Location';
 import CommandTimeline from '../lib/CommandTimeline';
 import TimetravelTicks from '../player/TimetravelTicks';
 
@@ -58,4 +59,20 @@ test('requested ranges rebase offsets without losing prior document state', () =
     [700, 100],
   ]);
   expect(tab.ticks[0].documentUrl).toBe('local');
+});
+
+test('a command ending at navigation start contributes no earlier time', () => {
+  const timeline = new CommandTimeline(
+    [{ ...command(100), endDate: 200 }],
+    [
+      {
+        id: 1,
+        statusChanges: new Map([
+          [LoadStatus.HttpRequested, 200],
+          [LoadStatus.DomContentLoaded, 220],
+        ]),
+      } as any,
+    ],
+  );
+  expect(timeline.commands[0].runtimeMs).toBe(0);
 });

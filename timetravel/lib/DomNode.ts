@@ -73,7 +73,7 @@ export default class DomNode {
     if (change.attributes) {
       for (const [key, value] of Object.entries(change.attributes)) {
         if (key === 'id') this.id = value;
-        if (key === 'class') this.classes = new Set((value ?? '').split(' '));
+        if (key === 'class') this.classes = new Set((value ?? '').split(/\s+/).filter(Boolean));
 
         this.attributes[key] = value;
       }

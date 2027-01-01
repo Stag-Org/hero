@@ -183,7 +183,10 @@ export default class ResourcesTable extends SqliteTable<IResourcesRecord> {
         headers: record.requestHeaders ? JSON.parse(record.requestHeaders) : null,
         timestamp: record.requestTimestamp,
         trailers: record.requestTrailers ? JSON.parse(record.requestTrailers) : null,
-        postData: 'requestPostData' in record ? Buffer.from(record.requestPostData ?? []) : null,
+        postData:
+          'requestPostData' in record && record.requestPostData != null
+            ? Buffer.from(record.requestPostData)
+            : null,
         postDataTooLargeToRecord: record.requestPostDataTooLargeToRecord ? true : undefined,
       },
       response: {
