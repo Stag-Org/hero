@@ -40,6 +40,13 @@ export class JsPath implements IJsPathFunctions {
     this.logger = logger.createChild(module);
   }
 
+  public resetDocument(): void {
+    this.clientRectByNodePointerId.clear();
+    this.nodeIdToJsPathSource.clear();
+    for (const key of Object.keys(this.nodeIdRedirectToNewNodeId))
+      delete this.nodeIdRedirectToNewNodeId[Number(key)];
+  }
+
   public getLastClientRect(nodeId: number): IElementRect | undefined {
     return this.clientRectByNodePointerId.get(nodeId);
   }
@@ -194,7 +201,7 @@ export class JsPath implements IJsPathFunctions {
   private async runInjectedScriptFn<T>(fnName: string, ...args: ISerializable[]): Promise<T> {
     const serializedFn = `${fnName}(${args
       .map(x => {
-        if (!x) return 'undefined';
+        if (x === undefined) return 'undefined';
         return JSON.stringify(x);
       })
       .join(', ')})`;

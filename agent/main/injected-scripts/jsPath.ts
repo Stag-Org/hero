@@ -32,17 +32,10 @@ class JsPath {
       const element = currentObject as HTMLOptionElement;
 
       let didClick = false;
-      const values = [element.value];
-      if (element.parentNode instanceof HTMLSelectElement) {
-        const select = element.parentNode as HTMLSelectElement;
-        // clear the selection (same as setting a value no option has)
+      const select = element.closest('select');
+      if (select) {
         select.selectedIndex = -1;
-        const options = Array.from(select.options);
-        for (const option of options) {
-          option.selected = values.includes(option.value);
-          if (option.selected && !select.multiple) break;
-        }
-
+        element.selected = true;
         select.dispatchEvent(new InputEvent('input', { bubbles: true }));
         select.dispatchEvent(new Event('change', { bubbles: true }));
         didClick = true;
@@ -65,7 +58,10 @@ class JsPath {
       };
 
       if (objectAtPath.missingShadowRoot) result.missingShadowRoot = true;
-      if (objectAtPath.hasNodePointerLoad && !isPrimitive(result.value)) {
+      if (
+        (objectAtPath.hasNodePointerLoad || result.value instanceof Node) &&
+        !isPrimitive(result.value)
+      ) {
         result.nodePointer = objectAtPath.extractNodePointer();
       }
 
@@ -400,7 +396,11 @@ class ObjectAtPath {
     if (isIterableOrArray(objectAtPath)) {
       state.iterableItems = Array.from(objectAtPath);
 
-      if (state.iterableItems.length && isCustomType(state.iterableItems[0])) {
+      if (
+        state.iterableItems.length &&
+        !Array.isArray(state.iterableItems[0]) &&
+        isCustomType(state.iterableItems[0])
+      ) {
         state.iterableIsNodePointers = true;
         const items = state.iterableItems;
         state.iterableItems = [];
