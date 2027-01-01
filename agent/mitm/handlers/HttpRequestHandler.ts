@@ -1,6 +1,7 @@
 import { CanceledPromiseError } from '@stag-org/commons/interfaces/IPendingWaitEvent';
 import Log, { hasBeenLoggedSymbol } from '@stag-org/commons/lib/Logger';
 import * as http from 'http';
+import { Readable } from 'stream';
 import { ClientHttp2Stream, constants, Http2ServerRequest, Http2ServerResponse } from 'http2';
 import { CertificateError } from '@stag-org/unblocked-agent-mitm-socket';
 import IMitmRequestContext, { IMitmRequestStart } from '../interfaces/IMitmRequestContext';
@@ -358,6 +359,7 @@ export default class HttpRequestHandler extends BaseHttpHandler {
       proxyToClientResponse.statusMessage = context.statusMessage;
     }
     proxyToClientResponse.writeHead(proxyToClientResponse.statusCode);
+    if (proxyToClientResponse instanceof http.ServerResponse) proxyToClientResponse.flushHeaders();
   }
 
   private async writeResponse(): Promise<void> {
@@ -368,7 +370,12 @@ export default class HttpRequestHandler extends BaseHttpHandler {
     context.setState(ResourceState.WriteProxyToClientResponseBody);
 
     context.responseBodySize = 0;
-    context.responseBodyStream = serverToProxyResponse;
+    const cached = this.live('cacheHandler').cacheData;
+    if (cached) serverToProxyResponse.resume();
+    // Let response hooks and the per-session recorder see the delivered bytes.
+    context.responseBodyStream = cached
+      ? Readable.from([Buffer.from(cached)])
+      : serverToProxyResponse;
     await this.live('requestSession').willSendHttpResponseBody(this.context);
     // a hook can replace the stream
     for await (const chunk of this.live('responseBodyStream')) {
@@ -378,11 +385,6 @@ export default class HttpRequestHandler extends BaseHttpHandler {
       await this.safeWriteToClient(data);
     }
     delete this.context.responseBodyStream;
-
-    const cacheHandler = this.live('cacheHandler');
-    if (cacheHandler.shouldServeCachedData) {
-      await this.safeWriteToClient(cacheHandler.cacheData);
-    }
 
     if (serverToProxyResponse instanceof http.IncomingMessage) {
       context.responseTrailers = parseRawHeaders(serverToProxyResponse.rawTrailers);

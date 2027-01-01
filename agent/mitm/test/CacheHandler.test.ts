@@ -1,3 +1,4 @@
+import MitmRequestContext from '../lib/MitmRequestContext';
 import CacheHandler from '../handlers/CacheHandler';
 import HttpResponseCache from '../lib/HttpResponseCache';
 import IMitmRequestContext from '../interfaces/IMitmRequestContext';
@@ -57,4 +58,75 @@ test('never stores partial responses or proposes a full response for a range', (
   ctx.requestHeaders.Range = 'bytes=0-2';
   handler.onRequest();
   expect(handler.didProposeCachedResource).toBe(false);
+});
+
+test.each([
+  { Vary: 'Accept-Language' },
+  { Vary: '*' },
+  { 'Cache-Control': ['public', 'max-age=0, No-Store'] },
+  { 'Cache-Control': 'PRIVATE' },
+])('discard superseded variants %o', headers => {
+  const cache = new HttpResponseCache();
+  const url = 'https://site.test/vary';
+  cache.add(url, Buffer.from('old'), { ETag: 'old' });
+  cache.add(url, Buffer.from('new'), { ETag: 'new', ...headers } as any);
+  expect(cache.get(url)).toBeNull();
+});
+
+test('respect client modification dates and fresh pushes', () => {
+  const cache = new HttpResponseCache();
+  const ctx = createContext('https://site.test/object');
+  cache.add(ctx.url.href, Buffer.from('old'), { ETag: 'old' });
+  const handler = new CacheHandler(cache, ctx);
+  ctx.requestHeaders['If-Modified-Since'] = 'Thu, 01 Jan 1970 00:00:00 GMT';
+  handler.onRequest();
+  expect(handler.didProposeCachedResource).toBe(false);
+  handler.onHttp2PushStream();
+  expect(handler.shouldServeCachedData).toBe(false);
+});
+
+test('a changed representation refreshes the proposed entry', () => {
+  const cache = new HttpResponseCache();
+  const ctx = createContext('https://site.test/changed');
+  cache.add(ctx.url.href, Buffer.from('old'), { ETag: 'old' });
+  const handler = new CacheHandler(cache, ctx);
+  handler.onRequest();
+  ctx.status = 200;
+  ctx.responseHeaders = { ETag: 'new' };
+  handler.onResponseHeaders();
+  handler.onResponseData(Buffer.from('new content'));
+  handler.onResponseEnd();
+  expect(cache.get(ctx.url.href)?.file.toString()).toBe('new content');
+});
+
+test('record the reconstructed response under the receiving session limit', () => {
+  const cache = new HttpResponseCache();
+  const ctx = createContext('https://site.test/object');
+  cache.add(ctx.url.href, Buffer.from('long body'), {
+    ETag: 'old',
+    'Content-Disposition': 'attachment',
+  });
+  ctx.requestSession = { maxRecordedBodyBytes: 2 } as any;
+  const handler = (ctx.cacheHandler = new CacheHandler(cache, ctx));
+  handler.onRequest();
+  ctx.originalStatus = ctx.status = 304;
+  handler.onResponseHeaders();
+  expect(ctx.responseHeaders?.['Content-Disposition']).toBe('attachment');
+  expect(handler.onResponseData(handler.cacheData!).length).toBe(9);
+  expect(handler.bodyTooLargeToRecord).toBe(true);
+  expect(handler.buffer).toBeNull();
+  const event = MitmRequestContext.toEmittedResource(ctx);
+  expect(event.response?.statusCode).toBe(200);
+});
+
+test('a validator forbidding storage invalidates future reuse', () => {
+  const cache = new HttpResponseCache();
+  const ctx = createContext('https://site.test/object');
+  cache.add(ctx.url.href, Buffer.from('cached'), { ETag: 'old' });
+  const handler = new CacheHandler(cache, ctx);
+  handler.onRequest();
+  ctx.status = 304;
+  ctx.responseHeaders = { 'Cache-Control': 'No-Store' };
+  handler.onResponseHeaders();
+  expect(cache.get(ctx.url.href)).toBeNull();
 });
