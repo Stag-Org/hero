@@ -99,6 +99,7 @@ export default class Session
   }>();
 
   private static readonly owned = new WeakMap<Core, Set<Session>>();
+  private readonly closedTabResults: NonNullable<ISessionSummary['challenges']>['results'] = [];
   private finalization?: Promise<void>;
   private static readonly byId: { [id: string]: Session } = {};
 
@@ -248,7 +249,10 @@ export default class Session
   }
 
   public getSummary(): ISessionSummary {
-    const results = [...this.tabsById.values()].flatMap(tab => tab.challenges?.results ?? []);
+    const results = [
+      ...this.closedTabResults,
+      ...[...this.tabsById.values()].flatMap(tab => tab.challenges?.results ?? []),
+    ];
     const count = (outcome: string): number => results.filter(x => x.outcome === outcome).length;
     let upstreamProxy: string | undefined;
     if (this.options.upstreamProxyUrl) {
@@ -987,6 +991,7 @@ export default class Session
     const id = tab.id;
     this.tabsById.set(id, tab);
     this.events.once(tab, 'close', () => {
+      this.closedTabResults.push(...(tab.challenges?.results ?? []));
       this.tabsById.delete(id);
       if (this.tabsById.size === 0 && !this.isResettingState) {
         this.emit('all-tabs-closed');
