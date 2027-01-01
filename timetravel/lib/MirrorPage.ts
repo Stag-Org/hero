@@ -333,9 +333,17 @@ export default class MirrorPage extends TypedEventEmitter<{
     paintIndex: number,
     nodeId: number,
     frameElementNodePointerId?: number,
+    recordedFrameId?: number,
   ): Promise<{ html: string | null; url: string | undefined }> {
     return await this.load(paintIndex, undefined, async () => {
-      const frame = await this.getFrameWithDomNodeId(frameElementNodePointerId);
+      const path =
+        recordedFrameId === undefined
+          ? undefined
+          : this.domRecording.domNodePathByFrameId?.[recordedFrameId];
+      const frame =
+        path === undefined
+          ? await this.getFrameWithDomNodeId(frameElementNodePointerId)
+          : await this.getFrameByPath(path);
       if (!frame)
         throw new Error(`No frame was found for the frame element (${frameElementNodePointerId}).`);
       const url = frame.url;
@@ -368,13 +376,28 @@ export default class MirrorPage extends TypedEventEmitter<{
     };
   }
 
+  private async getFrameByPath(path: string): Promise<IFrame | undefined> {
+    // Frame element node numbers are local to the containing document.
+    const [root, ...segments] = path.split('_');
+    if (root !== 'main') return undefined;
+    let parent: IFrame = this.page.mainFrame;
+    for (const segment of segments) {
+      const nodeId = Number(segment);
+      if (!Number.isSafeInteger(nodeId) || nodeId <= 0) return undefined;
+      const child = await this.getFrameWithDomNodeId(nodeId, parent.id);
+      if (!child) return undefined;
+      parent = child;
+    }
+    return parent;
+  }
+
   private async getFrameWithDomNodeId(
     frameDomNodeId: number | undefined,
+    parentId?: string,
   ): Promise<IFrame | undefined> {
     if (!frameDomNodeId) return this.page.mainFrame;
     for (const frame of this.page.frames) {
-      // don't check main frame
-      if (!frame.parentId) continue;
+      if (!frame.parentId || (parentId !== undefined && frame.parentId !== parentId)) continue;
 
       try {
         const frameNodePointerId = await frame.getFrameElementNodePointerId();

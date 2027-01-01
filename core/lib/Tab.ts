@@ -677,6 +677,7 @@ export default class Tab
         paintIndex,
         detachedElement.nodePointerId,
         frameDomNodeId,
+        detachedElement.frameId,
       );
       detachedElement.documentUrl = outerHtml.url ?? detachedElement.documentUrl;
       detachedElement.outerHTML = outerHtml.html ?? undefined;
