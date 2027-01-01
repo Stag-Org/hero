@@ -343,7 +343,7 @@ export default class DomStateGenerator {
       useResourcesOnce: true,
     });
 
-    session.mirrorPage = new MirrorPage(networkInterceptor, domRecording, false);
+    session.mirrorPage = new MirrorPage(networkInterceptor, domRecording, false, true, true);
 
     const fromSessionId = this.emulateSessionId ?? session.sessionId;
     this.browserContext ??= MirrorContext.createFromSessionDb(

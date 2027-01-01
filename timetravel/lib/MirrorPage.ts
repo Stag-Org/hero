@@ -58,6 +58,7 @@ export default class MirrorPage extends TypedEventEmitter<{
   public domRecording!: IDomRecording;
 
   private events = new EventSubscriber();
+  private pageEvents = new EventSubscriber();
   private createdPage = false;
   private sessionId?: string;
   private pendingDomChanges: IDomChangeRecord[] = [];
@@ -78,6 +79,7 @@ export default class MirrorPage extends TypedEventEmitter<{
     domRecording: IDomRecording,
     public showChromeInteractions = false,
     private debugLogging = true,
+    private readonly ownsNetwork = false,
   ) {
     super();
     this.setDomRecording(domRecording);
@@ -94,12 +96,13 @@ export default class MirrorPage extends TypedEventEmitter<{
       this.isReady = readyResolvable.promise;
     }
     try {
-      this.events.once(page, 'close', this.close.bind(this));
+      this.pageEvents.close();
+      this.pageEvents.once(page, 'close', this.close.bind(this));
       if (this.debugLogging) {
-        this.events.on(page, 'console', msg => {
+        this.pageEvents.on(page, 'console', msg => {
           this.logger.info('MirrorPage.console', msg);
         });
-        this.events.on(page, 'crashed', msg => {
+        this.pageEvents.on(page, 'crashed', msg => {
           this.logger.info('MirrorPage.crashed', msg);
         });
       }
@@ -123,14 +126,18 @@ export default class MirrorPage extends TypedEventEmitter<{
           page.addNewDocumentScript(injectedScript, this.useIsolatedContext),
           // .then(() => page.reload()),
         );
-        marker[installedScriptsSymbol] = true;
       }
       await Promise.all(promises);
+      marker[installedScriptsSymbol] = true;
+      readyResolvable?.resolve();
     } catch (error) {
-      this.logger.error('ERROR creating mirror page', { error });
-      readyResolvable?.reject(error as Error);
-    } finally {
-      if (readyResolvable) readyResolvable.resolve();
+      this.pageEvents.close();
+      if (readyResolvable) {
+        readyResolvable.reject(error as Error, true);
+        this.isReady = null;
+        this.page = null as unknown as Page;
+      }
+      throw error;
     }
   }
 
@@ -162,12 +169,18 @@ export default class MirrorPage extends TypedEventEmitter<{
         });
       }
     } catch (error) {
-      ready.reject(error as Error);
-    } finally {
-      ready.resolve();
-      this.emit('open');
+      this.pageEvents.close();
+      if (this.createdPage && this.page && !this.page.isClosed) {
+        await this.page.close().catch(() => null);
+      }
+      this.createdPage = false;
+      this.page = null as unknown as Page;
+      ready.reject(error as Error, true);
+      this.isReady = null;
+      throw error;
     }
-    return this.isReady;
+    ready.resolve();
+    this.emit('open');
   }
 
   public async replaceDomRecording(domRecording: IDomRecording): Promise<void> {
@@ -310,7 +323,10 @@ export default class MirrorPage extends TypedEventEmitter<{
   }
 
   public async close(): Promise<void> {
-    this.loadQueue.stop();
+    this.pageEvents.close();
+    this.loadQueue.reset();
+    this.loadedPaintIndex = -1;
+    this.isReady = null;
     if (this.page && !this.page.isClosed) {
       if (this.createdPage) {
         await this.page.close();
@@ -324,7 +340,7 @@ export default class MirrorPage extends TypedEventEmitter<{
     // release the page; nothing reads it after close
     this.page = null as unknown as Page;
     this.loadedDocument = null;
-    this.network.close();
+    if (this.ownsNetwork) this.network.close();
     this.events.close();
     this.emit('close');
   }
