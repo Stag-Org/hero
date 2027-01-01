@@ -172,6 +172,10 @@ export default class MitmSocket
   }
 
   public onConnected(socket: net.Socket): void {
+    if (this.isClosing) {
+      socket.destroy();
+      return;
+    }
     this.ipcConnectionTime = new Date();
     this.socket = socket;
     this.events.on(socket, 'error', error => {
@@ -224,6 +228,8 @@ export default class MitmSocket
           this.callStack,
           this.serverName,
         );
+      this.isConnected = true;
+      this.emit('connect');
     } catch (error) {
       this.close();
       throw error;
@@ -235,8 +241,8 @@ export default class MitmSocket
   public onMessage(message: any): void {
     const status = message?.status;
     if (status === 'connected') {
+      if (this.isClosing) return;
       this.connectTime = new Date();
-      this.isConnected = true;
       if (message.alpn) this.alpn = message.alpn;
       if (message.rawApplicationSettings) {
         // settings are http2 frames
@@ -258,7 +264,6 @@ export default class MitmSocket
       this.remoteAddress = message.remoteAddress;
       this.localAddress = message.localAddress;
       if (Array.isArray(message.certificateNames)) this.certificateNames = message.certificateNames;
-      this.emit('connect');
       this.connectPromise?.resolve();
     } else if (status === 'error') {
       this.onError(message.error);

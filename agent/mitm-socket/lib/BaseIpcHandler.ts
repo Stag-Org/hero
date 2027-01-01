@@ -91,23 +91,17 @@ export default abstract class BaseIpcHandler {
     this.waitForConnect.reject(new CanceledPromiseError('Canceling ipc connect'), true);
 
     if (this.child) {
-      try {
-        // fix for node 13 throwing errors on closed sockets
-        this.child.stdin?.on('error', () => {
-          // catch
-        });
-        // NOTE: windows writes to stdin
-        // MUST SEND SIGNALS BEFORE DISABLING PIPE!!
-        this.child.send('disconnect');
-      } catch {
-        // don't log epipes
+      const child = this.child;
+      // The native worker reads a literal command from stdin. spawn() uses
+      // three pipes and has no Node IPC channel.
+      if (child.exitCode === null && child.signalCode === null) {
+        child.stdin?.on('error', () => {});
+        child.stdin?.end('disconnect');
+        const fallback = setTimeout(() => child.kill('SIGKILL'), 2000);
+        fallback.unref();
+        child.once('exit', () => clearTimeout(fallback));
       }
-
-      try {
-        this.child.stdio.forEach(io => io?.destroy());
-      } catch {}
-      this.child.kill('SIGINT');
-      this.child.unref();
+      child.unref();
     }
 
     try {
