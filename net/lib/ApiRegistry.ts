@@ -58,6 +58,7 @@ export default class ApiRegistry<IHandlerMetadata = any> {
     });
 
     let data: any;
+    let errorAsData = false;
     try {
       logger.info(`api/${apiRequest.command}`, {
         path: req.url,
@@ -71,6 +72,7 @@ export default class ApiRegistry<IHandlerMetadata = any> {
         ? this.apiHandlerMetadataFn(apiRequest, logger, transport.remoteId)
         : { logger };
       data = await handler(...args, handlerMetadata);
+      errorAsData = data instanceof Error;
     } catch (error) {
       logger.error(`api/${apiRequest.command}:ERROR`, {
         error,
@@ -80,6 +82,7 @@ export default class ApiRegistry<IHandlerMetadata = any> {
 
     await transport.send({
       responseId: messageId,
+      ...(errorAsData ? { errorAsData: true as const } : {}),
       data,
     });
 

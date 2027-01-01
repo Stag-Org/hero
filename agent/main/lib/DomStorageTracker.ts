@@ -210,6 +210,17 @@ export default class DomStorageTracker extends TypedEventEmitter<IDomStorageEven
   }
 
   private onDomStorageAdded(event: DomStorageItemAddedEvent): void {
+    this.recordStorageValue('add', event);
+  }
+
+  private onDomStorageUpdated(event: DomStorageItemUpdatedEvent): void {
+    this.recordStorageValue('update', event);
+  }
+
+  private recordStorageValue(
+    action: 'add' | 'update',
+    event: DomStorageItemAddedEvent | DomStorageItemUpdatedEvent,
+  ): void {
     const timestamp = Date.now();
     const { isLocalStorage, securityOrigin } = event.storageId;
     // Chrome sends the origin with every DOMStorage event; a storage key alone isn't tracked
@@ -217,13 +228,14 @@ export default class DomStorageTracker extends TypedEventEmitter<IDomStorageEven
 
     const originStorage = this.storageForOrigin(securityOrigin);
 
-    if (isLocalStorage) {
-      originStorage.localStorage.push([event.key, event.newValue]);
-    } else {
-      originStorage.sessionStorage.push([event.key, event.newValue]);
-    }
+    // The first event observed for a key can be an update. Preserve the
+    // event type for listeners while retaining just the most recent value.
+    const list = isLocalStorage ? originStorage.localStorage : originStorage.sessionStorage;
+    const entry = list.find(([key]) => key === event.key);
+    if (entry) entry[1] = event.newValue;
+    else list.push([event.key, event.newValue]);
     this.emit('dom-storage-updated', {
-      action: 'add',
+      action,
       type: isLocalStorage ? 'localStorage' : 'sessionStorage',
       securityOrigin,
       key: event.key,
@@ -249,28 +261,6 @@ export default class DomStorageTracker extends TypedEventEmitter<IDomStorageEven
       type: isLocalStorage ? 'localStorage' : 'sessionStorage',
       securityOrigin,
       key: event.key,
-      timestamp,
-    });
-  }
-
-  private onDomStorageUpdated(event: DomStorageItemUpdatedEvent): void {
-    const timestamp = Date.now();
-    const { isLocalStorage, securityOrigin } = event.storageId;
-    // Chrome sends the origin with every DOMStorage event; a storage key alone isn't tracked
-    if (!securityOrigin) return;
-
-    const originStorage = this.storageForOrigin(securityOrigin);
-
-    const list = isLocalStorage ? originStorage.localStorage : originStorage.sessionStorage;
-    const index = list.findIndex(x => x[0] === event.key);
-    if (index >= 0) list[index][1] = event.newValue;
-
-    this.emit('dom-storage-updated', {
-      action: 'update',
-      type: isLocalStorage ? 'localStorage' : 'sessionStorage',
-      securityOrigin,
-      key: event.key,
-      value: event.newValue,
       timestamp,
     });
   }

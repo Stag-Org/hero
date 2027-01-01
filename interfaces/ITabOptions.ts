@@ -21,7 +21,7 @@ export interface InterceptedResource {
   url: string | RegExp;
   body?: string;
   statusCode?: number;
-  headers?: { [key: string]: string };
+  headers?: { [key: string]: string } | { name: string; value: string }[];
 }
 
 export type IBlockedResourceType = keyof typeof BlockedResourceType;

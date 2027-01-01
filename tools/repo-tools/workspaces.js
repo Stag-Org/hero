@@ -22,7 +22,7 @@ function parsePackages(yaml) {
   const packages = [];
   for (const line of lines.slice(start + 1)) {
     if (/^\s*(#.*)?$/.test(line)) continue;
-    const item = line.match(/^\s+-\s+(.+?)\s*(#.*)?$/);
+    const item = line.match(/^\s*-\s+(.+?)\s*(#.*)?$/);
     if (!item) break;
     packages.push(item[1].replace(/^(['"])(.*)\1$/, '$2'));
   }
@@ -52,7 +52,7 @@ function transformWorkspaceFile(dir, transform) {
   if (start === -1) return;
   for (let i = start + 1; i < lines.length; i += 1) {
     if (/^\s*(#.*)?\r?$/.test(lines[i])) continue;
-    const item = lines[i].match(/^(\s+-\s+)(['"]?)(.+?)\2(\s*(#.*)?\r?)$/);
+    const item = lines[i].match(/^(\s*-\s+)(['"]?)(.+?)\2(\s*(#.*)?\r?)$/);
     if (!item) break;
     const [, prefix, quote, glob, rest] = item;
     lines[i] = `${prefix}${quote}${transform(glob)}${quote}${rest}`;
@@ -70,9 +70,15 @@ function writeWorkspacePackages(dir, globs) {
   if (start === -1) {
     lines.unshift('packages:', ...list, '');
   } else {
-    let end = start + 1;
-    while (end < lines.length && /^\s+-\s+.+$/.test(lines[end])) end += 1;
-    lines.splice(start + 1, end - start - 1, ...list);
+    // The sequence may start in column one and contain comments or blank lines.
+    let i = start + 1;
+    while (i < lines.length) {
+      if (/^\s*-\s+.+\r?$/.test(lines[i])) lines.splice(i, 1);
+      else if (/^\s*(#.*)?\r?$/.test(lines[i])) i += 1;
+      else break;
+    }
+    const ending = lines[start].endsWith('\r') ? '\r' : '';
+    lines.splice(start + 1, 0, ...list.map(line => line + ending));
   }
   Fs.writeFileSync(yamlPath, lines.join('\n'));
 }

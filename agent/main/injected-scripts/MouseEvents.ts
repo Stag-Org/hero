@@ -25,26 +25,32 @@ class MouseEvents {
   }
 
   public static async waitForScrollStop(timeoutMillis: number) {
-    const endTime = new Date().getTime() + (timeoutMillis ?? 50);
     const scrollElement = document.scrollingElement ?? document.documentElement;
-    let left = 0;
-    let top = 0;
-    let consecutiveMatches = 0;
-    do {
-      await new Promise(requestAnimationFrame);
-      const prevLeft = left;
-      const prevTop = top;
-      left = scrollElement.scrollLeft;
-      top = scrollElement.scrollTop;
-      if (left === prevLeft && top === prevTop) {
-        consecutiveMatches += 1;
-      } else {
-        consecutiveMatches = 0;
+    return new Promise<number[]>(resolve => {
+      let left = 0;
+      let top = 0;
+      let consecutiveMatches = 0;
+      let frame: number;
+      // A background frame can stop receiving animation callbacks entirely.
+      const timer = setTimeout(() => {
+        cancelAnimationFrame(frame);
+        resolve([scrollElement.scrollLeft, scrollElement.scrollTop]);
+      }, timeoutMillis ?? 50);
+      function sample(): void {
+        const prevLeft = left;
+        const prevTop = top;
+        left = scrollElement.scrollLeft;
+        top = scrollElement.scrollTop;
+        consecutiveMatches = left === prevLeft && top === prevTop ? consecutiveMatches + 1 : 0;
+        if (consecutiveMatches >= 2) {
+          clearTimeout(timer);
+          resolve([left, top]);
+        } else {
+          frame = requestAnimationFrame(sample);
+        }
       }
-      if (consecutiveMatches >= 2) return [left, top];
-    } while (new Date().getTime() < endTime);
-
-    return [left, top];
+      frame = requestAnimationFrame(sample);
+    });
   }
 
   public static listenFor(
@@ -90,7 +96,10 @@ class MouseEvents {
   private static onMousedown(event: MouseEvent) {
     // the listener is only added while a target is set
     if (this.targetNodeId === undefined) return false;
-    const desiredClickTarget = NodeTracker.getWatchedNodeWithId(this.targetNodeId) as Element;
+    const node = NodeTracker.getWatchedNodeWithId(this.targetNodeId)!;
+    // Text has no hit box of its own. Use the same parent as the geometry lookup.
+    const desiredClickTarget =
+      node.nodeType === Node.TEXT_NODE ? (node.parentElement ?? node) : node;
     const targetNodeId = event.target ? NodeTracker.watchNode(event.target as Node) : undefined;
     const relatedTargetNodeId = event.relatedTarget
       ? NodeTracker.watchNode(event.relatedTarget as Node)

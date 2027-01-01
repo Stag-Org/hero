@@ -69,6 +69,7 @@ export default class AwaitedIterator<TClass, T> {
         } else {
           // clear out iterable ids
           nodePointer.iterableItems = undefined;
+          state.restoreThen?.();
           return { value: undefined as any, done: true };
         }
       },

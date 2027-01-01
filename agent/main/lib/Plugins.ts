@@ -67,7 +67,7 @@ export default class Plugins implements IUnblockedPlugins {
   }
 
   public readonly instances: IUnblockedPlugin[] = [];
-  private readonly configuring: Promise<void>[] = [];
+  private readonly configuring = new Set<Promise<void>>();
 
   private hooksByName: { [K in keyof IUnblockedPlugin]-?: NonNullable<IUnblockedPlugin[K]>[] } = {
     configure: [],
@@ -117,23 +117,28 @@ export default class Plugins implements IUnblockedPlugins {
       this.profile.browserEngine = new ChromeEngine(this.profile.browserEngine);
     }
 
-    for (const Plugin of pluginClasses) {
-      const config = pluginConfigs[Plugin.id];
-      let plugin: IUnblockedPlugin<any>;
-      // true shortcircuits and doesn't check shouldActivate
-      if (config === true) {
-        plugin = new Plugin(this.profile);
-      } else if (config === false || Plugin.shouldActivate?.(this.profile, config) === false) {
-        continue;
-      } else {
-        plugin = new Plugin(this.profile, config);
-      }
+    try {
+      for (const Plugin of pluginClasses) {
+        const config = pluginConfigs[Plugin.id];
+        let plugin: IUnblockedPlugin<any>;
+        // true shortcircuits and doesn't check shouldActivate
+        if (config === true) {
+          plugin = new Plugin(this.profile);
+        } else if (config === false || Plugin.shouldActivate?.(this.profile, config) === false) {
+          continue;
+        } else {
+          plugin = new Plugin(this.profile, config);
+        }
 
-      this.instances.push(plugin);
-      this.hook(plugin, false);
+        this.instances.push(plugin);
+        this.hook(plugin, false);
+      }
+    } catch (error) {
+      this.onClose();
+      throw error;
     }
 
-    if (!this.profile.browserEngine && !pluginClasses?.length) {
+    if (!this.profile.browserEngine && !this.instances.length) {
       try {
         this.profile.browserEngine = ChromeEngine.default();
       } catch {
@@ -151,10 +156,11 @@ export default class Plugins implements IUnblockedPlugins {
    * agent never starts a plugin before it is configured (#202). A configure that fails is logged.
    */
   public async waitForConfigured(): Promise<void> {
-    while (this.configuring.length) {
+    // Keep pending hooks visible to every concurrent waiter, including late registrations.
+    while (this.configuring.size) {
       const pending = [...this.configuring];
-      this.configuring.length = 0;
       await Promise.all(pending);
+      for (const hook of pending) this.configuring.delete(hook);
     }
   }
 
@@ -164,7 +170,9 @@ export default class Plugins implements IUnblockedPlugins {
         continue;
       }
       type IAnyHook = (...args: unknown[]) => unknown;
-      const callbackFn = (hooksToAdd as unknown as Record<string, IAnyHook>)[name].bind(hooksToAdd);
+      const hook = (hooksToAdd as unknown as Record<string, IAnyHook | undefined>)[name];
+      if (hook === undefined) continue;
+      const callbackFn = hook.bind(hooksToAdd);
       (this.hooksByName as unknown as Record<string, IAnyHook[]>)[name].push(callbackFn);
       if (runConfigure && name === 'configure' && !this.isStarted) {
         const result = callbackFn(this.profile) as Promise<void> | void;
@@ -174,7 +182,13 @@ export default class Plugins implements IUnblockedPlugins {
   }
 
   public onClose(): void {
-    for (const close of this.hooksByName.onClose.splice(0)) close();
+    for (const close of this.hooksByName.onClose.splice(0)) {
+      try {
+        close();
+      } catch (error) {
+        this.profile?.logger?.warn('Plugins.closeError', { error });
+      }
+    }
     this.instances.length = 0;
     // drop the profile (and the objects it holds) when the agent closes; nothing reads it afterwards
     this.profile = null as unknown as IEmulationProfile;
@@ -220,7 +234,13 @@ export default class Plugins implements IUnblockedPlugins {
   // BROWSER EMULATORS
 
   public async configure(profile: IEmulationProfile): Promise<void> {
-    await Promise.all(this.hooksByName.configure.map(fn => fn(profile)));
+    // A synchronous throw must not skip later plugins, and an early rejection
+    // must not release startup while another hook is still configuring.
+    const results = await Promise.allSettled(
+      this.hooksByName.configure.map(async fn => fn(profile)),
+    );
+    const failure = results.find(result => result.status === 'rejected');
+    if (failure) throw failure.reason;
   }
 
   public async onNewBrowser(browser: IBrowser, launchArgs: IBrowserUserConfig): Promise<void> {
@@ -334,7 +354,7 @@ export default class Plugins implements IUnblockedPlugins {
   }
 
   private trackConfigure(promise: Promise<unknown>): void {
-    this.configuring.push(
+    this.configuring.add(
       promise.then(
         () => undefined,
         error => {

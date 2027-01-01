@@ -192,6 +192,9 @@ export default class Tab extends AwaitedEventTarget<IEventType> {
   ): Promise<FrameEnvironment | null> {
     const { awaitedPath, awaitedOptions } = awaitedPathState.getState(element);
     const elementCoreFrame = await awaitedOptions.coreFrame;
+    if (elementCoreFrame.coreTab !== (await this.#coreTabPromise)) {
+      throw new Error('The frame element belongs to another tab');
+    }
     const frameMeta = await elementCoreFrame.getChildFrameEnvironment(awaitedPath.toJSON());
     if (!frameMeta) return null;
 
@@ -335,7 +338,7 @@ export default class Tab extends AwaitedEventTarget<IEventType> {
 
   public async flowCommand<T = void>(
     commandFn: () => Promise<T>,
-    optionsOrExitState?: IDomStateAllFn | IFlowCommandOptions,
+    optionsOrExitState?: IDomState | IDomStateAllFn | IFlowCommandOptions,
   ): Promise<T> {
     const callsitePath = this.#callsiteLocator.getCurrent();
 
@@ -345,6 +348,7 @@ export default class Tab extends AwaitedEventTarget<IEventType> {
     let options: IFlowCommandOptions | undefined;
     if (optionsOrExitState) {
       if (typeof optionsOrExitState === 'function') exitState = { all: optionsOrExitState };
+      else if ('all' in optionsOrExitState) exitState = optionsOrExitState;
       else {
         if ('maxRetries' in optionsOrExitState) {
           options = { maxRetries: optionsOrExitState.maxRetries };
@@ -440,6 +444,12 @@ export default class Tab extends AwaitedEventTarget<IEventType> {
 }
 
 addGlobalInstance(Tab);
+
+export function getElementCoreFrame(
+  element: IHTMLFrameElementIsolate | IHTMLIFrameElementIsolate | IHTMLObjectElementIsolate,
+): Promise<CoreFrameEnvironment> {
+  return awaitedPathState.getState(element).awaitedOptions.coreFrame;
+}
 
 export function getCoreTab(tab: Tab): Promise<CoreTab> {
   return tab[InternalPropertiesSymbol].coreTabPromise.then(x => {

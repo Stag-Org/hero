@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { ISendToCoreFn } from '@stag-org/hero-interfaces/IClientPlugin';
 import ClientPlugin from '@stag-org/hero-plugin-utils/lib/ClientPlugin';
 import type Hero from '@stag-org/hero';
@@ -31,17 +32,29 @@ export default class ExecuteJsClientPlugin extends ClientPlugin {
   // PRIVATE
 
   // called as executeJs(fn, ...args) or executeJs(options, fn, ...args)
-  private executeJs<T extends any[]>(sendToCore: ISendToCoreFn, ...fnAndArgs: any[]): Promise<any> {
+  private async executeJs<T extends any[]>(
+    sendToCore: ISendToCoreFn,
+    ...fnAndArgs: any[]
+  ): Promise<any> {
     let options: IJsWorldOptions = {};
     if (fnAndArgs[0] && typeof fnAndArgs[0] === 'object') {
       options = fnAndArgs.shift() as IJsWorldOptions;
     }
     const [fn, ...args] = fnAndArgs as [string | ((...args: T) => any), ...T];
+    if (typeof fn === 'string' && args.length) {
+      throw new TypeError('Only function callbacks accept executeJs arguments');
+    }
     let fnName = '';
     let fnSerialized = fn as string;
     if (typeof fn !== 'string') {
+      const json = JSON.stringify(args);
+      if (args.length && !isDeepStrictEqual(JSON.parse(json), args)) {
+        throw new TypeError(
+          'executeJs arguments must round-trip through JSON without changing value',
+        );
+      }
       fnName = fn.name;
-      fnSerialized = `(${fn.toString()})(${JSON.stringify(args).slice(1, -1)});`;
+      fnSerialized = `(${fn.toString()})(${json.slice(1, -1)});`;
     }
     return sendToCore(pluginId, <IExecuteJsArgs>{
       fnName,

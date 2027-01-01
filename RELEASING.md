@@ -107,10 +107,14 @@ Only the repository's own workflow token is used: no step runs on a developer's 
 "Publish Packages" also publishes it when that version is new; to publish a change between releases,
 bump its version and run the "Publish repo-tools" workflow.
 
-**By hand** (the way alpha.35 to alpha.37 were made): tag the merge commit and push the tag
-(`git push --no-verify origin v2.0.0-alpha.N`); the "New Version" workflow builds the binaries and
-creates the release; then run "Publish Packages" with the tag and paste the `CHANGELOG.md` section
-into the release.
+**Starting a release manually.** Dispatch [Release](.github/workflows/release.yml) on `main`
+using steps 2 and 3 above. Leave tag creation to that workflow. Pushing a tag yourself can
+block its version check before it builds the binaries.
+
+Use [Publish Packages](.github/workflows/publish-packages.yml) to retry package publication
+only after the GitHub release for the tag contains the `connect_*.gz` archives and
+`connect.checksum`. If Release pushed the tag and failed while creating the release, use
+**Re-run failed jobs** on that same run to finish uploading the assets.
 
 ## Registry
 
