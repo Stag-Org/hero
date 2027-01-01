@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Hero device capture</title>
+    <style>
+      body {
+        font:
+          14px/1.4 system-ui,
+          sans-serif;
+        margin: 2em auto;
+        max-width: 60em;
+        padding: 0 1em;
+      }
+      textarea {
+        width: 100%;
+        height: 30em;
+        font: 12px monospace;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Hero device capture</h1>
+    <p>
+      Open this file in an ordinary Chrome (no extensions, no remote desktop) on the machine to add.
+      Use the machine's own screen. Then copy the text below into an issue or a pull request on
+      Stag-Org/hero. It names the GPU, the screen and the hardware, and nothing about you.
+    </p>
+    <p><button id="copy" disabled>Copy</button> <span id="status">Reading...</span></p>
+    <textarea id="output" readonly></textarea>
+    <script>
+      // WebGL enums Hero emulates (see devices/importProfileCapture.cjs and the injected script
+      // WebGLRenderingContext.prototype.getParameter.ts)
+      const webGlParameters = [
+        'ALIASED_LINE_WIDTH_RANGE',
+        'ALIASED_POINT_SIZE_RANGE',
+        'MAX_COMBINED_TEXTURE_IMAGE_UNITS',
+        'MAX_CUBE_MAP_TEXTURE_SIZE',
+        'MAX_FRAGMENT_UNIFORM_VECTORS',
+        'MAX_RENDERBUFFER_SIZE',
+        'MAX_TEXTURE_IMAGE_UNITS',
+        'MAX_TEXTURE_SIZE',
+        'MAX_VARYING_VECTORS',
+        'MAX_VERTEX_ATTRIBS',
+        'MAX_VERTEX_TEXTURE_IMAGE_UNITS',
+        'MAX_VERTEX_UNIFORM_VECTORS',
+        'MAX_VIEWPORT_DIMS',
+      ];
+      const webGl2Parameters = [
+        'MAX_3D_TEXTURE_SIZE',
+        'MAX_ARRAY_TEXTURE_LAYERS',
+        'MAX_COLOR_ATTACHMENTS',
+        'MAX_COMBINED_FRAGMENT_UNIFORM_COMPONENTS',
+        'MAX_COMBINED_UNIFORM_BLOCKS',
+        'MAX_COMBINED_VERTEX_UNIFORM_COMPONENTS',
+        'MAX_DRAW_BUFFERS',
+        'MAX_ELEMENT_INDEX',
+        'MAX_ELEMENTS_INDICES',
+        'MAX_ELEMENTS_VERTICES',
+        'MAX_FRAGMENT_INPUT_COMPONENTS',
+        'MAX_FRAGMENT_UNIFORM_BLOCKS',
+        'MAX_FRAGMENT_UNIFORM_COMPONENTS',
+        'MAX_PROGRAM_TEXEL_OFFSET',
+        'MAX_SAMPLES',
+        'MAX_SERVER_WAIT_TIMEOUT',
+        'MAX_TEXTURE_LOD_BIAS',
+        'MAX_TRANSFORM_FEEDBACK_INTERLEAVED_COMPONENTS',
+        'MAX_TRANSFORM_FEEDBACK_SEPARATE_ATTRIBS',
+        'MAX_TRANSFORM_FEEDBACK_SEPARATE_COMPONENTS',
+        'MAX_UNIFORM_BLOCK_SIZE',
+        'MAX_UNIFORM_BUFFER_BINDINGS',
+        'MAX_VARYING_COMPONENTS',
+        'MAX_VERTEX_OUTPUT_COMPONENTS',
+        'MAX_VERTEX_UNIFORM_BLOCKS',
+        'MAX_VERTEX_UNIFORM_COMPONENTS',
+        'MIN_PROGRAM_TEXEL_OFFSET',
+        'UNIFORM_BUFFER_OFFSET_ALIGNMENT',
+      ];
+
+      function readWebGl(type) {
+        const gl = document.createElement('canvas').getContext(type);
+        if (!gl) return null;
+        const debugInfo = gl.getExtension('WEBGL_debug_renderer_info');
+        const names =
+          type === 'webgl2' ? [...webGlParameters, ...webGl2Parameters] : webGlParameters;
+        const parameters = {};
+        for (const name of names) {
+          const value = gl.getParameter(gl[name]);
+          parameters[gl[name]] = ArrayBuffer.isView(value) ? Array.from(value) : value;
+        }
+        const anisotropic = gl.getExtension('EXT_texture_filter_anisotropic');
+        if (anisotropic) {
+          parameters[anisotropic.MAX_TEXTURE_MAX_ANISOTROPY_EXT] = gl.getParameter(
+            anisotropic.MAX_TEXTURE_MAX_ANISOTROPY_EXT,
+          );
+        }
+        const shaderPrecisionFormats = {};
+        for (const shader of ['VERTEX_SHADER', 'FRAGMENT_SHADER']) {
+          for (const precision of [
+            'LOW_FLOAT',
+            'MEDIUM_FLOAT',
+            'HIGH_FLOAT',
+            'LOW_INT',
+            'MEDIUM_INT',
+            'HIGH_INT',
+          ]) {
+            const format = gl.getShaderPrecisionFormat(gl[shader], gl[precision]);
+            shaderPrecisionFormats[`${gl[shader]},${gl[precision]}`] = [
+              format.rangeMin,
+              format.rangeMax,
+              format.precision,
+            ];
+          }
+        }
+        return {
+          vendor: debugInfo ? gl.getParameter(debugInfo.UNMASKED_VENDOR_WEBGL) : null,
+          renderer: debugInfo ? gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL) : null,
+          parameters,
+          extensions: gl.getSupportedExtensions(),
+          shaderPrecisionFormats,
+          contextAttributes: gl.getContextAttributes(),
+        };
+      }
+
+      async function readWebGpu() {
+        if (!navigator.gpu) return { available: false };
+        const adapter = await navigator.gpu.requestAdapter();
+        if (!adapter) return { available: true, adapter: null };
+        const info = adapter.info ?? {};
+        const limits = {};
+        for (const key in adapter.limits) limits[key] = adapter.limits[key];
+        return {
+          available: true,
+          adapter: {
+            vendor: info.vendor,
+            architecture: info.architecture,
+            device: info.device,
+            description: info.description,
+            isFallbackAdapter: adapter.isFallbackAdapter ?? info.isFallbackAdapter,
+            features: [...adapter.features].sort(),
+            limits,
+          },
+        };
+      }
+
+      async function capture() {
+        const errors = [];
+        const attempt = async (name, fn) => {
+          try {
+            return await fn();
+          } catch (error) {
+            errors.push(`${name}: ${error}`);
+            return null;
+          }
+        };
+        const hints = await attempt('userAgentData', () =>
+          navigator.userAgentData?.getHighEntropyValues([
+            'architecture',
+            'bitness',
+            'model',
+            'platformVersion',
+            'fullVersionList',
+            'formFactors',
+          ]),
+        );
+        const webGl = await attempt('webgl', () => readWebGl('webgl'));
+        const webGl2 = await attempt('webgl2', () => readWebGl('webgl2'));
+        return {
+          capturedAt: new Date().toISOString().slice(0, 10),
+          userAgent: navigator.userAgent,
+          userAgentData: hints,
+          gpu: {
+            vendor: webGl?.vendor,
+            renderer: webGl?.renderer,
+            webGl,
+            webGl2,
+            webGpu: await attempt('webgpu', readWebGpu),
+          },
+          hardware: {
+            hardwareConcurrency: navigator.hardwareConcurrency,
+            deviceMemory: navigator.deviceMemory,
+            jsHeapSizeLimit: performance.memory?.jsHeapSizeLimit,
+            storageQuota: (await attempt('storage', () => navigator.storage.estimate()))?.quota,
+          },
+          screen: {
+            width: screen.width,
+            height: screen.height,
+            availWidth: screen.availWidth,
+            availHeight: screen.availHeight,
+            availLeft: screen.availLeft,
+            availTop: screen.availTop,
+            colorDepth: screen.colorDepth,
+            devicePixelRatio: window.devicePixelRatio,
+            outerWidth: window.outerWidth,
+            outerHeight: window.outerHeight,
+            innerWidth: window.innerWidth,
+            innerHeight: window.innerHeight,
+          },
+          errors,
+        };
+      }
+
+      capture().then(result => {
+        const output = document.getElementById('output');
+        output.value = JSON.stringify(result, null, 2);
+        document.getElementById('status').textContent = result.errors.length
+          ? `Done, with ${result.errors.length} error(s) listed at the end`
+          : 'Done';
+        const copy = document.getElementById('copy');
+        copy.disabled = false;
+        copy.onclick = async () => {
+          await navigator.clipboard.writeText(output.value);
+          document.getElementById('status').textContent = 'Copied';
+        };
+      });
+    </script>
+  </body>
+</html>
