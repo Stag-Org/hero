@@ -457,8 +457,7 @@ export default class Frame extends TypedEventEmitter<IFrameEvents> implements IF
       frameElementNodeId,
       `(() => {
       const rect = this.getBoundingClientRect();
-      const style = getComputedStyle(this);
-      return { x:rect.x + this.clientLeft + (parseFloat(style.paddingLeft)||0), y:rect.y + this.clientTop + (parseFloat(style.paddingTop)||0) };
+      return { x:rect.x, y:rect.y };
  })()`,
     );
     if (!thisOffset) throw new CanceledPromiseError('The frame closed while reading its offset');
