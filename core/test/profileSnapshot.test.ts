@@ -67,3 +67,23 @@ test('clear drains every key and final flush waits for overlapping updates', asy
   await tracker.finalFlush(100);
   expect(seen).toEqual(['a', 'b', 'a']);
 });
+
+test('starts IndexedDB capture while the origin is still attached', async () => {
+  let reads = 0;
+  const page = {
+    frames: [
+      {
+        securityOrigin: 'example',
+        isAttached: true,
+        evaluate: async () => {
+          reads += 1;
+          return { indexedDB: [] };
+        },
+      },
+    ],
+    domStorageTracker: { storageByOrigin: { example: { indexedDB: [{ name: 'example' }] } } },
+  };
+  UserProfile.onIndexedDbChanged(page as any, 'example');
+  page.frames[0].isAttached = false;
+  expect(reads).toBe(1);
+});
