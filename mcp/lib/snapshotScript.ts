@@ -41,6 +41,8 @@ export const snapshotScript = `(function heroMcpSnapshot(options) {
 
   function isVisible(el) {
     if (el.getAttribute('aria-hidden') === 'true') return false;
+    const computed = getComputedStyle(el);
+    if (computed.display === 'contents') return computed.visibility !== 'hidden';
     if (typeof el.checkVisibility === 'function') {
       return el.checkVisibility({ visibilityProperty: true, contentVisibilityAuto: true });
     }
@@ -193,7 +195,7 @@ export const snapshotScript = `(function heroMcpSnapshot(options) {
         error: 'ref ' + options.ref + ' is not on this page any more. Take a new snapshot.' };
     }
   }
-  if (root) walk(root, 0, false);
+  if (root) walk(options.ref ? { childNodes: [root] } : root, 0, false);
 
   const render = list => list.map(x => '  '.repeat(x.depth) + '- ' + x.text).join('\\n');
   let list = entries;

@@ -38,13 +38,23 @@ async function main(argv: string[]): Promise<void> {
   }
 
   if (args.has('--http')) {
-    const { url } = await startHttpServer({
+    const { url, close } = await startHttpServer({
       ...options,
       // startHttpServer refuses a missing or short token
       token: process.env.HERO_MCP_TOKEN ?? '',
       port: args.has('--port') ? Number(args.get('--port')) : 8931,
       host: args.has('--host') ? String(args.get('--host')) : '127.0.0.1',
     });
+    let closing: Promise<void> | undefined;
+    const shutdown = (): void => {
+      if (closing) return;
+      closing = close().catch(error => {
+        process.stderr.write(String(error) + '\n');
+        process.exitCode = 1;
+      });
+    };
+    process.once('SIGTERM', shutdown);
+    process.once('SIGINT', shutdown);
     process.stderr.write(`Hero MCP server listening on ${url}\n`);
     return;
   }

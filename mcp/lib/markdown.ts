@@ -26,6 +26,8 @@ export const pageHtmlScript = `(function heroMcpPageHtml(mainOnly) {
 
   function isVisible(el) {
     if (el.getAttribute('aria-hidden') === 'true' || el.hidden) return false;
+    const computed = getComputedStyle(el);
+    if (computed.display === 'contents') return computed.visibility !== 'hidden';
     if (typeof el.checkVisibility === 'function') {
       return el.checkVisibility({ visibilityProperty: true });
     }
