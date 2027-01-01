@@ -420,3 +420,14 @@ void test('the built Javascript branch has the compiled files, which the source 
     Fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+void test('publication covers documentation pushes and manual tests have a separate group', () => {
+  const publish = workflows.find(w => w.name === 'js-branch.yml').lines;
+  assert.ok(publish.includes('  push:'));
+  assert.ok(!publish.some(line => line.trim().startsWith('paths-ignore:')));
+  const matrix = workflows.find(w => w.name === 'lint-and-test.yml').lines;
+  assert.match(
+    matrix.find(line => line.trim().startsWith('group:')),
+    /\$\{\{ github\.event_name \}\}/,
+  );
+});

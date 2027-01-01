@@ -12,6 +12,7 @@ void test('the research job runs for research/, the emulator data and the root b
   assert.equal(researchAffected(['emulator-data']), true);
   assert.equal(researchAffected(['pnpm-lock.yaml']), true);
   assert.equal(researchAffected(['tsconfig.json']), true);
+  assert.equal(researchAffected(['scripts/remove-stale-output.js']), true);
 });
 
 void test('it runs for the source of a product package research/ links, or one those depend on (#59)', () => {

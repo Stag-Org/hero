@@ -17,7 +17,7 @@ const sharedFiles = [
   /^tsconfig[^/]*\.json$/,
   /^vitest\.[^/]+\.(js|mjs)$/,
   /^biome\.jsonc$/,
-  /^scripts\/lint\.js$/,
+  /^scripts\/(lint|remove-stale-output)\.js$/,
   /^tools\/repo-tools\//,
   /^\.github\/workflows\/lint-and-test\.yml$/,
   /^\.github\/scripts\/research-affected\.js$/,
