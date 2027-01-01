@@ -395,6 +395,8 @@ export default class Session
     if (this.mode === 'browserless') {
       // no browser, but the same network setup: proxy exit check, timezone and locale from the exit IP
       await this.agent.openHttpOnly();
+      this.listenForNetworkEvents();
+      this.db.session.updateConfiguration(this.getConfiguration());
       return;
     }
     const agent = this.agent;
@@ -428,11 +430,7 @@ export default class Session
           : Promise.resolve(),
     });
 
-    const requestSession = agent.mitmRequestSession;
-    requestSession.bypassResourceRegistrationForHost = this.bypassResourceRegistrationForHost;
-    this.events.on(requestSession, 'resource-state', this.onResourceStates.bind(this));
-    this.events.on(requestSession, 'socket-close', this.onSocketClose.bind(this));
-    this.events.on(requestSession, 'socket-connect', this.onSocketConnect.bind(this));
+    this.listenForNetworkEvents();
 
     const resources = browserContext.resources;
     this.events.on(resources, 'change', this.onResource.bind(this));
@@ -932,8 +930,16 @@ export default class Session
     this.db.devtoolsMessages.insert(event);
   }
 
+  private listenForNetworkEvents(): void {
+    const requestSession = this.agent.mitmRequestSession;
+    requestSession.bypassResourceRegistrationForHost = this.bypassResourceRegistrationForHost;
+    this.events.on(requestSession, 'resource-state', this.onResourceStates.bind(this));
+    this.events.on(requestSession, 'socket-close', this.onSocketClose.bind(this));
+    this.events.on(requestSession, 'socket-connect', this.onSocketConnect.bind(this));
+  }
+
   private onResourceStates(event: IResourceStateChangeEvent): void {
-    if (!this.browserContext?.resources.isCollecting) return;
+    if (this.mode !== 'browserless' && !this.browserContext?.resources.isCollecting) return;
     this.db.resourceStates.insert(event.context.id, event.context.stateChanges);
   }
 
@@ -946,7 +952,7 @@ export default class Session
   }
 
   private recordSocket(event: ISocketEvent): void {
-    if (!this.browserContext?.resources.isCollecting) return;
+    if (this.mode !== 'browserless' && !this.browserContext?.resources.isCollecting) return;
     this.db.sockets.insert({
       id: event.socket.id,
       localAddress: event.socket.localAddress,
