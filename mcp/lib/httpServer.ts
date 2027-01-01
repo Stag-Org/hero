@@ -10,6 +10,8 @@ export interface IHttpOptions extends IHeroMcpOptions {
   /** Required: clients must send `Authorization: Bearer <token>`. */
   token: string;
   port?: number;
+  /** Time after the last HTTP request before reclaiming a session. Defaults to 15 minutes. */
+  idleTimeoutMs?: number;
   host?: string;
   /** The path the MCP endpoint answers on. Default /mcp. */
   path?: string;
@@ -42,6 +44,7 @@ export default async function startHttpServer(
     throw new Error('The HTTP transport needs a token of at least 16 characters (HERO_MCP_TOKEN).');
   }
   const path = options.path ?? '/mcp';
+  const timers = new Map<StreamableHTTPServerTransport, NodeJS.Timeout>();
   const transports = new Map<string, StreamableHTTPServerTransport>();
 
   const server = http.createServer(async (req, res) => {
@@ -81,13 +84,25 @@ export default async function startHttpServer(
           },
         });
         newTransport.onclose = () => {
+          clearTimeout(timers.get(newTransport));
+          timers.delete(newTransport);
           if (newTransport.sessionId) transports.delete(newTransport.sessionId);
           void mcpServer.close();
         };
         await mcpServer.connect(newTransport);
         transport = newTransport;
       }
-      await transport.handleRequest(req, res, body);
+      const active = transport;
+      clearTimeout(timers.get(active));
+      timers.set(
+        active,
+        setTimeout(() => {
+          if (active.sessionId) transports.delete(active.sessionId);
+          timers.delete(active);
+          void active.close().catch(() => null);
+        }, options.idleTimeoutMs ?? 900000).unref(),
+      );
+      await active.handleRequest(req, res, body);
     } catch (error) {
       if (!res.headersSent) res.writeHead(500).end(String((error as Error)?.message ?? error));
     }

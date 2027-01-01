@@ -43,6 +43,8 @@ export interface IHeroMcpOptions {
   allowJavaScript?: boolean;
   /** Milliseconds to wait for a navigation. Default 30000. */
   timeoutMs?: number;
+  /** Capacity of the local Core, set by its first connection. */
+  maxConcurrentClientCount?: number;
 }
 
 export class ToolError extends Error {}
@@ -50,10 +52,10 @@ export class ToolError extends Error {}
 let localCore: HeroCore;
 
 /** A connection to a Hero Core in this process, started on first use (when no connectionToCore is set). */
-function connectToLocalCore(): ConnectionToHeroCore {
+function connectToLocalCore(maxConcurrentClientCount?: number): ConnectionToHeroCore {
   if (!localCore) {
     const Core: typeof HeroCore = require('@stag-org/hero-core').default;
-    localCore = new Core();
+    localCore = new Core({ maxConcurrentClientCount });
   }
   const bridge = new TransportBridge();
   // trusted: the session's options are the operator's heroOptions. No tool passes session options or a sessionId.
@@ -72,6 +74,28 @@ export default class HeroMcpSession {
     this.timeoutMs = options.timeoutMs ?? 30e3;
   }
 
+  private queue = Promise.resolve();
+  private generation = 0;
+  private readonly observed = new WeakSet<Tab>();
+  public enqueue<T>(fn: () => Promise<T>): Promise<T> {
+    const generation = this.generation;
+    const next = this.queue.then(() => {
+      if (generation !== this.generation) throw new ToolError('Session closed.');
+      return fn();
+    });
+    this.queue = next.then(
+      () => undefined,
+      () => undefined,
+    );
+    return next;
+  }
+  private async observe(tab: Tab): Promise<void> {
+    if (!tab?.on || this.observed.has(tab)) return;
+    await tab.on('dialog', dialog => {
+      void dialog.dismiss(false).catch(() => null);
+    });
+    this.observed.add(tab);
+  }
   public async getHero(): Promise<Hero> {
     if (this.hero) return this.hero;
     this.heroPromise ??= (async () => {
@@ -80,10 +104,29 @@ export default class HeroMcpSession {
       if (this.options.createHero) {
         hero = this.options.createHero(heroOptions);
       } else {
-        heroOptions.connectionToCore ??= connectToLocalCore();
+        heroOptions.connectionToCore ??= connectToLocalCore(this.options.maxConcurrentClientCount);
         hero = new Hero(heroOptions);
       }
-      await hero.sessionId;
+      const generation = this.generation;
+      let timer: NodeJS.Timeout | undefined;
+      try {
+        await Promise.race([
+          hero.sessionId,
+          new Promise<never>((_, reject) => {
+            timer = setTimeout(
+              () => reject(new ToolError('Timed out waiting for a browser session.')),
+              this.timeoutMs,
+            );
+          }),
+        ]);
+        await this.observe(hero.activeTab);
+        if (generation !== this.generation) throw new ToolError('Session closed.');
+      } catch (error) {
+        void hero.close().catch(() => null);
+        throw error;
+      } finally {
+        clearTimeout(timer);
+      }
       this.hero = hero;
       return hero;
     })();
@@ -98,6 +141,7 @@ export default class HeroMcpSession {
   public async close(): Promise<void> {
     const hero = this.hero;
     this.hero = null;
+    this.generation += 1;
     this.heroPromise = null;
     this.pagesLoaded = 0;
     await hero?.close();
@@ -294,6 +338,7 @@ export default class HeroMcpSession {
   public async listTabs(): Promise<string> {
     const hero = await this.getHero();
     const tabs = await hero.tabs;
+    await Promise.all(tabs.map(candidate => this.observe(candidate)));
     const activeId = await hero.activeTab.tabId;
     const lines: string[] = [];
     for (let i = 0; i < tabs.length; i += 1) {
@@ -306,6 +351,7 @@ export default class HeroMcpSession {
   public async switchTab(index: number): Promise<string> {
     const hero = await this.getHero();
     const tabs = await hero.tabs;
+    await Promise.all(tabs.map(candidate => this.observe(candidate)));
     const tab = tabs[index];
     if (!tab) throw new ToolError(`There is no tab ${index}. ${tabs.length} tabs are open.`);
     this.assertDomainAllowed(await tab.url);
@@ -410,6 +456,7 @@ export default class HeroMcpSession {
 
     const notes: string[] = actionNote ? [actionNote] : [];
     const tabs = await hero.tabs;
+    await Promise.all(tabs.map(candidate => this.observe(candidate)));
     if (tabs.length > tabsBefore) {
       const newTab = tabs[tabs.length - 1];
       await newTab.waitForPaintingStable({ timeoutMs: this.timeoutMs }).catch(() => null);
