@@ -1,0 +1,841 @@
+{
+  "captures": {
+    "apple-silicon-metal": {
+      "source": "Stag-Org/browser-profile-data profiles/mac-os-15--chrome-158-0/browser-fingerprints.json. The Apple M1 (mac-os-14--chrome-158-0), M4 (mac-os-26--chrome-143-0) and M6 (mac-os-27--chrome-158-0) captures have the same values.",
+      "webGl": {
+        "parameters": {
+          "3379": 16384,
+          "3386": [16384, 16384],
+          "33901": [1, 511],
+          "33902": [1, 1],
+          "34024": 16384,
+          "34047": 16,
+          "34076": 16384,
+          "34921": 16,
+          "34930": 16,
+          "35660": 16,
+          "35661": 32,
+          "36347": 1024,
+          "36348": 30,
+          "36349": 1024
+        },
+        "extensions": [
+          "ANGLE_instanced_arrays",
+          "EXT_blend_minmax",
+          "EXT_clip_control",
+          "EXT_color_buffer_half_float",
+          "EXT_depth_clamp",
+          "EXT_disjoint_timer_query",
+          "EXT_float_blend",
+          "EXT_frag_depth",
+          "EXT_polygon_offset_clamp",
+          "EXT_shader_texture_lod",
+          "EXT_texture_compression_bptc",
+          "EXT_texture_compression_rgtc",
+          "EXT_texture_filter_anisotropic",
+          "EXT_texture_mirror_clamp_to_edge",
+          "EXT_sRGB",
+          "KHR_parallel_shader_compile",
+          "OES_element_index_uint",
+          "OES_fbo_render_mipmap",
+          "OES_standard_derivatives",
+          "OES_texture_float",
+          "OES_texture_float_linear",
+          "OES_texture_half_float",
+          "OES_texture_half_float_linear",
+          "OES_vertex_array_object",
+          "WEBGL_blend_func_extended",
+          "WEBGL_color_buffer_float",
+          "WEBGL_compressed_texture_astc",
+          "WEBGL_compressed_texture_etc",
+          "WEBGL_compressed_texture_etc1",
+          "WEBGL_compressed_texture_pvrtc",
+          "WEBGL_compressed_texture_s3tc",
+          "WEBGL_compressed_texture_s3tc_srgb",
+          "WEBGL_debug_renderer_info",
+          "WEBGL_debug_shaders",
+          "WEBGL_depth_texture",
+          "WEBGL_draw_buffers",
+          "WEBGL_lose_context",
+          "WEBGL_multi_draw",
+          "WEBGL_polygon_mode"
+        ],
+        "shaderPrecisionFormats": {
+          "35633,36336": [127, 127, 23],
+          "35633,36337": [127, 127, 23],
+          "35633,36338": [127, 127, 23],
+          "35633,36339": [31, 30, 0],
+          "35633,36340": [31, 30, 0],
+          "35633,36341": [31, 30, 0],
+          "35632,36336": [127, 127, 23],
+          "35632,36337": [127, 127, 23],
+          "35632,36338": [127, 127, 23],
+          "35632,36339": [31, 30, 0],
+          "35632,36340": [31, 30, 0],
+          "35632,36341": [31, 30, 0]
+        }
+      }
+    },
+    "intel-mac-metal": {
+      "source": "Stag-Org/browser-profile-data profiles/mac-os-13--chrome-158-0/browser-fingerprints.json",
+      "webGl": {
+        "parameters": {
+          "3379": 16384,
+          "3386": [16384, 16384],
+          "33901": [1, 511],
+          "33902": [1, 1],
+          "34024": 16384,
+          "34047": 16,
+          "34076": 16384,
+          "34921": 16,
+          "34930": 16,
+          "35660": 16,
+          "35661": 32,
+          "36347": 1024,
+          "36348": 30,
+          "36349": 1024
+        },
+        "extensions": [
+          "ANGLE_instanced_arrays",
+          "EXT_blend_minmax",
+          "EXT_clip_control",
+          "EXT_color_buffer_half_float",
+          "EXT_depth_clamp",
+          "EXT_disjoint_timer_query",
+          "EXT_float_blend",
+          "EXT_frag_depth",
+          "EXT_polygon_offset_clamp",
+          "EXT_shader_texture_lod",
+          "EXT_texture_compression_bptc",
+          "EXT_texture_compression_rgtc",
+          "EXT_texture_filter_anisotropic",
+          "EXT_texture_mirror_clamp_to_edge",
+          "EXT_sRGB",
+          "KHR_parallel_shader_compile",
+          "OES_element_index_uint",
+          "OES_fbo_render_mipmap",
+          "OES_standard_derivatives",
+          "OES_texture_float",
+          "OES_texture_float_linear",
+          "OES_texture_half_float",
+          "OES_texture_half_float_linear",
+          "OES_vertex_array_object",
+          "WEBGL_blend_func_extended",
+          "WEBGL_color_buffer_float",
+          "WEBGL_compressed_texture_s3tc",
+          "WEBGL_compressed_texture_s3tc_srgb",
+          "WEBGL_debug_renderer_info",
+          "WEBGL_debug_shaders",
+          "WEBGL_depth_texture",
+          "WEBGL_draw_buffers",
+          "WEBGL_lose_context",
+          "WEBGL_multi_draw",
+          "WEBGL_polygon_mode"
+        ],
+        "shaderPrecisionFormats": {
+          "35633,36336": [127, 127, 23],
+          "35633,36337": [127, 127, 23],
+          "35633,36338": [127, 127, 23],
+          "35633,36339": [31, 30, 0],
+          "35633,36340": [31, 30, 0],
+          "35633,36341": [31, 30, 0],
+          "35632,36336": [127, 127, 23],
+          "35632,36337": [127, 127, 23],
+          "35632,36338": [127, 127, 23],
+          "35632,36339": [31, 30, 0],
+          "35632,36340": [31, 30, 0],
+          "35632,36341": [31, 30, 0]
+        }
+      }
+    },
+    "windows-d3d11": {
+      "source": "Stag-Org/browser-profile-data profiles/windows-11--chrome-158-0/browser-fingerprints.json (a BrowserStack virtual machine: Chrome on Direct3D 11, through Microsoft's software renderer). ANGLE sets these limits from the Direct3D feature level alone, the same for every GPU of level 11_0 and up (src/libANGLE/renderer/d3d/d3d11/renderer11_utils.cpp, GenerateCaps), except that NVIDIA GPUs report one less vertex uniform vector (skipVSConstantRegisterZero). The extensions are the ones this capture had.",
+      "webGl": {
+        "parameters": {
+          "3379": 16384,
+          "3386": [32767, 32767],
+          "33901": [1, 1024],
+          "33902": [1, 1],
+          "34024": 16384,
+          "34047": 16,
+          "34076": 16384,
+          "34921": 16,
+          "34930": 16,
+          "35660": 16,
+          "35661": 32,
+          "36347": 4096,
+          "36348": 30,
+          "36349": 1024
+        },
+        "extensions": [
+          "ANGLE_instanced_arrays",
+          "EXT_blend_minmax",
+          "EXT_clip_control",
+          "EXT_color_buffer_half_float",
+          "EXT_depth_clamp",
+          "EXT_float_blend",
+          "EXT_frag_depth",
+          "EXT_polygon_offset_clamp",
+          "EXT_shader_texture_lod",
+          "EXT_texture_compression_bptc",
+          "EXT_texture_compression_rgtc",
+          "EXT_texture_filter_anisotropic",
+          "EXT_texture_mirror_clamp_to_edge",
+          "EXT_sRGB",
+          "KHR_parallel_shader_compile",
+          "OES_element_index_uint",
+          "OES_fbo_render_mipmap",
+          "OES_standard_derivatives",
+          "OES_texture_float",
+          "OES_texture_float_linear",
+          "OES_texture_half_float",
+          "OES_texture_half_float_linear",
+          "OES_vertex_array_object",
+          "WEBGL_blend_func_extended",
+          "WEBGL_color_buffer_float",
+          "WEBGL_compressed_texture_s3tc",
+          "WEBGL_compressed_texture_s3tc_srgb",
+          "WEBGL_debug_renderer_info",
+          "WEBGL_debug_shaders",
+          "WEBGL_depth_texture",
+          "WEBGL_draw_buffers",
+          "WEBGL_lose_context",
+          "WEBGL_multi_draw",
+          "WEBGL_polygon_mode"
+        ],
+        "shaderPrecisionFormats": {
+          "35633,36336": [127, 127, 23],
+          "35633,36337": [127, 127, 23],
+          "35633,36338": [127, 127, 23],
+          "35633,36339": [31, 30, 0],
+          "35633,36340": [31, 30, 0],
+          "35633,36341": [31, 30, 0],
+          "35632,36336": [127, 127, 23],
+          "35632,36337": [127, 127, 23],
+          "35632,36338": [127, 127, 23],
+          "35632,36339": [31, 30, 0],
+          "35632,36340": [31, 30, 0],
+          "35632,36341": [31, 30, 0]
+        }
+      }
+    }
+  },
+  "weights": {
+    "source": "Apify fingerprint-suite (fingerprint-generator 3.0.0, data of 2026-12-01): share of each navigator.hardwareConcurrency and navigator.deviceMemory value among Chrome on Windows and Chrome on macOS records (deviceMemory: Chrome 147 and later, which report 16 and 32).",
+    "windows": {
+      "hardwareConcurrency": {
+        "2": 1.54,
+        "4": 16.64,
+        "6": 1.76,
+        "8": 23.76,
+        "12": 25.95,
+        "14": 2.26,
+        "16": 15.74,
+        "20": 4.48,
+        "24": 2.71,
+        "32": 1.73
+      },
+      "memoryGb": {
+        "4": 4.16,
+        "8": 23.73,
+        "16": 46.64,
+        "32": 25.33
+      }
+    },
+    "mac-os": {
+      "hardwareConcurrency": {
+        "4": 2.7,
+        "6": 2.64,
+        "8": 35.13,
+        "10": 35.17,
+        "12": 7.34,
+        "14": 5.02,
+        "16": 1.52,
+        "18": 3.77
+      },
+      "memoryGb": {
+        "8": 21.65,
+        "16": 59.37,
+        "32": 18.66
+      }
+    }
+  },
+  "screens": {
+    "windows-1920x1080": {
+      "width": 1920,
+      "height": 1080,
+      "devicePixelRatio": 1,
+      "colorDepth": 24,
+      "weight": 20.24,
+      "description": "1920x1080 display at 100%",
+      "source": "Apify fingerprint-suite (fingerprint-generator 3.0.0, data of 2026-12-01)"
+    },
+    "windows-1536x864": {
+      "width": 1536,
+      "height": 864,
+      "devicePixelRatio": 1.25,
+      "colorDepth": 24,
+      "weight": 19.01,
+      "description": "1920x1080 display at 125%",
+      "source": "Apify fingerprint-suite (fingerprint-generator 3.0.0, data of 2026-12-01)"
+    },
+    "windows-1280x720": {
+      "width": 1280,
+      "height": 720,
+      "devicePixelRatio": 1.5,
+      "colorDepth": 24,
+      "weight": 8.97,
+      "description": "1920x1080 display at 150%",
+      "source": "Apify fingerprint-suite (fingerprint-generator 3.0.0, data of 2026-12-01)"
+    },
+    "windows-1366x768": {
+      "width": 1366,
+      "height": 768,
+      "devicePixelRatio": 1,
+      "colorDepth": 24,
+      "weight": 7.62,
+      "description": "1366x768 display at 100%",
+      "source": "Apify fingerprint-suite (fingerprint-generator 3.0.0, data of 2026-12-01)"
+    },
+    "windows-1536x960": {
+      "width": 1536,
+      "height": 960,
+      "devicePixelRatio": 1.25,
+      "colorDepth": 24,
+      "weight": 2.99,
+      "description": "1920x1200 display at 125%",
+      "source": "Apify fingerprint-suite (fingerprint-generator 3.0.0, data of 2026-12-01)"
+    },
+    "windows-2560x1440": {
+      "width": 2560,
+      "height": 1440,
+      "devicePixelRatio": 1,
+      "colorDepth": 24,
+      "weight": 2.67,
+      "description": "2560x1440 display at 100%",
+      "source": "Apify fingerprint-suite (fingerprint-generator 3.0.0, data of 2026-12-01)"
+    },
+    "windows-1280x800": {
+      "width": 1280,
+      "height": 800,
+      "devicePixelRatio": 1.5,
+      "colorDepth": 24,
+      "weight": 2.54,
+      "description": "1920x1200 display at 150%",
+      "source": "Apify fingerprint-suite (fingerprint-generator 3.0.0, data of 2026-12-01)"
+    },
+    "windows-1707x1067": {
+      "width": 1707,
+      "height": 1067,
+      "devicePixelRatio": 1.5,
+      "colorDepth": 24,
+      "weight": 1.57,
+      "description": "2560x1600 display at 150%",
+      "source": "Apify fingerprint-suite (fingerprint-generator 3.0.0, data of 2026-12-01)"
+    },
+    "mac-1440x900": {
+      "width": 1440,
+      "height": 900,
+      "devicePixelRatio": 2,
+      "colorDepth": 30,
+      "weight": 5.83,
+      "description": "13.3-inch Retina display (2560x1600), MacBook Air and MacBook Pro 13-inch",
+      "source": "Apify fingerprint-suite (fingerprint-generator 3.0.0, data of 2026-12-01)"
+    },
+    "mac-1470x956": {
+      "width": 1470,
+      "height": 956,
+      "devicePixelRatio": 2,
+      "colorDepth": 30,
+      "menuBarHeight": 33,
+      "weight": 8.37,
+      "description": "13.6-inch Liquid Retina display (2560x1664) with a notch, MacBook Air 13-inch",
+      "source": "Apify fingerprint-suite (fingerprint-generator 3.0.0, data of 2026-12-01)"
+    },
+    "mac-1512x982": {
+      "width": 1512,
+      "height": 982,
+      "devicePixelRatio": 2,
+      "colorDepth": 30,
+      "menuBarHeight": 33,
+      "weight": 8.73,
+      "description": "14.2-inch Liquid Retina XDR display (3024x1964) with a notch, MacBook Pro 14-inch",
+      "source": "Apify fingerprint-suite (fingerprint-generator 3.0.0, data of 2026-12-01)"
+    },
+    "mac-1710x1107": {
+      "width": 1710,
+      "height": 1107,
+      "devicePixelRatio": 2,
+      "colorDepth": 30,
+      "menuBarHeight": 34,
+      "weight": 1.66,
+      "description": "15.3-inch Liquid Retina display (2880x1864) with a notch, MacBook Air 15-inch",
+      "source": "Apify fingerprint-suite (fingerprint-generator 3.0.0, data of 2026-12-01)"
+    },
+    "mac-external-1920x1080": {
+      "width": 1920,
+      "height": 1080,
+      "devicePixelRatio": 1,
+      "colorDepth": 24,
+      "weight": 1.52,
+      "description": "1920x1080 monitor",
+      "source": "Apify fingerprint-suite (fingerprint-generator 3.0.0, data of 2026-12-01)"
+    },
+    "mac-external-2560x1440": {
+      "width": 2560,
+      "height": 1440,
+      "devicePixelRatio": 1,
+      "colorDepth": 24,
+      "weight": 0.86,
+      "description": "2560x1440 monitor",
+      "source": "Apify fingerprint-suite (fingerprint-generator 3.0.0, data of 2026-12-01)"
+    },
+    "mac-external-3440x1440": {
+      "width": 3440,
+      "height": 1440,
+      "devicePixelRatio": 1,
+      "colorDepth": 24,
+      "weight": 1.1,
+      "description": "3440x1440 monitor",
+      "source": "Apify fingerprint-suite (fingerprint-generator 3.0.0, data of 2026-12-01)"
+    },
+    "mac-external-1920x1080-hidpi": {
+      "width": 1920,
+      "height": 1080,
+      "devicePixelRatio": 2,
+      "colorDepth": 24,
+      "weight": 0.67,
+      "description": "3840x2160 monitor at \"looks like 1920x1080\"",
+      "source": "Apify fingerprint-suite (fingerprint-generator 3.0.0, data of 2026-12-01)"
+    },
+    "mac-1536x960": {
+      "width": 1536,
+      "height": 960,
+      "devicePixelRatio": 2,
+      "colorDepth": 30,
+      "weight": 0.3,
+      "description": "16-inch Retina display (3072x1920), MacBook Pro 16-inch (2019). Not among the common Apify screens: a small weight",
+      "source": "Apple tech specs of the MacBook Pro 16-inch (2019), at the default scaling"
+    }
+  },
+  "devices": [
+    {
+      "id": "windows-intel-iris-xe-9a49",
+      "operatingSystem": "windows",
+      "architecture": "x86",
+      "weight": 6.55,
+      "gpu": {
+        "vendor": "Google Inc. (Intel)",
+        "renderer": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x00009A49) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "capture": "windows-d3d11"
+      },
+      "sources": ["Apify fingerprint-suite (fingerprint-generator 3.0.0, data of 2026-12-01)"],
+      "configurations": [
+        {
+          "name": "Laptop with an 11th generation Intel Core i5 or i7 U-series processor (Tiger Lake UP3, 4 cores, 8 threads)",
+          "hardwareConcurrency": [8],
+          "memoryGb": [8, 16],
+          "storageTib": [0.25, 0.5, 1],
+          "screens": [
+            "windows-1536x864",
+            "windows-1280x720",
+            "windows-1920x1080",
+            "windows-1536x960",
+            "windows-1280x800",
+            "windows-1707x1067"
+          ],
+          "sources": [
+            "pci.ids (https://github.com/pciutils/pciids): 9a49 \"11th Gen Core Processor GT2 [Iris Xe Graphics]\"",
+            "Intel ARK: Core i5-1135G7, i5-1145G7, i7-1165G7, i7-1185G7 (4 cores, 8 threads, Intel Iris Xe Graphics)"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "windows-amd-radeon-1636",
+      "operatingSystem": "windows",
+      "architecture": "x86",
+      "weight": 2.66,
+      "gpu": {
+        "vendor": "Google Inc. (AMD)",
+        "renderer": "ANGLE (AMD, AMD Radeon(TM) Graphics (0x00001636) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "capture": "windows-d3d11"
+      },
+      "sources": ["Apify fingerprint-suite (fingerprint-generator 3.0.0, data of 2026-12-01)"],
+      "configurations": [
+        {
+          "name": "Laptop with an AMD Ryzen 4000 U or H-series processor (Renoir)",
+          "hardwareConcurrency": [6, 8, 12, 16],
+          "memoryGb": [8, 16],
+          "storageTib": [0.25, 0.5, 1],
+          "screens": [
+            "windows-1536x864",
+            "windows-1280x720",
+            "windows-1920x1080",
+            "windows-1366x768"
+          ],
+          "sources": [
+            "pci.ids (https://github.com/pciutils/pciids): 1636 \"Renoir [Radeon Vega Series / Radeon Vega Mobile Series]\"",
+            "AMD product pages: Ryzen 5 4500U (6 threads), Ryzen 7 4700U (8), Ryzen 5 4600U and 4600H (12), Ryzen 7 4800U and 4800H (16)"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "windows-intel-uhd-620-5917",
+      "operatingSystem": "windows",
+      "architecture": "x86",
+      "weight": 2.39,
+      "gpu": {
+        "vendor": "Google Inc. (Intel)",
+        "renderer": "ANGLE (Intel, Intel(R) UHD Graphics 620 (0x00005917) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "capture": "windows-d3d11"
+      },
+      "sources": ["Apify fingerprint-suite (fingerprint-generator 3.0.0, data of 2026-12-01)"],
+      "configurations": [
+        {
+          "name": "Laptop with an 8th generation Intel Core U-series processor (Kaby Lake R)",
+          "hardwareConcurrency": [4, 8],
+          "memoryGb": [8, 16],
+          "storageTib": [0.25, 0.5, 1],
+          "screens": [
+            "windows-1536x864",
+            "windows-1280x720",
+            "windows-1920x1080",
+            "windows-1366x768"
+          ],
+          "sources": [
+            "pci.ids (https://github.com/pciutils/pciids): 5917 \"Kaby Lake-R GT2 [UHD Graphics 620]\"",
+            "Intel ARK: Core i3-8130U (4 threads), i5-8250U, i5-8350U, i7-8550U, i7-8650U (8 threads), all with Intel UHD Graphics 620"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "windows-intel-uhd-9b41",
+      "operatingSystem": "windows",
+      "architecture": "x86",
+      "weight": 2.32,
+      "gpu": {
+        "vendor": "Google Inc. (Intel)",
+        "renderer": "ANGLE (Intel, Intel(R) UHD Graphics (0x00009B41) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "capture": "windows-d3d11"
+      },
+      "sources": ["Apify fingerprint-suite (fingerprint-generator 3.0.0, data of 2026-12-01)"],
+      "configurations": [
+        {
+          "name": "Laptop with a 10th generation Intel Core U-series processor (Comet Lake U)",
+          "hardwareConcurrency": [4, 8, 12],
+          "memoryGb": [8, 16],
+          "storageTib": [0.25, 0.5, 1],
+          "screens": [
+            "windows-1536x864",
+            "windows-1280x720",
+            "windows-1920x1080",
+            "windows-1366x768"
+          ],
+          "sources": [
+            "pci.ids (https://github.com/pciutils/pciids): 9b41 \"CometLake-U GT2 [UHD Graphics]\"",
+            "Intel ARK: Core i3-10110U (4 threads), i5-10210U, i7-10510U (8 threads), i7-10710U (12 threads), all with Intel UHD Graphics"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "windows-nvidia-rtx-3060-2504",
+      "operatingSystem": "windows",
+      "architecture": "x86",
+      "weight": 0.89,
+      "gpu": {
+        "vendor": "Google Inc. (NVIDIA)",
+        "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 (0x00002504) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "capture": "windows-d3d11",
+        "parameters": {
+          "36347": 4095
+        }
+      },
+      "sources": ["Apify fingerprint-suite (fingerprint-generator 3.0.0, data of 2026-12-01)"],
+      "configurations": [
+        {
+          "name": "Desktop PC with a GeForce RTX 3060 graphics card",
+          "hardwareConcurrency": [12, 16, 20, 24],
+          "memoryGb": [16, 32],
+          "storageTib": [0.5, 1, 2],
+          "screens": ["windows-1920x1080", "windows-2560x1440"],
+          "sources": [
+            "pci.ids (https://github.com/pciutils/pciids): 2504 \"GA106 [GeForce RTX 3060 Lite Hash Rate]\" (the desktop card)",
+            "Desktop processors with these thread counts: Ryzen 5 5600X (12 threads), Ryzen 7 5800X and Core i5-12600K (16), Core i5-13600K and i7-12700 (20), Ryzen 9 5900X (24)"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "windows-nvidia-rtx-4060-2882",
+      "operatingSystem": "windows",
+      "architecture": "x86",
+      "weight": 0.86,
+      "gpu": {
+        "vendor": "Google Inc. (NVIDIA)",
+        "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "capture": "windows-d3d11",
+        "parameters": {
+          "36347": 4095
+        }
+      },
+      "sources": ["Apify fingerprint-suite (fingerprint-generator 3.0.0, data of 2026-12-01)"],
+      "configurations": [
+        {
+          "name": "Desktop PC with a GeForce RTX 4060 graphics card",
+          "hardwareConcurrency": [12, 16, 20, 24],
+          "memoryGb": [16, 32],
+          "storageTib": [0.5, 1, 2],
+          "screens": ["windows-1920x1080", "windows-2560x1440"],
+          "sources": [
+            "pci.ids (https://github.com/pciutils/pciids): 2882 \"AD107 [GeForce RTX 4060]\" (the desktop card)",
+            "Desktop processors with these thread counts: Ryzen 5 7600 (12 threads), Core i5-13400 and Ryzen 7 7700 (16), Core i5-14600K (20), Ryzen 9 7900 (24)"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mac-apple-m1",
+      "operatingSystem": "mac-os",
+      "minOsVersion": 11,
+      "architecture": "arm",
+      "weight": 13.77,
+      "gpu": {
+        "vendor": "Google Inc. (Apple)",
+        "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1, Unspecified Version)",
+        "capture": "apple-silicon-metal"
+      },
+      "sources": [
+        "Apify fingerprint-suite (fingerprint-generator 3.0.0, data of 2026-12-01)",
+        "Stag-Org/browser-profile-data profiles/mac-os-14--chrome-158-0"
+      ],
+      "configurations": [
+        {
+          "name": "MacBook Air (M1, 2020), MacBook Pro 13-inch (M1, 2020)",
+          "hardwareConcurrency": [8],
+          "memoryGb": [8, 16],
+          "storageTib": [0.25, 0.5, 1],
+          "screens": ["mac-1440x900"],
+          "sources": [
+            "https://support.apple.com/en-us/111883 (MacBook Air M1: 8-core CPU, 8 GB or 16 GB, 2560x1600)",
+            "Stag-Org/browser-profile-data profiles/mac-os-14--chrome-158-0 (Apple M1: 8 cores)"
+          ]
+        },
+        {
+          "name": "Mac mini (M1, 2020)",
+          "hardwareConcurrency": [8],
+          "memoryGb": [8, 16],
+          "storageTib": [0.25, 0.5, 1],
+          "screens": [
+            "mac-external-1920x1080",
+            "mac-external-2560x1440",
+            "mac-external-3440x1440",
+            "mac-external-1920x1080-hidpi"
+          ],
+          "sources": ["Apple tech specs: Mac mini (M1, 2020), 8-core CPU, 8 GB or 16 GB"]
+        }
+      ]
+    },
+    {
+      "id": "mac-apple-m2",
+      "operatingSystem": "mac-os",
+      "minOsVersion": 12,
+      "architecture": "arm",
+      "weight": 9.67,
+      "gpu": {
+        "vendor": "Google Inc. (Apple)",
+        "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+        "capture": "apple-silicon-metal"
+      },
+      "sources": [
+        "Apify fingerprint-suite (fingerprint-generator 3.0.0, data of 2026-12-01)",
+        "Stag-Org/browser-profile-data profiles/mac-os-15--chrome-158-0"
+      ],
+      "configurations": [
+        {
+          "name": "MacBook Air 13-inch (M2, 2022)",
+          "hardwareConcurrency": [8],
+          "memoryGb": [8, 16],
+          "storageTib": [0.25, 0.5, 1],
+          "screens": ["mac-1470x956"],
+          "sources": [
+            "https://support.apple.com/en-us/111867 (MacBook Air M2: 8-core CPU, 8, 16 or 24 GB, 2560x1664; 24 GB is left out: how Chrome rounds it is unmeasured)",
+            "Stag-Org/browser-profile-data profiles/mac-os-15--chrome-158-0 (Apple M2: 8 cores, 8 GB)"
+          ]
+        },
+        {
+          "name": "MacBook Air 15-inch (M2, 2023)",
+          "minOsVersion": 13,
+          "hardwareConcurrency": [8],
+          "memoryGb": [8, 16],
+          "storageTib": [0.25, 0.5, 1],
+          "screens": ["mac-1710x1107"],
+          "sources": [
+            "Apple tech specs: MacBook Air 15-inch (M2, 2023), 8-core CPU, 8, 16 or 24 GB, 2880x1864"
+          ]
+        },
+        {
+          "name": "MacBook Pro 13-inch (M2, 2022)",
+          "hardwareConcurrency": [8],
+          "memoryGb": [8, 16],
+          "storageTib": [0.25, 0.5, 1],
+          "screens": ["mac-1440x900"],
+          "sources": [
+            "Apple tech specs: MacBook Pro 13-inch (M2, 2022), 8-core CPU, 8, 16 or 24 GB, 2560x1600"
+          ]
+        },
+        {
+          "name": "Mac mini (M2, 2023)",
+          "minOsVersion": 13,
+          "hardwareConcurrency": [8],
+          "memoryGb": [8, 16],
+          "storageTib": [0.25, 0.5, 1],
+          "screens": [
+            "mac-external-1920x1080",
+            "mac-external-2560x1440",
+            "mac-external-3440x1440",
+            "mac-external-1920x1080-hidpi"
+          ],
+          "sources": ["Apple tech specs: Mac mini (2023) with M2, 8-core CPU, 8, 16 or 24 GB"]
+        }
+      ]
+    },
+    {
+      "id": "mac-apple-m4",
+      "operatingSystem": "mac-os",
+      "minOsVersion": 15,
+      "architecture": "arm",
+      "weight": 16.96,
+      "gpu": {
+        "vendor": "Google Inc. (Apple)",
+        "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)",
+        "capture": "apple-silicon-metal"
+      },
+      "sources": [
+        "Apify fingerprint-suite (fingerprint-generator 3.0.0, data of 2026-12-01)",
+        "Stag-Org/browser-profile-data profiles/mac-os-26--chrome-143-0"
+      ],
+      "configurations": [
+        {
+          "name": "MacBook Air 13-inch (M4, 2025)",
+          "hardwareConcurrency": [10],
+          "memoryGb": [16, 32],
+          "storageTib": [0.25, 0.5, 1],
+          "screens": ["mac-1470x956"],
+          "sources": [
+            "https://support.apple.com/en-us/122209 (MacBook Air 13-inch M4: 10-core CPU, 16 GB, configurable to 24 or 32 GB)",
+            "Stag-Org/browser-profile-data profiles/mac-os-26--chrome-143-0 (Apple M4: 10 cores)"
+          ]
+        },
+        {
+          "name": "MacBook Air 15-inch (M4, 2025)",
+          "hardwareConcurrency": [10],
+          "memoryGb": [16, 32],
+          "storageTib": [0.25, 0.5, 1],
+          "screens": ["mac-1710x1107"],
+          "sources": [
+            "Apple tech specs: MacBook Air 15-inch (M4, 2025), 10-core CPU, 16, 24 or 32 GB"
+          ]
+        },
+        {
+          "name": "MacBook Pro 14-inch (M4, 2024)",
+          "hardwareConcurrency": [10],
+          "memoryGb": [16, 32],
+          "storageTib": [0.5, 1],
+          "screens": ["mac-1512x982"],
+          "sources": [
+            "Apple tech specs: MacBook Pro 14-inch (M4, 2024), 10-core CPU, 16, 24 or 32 GB, 3024x1964"
+          ]
+        },
+        {
+          "name": "Mac mini (M4, 2024)",
+          "hardwareConcurrency": [10],
+          "memoryGb": [16, 32],
+          "storageTib": [0.25, 0.5, 1],
+          "screens": [
+            "mac-external-1920x1080",
+            "mac-external-2560x1440",
+            "mac-external-3440x1440",
+            "mac-external-1920x1080-hidpi"
+          ],
+          "sources": ["Apple tech specs: Mac mini (2024) with M4, 10-core CPU, 16, 24 or 32 GB"]
+        }
+      ]
+    },
+    {
+      "id": "mac-apple-m5",
+      "operatingSystem": "mac-os",
+      "minOsVersion": 26,
+      "architecture": "arm",
+      "weight": 10.57,
+      "gpu": {
+        "vendor": "Google Inc. (Apple)",
+        "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5, Unspecified Version)",
+        "capture": "apple-silicon-metal"
+      },
+      "sources": ["Apify fingerprint-suite (fingerprint-generator 3.0.0, data of 2026-12-01)"],
+      "configurations": [
+        {
+          "name": "MacBook Pro 14-inch (M5, 2025)",
+          "hardwareConcurrency": [10],
+          "memoryGb": [16, 32],
+          "storageTib": [0.5, 1],
+          "screens": ["mac-1512x982"],
+          "sources": [
+            "https://support.apple.com/en-us/125405 (MacBook Pro 14-inch M5: 10-core CPU, 16, 24 or 32 GB, 3024x1964)"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mac-intel-uhd-630",
+      "operatingSystem": "mac-os",
+      "maxOsVersion": 26,
+      "architecture": "x86",
+      "weight": 2.42,
+      "gpu": {
+        "vendor": "Google Inc. (Intel)",
+        "renderer": "ANGLE (Intel, ANGLE Metal Renderer: Intel(R) UHD Graphics 630, Unspecified Version)",
+        "capture": "intel-mac-metal"
+      },
+      "sources": [
+        "Apify fingerprint-suite (fingerprint-generator 3.0.0, data of 2026-12-01)",
+        "Stag-Org/browser-profile-data profiles/mac-os-13--chrome-158-0"
+      ],
+      "configurations": [
+        {
+          "name": "Mac mini (2018)",
+          "maxOsVersion": 15,
+          "hardwareConcurrency": [4, 6, 12],
+          "memoryGb": [8, 16, 32],
+          "storageTib": [0.25, 0.5, 1],
+          "screens": [
+            "mac-external-1920x1080",
+            "mac-external-2560x1440",
+            "mac-external-3440x1440",
+            "mac-external-1920x1080-hidpi"
+          ],
+          "sources": [
+            "Apple tech specs: Mac mini (2018), Core i3-8100B (4 threads), i5-8500B (6), i7-8700B (12), Intel UHD Graphics 630, 8 to 64 GB",
+            "Stag-Org/browser-profile-data profiles/mac-os-13--chrome-158-0 (Intel UHD Graphics 630: 4 cores, 8 GB)",
+            "macOS 26 doesn't support the Mac mini (2018): https://support.apple.com/en-us/122867"
+          ]
+        },
+        {
+          "name": "MacBook Pro 16-inch (2019)",
+          "hardwareConcurrency": [12, 16],
+          "memoryGb": [16, 32],
+          "storageTib": [0.5, 1],
+          "screens": ["mac-1536x960"],
+          "sources": [
+            "Apple tech specs: MacBook Pro 16-inch (2019), 6-core Core i7 (12 threads) or 8-core Core i9 (16 threads), Intel UHD Graphics 630 beside the AMD GPU, 16 or 32 GB, 3072x1920",
+            "https://support.apple.com/en-us/122867 (macOS 26 supports it)"
+          ]
+        }
+      ]
+    }
+  ]
+}
