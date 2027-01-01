@@ -26,6 +26,7 @@ import { Helpers, TestLogger } from './index';
 
 const { log } = Logger(module);
 
+// Keep fixture servers referenced until cleanup so Vitest can detect a missing close.
 export const needsClosing: { close: () => Promise<any> | void; onlyCloseOnFinal?: boolean }[] = [];
 
 export interface ITestKoaServer extends KoaRouter {
@@ -61,11 +62,9 @@ export async function runKoaServer(onlyCloseOnFinal = true): Promise<ITestKoaSer
   koa.on('error', error => log.warn('Koa error', { error } as any));
 
   const server = await new Promise<Server>(resolve => {
-    const koaServer = koa
-      .listen(() => {
-        resolve(koaServer);
-      })
-      .unref();
+    const koaServer = koa.listen(() => {
+      resolve(koaServer);
+    });
   });
 
   const destroyer = destroyServerFn(server);
@@ -109,7 +108,7 @@ export async function runHttpsServer(
     ...sslCerts(),
   };
 
-  const server = https.createServer(options, handler).listen(0).unref();
+  const server = https.createServer(options, handler).listen(0);
   await new Promise(resolve => server.once('listening', resolve));
 
   const destroyServer = destroyServerFn(server);
@@ -151,7 +150,7 @@ export async function runHttpServer(
   } = {},
 ): Promise<ITestHttpServer<http.Server>> {
   const { onRequest, onPost, addToResponse, handler } = params;
-  const server = http.createServer().unref();
+  const server = http.createServer();
   const destroyServer = destroyServerFn(server);
   server.on('request', async (request, response) => {
     if (handler) return handler(request, response);
@@ -318,12 +317,9 @@ export async function runHttp2Server(
 ): Promise<ITestHttpServer<http2.Http2SecureServer>> {
   const h2ServerStarted = createPromise();
   const sessions = new Set<http2.ServerHttp2Session>();
-  const server = http2
-    .createSecureServer(sslCerts(), handler)
-    .unref()
-    .listen(0, () => {
-      h2ServerStarted.resolve();
-    });
+  const server = http2.createSecureServer(sslCerts(), handler).listen(0, () => {
+    h2ServerStarted.resolve();
+  });
   bindSslListeners(server);
   server.on('session', session => {
     sessions.add(session);
