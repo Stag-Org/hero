@@ -1,3 +1,7 @@
+import { execFileSync } from 'node:child_process';
+import * as Fs from 'node:fs';
+import * as Os from 'node:os';
+import * as Path from 'node:path';
 import { EventEmitter } from 'node:events';
 import Resolvable from '@stag-org/commons/lib/Resolvable';
 import BrowserProcess from '../lib/BrowserProcess';
@@ -83,6 +87,55 @@ test.skipIf(process.platform === 'win32')(
       expect(browser.cleanDataDir).toHaveBeenCalledOnce();
     } finally {
       vi.useRealTimers();
+    }
+  },
+);
+
+test.skipIf(process.platform === 'win32')('only signals a group owned by this launch', () => {
+  const { child, browser } = fixture();
+  const kill = vi.spyOn(process, 'kill').mockReturnValue(true);
+  try {
+    browser.processGroupId = child.pid;
+    expect(browser.signalProcessTree()).toBe(true);
+    expect(kill).toHaveBeenCalledWith(-child.pid, 'SIGKILL');
+    expect(child.kill).not.toHaveBeenCalled();
+    kill.mockImplementationOnce(() => {
+      throw new Error('gone');
+    });
+    browser.signalProcessTree();
+    expect(child.kill).toHaveBeenCalledWith('SIGKILL');
+    child.emit('exit', 0, null);
+    browser.signalProcessTree();
+    expect(kill).toHaveBeenCalledTimes(2);
+  } finally {
+    kill.mockRestore();
+  }
+});
+
+test.skipIf(process.platform === 'win32')(
+  'explicit process exit cleans every owned temporary profile',
+  () => {
+    const dir = Fs.mkdtempSync(Path.join(Os.tmpdir(), 'hero-exit-'));
+    try {
+      execFileSync(
+        process.execPath,
+        [
+          '-e',
+          `
+      const BrowserProcess = require(process.argv[1]).default;
+      const path = require('node:path');
+      const engine = { name:'fixture', executablePath:process.execPath, launchArguments:['-e','setTimeout(() => {}, 5000)'] };
+      for (const name of ['one','two']) new BrowserProcess(engine, undefined, path.join(process.argv[2], name));
+      process.exit(0);
+    `,
+          require.resolve('../lib/BrowserProcess'),
+          dir,
+        ],
+        { timeout: 10000 },
+      );
+      expect(Fs.readdirSync(dir)).toEqual([]);
+    } finally {
+      Fs.rmSync(dir, { recursive: true, force: true });
     }
   },
 );

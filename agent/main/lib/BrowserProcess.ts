@@ -32,6 +32,20 @@ export default class BrowserProcess extends TypedEventEmitter<{ close: void }> {
   /** Resolves when Chrome exits. */
   public readonly exited = new Resolvable<{ code: number | null; signal: NodeJS.Signals | null }>();
   private processKilled = false;
+  private processGroupId?: number;
+  private static readonly running = new Set<BrowserProcess>();
+
+  // Node will not wait for asynchronous shutdown handlers on explicit process.exit().
+  private static onParentExit(): void {
+    if (ShutdownHandler.disableSignals) return;
+    for (const browser of BrowserProcess.running) {
+      try {
+        if (browser.hasExited() || browser.signalProcessTree()) browser.cleanDataDir();
+      } catch {
+        // Do not remove a profile that may still be in use, or skip the next child.
+      }
+    }
+  }
   private readonly launchedProcess: ChildProcess;
   private remoteDebuggingUrl?: Resolvable<string>;
   private closePromise?: Promise<void>;
@@ -58,6 +72,11 @@ export default class BrowserProcess extends TypedEventEmitter<{ close: void }> {
     } catch (error) {
       this.cleanDataDir();
       throw error;
+    }
+    if (this.launchedProcess.pid) {
+      if (process.platform !== 'win32') this.processGroupId = this.launchedProcess.pid;
+      if (!BrowserProcess.running.size) process.once('exit', BrowserProcess.onParentExit);
+      BrowserProcess.running.add(this);
     }
     this.bindProcessEvents();
 
@@ -245,33 +264,49 @@ export default class BrowserProcess extends TypedEventEmitter<{ close: void }> {
     }
   }
 
+  private signalProcessTree(): boolean {
+    const launchedProcess = this.launchedProcess;
+    if (!launchedProcess.pid || this.hasExited()) return false;
+    if (process.platform === 'win32') {
+      try {
+        childProcess.execSync(`taskkill /pid ${launchedProcess.pid} /T /F`, { stdio: 'pipe' });
+      } catch (error) {
+        const { stderr, stdout, message } = error as {
+          stderr?: Buffer;
+          stdout?: Buffer;
+          message?: string;
+        };
+        // taskkill fails when it can't end every process of the tree, even after ending some (#390).
+        // Chrome itself may still run: end it the way Node does, and release it below either way.
+        log.warn(`${this.browserEngine.name}.KillFailed`, {
+          sessionId: null,
+          pid: launchedProcess.pid,
+          output: String(stderr?.length ? stderr : stdout?.length ? stdout : message).trim(),
+        });
+        return launchedProcess.kill('SIGKILL');
+      }
+      return true;
+    }
+    if (
+      this.processGroupId &&
+      this.processGroupId === launchedProcess.pid &&
+      this.processGroupId > 1
+    ) {
+      try {
+        // launch() gives our POSIX child a dedicated process group.
+        return process.kill(-this.processGroupId, 'SIGKILL');
+      } catch {
+        // If the group is already gone, still try the owned child handle.
+      }
+    }
+    return launchedProcess.kill('SIGKILL');
+  }
+
   private async killChildProcess(): Promise<void> {
     const launchedProcess = this.launchedProcess;
     if (this.hasExited() || !launchedProcess.pid) return;
     try {
-      if (!launchedProcess.killed) {
-        if (process.platform === 'win32') {
-          try {
-            childProcess.execSync(`taskkill /pid ${launchedProcess.pid} /T /F`, { stdio: 'pipe' });
-          } catch (error) {
-            const { stderr, stdout, message } = error as {
-              stderr?: Buffer;
-              stdout?: Buffer;
-              message?: string;
-            };
-            // taskkill fails when it can't end every process of the tree, even after ending some (#390).
-            // Chrome itself may still run: end it the way Node does, and release it below either way.
-            log.warn(`${this.browserEngine.name}.KillFailed`, {
-              sessionId: null,
-              pid: launchedProcess.pid,
-              output: String(stderr?.length ? stderr : stdout?.length ? stdout : message).trim(),
-            });
-            launchedProcess.kill('SIGKILL');
-          }
-        } else {
-          launchedProcess.kill('SIGKILL');
-        }
-      }
+      this.signalProcessTree();
     } finally {
       // Release the handles even if the forced shutdown request failed (#390).
       // Cleanup belongs to the real exit handler, including after a timeout.
@@ -287,6 +322,8 @@ export default class BrowserProcess extends TypedEventEmitter<{ close: void }> {
   private onChildProcessExit(exitCode: number, signal: NodeJS.Signals): void {
     if (this.processKilled) return;
     this.processKilled = true;
+    BrowserProcess.running.delete(this);
+    if (!BrowserProcess.running.size) process.off('exit', BrowserProcess.onParentExit);
     ShutdownHandler.unregister(this.close);
 
     if (!this.isProcessFunctionalPromise.isResolved) {
