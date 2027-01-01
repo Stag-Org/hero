@@ -49,7 +49,13 @@ export default class Resources
   >();
 
   private readonly mitmRequestsPendingBrowserRequest: IMitmRequestPendingBrowserRequest[] = [];
-  private lastUpstreamProxyError?: { error: IUpstreamProxyConnectError; timestamp: number };
+  private readonly proxyErrors: {
+    error: IUpstreamProxyConnectError;
+    timestamp: number;
+    url: string;
+    tabId?: number;
+    requestId?: string;
+  }[] = [];
   private events = new EventSubscriber();
 
   constructor(private browserContext: BrowserContext) {
@@ -111,18 +117,25 @@ export default class Resources
     this.resourcesById.clear();
     this.cookiesByDomain.clear();
     this.browserRequestIdToResources.clear();
+    this.proxyErrors.length = 0;
     this.events.close();
     // release the context; nothing reads it after cleanup (the event subscriptions are closed)
     this.browserContext = null as unknown as BrowserContext;
   }
 
-  /**
-   * The last error caused by the session's upstream proxy (unreachable, refused or rejected the
-   * request) at or after the given time, if any.
-   */
-  public getUpstreamProxyErrorSince(timestamp: number): IUpstreamProxyConnectError | undefined {
-    const last = this.lastUpstreamProxyError;
-    if (last && last.timestamp >= timestamp) return last.error;
+  public getUpstreamProxyErrorSince(
+    timestamp: number,
+    url: string,
+    tabId: number,
+  ): IUpstreamProxyConnectError | undefined {
+    const destination = url.split('#')[0];
+    return this.proxyErrors.find(entry => {
+      if (entry.timestamp < timestamp || entry.url !== destination) return false;
+      const owner = entry.tabId ?? this.getBrowserRequestTabId(entry.requestId);
+      return (
+        owner === tabId || (owner === undefined && this.browserContext.pagesByTabId.size === 1)
+      );
+    })?.error;
   }
 
   public cancelPending(): void {
@@ -253,10 +266,22 @@ export default class Resources
   public onBrowserResourceLoaded(tabId: number, resource: IBrowserResourceRequest): boolean {
     if (!this.isCollecting) return false;
     const stale = this.mitmRequestsPendingBrowserRequest.findIndex(
-      x => x.browserRequestId === resource.browserRequestId && x.mitmResourceId === undefined,
+      x =>
+        x.browserRequestId === resource.browserRequestId &&
+        x.mitmResourceId === undefined &&
+        x.url === resource.url?.href,
     );
     if (stale >= 0) this.mitmRequestsPendingBrowserRequest.splice(stale, 1);
-    const knownResource = this.getBrowserRequestLatestResource(resource.browserRequestId);
+    // A redirect chain shares a request id. Completion events may arrive after later hops.
+    const url = resource.url?.href.split('#')[0];
+    const chain = this.browserRequestIdToResources.get(resource.browserRequestId);
+    const matches = chain?.filter(
+      hop =>
+        (!url || hop.request.url.split('#')[0] === url) &&
+        (hop.tabId == null || hop.tabId === tabId),
+    );
+    const knownResource =
+      matches?.find(hop => hop.response?.browserLoadedTime === undefined) ?? matches?.at(-1);
     if (knownResource) {
       if (!knownResource.response) {
         const ctx = MitmRequestContext.createFromResourceRequest(resource);
@@ -382,8 +407,19 @@ export default class Resources
   }
 
   protected onMitmError(event: IRequestSessionHttpErrorEvent): void {
-    if (isUpstreamProxyConnectError(event.error)) {
-      this.lastUpstreamProxyError = { error: event.error, timestamp: Date.now() };
+    if (
+      isUpstreamProxyConnectError(event.error) &&
+      event.request.request?.url &&
+      (!event.request.resourceType || event.request.resourceType === 'Document')
+    ) {
+      this.proxyErrors.unshift({
+        error: event.error,
+        timestamp: Date.now(),
+        url: event.request.request.url.split('#')[0],
+        tabId: this.getBrowserRequestTabId(event.request.browserRequestId),
+        requestId: event.request.browserRequestId,
+      });
+      if (this.proxyErrors.length > 32) this.proxyErrors.pop();
     }
     if (!this.isCollecting) return;
     const { browserRequestId, request, resourceType, response } = event.request;
