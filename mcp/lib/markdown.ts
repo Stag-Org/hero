@@ -24,6 +24,14 @@ export const pageHtmlScript = `(function heroMcpPageHtml(mainOnly) {
   const escapeText = text => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const escapeAttr = text => escapeText(text).replace(/"/g, '&quot;');
 
+  function children(node) {
+    if (node.tagName === 'SLOT') {
+      const assigned = node.assignedNodes({ flatten: true });
+      if (assigned.length) return assigned;
+    }
+    return (node.shadowRoot || node).childNodes;
+  }
+
   function isVisible(el) {
     if (el.getAttribute('aria-hidden') === 'true' || el.hidden) return false;
     const computed = getComputedStyle(el);
@@ -35,8 +43,10 @@ export const pageHtmlScript = `(function heroMcpPageHtml(mainOnly) {
   }
 
   function serialize(node, out, skipChrome) {
-    for (const child of node.childNodes) {
+    const hiddenText = node.nodeType === Node.ELEMENT_NODE && getComputedStyle(node).visibility === 'hidden';
+    for (const child of children(node)) {
       if (child.nodeType === Node.TEXT_NODE) {
+        if (hiddenText) continue;
         out.push(escapeText(child.textContent));
         continue;
       }
@@ -45,7 +55,13 @@ export const pageHtmlScript = `(function heroMcpPageHtml(mainOnly) {
       const tag = el.tagName;
       if (skipTags.has(tag) || el.namespaceURI !== 'http://www.w3.org/1999/xhtml') continue;
       if (skipChrome && (chromeTags.has(tag) || chromeRoles.has(el.getAttribute('role')))) continue;
-      if (!isVisible(el)) continue;
+      if (!isVisible(el)) {
+        const style = getComputedStyle(el);
+        if (style.display !== 'none' && style.visibility === 'hidden' && el.getAttribute('aria-hidden') !== 'true') {
+          serialize(el, out, skipChrome);
+        }
+        continue;
+      }
       const name = tag.toLowerCase();
       let attrs = '';
       for (const attr of keepAttributes) {
@@ -63,7 +79,6 @@ export const pageHtmlScript = `(function heroMcpPageHtml(mainOnly) {
       out.push('<' + name + attrs + '>');
       if (voidTags.has(tag)) continue;
       serialize(el, out, skipChrome);
-      if (el.shadowRoot) serialize(el.shadowRoot, out, skipChrome);
       out.push('</' + name + '>');
     }
   }
