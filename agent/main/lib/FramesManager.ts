@@ -202,16 +202,26 @@ export default class FramesManager extends TypedEventEmitter<IFrameManagerEvents
           // NOTE: we DON'T want this to trigger for internal pages (':', 'about:blank')
           await this.main.runPendingNewDocumentScripts();
           void this.isolatedCallbacks.install(this.main);
+          // A readiness sample belongs to the root of the reported tree,
+          // which may itself be an iframe. Only the page can complete its load.
+          const source = framesResponse.frameTree.frame;
+          const main = this.main;
+          if (devtoolsSession !== this.devtoolsSession || source.id !== main.id) return;
           const readyState = readyStateResult.result?.value;
-          const loaderId = this.main.activeLoaderId;
+          const loaderId = source.loaderId;
           const loadName =
             readyState === 'interactive'
               ? 'DOMContentLoaded'
               : readyState === 'complete'
                 ? 'load'
                 : undefined;
-          if (loadName)
-            setImmediate(() => this.main.onLifecycleEvent(loadName, undefined, loaderId));
+          if (loadName) {
+            setImmediate(() => {
+              if (!this.isClosed && this.main === main && main.activeLoaderId === loaderId) {
+                main.onLifecycleEvent(loadName, undefined, loaderId);
+              }
+            });
+          }
         }
       } catch (error) {
         if (error instanceof CanceledPromiseError) {
