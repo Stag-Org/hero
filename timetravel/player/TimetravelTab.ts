@@ -202,7 +202,14 @@ export default class TimetravelTab extends TypedEventEmitter<{
     if (timelineOffset === undefined) return this.loadEndState();
 
     const newTickIdx = this.findClosestTickIndex(timelineOffset);
-    if (this.currentTickIndex === newTickIdx) return;
+    if (this.currentTickIndex === newTickIdx) {
+      if (newTickIdx >= 0 && timelineOffset !== this.currentTimelineOffsetPct) {
+        this.currentTimelineOffsetPct = timelineOffset;
+        this.emitOffset();
+        await this.showLoadStatus();
+      }
+      return;
+    }
     await this.loadTick(newTickIdx, timelineOffset);
   }
 

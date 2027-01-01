@@ -65,7 +65,7 @@ export default class CommandTimeline<T extends ICommandMeta = ICommandMeta> {
         // if command ends before timeline start, don't include it
         if (endDate < timelineStart) continue;
         // if command runs within range of start, truncate to start
-        if (command.startTime < timelineStart && endDate > timelineStart) {
+        if (command.startTime < timelineStart) {
           command.startTime = timelineStart;
         }
       }

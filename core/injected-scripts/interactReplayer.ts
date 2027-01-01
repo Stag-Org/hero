@@ -73,7 +73,7 @@ const events = {
   mouse: updateMouse,
   highlight: highlightNodes,
   'clear-mouse': clearMouse,
-  'clear-highlights': clearHighlights,
+  'clear-highlight': clearHighlights,
 };
 
 window.addEventListener('message', ev => {
@@ -154,7 +154,11 @@ function clearHighlights() {
 }
 
 function highlightNodes(nodes: IHighlightedNodes) {
-  if (nodes === undefined) return;
+  if (!nodes || nodes.frameIdPath === window.selfFrameIdPath) {
+    for (const frame of document.querySelectorAll('iframe,frame'))
+      postToFrame(frame, { action: 'clear-highlight' });
+    if (!nodes) return clearHighlights();
+  }
   if (nodes && nodes.frameIdPath && nodes.frameIdPath !== window.selfFrameIdPath) {
     clearHighlights();
     // delegate to subframe
@@ -272,7 +276,7 @@ function updateMouse(mouseEvent: IFrontendMouseEvent) {
   }
   if (mouseEvent.buttons !== undefined) {
     for (let i = 0; i < 5; i += 1) {
-      mouse.classList.toggle(`button-${i}`, (mouseEvent.buttons & (1 << i)) !== 0);
+      mouse.classList.toggle(`button-${i + 1}`, (mouseEvent.buttons & (1 << i)) !== 0);
     }
   }
 }
@@ -322,6 +326,9 @@ function updateScroll(scrollEvent: IFrontendScrollEvent) {
 }
 
 function repositionInteractElements() {
+  elementAbsolutes.clear();
+  elementDisplayCache.clear();
+  offsetsAtPageY.clear();
   createReplayItems();
   if (lastHighlightNodes)
     highlightNodes({ frameIdPath: window.selfFrameIdPath, nodeIds: lastHighlightNodes });

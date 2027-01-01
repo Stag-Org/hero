@@ -29,8 +29,8 @@ describe('MirrorNetwork', () => {
     const network = new MirrorNetwork({
       ignoreJavascriptRequests: true,
       useResourcesOnce: true,
-      loadResourceDetails: () => ({
-        body: Buffer.from('image bytes'),
+      loadResourceDetails: id => ({
+        body: Buffer.from(`image ${id}`),
         headers: { 'Content-Type': 'image/png' },
         statusCode: 200,
       }),
@@ -42,7 +42,7 @@ describe('MirrorNetwork', () => {
     for (let i = 0; i < 2; i += 1) {
       const response = await network.mirrorNetworkRequests(requestFor(url));
       expect(response.responseCode).toBe(200);
-      expect(Buffer.from(response.body ?? '', 'base64').toString()).toBe('image bytes');
+      expect(Buffer.from(response.body ?? '', 'base64').toString()).toBe(`image ${i + 1}`);
     }
     // all used: a third request is not found
     await expect(network.mirrorNetworkRequests(requestFor(url))).resolves.toMatchObject({

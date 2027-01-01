@@ -201,3 +201,24 @@ describe('DomRebuilder tests', () => {
     expect(xpath.getTagPath(domRebuilder.getNode(1, 6))).toBe('/HTML/BODY/UL/LI');
   });
 });
+
+test('empty or removed attributes drop old statistics', () => {
+  const dom = new DomRebuilder(new Set([1]));
+  function apply(action: DomActionType, attributes: any) {
+    dom.apply({
+      commandId: 1,
+      timestamp: 1,
+      changeEvents: [
+        { action, frameId: 1, nodeId: 1, nodeType: 1, tagName: 'DIV', attributes } as any,
+      ],
+    });
+  }
+  apply(DomActionType.newDocument, {});
+  apply(DomActionType.added, { id: 'before', class: 'blue' });
+  const stats = dom.getNodeStats(1);
+  expect(stats.byId.before.size).toBe(1);
+  apply(DomActionType.attribute, { id: '', class: null });
+  expect(stats.byId.before.size).toBe(0);
+  expect(stats.byClass.blue.size).toBe(0);
+  expect(stats.byClass['']).toBeUndefined();
+});
