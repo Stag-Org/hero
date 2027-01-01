@@ -42,3 +42,38 @@ test('both runners reject an HTTP failure so the batch can clean up', async () =
     ).rejects.toThrow('HTTP 503');
   }
 });
+
+test('registers navigation before clicking and closes the assignment context', async () => {
+  const order: string[] = [];
+  const close = vi.fn();
+  const page = {
+    url: () => 'test',
+    browserContext: () => ({ close }),
+    waitForSelector: async () => ({ click: async () => order.push('click') }),
+    waitForNavigation: async () => order.push('wait'),
+  };
+  const runner = new PuppeteerRunner(page as any);
+  runner.hasNavigated = true;
+  await runner.runPage({} as any, { url: 'test', clickElementSelector: '#submit' }, 'test');
+  expect(order).toEqual(['wait', 'click']);
+  await runner.stop();
+  expect(close).toHaveBeenCalledOnce();
+});
+test('rejects the run when visibility polling fails', async () => {
+  const page = {
+    waitForLoad: async () => {},
+    mainFrame: {
+      url: 'test',
+      jsPath: {
+        getNodeVisibility: async () => {
+          throw new Error('frame closed');
+        },
+      },
+    },
+  };
+  const runner = new UnblockedRunner({ browserContext: { resources: {} } } as any, page as any);
+  runner.hasNavigated = true;
+  await expect(
+    runner.runPage({} as any, { url: 'test', waitForElementSelector: '#x' }, 'test'),
+  ).rejects.toThrow('frame closed');
+});

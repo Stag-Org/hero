@@ -80,26 +80,18 @@ export default class UnblockedRunner extends BaseRunner {
   }
 }
 
-function wait(
+async function wait(
   callbackFn: () => Promise<boolean>,
   options: { timeoutMs?: number; loopDelayMs?: number } = {},
 ): Promise<boolean> {
   options.timeoutMs ??= 30e3;
   const end = Date.now() + options.timeoutMs;
 
-  return new Promise<boolean>(async resolve => {
-    while (Date.now() <= end) {
-      const isComplete = await callbackFn();
-      if (isComplete) {
-        resolve(true);
-        return;
-      }
-      if (options.loopDelayMs) {
-        await delay(options.loopDelayMs);
-      }
-    }
-    resolve(false);
-  });
+  while (Date.now() <= end) {
+    if (await callbackFn()) return true;
+    await delay(options.loopDelayMs ?? 0);
+  }
+  throw new Error('Timed out waiting for element visibility');
 }
 
 function delay(millis: number): Promise<void> {

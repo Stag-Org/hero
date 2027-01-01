@@ -45,9 +45,17 @@ export default function trackRemoteTcpVars(serverPort: string | number) {
 
   const tcpdump = startTcpdump(serverPort || 443, syn => record(syn.source, syn));
   if (tcpdump) {
+    let unavailable = false;
+    const markStopped = (): void => {
+      unavailable = true;
+    };
+    tcpdump.once('error', markStopped);
+    tcpdump.once('exit', markStopped);
     return {
-      hasError: false,
-      getPacket: (addr: string) => waitForPacket(addr),
+      get hasError() {
+        return unavailable;
+      },
+      getPacket: (addr: string) => (unavailable ? Promise.resolve(null) : waitForPacket(addr)),
       stop: () => tcpdump.kill(),
     };
   }
