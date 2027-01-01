@@ -16,6 +16,7 @@ import * as http2 from 'http2';
 import * as stream from 'stream';
 import Core, { Session, Tab } from '@stag-org/hero-core';
 import { CanceledPromiseError } from '@stag-org/commons/interfaces/IPendingWaitEvent';
+import type IDomStateResult from '@stag-org/hero-interfaces/IDomStateResult';
 import ISessionCreateOptions from '@stag-org/hero-interfaces/ISessionCreateOptions';
 import { IJsPath } from '@stag-org/js-path';
 import FrameEnvironment from '@stag-org/hero-core/lib/FrameEnvironment';
@@ -265,6 +266,7 @@ export async function runHttp2Server(
 
 let domListenerId = 1;
 export async function waitForElement(jsPath: IJsPath, frame: FrameEnvironment): Promise<void> {
+  if (frame.tab.isClosing) throw new Error('Tab closed before waiting for element');
   const listener = frame.tab.addDomStateListener(`${(domListenerId += 1)}`, {
     url: undefined,
     name: undefined,
@@ -277,19 +279,24 @@ export async function waitForElement(jsPath: IJsPath, frame: FrameEnvironment): 
       ],
     },
   });
-  return new Promise(resolve => {
+  return new Promise<void>((resolve, reject) => {
     const timeout = setTimeout(() => {
-      listener.stop({ didMatch: false });
-      resolve();
+      listener.stop({
+        didMatch: false,
+        error: new Error('Timeout waiting for element: ' + JSON.stringify(jsPath)),
+      });
     }, 30e3);
-    listener.on('updated', event => {
-      const { visibility } = event;
-      if (visibility.value?.nodeExists) {
-        resolve();
-        listener.stop({ didMatch: true });
-        clearTimeout(timeout);
-      }
+    const onUpdated = ({ visibility }: IDomStateResult): void => {
+      if (visibility?.value?.nodeExists) listener.stop({ didMatch: true });
+    };
+    // stop also runs when the tab closes, before the timeout or a match.
+    listener.once('resolved', ({ didMatch, error }) => {
+      clearTimeout(timeout);
+      listener.off('updated', onUpdated);
+      if (didMatch) resolve();
+      else reject(error ?? new Error('Element wait stopped before a match'));
     });
+    listener.on('updated', onUpdated);
   });
 }
 
@@ -310,33 +317,33 @@ export function afterEach(): Promise<void> {
 }
 
 export async function afterAll(): Promise<void> {
-  await closeAll(true);
-  await Core.shutdown();
+  try {
+    await closeAll(true);
+  } finally {
+    await Core.shutdown();
+  }
 }
 
 async function closeAll(isFinal = false): Promise<void> {
-  const closeList = [...needsClosing];
-  needsClosing.length = 0;
-
+  const closeList = needsClosing.splice(0);
+  const errors: unknown[] = [];
   await Promise.all(
-    closeList.map(async (toClose, i) => {
-      if (!toClose.close) {
-        console.log('Error closing', { closeIndex: i });
-        return;
-      }
+    closeList.map(async toClose => {
       if (toClose.onlyCloseOnFinal && !isFinal) {
         needsClosing.push(toClose);
         return;
       }
-
       try {
         await toClose.close();
       } catch (err) {
         if (err instanceof CanceledPromiseError) return;
-        console.log('Error shutting down', err);
+        if (!isFinal) needsClosing.push({ close: () => toClose.close(), onlyCloseOnFinal: true });
+        errors.push(err);
       }
     }),
   );
+  if (errors.length === 1) throw errors[0];
+  if (errors.length) throw new AggregateError(errors, 'Multiple fixtures failed to close');
 }
 
 function bindSslListeners(server: tls.Server): void {
