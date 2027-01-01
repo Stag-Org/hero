@@ -561,7 +561,7 @@ function DomExtractor(selfName, pageMeta = {}) {
     const props = await extractPropsFromObject(self, selfName);
     // extraction finished: stop the stall timer so it can't report a false stall
     if (stallTimer) clearTimeout(stallTimer);
-    await fetch(saveToUrl, {
+    const response = await fetch(saveToUrl, {
       method: 'POST',
       body: JSON.stringify({
         [selfName]: props,
@@ -572,6 +572,7 @@ function DomExtractor(selfName, pageMeta = {}) {
         'Page-Name': pageName,
       },
     });
+    if (!response.ok) throw new Error('DOM save failed with HTTP ' + response.status);
   }
   async function run(obj, parentPath, extractKeys = []) {
     const result = await extractPropsFromObject(obj, parentPath);

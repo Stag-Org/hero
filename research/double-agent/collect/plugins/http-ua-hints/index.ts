@@ -129,7 +129,13 @@ export default class HttpUaHintsPlugin extends Plugin {
 
   private async save(ctx: IRequestContext): Promise<void> {
     const profileData = saveHeadersToProfile(this, ctx);
-    profileData.jsHighEntropyHints = ctx.requestDetails.bodyJson;
+    const frame = ctx.requestDetails.domainType === DomainType.CrossDomain ? 'iframe' : 'document';
+    const key = frame + '/' + ctx.server.protocol;
+    profileData.observations ??= {};
+    profileData.observations[key] = ctx.requestDetails.bodyJson;
+    // The legacy field prefers the top document, then a stable protocol order.
+    const first = Object.keys(profileData.observations).sort()[0];
+    profileData.jsHighEntropyHints = profileData.observations[first];
     profileData.testedHeaders = HttpUaHintsPlugin.uaHintOptions;
 
     ctx.session.savePluginProfileData<IProfileData>(this, profileData, {
