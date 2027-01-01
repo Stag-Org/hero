@@ -191,11 +191,7 @@ Alias for [activeTab.lastCommandId](../advanced-client/tab.md#lastCommandId)
 
 ### hero.mainFrameEnvironment {#main-frame-environment}
 
-Returns a reference to the document of the [mainFrameEnvironment](#main-frame-environment) of the active tab.
-
-Alias for [tab.mainFrameEnvironment.document](../advanced-client/frame-environment.md#document).
-
-#### **Type**: [`SuperDocument`](../awaited-dom/super-document.md)
+Returns the [FrameEnvironment](../advanced-client/frame-environment.md) for the active tab's main frame. Use `hero.mainFrameEnvironment.document` to access its document.
 
 ### hero.meta {#meta}
 
@@ -219,7 +215,6 @@ Retrieves metadata about the hero configuration:
 - browserName `string`. The emulated browser (eg, chrome)
 - browserFullVersion `string`. The emulated full version of Chrome (eg, 98.0.4758.102)
 - operatingSystemName `string`. The emulated operating system (eg, windows)
-- operatingSystemPlatform `string`. The emulated operating platform (eg, Win32, MacIntel)
 - operatingSystemVersion `string`. The emulated operating system version (eg, 11.0.1)
 - renderingEngine `string`. The actual browser being used (eg, chrome)
 - renderingEngineVersion `string`. The actual full version of Chrome (eg, 98.0.4758.102)
@@ -302,16 +297,16 @@ To retrieve at a later time with [HeroReplay](./hero-replay.md):
 
 ```js
 const replay = new HeroReplay({
-  /* previousSessionId */
+  replaySessionId: previousSessionId,
+  replaySessionToken: previousSessionToken,
 });
 const h1 = await replay.detachedElements.get('title');
 ```
 
 #### **Arguments**:
 
-- elementOrResource `AwaitedDOM`. This can be any AwaitedDOM element, collection of elements, or resource(s).
-- options `object`. Optional settings to apply to this extraction
-  - name `string`. A name to use in retrieving from [DetachedElements](./hero.md#detached-elements). It does not need to be unique - items with the same name will be added to a list.
+- name `string`. The key used to retrieve the saved items. Reuse a name to collect several items.
+- elementOrResource. A single AwaitedDOM element, resource or WebSocket resource.
 
 #### **Returns**: `Promise<void>`
 
@@ -358,7 +353,7 @@ Returns an element or resource as a [DetachedElement](./detached-element.md) or 
 const hero = new Hero();
 await hero.goto('https://example.org');
 const h1Elem = await hero.detach(hero.querySelector('h1'));
-console.log('title: ', h1Elem.getAttribute.get('title'));
+console.log('title: ', h1Elem.getAttribute('title'));
 ```
 
 #### **Arguments**:
@@ -443,7 +438,8 @@ To retrieve later with [HeroReplay](./hero-replay.md):
 
 ```js
 const replay = new HeroReplay({
-  /* previousSessionId */
+  replaySessionId: previousSessionId,
+  replaySessionToken: previousSessionToken,
 });
 const when = await replay.getSnippet('time');
 ```

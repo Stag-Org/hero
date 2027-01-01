@@ -58,12 +58,6 @@ Wait for this event to trigger with [waitForPaintingStable()](#wait-for-painting
 
 #### **Type**: `Promise<boolean>`
 
-### frameEnvironment.lastCommandId {#lastCommandId}
-
-An execution point that refers to a command run on this Hero instance (`waitForElement`, `click`, `type`, etc). Command ids can be passed to select `waitFor*` functions to indicate a starting point to listen for changes.
-
-#### **Type**: `Promise<number>`
-
 ### frameEnvironment.localStorage <div class="specs"><i>W3C</i></div> {#local-storage}
 
 Returns a reference to the [Storage](../awaited-dom/storage) object managing localStorage for the frameEnvironment.
@@ -183,14 +177,13 @@ Perform a native `Window.getComputedStyle` request in the current frame context 
 - element [`SuperElement`](../awaited-dom/super-element.md) An element loaded in this frame environment.
 - pseudoElement `string?` Optional string specifying the pseudo-element to match (eg, ::before, ::after, etc). More information can be found on [w3c](https://www.w3.org/TR/css-pseudo-4/).
 
-#### **Returns**: [`Promise<CssStyleDeclaration>`](../awaited-dom/css-style-declaration.md)
+#### **Returns**: [`CSSStyleDeclaration`](../awaited-dom/css-style-declaration.md)
 
 ```js
 await hero.goto('https://example.org');
-const { document, getComputedStyle } = hero.activeTab;
-const selector = document.querySelector('h1');
-const style = await getComputedStyle(selector);
-const opacity = await style.getProperty('opacity');
+const tab = hero.activeTab;
+const style = tab.getComputedStyle(tab.document.querySelector('h1'));
+const opacity = await style.getPropertyValue('opacity');
 ```
 
 ### frameEnvironment.getComputedVisibility *(element* {#get-computed-visibility}
@@ -239,9 +232,9 @@ Evaluate a JavaScript expression in the FrameEnvironment and return its value. P
 
 ```js
 await hero.goto('https://example.org');
-const title = await hero.activeFrame.getJsValue(`document.title`);
+const title = await hero.mainFrameEnvironment.getJsValue(`document.title`);
 // a global the page defined lives in the main world
-const nextData = await hero.activeFrame.getJsValue(`window.__NEXT_DATA__`, { world: 'main' });
+const nextData = await hero.mainFrameEnvironment.getJsValue(`window.__NEXT_DATA__`, { world: 'main' });
 ```
 
 #### JavaScript Worlds {#js-worlds}

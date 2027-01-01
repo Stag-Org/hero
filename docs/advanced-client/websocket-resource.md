@@ -28,7 +28,7 @@ The Http Upgrade url.
 
 The type of resource.
 
-#### **Returns** `ResourceType=WebSocket`
+#### **Returns** `'Websocket'`
 
 ### isRedirect
 
@@ -36,11 +36,11 @@ Was this request redirected
 
 #### **Returns** `boolean`
 
-### data
+### messages
 
-Invalid call. Throws an Error. To subscribe to messages, see `on('message', callback)`
+Read the messages collected so far. Use [on](#on) to subscribe to new messages.
 
-#### **Returns** `Promise<Buffer>`
+#### **Returns** [`Promise<WebsocketMessage[]>`](#websocket-message)
 
 ## Methods
 
@@ -79,13 +79,13 @@ Alias for `off('message', callback')`
 #### **Returns** `Promise<void>`
 
 
-### text<em>()</em> {#text}
+### text {#text}
 
 Invalid call. Throws an Error. To subscribe to messages, see `on('message', callback)`
 
 #### **Returns** `Promise<string>`
 
-### json<em>()</em> {#json}
+### json {#json}
 
 Invalid call. Throws an Error. To subscribe to messages, see `on('message', callback)`
 
