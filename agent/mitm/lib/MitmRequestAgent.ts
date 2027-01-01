@@ -269,7 +269,7 @@ export default class MitmRequestAgent {
       agent: undefined,
     });
 
-    this.events.on(request, 'error', error => {
+    request.on('error', error => {
       this.logger.info(`MitmHttpRequest.Http1SendRequestError`, {
         request: requestSettings,
         error,
@@ -350,7 +350,18 @@ export default class MitmRequestAgent {
     const origin = ctx.url.origin;
     const originSocketPool = this.getSocketPoolByOrigin(origin);
     const existing = originSocketPool.getHttp2Session();
-    if (existing) return existing.client;
+    const reuse = (
+      reusedSocket: MitmSocket,
+      reusedClient: ClientHttp2Session,
+    ): ClientHttp2Session => {
+      const previous = ctx.proxyToServerMitmSocket;
+      if (previous !== reusedSocket) {
+        MitmRequestContext.assignMitmSocket(ctx, reusedSocket);
+        if (previous && !originSocketPool.hasSession(previous)) previous.close();
+      }
+      return reusedClient;
+    };
+    if (existing) return reuse(existing.mitmSocket, existing.client);
 
     if (ctx.dnsResolvedIp) {
       // Like Chrome, send requests for another host on an open HTTP/2 connection to the same IP address,
@@ -363,7 +374,7 @@ export default class MitmRequestAgent {
       } else if (sharedPool !== originSocketPool) {
         const shared = sharedPool.getHttp2Session();
         if (shared && this.canShareConnection(shared.mitmSocket, ctx.url.hostname)) {
-          return shared.client;
+          return reuse(shared.mitmSocket, shared.client);
         }
       }
     }

@@ -13,7 +13,14 @@ export default class SocketPool {
   public isClosing = false;
   private readonly events = new EventSubscriber();
   private all = new Set<MitmSocket>();
-  private pooled = 0;
+  private readonly counted = new Set<MitmSocket>();
+  private readonly registered = new WeakSet<MitmSocket>();
+  private get pooled(): number {
+    return this.counted.size;
+  }
+  public hasSession(socket: MitmSocket): boolean {
+    return this.registered.has(socket);
+  }
   private free = new Set<MitmSocket>();
   private pending: Resolvable<void>[] = [];
   private readonly http2Sessions: IHttp2Session[] = [];
@@ -92,7 +99,7 @@ export default class SocketPool {
 
       // don't put connections that can't be reused into the pool
       if (!mitmSocket.isHttp2() && !isWebsocket) {
-        this.pooled += 1;
+        this.counted.add(mitmSocket);
       }
 
       return mitmSocket;
@@ -128,7 +135,7 @@ export default class SocketPool {
   }
 
   public getHttp2Session(): IHttp2Session | undefined {
-    return this.http2Sessions[0];
+    return this.http2Sessions.find(s => !s.client.closed && !s.client.destroyed && !s.draining);
   }
 
   public registerHttp2Session(
@@ -138,11 +145,16 @@ export default class SocketPool {
   ): void {
     if (this.http2Sessions.some(x => x.client === client)) return;
 
-    const entry = { mitmSocket, client, binding };
+    const entry: IHttp2Session = { mitmSocket, client, binding };
+    this.registered.add(mitmSocket);
     this.http2Sessions.push(entry);
     this.events.on(client, 'close', () => this.closeHttp2Session(entry));
     this.events.on(mitmSocket, 'close', () => this.closeHttp2Session(entry));
-    this.events.on(client, 'goaway', () => this.closeHttp2Session(entry));
+    this.events.on(client, 'goaway', code => {
+      if (code !== 0) return this.closeHttp2Session(entry);
+      entry.draining = true;
+      client.close();
+    });
   }
 
   private onSocketClosed(socket: MitmSocket): void {
@@ -150,18 +162,15 @@ export default class SocketPool {
     this.session.emit('socket-close', { socket });
 
     this.free.delete(socket);
-    if (this.all.delete(socket)) {
-      this.pooled -= 1;
-    }
-
-    if (this.session.isClosing || socket.isWebsocket || socket.isHttp2()) return;
-
+    this.all.delete(socket);
+    if (!this.counted.delete(socket) || this.session.isClosing) return;
     if (this.pooled < this.maxConnections) this.pending.shift()?.resolve();
   }
 
   private closeHttp2Session(session: IHttp2Session): void {
     const idx = this.http2Sessions.indexOf(session);
-    if (idx >= 0) this.http2Sessions.splice(idx, 1);
+    if (idx < 0) return;
+    this.http2Sessions.splice(idx, 1);
     const { mitmSocket, client } = session;
     client.close();
     mitmSocket.close();
@@ -169,6 +178,7 @@ export default class SocketPool {
 }
 
 interface IHttp2Session {
+  draining?: boolean;
   client: ClientHttp2Session;
   mitmSocket: MitmSocket;
   binding: Http2SessionBinding;
