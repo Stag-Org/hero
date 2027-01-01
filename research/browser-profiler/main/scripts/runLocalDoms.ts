@@ -1,7 +1,7 @@
 import '@stag-org/commons/lib/SourceMapSupport';
 import '../env'; // load our env before DA
 import '@double-agent/config/load';
-import { execSync } from 'child_process';
+import { execFileSync, spawnSync } from 'child_process';
 import { existsSync, promises as Fs, rmSync } from 'fs';
 import * as Path from 'path';
 import Axios from 'axios';
@@ -78,9 +78,17 @@ export default async function runLocalDoms(
   // cleanup tmp dir
   // if (await existsAsync(tmpDir)) await Fs.rm(tmpDir, { recursive: true });
   if (shouldCommit) {
-    execSync(`git commit -am "chore(local-doms): generate profiles" && git push`, {
-      cwd: BrowserProfiler.dataDir,
+    const cwd = BrowserProfiler.dataDir;
+    const path = Path.relative(cwd, baseDomsDir);
+    if (!existsSync(baseDomsDir)) return;
+    execFileSync('git', ['add', '--', path], { cwd });
+    const diff = spawnSync('git', ['diff', '--cached', '--quiet', '--', path], { cwd });
+    if (diff.status === 0) return;
+    if (diff.status !== 1) throw diff.error ?? new Error('Cannot inspect staged local profiles');
+    execFileSync('git', ['commit', '-m', 'chore(local-doms): generate profiles', '--', path], {
+      cwd,
     });
+    execFileSync('git', ['push'], { cwd });
   }
 }
 

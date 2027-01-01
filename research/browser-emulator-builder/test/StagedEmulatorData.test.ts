@@ -83,3 +83,26 @@ test('a folder for a browser Hero does not launch needs only the network files',
     Fs.writeFileSync(`${dir}/as-mac-os-10-10/${file}`, '{}');
   expect(StagedEmulatorData.validate(dir, false)).toEqual([]);
 });
+
+test('a failed later rename restores every previous folder before discard', () => {
+  const staged = new StagedEmulatorData(dataDir);
+  const other = Path.join(dataDir, 'as-chrome-159-0');
+  Fs.cpSync(realDir, other, { recursive: true });
+  writeComplete(staged.stage(realDir, { hasEngine: true }));
+  const second = staged.stage(other, { hasEngine: true });
+  writeComplete(second);
+  const fs = require('fs') as typeof Fs;
+  const rename = fs.renameSync;
+  const fault = vi.spyOn(fs, 'renameSync').mockImplementation((src, dst) => {
+    if (src === second) throw new Error('simulated rename failure');
+    rename(src, dst);
+  });
+  try {
+    expect(() => staged.commit()).toThrow('simulated rename failure');
+  } finally {
+    fault.mockRestore();
+    staged.discard();
+  }
+  for (const dir of [realDir, other])
+    expect(Fs.readFileSync(Path.join(dir, 'config.json'), 'utf8')).toBe('{"old":true}');
+});

@@ -134,8 +134,23 @@ jobs:
           BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
           BROWSERSTACK_PARALLEL: ${{ vars.BROWSERSTACK_PARALLEL }}
 
+      - name: Restore profiles skipped during manual refresh
+        if: inputs.clearPlugins
+        working-directory: ./browser-profile-data
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The checkout starts clean. Keep old files for combinations we did not collect.
+          deleted="$(mktemp)"
+          trap 'rm -f "$deleted"' EXIT
+          git ls-files --deleted -z -- profiles > "$deleted"
+          if [[ -s "$deleted" ]]; then
+            git --literal-pathspecs restore --worktree --pathspec-from-file="$deleted" --pathspec-file-nul
+          fi
+          git diff --exit-code --diff-filter=D -- profiles
+
       - uses: stefanzweifel/git-auto-commit-action@ba8f12b1ba51822476f48735ae8e6308bd9f8be6 # v7
-        if: ${{ always() && !inputs.dry_run }}
+        if: ${{ !inputs.dry_run && (success() || (failure() && !inputs.clearPlugins)) }}
         with:
           branch: main
           repository: ./browser-profile-data
