@@ -23,7 +23,10 @@ const gracefulExitTimeoutMs = 5e3;
 export default class BrowserProcess extends TypedEventEmitter<{ close: void }> {
   public readonly transport: PipeTransport | WebsocketTransport;
 
-  public isProcessFunctionalPromise = new Resolvable<boolean>();
+  public isProcessFunctionalPromise = new Resolvable<boolean>(
+    30000,
+    'Browser transport startup timed out',
+  );
   public launchStderr: string[] = [];
   public launchStdout: string[] = [];
   /** Resolves when Chrome itself exits (not when we fake an exit while killing it). */
@@ -59,7 +62,10 @@ export default class BrowserProcess extends TypedEventEmitter<{ close: void }> {
     this.bindProcessEvents();
 
     if (browserEngine.useRemoteDebuggingPort) {
-      this.remoteDebuggingUrl = new Resolvable<string>();
+      this.remoteDebuggingUrl = new Resolvable<string>(
+        30000,
+        'Browser endpoint discovery timed out',
+      );
       this.transport = new WebsocketTransport(this.remoteDebuggingUrl.promise);
     } else {
       this.transport = new PipeTransport(this.launchedProcess);
@@ -80,6 +86,10 @@ export default class BrowserProcess extends TypedEventEmitter<{ close: void }> {
 
   private async closeBrowser(): Promise<void> {
     ShutdownHandler.unregister(this.close);
+    if (!this.isProcessFunctionalPromise.isResolved)
+      this.isProcessFunctionalPromise.reject(new Error('Browser startup canceled'), true);
+    if (this.remoteDebuggingUrl && !this.remoteDebuggingUrl.isResolved)
+      this.remoteDebuggingUrl.reject(new Error('Browser closed'), true);
     if (this.gracefulCloseBrowser()) {
       await this.waitForExit(gracefulExitTimeoutMs);
     }

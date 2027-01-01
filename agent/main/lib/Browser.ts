@@ -359,7 +359,11 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
   }
 
   public getBrowserContext(id: string | undefined): BrowserContext | undefined {
-    return this.browserContextsById.get(id) ?? this.defaultBrowserContext;
+    const context = this.browserContextsById.get(id);
+    if (context) return context;
+    const fallback = this.defaultBrowserContext;
+    if (fallback?.reportedId && id !== fallback.reportedId) return undefined;
+    return fallback;
   }
 
   public isEqualEngine(engine: IBrowserEngine): boolean {
@@ -399,6 +403,8 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
   }
 
   private async shutDown(): Promise<void | Error> {
+    if (this.process && !this.process.isProcessFunctionalPromise.isResolved)
+      await this.process.close();
     const launchError = await this.launchPromise.promise.catch((error: Error) => error);
     this.hasShutDown = true;
     const contexts = await Promise.allSettled(
@@ -588,9 +594,10 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
     const connection = this.connection;
     if (!connection) return;
 
-    this.browserContextsById
-      .get(targetInfo.browserContextId)
-      ?.targetsById.set(targetInfo.targetId, targetInfo);
+    this.getBrowserContext(targetInfo.browserContextId)?.targetsById.set(
+      targetInfo.targetId,
+      targetInfo,
+    );
 
     const isDevtoolsPanel = targetInfo.url.startsWith('devtools://devtools');
     const isContextLess = !targetInfo.browserContextId;
@@ -723,9 +730,10 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
 
   private onTargetInfoChanged(event: Protocol.Target.TargetInfoChangedEvent): void {
     const { targetInfo } = event;
-    this.browserContextsById
-      .get(targetInfo.browserContextId)
-      ?.targetsById.set(targetInfo.targetId, targetInfo);
+    this.getBrowserContext(targetInfo.browserContextId)?.targetsById.set(
+      targetInfo.targetId,
+      targetInfo,
+    );
   }
 
   private async onTargetCreated(event: Protocol.Target.TargetCreatedEvent): Promise<void> {
@@ -733,13 +741,23 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
     if (this.debugLog) {
       log.stats('onTargetCreated', { targetInfo, sessionId: null });
     }
-    this.browserContextsById
-      .get(targetInfo.browserContextId)
-      ?.targetsById.set(targetInfo.targetId, targetInfo);
+    this.getBrowserContext(targetInfo.browserContextId)?.targetsById.set(
+      targetInfo.targetId,
+      targetInfo,
+    );
 
     if (targetInfo.type === 'page' && !targetInfo.attached) {
       const context = this.getBrowserContext(targetInfo.browserContextId);
-      await context?.attachToTarget(targetInfo.targetId);
+      try {
+        await context?.attachToTarget(targetInfo.targetId);
+      } catch (error) {
+        if (
+          error instanceof CanceledPromiseError ||
+          (error instanceof Error && /No target with given id|Target closed/i.test(error.message))
+        )
+          return;
+        log.warn('Browser.AttachFailed', { error, sessionId: null });
+      }
     }
   }
 
