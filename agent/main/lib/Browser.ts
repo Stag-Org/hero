@@ -851,7 +851,16 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
     this.virtualDisplay ??= await VirtualDisplay.acquire();
     // a browser that exits without close() (a crash) still gives the display back
     this.once('close', () => void this.releaseVirtualDisplay());
-    return { ...process.env, ...engineEnv, DISPLAY: this.virtualDisplay.display };
+    // Do not let an inherited Wayland session take precedence over the virtual X display.
+    const displayEnv: NodeJS.ProcessEnv = {
+      ...process.env,
+      ...engineEnv,
+      DISPLAY: this.virtualDisplay.display,
+      XDG_SESSION_TYPE: 'x11',
+    };
+    delete displayEnv.WAYLAND_DISPLAY;
+    delete displayEnv.WAYLAND_SOCKET;
+    return displayEnv;
   }
 
   private releaseVirtualDisplay(): Promise<void> {
