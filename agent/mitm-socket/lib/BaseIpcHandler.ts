@@ -27,6 +27,8 @@ let hasInitializedStore = false;
 export default abstract class BaseIpcHandler {
   public isClosing = false;
   public get waitForConnected(): Promise<void> {
+    if (this.isExited || this.isClosing)
+      return Promise.reject(new Error('Socket worker has exited'));
     return this.waitForConnect.promise;
   }
 
@@ -129,7 +131,9 @@ export default abstract class BaseIpcHandler {
   protected async sendIpcMessage(message: any): Promise<void> {
     await this.waitForConnect.promise;
     // onIpcConnection sets ipcSocket before it resolves waitForConnect
-    const ipcSocket = this.ipcSocket as net.Socket;
+    const ipcSocket = this.ipcSocket;
+    if (this.isClosing || this.isExited || !ipcSocket?.writable)
+      throw new Error('Socket worker is unavailable');
     await new Promise<void>((resolve, reject) => {
       ipcSocket.write(`${JSON.stringify(message)}\n`, err => {
         if (err) reject(err);
