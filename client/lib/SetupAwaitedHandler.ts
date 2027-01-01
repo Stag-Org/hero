@@ -65,9 +65,26 @@ async function runMethod<T, TClass>(
   args: any[],
 ): Promise<T> {
   const { awaitedPath, coreFrame, awaitedOptions } = await getAwaitedState(stateHandler, instance);
+  while (args.length && args[args.length - 1] === undefined) args.pop();
   const finalPath = awaitedPath.addMethod(instance as any, name, ...args);
-
-  const result = await execJsPath<T>(coreFrame, awaitedOptions, finalPath.toJSON());
+  const assigned = name === 'assignedElements' || name === 'assignedNodes';
+  const path = assigned ? finalPath.addMethod(instance as any, getNodePointerFnName) : finalPath;
+  const result = await execJsPath<T>(coreFrame, awaitedOptions, path.toJSON());
+  if (result?.nodePointer && !result.pathError) {
+    if (assigned) {
+      return (result.nodePointer.iterableItems ?? []).map((node: INodePointer) =>
+        createInstanceWithNodePointer(stateHandler, finalPath, awaitedOptions, node),
+      ) as T;
+    }
+    if (result.value == null && !result.nodePointer.iterableItems) {
+      return createInstanceWithNodePointer(
+        stateHandler,
+        finalPath,
+        awaitedOptions,
+        result.nodePointer,
+      ) as unknown as T;
+    }
+  }
   return cleanResult(stateHandler, instance, result, new Error().stack ?? '');
 }
 
@@ -128,6 +145,7 @@ const jsPathArgs = new WeakSet<object>();
 
 export function getAwaitedPathAsMethodArg(awaitedPath: AwaitedPath): { $$jsPath: IJsPath } {
   const arg = { $$jsPath: awaitedPath.toJSON() };
+  convertJsPathArgs(arg.$$jsPath);
   jsPathArgs.add(arg);
   return arg;
 }

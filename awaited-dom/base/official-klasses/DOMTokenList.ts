@@ -54,7 +54,7 @@ export function DOMTokenListGenerator() {
     // methods
 
     public add(...tokens: string[]): Promise<void> {
-      return awaitedHandler.runMethod<void>(this, 'add', [tokens]);
+      return awaitedHandler.runMethod<void>(this, 'add', tokens);
     }
 
     public contains(token: string): Promise<boolean> {
@@ -66,7 +66,7 @@ export function DOMTokenListGenerator() {
     }
 
     public remove(...tokens: string[]): Promise<void> {
-      return awaitedHandler.runMethod<void>(this, 'remove', [tokens]);
+      return awaitedHandler.runMethod<void>(this, 'remove', tokens);
     }
 
     public replace(token: string, newToken: string): Promise<boolean> {
