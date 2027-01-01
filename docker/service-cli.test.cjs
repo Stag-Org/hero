@@ -70,3 +70,11 @@ test('failed token generation prevents creation', t => {
   assert.doesNotMatch(out.calls, /^run /m);
   assert.notEqual(out.status, 0);
 });
+
+void test('retains the Docker diagnostic when the CLI cannot check the daemon', t => {
+  const { run } = fixture(t, { docker: 'echo "Docker context unavailable" >&2; exit 1' });
+  const result = run('hero-service.sh', ['status']);
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /Docker context unavailable/);
+  assert.doesNotMatch(result.stderr, /isn't running/);
+});
