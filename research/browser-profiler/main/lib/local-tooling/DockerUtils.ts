@@ -1,4 +1,5 @@
 import { ChildProcess, execSync, spawn } from 'child_process';
+import Config from '@double-agent/config';
 import { URL } from 'url';
 import * as Path from 'path';
 import { navigateDevtoolsToUrl } from './ChromeUtils';
@@ -28,14 +29,15 @@ export function buildChromeDocker(
 }
 
 export function getDockerHost(): string {
-  const dockerHost = execSync(
-    `docker run --rm node:12-slim getent hosts host.docker.internal | awk '{ print $1 }'`,
-    { cwd: dockerWorkingDirectory },
-  )
-    .toString()
-    .trim();
-  console.log(`Local docker internal ip is ${dockerHost}`);
-  return dockerHost;
+  return 'host-gateway';
+}
+export function localHostFlags(hostname: string, gateway: string): string[] {
+  const names = new Set([hostname, ...Object.values(Config.collect.domains)]);
+  return [...names].map(name => {
+    if (!name || !/^[a-z0-9.-]+$/i.test(name) || !/^[a-z0-9.:-]+$/i.test(gateway))
+      throw new Error('Invalid Docker host mapping');
+    return '--add-host=' + name + ':' + gateway;
+  });
 }
 let counter = 0;
 export async function startDockerAndLoadUrl(
@@ -82,7 +84,7 @@ export async function startDockerAndLoadUrl(
     dockerArgs.push('--platform=linux/amd64');
   }
   if (needsLocalHost) {
-    dockerArgs.push(`--add-host="${hostname}:${dockerHost}"`);
+    dockerArgs.push(...localHostFlags(hostname, dockerHost));
   }
 
   const urlArg = hasDevtools ? 'about:blank' : url;
