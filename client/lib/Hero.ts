@@ -168,6 +168,7 @@ export default class Hero extends AwaitedEventTarget<IHeroEvents> {
     }
     options.blockedResourceTypes ??= Hero.defaults.blockedResourceTypes;
     options.blockedResourceUrls ??= Hero.defaults.blockedResourceUrls;
+    options.interceptedResources ??= Hero.defaults.interceptedResources;
     options.userProfile ??= Hero.defaults.userProfile;
 
     this.#options = {
@@ -325,7 +326,7 @@ export default class Hero extends AwaitedEventTarget<IHeroEvents> {
   }
 
   public async detach(elementOrResource: Resource | WebsocketResource): Promise<DetachedResource>;
-  public async detach(elementOrResource: Resource | WebsocketResource): Promise<DetachedElement>;
+  public async detach(elementOrResource: IDomExtensionClass): Promise<DetachedElement>;
   public async detach(
     elementOrResource: Resource | WebsocketResource | IDomExtensionClass,
   ): Promise<DetachedResource | DetachedElement> {
@@ -340,24 +341,31 @@ export default class Hero extends AwaitedEventTarget<IHeroEvents> {
   }
 
   public close(): Promise<void> {
-    return (this.#isClosingPromise ??= new Promise(async (resolve, reject) => {
-      try {
-        const sessionOrError = await this.#coreSessionPromise;
-        if (sessionOrError instanceof CoreSession) {
-          try {
-            await sessionOrError.close();
-          } finally {
-            this.#upstreamProxyLease?.close();
-          }
+    return (this.#isClosingPromise ??= this.#closeSession());
+  }
+
+  async #closeSession(): Promise<void> {
+    let failure: unknown;
+    try {
+      const session = await this.#coreSessionPromise;
+      if (session instanceof CoreSession) {
+        try {
+          await session.close();
+        } finally {
+          this.#upstreamProxyLease?.close();
         }
-        if (this.#didAutoCreateConnection) {
-          await this.#connectionToCore.disconnect();
-        }
-      } catch (error) {
-        if (!(error instanceof DisconnectedError)) return reject(error);
       }
-      resolve();
-    }));
+    } catch (error) {
+      if (!(error instanceof DisconnectedError)) failure = error;
+    }
+    if (this.#didAutoCreateConnection) {
+      try {
+        await this.#connectionToCore.disconnect();
+      } catch (error) {
+        if (!(error instanceof DisconnectedError)) failure ??= error;
+      }
+    }
+    if (failure) throw failure;
   }
 
   public async newTab(): Promise<Tab> {
@@ -414,7 +422,11 @@ export default class Hero extends AwaitedEventTarget<IHeroEvents> {
   public async waitForNewTab(options?: IWaitForOptions): Promise<Tab> {
     const coreTab = await getCoreTab(this.activeTab);
     const newCoreTab = coreTab.waitForNewTab(options);
-    await newCoreTab;
+    const popup = await newCoreTab;
+    for (let i = 0; i < this.#tabs.length; i++) {
+      const existing = this.#tabs[i];
+      if ((await existing.tabId) === popup.tabId) return existing;
+    }
     const tab = createTab(this, newCoreTab, this.#callsiteLocator);
     this.#tabs.push(tab);
     return tab;
@@ -757,6 +769,8 @@ export default class Hero extends AwaitedEventTarget<IHeroEvents> {
 
   #getCoreSessionOrReject(): Promise<CoreSession> {
     if (!this.#coreSessionPromise) {
+      if (this.#isClosingPromise)
+        return Promise.reject(new CanceledPromiseError('Hero has been closed'));
       this.#coreSessionPromise = this.#leaseUpstreamProxy()
         .then(() => this.#connectionToCore.createSession(this.#options, this.#callsiteLocator))
         .then(async session => {
