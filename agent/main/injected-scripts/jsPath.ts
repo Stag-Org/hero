@@ -267,8 +267,12 @@ class ObjectAtPath {
           // an argument given as { $$jsPath } is the object at that path. Strings are passed as they are.
           const finalArgs = args.map(x => {
             if (!x || typeof x !== 'object' || !Array.isArray(x.$$jsPath)) return x;
-            const sub = new ObjectAtPath(x.$$jsPath, this.containerOffset).lookup();
-            return sub.objectAtPath;
+            const sub = new ObjectAtPath(x.$$jsPath, this.containerOffset);
+            try {
+              return sub.lookup().objectAtPath;
+            } finally {
+              if (sub.missingShadowRoot) this.missingShadowRoot = true;
+            }
           });
           // handlers for getComputedStyle/Visibility/getNodeId/getBoundingRect
           if (methodName.startsWith('__') && methodName.endsWith('__')) {
