@@ -12,6 +12,16 @@ class MouseEvents {
     this.onMousedown = this.onMousedown.bind(this);
   }
 
+  public static scrollIntoView(nodeId: number): boolean {
+    const node = NodeTracker.getWatchedNodeWithId(nodeId, false);
+    if (!node?.isConnected) return false;
+    const element = node instanceof Element ? node : node.parentElement;
+    if (!element) return false;
+    const target = element.closest('select') ?? element;
+    target.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+    return true;
+  }
+
   public static getWindowOffset(): IWindowOffset {
     const scrollElement = document.scrollingElement ?? document.documentElement;
     return {
