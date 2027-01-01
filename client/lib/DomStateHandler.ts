@@ -122,6 +122,7 @@ export default class DomStateHandler {
     const timer = new Timer(timeoutMs ?? 30e3);
     let waitError: Error | undefined;
     let success: boolean | undefined;
+    let removeDisconnect: (() => void) | undefined;
 
     try {
       const waitingForResult = new Resolvable<boolean>();
@@ -131,6 +132,9 @@ export default class DomStateHandler {
         else if (result || once) waitingForResult.resolve(!!result);
       });
 
+      removeDisconnect = this.#coreTab.onDisconnect(() =>
+        waitingForResult.reject(new DisconnectedError(), true),
+      );
       success = await timer.waitForPromise(
         waitingForResult.promise,
         'Timeout waiting for DomState',
@@ -144,6 +148,8 @@ export default class DomStateHandler {
       }
       return false;
     } finally {
+      removeDisconnect?.();
+      timer.clear();
       this.#waitingForResult = null;
       await this.clear(success, waitError);
     }
