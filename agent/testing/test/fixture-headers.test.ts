@@ -1,6 +1,8 @@
 import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
-import { readHttp2Response } from '../helpers';
+import { connect } from 'node:net';
+import { once } from 'node:events';
+import { readHttp2Response, runHttp2Server } from '../helpers';
 
 function start() {
   const stream = new PassThrough();
@@ -43,3 +45,18 @@ test('stop a stalled request', async () => {
     vi.useRealTimers();
   }
 });
+
+test('close a fixture while a client has not started its TLS handshake', async () => {
+  const fixture = await runHttp2Server(() => {});
+  const accepted = once(fixture.server, 'connection');
+  const socket = connect(fixture.port, '127.0.0.1');
+  try {
+    await accepted;
+    const closed = once(socket, 'close');
+    await fixture.close();
+    await closed;
+  } finally {
+    socket.destroy();
+    await fixture.close();
+  }
+}, 5000);

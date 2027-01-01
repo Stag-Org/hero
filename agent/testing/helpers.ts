@@ -346,8 +346,10 @@ export async function runHttp2Server(
     h2ServerStarted.resolve();
   });
   bindSslListeners(server);
+  const closeServer = destroyServerFn(server);
   server.on('session', session => {
     sessions.add(session);
+    session.once('close', () => sessions.delete(session));
   });
   await h2ServerStarted.promise;
   const port = (server.address() as net.AddressInfo).port;
@@ -368,9 +370,8 @@ export async function runHttp2Server(
         session.socket?.unref();
         session.destroy();
       }
-      return new Promise(resolve => {
-        server.close(() => setTimeout(resolve, 10));
-      });
+      // Destroy raw connections too, including peers still negotiating TLS.
+      return closeServer();
     },
     baseUrl,
     url: `${baseUrl}/`,
@@ -507,7 +508,7 @@ function extractPort(url: URL) {
 }
 
 function destroyServerFn(
-  server: http.Server | http2.Http2Server | https.Server,
+  server: http.Server | http2.Http2Server | http2.Http2SecureServer | https.Server,
 ): () => Promise<void> {
   const connections = new Set<net.Socket>();
 
