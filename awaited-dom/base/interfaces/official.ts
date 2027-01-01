@@ -955,7 +955,14 @@ export interface IText extends ICharacterData, ICharacterData, ISlotable {
 
 // TextTrack //////////
 
-export interface ITextTrack {}
+export interface ITextTrack {
+  readonly id?: string;
+  readonly kind?: string;
+  readonly label?: string;
+  readonly language?: string;
+  readonly mode?: string;
+  readonly cues?: { id: string; startTime: number; endTime: number; text?: string }[] | null;
+}
 
 // TextTrackCue //////////
 
