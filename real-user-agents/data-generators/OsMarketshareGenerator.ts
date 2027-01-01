@@ -11,16 +11,19 @@ export default class OsMarketshareGenerator {
     winVersions: IStatcounterMarketshare;
   }) {
     const { macVersions, osVersions, winVersions } = statcounter;
-    const macPct = averagePercent(osVersions.results['OS X'].map(s => Number(s)));
+    const macPct = ['OS X', 'macOS'].reduce((sum, label) => {
+      const values = osVersions.results[label];
+      return sum + (values?.length ? averagePercent(values.map(Number)) : 0);
+    }, 0);
     for (const [rawOsString, rawValues] of Object.entries(macVersions.results)) {
       const id = extractOsId(rawOsString);
-      this.byId[id] = extractMarketshare(rawValues, macPct);
+      this.byId[id] = (this.byId[id] ?? 0) + extractMarketshare(rawValues, macPct);
     }
 
     const winPct = averagePercent(osVersions.results.Windows.map(s => Number(s)));
     for (const [rawOsString, rawValues] of Object.entries(winVersions.results)) {
       const id = extractOsId(rawOsString);
-      this.byId[id] = extractMarketshare(rawValues, winPct);
+      this.byId[id] = (this.byId[id] ?? 0) + extractMarketshare(rawValues, winPct);
     }
   }
 
@@ -71,5 +74,5 @@ function extractVersion(osString: string, osName: string): IOperatingSystemVersi
   }
 
   const [majorVersion, minorVersion] = versionString.split('.');
-  return createOsVersion(osName, majorVersion, minorVersion);
+  return createOsVersion(osName, majorVersion, minorVersion ?? '0');
 }
