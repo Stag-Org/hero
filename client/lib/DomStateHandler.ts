@@ -13,6 +13,7 @@ import IFlowCommand from '../interfaces/IFlowCommand';
 import CoreTab from './CoreTab';
 
 let counter = 0;
+const frameLookup = 'FrameEnvironment.getChildFrameEnvironment';
 
 const NullPropertyAccessRegex = /Cannot read property '.+' of (?:null|undefined)/;
 const NullPropertyAccessRegexNode16 =
@@ -21,9 +22,11 @@ const NullPropertyAccessRegexNode16 =
 export default class DomStateHandler {
   readonly #coreTab: CoreTab;
   readonly #callsite: ISourceCodeLocation[];
-  readonly #jsPath: IJsPath = ['dom-state', (counter += 1)];
+  #jsPath!: IJsPath;
+  #listener?: (result: IDomStateResult) => Promise<void>;
+  #frameIds = new Map<string, number | undefined>();
   readonly #idBySerializedCommand = new Map<string, string>();
-  readonly #rawCommandsById: {
+  #rawCommandsById: {
     [id: string]: IRawCommand;
   } = {};
 
@@ -31,7 +34,7 @@ export default class DomStateHandler {
   #commandIdCounter = 0;
   // set by register() before the state listener can fire
   #onMatchFn!: (error: Error | undefined, didMatch?: boolean) => any;
-  #isSubscribed = false;
+  #revision = 0;
   #onlyRunCallbackOnMatch = false;
   #retryNumber = 0;
   #flowCommandId?: number;
@@ -67,7 +70,17 @@ export default class DomStateHandler {
     onlyRunCallbackOnMatch = false,
   ): Promise<void> {
     // first do a dry run of the assertions to gather all our raw commands to subscribe to
+    this.#onlyRunCallbackOnMatch = onlyRunCallbackOnMatch;
+    this.#onMatchFn = onMatchFn;
+    const revision = ++this.#revision;
     await this.collectAssertionCommands();
+    if (revision === this.#revision) await this.subscribe();
+  }
+
+  private async subscribe(): Promise<void> {
+    const revision = ++this.#revision;
+    this.#jsPath = ['dom-state', (counter += 1)];
+    this.#listener = results => this.onStateChanged(results, revision);
     const listenArgs: IDomStateListenArgs = {
       commands: this.#rawCommandsById,
       callsite: JSON.stringify(this.#callsite),
@@ -75,30 +88,28 @@ export default class DomStateHandler {
       url: this.domState.url,
     };
 
-    this.#onlyRunCallbackOnMatch = onlyRunCallbackOnMatch;
-    this.#onMatchFn = onMatchFn;
-    await this.#coreTab.addEventListener(
-      this.#jsPath,
-      'dom-state',
-      this.onStateChanged,
-      listenArgs,
-      {
+    try {
+      await this.#coreTab.addEventListener(this.#jsPath, 'dom-state', this.#listener, listenArgs, {
         retryNumber: this.#retryNumber,
         callsite: this.#callsite,
         flowCommandId: this.#flowCommandId,
         activeFlowHandlerId: this.#flowHandlerId,
-      },
-    );
-    this.#isSubscribed = true;
+      });
+    } catch (error) {
+      if (revision === this.#revision) this.#listener = undefined;
+      throw error;
+    }
   }
 
   async clear(result: boolean | undefined, error?: Error): Promise<void> {
-    if (!this.#isSubscribed) return;
-    this.#isSubscribed = false;
+    this.#revision += 1;
+    const listener = this.#listener;
+    if (!listener) return;
+    this.#listener = undefined;
     await this.#coreTab.removeEventListener(
       this.#jsPath,
       'dom-state',
-      this.onStateChanged,
+      listener,
       {
         didMatch: result,
         error,
@@ -149,10 +160,23 @@ export default class DomStateHandler {
     }
   }
 
-  private async onStateChanged(stateResult: IDomStateResult): Promise<void> {
+  private async onStateChanged(stateResult: IDomStateResult, revision: number): Promise<void> {
+    if (revision !== this.#revision) return;
     let didResolve: boolean | undefined;
     let error: Error | undefined;
     try {
+      // A child document's commands only become known once Core has returned
+      // the frame identity. Rebuild on each change, dropping detached frames.
+      for (const [id, frameId] of this.#frameIds) {
+        const frame = stateResult[id];
+        if (frame instanceof Error) throw frame;
+        if (frame?.id === frameId) continue;
+        await this.clear(undefined);
+        if (this.#revision !== revision + 1) return;
+        await this.collectAssertionCommands(stateResult);
+        if (this.#revision === revision + 1) await this.subscribe();
+        return;
+      }
       // intercept commands with "pushed" state when commands "run"
       didResolve = await this.#coreTab.commandQueue.intercept(
         (meta: ISessionMeta, command, ...args) => {
@@ -160,6 +184,13 @@ export default class DomStateHandler {
           return id ? stateResult[id] : undefined;
         },
         async () => {
+          const filter = this.domState.url;
+          if (filter !== undefined) {
+            const url = await this.#coreTab.mainFrameEnvironment.getUrl();
+            if (typeof filter === 'string' ? url !== filter : !new RegExp(filter).test(url))
+              return false;
+          }
+          if ([...this.#frameIds.values()].includes(undefined)) return false;
           const assertionSets = await this.createAssertionSets();
           for (const [state, assertion] of assertionSets) {
             if (!(await this.isAssertionValid(state, assertion))) {
@@ -169,6 +200,7 @@ export default class DomStateHandler {
           return true;
         },
       );
+      if (revision !== this.#revision) return;
     } catch (err) {
       error = err as Error;
     }
@@ -225,7 +257,11 @@ export default class DomStateHandler {
     return assertionSets;
   }
 
-  private async collectAssertionCommands(): Promise<void> {
+  private async collectAssertionCommands(results: IDomStateResult = {}): Promise<void> {
+    const previous = new Map(this.#idBySerializedCommand);
+    this.#idBySerializedCommand.clear();
+    this.#rawCommandsById = {};
+    this.#frameIds.clear();
     // run first pass where we just collect all the commands
     // we're going to get periodic updates that we're going to intercept as mock results
 
@@ -234,15 +270,21 @@ export default class DomStateHandler {
         const record = [meta.frameId, command, args] as IRawCommand;
         // see if already logged
         const serialized = JSON.stringify(record);
-        if (this.#idBySerializedCommand.has(serialized)) return;
-
-        this.#commandIdCounter += 1;
-        const id = `${this.#commandIdCounter}-${command}`;
-        this.#rawCommandsById[id] = record;
-        this.#idBySerializedCommand.set(serialized, id);
+        let id = this.#idBySerializedCommand.get(serialized);
+        if (!id) {
+          id = previous.get(serialized) ?? `${++this.#commandIdCounter}-${command}`;
+          this.#rawCommandsById[id] = record;
+          this.#idBySerializedCommand.set(serialized, id);
+        }
+        if (command === frameLookup) {
+          this.#frameIds.set(id, results[id]?.id);
+          return results[id];
+        }
       },
       async () => {
         const runCommands: Promise<any>[] = [];
+        if (this.domState.url !== undefined)
+          runCommands.push(this.#coreTab.mainFrameEnvironment.getUrl());
         // trigger a run so we can see commands that get triggered
         const result = this.domState.all(statePromise => {
           runCommands.push(Promise.resolve(statePromise).catch(() => null));
