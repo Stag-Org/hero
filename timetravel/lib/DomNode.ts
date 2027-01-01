@@ -62,7 +62,7 @@ export default class DomNode {
 
     if (change.tagName) this.tagName = change.tagName;
     if (change.nodeType) this.nodeType = change.nodeType;
-    if (change.textContent) this.#textContent = change.textContent;
+    if (change.textContent !== undefined) this.#textContent = change.textContent;
 
     if (change.attributes) {
       for (const [key, value] of Object.entries(change.attributes)) {
@@ -76,6 +76,13 @@ export default class DomNode {
       for (const [key, value] of Object.entries(change.properties)) {
         this.properties[key] = value;
       }
+    }
+
+    if (change.action === DomActionType.added) {
+      const previousParent = this.parentNode;
+      const index = previousParent?.childNodeIds.indexOf(this.nodeId) ?? -1;
+      if (previousParent && index >= 0) previousParent.childNodeIds.splice(index, 1);
+      this.previousSiblingId = change.previousSiblingId;
     }
 
     if (change.parentNodeId) {
