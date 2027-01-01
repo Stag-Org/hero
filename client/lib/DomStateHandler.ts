@@ -187,7 +187,9 @@ export default class DomStateHandler {
       // intercept commands with "pushed" state when commands "run"
       didResolve = await this.#coreTab.commandQueue.intercept(
         (meta: ISessionMeta, command, ...args) => {
-          const id = this.getCommandId(meta.frameId, command, args);
+          const id = this.#idBySerializedCommand.get(
+            this.getCommandKey(meta.frameId, command, args),
+          );
           return id ? stateResult[id] : undefined;
         },
         async () => {
@@ -276,7 +278,7 @@ export default class DomStateHandler {
       (meta, command, ...args) => {
         const record = [meta.frameId, command, args] as IRawCommand;
         // see if already logged
-        const serialized = TypeSerializer.stringify(record);
+        const serialized = this.getCommandKey(meta.frameId, command, args);
         let id = this.#idBySerializedCommand.get(serialized);
         if (!id) {
           id = previous.get(serialized) ?? `${++this.#commandIdCounter}-${command}`;
@@ -318,13 +320,9 @@ export default class DomStateHandler {
     }
   }
 
-  private getCommandId(
-    frameId: number | undefined,
-    command: string,
-    args: any[],
-  ): string | undefined {
-    const key = TypeSerializer.stringify([frameId ?? null, command, args]);
-    return this.#idBySerializedCommand.get(key);
+  private getCommandKey(frameId: number | undefined, command: string, args: any[]): string {
+    // A tab command has no frame ID. The serializer distinguishes undefined from null.
+    return TypeSerializer.stringify([frameId ?? null, command, args]);
   }
 }
 
