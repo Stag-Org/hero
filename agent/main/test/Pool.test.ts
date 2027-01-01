@@ -90,12 +90,15 @@ describe('Pool tests', () => {
     expect(pool.activeAgentsCount).toBe(3);
 
     // #4
-    const agent4Promise = pool.createAgent({ logger: TestLogger.forTest(module) });
-    expect(pool.activeAgentsCount).toBe(3);
-    await agent1.close();
-    const agent4 = await agent4Promise;
+    const agent4 = pool.createAgent({ logger: TestLogger.forTest(module) });
     Helpers.needsClosing.push(agent4);
-    const page4 = await agent4.newPage();
+    const slot = vi.spyOn(pool, 'waitForAvailability');
+    const pendingPage = agent4.newPage();
+    await vi.waitFor(() => expect(slot).toHaveBeenCalledWith(agent4));
+    expect(pool.activeAgentsCount).toBe(3);
+    slot.mockRestore();
+    await agent1.close();
+    const page4 = await pendingPage;
 
     // should give straight to this waiting promise
     expect(pool.activeAgentsCount).toBe(3);

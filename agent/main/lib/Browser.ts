@@ -179,9 +179,8 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
       await this.configuration;
       this.devtoolsSession = this.connection.rootSession;
       this.bindDevtoolsEvents();
-      this.connection.on('on-attach', this.emit.bind(this, 'new-session'));
       this.version = await this.devtoolsSession.send('Browser.getVersion');
-      this.connection.once('disconnected', this.emit.bind(this, 'close'));
+      this.connection.once('disconnected', this.notifyClosed.bind(this));
       this.launchPromise.resolve();
       return this;
     } catch (error) {
@@ -215,7 +214,7 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
       processEnv = await this.getProcessEnv();
     } catch (launchError) {
       this.launchPromise.reject(launchError as Error);
-      setImmediate(() => this.emit('close'));
+      setImmediate(() => this.notifyClosed());
       // will bomb here
       await this.launchPromise.promise;
     }
@@ -243,8 +242,8 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
         // An attempt may still fail after the version handshake. A disconnect before
         // startup commits belongs to that attempt and can still be retried.
         if (this.connection.isClosed) throw new Error('Chrome disconnected during startup');
-        this.connection.once('disconnected', this.emit.bind(this, 'close'));
-        browserProcess.once('close', () => this.emit('close'));
+        this.connection.once('disconnected', this.notifyClosed.bind(this));
+        browserProcess.once('close', () => this.notifyClosed());
 
         this.launchPromise.resolve();
         log.stats('Browser.Launched', {
@@ -263,7 +262,7 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
         if (!browserProcess) {
           // the process could not be created: nothing to clean up or retry
           this.launchPromise.reject(err);
-          setImmediate(() => this.emit('close'));
+          setImmediate(() => this.notifyClosed());
           break;
         }
         // If Chrome quit on its own, say how before we kill it (a kill would report SIGKILL instead)
@@ -317,7 +316,7 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
           chromeStderr: browserProcess.launchStderr.join('\n'),
           sessionId: null,
         });
-        setImmediate(() => this.emit('close'));
+        setImmediate(() => this.notifyClosed());
       }
       break;
     }
@@ -412,6 +411,14 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
     return true;
   }
 
+  private didNotifyClose = false;
+
+  private notifyClosed(): void {
+    if (this.didNotifyClose) return;
+    this.didNotifyClose = true;
+    this.emit('close');
+  }
+
   public async close(): Promise<void | Error> {
     if (this.isShuttingDown) return this.isShuttingDown;
     if (!this.isLaunchStarted) return;
@@ -422,7 +429,7 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
     try {
       return await this.isShuttingDown;
     } finally {
-      this.emit('close');
+      this.notifyClosed();
       this.removeAllListeners();
       log.stats('Browser.Closed', { parentLogId, sessionId: null });
     }
@@ -477,6 +484,7 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
   }
 
   protected bindDevtoolsEvents(): void {
+    this.connection?.on('on-attach', this.emit.bind(this, 'new-session'));
     this.devtoolsSession.on('Target.attachedToTarget', this.onAttachedToTarget.bind(this));
     this.devtoolsSession.on('Target.detachedFromTarget', this.onDetachedFromTarget.bind(this));
     this.devtoolsSession.on('Target.targetCreated', this.onTargetCreated.bind(this));
@@ -557,6 +565,7 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
       launchArgs.push('--enable-unsafe-extension-debugging');
     }
 
+    if (options.disableGpu === true) launchArgs.push('--disable-gpu');
     if (options.noChromeSandbox === true) {
       launchArgs.push('--no-sandbox');
     } else if (os.platform() === 'linux') {
@@ -738,7 +747,8 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
       const context = this.getBrowserContext(targetInfo.browserContextId);
 
       this.preferencesInterceptor?.installOnConnect(devtoolsSession).catch(() => null);
-      void this.hooks?.onDevtoolsPanelAttached?.(devtoolsSession).catch(() => null);
+      if (this.hooks !== context?.hooks)
+        void this.hooks?.onDevtoolsPanelAttached?.(devtoolsSession).catch(() => null);
       context?.onDevtoolsPanelAttached(devtoolsSession, targetInfo);
       return;
     }

@@ -215,6 +215,7 @@ export default class VirtualDisplay {
       if (!dir) continue;
       const candidate = Path.join(dir, 'Xvfb');
       try {
+        if (!(await Fs.promises.stat(candidate)).isFile()) continue;
         await Fs.promises.access(candidate, Fs.constants.X_OK);
         return candidate;
       } catch {
