@@ -36,6 +36,8 @@ import BrowserContext from './BrowserContext';
 
 const commandsNeedingScroll = new Set([
   InteractionCommand.click,
+  InteractionCommand.clickDown,
+  InteractionCommand.clickUp,
   InteractionCommand.doubleclick,
   InteractionCommand.move,
 ]);
@@ -45,7 +47,6 @@ const mouseCommands = new Set(
     InteractionCommand.move,
     InteractionCommand.click,
     InteractionCommand.doubleclick,
-    InteractionCommand.click,
     InteractionCommand.clickUp,
     InteractionCommand.clickDown,
   ].map(String),
