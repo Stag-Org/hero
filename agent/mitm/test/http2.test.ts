@@ -511,3 +511,41 @@ function createSession(mitmProxy: MitmServer, sessionId = '') {
 
   return session;
 }
+
+test('a reused connection forwards early push headers and trailers after an async check', async () => {
+  const server = await Helpers.runHttp2Server((req, res) => {
+    if (req.url === '/warm') return res.end('warm');
+    res.stream.pushStream({ ':path': '/early' }, (error, stream) => {
+      if (error) throw error;
+      stream.respond({ ':status': 200, 'x-start': 'yes' }, { waitForTrailers: true });
+      stream.once('wantTrailers', () => stream.sendTrailers({ 'x-end': 'yes' }));
+      stream.end('content');
+    });
+    setTimeout(() => res.end('main'), 120);
+  });
+  const client = await createH2Connection('push-reused', server.baseUrl, session => {
+    session.hook({
+      shouldInterceptRequest: async url => {
+        if (url.pathname === '/early') await new Promise(resolve => setTimeout(resolve, 20));
+        return false;
+      },
+    });
+  });
+  await Helpers.readableToBuffer(client.request({ ':path': '/warm' }));
+  const pushed = new Promise<Buffer>((resolve, reject) => {
+    client.once('stream', stream => {
+      stream.once('push', headers => {
+        if (headers['x-start'] !== 'yes') reject(new Error('missing header'));
+      });
+      stream.once('trailers', headers => {
+        trailer = headers['x-end'];
+      });
+      Helpers.readableToBuffer(stream).then(resolve, reject);
+    });
+  });
+  let trailer: unknown;
+  const main = Helpers.readableToBuffer(client.request({ ':path': '/main' }));
+  expect((await pushed).toString()).toBe('content');
+  expect(trailer).toBe('yes');
+  expect((await main).toString()).toBe('main');
+}, 5000);
