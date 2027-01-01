@@ -60,6 +60,7 @@ export default class WsTransportToClient
   }
 
   public disconnect(fatalError?: Error): void {
+    if (!this.isConnected) return;
     if (isWsOpen(this.webSocket)) {
       this.webSocket.close();
     }
@@ -68,7 +69,11 @@ export default class WsTransportToClient
 
   private checkAlive(): void {
     if (Date.now() - this.lastActivity > 30_000) {
-      this.onDisconnect(new Error('No activity'));
+      try {
+        this.webSocket.terminate();
+      } finally {
+        this.onDisconnect(new Error('No activity'));
+      }
       return;
     }
     this.webSocket.ping();
@@ -79,11 +84,12 @@ export default class WsTransportToClient
   }
 
   private onDisconnect(error?: Error | null): void {
+    if (!this.isConnected) return;
     this.isConnected = false;
     clearInterval(this.keepAlive);
-    this.emit('disconnected', error);
-    // the socket can still emit errors while it closes, so keep a no-op error listener
+    // The socket can still emit errors while closing.
     this.events.close('error');
+    this.emit('disconnected', error);
   }
 
   private onMessage(message: WebSocket.Data): void {

@@ -42,14 +42,14 @@ export default class ConnectionToClient<
   public disconnect(error?: Error): Promise<void> {
     if (this.disconnectPromise) return this.disconnectPromise;
 
-    this.disconnectPromise = new Promise<void>(async resolve => {
+    // Install the shared promise before invoking callbacks that may re-enter disconnect.
+    this.disconnectPromise = Promise.resolve().then(async () => {
       try {
         this.events.close();
-        await this.transport.disconnect?.();
+        if (this.transport.disconnect) await this.transport.disconnect();
+        else if (this.transport.isConnected) this.transport.emit('disconnected', error);
       } finally {
-        this.transport.emit('disconnected');
         this.emit('disconnected', error);
-        resolve();
       }
     });
     return this.disconnectPromise;
@@ -68,7 +68,7 @@ export default class ConnectionToClient<
     const { command, messageId } = apiRequest;
     let args: any[] = apiRequest.args ?? [];
     if (!Array.isArray(args)) args = [apiRequest.args];
-    if (this.handlerMetadata) args.push(this.handlerMetadata);
+    if (this.handlerMetadata) args = [...args, this.handlerMetadata];
 
     const startTime = Date.now();
     let data: any;
