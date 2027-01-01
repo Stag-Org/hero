@@ -86,6 +86,9 @@ jobs:
               exit 0
             fi
           fi
+          target="refs/heads/$GITHUB_REF_NAME-built-js"
+          expected="$(git ls-remote origin "$target" | cut -f1)"
+          source_dir="$PWD"
           cd build-dist
           git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git config --global user.name "github-actions[bot]"
@@ -108,7 +111,11 @@ jobs:
           done
           git commit -m 'Auto-build Javascript files'
           # the branch name comes through the environment, so it is never read as shell code (#249)
-          git push -f "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git" "main:$GITHUB_REF_NAME-built-js"
+          if [ "$GITHUB_REF_TYPE" = branch ]; then
+            latest="$(git -C "$source_dir" ls-remote origin "refs/heads/$GITHUB_REF_NAME" | cut -f1)"
+            if [ "$latest" != "$GITHUB_SHA" ]; then exit 0; fi
+          fi
+          git push --force-with-lease="$target:$expected" "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git" "main:$target"
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
