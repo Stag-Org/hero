@@ -134,6 +134,7 @@ export default class BrowserContext
   }
 
   async newPage(options?: IPageCreateOptions): Promise<Page> {
+    if (this.isClosing) throw new CanceledPromiseError('BrowserContext shutting down');
     const createTargetPromise = new Resolvable<void>();
     this.creatingTargetPromises.push(createTargetPromise.promise);
 
@@ -165,6 +166,8 @@ export default class BrowserContext
       if (idx >= 0) void this.creatingTargetPromises.splice(idx, 1);
     }
 
+    // close may have already canceled all waiters while attachToTarget was in flight.
+    if (this.isClosing) throw new CanceledPromiseError('BrowserContext shutting down');
     let page = this.pagesById.get(targetId);
     if (!page) {
       const pageAttachedPromise = new Resolvable<Page>(
@@ -172,8 +175,11 @@ export default class BrowserContext
         'Error creating page. Timed-out waiting to attach',
       );
       this.waitForPageAttachedById.set(targetId, pageAttachedPromise);
-      page = await pageAttachedPromise.promise;
-      this.waitForPageAttachedById.delete(targetId);
+      try {
+        page = await pageAttachedPromise.promise;
+      } finally {
+        this.waitForPageAttachedById.delete(targetId);
+      }
     }
 
     await page.isReady;
@@ -221,6 +227,15 @@ export default class BrowserContext
     this.attachedTargetIds.add(targetInfo.targetId);
     this.targetsById.set(targetInfo.targetId, targetInfo);
     await Promise.all(this.creatingTargetPromises);
+    if (
+      this.isClosing ||
+      !this.attachedTargetIds.has(targetInfo.targetId) ||
+      !devtoolsSession.isConnected()
+    ) {
+      const error = new CanceledPromiseError('Page closed before attachment');
+      this.waitForPageAttachedById.get(targetInfo.targetId)?.reject(error, true);
+      throw error;
+    }
     const existingPage = this.pagesById.get(targetInfo.targetId);
     if (existingPage) return existingPage;
 
@@ -250,7 +265,24 @@ export default class BrowserContext
     );
     this.lastOpenedPage = page;
     this.waitForPageAttachedById.get(page.targetId)?.resolve(page);
-    await page.isReady;
+    try {
+      await page.isReady;
+    } catch (error) {
+      // An unsuccessful initialization must not leave a tab in the page indexes.
+      // Only close remote targets created by this context.
+      if (this.pagesById.get(page.targetId) === page) {
+        const owned = this.createdTargetIds.delete(page.targetId);
+        this.pageOptionsByTargetId.delete(page.targetId);
+        if (this.lastOpenedPage === page) this.lastOpenedPage = opener ?? undefined;
+        this.onTargetDetached(page.targetId);
+        if (owned) {
+          await this.sendWithBrowserDevtoolsSession('Target.closeTarget', {
+            targetId: page.targetId,
+          }).catch(() => null);
+        }
+      }
+      throw error;
+    }
     this.emit('page', { page });
     return page;
   }
