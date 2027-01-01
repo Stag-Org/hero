@@ -294,6 +294,9 @@ export default class ProxyPool extends EventEmitter implements IProxyProvider {
         new ProxyPoolError('The proxy pool is closed.', 'ERR_PROXY_POOL_CLOSED'),
       );
     }
+    if (options.signal?.aborted) {
+      return Promise.reject(options.signal.reason ?? new Error('The operation was aborted'));
+    }
     const matching = this.#proxies.filter(x => matchesTags(x, options.tags));
     if (!matching.length) {
       return Promise.reject(
@@ -312,7 +315,7 @@ export default class ProxyPool extends EventEmitter implements IProxyProvider {
     }
     if (lease) return Promise.resolve(lease);
 
-    if (this.#whenExhausted === 'throw' || options.signal?.aborted) {
+    if (this.#whenExhausted === 'throw') {
       return Promise.reject(this.#exhaustedError(options));
     }
 

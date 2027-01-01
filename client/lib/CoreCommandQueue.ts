@@ -359,7 +359,7 @@ export default class CoreCommandQueue {
     callsite ??= this.callsiteLocator.getCurrent();
     if (callsite?.length) {
       if (error.stack.includes(`\n\n  --->  `)) return;
-      const sourceLine = callsite[0];
+      const sourceLine = callsite[0] && { ...callsite[0] };
       const codeLines: string[] = [];
       if (sourceLine) {
         try {

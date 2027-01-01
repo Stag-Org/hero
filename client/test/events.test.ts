@@ -89,6 +89,7 @@ describe('events', () => {
     fakeEvent('resource', 'listener-id', {
       id: 3,
     } as IResourceMeta);
+    await new Promise(setImmediate);
     expect(eventCount).toBe(2);
   });
 });
@@ -164,4 +165,14 @@ describe('listener identity', () => {
     expect(calls.sort()).toEqual(['bound-a', 'bound-b', 'closure-a', 'closure-b']);
     await hero.close();
   });
+});
+
+test('resolves an explicit host before connecting and chains plugin registration', async () => {
+  const client = new Hero({ connectionToCore: 'localhost:1337' });
+  try {
+    expect(client.use({})).toBe(client);
+    await expect(client.coreHost).resolves.toContain('localhost:1337/hero');
+  } finally {
+    await client.close();
+  }
 });

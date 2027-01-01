@@ -1,3 +1,4 @@
+import { WsTransportToCore } from '@stag-org/net';
 import { IJsWorldOptions } from '@stag-org/hero-interfaces/IJsWorld';
 import { BlockedResourceType } from '@stag-org/hero-interfaces/ITabOptions';
 import Resolvable from '@stag-org/commons/lib/Resolvable';
@@ -212,6 +213,8 @@ export default class Hero extends AwaitedEventTarget<IHeroEvents> {
   }
 
   public get activeTab(): Tab {
+    if (this.#options.mode === 'browserless')
+      throw new Error('A browserless session has no active tab.');
     this.#getCoreSessionOrReject().catch(() => null);
     return this.#activeTab;
   }
@@ -292,7 +295,10 @@ export default class Hero extends AwaitedEventTarget<IHeroEvents> {
   }
 
   public get coreHost(): Promise<string | undefined> {
-    return Promise.resolve(this.#connectionToCore?.transport.host);
+    const transport = this.#connectionToCore.transport;
+    if (transport instanceof WsTransportToCore)
+      return transport.hostPromise.then(() => transport.host);
+    return Promise.resolve(transport.host);
   }
 
   public get Request(): typeof Request {
@@ -536,7 +542,7 @@ export default class Hero extends AwaitedEventTarget<IHeroEvents> {
 
   // PLUGINS
 
-  public use(PluginObject: string | IClientPluginClass | { [name: string]: IPluginClass }): void {
+  public use(PluginObject: string | IClientPluginClass | { [name: string]: IPluginClass }): this {
     const ClientPluginsById: { [id: string]: IClientPluginClass } = {};
 
     if (this.#coreSessionPromise) {
@@ -572,6 +578,7 @@ export default class Hero extends AwaitedEventTarget<IHeroEvents> {
     for (const plugin of clientPlugins) {
       plugin.onHero?.(this, this.#sendToActiveTab.bind(this));
     }
+    return this;
   }
 
   /////// METHODS THAT DELEGATE TO ACTIVE TAB //////////////////////////////////////////////////////////////////////////
@@ -825,16 +832,20 @@ export default class Hero extends AwaitedEventTarget<IHeroEvents> {
           return error;
         });
 
-      const coreTab = this.#coreSessionPromise
-        .then(x => {
-          if (x instanceof Error) throw x;
-          if (!x) throw new CanceledPromiseError('No connection to Hero Core established.');
-          return x.firstTab;
-        })
-        .catch(err => err);
+      if (this.#options.mode === 'browserless') {
+        this.#tabs = [];
+      } else {
+        const coreTab = this.#coreSessionPromise
+          .then(x => {
+            if (x instanceof Error) throw x;
+            if (!x) throw new CanceledPromiseError('No connection to Hero Core established.');
+            return x.firstTab;
+          })
+          .catch(err => err);
 
-      this.#activeTab = createTab(this, coreTab, this.#callsiteLocator);
-      this.#tabs = [this.#activeTab];
+        this.#activeTab = createTab(this, coreTab, this.#callsiteLocator);
+        this.#tabs = [this.#activeTab];
+      }
     }
 
     return this.#coreSessionPromise.then(coreSession => {

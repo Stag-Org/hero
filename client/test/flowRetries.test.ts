@@ -42,3 +42,21 @@ test('replayed loops use fresh callbacks and one slot per occurrence', async () 
   await outer.run();
   expect(output).toEqual(['2=1:1', '3=1:2', '2=2:1', '3=2:2']);
 });
+
+test('retry numbers increase once per attempt', async () => {
+  const attempts: number[] = [];
+  const flow = await setup().create(
+    async () => {
+      attempts.push(flow.retryNumber);
+      if (attempts.length < 3) {
+        flow.isFlowStateChanged = true;
+        throw new Error('retry');
+      }
+    },
+    undefined,
+    [],
+    { maxRetries: 2 },
+  );
+  await flow.run();
+  expect(attempts).toEqual([0, 1, 2]);
+});

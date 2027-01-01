@@ -92,6 +92,7 @@ export default class CoreEventHeap {
     let registration!: Promise<void>;
     registration = (async () => {
       const response = await subscriptionPromise;
+      if (!response) throw new DisconnectedError(this.connection.transport?.host);
       const { listenerId } = response;
 
       const wrapped = this.wrapHandler(type, listenerFn);
