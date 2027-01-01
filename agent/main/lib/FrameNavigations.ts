@@ -214,7 +214,7 @@ export default class FrameNavigations
         const baseUrl = (
           this.lastHttpNavigationRequest.finalUrl ?? this.lastHttpNavigationRequest.requestedUrl
         ).split('#')[0];
-        isStillSameHttpPage = nextTop.requestedUrl.startsWith(baseUrl);
+        isStillSameHttpPage = nextTop.requestedUrl.split('#')[0] === baseUrl;
       }
       if (!isStillSameHttpPage) {
         nextTop.documentNavigationId = null;
@@ -268,10 +268,9 @@ export default class FrameNavigations
       top.requestedUrl = url;
       this.checkStoredNavigationReason(top, url);
     }
-    // if we already have this status at top level, this is a new nav
+    // An in-page entry inherits load milestones but never made an HTTP request.
     else if (
-      top.statusChanges.has(LoadStatus.HttpRequested) &&
-      // (top.statusChanges.size === 1 && top.statusChanges.has('ContentPaint'))) &&
+      (top.navigationReason === 'inPage' || top.statusChanges.has(LoadStatus.HttpRequested)) &&
       // add new entries for redirects
       (!loaderId || !this.historyByLoaderId[loaderId] || redirectedFromUrl)
     ) {
@@ -291,7 +290,11 @@ export default class FrameNavigations
     if (event === 'LargestContentfulPaint') {
       this.onLoadStatusChanged(ContentPaint as any, url, undefined, timestamp);
     } else if (event === 'FirstContentfulPaint') {
-      const contentPaintHistory = this.findMostRecentHistory(x => x.finalUrl === url);
+      // The page reports location.href, while the HTTP response omits the fragment.
+      const documentUrl = url.split('#')[0];
+      const contentPaintHistory = this.findMostRecentHistory(
+        x => x.finalUrl?.split('#')[0] === documentUrl,
+      );
       if (contentPaintHistory?.statusChanges?.has(LoadStatus.JavascriptReady)) {
         this.logger.warn('JavascriptReady received for navigation already ready', {
           timestamp,
@@ -311,6 +314,8 @@ export default class FrameNavigations
     // if we already have dom content loaded, update to the new timestamp
     if (navigation.statusChanges.has(LoadStatus.DomContentLoaded)) {
       navigation.statusChanges.set(LoadStatus.DomContentLoaded, timestamp);
+    }
+    if (navigation.statusChanges.has(LoadStatus.AllContentLoaded)) {
       navigation.statusChanges.set(LoadStatus.AllContentLoaded, timestamp);
     }
   }
@@ -340,23 +345,19 @@ export default class FrameNavigations
     finalUrl: string | undefined,
     loaderId?: string,
   ): INavigation | null {
-    const match = this.findMostRecentHistory(x => {
-      if (x.resourceIdResolvable.isResolved) return false;
-      if (loaderId && x.loaderId !== loaderId) return false;
-      if (browserRequestId && x.browserRequestId && browserRequestId !== x.browserRequestId)
-        return false;
-      return true;
-    });
-
-    if (!match) return null;
-
-    // hash won't be in the http request
-    const frameRequestedUrl = match.requestedUrl?.split('#')?.shift();
-
-    if ((match.finalUrl && finalUrl === match.finalUrl) || requestedUrl === frameRequestedUrl) {
-      return match;
-    }
-    return null;
+    return (
+      this.findMostRecentHistory(x => {
+        if (x.resourceIdResolvable.isResolved) return false;
+        if (loaderId && x.loaderId !== loaderId) return false;
+        if (browserRequestId && x.browserRequestId && browserRequestId !== x.browserRequestId)
+          return false;
+        // An unrelated newer request can still be waiting for its IDs.
+        return Boolean(
+          (x.finalUrl && finalUrl === x.finalUrl) ||
+            (requestedUrl && requestedUrl === x.requestedUrl?.split('#')[0]),
+        );
+      }) ?? null
+    );
   }
 
   public onResourceLoaded(
