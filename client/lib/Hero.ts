@@ -166,8 +166,10 @@ export default class Hero extends AwaitedEventTarget<IHeroEvents> {
     } else if (upstreamProxyUrl) {
       this.#upstreamProxyRequest = toProxyPoolOptions(upstreamProxyUrl);
     }
-    options.blockedResourceTypes ??= Hero.defaults.blockedResourceTypes;
-    options.blockedResourceUrls ??= Hero.defaults.blockedResourceUrls;
+    if (!options.resumeSessionId) {
+      options.blockedResourceTypes ??= Hero.defaults.blockedResourceTypes;
+      options.blockedResourceUrls ??= Hero.defaults.blockedResourceUrls;
+    }
     options.userProfile ??= Hero.defaults.userProfile;
 
     this.#options = {

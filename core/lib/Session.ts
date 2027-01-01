@@ -832,7 +832,17 @@ export default class Session
     // the browser is already running, so the options it was launched with keep their values
     const resumeOptions: Record<string, unknown> = { ...options };
     for (const key of launchOptionKeys) delete resumeOptions[key];
+    for (const key of ['blockedResourceTypes', 'blockedResourceUrls', 'interceptedResources']) {
+      if (resumeOptions[key] === undefined) delete resumeOptions[key];
+    }
     Object.assign(this.options, resumeOptions);
+    for (const tab of this.tabsById.values()) {
+      if (tab.isClosing) continue;
+      if (options.blockedResourceTypes)
+        await tab.setBlockedResourceTypes(options.blockedResourceTypes);
+      if (options.blockedResourceUrls) tab.setBlockedResourceUrls(options.blockedResourceUrls);
+      if (options.interceptedResources) tab.setInterceptedResources(options.interceptedResources);
+    }
     this.commands.presetMeta = null;
     this.emit('resumed');
   }
