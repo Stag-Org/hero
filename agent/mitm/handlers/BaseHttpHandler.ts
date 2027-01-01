@@ -7,6 +7,7 @@ import InterceptorHandler from './InterceptorHandler';
 import HeadersHandler from './HeadersHandler';
 import MitmRequestContext from '../lib/MitmRequestContext';
 import HttpResponseCache from '../lib/HttpResponseCache';
+import abortUpstream from '../lib/abortUpstream';
 import ResourceState from '../interfaces/ResourceState';
 
 const { log } = Log(module);
@@ -65,6 +66,12 @@ export default abstract class BaseHttpHandler {
 
       const request = await session.requestAgent.request(context);
       this.context.proxyToServerRequest = request;
+      // The client may have disconnected while the connection was opening.
+      if (!context.requestSession) {
+        request.once('error', () => null);
+        abortUpstream(context);
+        return;
+      }
       this.context.events.on(
         request,
         'error',
@@ -78,7 +85,8 @@ export default abstract class BaseHttpHandler {
 
       return this.context.proxyToServerRequest;
     } catch (err) {
-      this.onError('ProxyToServer.RequestHandlerError', err as Error);
+      if (!context.requestSession) abortUpstream(context);
+      else this.onError('ProxyToServer.RequestHandlerError', err as Error);
     }
   }
 

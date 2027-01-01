@@ -103,7 +103,7 @@ test('should be able to handle an http2->http2 request', async () => {
 test('should handle server closing connection', async () => {
   const server = await Helpers.runHttp2Server((req, res1) => {
     res1.end('h2 closing soon!');
-    res1.stream.close(2);
+    res1.stream.close(http2.constants.NGHTTP2_NO_ERROR);
   });
 
   const client = await createH2Connection('h2-close', server.baseUrl);
@@ -113,6 +113,19 @@ test('should handle server closing connection', async () => {
   });
   const buffer = await Helpers.readableToBuffer(h2stream);
   expect(buffer.toString()).toBe('h2 closing soon!');
+});
+
+test('propagates an upstream reset after the first response bytes', async () => {
+  const server = await Helpers.runHttp2Server((_req, res) => {
+    res.writeHead(200);
+    res.write('partial');
+    setImmediate(() => res.stream.close(http2.constants.NGHTTP2_INTERNAL_ERROR));
+  });
+  const client = await createH2Connection('h2-reset', server.baseUrl);
+  const stream = client.request({ ':path': '/' });
+  await expect(Helpers.readableToBuffer(stream)).rejects.toMatchObject({
+    code: 'ERR_HTTP2_STREAM_ERROR',
+  });
 });
 
 test('should send response header arrays through proxy', async () => {
