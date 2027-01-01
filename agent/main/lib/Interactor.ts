@@ -399,7 +399,8 @@ export default class Interactor implements IInteractionsHelper {
           } else if ('shortcut' in keyboardCommand) {
             await this.keyboard.command(keyboardCommand.shortcut);
           } else if ('string' in keyboardCommand) {
-            const text = keyboardCommand.string;
+            // A Windows line ending is one logical Enter key.
+            const text = keyboardCommand.string.replace(/\r\n/g, '\n');
             for (const char of text) {
               if (char in KeyboardKey) {
                 await this.keyboard.typeCharacter(char as IKeyboardKey, keyupDelay);
