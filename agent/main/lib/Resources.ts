@@ -710,7 +710,7 @@ export default class Resources
     if (!setCookie) return;
 
     if (!Array.isArray(setCookie)) setCookie = [setCookie];
-    const defaultDomain = responseEvent.url.host;
+    const defaultDomain = responseEvent.url.hostname;
     for (const cookieHeader of setCookie) {
       if (cookieHeader === '') continue;
       const cookie = Cookie.parse(cookieHeader, { loose: true });
@@ -723,38 +723,43 @@ export default class Resources
       }
       let domainCookies = this.cookiesByDomain.get(domain);
       if (!domainCookies) {
-        domainCookies = {};
+        domainCookies = Object.create(null) as Record<string, ICookie>;
         this.cookiesByDomain.set(domain, domainCookies);
       }
-      let action = 'add';
-      const existing = domainCookies[cookie.key];
-      if (existing) {
-        if (cookie.expires && cookie.expires < new Date()) {
-          action = 'remove';
-        } else {
-          action = 'update';
-        }
-      }
-
-      let finalCookie: ICookie | undefined;
-      if (action === 'remove') {
-        delete domainCookies[cookie.key];
+      const pathname = responseEvent.url.pathname;
+      const path = cookie.path?.startsWith('/')
+        ? cookie.path
+        : pathname.slice(0, pathname.lastIndexOf('/')) || '/';
+      const key = JSON.stringify([cookie.key, path]);
+      const existing = domainCookies[key];
+      const expires = cookie.expiryTime(new Date());
+      const removed = expires !== undefined && expires <= Date.now();
+      const action = removed ? 'remove' : existing ? 'update' : 'add';
+      let finalCookie: ICookie;
+      if (removed) {
+        if (!existing) continue;
+        finalCookie = existing;
+        delete domainCookies[key];
+        if (!Object.keys(domainCookies).length) this.cookiesByDomain.delete(domain);
       } else {
         finalCookie = {
           name: cookie.key,
           sameSite: cookie.sameSite as any,
           url: responseEvent.url.href,
           domain,
-          path: cookie.path ?? undefined,
+          path,
           httpOnly: cookie.httpOnly,
           value: cookie.value,
           secure: cookie.secure,
-          expires: cookie.expires instanceof Date ? cookie.expires.toISOString() : undefined,
+          expires:
+            expires !== undefined && Number.isFinite(expires) && expires <= 8.64e15
+              ? new Date(expires).toISOString()
+              : undefined,
         };
 
         if (areCookiesEqual(existing, finalCookie)) continue;
 
-        domainCookies[cookie.key] = finalCookie;
+        domainCookies[key] = finalCookie;
       }
       this.emit('cookie-change', {
         tabId,
@@ -801,6 +806,7 @@ function areCookiesEqual(a: ICookie | undefined, b: ICookie | undefined): boolea
   if (a.expires !== b.expires) return false;
   if (a.path !== b.path) return false;
   if (a.secure !== b.secure) return false;
+  if (a.sameSite !== b.sameSite) return false;
   if (a.sameParty !== b.sameParty) return false;
   if (a.httpOnly !== b.httpOnly) return false;
   return true;
