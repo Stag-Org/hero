@@ -69,59 +69,73 @@ export default async function runSelfHosted(): Promise<void> {
     .filter(Boolean);
 
   for (const url of urls) {
-    const machine = await identifyMachine(url);
-    const { userAgentId, browserVersion, userAgentString } = machine;
-    console.log('------------------------------------------------------------');
-    console.log('%s is %s', url, userAgentId, { userAgentString });
-    if (process.env.BROWSER_ID && !userAgentId.includes(process.env.BROWSER_ID)) {
-      results.push(`${userAgentId}: skipped, not ${process.env.BROWSER_ID}`);
-      continue;
+    if (runners.stopping) {
+      results.push('FAILED: profile run interrupted');
+      break;
     }
+    try {
+      const machine = await identifyMachine(url);
+      const { userAgentId, browserVersion, userAgentString } = machine;
+      console.log('------------------------------------------------------------');
+      console.log('%s is %s', url, userAgentId, { userAgentString });
+      if (process.env.BROWSER_ID && !userAgentId.includes(process.env.BROWSER_ID)) {
+        results.push(`${userAgentId}: skipped, not ${process.env.BROWSER_ID}`);
+        continue;
+      }
 
-    const buildDriver = (): Promise<WebDriver> => createDriver(url);
+      const buildDriver = (): Promise<WebDriver> => createDriver(url);
 
-    // 1. The profile (every plugin)
-    const profileDirName = machineName ? `${userAgentId}@${machineName}` : userAgentId;
-    let rerunPluginIds = BrowserProfiler.findMissingPlugins(profileDirName, plugins);
-    if (onlyPluginIds.length)
-      rerunPluginIds = rerunPluginIds.filter(x => onlyPluginIds.includes(x));
-    let profileOk = true;
-    if (rerunPluginIds.length) {
-      console.log('RUNNING PLUGINS', { rerunPluginIds, userAgentId, profileDirName });
-      profileOk = await runners.runAssignment(buildDriver, 'Chrome', browserVersion, userAgentId, {
-        rerunPluginIds,
-        downloadDir: BrowserProfiler.userAgentDir(profileDirName),
-      });
-    } else {
-      console.log('FOUND all plugins for %s... skipping profile', profileDirName);
+      // 1. The profile (every plugin)
+      const profileDirName = machineName ? `${userAgentId}@${machineName}` : userAgentId;
+      let rerunPluginIds = BrowserProfiler.findMissingPlugins(profileDirName, plugins);
+      if (onlyPluginIds.length)
+        rerunPluginIds = rerunPluginIds.filter(x => onlyPluginIds.includes(x));
+      let profileOk = true;
+      if (rerunPluginIds.length) {
+        console.log('RUNNING PLUGINS', { rerunPluginIds, userAgentId, profileDirName });
+        profileOk = await runners.runAssignment(
+          buildDriver,
+          'Chrome',
+          browserVersion,
+          userAgentId,
+          {
+            rerunPluginIds,
+            downloadDir: BrowserProfiler.userAgentDir(profileDirName),
+          },
+        );
+      } else {
+        console.log('FOUND all plugins for %s... skipping profile', profileDirName);
+      }
+      if (machineName) {
+        results.push(`${profileDirName}: profile ${profileOk ? 'ok' : 'FAILED'}`);
+        continue;
+      }
+
+      // 2. The second DOM dump (needs the first, from the profile)
+      const domDir = Path.join(baseDomsDir, `${userAgentId}--${features}`);
+      const domFiles = Fs.existsSync(domDir) ? Fs.readdirSync(domDir).length : 0;
+      let domStatus = 'ok';
+      if (!profileOk) {
+        domStatus = 'not run';
+      } else if (onlyPluginIds.length && !onlyPluginIds.includes(domPlugin.id)) {
+        domStatus = 'skipped (PLUGIN_IDS)';
+      } else if (domFiles >= domPlugin.outputFiles * 2) {
+        domStatus = 'already there';
+      } else {
+        const domOk = await saveSecondDomProfile(
+          options =>
+            runners.runAssignment(buildDriver, 'Chrome', browserVersion, userAgentId, options),
+          userAgentId,
+          domDir,
+        );
+        domStatus = domOk ? 'ok' : 'FAILED';
+      }
+
+      recordUserAgent(machine);
+      results.push(`${userAgentId}: profile ${profileOk ? 'ok' : 'FAILED'}, DOM dump ${domStatus}`);
+    } catch (error) {
+      results.push(`${url}: FAILED (${String(error)})`);
     }
-    if (machineName) {
-      results.push(`${profileDirName}: profile ${profileOk ? 'ok' : 'FAILED'}`);
-      continue;
-    }
-
-    // 2. The second DOM dump (needs the first, from the profile)
-    const domDir = Path.join(baseDomsDir, `${userAgentId}--${features}`);
-    const domFiles = Fs.existsSync(domDir) ? Fs.readdirSync(domDir).length : 0;
-    let domStatus = 'ok';
-    if (!profileOk) {
-      domStatus = 'not run';
-    } else if (onlyPluginIds.length && !onlyPluginIds.includes(domPlugin.id)) {
-      domStatus = 'skipped (PLUGIN_IDS)';
-    } else if (domFiles >= domPlugin.outputFiles * 2) {
-      domStatus = 'already there';
-    } else {
-      const domOk = await saveSecondDomProfile(
-        options =>
-          runners.runAssignment(buildDriver, 'Chrome', browserVersion, userAgentId, options),
-        userAgentId,
-        domDir,
-      );
-      domStatus = domOk ? 'ok' : 'FAILED';
-    }
-
-    recordUserAgent(machine);
-    results.push(`${userAgentId}: profile ${profileOk ? 'ok' : 'FAILED'}, DOM dump ${domStatus}`);
   }
 
   console.log(''.padEnd(100, '-'));
