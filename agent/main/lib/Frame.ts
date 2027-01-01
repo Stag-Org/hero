@@ -494,6 +494,7 @@ export default class Frame extends TypedEventEmitter<IFrameEvents> implements IF
   ): Promise<void> {
     event ??= 'load';
     timeoutMs ??= 30e3;
+    const deadline = Date.now() + timeoutMs;
     await this.waitForNavigationLoader(loaderId, timeoutMs);
 
     const loader = loaderId ? this.navigationLoadersById[loaderId] : this.activeLoader;
@@ -504,7 +505,7 @@ export default class Frame extends TypedEventEmitter<IFrameEvents> implements IF
         if (loaderId && x.loader.id !== loaderId) return false;
         return x.name === event;
       },
-      timeoutMs,
+      Math.max(1, deadline - Date.now()),
     );
   }
 
@@ -728,6 +729,7 @@ export default class Frame extends TypedEventEmitter<IFrameEvents> implements IF
   }
 
   public async waitForNavigationLoader(loaderId?: string, timeoutMs?: number): Promise<void> {
+    const deadline = Date.now() + (timeoutMs ?? 60e3);
     if (!loaderId) {
       loaderId = this.activeLoaderId;
       if (loaderId === this.defaultLoaderId) {
@@ -738,8 +740,19 @@ export default class Frame extends TypedEventEmitter<IFrameEvents> implements IF
     }
 
     const loader = loaderId ? this.navigationLoadersById[loaderId] : undefined;
-    const hasLoaderError = await loader?.navigationResolver;
-    if (hasLoaderError instanceof Error) throw hasLoaderError;
+    if (!loader) return;
+    // A known loader can still be waiting for commitment. Bound this caller without
+    // rejecting the shared resolver used by other navigation consumers.
+    const timer = new Timer(Math.max(1, deadline - Date.now()), this.waitTimeouts);
+    try {
+      const outcome = await timer.waitForPromise(
+        loader.navigationResolver.promise,
+        'Timeout waiting for navigation commitment',
+      );
+      if (outcome instanceof Error) throw outcome;
+    } finally {
+      timer.clear();
+    }
   }
 
   public onLifecycleEvent(name: string, timestamp?: number, pageLoaderId?: string): void {
