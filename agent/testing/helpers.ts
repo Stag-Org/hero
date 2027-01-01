@@ -249,10 +249,8 @@ export function httpRequest(
   const client = url.protocol === 'https:' ? https : http;
   const req = client.request(options, (res): void => {
     if (createdPromise.isResolved) return;
-    let data = '';
     if (response) response(res);
-    res.on('end', () => resolve(data));
-    res.on('data', chunk => (data += chunk));
+    resolve(readResponseBody(res));
   });
   req.on('error', reject);
   if (postData) req.write(postData);
@@ -365,16 +363,12 @@ export function httpGetWithSocket(
   clientOptions: https.RequestOptions,
   socket: net.Socket,
 ): Promise<string> {
-  return new Promise<string>((resolve, reject) => {
-    let isResolved = false;
-    socket.once('close', () => {
-      if (isResolved) return;
-      reject(new Error('Socket closed before resolve'));
-    });
-    socket.once('error', err => {
-      if (isResolved) return;
-      reject(err);
-    });
+  const onSocketClose = (): void => rejectSocket(new Error('Socket closed before response'));
+  let rejectSocket: (err: Error) => void;
+  const result = new Promise<string>((resolve, reject) => {
+    rejectSocket = reject;
+    socket.once('close', onSocketClose);
+    socket.once('error', reject);
     const request = https.get(
       url,
       {
@@ -383,17 +377,20 @@ export function httpGetWithSocket(
         agent: undefined,
         createConnection: () => socket,
       },
-      async res => {
-        isResolved = true;
-        const buffer = await readableToBuffer(res);
-        resolve(buffer.toString('utf8'));
-      },
+      res => resolve(readResponseBody(res)),
     );
-    request.on('error', err => {
-      if (isResolved) return;
-      reject(err);
-    });
+    request.on('error', reject);
   });
+  return result.finally(() => {
+    socket.off('close', onSocketClose);
+    socket.off('error', rejectSocket);
+  });
+}
+
+async function readResponseBody(res: IncomingMessage): Promise<string> {
+  // The async iterator rejects on a premature close. Decode only once, after the last byte.
+  const body = await readableToBuffer(res);
+  return body.toString('utf8');
 }
 
 let sessionId = 0;
