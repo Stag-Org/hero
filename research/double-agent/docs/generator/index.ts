@@ -5,4 +5,7 @@ import buildReadme from './buildReadme';
   await buildPluginsList('collect');
   await buildPluginsList('analyze');
   await buildReadme();
-})().catch(console.error);
+})().catch(error=>{
+ console.error(error);
+ process.exitCode=1;
+});
