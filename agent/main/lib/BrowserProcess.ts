@@ -102,12 +102,13 @@ export default class BrowserProcess extends TypedEventEmitter<{ close: void }> {
   }
 
   private launch(): ChildProcess {
-    const { name, executablePath, launchArguments } = this.browserEngine;
+    const { name, executablePath } = this.browserEngine;
+    const launchArguments = [...this.browserEngine.launchArguments];
     log.info(`${name}.LaunchProcess`, { sessionId: null, executablePath, launchArguments });
 
     let spawnFile = executablePath;
     if (env.useRosettaChromeOnMac && process.platform === 'darwin' && arch() === 'arm64') {
-      this.processEnv ??= process.env;
+      this.processEnv = { ...(this.processEnv ?? process.env) };
       this.processEnv.ARCHPREFERENCE = 'x86_64';
       spawnFile = 'arch'; // we need to launch through arch to force Chrome to use Rosetta
       launchArguments.unshift(executablePath);

@@ -118,6 +118,7 @@ export default class VirtualDisplay {
       });
       return display;
     } catch (error) {
+      startPromise.reject(error as Error, true);
       this.startPromise = undefined;
       this.killProcess();
       throw error;

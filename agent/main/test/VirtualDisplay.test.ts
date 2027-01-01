@@ -121,3 +121,15 @@ function findInPath(name: string): string | undefined {
   }
   return undefined;
 }
+
+test('every concurrent display acquisition rejects when prerequisites fail', async () => {
+  const spy = vi
+    .spyOn(VirtualDisplay, 'assertSupported')
+    .mockRejectedValue(new Error('unavailable'));
+  try {
+    const results = await Promise.allSettled([VirtualDisplay.acquire(), VirtualDisplay.acquire()]);
+    expect(results.map(x => x.status)).toEqual(['rejected', 'rejected']);
+  } finally {
+    spy.mockRestore();
+  }
+});
