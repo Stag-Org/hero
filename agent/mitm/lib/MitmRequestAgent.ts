@@ -30,6 +30,7 @@ export default class MitmRequestAgent {
   public socketSession: MitmSocketSession;
   private readonly session: RequestSession;
   private isClosed = false;
+  private readonly pushParents = new WeakMap<ClientHttp2Session, Set<IMitmRequestContext>>();
   private readonly maxConnectionsPerOrigin: number;
   private readonly events = new EventSubscriber();
   private readonly socketPoolByOrigin = new Map<string, SocketPool>();
@@ -361,10 +362,15 @@ export default class MitmRequestAgent {
     ctx.setState(ResourceState.CreateProxyToServerRequest);
     // Node ignores priority options since 24.2 and 22.23 (DEP0194). The MITM socket adds Chrome's stream priority
     // to each HEADERS frame instead, from the request's `priority` header (mitm-socket/go/h2_priority.go, #47).
-    return client.request(ctx.requestHeaders, {
+    const request = client.request(ctx.requestHeaders, {
       waitForTrailers: true,
       ...(ctx.method === 'DELETE' ? { endStream: false } : {}),
     });
+    const active = this.pushParents.get(client) ?? new Set<IMitmRequestContext>();
+    this.pushParents.set(client, active);
+    active.add(ctx);
+    request.once('close', () => active.delete(ctx));
+    return request;
   }
 
   private async createHttp2Session(ctx: IMitmRequestContext): Promise<ClientHttp2Session> {
@@ -451,15 +457,19 @@ export default class MitmRequestAgent {
       },
     );
     this.events.on(proxyToServerH2Client, 'stream', async (stream, headers, flags, rawHeaders) => {
-      // a session opened by a direct request has no browser to push to. Chrome turns push off anyway.
-      if (!ctx.clientToProxyRequest) {
+      // Node emits pushes on the connection without exposing the parent id.
+      // Refuse ambiguous pushes instead of attaching them to another client.
+      const parents = this.pushParents.get(proxyToServerH2Client);
+      const parent = parents?.size === 1 ? parents.values().next().value : undefined;
+      if (!parent?.clientToProxyRequest) {
         stream.close(http2.constants.NGHTTP2_REFUSED_STREAM);
         return;
       }
       try {
-        const pushPromise = new Http2PushPromiseHandler(ctx, stream, headers, flags, rawHeaders);
+        const pushPromise = new Http2PushPromiseHandler(parent, stream, headers, flags, rawHeaders);
         await pushPromise.onRequest();
       } catch (error) {
+        if (!stream.destroyed) stream.close(http2.constants.NGHTTP2_CANCEL);
         this.logger.warn('Http2.ClientToProxy.ReadPushPromiseError', {
           rawHeaders,
           error,
