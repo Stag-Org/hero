@@ -73,6 +73,8 @@ function extractVersion(osString: string, osName: string): IOperatingSystemVersi
     };
   }
 
-  const [majorVersion, minorVersion] = versionString.split('.');
+  // Statcounter can combine a marketing name and a numeric release, e.g. Big Sur 10.16.
+  const release = versionString.match(/(?:^|\s)(\d+\.\d+)$/)?.[1] ?? versionString;
+  const [majorVersion, minorVersion] = release.split('.');
   return createOsVersion(osName, majorVersion, minorVersion ?? '0');
 }

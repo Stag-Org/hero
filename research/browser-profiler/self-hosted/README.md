@@ -49,8 +49,9 @@ nvm install 24 && corepack enable pnpm
 mkdir -p ~/stag && cd ~/stag
 git clone https://github.com/Stag-Org/browser-profile-data.git
 git clone https://github.com/Stag-Org/hero.git && cd hero
-git submodule update --init --depth 1 browser-emulator-builder/data
+git submodule update --init --depth 1 emulator-data
 pnpm run build:simple
+(cd research && pnpm run build)
 ```
 
 ## 2. Your Mac: start its chromedriver
@@ -58,7 +59,7 @@ pnpm run build:simple
 Update Google Chrome to the version you are collecting (chrome://settings/help), then in a second terminal:
 
 ```bash
-~/stag/hero/browser-profiler/self-hosted/start-chromedriver.sh
+~/stag/hero/research/browser-profiler/self-hosted/start-chromedriver.sh
 ```
 
 It downloads the chromedriver that matches your Chrome and listens on port 9515, for this Mac only.
@@ -71,7 +72,7 @@ Leave it running.
    network settings allow inbound **RDP (3389)** and **TCP 9515**, both from your Mac's public IP only.
 3. Connect with Remote Desktop (Windows App on the Mac), install Google Chrome from google.com/chrome, and let
    it update to the version you are collecting.
-4. Copy `browser-profiler/self-hosted/start-chromedriver.ps1` onto the VM (paste it into Notepad and save it),
+4. Copy `research/browser-profiler/self-hosted/start-chromedriver.ps1` onto the VM (paste it into Notepad and save it),
    then in **PowerShell as Administrator**:
    ```powershell
    powershell -ExecutionPolicy Bypass -File start-chromedriver.ps1 -AllowedIp <your Mac's public IP>
@@ -81,10 +82,10 @@ Leave it running.
 ## 4. Your Mac: run the profiler
 
 ```bash
-cd ~/stag/hero
+cd ~/stag/hero/research
 SELENIUM_URLS="http://localhost:9515 http://<windows VM IP>:9515" \
-DA_COLLECT_CONTROLLER_HOST=http://<MAIN_DOMAIN>:3000 \
-DA_CONTROLLER_TOKEN=<collect-controller's token> \
+DA_COLLECT_CONTROLLER_HOST="http://${MAIN_DOMAIN:?Set MAIN_DOMAIN}:3000" \
+DA_CONTROLLER_TOKEN="${DA_CONTROLLER_TOKEN:?Set DA_CONTROLLER_TOKEN}" \
   pnpm --filter @stag-org/unblocked-browser-profiler run profile:self-hosted
 ```
 

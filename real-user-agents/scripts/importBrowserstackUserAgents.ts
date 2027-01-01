@@ -8,6 +8,7 @@ import * as http from 'http';
 import { createServer } from 'http';
 import * as BrowserStack from 'browserstack-local';
 import { createOsId, createOsVersion } from '../lib/OsUtils';
+import { browserIdFromCapability } from '../lib/BrowserUtils';
 import { getDataFilePath } from '../lib/paths';
 
 const userAgentsPath = getDataFilePath('external-raw/browserstack/userAgents.json');
@@ -48,8 +49,13 @@ export default async function importBrowserstackUserAgents(): Promise<void> {
     if (browser === 'edge' && parseFloat(browser_version) < 100) continue;
     if (browser === 'opera') continue; // can't get opera to work with selenium
     // eg BROWSER_ID=chrome-158 (the Profiles workflow's browserId input): only that browser's versions
-    const browserId = `${browser}-${parseInt(browser_version, 10)}-0`;
-    if (process.env.BROWSER_ID && !browserId.includes(process.env.BROWSER_ID)) continue;
+    const browserId = browserIdFromCapability(browser, browser_version);
+    if (
+      process.env.BROWSER_ID &&
+      browserId !== process.env.BROWSER_ID &&
+      !browserId.startsWith(process.env.BROWSER_ID + '-')
+    )
+      continue;
     console.log({ browser, browser_version });
 
     capability.browserName = titleize(browser);
