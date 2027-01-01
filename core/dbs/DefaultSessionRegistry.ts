@@ -19,7 +19,16 @@ export default class DefaultSessionRegistry implements ISessionRegistry {
 
   public create(sessionId: string, customPath?: string): SessionDb {
     const dbPath = this.resolvePath(sessionId, customPath);
+    const previous = this.byPath[dbPath];
+    if (previous) {
+      if (!previous.db.readonly || previous.connections > 1)
+        throw new Error('Recording is still in use');
+      previous.db.close();
+      delete this.byPath[dbPath];
+    }
     const db = new SessionDb(sessionId, dbPath);
+    // An authorized caller can reopen a recording to read its collected assets.
+    if (db.session.get()) db.commands.loadHistory();
     this.byPath[dbPath] = { db, connections: 1 };
     return db;
   }
@@ -79,7 +88,7 @@ export default class DefaultSessionRegistry implements ISessionRegistry {
       entry.db.close();
       if (entry.deleteRequested) {
         try {
-          await Fs.promises.rm(entry.db.path);
+          Fs.rmSync(entry.db.path);
         } catch {}
       }
     } else if (!entry.db?.readonly) {

@@ -68,6 +68,10 @@ export default class CommandsTable extends SqliteTable<ICommandMeta> {
     return this.history;
   }
 
+  public hasCommand(id: number, retry: number): boolean {
+    return Boolean(this.historyById[String(id) + '_' + retry]);
+  }
+
   public insert(commandMeta: ICommandMeta): void {
     commandMeta.retryNumber ??= 0;
     commandMeta.resultType = commandMeta.result?.constructor?.name ?? typeof commandMeta.result;

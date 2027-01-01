@@ -6,7 +6,7 @@ export default class FlowCommandsTable extends SqliteTable<IFlowCommandsRecord> 
     super(db, 'FlowCommands', [
       ['id', 'INTEGER', 'NOT NULL PRIMARY KEY'],
       ['parentId', 'INTEGER'],
-      ['tabId', 'INTEGER'],
+      ['tabId', 'INTEGER', 'NOT NULL PRIMARY KEY'],
       ['callsite', 'TEXT'],
     ]);
   }

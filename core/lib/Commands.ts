@@ -99,7 +99,7 @@ export default class Commands
     presetCommandMeta: ICommandPresetMeta | null,
   ): ICommandMeta {
     const commandMeta = {
-      id: this.history.length + 1,
+      id: (this.lastId ?? 0) + 1,
       tabId,
       frameId,
       name: commandName,
@@ -125,6 +125,11 @@ export default class Commands
       commandMeta.retryNumber = retryNumber ?? 0;
       commandMeta.activeFlowHandlerId = activeFlowHandlerId;
       commandMeta.flowCommandId = flowCommandId;
+    }
+    // Two clients can resume at the same high-water mark. Resolve an occupied
+    // pair before listeners see the command, preserving distinct retry numbers.
+    if (this.db.commands.hasCommand(commandMeta.id, commandMeta.retryNumber ?? 0)) {
+      commandMeta.id = (this.lastId ?? 0) + 1;
     }
     return commandMeta;
   }

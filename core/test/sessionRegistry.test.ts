@@ -1,6 +1,7 @@
 import * as Fs from 'fs';
 import * as Os from 'os';
 import * as Path from 'path';
+import Commands from '../lib/Commands';
 import DefaultSessionRegistry from '../dbs/DefaultSessionRegistry';
 
 let dir: string;
@@ -36,4 +37,66 @@ describe('DefaultSessionRegistry', () => {
 
     await expect(registry.shutdown()).resolves.toBeUndefined();
   });
+});
+
+test('authorized id reuse replaces session metadata and keeps collected assets', async () => {
+  const registry = new DefaultSessionRegistry(dir);
+  const db = registry.create('previous');
+  const meta = { sessionId: 'previous', sessionName: 'first' } as any;
+  db.session.insert(meta, 1, undefined, undefined, {});
+  db.snippets.insert('original', 1, 0, 1);
+  await registry.close('previous', false);
+  const fresh = registry.create('previous');
+  fresh.session.insert({ ...meta, sessionName: 'second' }, 2, undefined, undefined, {});
+  fresh.session.close(3);
+  expect(fresh.session.all()).toHaveLength(1);
+  expect(fresh.session.get()).toMatchObject({ name: 'second', startDate: 2, closeDate: 3 });
+  expect(fresh.snippets.getByName('original')).toHaveLength(1);
+  await registry.shutdown();
+});
+
+test('two tabs may record their own first flow and handler', async () => {
+  const registry = new DefaultSessionRegistry(dir);
+  const db = registry.create('flows-test');
+  for (const tabId of [1, 2]) {
+    db.flowHandlers.insert({ tabId, id: 1, callsite: '[]' });
+    db.flowCommands.insert({ tabId, id: 1, parentId: 0, callsite: '[]' });
+  }
+  db.flush();
+  expect(
+    db.flowCommands
+      .all()
+      .map(r => r.tabId)
+      .sort(),
+  ).toEqual([1, 2]);
+  expect(
+    db.flowHandlers
+      .all()
+      .map(r => r.tabId)
+      .sort(),
+  ).toEqual([1, 2]);
+  await registry.shutdown();
+});
+
+test('a resumed client cannot replace a recorded command with the same id and retry', async () => {
+  const registry = new DefaultSessionRegistry(dir);
+  const db = registry.create('resume-test');
+  const commands = new Commands(db);
+  for (const retryNumber of [0, 1, 0]) {
+    const meta = commands.create(1, 1, 1, 'example', [], {
+      commandId: 8,
+      retryNumber,
+      startTime: 1,
+      sendTime: 2,
+    });
+    commands.onStart(meta, 3);
+  }
+  db.flush();
+  expect(commands.history.map(m => [m.id, m.retryNumber])).toEqual([
+    [8, 0],
+    [8, 1],
+    [9, 0],
+  ]);
+  expect(db.commands.all()).toHaveLength(3);
+  await registry.shutdown();
 });

@@ -5,7 +5,7 @@ export default class FlowHandlersTable extends SqliteTable<IFlowHandlerRecord> {
   constructor(db: SqliteDatabase) {
     super(db, 'FlowHandlers', [
       ['id', 'INTEGER', 'NOT NULL PRIMARY KEY'],
-      ['tabId', 'INTEGER'],
+      ['tabId', 'INTEGER', 'NOT NULL PRIMARY KEY'],
       ['name', 'TEXT'],
       ['callsite', 'TEXT'],
     ]);
