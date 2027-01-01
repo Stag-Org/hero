@@ -1,7 +1,7 @@
 /**
  * Time and memory to load the same pages through the browser (hero.goto) and through hero.request in a
  * browserless session. Run after a build:
- * `ULX_MITM_ALLOW_INSECURE=true node build/end-to-end/benchmark/requestVsBrowser.js [pages]`
+ * `ULX_MITM_ALLOW_INSECURE=true node end-to-end/benchmark/requestVsBrowser.js [pages]`
  * (the local server has a self-signed certificate).
  *
  * The pages come from a local HTTP/2 server, so the numbers measure Hero's own cost, not the network. Each page
@@ -32,7 +32,7 @@ async function main(): Promise<void> {
         [__filename, String(pageCount), mode, '--report'],
         {
           encoding: 'utf8',
-          stdio: ['ignore', 'pipe', 'ignore'],
+          stdio: ['ignore', 'pipe', 'inherit'],
         },
       );
       results[mode] = readMeasurement(output);

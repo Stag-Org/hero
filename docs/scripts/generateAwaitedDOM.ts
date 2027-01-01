@@ -105,8 +105,8 @@ function saveDoc(doc: IDoc, filePath: string) {
       if (p.name === 'singleNodeValue') {
         const example =
           '\n\n ```js' +
-          '\n  await result.singleNodeResult === null; // null if not present' +
-          '\n  await result.singleNodeResult.textContent; // gets text' +
+          '\n  const match = await result.singleNodeValue;' +
+          '\n  if (match) console.log(await match.textContent);' +
           '\n ```';
         p.overview += `\n\n\nNOTE: The returned SuperNode will behave like all AwaitedDOM SuperNodes: nothing will be retrieved until you await the node or child property.
 ${example}
@@ -117,8 +117,8 @@ ${example}
       if (m.name === 'iterateNext') {
         const example =
           '\n\n ```js' +
-          '\n  await result.iterateNext() === null; // null if not present' +
-          '\n  await result.iterateNext().textContent; // gets text' +
+          '\n  const next = await result.iterateNext();' +
+          '\n  if (next) console.log(await next.textContent);' +
           '\n ```';
         m.overview += `\n\n\nNOTE: The iterated SuperNodes will behave like all AwaitedDOM SuperNodes: nothing will be retrieved until you await the node or child property.
 ${example}

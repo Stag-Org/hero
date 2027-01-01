@@ -75,7 +75,7 @@ Errors from the upstream proxy carry the same codes as page loads (`ERR_UPSTREAM
 
 ## Cost
 
-`node build/end-to-end/benchmark/requestVsBrowser.js 100` loads 100 pages from a local HTTP/2 server, each with a stylesheet, a script and an image, once with `hero.goto` (waiting for DOMContentLoaded) and once with `hero.request` in a browserless session, each in its own process. Memory is the peak resident memory of the Node.js process plus every process it started (Chrome), sampled every 100 ms; summing RSS counts pages that Chrome's processes share more than once, so the browser figure is an upper bound.
+`ULX_MITM_ALLOW_INSECURE=true node end-to-end/benchmark/requestVsBrowser.js 100` loads 100 pages from a local HTTP/2 server, each with a stylesheet, a script and an image, once with `hero.goto` (waiting for DOMContentLoaded) and once with `hero.request` in a browserless session, each in its own process. Memory is the peak resident memory of the Node.js process plus every process it started (Chrome), sampled every 100 ms; summing RSS counts pages that Chrome's processes share more than once, so the browser figure is an upper bound.
 
 | 100 pages | Time | Peak memory |
 | --- | --- | --- |

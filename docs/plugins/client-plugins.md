@@ -1,31 +1,33 @@
 # Client Plugins
 
-> Client plugins extend Hero's frontend functionality at the Client interface level. YOu can use them to add extra properties and methods to the hero and/or tab instances.
+> Client plugins extend Hero's frontend functionality at the Client interface level. You can use them to add extra properties and methods to the hero and/or tab instances.
 
 ## Creating Your Own Client Plugin
 
 Adding a new plugin is as simple as creating a javascript class with the correct properties and methods, then registering it with `hero.use()`.
 
-We recommend using the ClientPlugin base class in @stag-org/hero-plugin-utils, which handles setting most of the required properties and methods, everything except the static `id` property. Here's a simple plugin that adds a single hello() method to hero: 
+We recommend using the ClientPlugin base class in @stag-org/hero-plugin-utils, which handles setting most of the required properties and methods, everything except the static `id` property. Here's a simple plugin that adds a single hello() method to hero:
 
 ```javascript
 import { ClientPlugin } from '@stag-org/hero-plugin-utils';
 
 export default class ClientHelloPlugin extends ClientPlugin {
-  static readonly id = 'client-hello-plugin';
+  static id = 'client-hello-plugin';
   // static type handled by ClientPlugin base
 
   onHero(hero) {
-    hero.hello = (name) => console.log(`Hello ${name}`));
-  } 
+    hero.hello = (name) => console.log(`Hello ${name}`);
+  }
 }
 ```
 
 To register this ClientHelloPlugin in Hero, just pass it to `hero.use()`:
 
 ```javascript
-import hero from '@stag-org/hero';
-import ClientHelloPlugin from './ClientHelloPlugin';
+import Hero from '@stag-org/hero-playground';
+import ClientHelloPlugin from './ClientHelloPlugin.js';
+
+const hero = new Hero();
 
 hero.use(ClientHelloPlugin);
 ```
@@ -50,10 +52,11 @@ This must be unique across all your Hero client plugins. We recommend using your
 #### **Type**: `string`
 
 ```javascript
-import pkg from './package.json';
+import { ClientPlugin } from '@stag-org/hero-plugin-utils';
+import pkg from './package.json' with { type: 'json' };
 
-export default ClientHelloPlugin extends ClientPlugin {
-  static readonly id = pkg.name;
+export default class ClientHelloPlugin extends ClientPlugin {
+  static id = pkg.name;
   // static type handled by ClientPlugin base
 }
 ```
