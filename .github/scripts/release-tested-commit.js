@@ -1,9 +1,7 @@
 // node .github/scripts/release-tested-commit.js <sha>
 //
-// Release ships only code the Test Matrix passed on main. Test Matrix doesn't run on a push that changes only files
-// its push trigger's paths-ignore lists (Markdown, docs/links.yaml), so such a commit has no run of its own. Then
-// the commit is releasable when the nearest earlier commit on main's first-parent line has a run that passed, and
-// everything that changed since that commit is in paths-ignore: the code is the code that was tested.
+// A documentation push can skip Test Matrix. In that case require a passing run on a first-parent
+// ancestor and verify that the push filters exclude every change since that commit.
 //
 // Exits 1 with a ::error:: line when the commit isn't releasable. Needs gh (GH_TOKEN, GITHUB_REPOSITORY) and the
 // commit's recent history (actions/checkout with fetch-depth).
@@ -14,8 +12,8 @@ const Path = require('node:path');
 const WORKFLOW = 'lint-and-test.yml';
 const HISTORY = 100; // first-parent commits to look back through; Release's checkout fetches this deep
 
-// The globs under `on: push: paths-ignore:` in a workflow, read line by line (no YAML package before install)
-function readPathsIgnore(text) {
+// The globs under `on: push: paths:` in a workflow, read line by line (no YAML package before install)
+function readPushPaths(text) {
   const lines = text.split('\n');
   const indent = line => line.length - line.trimStart().length;
   const on = lines.findIndex(line => /^on:\s*(#.*)?$/.test(line));
@@ -25,20 +23,21 @@ function readPathsIgnore(text) {
     if (/^\s+push:\s*(#.*)?$/.test(lines[i])) push = i;
     if (push !== -1) break;
   }
-  if (push === -1) return [];
+  if (push === -1) return ['**'];
   const pushIndent = indent(lines[push]);
   for (let i = push + 1; i < lines.length; i += 1) {
     if (lines[i].trim() && indent(lines[i]) <= pushIndent) break;
-    if (!/^\s+paths-ignore:\s*(#.*)?$/.test(lines[i])) continue;
+    if (!/^\s+paths:\s*(#.*)?$/.test(lines[i])) continue;
     const globs = [];
     for (let j = i + 1; j < lines.length; j += 1) {
       const item = /^\s+-\s+(['"]?)(.+?)\1\s*(#.*)?$/.exec(lines[j]);
       if (!item) break;
       globs.push(item[2]);
     }
+    if (globs[0] !== '**') throw new Error('Expected push paths to start with **');
     return globs;
   }
-  return [];
+  return ['**'];
 }
 
 // GitHub's path filter syntax, as far as these globs use it: ** crosses directories, * doesn't. Characters with
@@ -67,7 +66,7 @@ function globToRegExp(glob) {
 //   firstParents  the commit's first-parent line, newest first, starting with the commit itself
 //   passed        commits on main whose Test Matrix push run passed
 //   changedFiles  base => the files that differ between base and the commit
-function decide({ sha, runForSha, firstParents, passed, changedFiles, ignore }) {
+function decide({ sha, runForSha, firstParents, passed, changedFiles, paths }) {
   if (runForSha) {
     if (runForSha.status !== 'completed') {
       return {
@@ -90,9 +89,19 @@ function decide({ sha, runForSha, firstParents, passed, changedFiles, ignore }) 
       message: `${sha} has no Test Matrix run, and none of the ${firstParents.length - 1} commits before it on main has one that passed`,
     };
   }
-  const patterns = ignore.map(globToRegExp);
+  // GitHub evaluates paths in order. A later positive pattern can re-include a file.
+  const patterns = paths.map(glob => ({
+    include: !glob.startsWith('!'),
+    pattern: globToRegExp(glob.replace(/^!/, '')),
+  }));
   const files = changedFiles(base);
-  const tested = files.filter(file => !patterns.some(pattern => pattern.test(file)));
+  const tested = files.filter(file => {
+    let include = true;
+    for (const rule of patterns) {
+      if (rule.pattern.test(file)) include = rule.include;
+    }
+    return include;
+  });
   if (tested.length) {
     return {
       ok: false,
@@ -133,7 +142,7 @@ function main() {
   const passed = new Set(
     runs('branch=main&event=push&status=success&per_page=100').map(r => r.head_sha),
   );
-  const ignore = readPathsIgnore(
+  const paths = readPushPaths(
     Fs.readFileSync(Path.join(__dirname, '..', 'workflows', WORKFLOW), 'utf8'),
   );
   const result = decide({
@@ -142,8 +151,13 @@ function main() {
     firstParents,
     passed,
     changedFiles: base =>
-      run('git', ['diff', '--name-only', base, sha]).split('\n').filter(Boolean),
-    ignore,
+      execFileSync('git', ['diff', '--name-only', '--no-renames', '-z', base, sha], {
+        encoding: 'utf8',
+        maxBuffer: 64 * 1024 * 1024,
+      })
+        .split('\0')
+        .filter(Boolean),
+    paths,
   });
   console.log(result.ok ? result.message : `::error::${result.message}`);
   process.exitCode = result.ok ? 0 : 1;
@@ -151,4 +165,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { readPathsIgnore, globToRegExp, decide };
+module.exports = { readPushPaths, globToRegExp, decide };
