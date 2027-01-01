@@ -573,6 +573,11 @@ describe('basic MitM tests', () => {
     const serverMessagePromise = createPromise();
     const wsServer = new WebSocket.Server({ noServer: true });
     const session = createSession(mitmServer);
+    session.hook({
+      beforeHttpResponse: async ctx => {
+        ctx.responseHeaders!['X-Upgrade-Test'] = 'modified';
+      },
+    });
 
     httpServer.server.on('upgrade', (request, socket, head) => {
       expect(request.headers).not.toHaveProperty('proxy-authorization');
@@ -595,6 +600,10 @@ describe('basic MitM tests', () => {
       agent: new HttpProxyAgent(proxyUrl),
     });
 
+    let receivedHeader: unknown;
+    wsClient.on('upgrade', res => {
+      receivedHeader = res.headers['x-upgrade-test'];
+    });
     Helpers.onClose(async () => wsClient.close());
 
     const messagePromise = createPromise();
@@ -614,9 +623,40 @@ describe('basic MitM tests', () => {
     });
     await messagePromise.promise;
     await serverMessagePromise;
+    expect(receivedHeader).toBe('modified');
     expect(upgradeSpy).toHaveBeenCalledTimes(1);
     expect(requestSpy).not.toHaveBeenCalled();
   });
+
+  it('closes both sides when a WebSocket response hook rejects', async () => {
+    const server = await Helpers.runHttpServer();
+    const proxy = await MitmServer.start(certificateGenerator);
+    Helpers.needsClosing.push(proxy);
+    const session = createSession(proxy);
+    const failed = vi.fn();
+    session.on('http-error', failed);
+    session.hook({
+      beforeHttpResponse: async () => {
+        throw new Error('rejected response');
+      },
+    });
+    const closed = createPromise();
+    server.server.on('upgrade', (_request, socket) => {
+      socket.on('error', () => {});
+      socket.on('close', () => closed.resolve());
+      socket.resume();
+      socket.write(
+        'HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n',
+      );
+    });
+    const target = `http://${session.getProxyCredentials()}@localhost:${proxy.port}`;
+    const ws = new WebSocket(`ws://localhost:${server.port}`, {
+      agent: new HttpProxyAgent(target),
+    });
+    ws.on('error', () => {});
+    await Promise.all([closed.promise, new Promise(resolve => ws.once('close', resolve))]);
+    expect(failed).toHaveBeenCalledTimes(1);
+  }, 5000);
 
   it('should intercept requests', async () => {
     mocks.HeadersHandler.determineResourceType.mockRestore();
