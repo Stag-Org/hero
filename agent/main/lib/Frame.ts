@@ -664,6 +664,8 @@ export default class Frame extends TypedEventEmitter<IFrameEvents> implements IF
     }
 
     if (navigatedEvent.type === 'BackForwardCacheRestore') {
+      // Cached loaders already exist, so setLoader will not reactivate them.
+      this.activeLoaderId = loader.id;
       this.navigations.onNavigationRequested(
         'goForwardOrBack',
         this.url ?? '',

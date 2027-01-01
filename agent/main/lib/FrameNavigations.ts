@@ -207,7 +207,22 @@ export default class FrameNavigations
       nextTop.statusChanges.set(LoadStatus.HttpResponded, nextTop.initiatedTime);
       nextTop.statusChanges.set(LoadStatus.AllContentLoaded, nextTop.initiatedTime);
       nextTop.statusChanges.set(ContentPaint, nextTop.initiatedTime);
-      nextTop.resourceIdResolvable.resolve(-1);
+      // The loader identifies the original document even if its route changed.
+      const restored = loaderId
+        ? this.findMostRecentHistory(
+            entry =>
+              entry !== nextTop &&
+              entry.loaderId === loaderId &&
+              entry.documentNavigationId == null &&
+              entry.statusChanges.has(LoadStatus.HttpResponded) &&
+              !entry.statusChanges.has(LoadStatus.HttpRedirected),
+          )
+        : undefined;
+      nextTop.finalUrl = url;
+      nextTop.documentNavigationId = restored?.id ?? null;
+      this.lastHttpNavigationRequest = restored;
+      nextTop.resourceIdResolvable.resolve(restored?.resourceIdResolvable.promise ?? -1);
+      shouldPublishLocationChange = isNewTop;
     } else {
       let isStillSameHttpPage = false;
       if (nextTop.requestedUrl?.includes('#') && this.lastHttpNavigationRequest) {
