@@ -586,6 +586,8 @@ export default class FramesManager extends TypedEventEmitter<IFrameManagerEvents
         else if (type === 'navigation-response')
           this.onNavigationResourceResponse(resourceEvent as any);
         else if (type === 'resource-loaded') this.onResourceLoaded(resourceEvent as any);
+        else if (type === 'resource-failed')
+          this.onResourceFailed(resourceEvent as IPageEvents['resource-failed']);
       }
     }
     delete this.onFrameCreatedResourceEventsByFrameId[frame.id];
@@ -706,8 +708,21 @@ export default class FramesManager extends TypedEventEmitter<IFrameManagerEvents
 
   private onResourceFailed(event: IPageEvents['resource-failed']): void {
     const { resource } = event;
-    const loadError = Resources.translateResourceError(resource);
     const frame = resource.frameId ? this.framesById.get(resource.frameId) : undefined;
+    // A failure carries its frame ID on the resource. Replay it behind any
+    // request already waiting for this frame so the navigation exists first.
+    if (
+      !frame &&
+      resource.frameId &&
+      this.onFrameCreatedResourceEventsByFrameId[resource.frameId]
+    ) {
+      this.getFrameForEventOrQueueForReady('resource-failed', {
+        ...event,
+        frameId: resource.frameId,
+      });
+      return;
+    }
+    const loadError = Resources.translateResourceError(resource);
 
     const resourceMeta = this.resources.onBrowserRequestFailed(
       this.page.tabId,
