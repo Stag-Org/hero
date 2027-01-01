@@ -82,3 +82,40 @@ test('capture nodes parsed after initial serialization but before the first pain
   );
   expect(tags).toBe(1);
 });
+
+test('a frame ID allocated before recording still gets one full node record', async () => {
+  const tab = await openLocal();
+  const source = readFileSync(require.resolve('../injected-scripts/pageEventsRecorder'), 'utf8');
+  const added = await tab.getJsValue(
+    `(() => {
+      const exports = {}, callbackName = 'test', records = [];
+      const callback = (_, data) => records.push(...JSON.parse(data)[0]);
+      const ids = new Map();
+      const NodeTracker = {
+        has: node => ids.has(node),
+        getNodeId: node => ids.get(node),
+        track(node) {
+          if (!ids.has(node)) ids.set(node, ids.size + 1);
+          return ids.get(node);
+        }
+      };
+      const frame = document.createElement('iframe');
+      frame.name = 'preview';
+      document.body.append(frame);
+      const id = NodeTracker.track(frame);
+      window.PaintEvents = {};
+      ${source}
+      frame.remove();
+      document.body.append(frame);
+      records.push(...window.extractDomChanges()[0]);
+      return records
+        .filter(([action, node]) => action === 2 && node.id === id)
+        .map(([, node]) => [node.tagName ?? null, node.attributes?.name ?? null]);
+    })()`,
+    { world: 'main' },
+  );
+  expect(added).toEqual([
+    ['IFRAME', 'preview'],
+    [null, null],
+  ]);
+});

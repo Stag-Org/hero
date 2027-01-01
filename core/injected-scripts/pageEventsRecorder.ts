@@ -641,7 +641,13 @@ class PageEventsRecorder {
     }
 
     const id = NodeTracker.getNodeId(node);
-    if (id !== undefined && !this.elementsToTrack.has(node)) {
+    // A frame can already have a node ID before its first recording. Only
+    // reuse the ID alone after we have emitted an add record for this node.
+    if (
+      id !== undefined &&
+      Object.prototype.hasOwnProperty.call(this.nodeIdToParentNodeId, id) &&
+      !this.elementsToTrack.has(node)
+    ) {
       return { id };
     }
 
