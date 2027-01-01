@@ -611,10 +611,10 @@ const injectedScript = `(function mirrorInjectedScripts() {
   ${CorePageInjectedScript};
 
   ${pageScripts.DomActions};
+  window.waitForFramesReady = true;
   ${pageScripts.domReplayer};
   ${pageScripts.domReplayerUI};
   
-  window.waitForFramesReady = true;
   window.blockClickAndSubmit = true;
 })();`;
 
