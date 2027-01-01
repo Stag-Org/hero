@@ -480,3 +480,10 @@ describe('lease bookkeeping', () => {
     verified.release();
   });
 });
+
+test('an aborted acquisition never consumes a free slot', async () => {
+  const pool = createPool({ proxies: urls });
+  const controller = new AbortController();
+  controller.abort(new Error('cancelled'));
+  await expect(pool.acquire({ signal: controller.signal })).rejects.toBe(controller.signal.reason);
+});

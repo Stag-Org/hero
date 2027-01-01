@@ -27,26 +27,27 @@ export default class CoreKeepAlivePrompt {
     if (process.stdin.isTTY) process.stdin.setRawMode(true);
     this.cliPrompt.setPrompt(this.message);
 
-    process.stdin.on('keypress', async (chunk, key) => {
-      if (
-        key.name?.toLowerCase() === 'q' ||
-        (key.name?.toLowerCase() === 'c' && key.ctrl === true)
-      ) {
-        try {
-          await this.onQuit();
-        } catch (error) {
-          if (error instanceof CanceledPromiseError) return;
-          throw error;
-        }
-      }
-    });
+    process.stdin.on('keypress', this.onKeypress);
+
     ShutdownHandler.register(this.close);
     this.cliPrompt.prompt(true);
   }
 
+  private readonly onKeypress = async (_chunk: string, key: readline.Key): Promise<void> => {
+    if (key.name?.toLowerCase() === 'q' || (key.name?.toLowerCase() === 'c' && key.ctrl === true)) {
+      try {
+        await this.onQuit();
+      } catch (error) {
+        if (error instanceof CanceledPromiseError) return;
+        throw error;
+      }
+    }
+  };
+
   public close(): void {
     ShutdownHandler.unregister(this.close);
     if (this.cliPrompt) {
+      process.stdin.off('keypress', this.onKeypress);
       this.cliPrompt.close();
       this.cliPrompt = null;
     }

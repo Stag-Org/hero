@@ -91,13 +91,14 @@ describe('waitForResource', () => {
     await hero.close();
   });
 
-  it('should match multiple files by url', async () => {
-    payloadHandler = ({ command }) => {
+  it('should forward the resource URL filter', async () => {
+    payloadHandler = ({ command, args }) => {
       if (command === 'Tab.waitForResources') {
+        expect(args?.[0]).toMatchObject({ url: '/test3.js' });
         return {
           data: [
             { id: 1, url: '/test3.js' } as IResourceMeta,
-            { id: 2, url: '/test4.js' } as IResourceMeta,
+            { id: 2, url: '/test3.js' } as IResourceMeta,
           ],
         };
       }

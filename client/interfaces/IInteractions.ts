@@ -44,7 +44,10 @@ export enum Command {
   waitForMillis = 'waitForMillis',
 }
 
-export type ICommand = keyof typeof Command;
+export type ICommand = Exclude<
+  keyof typeof Command,
+  'keyPress' | 'keyDown' | 'keyUp' | 'keyShortcut' | 'type' | 'waitForMillis'
+>;
 
 export interface ICommandDetailed {
   [Command.scroll]?: null | IMousePositionXY | ISuperElement;

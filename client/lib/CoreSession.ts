@@ -91,7 +91,7 @@ export default class CoreSession
       this.callsiteLocator,
     );
 
-    this.addTab(sessionMeta);
+    if (sessionMeta.tabId != null) this.addTab(sessionMeta);
   }
 
   public onEvent(
@@ -125,7 +125,8 @@ export default class CoreSession
   }
 
   public async newTab(): Promise<CoreTab> {
-    const meta = await this.commandQueue.run<ITabSessionMeta>('Session.newTab');
+    const meta = await this.commandQueue.run<ITabSessionMeta | null>('Session.newTab');
+    if (!meta) throw new Error('A browserless session cannot open tabs.');
     return this.addTab(meta);
   }
 
@@ -288,7 +289,7 @@ export default class CoreSession
     await this.addEventListener(null, 'rerun-stdout', msg => process.stdout.write(msg));
     await this.addEventListener(null, 'rerun-stderr', msg => process.stderr.write(msg));
     await this.addEventListener(null, 'rerun-kept-alive', () => {
-      if (!this.keepAlivePrompt) return;
+      if (!this.keepAlivePrompt?.message) return;
       // biome-ignore lint/suspicious/noConsole: prints to the console on purpose
       console.log(this.keepAlivePrompt.message);
     });

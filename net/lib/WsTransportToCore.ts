@@ -26,7 +26,7 @@ export default class WsTransportToCore
   private connectPromise?: IResolvablePromise<void> | null;
   private webSocket?: WebSocket | null;
   private events = new EventSubscriber();
-  private readonly hostPromise: Promise<void>;
+  public readonly hostPromise: Promise<void>;
 
   constructor(
     host: string | Promise<string>,

@@ -197,8 +197,10 @@ export default class Resource {
               return resources;
             }
           }
-          coreTab.commandQueue.appendTrace(err as Error, startStack);
-          coreTab.commandQueue.decorateErrorStack(err as Error);
+          if (err instanceof Error) {
+            coreTab.commandQueue.appendTrace(err, startStack);
+            coreTab.commandQueue.decorateErrorStack(err);
+          }
           throw err;
         }
 
