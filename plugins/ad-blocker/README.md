@@ -12,6 +12,7 @@ const hero = new Hero({ blockAds: { lists: ['easylist'], allow: ['cdn.example.co
 Lists are not shipped in the package. Download them where Core runs, before the first session that blocks ads:
 
 ```bash
+pnpm add @stag-org/ad-blocker-plugin  # expose the CLI in the project running Core
 pnpm exec hero-ad-blocker update                    # EasyList and EasyPrivacy into $ULX_DATA_DIR/ad-blocker
 pnpm exec hero-ad-blocker update --data-dir /data easylist https://example.com/my-list.txt
 ```

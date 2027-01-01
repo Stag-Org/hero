@@ -224,17 +224,6 @@ runFn({ command: 'click', mousePosition: [150, 150], delayMillis: 25 });
 - runFn: `function(interaction: IInteractionStep)`. A provided function that will perform the final interaction with the webpage.
 - helper: [`IInteractionsHelper`](./agent/interact/IInteractionsHelper.ts). A series of utility functions to calculate points and DOM Node locations.
 
-#### beforeEachInteractionStep(step, isMouseCommand)
-
-A callback run before each interaction step.
-
-- interactionStep: [`IInteractionStep`](./agent/interact/IInteractions.ts). The step being performed: things like Click on an Element, Move the Mouse to Coordinates, etc.
-- isMouseCommand: `boolean`. Is this a mouse interaction step?
-
-#### afterInteractionGroups()
-
-A callback run after all interaction groups from a single `playInteractions` have completed.
-
 #### adjustStartingMousePoint(point, helper)
 
 A callback allowing an implementor to adjust the initial mouse position that will be visible to the webpage.

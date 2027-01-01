@@ -19,12 +19,15 @@ async function main(argv: string[]): Promise<void> {
     return;
   }
   // a non-empty path always parses
-  let dataDir = parseEnvPath(process.env.ULX_DATA_DIR ?? '<TMP>/.ulixee') as string;
+  let dataDir = parseEnvPath(process.env.ULX_DATA_DIR || '<TMP>/.ulixee') as string;
   const lists: string[] = [];
   for (let i = 0; i < rest.length; i += 1) {
-    if (rest[i] === '--data-dir') dataDir = parseEnvPath(rest[(i += 1)]) ?? dataDir;
-    else if (rest[i].startsWith('--data-dir=')) {
-      dataDir = parseEnvPath(rest[i].split('=')[1]) ?? dataDir;
+    const arg = rest[i];
+    if (arg === '--data-dir' || arg.startsWith('--data-dir=')) {
+      const value = arg === '--data-dir' ? rest[++i] : arg.slice('--data-dir='.length);
+      if (!value?.trim() || value.startsWith('--'))
+        throw new Error('--data-dir requires a directory');
+      dataDir = parseEnvPath(value) ?? dataDir;
     } else lists.push(rest[i]);
   }
   const result = await updateLists(dataDir, lists.length ? lists : defaultLists);

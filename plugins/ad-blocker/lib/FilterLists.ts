@@ -11,7 +11,8 @@ export const knownLists: Record<string, string> = {
 
 export const defaultLists = ['easylist', 'easyprivacy'];
 
-export const updateCommand = 'pnpm exec hero-ad-blocker update';
+export const updateCommand =
+  'pnpm add @stag-org/ad-blocker-plugin && pnpm exec hero-ad-blocker update';
 
 interface IListsManifest {
   [listId: string]: { url: string; downloadedAt: string; bytes: number };

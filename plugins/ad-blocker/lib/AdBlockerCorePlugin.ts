@@ -69,6 +69,8 @@ export default class AdBlockerCorePlugin extends CorePlugin {
 
   /** How many requests this session blocked. */
   public blockedCount = 0;
+  // The preliminary and final interception checks share this request's URL object.
+  private readonly countedRequests = new WeakSet<URL>();
 
   private readonly engine: FiltersEngine;
   private readonly allow: RegExp[];
@@ -134,7 +136,10 @@ export default class AdBlockerCorePlugin extends CorePlugin {
     const { match, filter } = this.engine.match(request);
     if (!match) return false;
 
-    this.blockedCount += 1;
+    if (!this.countedRequests.has(url)) {
+      this.countedRequests.add(url);
+      this.blockedCount += 1;
+    }
     return { blockedBy: filter?.rawLine ?? filter?.toString() ?? pluginId, failRequest: true };
   }
 
