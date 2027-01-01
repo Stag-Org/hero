@@ -62,7 +62,13 @@ workspace package imports a package its `package.json` doesn't declare (a packag
 `optionalImports` is one a tool loads only when someone installed it by hand). The files no workspace package
 owns (`docs/`, `scripts/`, `.github/scripts/` and the like) are checked against the root `package.json`; it
 stops at any folder with a `package.json` of its own, and skips `docker/`, whose files run inside the image.
-Since 2.0.2 it reads code in `data/` folders too. Not a bin of the package.
+Since 2.0.2 it reads code in `data/` folders too. A matching `@types` package only satisfies type-only
+imports. After the package manifests and paths are finalized, `build:dist` also runs this check with
+`--declarations` against the emitted declarations in public packages under `build-dist/`. Imports there
+must be declared as dependencies, optional dependencies or peers. The shared interfaces package can
+be installed on either side of a connection. Consumers that check the client plugin or Core registry
+declarations should install the corresponding optional peer (`@stag-org/hero` or `@stag-org/hero-core`).
+This script is internal to the repository.
 
 Lint and Test runs `bin/published-check.js`, which fails when this folder differs from the published
 package of its version, so a change can't ship under a number DoubleAgent already installs. Not a bin

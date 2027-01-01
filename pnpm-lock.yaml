@@ -472,6 +472,9 @@ importers:
       '@jridgewell/trace-mapping':
         specifier: ^0.3.18
         version: 0.3.25
+      '@types/better-sqlite3':
+        specifier: ^7.6.11
+        version: 7.6.11
       bech32:
         specifier: ^2.0.0
         version: 2.0.0
@@ -485,9 +488,6 @@ importers:
         specifier: ^7.3.7
         version: 7.6.3
     devDependencies:
-      '@types/better-sqlite3':
-        specifier: ^7.6.11
-        version: 7.6.11
       source-map-js:
         specifier: ^1.0.2
         version: 1.2.1

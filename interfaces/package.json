@@ -16,5 +16,17 @@
   "devDependencies": {
     "@stag-org/hero": "2.0.0-alpha.41",
     "@stag-org/hero-core": "2.0.0-alpha.41"
+  },
+  "peerDependencies": {
+    "@stag-org/hero": "2.0.0-alpha.41",
+    "@stag-org/hero-core": "2.0.0-alpha.41"
+  },
+  "peerDependenciesMeta": {
+    "@stag-org/hero": {
+      "optional": true
+    },
+    "@stag-org/hero-core": {
+      "optional": true
+    }
   }
 }
