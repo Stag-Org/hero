@@ -120,7 +120,6 @@ export default class Hero extends AwaitedEventTarget<IHeroEvents> {
   readonly #clientPlugins: IClientPlugin[] = [];
   readonly #connectionToCore: ConnectionToHeroCore;
   readonly #didAutoCreateConnection: boolean = false;
-  #didInitializeClientPlugins = false;
   // created on the first command; null when core disconnected while creating it
   #coreSessionPromise?: Promise<CoreSession | Error | null>;
   // both set together with #coreSessionPromise, in #getCoreSessionOrReject
@@ -537,8 +536,9 @@ export default class Hero extends AwaitedEventTarget<IHeroEvents> {
       clientPlugins.push(clientPlugin);
       this.#options.dependencyMap[ClientPlugin.id] = ClientPlugin.coreDependencyIds || [];
     }
-    if (this.#didInitializeClientPlugins) {
-      this.#initializeClientPlugins(clientPlugins);
+    // A plugin method may itself be the first command that connects Hero.
+    for (const plugin of clientPlugins) {
+      plugin.onHero?.(this, this.#sendToActiveTab.bind(this));
     }
   }
 
@@ -763,7 +763,6 @@ export default class Hero extends AwaitedEventTarget<IHeroEvents> {
           if (!session) throw new CanceledPromiseError('No connection to Hero Core established.');
           try {
             this.#upstreamProxyLease?.onSessionCreated(session);
-            this.#initializeClientPlugins(this.#clientPlugins);
             this.#connected = true;
             session.once('close', () => {
               this.#connected = false;
@@ -811,13 +810,6 @@ export default class Hero extends AwaitedEventTarget<IHeroEvents> {
     this.#upstreamProxyLease = new HeroProxyLease(lease);
     this.#options.upstreamProxyUrl = lease.url;
     if (lease.exitCheck) this.#options.upstreamProxyExitCheck = lease.exitCheck;
-  }
-
-  #initializeClientPlugins(plugins: IClientPlugin[]): void {
-    this.#didInitializeClientPlugins = true;
-    for (const clientPlugin of plugins) {
-      if (clientPlugin.onHero) clientPlugin.onHero(this, this.#sendToActiveTab.bind(this));
-    }
   }
 
   async #sendToActiveTab(toPluginId: string, ...args: any[]): Promise<any> {
