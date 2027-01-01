@@ -246,3 +246,18 @@ test.each(['beforeHttpRequestBody', 'beforeHttpResponseBody'] as const)(
     expect(steps).toEqual([1, 2]);
   },
 );
+
+test('injected providers receive panel metadata and close exactly once', async () => {
+  const plugins = new Plugins({}, [], {});
+  const onClose = vi.fn();
+  const onDevtoolsPanelAttached = vi.fn();
+  plugins.hook({ onClose, onDevtoolsPanelAttached } as any);
+  const info = { targetId: 'panel' };
+  const session = {} as any;
+  const attach = plugins.onDevtoolsPanelAttached.bind(plugins) as (...args: any[]) => Promise<void>;
+  await attach(session, info);
+  plugins.onClose();
+  plugins.onClose();
+  expect.soft(onDevtoolsPanelAttached).toHaveBeenCalledWith(session, info);
+  expect(onClose).toHaveBeenCalledTimes(1);
+});

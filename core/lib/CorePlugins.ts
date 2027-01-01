@@ -55,13 +55,6 @@ export default class CorePlugins implements ICorePlugins {
     this.logger = agent.logger.createChild(module);
 
     for (const plugin of Object.values(corePluginsById)) {
-      const config = this.pluginConfigs[plugin.id];
-      // true shortcircuits and skips shouldActivate check, we also skip running the shouldActivate function.
-      const shouldActivate = (): boolean | undefined =>
-        plugin.shouldActivate?.(agent.emulationProfile, this.getSessionSummary(), config);
-      if (config !== true && (config === false || shouldActivate() === false)) {
-        continue;
-      }
       this.use(plugin);
     }
 
@@ -75,7 +68,6 @@ export default class CorePlugins implements ICorePlugins {
     } else {
       this.assertRequestedPluginsRegistered(corePluginPaths, dependencyMap);
     }
-    this.configure(agent.emulationProfile);
   }
 
   public cleanup(): void {
@@ -104,7 +96,7 @@ export default class CorePlugins implements ICorePlugins {
         ...args,
       );
     }
-    this.logger.warn(`Plugin (${toPluginId}) could not be found for command`);
+    throw new Error(`Plugin (${toPluginId}) is inactive or has no command handler`);
   }
 
   // ADDING PLUGINS TO THE STACK
@@ -113,6 +105,16 @@ export default class CorePlugins implements ICorePlugins {
     if (this.instanceById[CorePlugin.id]) return;
 
     const config = this.pluginConfigs[CorePlugin.id];
+    if (
+      config === false ||
+      (config !== true &&
+        CorePlugin.shouldActivate?.(
+          this.agent.emulationProfile,
+          this.getSessionSummary(),
+          config,
+        ) === false)
+    )
+      return;
     const corePlugin = new CorePlugin({
       emulationProfile: this.agent.emulationProfile,
       logger: this.logger,
@@ -121,7 +123,6 @@ export default class CorePlugins implements ICorePlugins {
       customConfig: typeof config === 'boolean' ? undefined : config,
       dataDir: this.dataDir,
     });
-    this.instances.push(corePlugin);
     this.instanceById[corePlugin.id] = corePlugin;
     this.agent.hook(corePlugin);
   }
@@ -146,7 +147,9 @@ export default class CorePlugins implements ICorePlugins {
     const missing: string[] = [];
     for (const [clientPluginId, corePluginIds] of Object.entries(dependencyMap)) {
       for (const corePluginId of corePluginIds) {
-        if (this.corePluginsById[corePluginId]) continue;
+        if (this.instanceById[corePluginId]) continue;
+        if (this.corePluginsById[corePluginId])
+          throw new Error(`Required plugin ${corePluginId} is inactive for ${clientPluginId}`);
         missing.push(`"${corePluginId}" (needed by client plugin "${clientPluginId}")`);
       }
     }
@@ -163,12 +166,15 @@ export default class CorePlugins implements ICorePlugins {
     for (const [clientPluginId, corePluginIds] of Object.entries(dependencyMap)) {
       for (const corePluginId of corePluginIds) {
         if (this.instanceById[corePluginId]) continue;
-        if (this.corePluginsById[corePluginId]) continue;
+        if (this.corePluginsById[corePluginId])
+          throw new Error(`Required plugin ${corePluginId} is inactive for ${clientPluginId}`);
         this.logger.info(`Dynamically requiring ${corePluginId} requested by ${clientPluginId}`);
         const Plugin = requirePlugins<ICorePluginClass>(corePluginId, PluginTypes.CorePlugin)[0];
         if (!Plugin) throw new Error(`Could not find ${corePluginId}`);
 
         this.use(Plugin);
+        if (!this.instanceById[Plugin.id])
+          throw new Error(`Required plugin ${corePluginId} is inactive for ${clientPluginId}`);
       }
     }
   }

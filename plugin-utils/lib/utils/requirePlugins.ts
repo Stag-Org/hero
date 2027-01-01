@@ -10,7 +10,6 @@ export default function requirePlugins<T = IPluginClass>(
   pluginType?: IPluginType,
 ): T[] {
   if (!byPath[path]) {
-    byPath[path] = [];
     byPath[path] = extractPlugins<T>(require(resolvePluginPath(path)));
   }
 
