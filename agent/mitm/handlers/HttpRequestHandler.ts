@@ -216,6 +216,22 @@ export default class HttpRequestHandler extends BaseHttpHandler {
     }
     // Node sends early hints only with a Link header, as they have no other use
     if (!hints.link) return;
+    // IncomingMessage joins duplicate Link fields, but writeEarlyHints expects individual values.
+    if (typeof hints.link === 'string') {
+      const links: string[] = [];
+      let start = 0;
+      let quoted = false;
+      for (let i = 0; i < hints.link.length; i++) {
+        const char = hints.link[i];
+        if (quoted && char === '\\') i++;
+        else if (char === '"') quoted = !quoted;
+        else if (char === ',' && !quoted && /^\s*</.test(hints.link.slice(i + 1))) {
+          links.push(hints.link.slice(start, i).trim());
+          start = i + 1;
+        }
+      }
+      if (start) hints.link = [...links, hints.link.slice(start).trim()];
+    }
 
     try {
       response.writeEarlyHints(hints);
@@ -334,6 +350,13 @@ export default class HttpRequestHandler extends BaseHttpHandler {
       context.responseTrailers = headers;
     });
 
+    if (
+      context.statusMessage &&
+      context.status === context.originalStatus &&
+      !('stream' in proxyToClientResponse)
+    ) {
+      proxyToClientResponse.statusMessage = context.statusMessage;
+    }
     proxyToClientResponse.writeHead(proxyToClientResponse.statusCode);
   }
 

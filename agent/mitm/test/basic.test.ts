@@ -575,11 +575,7 @@ describe('basic MitM tests', () => {
     const session = createSession(mitmServer);
 
     httpServer.server.on('upgrade', (request, socket, head) => {
-      // ensure header is stripped
-      expect(request.headers).toBeTruthy();
-      for (const key of Object.keys(session.getProxyCredentials())) {
-        expect(request.headers).not.toHaveProperty(key);
-      }
+      expect(request.headers).not.toHaveProperty('proxy-authorization');
 
       wsServer.handleUpgrade(request, socket as Socket, head, async (ws: WebSocket) => {
         ws.on('message', msg => {
@@ -660,6 +656,17 @@ describe('basic MitM tests', () => {
     expect(resourceType).toBe('Document');
     expect(response.remoteAddress).toContain(`${httpServer.port}`);
     expect(wasCached).toBe(false);
+    session.interceptorHandlers.push({
+      urls: [/\/local-only$/],
+      handlerFn: async (_url, _type, _request, res) => {
+        res.end('handled locally');
+        return true;
+      },
+    });
+    await expect(
+      Helpers.httpGet(`${httpServer.url}local-only`, proxyHost, proxyCredentials),
+    ).resolves.toBe('handled locally');
+    expect(onresponse.mock.calls.at(-1)?.[0].wasIntercepted).toBe(true);
     expect(onError).not.toHaveBeenCalled();
     mocks.HeadersHandler.determineResourceType.mockImplementation(async () => ({}) as any);
 

@@ -177,6 +177,7 @@ test('should support push streams', async () => {
   });
 
   const client = await createH2Connection('push-streams', server.baseUrl);
+  const pushedBodies: Record<string, Promise<Buffer>> = {};
   const pushRequestHeaders: {
     [path: string]: { requestHeaders: IHttpHeaders; responseHeaders?: IHttpHeaders };
   } = {};
@@ -189,6 +190,7 @@ test('should support push streams', async () => {
       rawHeaders: string[],
     ) => {
       const path = headers1[':path'] as string;
+      pushedBodies[path] = Helpers.readableToBuffer(stream);
       pushRequestHeaders[path] = { requestHeaders: parseRawHeaders(rawHeaders) };
       stream.on(
         'push',
@@ -205,6 +207,8 @@ test('should support push streams', async () => {
   const h2stream = client.request({ ':path': '/' });
   const buffer = await Helpers.readableToBuffer(h2stream);
   expect(buffer.toString()).toBe('H2 response');
+  expect((await pushedBodies['/push1']).toString()).toBe('Push1');
+  expect((await pushedBodies['/push2']).toString()).toBe('Push2');
   expect(pushRequestHeaders['/push1']).toBeTruthy();
   expect(pushRequestHeaders['/push2']).toBeTruthy();
   expect(pushRequestHeaders['/push2'].responseHeaders!['x-push-test']).toStrictEqual([

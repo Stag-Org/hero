@@ -74,7 +74,7 @@ export default class MitmProxy {
 
     this.httpServer = http.createServer({ insecureHTTPParser: true });
     this.events.on(this.httpServer, 'connect', this.onHttpConnect.bind(this));
-    this.events.on(this.httpServer, 'clientError', this.onClientError.bind(this, false));
+    this.events.on(this.httpServer, 'clientError', this.onClientError.bind(this));
     this.events.on(this.httpServer, 'request', this.onHttpRequest.bind(this, false));
     this.events.on(this.httpServer, 'upgrade', this.onHttpUpgrade.bind(this, false));
 
@@ -85,7 +85,14 @@ export default class MitmProxy {
 
     this.http2Server = http2.createSecureServer({ allowHTTP1: true });
     this.events.on(this.http2Server, 'session', this.onHttp2Session.bind(this));
-    this.events.on(this.http2Server, 'sessionError', this.onClientError.bind(this, true));
+    this.events.on(this.http2Server, 'sessionError', (error: Error) => {
+      // The second argument is a session. Node owns shutdown of its underlying socket.
+      if ((error as NodeJS.ErrnoException).code !== 'ECONNRESET')
+        log.error('Mitm.Http2.SessionError', {
+          sessionId: this.isolatedProxyForSessionId ?? null,
+          error,
+        });
+    });
     this.events.on(this.http2Server, 'request', this.onHttpRequest.bind(this, true));
     this.events.on(this.http2Server, 'upgrade', this.onHttpUpgrade.bind(this, true));
   }
@@ -300,7 +307,7 @@ export default class MitmProxy {
         clientToProxyRequest,
       });
     } catch (error) {
-      this.onClientError(false, error as Error, socket);
+      this.onClientError(error as Error, socket);
     }
   }
 
@@ -486,12 +493,11 @@ export default class MitmProxy {
     }
   }
 
-  private onClientError(isHttp2: boolean, error: Error, socket: net.Socket): void {
+  private onClientError(error: Error, socket: net.Socket): void {
     if ((error as any).code === 'ECONNRESET' || !socket.writable) {
       return;
     }
-    const kind = isHttp2 ? 'Http2.SessionError' : 'Http.ClientError';
-    log.error(`Mitm.${kind}`, {
+    log.error('Mitm.Http.ClientError', {
       sessionId: this.isolatedProxyForSessionId ?? null,
       error,
       socketAddress: socket.address(),

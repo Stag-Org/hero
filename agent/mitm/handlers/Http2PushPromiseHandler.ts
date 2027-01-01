@@ -159,8 +159,10 @@ export default class Http2PushPromiseHandler {
         });
 
         this.context.setState(ResourceState.ServerToProxyPushResponse);
+        this.context.responseBodySize = 0;
         for await (const chunk of serverToProxyPushStream) {
           if (proxyToClientPushStream.destroyed || serverToProxyPushStream.destroyed) return;
+          this.context.responseBodySize += Buffer.byteLength(chunk);
           cache.onResponseData(chunk);
           const canWriteMore = proxyToClientPushStream.write(chunk, err => {
             if (err) this.onHttp2PushError('Http2PushProxyToClient.WriteError', err);

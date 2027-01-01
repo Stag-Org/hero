@@ -3,6 +3,7 @@ import * as http2 from 'http2';
 import { ClientHttp2Session, Http2ServerRequest } from 'http2';
 import * as https from 'https';
 import * as http from 'http';
+import { isIP } from 'net';
 import MitmSocketSession from '@stag-org/unblocked-agent-mitm-socket/lib/MitmSocketSession';
 import IHttpHeaders from '@stag-org/unblocked-specification/agent/net/IHttpHeaders';
 import ITcpSettings from '@stag-org/unblocked-specification/agent/net/ITcpSettings';
@@ -182,7 +183,7 @@ export default class MitmRequestAgent {
       keylogPath: env.sslKeylogFile,
       debug: options.debug ?? env.isDebug,
     });
-    mitmSocket.dnsResolvedIp = ipIfNeeded ?? undefined;
+    mitmSocket.dnsResolvedIp = ipIfNeeded && isIP(ipIfNeeded) ? ipIfNeeded : undefined;
     mitmSocket.dnsLookupTime = dnsLookupTime;
     this.events.on(mitmSocket, 'connect', () =>
       session.emit('socket-connect', { socket: mitmSocket }),
