@@ -198,6 +198,12 @@ export default class Commands
     return details;
   }
 
+  public takeRemoteEventListener(listenerId: string): IRemoteListenerDetails | undefined {
+    const listener = this.listenersById.get(listenerId);
+    this.listenersById.delete(listenerId);
+    return listener;
+  }
+
   public getRemoteEventListener(listenerId: string): IRemoteListenerDetails | undefined {
     return this.listenersById.get(listenerId);
   }

@@ -26,3 +26,34 @@ test('objects without a value field retain their contents', () => {
       .result,
   ).toEqual(result);
 });
+
+test('displays screenshot bytes and keeps errors visible', () => {
+  const format = (result: unknown, resultType: string) =>
+    CommandFormatter.parseResult({ name: 'takeScreenshot', result, resultType } as any);
+  expect(format(Buffer.from('abc'), 'Buffer').result).toBe('data:image/png;base64,YWJj');
+  expect(format(new Error('failed'), 'Error')).toMatchObject({ isError: true, result: 'failed' });
+});
+
+test('keeps pointer metadata alongside wrapped values', () => {
+  expect(
+    CommandFormatter.parseResult({
+      name: 'execJsPath',
+      args: [['document']],
+      resultType: 'Object',
+      result: { value: 'text', nodePointer: { id: 9, type: 'Text' } },
+    } as any),
+  ).toMatchObject({ result: 'text', resultNodeIds: [9] });
+});
+
+test('finds the targeted interaction step and tolerates missing arguments', () => {
+  const parse = (args: unknown) => CommandFormatter.parseResult({ name: 'interact', args } as any);
+  expect(parse(null).resultNodeIds).toBeUndefined();
+  expect(
+    parse([
+      [
+        { command: 'move', mousePosition: [1, 2] },
+        { command: 'click', mousePosition: [42] },
+      ],
+    ]).resultNodeIds,
+  ).toEqual([42]);
+});

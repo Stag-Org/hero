@@ -121,7 +121,7 @@ export default class ConnectionToHeroClient
       // don't log timeouts when explicitly provided timeout (NOTE: doesn't cover goto)
       if (args && error instanceof TimeoutError) {
         for (const arg of args) {
-          if (arg && !Number.isNaN((arg as { timeoutMs?: number }).timeoutMs)) {
+          if (arg && Number.isFinite((arg as { timeoutMs?: number }).timeoutMs)) {
             shouldSkipLogging = true;
           }
         }
@@ -471,7 +471,13 @@ export default class ConnectionToHeroClient
       session.commands.presetMeta = commandMeta;
     }
 
-    return await commandRunner.runFn();
+    // Recorded commands consume the preset synchronously. Do not leave it for an unrelated call.
+    try {
+      return commandRunner.runFn();
+    } finally {
+      if (session && commandMeta && session.commands.presetMeta === commandMeta)
+        session.commands.presetMeta = null;
+    }
   }
 
   private disconnectIfInactive(): Promise<void> {

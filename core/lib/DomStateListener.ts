@@ -98,7 +98,7 @@ export default class DomStateListener extends TypedEventEmitter<IDomStateEvents>
     clearTimeout(this.checkInterval);
     if (this.isStopping) return;
     this.isStopping = true;
-    this.removeAllListeners('state');
+    this.removeAllListeners('updated');
     this.emit('resolved', {
       didMatch: result?.didMatch ?? false,
       error: result?.error,
