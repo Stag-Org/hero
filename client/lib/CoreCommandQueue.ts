@@ -2,6 +2,7 @@ import { AsyncLocalStorage } from 'async_hooks';
 import ISessionMeta from '@stag-org/hero-interfaces/ISessionMeta';
 import SourceLoader from '@stag-org/commons/lib/SourceLoader';
 import { CanceledPromiseError } from '@stag-org/commons/interfaces/IPendingWaitEvent';
+import Log from '@stag-org/commons/lib/Logger';
 import Queue from '@stag-org/commons/lib/Queue';
 import ICoreCommandRequestPayload from '@stag-org/hero-interfaces/ICoreCommandRequestPayload';
 import ISessionCreateOptions from '@stag-org/hero-interfaces/ISessionCreateOptions';
@@ -11,6 +12,8 @@ import ConnectionToHeroCore from '../connections/ConnectionToHeroCore';
 import { convertJsPathArgs } from './SetupAwaitedHandler';
 import ICommandCounter from '../interfaces/ICommandCounter';
 import CallsiteLocator from './CallsiteLocator';
+
+const { log } = Log(module);
 
 type IInterceptFn = (meta: ISessionMeta, command: string, ...args: any[]) => any;
 
@@ -150,16 +153,25 @@ export default class CoreCommandQueue {
       startTime: Date.now(),
     });
     if (this.internalState.commandsToRecord.length > 1000) {
-      this.flush().catch(() => null);
+      this.flushInBackground();
     } else if (!this.flushOnTimeout) {
-      this.flushOnTimeout = setTimeout(() => this.flush(), 1e3).unref();
+      this.flushOnTimeout = setTimeout(() => this.flushInBackground(), 1e3).unref();
     }
+  }
+
+  private flushInBackground(): void {
+    void this.flush().catch(error => {
+      log.warn('Output flush failed', { error, sessionId: this.meta?.sessionId ?? null });
+    });
   }
 
   public async flush(): Promise<void> {
     clearTimeout(this.flushOnTimeout);
     this.flushOnTimeout = undefined;
-    if (!this.internalState.commandsToRecord.length) return;
+    if (!this.internalState.commandsToRecord.length) {
+      await Promise.all(this.flushes);
+      return;
+    }
     const recordCommands = [...this.internalState.commandsToRecord];
     this.internalState.commandsToRecord.length = 0;
 
@@ -171,12 +183,13 @@ export default class CoreCommandQueue {
       args: [],
       recordCommands,
     });
-    this.flushes.push(flush);
-    // wait for all pending flushes
+    // Each request owns its cleanup, even if another request rejects first.
+    const tracked = flush.finally(() => {
+      const idx = this.flushes.indexOf(tracked);
+      if (idx >= 0) void this.flushes.splice(idx, 1);
+    });
+    this.flushes.push(tracked);
     await Promise.all(this.flushes);
-
-    const idx = this.flushes.indexOf(flush);
-    if (idx >= 0) void this.flushes.splice(idx, 1);
   }
 
   public async runOutOfBand<T>(command: string, ...args: any[]): Promise<T> {

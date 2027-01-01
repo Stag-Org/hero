@@ -109,3 +109,57 @@ test('an undelivered request rejects on disconnect', async () => {
   });
   await expect(q.sendRequest({})).rejects.toBeInstanceOf(DisconnectedError);
 });
+
+test('a failed output flush does not poison later writes', async () => {
+  const sendRequest = vi
+    .fn()
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValue(undefined);
+  const queue = new CoreCommandQueue(null, { sendRequest } as any, null, new CallsiteLocator());
+  queue.record({ command: 'first', args: [] });
+  await expect(queue.flush()).rejects.toThrow('offline');
+  queue.record({ command: 'second', args: [] });
+  await expect(queue.flush()).resolves.toBeUndefined();
+  expect(sendRequest).toHaveBeenCalledTimes(2);
+});
+
+test('a closing flush waits for an outstanding write with no new records', async () => {
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => {
+    release = resolve;
+  });
+  const queue = new CoreCommandQueue(
+    null,
+    { sendRequest: () => pending } as any,
+    null,
+    new CallsiteLocator(),
+  );
+  queue.record({ command: 'first', args: [] });
+  const first = queue.flush();
+  const done = vi.fn();
+  const closing = queue.flush().then(done);
+  await new Promise(setImmediate);
+  const premature = done.mock.calls.length;
+  release();
+  await Promise.all([first, closing]);
+  expect(premature).toBe(0);
+});
+
+test('a rejected timer write is handled before the next flush', async () => {
+  vi.useFakeTimers();
+  try {
+    const sendRequest = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('timer offline'))
+      .mockResolvedValue(undefined);
+    const queue = new CoreCommandQueue(null, { sendRequest } as any, null, new CallsiteLocator());
+    queue.record({ command: 'first', args: [] });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(sendRequest).toHaveBeenCalledTimes(1);
+    queue.record({ command: 'second', args: [] });
+    await queue.flush();
+    expect(sendRequest).toHaveBeenCalledTimes(2);
+  } finally {
+    vi.useRealTimers();
+  }
+});
