@@ -72,7 +72,7 @@ async function runMethod<T, TClass>(
   const result = await execJsPath<T>(coreFrame, awaitedOptions, path.toJSON());
   if (result?.nodePointer && !result.pathError) {
     if (assigned) {
-      return (result.nodePointer.iterableItems ?? []).map((node: INodePointer) =>
+      return ((result.nodePointer.iterableItems ?? []) as INodePointer[]).map(node =>
         createInstanceWithNodePointer(stateHandler, finalPath, awaitedOptions, node),
       ) as T;
     }
