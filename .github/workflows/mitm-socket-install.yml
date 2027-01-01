@@ -39,6 +39,7 @@ jobs:
           sparse-checkout: |
             .github/scripts
             agent/mitm-socket/install.js
+            agent/mitm-socket/package.dist.json
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
 
@@ -76,6 +77,8 @@ jobs:
         run: |
           mkdir smoke && cd smoke
           pnpm init > /dev/null
+          # Exercise the new release immediately, as in docker/install-hero.sh.
+          printf '%s\n' 'minimumReleaseAgeExclude:' "  - '@stag-org/*'" > pnpm-workspace.yaml
           # pnpm runs the package's install script (the binary download this checks) only when allowed
           pnpm add "@stag-org/unblocked-agent-mitm-socket@$VERSION" --allow-build=@stag-org/unblocked-agent-mitm-socket
 
@@ -102,7 +105,19 @@ jobs:
             curl -fsSL -o "$package_dir/connect.checksum" \
               "https://github.com/$GITHUB_REPOSITORY/releases/download/v$version/connect.checksum"
           fi
-          (cd "$package_dir" && node install.js)
+          # Verify the lifecycle entry from the candidate distribution before running it.
+          node - "$GITHUB_WORKSPACE/agent/mitm-socket/package.dist.json" "$package_dir/package.json" <<'NODE'
+          const fs = require('node:fs');
+          const [, , candidate, installed] = process.argv;
+          const { postinstall } = require(candidate).scripts;
+          require('node:assert/strict').equal(postinstall, 'node install.js');
+          const manifest = require(installed);
+          manifest.scripts = { postinstall };
+          // Break any hard link into the pnpm store before editing this copy.
+          fs.unlinkSync(installed);
+          fs.writeFileSync(installed, JSON.stringify(manifest));
+          NODE
+          (cd "$package_dir" && npm run postinstall)
           ls -la "$package_dir"/dist/*/
 
       - name: Connect with the binary this commit's install.js downloaded
