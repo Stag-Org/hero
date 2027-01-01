@@ -2,7 +2,7 @@
 
 > Resource requests are the raw underlying http request details made to access a resource.
 
-Instances of this class are associated with a resource returned from [`tab.waitForResource`](../advanced-client/tab.md##wait-for-resource), listening for resources [`tab.on('resource')`](../advanced-client/tab.md#resource-event) or from the initial window document load.
+Instances of this class are associated with a resource returned from [`tab.waitForResource`](../advanced-client/tab.md#wait-for-resource), listening for resources [`tab.on('resource')`](../advanced-client/tab.md#resource-event) or from the initial window document load.
 
 ## Properties
 

@@ -1,6 +1,6 @@
 # [AwaitedDOM](../basic-client/awaited-dom) <span>/</span> HTMLHyperlinkElementUtils
 
-<div class='overview'><strong>This is an experimental technology</strong><br>Check the <a href="#Browser_compatibility">Browser compatibility table</a> carefully before using this in production.</div>
+<div class='overview'><strong>This is an experimental technology</strong><br>Check support for the hyperlink properties you need in each target browser.</div>
 
 ## Properties
 

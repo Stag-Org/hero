@@ -14,7 +14,7 @@
   window.addEventListener('hashchange', scrollToHash);
   scrollToHash();
 
-  const input = document.getElementById('search');
+  const input = document.getElementById('docs-search-input');
   const results = document.getElementById('results');
   let selected = -1;
 
@@ -88,13 +88,17 @@
   function move(step) {
     const links = [...results.querySelectorAll('a')];
     if (!links.length) return;
-    selected = (selected + step + links.length) % links.length;
+    selected =
+      selected === -1 && step < 0
+        ? links.length - 1
+        : (selected + step + links.length) % links.length;
     links.forEach((a, i) => a.classList.toggle('selected', i === selected));
     links[selected].scrollIntoView({ block: 'nearest' });
   }
 
   input.addEventListener('input', show);
   input.addEventListener('keydown', event => {
+    if (results.hidden && event.key !== 'Escape') return;
     if (event.key === 'ArrowDown') move(1);
     else if (event.key === 'ArrowUp') move(-1);
     else if (event.key === 'Escape') {
@@ -115,7 +119,10 @@
     }
   });
   document.addEventListener('click', event => {
-    if (!event.target.closest('.search')) results.hidden = true;
+    if (!event.target.closest('.search')) {
+      results.hidden = true;
+      selected = -1;
+    }
   });
 
   // docs:dev only: reload when a file in docs/ changes
