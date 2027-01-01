@@ -7,6 +7,7 @@
  */
 import '../lib/doubleAgentEnv';
 import * as Fs from 'fs';
+import { randomUUID } from 'crypto';
 import * as Os from 'os';
 import * as Path from 'path';
 import { Helpers, Hero } from '@stag-org/hero-testing';
@@ -37,7 +38,7 @@ const profileId = 'windows-11';
 const poolPluginIds = ['browser-fingerprints', 'tls-clienthello', 'http2-session'];
 
 describeSuite('DoubleAgent pool', () => {
-  const workDir = Path.join(Os.tmpdir(), `hero-stealth-score-pool-${process.pid}`);
+  const workDir = Path.join(Os.tmpdir(), 'hero-work-' + randomUUID());
   let report: IPoolReport;
   let runErrors: string[] = [];
   let collectServer: CollectServer;

@@ -6,7 +6,7 @@
 #   powershell -File research\stealth-score\scripts\run-on-this-machine.ps1
 #
 # - Everything is served by the tests on this machine (127.0.0.1); no bot-protected site is contacted.
-# - Reports go to research\stealth-score\reports\<date>-windows\ (gitignored). Keep them local.
+# - Reports go to research\stealth-score\reports\<date>-windows-<run>\ (gitignored). Keep them local.
 # - Needs: git, openssl (Git for Windows has one), and DoubleAgent's four host names on 127.0.0.1 (the script prints
 #   the line to add).
 $ErrorActionPreference = 'Stop'
@@ -66,7 +66,8 @@ if ($wrong.Count) {
 }
 
 # 3. Run both suites. DoubleAgent's creates its own certificate, with openssl.
-$reports = Join-Path $research ("stealth-score\reports\{0}-windows" -f (Get-Date -Format 'yyyy-MM-dd'))
+$reports = Join-Path $research ("stealth-score\reports\{0}-windows-{1}" -f (Get-Date -Format 'yyyy-MM-dd'), [guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $reports -Force | Out-Null
 $status = 0
 $env:HERO_STEALTH_SCORE = '1'
 $env:NODE_ENV = 'test'
@@ -88,6 +89,7 @@ Write-Host ''
 foreach ($file in @('summary.txt', 'doubleagent-summary.txt')) {
   $path = Join-Path $reports $file
   if (Test-Path $path) { Get-Content $path; Write-Host '' }
+  else { Write-Warning "Missing summary $file for this run"; $status = 1 }
 }
 Write-Host "Full reports (keep them local): $reports"
 exit $status

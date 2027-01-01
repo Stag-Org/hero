@@ -15,6 +15,7 @@
  */
 import '../lib/doubleAgentEnv';
 import * as Fs from 'fs';
+import { randomUUID } from 'crypto';
 import * as Os from 'os';
 import * as Path from 'path';
 import CollectServer from '@double-agent/collect-controller/lib/Server';
@@ -72,7 +73,7 @@ const pluginIds = [
 const detector = { id: 'doubleagent', informational: false, reportsFailuresOnly: true };
 
 describeSuite('DoubleAgent', () => {
-  const workDir = Path.join(Os.tmpdir(), `hero-stealth-score-doubleagent-${process.pid}`);
+  const workDir = Path.join(Os.tmpdir(), 'hero-work-' + randomUUID());
   let engine: BrowserEngine;
   let userAgentIds: string[];
   const results: {

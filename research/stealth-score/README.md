@@ -117,7 +117,7 @@ powershell -File research\stealth-score\scripts\run-on-this-machine.ps1      # W
 
 The script finds or fetches the real Chrome profiles, checks the four host names
 (it says how to add them, and doesn't edit the hosts file itself), then runs both suites. Reports go to
-`stealth-score/reports/<date>-<os>/`. There is no network namespace on these machines: the pages are still served
+`stealth-score/reports/<date>-<os>-<run>/`. There is no network namespace on these machines: the pages are still served
 locally, and no bot-protected site is contacted. The baseline is kept for the Linux job, so an entry that passes here
 shows as "now passing" without being fixed on Linux: read these runs as reports, not as a gate.
 
