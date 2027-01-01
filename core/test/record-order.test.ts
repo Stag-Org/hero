@@ -119,3 +119,41 @@ test('a frame ID allocated before recording still gets one full node record', as
     [null, null],
   ]);
 });
+
+test.each(['paint', 'flush'])('record a replacement document on %s', async trigger => {
+  const tab = await openLocal();
+  const source = readFileSync(require.resolve('../injected-scripts/pageEventsRecorder'), 'utf8');
+  const result = await tab.getJsValue(
+    `(() => {
+      const exports = {}, callbackName = 'test', records = [];
+      const callback = (_, data) => records.push(...JSON.parse(data)[0]);
+      const ids = new Map();
+      const NodeTracker = {
+        has: node => ids.has(node),
+        getNodeId: node => ids.get(node),
+        track(node) {
+          if (!ids.has(node)) ids.set(node, ids.size + 1);
+          return ids.get(node);
+        }
+      };
+      const fresh = () => window.document.implementation.createHTMLDocument();
+      let document = fresh();
+      window.PaintEvents = {};
+      ${source}
+      const paint = () => window.PaintEvents.onEventCallbackFn('FirstContentfulPaint', Date.now());
+      if ('${trigger}' === 'flush') paint();
+      document = fresh();
+      document.body.innerHTML = '<h1>Parent</h1><iframe name="subframe"></iframe>';
+      if ('${trigger}' === 'paint') paint();
+      window.flushPageRecorder('first');
+      document.body.append(document.createElement('article'));
+      window.flushPageRecorder('again');
+      return {
+        documents: records.filter(([action]) => action === 0).length,
+        nodes: records.map(([, node]) => node.tagName).filter(tag => ['H1', 'IFRAME', 'ARTICLE'].includes(tag))
+      };
+    })()`,
+    { world: 'main' },
+  );
+  expect(result).toEqual({ documents: 2, nodes: ['H1', 'IFRAME', 'ARTICLE'] });
+});
