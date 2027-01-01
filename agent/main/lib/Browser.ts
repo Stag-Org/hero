@@ -225,6 +225,10 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
 
         if (this.engine.isHeaded)
           this.preferencesInterceptor = new DevtoolsPreferences(this.engine);
+        // An attempt may still fail after the version handshake. A disconnect before
+        // startup commits belongs to that attempt and can still be retried.
+        if (this.connection.isClosed) throw new Error('Chrome disconnected during startup');
+        this.connection.once('disconnected', this.emit.bind(this, 'close'));
         browserProcess.once('close', () => this.emit('close'));
 
         this.launchPromise.resolve();
@@ -472,8 +476,6 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
       discover: true,
     });
     this.version = await this.devtoolsSession.send('Browser.getVersion');
-
-    this.connection?.once('disconnected', this.emit.bind(this, 'close'));
   }
 
   /**
