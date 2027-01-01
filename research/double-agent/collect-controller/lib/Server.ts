@@ -5,7 +5,7 @@ import Config from '@double-agent/config';
 import IUserAgentToTest, {
   UserAgentToTestPickType,
 } from '@double-agent/config/interfaces/IUserAgentToTest';
-import { createHash, timingSafeEqual } from 'crypto';
+import { createHash, timingSafeEqual, randomUUID } from 'crypto';
 import { createWriteStream, promises as Fs } from 'fs';
 import * as http from 'http';
 import { isIP } from 'net';
@@ -33,6 +33,8 @@ interface IActiveUser {
   isBasic?: boolean;
   // files being written: downloads and deletes wait for them
   pendingWrites: Set<Promise<void>>;
+  latest: Map<string, Promise<void>>;
+  failures: Map<string, Error>;
 }
 
 export interface IServerOptions {
@@ -41,7 +43,7 @@ export interface IServerOptions {
   // the address to listen on. Default: DA_CONTROLLER_LISTEN_HOST, else every interface when there is a token and
   // 127.0.0.1 when there isn't
   host?: string;
-  // where profiles are written, one folder per user id. Emptied when the server starts.
+  // where profiles are written, one folder per user id. Use a new directory for each controller.
   dataDir?: string;
 }
 
@@ -62,6 +64,7 @@ export default class Server {
   private readonly routeMetaByRegexp: Map<RegExp, any> = new Map();
   private readonly tokenDigest: Buffer | null;
   private readonly host: string | undefined;
+  private readonly history = new WeakMap<IAssignment, Session['requests']>();
   private readonly dataDir: string;
   private realDataDir: string;
   private favicon: Buffer;
@@ -84,7 +87,7 @@ export default class Server {
     this.host =
       options.host ?? Config.collect.controllerListenHost ?? (token ? undefined : '127.0.0.1');
     this.dataDir = Path.resolve(
-      options.dataDir ?? Path.join(Os.tmpdir(), 'double-agent-download-data'),
+      options.dataDir ?? Path.join(Os.tmpdir(), 'double-agent-' + randomUUID()),
     );
     this.httpServer = new http.Server(this.handleRequest.bind(this));
 
@@ -268,6 +271,8 @@ export default class Server {
 
     const activeScraper = createActiveUser(userId);
     for (const assignment of await buildAllAssignments(userAgentsToTest)) {
+      if (activeScraper.assignmentsById.has(assignment.id))
+        return sendJson(res, { message: 'Duplicate assignment ID' }, 400);
       activeScraper.assignmentsById.set(assignment.id, assignment);
     }
     this.activeUsersById.set(userId, activeScraper);
@@ -304,6 +309,7 @@ export default class Server {
       assignment.userAgentString,
     );
     assignment.sessionId = session.id;
+    this.history.set(assignment, session.requests);
     assignment.pagesByPlugin = session.generatePages();
 
     session.onSavePluginProfile = (plugin: Plugin, data: any, filenameSuffix: string) => {
@@ -334,8 +340,8 @@ export default class Server {
     const assignment = activeScraper?.assignmentsById.get(assignmentId);
     if (!assignment) return sendJson(res, { message: 'Assignment not found' }, 500);
 
-    this.saveMetaFiles(activeScraper, assignment);
-    await waitForWrites(activeScraper);
+    this.saveMetaFiles(activeScraper, assignment, this.collect.getSession(assignment.sessionId));
+    await waitForWrites(activeScraper, assignment.id);
     const session = this.collect.getSession(assignment.sessionId);
     try {
       const profilesDir = await this.userPath(
@@ -355,7 +361,7 @@ export default class Server {
     activeScraper.assignmentsById.delete(assignmentId);
     const isLastAssignment = activeScraper.assignmentsById.size === 0;
     if (isLastAssignment) this.activeUsersById.delete(userId);
-    await waitForWrites(activeScraper);
+    await waitForWrites(activeScraper, assignment.id);
     // what was sent stays on this machine no longer; once the user is gone, nothing can download the rest
     const removePath = isLastAssignment
       ? await this.userPath(activeScraper)
@@ -426,12 +432,13 @@ export default class Server {
     const dirParts = assignmentDirParts(assignment);
     this.saveFile(activeScraper, dirParts, 'assignment.json', assignment);
     // when each page was requested, for how fast a scraper goes over time (paths only: no addresses or hosts)
-    if (session?.requests?.length) {
+    const history = session?.requests ?? this.history.get(assignment);
+    if (history?.length) {
       this.saveFile(
         activeScraper,
         dirParts,
         'requests.json',
-        session.requests.map(x => ({
+        history.map(x => ({
           time: x.time,
           path: new URL(x.url, 'https://x').pathname,
           resourceType: x.resourceType,
@@ -449,37 +456,64 @@ export default class Server {
     fileName: string,
     data: any,
   ): void {
-    const write = this.writeFile(activeScraper, dirParts, fileName, data).catch(error => {
-      console.log('ERROR trying to save file', { dirParts, fileName, error });
-    });
+    const key = JSON.stringify([...dirParts, fileName]);
+    const prior = activeScraper.latest.get(key) ?? Promise.resolve();
+    let json: string;
+    try {
+      json = JSON.stringify(data, null, 2);
+      if (json === undefined) throw new Error('No profile data');
+    } catch (error) {
+      activeScraper.latest.delete(key);
+      activeScraper.failures.set(key, error as Error);
+      return;
+    }
+    const write = prior
+      .then(() => this.writeFile(activeScraper, dirParts, fileName, json))
+      .then(
+        () => {
+          if (activeScraper.latest.get(key) === write) activeScraper.failures.delete(key);
+        },
+        error => {
+          activeScraper.failures.set(key, error);
+        },
+      );
     activeScraper.pendingWrites.add(write);
-    void write.then(() => activeScraper.pendingWrites.delete(write));
+    activeScraper.latest.set(key, write);
+    void write.then(() => {
+      activeScraper.pendingWrites.delete(write);
+      if (activeScraper.latest.get(key) === write) activeScraper.latest.delete(key);
+    });
   }
 
   private async writeFile(
     activeScraper: IActiveUser,
     dirParts: string[],
     fileName: string,
-    data: any,
+    json: string,
   ): Promise<void> {
     const dirPath = await this.userPath(activeScraper, ...dirParts);
     // only this user can read the profiles
     await Fs.mkdir(dirPath, { recursive: true, mode: 0o700 });
     await this.userPath(activeScraper, ...dirParts);
 
-    const json = JSON.stringify(data, null, 2);
     // greater than 1mb
     if (Buffer.byteLength(json) > 1 * MB) fileName += '.gz';
     const filePath = Path.resolve(dirPath, fileName);
     assertInside(dirPath, filePath);
-    if (fileName.endsWith('.gz')) {
-      await pipeline(
-        new PassThrough().end(json),
-        createGzip(),
-        createWriteStream(filePath, { mode: 0o600 }),
-      );
-    } else {
-      await Fs.writeFile(filePath, json, { mode: 0o600 });
+    const staging = Path.join(dirPath, '.' + randomUUID());
+    const compressed = fileName.endsWith('.gz');
+    try {
+      if (compressed)
+        await pipeline(
+          new PassThrough().end(json),
+          createGzip(),
+          createWriteStream(staging, { flags: 'wx', mode: 0o600 }),
+        );
+      else await Fs.writeFile(staging, json, { flag: 'wx', mode: 0o600 });
+      await Fs.rename(staging, filePath);
+      await Fs.rm(compressed ? filePath.slice(0, -3) : filePath + '.gz', { force: true });
+    } finally {
+      await Fs.rm(staging, { force: true });
     }
     console.log(`SAVED ${filePath}`);
   }
@@ -494,10 +528,10 @@ export default class Server {
     return path;
   }
 
-  // Empties the data folder (what an earlier run left) and lets only this user read it.
+  // Only a newly created folder belongs to this controller.
   private async prepareDataDir(): Promise<void> {
-    await Fs.rm(this.dataDir, { recursive: true, force: true });
-    await Fs.mkdir(this.dataDir, { recursive: true, mode: 0o700 });
+    await Fs.mkdir(Path.dirname(this.dataDir), { recursive: true });
+    await Fs.mkdir(this.dataDir, { mode: 0o700 });
     const stats = await Fs.lstat(this.dataDir);
     if (!stats.isDirectory() || (process.getuid && stats.uid !== process.getuid())) {
       throw new Error(`${this.dataDir} must be a folder that this user owns`);
@@ -508,12 +542,24 @@ export default class Server {
 }
 
 function createActiveUser(id: string): IActiveUser {
-  return { id, assignmentsById: new Map(), pendingWrites: new Set() };
+  return {
+    id,
+    assignmentsById: new Map(),
+    pendingWrites: new Set(),
+    latest: new Map(),
+    failures: new Map(),
+  };
 }
 
-async function waitForWrites(activeScraper: IActiveUser): Promise<void> {
+async function waitForWrites(activeScraper: IActiveUser, assignmentId?: string): Promise<void> {
   // a write can start while others finish
   while (activeScraper.pendingWrites.size) await Promise.all([...activeScraper.pendingWrites]);
+  if (
+    [...activeScraper.failures.keys()].some(
+      key => !assignmentId || JSON.parse(key)[1] === assignmentId,
+    )
+  )
+    throw new Error('Profile persistence failed');
 }
 
 function sha256(value: string): Buffer {
@@ -606,15 +652,15 @@ function assignmentDirParts(assignment: IAssignment): string[] {
 }
 
 async function pipeDirToStream(dirPath: string, res: http.ServerResponse): Promise<void> {
-  const entries = (await Fs.readdir(dirPath).catch(error => {
-    if (error.code === 'ENOENT') return [] as string[];
-    throw error;
-  })).filter(
-    x => !x.startsWith('.'),
-  );
+  const entries = (
+    await Fs.readdir(dirPath).catch(error => {
+      if (error.code === 'ENOENT') return [] as string[];
+      throw error;
+    })
+  ).filter(x => !x.startsWith('.'));
   res.writeHead(200, { 'content-type': 'application/gzip' });
   if (!entries.length) {
-    await pipeline(new PassThrough().end(emptyTarGz),res);
+    await pipeline(new PassThrough().end(emptyTarGz), res);
     return;
   }
   await pipeline(

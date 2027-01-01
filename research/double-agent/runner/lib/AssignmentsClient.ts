@@ -28,6 +28,7 @@ export default class AssignmentsClient {
         .pipe(
           Tar.extract({
             cwd: filesDir,
+            strict: true,
             preserveOwner: false,
           }),
         )
@@ -50,6 +51,7 @@ export default class AssignmentsClient {
         .pipe(
           Tar.extract({
             cwd: filesDir,
+            strict: true,
             preserveOwner: false,
           }),
         )

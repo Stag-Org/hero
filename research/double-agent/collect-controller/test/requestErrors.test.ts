@@ -1,11 +1,12 @@
-import { existsSync, promises as Fs } from 'fs';
+import * as Os from 'os';
+import * as Path from 'path';
+import { promises as Fs } from 'fs';
 import * as http from 'http';
 import { AddressInfo } from 'net';
 import Server from '../lib/Server';
 
 const userId = `request-errors-${process.pid}`;
-const downloadDir = '/tmp/double-agent-download-data';
-const hadDownloadDir = existsSync(downloadDir);
+let downloadDir: string;
 let server: Server;
 let port: number;
 
@@ -23,16 +24,15 @@ beforeAll(async () => {
     },
     async shutdown() {},
   };
-  server = new Server(collect, 0);
+  downloadDir = await Fs.mkdtemp(Path.join(Os.tmpdir(), 'controller-errors-'));
+  server = new Server(collect, 0, { dataDir: Path.join(downloadDir, 'profiles') });
   await server.start();
   port = ((server as any).httpServer.address() as AddressInfo).port;
 });
 
 afterAll(async () => {
   await server?.close();
-  // the assignment.json files the downloads wrote
-  await Fs.rm(`${downloadDir}/${userId}`, { recursive: true, force: true });
-  if (!hadDownloadDir) await Fs.rm(downloadDir, { recursive: true, force: true });
+  if (downloadDir) await Fs.rm(downloadDir, { recursive: true, force: true });
 });
 
 test('answers a download for an unknown user', async () => {
