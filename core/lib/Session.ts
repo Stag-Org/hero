@@ -812,7 +812,7 @@ export default class Session
     void this.agent?.close()?.catch(() => null);
     if (this.db) {
       void this.sessionRegistry
-        .close(this.id, this.options.sessionPersistence === false)
+        .close(this.id, this.options.sessionPersistence === false, this.db.path)
         .catch(() => null);
     }
   }

@@ -19,6 +19,19 @@ export default class DefaultSessionRegistry implements ISessionRegistry {
 
   public create(sessionId: string, customPath?: string): SessionDb {
     const dbPath = this.resolvePath(sessionId, customPath);
+    // Reserve a new recording atomically. Readers and live resumes use get/retain.
+    try {
+      Fs.closeSync(Fs.openSync(dbPath, 'wx'));
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'EEXIST') {
+        throw new Error(
+          'A recording already exists for session ' +
+            sessionId +
+            '. Use a new session id or resume the existing recording.',
+        );
+      }
+      throw error;
+    }
     const db = new SessionDb(sessionId, dbPath);
     this.byPath[dbPath] = { db, connections: 1 };
     return db;
@@ -79,7 +92,8 @@ export default class DefaultSessionRegistry implements ISessionRegistry {
       entry.db.close();
       if (entry.deleteRequested) {
         try {
-          await Fs.promises.rm(entry.db.path);
+          // Finish deletion before a synchronous creation retry can reserve the same path.
+          Fs.rmSync(entry.db.path);
         } catch {}
       }
     } else if (!entry.db?.readonly) {

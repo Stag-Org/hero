@@ -232,7 +232,7 @@ export default class ConnectionToHeroClient
 
   public async createSession(
     options: ISessionCreateOptions = {},
-  ): Promise<ISessionMeta & { sessionToken: string }> {
+  ): Promise<ISessionMeta & { sessionToken: string; lastCommandId?: number }> {
     if (this.disconnectPromise) throw new Error('Connection closed');
     clearTimeout(this.autoShutdownTimer);
     const core = this.requireCore();
@@ -313,6 +313,7 @@ export default class ConnectionToHeroClient
       sessionId: session.id,
       frameId: tab?.mainFrameId,
       sessionToken: session.sessionToken,
+      ...(session.commands.lastId ? { lastCommandId: session.commands.lastId } : {}),
     };
   }
 

@@ -57,7 +57,7 @@ export default class CoreSession
   private closingPromise: Promise<{ didKeepAlive: boolean; message?: string }> | null = null;
 
   constructor(
-    sessionMeta: ITabSessionMeta & { sessionToken: string },
+    sessionMeta: ITabSessionMeta & { sessionToken: string; lastCommandId?: number },
     connectionToCore: ConnectionToHeroCore,
     options: ISessionCreateOptions,
     callsiteLocator: CallsiteLocator,
@@ -68,6 +68,7 @@ export default class CoreSession
     const { sessionId, sessionToken } = sessionMeta;
     this.sessionId = sessionId;
     this.sessionToken = sessionToken;
+    this.commandId = sessionMeta.lastCommandId ?? 0;
     this.sessionName = sessionName;
     this.callsiteLocator = callsiteLocator;
     this.meta = {
