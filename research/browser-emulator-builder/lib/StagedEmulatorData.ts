@@ -19,6 +19,7 @@ export default class StagedEmulatorData {
     'window-navigator.json',
   ];
 
+  private keepForRecovery = false;
   private readonly stagingRoot: string;
   private readonly staged: { realDir: string; stageDir: string; hasEngine: boolean }[] = [];
 
@@ -56,15 +57,41 @@ export default class StagedEmulatorData {
     if (problems.length) {
       throw new Error(`The generated emulator data is incomplete:\n- ${problems.join('\n- ')}`);
     }
-    for (const { realDir, stageDir } of this.staged) {
-      const previous = `${stageDir}.previous`;
-      if (Fs.existsSync(realDir)) Fs.renameSync(realDir, previous);
-      Fs.renameSync(stageDir, realDir);
+    const moved: { realDir: string; stageDir: string; previous?: string; installed: boolean }[] =
+      [];
+    try {
+      for (const { realDir, stageDir } of this.staged) {
+        const previous = Fs.existsSync(realDir) ? stageDir + '.previous' : undefined;
+        if (previous) Fs.renameSync(realDir, previous);
+        const step = { realDir, stageDir, previous, installed: false };
+        moved.push(step);
+        Fs.renameSync(stageDir, realDir);
+        step.installed = true;
+      }
+    } catch (error) {
+      const failures: unknown[] = [];
+      for (const step of moved.reverse()) {
+        try {
+          if (step.installed) Fs.renameSync(step.realDir, step.stageDir);
+          if (step.previous) Fs.renameSync(step.previous, step.realDir);
+        } catch (rollbackError) {
+          failures.push(rollbackError);
+        }
+      }
+      if (failures.length) {
+        this.keepForRecovery = true;
+        throw new AggregateError(
+          [error, ...failures],
+          'Restore incomplete. Retained staged files in ' + this.stagingRoot,
+        );
+      }
+      throw error;
     }
     this.discard();
   }
 
   public discard(): void {
+    if (this.keepForRecovery) return;
     Fs.rmSync(this.stagingRoot, { recursive: true, force: true });
   }
 
