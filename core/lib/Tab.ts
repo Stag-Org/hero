@@ -498,7 +498,7 @@ export default class Tab
   public findStorageChange(
     filter: Omit<IStorageChangesEntry, 'tabId' | 'timestamp' | 'value' | 'meta'>,
   ): IStorageChangesEntry {
-    return this.session.db.storageChanges.findChange(this.id, filter);
+    return this.session.db.storageChanges.findChange(this.id, filter, 'latest');
   }
 
   /////// DELEGATED FNS ////////////////////////////////////////////////////////////////////////////////////////////////
