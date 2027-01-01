@@ -53,3 +53,11 @@ for (const limit of [5, 100, 256])
     expect(outline).not.toMatch(/\[ref=\d*$/);
     if (limit >= 100) expect(refs).toBeGreaterThan(0);
   });
+
+test('uses ARIA heading levels and ignores false current markers', async () => {
+  const { outline } = await snapshot(
+    '<div role="heading" aria-level="4">Chapter</div><button aria-current="false">Go</button>',
+  );
+  expect(outline).toContain('level=4');
+  expect(outline).not.toContain('selected');
+});

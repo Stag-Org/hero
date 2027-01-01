@@ -114,7 +114,11 @@ export const snapshotScript = `(function heroMcpSnapshot(options) {
 
   function stateOf(el, role) {
     const state = [];
-    if (role === 'heading') state.push('level=' + el.tagName[1]);
+    if (role === 'heading') {
+      const level = Number(el.getAttribute('aria-level'));
+      const fallback = /^H[1-6]$/.test(el.tagName) ? el.tagName[1] : 2;
+      state.push('level=' + (Number.isInteger(level) && level > 0 ? level : fallback));
+    }
     if (role === 'checkbox' || role === 'radio' || role === 'switch') {
       const checked = 'checked' in el ? el.checked : el.getAttribute('aria-checked') === 'true';
       const mixed = el.indeterminate || el.getAttribute('aria-checked') === 'mixed';
@@ -123,7 +127,8 @@ export const snapshotScript = `(function heroMcpSnapshot(options) {
     if (el.matches(':disabled') || el.disabled || el.getAttribute('aria-disabled') === 'true') state.push('disabled');
     const expanded = el.getAttribute('aria-expanded');
     if (expanded) state.push(expanded === 'true' ? 'expanded' : 'collapsed');
-    if (el.getAttribute('aria-selected') === 'true' || el.getAttribute('aria-current')) {
+    const current = el.getAttribute('aria-current');
+    if (el.getAttribute('aria-selected') === 'true' || (current && current.toLowerCase() !== 'false')) {
       state.push('selected');
     }
     if (el.required) state.push('required');

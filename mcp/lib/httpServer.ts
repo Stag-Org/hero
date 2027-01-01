@@ -68,7 +68,20 @@ export default async function startHttpServer(
         return;
       }
       const sessionId = req.headers['mcp-session-id'] as string;
-      const body = req.method === 'POST' ? await readJson(req) : undefined;
+      let body: unknown;
+      try {
+        body = req.method === 'POST' ? await readJson(req) : undefined;
+      } catch (error) {
+        if (!(error instanceof SyntaxError)) throw error;
+        res.writeHead(400, { 'content-type': 'application/json' }).end(
+          JSON.stringify({
+            jsonrpc: '2.0',
+            id: null,
+            error: { code: -32700, message: 'Parse error' },
+          }),
+        );
+        return;
+      }
       if (shuttingDown) {
         res.writeHead(503).end();
         return;

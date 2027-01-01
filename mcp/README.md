@@ -128,11 +128,18 @@ The model can't change any of this. `--config` takes a JSON file:
 ## From code
 
 ```js
-const { createHeroMcpServer, startHttpServer } = require('@stag-org/hero-mcp');
-const { StdioServerTransport } = require('@modelcontextprotocol/sdk/server/stdio.js');
+async function main() {
+  const { createHeroMcpServer } = require('@stag-org/hero-mcp');
+  const { StdioServerTransport } = require('@modelcontextprotocol/sdk/server/stdio.js');
 
-const { server } = createHeroMcpServer({ allowDomains: ['example.com'], maxPages: 20 });
-await server.connect(new StdioServerTransport());
+  const { server } = createHeroMcpServer({ allowDomains: ['example.com'], maxPages: 20 });
+  await server.connect(new StdioServerTransport());
+}
+
+main().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});
 ```
 
 `htmlToMarkdown`, `pageHtmlScript` and `snapshotScript` are exported for use in your own Hero scripts:
