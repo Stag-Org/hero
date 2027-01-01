@@ -180,6 +180,8 @@ export default class Pool extends TypedEventEmitter<{
       }
       checkOwner();
       const browser = new Browser(engine, hooks, launchArgs);
+      await browser.configuration;
+      if (this.isClosing) throw new CanceledPromiseError('Browser pool shutting down');
 
       for (const existingBrowser of this.browsersById.values()) {
         const agents = this.agentsByBrowserId[existingBrowser.id] ?? 0;
