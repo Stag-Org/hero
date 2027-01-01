@@ -191,3 +191,54 @@ it('keeps failed tab creation out of live tabs and closes sessions on initializa
   ).toHaveLength(2);
   await connectionToCore.disconnect();
 });
+
+it('does not create an unclosable session after close', async () => {
+  const connectionToCore = new MockConnectionToCore(defaultMockedPayload);
+  const hero = new Hero({ connectionToCore });
+  await hero.close();
+  await expect(hero.connect()).rejects.toThrow(/closed/);
+  await connectionToCore.disconnect();
+});
+it('uses the default resource intercepts unless overridden', async () => {
+  const connectionToCore = new MockConnectionToCore(defaultMockedPayload);
+  const before = Hero.defaults.interceptedResources;
+  const create = vi.spyOn(connectionToCore, 'createSession');
+  try {
+    Hero.defaults.interceptedResources = [{ url: 'https://example.test' } as any];
+    const hero = new Hero({ connectionToCore });
+    await hero.connect();
+    expect(create.mock.calls[0][0].interceptedResources).toEqual(
+      Hero.defaults.interceptedResources,
+    );
+    await hero.close();
+  } finally {
+    Hero.defaults.interceptedResources = before;
+    await connectionToCore.disconnect();
+  }
+});
+it('disconnects an owned connection after failed shutdown', async () => {
+  const connection = new MockConnectionToCore(defaultMockedPayload);
+  const factory = vi.spyOn(ConnectionFactory, 'createConnection').mockReturnValueOnce(connection);
+  const disconnect = vi.spyOn(connection, 'disconnect');
+  try {
+    const hero = new Hero();
+    await hero.connect();
+    const session = await hero[InternalPropertiesSymbol].coreSessionPromise;
+    vi.spyOn(session, 'close').mockRejectedValueOnce(new Error('close failed'));
+    await expect(hero.close()).rejects.toThrow('close failed');
+    expect(disconnect).toHaveBeenCalled();
+  } finally {
+    factory.mockRestore();
+    await connection.disconnect();
+  }
+});
+it('reuses an existing wrapper for the same popup', async () => {
+  const connectionToCore = new MockConnectionToCore(defaultMockedPayload);
+  const hero = new Hero({ connectionToCore });
+  await hero.connect();
+  const session = await hero[InternalPropertiesSymbol].coreSessionPromise;
+  vi.spyOn(session.firstTab, 'waitForNewTab').mockResolvedValue(session.firstTab);
+  expect(await hero.waitForNewTab()).toBe(hero.activeTab);
+  await hero.close();
+  await connectionToCore.disconnect();
+});
