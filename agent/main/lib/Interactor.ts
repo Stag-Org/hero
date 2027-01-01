@@ -135,7 +135,13 @@ export default class Interactor implements IInteractionsHelper {
     // can't run javascript if active dialog!
     if (this.frame.page.activeDialog) return;
     this.isReady ??= this.initializeViewport(!this.frame.parentId);
-    return await this.isReady;
+    const pending = this.isReady;
+    try {
+      await pending;
+    } catch (error) {
+      if (this.isReady === pending) this.isReady = undefined;
+      throw error;
+    }
   }
 
   public play(interactions: IInteractionGroups, resolvablePromise: IResolvablePromise<any>): void {

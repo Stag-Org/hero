@@ -217,7 +217,9 @@ export class JsPath implements IJsPathFunctions {
     }[] = [];
 
     let currentNodeId: number | undefined = nodeId;
-    while (currentNodeId) {
+    const visited = new Set<number>();
+    while (currentNodeId && !visited.has(currentNodeId)) {
+      visited.add(currentNodeId);
       const sourcePath = this.nodeIdToJsPathSource.get(currentNodeId);
       if (!sourcePath) break;
       paths.unshift({ nodeId: currentNodeId, jsPath: sourcePath.jsPath });
@@ -245,7 +247,7 @@ export class JsPath implements IJsPathFunctions {
     if (method && method.startsWith('__')) cleanJsPath.pop();
 
     const queryIndex = this.nodeIdToJsPathSource.get(id);
-    if (!queryIndex) {
+    if (!queryIndex && parentNodeId !== id) {
       this.nodeIdToJsPathSource.set(id, {
         isFromIterable: false,
         parentNodeId,
@@ -255,7 +257,8 @@ export class JsPath implements IJsPathFunctions {
     if (iterableIsNodePointers && iterableItems) {
       for (let i = 0; i < iterableItems.length; i += 1) {
         const nodePointer = iterableItems[i] as INodePointer;
-        if (this.nodeIdToJsPathSource.has(nodePointer.id)) continue;
+        if (nodePointer.id === parentNodeId || this.nodeIdToJsPathSource.has(nodePointer.id))
+          continue;
         this.nodeIdToJsPathSource.set(nodePointer.id, {
           isFromIterable: true,
           jsPath: [...cleanJsPath, String(i)],
