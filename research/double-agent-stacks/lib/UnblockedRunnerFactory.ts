@@ -21,13 +21,24 @@ export default class UnblockedRunnerFactory implements IRunnerFactory {
   public async spawnRunner(assignment: IAssignment): Promise<IRunner> {
     const { operatingSystemName, operatingSystemVersion, browserName, browserVersion } =
       assignment.browserMeta;
-    const agent = this.pool.createAgent({
-      customEmulatorConfig: {
-        userAgentSelector: `~ ${operatingSystemName} = ${operatingSystemVersion} & ${browserName} = ${browserVersion}`,
-      } as IEmulatorOptions,
-    });
-    const page = await agent.newPage();
-    return new UnblockedRunner(agent, page);
+    try {
+      const agent = this.pool.createAgent({
+        customEmulatorConfig: {
+          userAgentSelector: `~ ${operatingSystemName} = ${operatingSystemVersion} & ${browserName} = ${browserVersion}`,
+        } as IEmulatorOptions,
+      });
+      try {
+        const page = await agent.newPage();
+        return new UnblockedRunner(agent, page);
+      } catch (error) {
+        await agent.close().catch(() => null);
+        throw error;
+      }
+    } catch (error) {
+      throw new Error(
+        `Cannot start ${browserName} ${browserVersion} for this assignment: ${String(error)}`,
+      );
+    }
   }
 
   public async stopFactory(): Promise<void> {

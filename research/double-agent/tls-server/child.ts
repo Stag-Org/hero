@@ -75,6 +75,8 @@ function start(options: { port: number; key?: string; cert?: string }): void {
 
     ShutdownHandler.register(() => shutdown('shutdown handler'));
   } catch (err) {
+    const failure=err as NodeJS.ErrnoException;
+    process.send?.({error:failure.message,code:failure.code});
     console.log(err);
   }
 }
