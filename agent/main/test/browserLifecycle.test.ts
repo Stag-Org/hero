@@ -136,3 +136,28 @@ test('a restarted pool creates browsers and keeps default contexts separate', as
     await pool.close();
   }
 }, 30000);
+
+test('pool config is applied and the current context receives the creation hook', async () => {
+  const pluginConfigs = { sample: { enabled: true } } as any;
+  const pool = new Pool({ ...BrowserUtils.newPoolOptions, pluginConfigs });
+  try {
+    expect(pool.pluginConfigs).toEqual(pluginConfigs);
+    const first = vi.fn();
+    const current = vi.fn();
+    const browser = await pool.getBrowser(
+      BrowserUtils.defaultBrowserEngine,
+      'one',
+      { onNewBrowserContext: first },
+      { disableMitm: true },
+    );
+    const context = await browser.newContext({ hooks: { onNewBrowserContext: current } as any });
+    expect(current).toHaveBeenCalledWith(context);
+    expect(first).not.toHaveBeenCalled();
+    await context.close();
+    const done = browser.close();
+    expect(browser.canReuse).toBe(false);
+    await done;
+  } finally {
+    await pool.close();
+  }
+});
