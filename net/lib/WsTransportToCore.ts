@@ -30,9 +30,15 @@ export default class WsTransportToCore
 
   constructor(
     host: string | Promise<string>,
-    private readonly options: { authToken?: string } = {},
+    private readonly options: { authToken?: string; maxResponseBytes?: number } = {},
   ) {
     super();
+    const limit = options.maxResponseBytes;
+    // The ws receiver stores maxPayload as a signed 32-bit integer. Zero
+    // or a wrapped value could inadvertently disable the bound.
+    if (limit !== undefined && (!Number.isInteger(limit) || limit < 1 || limit > 0x7fffffff)) {
+      throw new RangeError('maxResponseBytes must be an integer from 1 to 2147483647');
+    }
     if (typeof host === 'string') {
       this.setHost(host);
     }
@@ -96,6 +102,7 @@ export default class WsTransportToCore
         if (this.connectPromise !== connectPromise) throw new DisconnectedError(this.host);
         const webSocket = new WebSocket(this.host as string, {
           followRedirects: false,
+          maxPayload: this.options.maxResponseBytes ?? 100 * 1024 * 1024,
           handshakeTimeout: timeoutMs,
           headers: this.options.authToken
             ? { authorization: `Bearer ${this.options.authToken}` }

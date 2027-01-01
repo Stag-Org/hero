@@ -16,6 +16,7 @@ import * as http2 from 'http2';
 import * as stream from 'stream';
 import Core, { Session, Tab } from '@stag-org/hero-core';
 import { CanceledPromiseError } from '@stag-org/commons/interfaces/IPendingWaitEvent';
+import type IDomStateResult from '@stag-org/hero-interfaces/IDomStateResult';
 import ISessionCreateOptions from '@stag-org/hero-interfaces/ISessionCreateOptions';
 import { IJsPath } from '@stag-org/js-path';
 import FrameEnvironment from '@stag-org/hero-core/lib/FrameEnvironment';
@@ -26,6 +27,7 @@ import { Helpers } from './index';
 
 const { log } = Logger(module) as { log: IBoundLog };
 
+// Keep fixture servers referenced until cleanup so Vitest can detect a missing close.
 export const needsClosing: { close: () => Promise<any> | void; onlyCloseOnFinal?: boolean }[] = [];
 
 export interface ITestKoaServer extends KoaRouter {
@@ -60,11 +62,9 @@ export async function runKoaServer(onlyCloseOnFinal = true): Promise<ITestKoaSer
   koa.on('error', error => log.warn('Koa error', { error } as any));
 
   const server = await new Promise<Server>(resolve => {
-    const koaServer = koa
-      .listen(() => {
-        resolve(koaServer);
-      })
-      .unref();
+    const koaServer = koa.listen(() => {
+      resolve(koaServer);
+    });
   });
 
   const destroyer = destroyServerFn(server);
@@ -108,7 +108,7 @@ export async function runHttpsServer(
     ...sslCerts(),
   };
 
-  const server = https.createServer(options, handler).listen(0).unref();
+  const server = https.createServer(options, handler).listen(0);
   await new Promise(resolve => server.once('listening', resolve));
 
   const destroyServer = destroyServerFn(server);
@@ -149,7 +149,7 @@ export async function runHttpServer(
   } = {},
 ): Promise<ITestHttpServer<http.Server>> {
   const { onRequest, onPost, addToResponse } = params;
-  const server = http.createServer().unref();
+  const server = http.createServer();
   const destroyServer = destroyServerFn(server);
   server.on('request', async (request, response) => {
     if (onRequest) onRequest(request.url ?? '/', request.method ?? 'GET', request.headers);
@@ -221,12 +221,9 @@ export async function runHttp2Server(
 ): Promise<ITestHttpServer<http2.Http2SecureServer>> {
   const h2ServerStarted = createPromise();
   const sessions = new Set<http2.ServerHttp2Session>();
-  const server = http2
-    .createSecureServer(sslCerts(), handler)
-    .unref()
-    .listen(0, () => {
-      h2ServerStarted.resolve();
-    });
+  const server = http2.createSecureServer(sslCerts(), handler).listen(0, () => {
+    h2ServerStarted.resolve();
+  });
   bindSslListeners(server);
   server.on('session', session => {
     sessions.add(session);
@@ -265,6 +262,7 @@ export async function runHttp2Server(
 
 let domListenerId = 1;
 export async function waitForElement(jsPath: IJsPath, frame: FrameEnvironment): Promise<void> {
+  if (frame.tab.isClosing) throw new Error('Tab closed before waiting for element');
   const listener = frame.tab.addDomStateListener(`${(domListenerId += 1)}`, {
     url: undefined,
     name: undefined,
@@ -277,19 +275,24 @@ export async function waitForElement(jsPath: IJsPath, frame: FrameEnvironment): 
       ],
     },
   });
-  return new Promise(resolve => {
+  return new Promise<void>((resolve, reject) => {
     const timeout = setTimeout(() => {
-      listener.stop({ didMatch: false });
-      resolve();
+      listener.stop({
+        didMatch: false,
+        error: new Error('Timeout waiting for element: ' + JSON.stringify(jsPath)),
+      });
     }, 30e3);
-    listener.on('updated', event => {
-      const { visibility } = event;
-      if (visibility.value?.nodeExists) {
-        resolve();
-        listener.stop({ didMatch: true });
-        clearTimeout(timeout);
-      }
+    const onUpdated = ({ visibility }: IDomStateResult): void => {
+      if (visibility?.value?.nodeExists) listener.stop({ didMatch: true });
+    };
+    // stop also runs when the tab closes, before the timeout or a match.
+    listener.once('resolved', ({ didMatch, error }) => {
+      clearTimeout(timeout);
+      listener.off('updated', onUpdated);
+      if (didMatch) resolve();
+      else reject(error ?? new Error('Element wait stopped before a match'));
     });
+    listener.on('updated', onUpdated);
   });
 }
 
@@ -310,33 +313,33 @@ export function afterEach(): Promise<void> {
 }
 
 export async function afterAll(): Promise<void> {
-  await closeAll(true);
-  await Core.shutdown();
+  try {
+    await closeAll(true);
+  } finally {
+    await Core.shutdown();
+  }
 }
 
 async function closeAll(isFinal = false): Promise<void> {
-  const closeList = [...needsClosing];
-  needsClosing.length = 0;
-
+  const closeList = needsClosing.splice(0);
+  const errors: unknown[] = [];
   await Promise.all(
-    closeList.map(async (toClose, i) => {
-      if (!toClose.close) {
-        console.log('Error closing', { closeIndex: i });
-        return;
-      }
+    closeList.map(async toClose => {
       if (toClose.onlyCloseOnFinal && !isFinal) {
         needsClosing.push(toClose);
         return;
       }
-
       try {
         await toClose.close();
       } catch (err) {
         if (err instanceof CanceledPromiseError) return;
-        console.log('Error shutting down', err);
+        if (!isFinal) needsClosing.push({ close: () => toClose.close(), onlyCloseOnFinal: true });
+        errors.push(err);
       }
     }),
   );
+  if (errors.length === 1) throw errors[0];
+  if (errors.length) throw new AggregateError(errors, 'Multiple fixtures failed to close');
 }
 
 function bindSslListeners(server: tls.Server): void {

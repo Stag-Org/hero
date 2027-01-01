@@ -35,13 +35,17 @@ export default class ConnectionFactory {
     let connection: ConnectionToHeroCore | undefined;
     if (options.host) {
       const host = Promise.resolve(options.host).then(ConnectionToHeroCore.resolveHost);
-      const transport = new WsTransportToCore(host, { authToken: options.authToken });
+      const transport = new WsTransportToCore(host, {
+        authToken: options.authToken,
+        maxResponseBytes: options.maxResponseBytes,
+      });
       connection = new ConnectionToHeroCore(transport, { ...options, version }, callsiteLocator);
     } else if (process.env.HERO_CORE_HOST) {
       // a remote Core named by the environment (for example the development Core service, #153)
       const host = ConnectionToHeroCore.resolveHost(process.env.HERO_CORE_HOST);
       const transport = new WsTransportToCore(host, {
         authToken: options.authToken ?? process.env.HERO_CORE_AUTH_TOKEN,
+        maxResponseBytes: options.maxResponseBytes,
       });
       connection = new ConnectionToHeroCore(transport, { ...options, version }, callsiteLocator);
     } else {
@@ -51,6 +55,7 @@ export default class ConnectionFactory {
         // `hero-core start` registers its address and token here
         const transport = new WsTransportToCore(ConnectionToHeroCore.resolveHost(hostConfig.host), {
           authToken: options.authToken ?? hostConfig.authToken,
+          maxResponseBytes: options.maxResponseBytes,
         });
         connection = new ConnectionToHeroCore(transport, { ...options, version }, callsiteLocator);
       } else if (UlixeeHostsConfig.global.hasHosts()) {

@@ -181,3 +181,64 @@ test('a same-second edit keeps both replacement sources and blocks packaging', (
   for (let i = 0; i < 2; i += 1) assert.throws(() => removeStaleOutput(dir, true), /ambiguous/);
   for (const ext of ['.js', '.d.ts']) assert.ok(exists(dir, 'pkg/out' + ext));
 });
+
+test('an archive without .git compiles and leaves unclassified files alone', t => {
+  const dir = Fs.mkdtempSync(Path.join(Os.tmpdir(), 'hero-archive-'));
+  t.after(() => Fs.rmSync(dir, { recursive: true, force: true }));
+  write(
+    dir,
+    'scripts/remove-stale-output.js',
+    Fs.readFileSync(require.resolve('./remove-stale-output')),
+  );
+  Fs.mkdirSync(Path.join(dir, 'node_modules'));
+  Fs.symlinkSync(
+    Path.dirname(require.resolve('typescript/package.json')),
+    Path.join(dir, 'node_modules/typescript'),
+    'junction',
+  );
+  write(
+    dir,
+    'tsconfig.json',
+    JSON.stringify({ compilerOptions: { target: 'ES2022', types: [] }, files: ['current.ts'] }),
+  );
+  write(dir, 'current.ts', 'export const current = 1;');
+  compile(dir, 'old');
+  execFileSync(process.execPath, ['scripts/remove-stale-output.js', '--compile'], {
+    cwd: dir,
+    stdio: 'pipe',
+  });
+  assert.ok(exists(dir, 'current.js'));
+  assert.ok(exists(dir, 'old.js'));
+});
+
+test('watch cleans deleted tests across builds and preserves hand edits and failed emits', () => {
+  const { dir } = repo(['first.test.ts', 'edited.ts', 'failed.ts']);
+  const { watchReporter } = require('./remove-stale-output');
+  const report = watchReporter(dir);
+  function emit(base) {
+    write(dir, base + '.js', '//# sourceMappingURL=' + base + '.js.map');
+    write(dir, base + '.js.map', JSON.stringify({ sources: [base + '.ts'] }));
+    for (const ext of ['.js', '.js.map']) report('TSFILE: ' + Path.join(dir, base + ext));
+  }
+  const ok = '12:55:22 AM - Found 0 errors. Watching for file changes.';
+  emit('failed');
+  report('12:55:20 AM - Found 1 error. Watching for file changes.');
+  emit('first.test');
+  emit('edited');
+  report(ok);
+  assert.ok(exists(dir, 'first.test.js'));
+  Fs.unlinkSync(Path.join(dir, 'failed.ts'));
+  Fs.unlinkSync(Path.join(dir, 'edited.ts'));
+  write(dir, 'edited.js', 'edited\n//# sourceMappingURL=edited.js.map');
+  Fs.renameSync(Path.join(dir, 'first.test.ts'), Path.join(dir, 'second.test.ts'));
+  emit('second.test');
+  report(ok);
+  assert.ok(exists(dir, 'edited.js'));
+  assert.ok(exists(dir, 'failed.js'));
+  assert.ok(!exists(dir, 'first.test.js'));
+  assert.ok(exists(dir, 'second.test.js'));
+  Fs.unlinkSync(Path.join(dir, 'second.test.ts'));
+  report(ok);
+  assert.ok(!exists(dir, 'second.test.js'));
+  assert.match(require('../package.json').scripts.watch, /remove-stale-output\.js --watch/);
+});

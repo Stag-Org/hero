@@ -85,7 +85,8 @@ export const snapshotScript = `(function heroMcpSnapshot(options) {
       if (text.trim()) return clean(text);
     }
     if (el.labels && el.labels.length) return clean([...el.labels].map(x => x.innerText).join(' '));
-    if (el.tagName === 'IMG') return clean(el.alt);
+    if (el.tagName === 'IMG' || (el.tagName === 'INPUT' && el.type === 'image')) return clean(el.alt);
+    if (role === 'combobox' && el.tagName !== 'SELECT' && el.innerText) return clean(el.innerText);
     if (el.tagName === 'INPUT' && ['button', 'submit', 'reset'].includes(el.type)) {
       return clean(el.value || el.type);
     }
@@ -101,9 +102,10 @@ export const snapshotScript = `(function heroMcpSnapshot(options) {
     if (role === 'heading') state.push('level=' + el.tagName[1]);
     if (role === 'checkbox' || role === 'radio' || role === 'switch') {
       const checked = 'checked' in el ? el.checked : el.getAttribute('aria-checked') === 'true';
-      state.push(checked ? 'checked' : 'unchecked');
+      const mixed = el.indeterminate || el.getAttribute('aria-checked') === 'mixed';
+      state.push(mixed ? 'mixed' : checked ? 'checked' : 'unchecked');
     }
-    if (el.disabled || el.getAttribute('aria-disabled') === 'true') state.push('disabled');
+    if (el.matches(':disabled') || el.disabled || el.getAttribute('aria-disabled') === 'true') state.push('disabled');
     const expanded = el.getAttribute('aria-expanded');
     if (expanded) state.push(expanded === 'true' ? 'expanded' : 'collapsed');
     if (el.getAttribute('aria-selected') === 'true' || el.getAttribute('aria-current')) {
@@ -114,13 +116,13 @@ export const snapshotScript = `(function heroMcpSnapshot(options) {
       // never the value: only whether the field is filled
       state.push('type=password');
       if (el.value) state.push('filled');
-    } else if (['textbox', 'searchbox', 'spinbutton', 'slider'].includes(role)) {
+    } else if (['textbox', 'searchbox', 'spinbutton', 'slider'].includes(role) || (role === 'combobox' && el.tagName !== 'SELECT')) {
       const value = el.isContentEditable ? el.innerText : el.value;
       if (value) state.push('value=' + quote(clean(value, 60)));
     }
-    if (role === 'combobox' && el.tagName === 'SELECT') {
-      state.push('value=' + quote(clean(el.selectedOptions[0]?.text || '', 60)));
-      state.push('options=' + quote([...el.options].map(x => clean(x.text, 30)).slice(0, 15).join(' | ')));
+    if (el.tagName === 'SELECT') {
+      state.push('value=' + quote([...el.selectedOptions].map(x => clean(x.text, 60)).join(' | ')));
+      state.push('options=' + quote([...el.options].map(x => clean(x.text, 30)).join(' | ')));
     }
     if (role === 'link') {
       const href = el.getAttribute('href') || '';
@@ -130,7 +132,6 @@ export const snapshotScript = `(function heroMcpSnapshot(options) {
   }
 
   const entries = [];
-  let refs = 0;
   function add(depth, kind, text) {
     entries.push({ depth, kind, text });
   }
@@ -139,7 +140,7 @@ export const snapshotScript = `(function heroMcpSnapshot(options) {
     for (const child of node.childNodes) {
       if (child.nodeType === Node.TEXT_NODE) {
         if (skipText) continue;
-        const text = clean(child.textContent);
+        const text = clean(child.textContent, Infinity);
         if (text) add(depth, 'text', 'text: ' + quote(text));
         continue;
       }
@@ -160,7 +161,6 @@ export const snapshotScript = `(function heroMcpSnapshot(options) {
       let childDepth = depth;
       if (isInteractive) {
         const ref = tracker.watchNode(el);
-        refs += 1;
         const state = stateOf(el, role);
         add(
           depth,
@@ -171,7 +171,8 @@ export const snapshotScript = `(function heroMcpSnapshot(options) {
         childDepth = depth + 1;
       } else if (role === 'heading' || role === 'img') {
         add(depth, 'text', role + ' ' + quote(nameOf(el, role)) + (role === 'heading' ? ' [' + stateOf(el, role)[0] + ']' : ''));
-        continue;
+        if (role === 'img') continue;
+        childDepth = depth + 1;
       } else if (role) {
         const name = role === 'iframe' ? nameOf(el, role) : clean(el.getAttribute('aria-label') || '');
         add(depth, 'struct', role + (name ? ' ' + quote(name) : ''));
@@ -181,8 +182,9 @@ export const snapshotScript = `(function heroMcpSnapshot(options) {
       // a select's options are in its state
       if (el.tagName === 'SELECT') continue;
       // the text of a link or button is its name, so don't repeat it, but keep controls nested inside
-      walk(el, childDepth, skipText || isInteractive);
-      if (el.shadowRoot) walk(el.shadowRoot, childDepth, skipText || isInteractive);
+      const suppress = skipText || role === 'heading' || interactiveRoles.has(role);
+      walk(el, childDepth, suppress);
+      if (el.shadowRoot) walk(el.shadowRoot, childDepth, suppress);
     }
   }
 
@@ -190,6 +192,7 @@ export const snapshotScript = `(function heroMcpSnapshot(options) {
   if (options.ref) {
     try {
       root = tracker.getWatchedNodeWithId(options.ref);
+      if (!root?.isConnected || root.ownerDocument !== document) throw new Error('detached ref');
     } catch (error) {
       return { url: location.href, title: document.title, outline: '', refs: 0, truncated: false,
         error: 'ref ' + options.ref + ' is not on this page any more. Take a new snapshot.' };
@@ -215,8 +218,20 @@ export const snapshotScript = `(function heroMcpSnapshot(options) {
       outline = render(list);
     }
     if (outline.length > options.maxChars) {
-      outline = outline.slice(0, options.maxChars) + '\\n- … (cut at the size limit: take a snapshot of a ref to see a part)';
+      // Leave room for a truncation marker and never return a partial ref.
+      const kept = [];
+      let length = 0;
+      for (const item of list) {
+        const size = item.depth * 2 + 2 + item.text.length + (kept.length ? 1 : 0);
+        if (length + size + 2 > options.maxChars) continue;
+        kept.push(item);
+        length += size;
+      }
+      list = kept;
+      outline = render(kept);
+      if (options.maxChars > 0) outline += outline ? '\\n…' : '…';
     }
   }
+  const refs = list.filter(x=>x.kind === 'interactive').length;
   return { url: location.href, title: document.title, outline, refs, truncated };
 })`;
