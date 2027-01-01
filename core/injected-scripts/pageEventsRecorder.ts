@@ -104,6 +104,7 @@ class PageEventsRecorder {
   private readonly propertyTrackingElements = new Map<Node, Map<string, string | boolean>>();
   private readonly stylesheets = new Map<HTMLStyleElement | HTMLLinkElement, string[]>();
 
+  private readonly qualifiedNames = new WeakMap<Element, Map<string, string>>();
   private readonly observer: MutationObserver;
   private didSerializeDocument = false;
 
@@ -476,7 +477,14 @@ class PageEventsRecorder {
         if (!NodeTracker.has(target)) {
           this.serializeNodeToRoot(target, stamp, addedNodeMap);
         }
-        const attributeName = mutation.attributeName;
+        const local = mutation.attributeName;
+        if (!local) continue;
+        const el = target as Element;
+        const ns = mutation.attributeNamespace;
+        const attr = el.getAttributeNodeNS(ns, local);
+        const attributeName =
+          attr?.name ?? (ns && this.qualifiedNames.get(el)?.get(ns + '|' + local)) ?? local;
+        if (attr?.namespaceURI) this.rememberName(el, attr);
         let serial = addedNodeMap.get(target) || this.serializeNode(target);
         if (!serial || !attributeName) continue;
 
@@ -495,10 +503,7 @@ class PageEventsRecorder {
         }
 
         serial.attributes ??= {};
-        serial.attributes[attributeName] = (target as Element).getAttributeNS(
-          mutation.attributeNamespace,
-          attributeName,
-        );
+        serial.attributes[attributeName] = attr?.value ?? null;
         if (mutation.attributeNamespace && mutation.attributeNamespace !== '') {
           serial.attributeNamespaces ??= {};
           serial.attributeNamespaces[attributeName] = mutation.attributeNamespace;
@@ -555,6 +560,18 @@ class PageEventsRecorder {
     addedNodes: Map<Node, INodeData>,
   ): void {
     const parentId = NodeTracker.getNodeId(node);
+    if (node instanceof HTMLTemplateElement && !NodeTracker.has(node.content)) {
+      const fragment = this.serializeNode(node.content)!;
+      fragment.parentNodeId = parentId;
+      this.pushChange(DomActionType.added, fragment, changeTime);
+      this.serializeChildren(node.content, changeTime, addedNodes);
+      this.observer.observe(node.content, {
+        attributes: true,
+        childList: true,
+        subtree: true,
+        characterData: true,
+      });
+    }
     for (const child of node.childNodes) {
       const nodeId = NodeTracker.getNodeId(child);
       const knownParentId = nodeId !== undefined ? this.nodeIdToParentNodeId[nodeId] : undefined;
@@ -602,6 +619,12 @@ class PageEventsRecorder {
     });
   }
 
+  private rememberName(element: Element, attr: Attr): void {
+    let names = this.qualifiedNames.get(element);
+    if (!names) this.qualifiedNames.set(element, (names = new Map()));
+    names.set(attr.namespaceURI + '|' + attr.localName, attr.name);
+  }
+
   private serializeNode(node: Node | null): INodeData | undefined {
     if (node === null) {
       return undefined;
@@ -646,6 +669,7 @@ class PageEventsRecorder {
             const attr = element.attributes[i];
             data.attributes[attr.name] = attr.value;
             if (attr.namespaceURI && attr.namespaceURI !== defaultNamespaceUri) {
+              this.rememberName(element, attr);
               if (!data.attributeNamespaces) data.attributeNamespaces = {};
               data.attributeNamespaces[attr.name] = attr.namespaceURI;
             }
