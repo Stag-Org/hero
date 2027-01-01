@@ -291,8 +291,9 @@ export class JsPath implements IJsPathFunctions {
         jsPath: cleanJsPath,
       });
     }
-    if (iterableIsNodePointers && iterableItems) {
-      for (let i = 0; i < iterableItems.length; i += 1) {
+    const indices = (result.nodePointer as INodePointer).iterableNodePointerIndices;
+    if ((iterableIsNodePointers || indices) && iterableItems) {
+      for (const i of indices ?? iterableItems.keys()) {
         const nodePointer = iterableItems[i] as INodePointer;
         if (nodePointer.id === parentNodeId || this.nodeIdToJsPathSource.has(nodePointer.id))
           continue;
