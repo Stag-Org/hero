@@ -258,10 +258,13 @@ export default class BrowserContext
   onTargetDetached(targetId: string): void {
     this.attachedTargetIds.delete(targetId);
     this.targetsById.delete(targetId);
-    if (this.onPageTargetGone(targetId)) return;
+    this.createdTargetIds.delete(targetId);
+    this.pageOptionsByTargetId.delete(targetId);
+    this.onPageTargetGone(targetId);
 
     const devtoolsSession = this.devtoolsSessionsById.get(targetId);
     if (devtoolsSession) {
+      this.devtoolsSessionsById.delete(targetId);
       this.onDevtoolsPanelDetached(devtoolsSession);
     }
   }
@@ -307,15 +310,18 @@ export default class BrowserContext
   }
 
   targetDestroyed(targetId: string): void {
-    this.attachedTargetIds.delete(targetId);
-    // Chrome can send Target.targetDestroyed before Target.detachedFromTarget, and Page.close()
-    // resolves as soon as the page closes, so remove the page (and emit all-pages-closed) here too
-    this.onPageTargetGone(targetId);
+    // Chrome may deliver destruction and detachment in either order or omit one.
+    this.onTargetDetached(targetId);
   }
 
   targetKilled(targetId: string, errorCode: number): void {
     const page = this.pagesById.get(targetId);
-    if (page) page.onTargetKilled(errorCode);
+    if (!page) return;
+    try {
+      page.onTargetKilled(errorCode);
+    } finally {
+      this.onTargetDetached(targetId);
+    }
   }
 
   async attachToTarget(targetId: string): Promise<void> {
@@ -466,6 +472,11 @@ export default class BrowserContext
     this.workersById.clear();
     this.pagesById.clear();
     this.pagesByTabId.clear();
+    this.lastOpenedPage = undefined;
+    this.createdTargetIds.clear();
+    this.pageOptionsByTargetId.clear();
+    this.attachedTargetIds.clear();
+    this.targetsById.clear();
     this.devtoolsSessionsById.clear();
     this.waitForPageAttachedById.clear();
     this.creatingTargetPromises.length = 0;
@@ -473,16 +484,20 @@ export default class BrowserContext
     this.commandMarker = null as unknown as ICommandMarker;
   }
 
-  /** Removes a closed page target; returns true if the target was a page. */
-  private onPageTargetGone(targetId: string): boolean {
+  private onPageTargetGone(targetId: string): void {
     const page = this.pagesById.get(targetId);
-    if (!page) return false;
+    if (!page) return;
     this.pagesById.delete(targetId);
     this.pagesByTabId.delete(page.tabId);
-    page.didClose();
+    if (this.lastOpenedPage === page) {
+      this.lastOpenedPage = undefined;
+      for (const candidate of this.pagesById.values()) {
+        if (!candidate.isClosed) this.lastOpenedPage = candidate;
+      }
+    }
+    if (!page.isClosed) page.didClose();
     if (this.pagesById.size === 0) {
       this.emit('all-pages-closed');
     }
-    return true;
   }
 }
