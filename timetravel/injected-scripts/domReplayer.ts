@@ -33,6 +33,14 @@ class DomReplayer {
     if (window.waitForFramesReady) {
       window.DomActions.onFrameModifiedCallbacks.push((element, change) => {
         if (element.contentWindow && change.nodeId && element.isConnected) {
+          const current = this.frameContentWindows.get(element.contentWindow);
+          const attributes = change.attributes;
+          if (
+            current?.frameNodeId === change.nodeId &&
+            change.action !== 2 &&
+            !(attributes && ('src' in attributes || 'srcdoc' in attributes))
+          )
+            return;
           this.frameContentWindows.set(element.contentWindow, {
             frameNodeId: change.nodeId,
             isReady: false,
@@ -96,7 +104,7 @@ class DomReplayer {
     for (const change of changeEvents) {
       this.pendingDomChanges.push(change);
     }
-    if (document.readyState !== 'complete') {
+    if (document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', () => this.applyDomChanges([]), { once: true });
       return;
     }
