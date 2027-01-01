@@ -175,6 +175,8 @@ export default class FrameEnvironment
   public close(): void {
     if (this.isClosing) return;
     this.isClosing = true;
+    for (const pending of this.flushPageEventsRecorderResolvers.values()) pending.resolve();
+    this.flushPageEventsRecorderResolvers.clear();
     const parentLogId = this.logger.stats('FrameEnvironment.Closing');
 
     try {
@@ -466,7 +468,8 @@ b) Use the UserProfile feature to set cookies for 1 or more domains before they'
     id: string,
     assertions: IDomStateAssertionBatch['assertions'],
   ): Promise<number> {
-    if (!this.installedDomAssertions.has(id)) {
+    const reinstall = this.installedDomAssertions.has(id);
+    if (!reinstall) {
       await this.runIsolatedFn('HERO.DomAssertions.install', id, assertions);
       this.installedDomAssertions.add(id);
     }
@@ -477,12 +480,12 @@ b) Use the UserProfile feature to set cookies for 1 or more domains before they'
       );
       return Object.keys(failedIndices).length;
     } catch (error) {
-      if (error instanceof CanceledPromiseError) return 0;
       if (String(error).includes('This assertion batch has not been installed')) {
         this.installedDomAssertions.delete(id);
-        return this.runDomAssertions(id, assertions);
+        if (reinstall) return this.runDomAssertions(id, assertions);
       }
-      return 1;
+      // An interrupted batch did not confirm any of its assertions.
+      return assertions.length;
     }
   }
 
@@ -523,18 +526,24 @@ b) Use the UserProfile feature to set cookies for 1 or more domains before they'
   }
 
   public async flushPageEventsRecorder(): Promise<void> {
+    if (this.isClosing || !this.isAttached) return;
     // hand the recorder the closed shadow roots of the custom elements it has seen (#40)
     await this.frame.page.framesManager.shadowRoots.checkHosts(this.frame).catch(() => null);
+    if (this.isClosing || !this.isAttached) return;
     const id = Math.random().toString();
-    const resolver = new Resolvable<void>();
+    const resolver = new Resolvable<void>(10_000, 'Frame recorder did not acknowledge flush');
     this.flushPageEventsRecorderResolvers.set(id, resolver);
-    this.frame
-      .evaluate<PageRecorderResultSet>(`window.flushPageRecorder('${id}')`, {
-        isolateFromWebPageEnvironment: true,
-      })
-      .catch(() => undefined);
-
-    return resolver.promise;
+    try {
+      void this.frame
+        .evaluate<PageRecorderResultSet>(`window.flushPageRecorder('${id}')`, {
+          isolateFromWebPageEnvironment: true,
+        })
+        .catch(error => resolver.reject(error, true));
+      await resolver.promise;
+    } finally {
+      resolver.resolve();
+      this.flushPageEventsRecorderResolvers.delete(id);
+    }
   }
 
   public onPageRecorderEvents(results: PageRecorderResultSet): boolean {
@@ -676,12 +685,13 @@ b) Use the UserProfile feature to set cookies for 1 or more domains before they'
     const tmpDir = await Fs.promises.mkdtemp(Path.join(Os.tmpdir(), 'hero-upload'));
     this.filePathsToClean.push(tmpDir);
     const filepaths: string[] = [];
-    for (const file of files) {
-      // only use the last part of the name, so the file is always written inside tmpDir
-      const fileName = Path.join(tmpDir, Path.basename(file.name));
-      if (Path.dirname(fileName) !== tmpDir) {
+    for (const [index, file] of files.entries()) {
+      const dir = Path.join(tmpDir, String(index));
+      const fileName = Path.join(dir, Path.basename(file.name));
+      if (Path.dirname(fileName) !== dir) {
         throw new Error(`Invalid file name for upload: ${JSON.stringify(file.name)}`);
       }
+      await Fs.promises.mkdir(dir);
       filepaths.push(fileName);
       await Fs.promises.writeFile(fileName, file.data);
     }
