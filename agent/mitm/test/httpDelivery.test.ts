@@ -1,0 +1,120 @@
+import { EventEmitter } from 'events';
+import { PassThrough, Readable, Writable } from 'stream';
+import { constants } from 'http2';
+import HttpRequestHandler from '../handlers/HttpRequestHandler';
+import DirectHttpRequest from '../lib/DirectHttpRequest';
+import abortUpstream from '../lib/abortUpstream';
+
+function handlerWith(context: object): HttpRequestHandler {
+  return Object.assign(Object.create(HttpRequestHandler.prototype), { context });
+}
+
+test('a direct setup failure closes a lease even before request assignment', () => {
+  const socket = { close: vi.fn() };
+  const direct = Object.assign(Object.create(DirectHttpRequest.prototype), {
+    context: { proxyToServerMitmSocket: socket },
+  });
+  direct.abort();
+  direct.abort();
+  expect(socket.close).toHaveBeenCalledTimes(1);
+});
+
+test('cancellation closes only the current stream on a shared connection', () => {
+  const socket = { close: vi.fn() };
+  const request = { close: vi.fn() };
+  abortUpstream({
+    isServerHttp2: true,
+    proxyToServerRequest: request,
+    proxyToServerMitmSocket: socket,
+  } as any);
+  expect(request.close).toHaveBeenCalledWith(constants.NGHTTP2_CANCEL);
+  expect(socket.close).not.toHaveBeenCalled();
+});
+
+test('failed upstream bodies cannot complete the downstream response successfully', () => {
+  for (const h2 of [false, true]) {
+    const socket = { close: vi.fn() };
+    const response = {
+      headersSent: true,
+      stream: h2 ? { close: vi.fn() } : undefined,
+      socket: { destroy: vi.fn() },
+      end: vi.fn(),
+    };
+    const handler = handlerWith({
+      setState: vi.fn(),
+      url: new URL('http://localhost/'),
+      events: { close: vi.fn() },
+      requestSession: { isClosing: true, emit: vi.fn() },
+      proxyToServerMitmSocket: socket,
+      proxyToClientResponse: response,
+    });
+    handler['onError']('read', new Error('body interrupted'));
+    expect(socket.close).toHaveBeenCalledTimes(1);
+    if (h2) expect(response.stream?.close).toHaveBeenCalledWith(constants.NGHTTP2_INTERNAL_ERROR);
+    else expect(response.socket.destroy).toHaveBeenCalledTimes(1);
+    expect(response.end).not.toHaveBeenCalled();
+  }
+});
+
+test('all request bytes survive a delayed body hook', async () => {
+  const source = new PassThrough();
+  const chunks: Buffer[] = [];
+  const upstream = new Writable({
+    write(chunk, _encoding, done) {
+      chunks.push(chunk);
+      done();
+    },
+  });
+  const handler = handlerWith({
+    setState: vi.fn(),
+    clientToProxyRequest: source,
+    proxyToServerRequest: upstream,
+    events: {
+      once: (stream: EventEmitter, event: string, cb: () => void) => stream.once(event, cb),
+    },
+    proxyToServerMitmSocket: { closedPromise: { promise: new Promise(() => {}) } },
+    requestSession: {
+      maxRecordedBodyBytes: 1024,
+      willSendHttpRequestBody: async () => {
+        source.end(Buffer.from('complete body'));
+        await new Promise(resolve => setImmediate(resolve));
+      },
+    },
+  });
+  Object.assign(handler, {
+    createProxyToServerRequest: async () => upstream,
+    forwardEarlyHints: vi.fn(),
+    onResponse: vi.fn(),
+    onError: (_kind: string, error: Error) => {
+      throw error;
+    },
+  });
+  upstream.on('finish', () => upstream.emit('response', {}));
+  await handler.onRequest();
+  expect(Buffer.concat(chunks).toString()).toBe('complete body');
+});
+
+test('a downstream close before or during end releases the completed upstream lease', async () => {
+  for (const destroyed of [false, true]) {
+    const response = Object.assign(new EventEmitter(), {
+      destroyed,
+      end: vi.fn(() => response.emit('close')),
+    });
+    const freeSocket = vi.fn();
+    const handler = handlerWith({
+      setState: vi.fn(),
+      proxyToClientResponse: response,
+      serverToProxyResponse: Readable.from([]),
+      requestSession: {
+        willSendHttpResponseBody: vi.fn(),
+        requestAgent: { freeSocket },
+        emit: vi.fn(),
+      },
+      cacheHandler: { onResponseEnd: vi.fn() },
+    });
+    await handler['writeResponse']();
+    expect(freeSocket).toHaveBeenCalledTimes(1);
+    expect(response.end).toHaveBeenCalledTimes(destroyed ? 0 : 1);
+    expect(response.eventNames()).toEqual([]);
+  }
+});

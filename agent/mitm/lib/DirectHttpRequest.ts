@@ -11,6 +11,7 @@ import RequestSession from '../handlers/RequestSession';
 import HeadersHandler from '../handlers/HeadersHandler';
 import InterceptorHandler from '../handlers/InterceptorHandler';
 import IMitmRequestContext from '../interfaces/IMitmRequestContext';
+import abortUpstream from './abortUpstream';
 import ResourceState from '../interfaces/ResourceState';
 import MitmRequestContext from './MitmRequestContext';
 import { parseRawHeaders } from './Utils';
@@ -50,6 +51,7 @@ export default class DirectHttpRequest {
   public readonly context: IMitmRequestContext;
   private readonly timeoutMs: number;
   private isDone = false;
+  private released = false;
 
   constructor(
     private readonly requestSession: RequestSession,
@@ -120,9 +122,14 @@ export default class DirectHttpRequest {
       throw new Error(`The session blocks this url ${reason}: ${ctx.url.href}`);
     }
 
-    const request = await session.requestAgent.request(ctx);
+    const request = await session.requestAgent.request(ctx).catch(error => {
+      // The timeout path may have run before socket assignment completed.
+      if (this.isDone) this.abort();
+      throw error;
+    });
     ctx.proxyToServerRequest = request;
     if (this.isDone) {
+      request.once('error', () => null);
       this.abort();
       throw new CanceledPromiseError('Request timed out while connecting');
     }
@@ -155,7 +162,9 @@ export default class DirectHttpRequest {
     await session.willSendHttpResponse(ctx);
     const body = await this.readResponseBody();
 
+    if (this.isDone) throw new CanceledPromiseError('Request timed out');
     session.requestAgent.freeSocket(ctx);
+    this.released = true;
     await session.didSendHttpResponse(ctx);
     ctx.setState(ResourceState.End);
     return { context: ctx, body };
@@ -244,18 +253,6 @@ export default class DirectHttpRequest {
   }
 
   private abort(): void {
-    const ctx = this.context;
-    const request = ctx.proxyToServerRequest;
-    try {
-      if (request instanceof http.ClientRequest) {
-        request.destroy();
-        // an http/1 connection in an unknown state can't go back to the pool
-        ctx.proxyToServerMitmSocket?.close();
-      } else if (request) {
-        if (!request.closed) request.close(http2.constants.NGHTTP2_CANCEL);
-      }
-    } catch {
-      // already closed
-    }
+    if (!this.released) abortUpstream(this.context);
   }
 }

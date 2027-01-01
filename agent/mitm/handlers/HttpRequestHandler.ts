@@ -4,6 +4,7 @@ import * as http from 'http';
 import { ClientHttp2Stream, constants, Http2ServerRequest, Http2ServerResponse } from 'http2';
 import { CertificateError } from '@stag-org/unblocked-agent-mitm-socket';
 import IMitmRequestContext, { IMitmRequestStart } from '../interfaces/IMitmRequestContext';
+import abortUpstream from '../lib/abortUpstream';
 import ResourceState from '../interfaces/ResourceState';
 import HttpResponseCache from '../lib/HttpResponseCache';
 import BodyRecorder from '../lib/BodyRecorder';
@@ -15,6 +16,7 @@ import HeadersHandler from './HeadersHandler';
 const { log } = Log(module);
 
 export default class HttpRequestHandler extends BaseHttpHandler {
+  private released = false;
   protected static responseCache = new HttpResponseCache();
 
   constructor(request: IMitmRequestStart) {
@@ -28,7 +30,9 @@ export default class HttpRequestHandler extends BaseHttpHandler {
   public async onRequest(): Promise<void> {
     try {
       const clientToProxyRequest = this.live('clientToProxyRequest');
-      clientToProxyRequest.pause();
+      // The HTTP/2 compatibility wrapper already buffers until the first read.
+      // Explicit pause() also stalls its underlying stream, including END_STREAM.
+      if (!(clientToProxyRequest instanceof Http2ServerRequest)) clientToProxyRequest.pause();
 
       const proxyToServerRequest = await this.createProxyToServerRequest();
       if (!proxyToServerRequest) {
@@ -49,8 +53,7 @@ export default class HttpRequestHandler extends BaseHttpHandler {
         ),
       );
 
-      clientToProxyRequest.resume();
-
+      // Keep the reader paused until the body hook and forwarding iterator are ready.
       const socketClosedPromise = this.live('proxyToServerMitmSocket').closedPromise.promise;
 
       // now write request - make sure socket doesn't exit before writing
@@ -144,9 +147,11 @@ export default class HttpRequestHandler extends BaseHttpHandler {
 
     const sessionId = requestSession.sessionId;
 
+    const resource = MitmRequestContext.toEmittedResource(this.context);
+    if (!this.released) abortUpstream(this.context);
     this.context.setState(ResourceState.Error);
     requestSession.emit('http-error', {
-      request: MitmRequestContext.toEmittedResource(this.context),
+      request: resource,
       error,
     });
 
@@ -167,24 +172,25 @@ export default class HttpRequestHandler extends BaseHttpHandler {
     }
 
     try {
-      if (error?.name === CertificateError.name && !proxyToClientResponse.headersSent) {
+      if (proxyToClientResponse.headersSent || error?.name === CertificateError.name) {
+        // Once headers are on the wire, ending normally would certify a truncated body.
+        if (proxyToClientResponse.writableFinished) return;
         // Chrome gets no response for a website whose certificate fails verification. Close the request without
         // one, so the page sees a network error (as in Chrome) instead of an HTTP status.
         const http2Stream = (proxyToClientResponse as Http2ServerResponse).stream;
         if (http2Stream) http2Stream.close(constants.NGHTTP2_INTERNAL_ERROR);
         else (proxyToClientResponse as http.ServerResponse).socket?.destroy();
-      } else if (!proxyToClientResponse.headersSent) {
+      } else {
         proxyToClientResponse.sendDate = false;
         proxyToClientResponse.writeHead(status);
         const errorText = (requestSession.respondWithHttpErrorStacks ? error.stack : '') ?? '';
         proxyToClientResponse.end(errorText);
-      } else if (!proxyToClientResponse.finished) {
-        proxyToClientResponse.end();
       }
     } catch {
-      // drown errors
+      // The downstream connection is already gone.
+    } finally {
+      this.cleanup();
     }
-    this.cleanup();
   }
 
   /**
@@ -363,9 +369,9 @@ export default class HttpRequestHandler extends BaseHttpHandler {
     if (context.responseTrailers) {
       proxyToClientResponse.addTrailers(context.responseTrailers);
     }
-    await new Promise<void>(resolve => proxyToClientResponse.end(resolve));
-
+    await this.finishResponse();
     this.live('requestSession').requestAgent.freeSocket(context);
+    this.released = true;
     this.live('cacheHandler').onResponseEnd();
 
     // wait for browser request id before resolving
@@ -391,10 +397,33 @@ export default class HttpRequestHandler extends BaseHttpHandler {
     await waitForDrain((proxyToClientResponse as Http2ServerResponse).stream ?? response);
   }
 
+  private async finishResponse(): Promise<void> {
+    const response = this.live('proxyToClientResponse');
+    if (this.isClientConnectionDestroyed() || response.writableFinished) return;
+    await new Promise<void>((resolve, reject) => {
+      const done = (error?: Error): void => {
+        response.off('finish', done);
+        response.off('close', done);
+        response.off('error', done);
+        if (error) reject(error);
+        else resolve();
+      };
+      response.once('finish', done);
+      response.once('close', done);
+      response.once('error', done);
+      try {
+        response.end();
+      } catch (error) {
+        done(error as Error);
+      }
+    });
+  }
+
   private isClientConnectionDestroyed(): boolean {
     const proxyToClientResponse = this.context.proxyToClientResponse;
     if (!proxyToClientResponse) return true;
     return !!(
+      proxyToClientResponse.destroyed ||
       (proxyToClientResponse as Http2ServerResponse).stream?.destroyed ||
       proxyToClientResponse.socket?.destroyed ||
       proxyToClientResponse.connection?.destroyed
