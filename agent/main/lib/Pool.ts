@@ -85,8 +85,14 @@ export default class Pool extends TypedEventEmitter<{
   }
 
   public async start(): Promise<void> {
-    if (this.isClosing) await this.isClosing;
-    this.isClosing = undefined;
+    const closing = this.isClosing;
+    if (closing) {
+      await closing;
+      if (this.isClosing === closing) {
+        this.browserCreationQueue.reset();
+        this.isClosing = undefined;
+      }
+    }
     this.logger.info('Pool.start');
     await this.startSharedMitm();
   }
@@ -155,12 +161,14 @@ export default class Pool extends TypedEventEmitter<{
     launchArgs?: IBrowserUserConfig,
   ): Promise<Browser> {
     return await this.browserCreationQueue.run(async () => {
+      if (this.isClosing) throw new CanceledPromiseError('Browser pool shutting down');
       launchArgs ??= {};
       // You can't proxy browser contexts if the top level proxy isn't enabled
       const needsBrowserLevelProxy =
         launchArgs.disableMitm !== true || !!hooks.profile?.upstreamProxyUrl;
       if (!this.sharedMitmProxy && needsBrowserLevelProxy) await this.start();
 
+      if (this.isClosing) throw new CanceledPromiseError('Browser pool shutting down');
       if (needsBrowserLevelProxy) {
         launchArgs.proxyPort ??= this.sharedMitmProxy?.port;
       }
@@ -172,6 +180,9 @@ export default class Pool extends TypedEventEmitter<{
           agents < this.maxConcurrentAgentsPerBrowser &&
           // a browser another CDP client may drive belongs to one session (#55)
           !existingBrowser.allowExternalDriver &&
+          // The singleton default context must have one owner for its entire lifetime.
+          !existingBrowser.usesDefaultContext &&
+          !browser.usesDefaultContext &&
           !browser.allowExternalDriver &&
           // compare with the new browser's flags, which plugins have filled in (onNewBrowser)
           existingBrowser.isEqualEngine(browser.engine) &&

@@ -43,11 +43,19 @@ export default class BrowserProcess extends TypedEventEmitter<{ close: void }> {
   constructor(
     private browserEngine: IBrowserEngine,
     private processEnv?: NodeJS.ProcessEnv,
+    private readonly temporaryProfile?: string,
   ) {
     super();
 
     bindFunctions(this);
-    this.launchedProcess = this.launch();
+    // Never claim an existing directory, including a caller-provided Chrome profile.
+    if (temporaryProfile) Fs.mkdirSync(temporaryProfile, { mode: 0o700 });
+    try {
+      this.launchedProcess = this.launch();
+    } catch (error) {
+      this.cleanDataDir();
+      throw error;
+    }
     this.bindProcessEvents();
 
     if (browserEngine.useRemoteDebuggingPort) {
@@ -309,7 +317,7 @@ export default class BrowserProcess extends TypedEventEmitter<{ close: void }> {
   }
 
   private cleanDataDir(retries = 3): void {
-    const datadir = this.browserEngine.userDataDir;
+    const datadir = this.temporaryProfile;
     if (!datadir) return;
     try {
       if (Fs.existsSync(datadir)) {
