@@ -25,6 +25,7 @@ export function HTMLOptionsCollectionGenerator(HTMLCollection: Constructable<IHT
             return value;
           }
 
+          if (typeof prop === 'string' && /^(0|[1-9]\d*)$/.test(prop)) return target.item(Number(prop));
           // delegate to string indexer
           if(typeof prop === 'string') {
             return target.namedItem(prop as string);

@@ -253,7 +253,7 @@ const NodeListExtensionFns: IBaseExtendNodeList = {
     const newArray: T[] = [];
     const nodes = await this;
     for (const node of nodes) {
-      const newItem = await iteratorFn(node, ++i);
+      const newItem = await iteratorFn(node, i++);
       newArray.push(newItem);
     }
     return newArray;
