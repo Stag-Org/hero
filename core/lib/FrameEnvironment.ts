@@ -388,9 +388,11 @@ export default class FrameEnvironment
 
   public async getCookies(): Promise<ICookie[]> {
     await this.frame.waitForLoad();
-    return await this.session
-      .requireBrowserContext()
-      .getCookies(new URL(this.frame.securityOrigin ?? this.frame.url));
+    const { url, securityOrigin } = this.frame;
+    if (!url || !securityOrigin || !/^https?:\/\//i.test(url)) return [];
+    const pageUrl = new URL(url);
+    if (pageUrl.origin !== securityOrigin) return [];
+    return await this.session.requireBrowserContext().getCookies(pageUrl);
   }
 
   public async setCookie(
@@ -430,6 +432,8 @@ b) Use the UserProfile feature to set cookies for 1 or more domains before they'
             value: '',
             expires: 0,
             domain: cookie.domain,
+            path: cookie.path ?? '/',
+            secure: cookie.secure,
           },
         ]);
         await new Promise(setImmediate);
