@@ -73,6 +73,8 @@ export default class CommandsTable extends SqliteTable<ICommandMeta> {
   }
 
   public insert(commandMeta: ICommandMeta): void {
+    // Finishing a close can race the switch to the retained read-only database.
+    if (this.db.readonly) return;
     commandMeta.retryNumber ??= 0;
     commandMeta.resultType = commandMeta.result?.constructor?.name ?? typeof commandMeta.result;
     const key = `${commandMeta.id}_${commandMeta.retryNumber}`;
