@@ -461,6 +461,8 @@ export default class DomStateGenerator {
       }
 
       const domNode = dom.getNode(frameId, nodeId);
+      // A document XPath cannot cross a shadow root.
+      if (domNode?.isInShadowTree) continue;
 
       const xpathGenerator = dom.getXpathGenerator(frameId);
       const isElement = nodeType === NodeType.Element || domNode?.nodeType === NodeType.Element;
@@ -520,7 +522,7 @@ export default class DomStateGenerator {
           this.recordXpath(
             sessionId,
             frameId,
-            xpathGenerator.countTagsWithText(containingTagName, textContent),
+            xpathGenerator.countTagsWithText(containingElement, textContent),
             1,
           );
         }
