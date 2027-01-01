@@ -100,14 +100,16 @@ export default class AdBlockerCorePlugin extends CorePlugin {
   ): IInterceptDecision | false {
     // No request yet (eg, while a CONNECT is set up): nothing to match against the first party.
     if (!details?.headers) return false;
-    if (url.protocol !== 'http:' && url.protocol !== 'https:') return false;
+    const socket = url.protocol === 'ws:' || url.protocol === 'wss:';
+    if (!socket && url.protocol !== 'http:' && url.protocol !== 'https:') return false;
 
     const headers = details.headers;
     const fetchDest = header(headers, 'sec-fetch-dest');
     const fetchMode = header(headers, 'sec-fetch-mode');
     // never block the page itself
     if (fetchDest === 'document' || (!fetchDest && fetchMode === 'navigate')) return false;
-    if (!fetchDest) {
+    if (fetchDest === 'empty' && !resourceType && !socket) return false;
+    if (!fetchDest && !socket) {
       // Chrome sends no Sec-Fetch-* headers to plain-http origins. Without a type the request could be the page
       // itself, so wait: Hero asks again once the browser has told it the type.
       if (!resourceType) return false;
@@ -119,12 +121,25 @@ export default class AdBlockerCorePlugin extends CorePlugin {
     if (this.allow.some(x => (x.global || x.sticky ? new RegExp(x).test(href) : x.test(href))))
       return false;
 
+    const specificType = socket ? 'websocket' : resourceType === 'Ping' ? 'ping' : undefined;
     const type =
+      specificType ??
       (fetchDest ? typesBySecFetchDest[fetchDest] : undefined) ??
       (resourceType ? typesByResourceType[resourceType] : undefined) ??
       'other';
     const fetchSite = header(headers, 'sec-fetch-site');
-    let sourceUrl = firstPartyUrl(headers);
+    let sourceUrl =
+      details.documentUrl && /^https?:/.test(details.documentUrl)
+        ? details.documentUrl
+        : firstPartyUrl(headers);
+    if (
+      !details.documentUrl &&
+      fetchSite === 'cross-site' &&
+      sourceUrl &&
+      URL.canParse(sourceUrl) &&
+      new URL(sourceUrl).hostname === url.hostname
+    )
+      sourceUrl = unknownCrossSiteUrl;
     if (!sourceUrl && (fetchSite === 'same-origin' || fetchSite === 'same-site')) {
       sourceUrl = url.origin;
     }
