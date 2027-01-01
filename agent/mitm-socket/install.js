@@ -9,6 +9,8 @@ const packageJson = require('./package.json');
 const arch = process.env.npm_config_cpu || os.arch();
 const platform = process.env.npm_config_os || os.platform();
 
+const goos = platform === 'win32' ? 'windows' : platform;
+const goarch = ['x64', 'x86_64'].includes(arch) ? 'amd64' : arch === 'ia32' ? '386' : arch;
 const outDir = `${__dirname}/dist/${platform}-${arch}`;
 
 if (!fs.existsSync(outDir)) {
@@ -37,15 +39,7 @@ const forceBuild = Boolean(JSON.parse(process.env.ULX_MITM_REBUILD_SOCKET || 'fa
   try {
     if (fs.existsSync(`${__dirname}/dist/artifacts.json`)) {
       const artifacts = JSON.parse(fs.readFileSync(`${__dirname}/dist/artifacts.json`, 'utf8'));
-      let artPlatform = platform;
-      if (platform === 'win32') {
-        artPlatform = 'windows';
-      }
-      let artArch = arch;
-      if (arch === 'x86_64') {
-        artArch = 'amd64';
-      }
-      const artifact = artifacts.find(x => x.goos === artPlatform && x.goarch === artArch);
+      const artifact = artifacts.find(x => x.goos === goos && x.goarch === goarch);
       if (artifact) {
         fs.copyFileSync(artifact.path, `${outDir}/${artifact.name}`);
         saveVersion();
@@ -57,7 +51,7 @@ const forceBuild = Boolean(JSON.parse(process.env.ULX_MITM_REBUILD_SOCKET || 'fa
   }
 
   const installed = getInstalledVersion();
-  if (!forceBuild && installed && installed.startsWith(version) && isBinaryInstalled(programName)) {
+  if (!forceBuild && installed && installed.trim() === version && isBinaryInstalled(programName)) {
     console.log('Latest Agent connect library already installed');
     process.exit(0);
   }
@@ -235,7 +229,10 @@ async function getSourceChecksum(filename) {
 
 function compile() {
   try {
-    execSync('go build', { cwd: `${__dirname}/go` });
+    execSync('go build', {
+      cwd: `${__dirname}/go`,
+      env: { ...process.env, GOOS: goos, GOARCH: goarch },
+    });
     return true;
   } catch (err) {
     console.log('Error compiling Agent MitmSocket library.', err.message);
