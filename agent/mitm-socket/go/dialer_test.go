@@ -1,8 +1,10 @@
 package main
 
 import (
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -75,5 +77,50 @@ func TestRefusalWithoutContentLength(t *testing.T) {
 		}
 	case <-time.After(3 * time.Second):
 		t.Fatal("waiting on an unframed refusal")
+	}
+}
+
+func TestIPv6Endpoints(t *testing.T) {
+	for _, host := range []string{"::1", "[::1]"} {
+		if destinationAddress(host, "80") != "[::1]:80" {
+			t.Error(host)
+		}
+	}
+	for raw, expected := range map[string]string{"https://[::1]/": "[::1]:443", "http://[::1]": "[::1]:80", "http://[::1]:8080": "[::1]:8080"} {
+		u, err := url.Parse(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, got, err := getCleanHost(u); err != nil || got != expected {
+			t.Fatalf("%s: %s %v", raw, got, err)
+		}
+	}
+}
+
+func TestConnectAuthorityAndPrefetchedBytes(t *testing.T) {
+	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.RequestURI != "example.invalid:80" || r.Header.Get("Proxy-Authorization") != "Basic dXNlcjo=" {
+			t.Error("unexpected CONNECT request")
+		}
+		conn, rw, err := w.(http.Hijacker).Hijack()
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		defer conn.Close()
+		rw.WriteString("HTTP/1.1 200 OK\r\n\r\nhello")
+		rw.Flush()
+	}))
+	defer proxy.Close()
+	u, _ := url.Parse(proxy.URL + "/ignored")
+	u.User = url.User("user")
+	conn, err := Dial("example.invalid:80", ConnectArgs{ProxyUrl: u.String()}, SessionArgs{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	data := make([]byte, 5)
+	if _, err = io.ReadFull(conn, data); err != nil || string(data) != "hello" {
+		t.Fatalf("missing response: %q %v", data, err)
 	}
 }
