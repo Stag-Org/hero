@@ -25,6 +25,12 @@ export function main({ hiddenKey: givenHiddenKey }: UtilsInput) {
   type SharedStorage = { ready: boolean; runBeforeScriptExecution?: () => void };
   const sharedStorage: SharedStorage = { ready: false };
 
+  // Make sure we run our logic only once. Asked before toString is replaced below: an earlier run's toString answers
+  // with its storage, where this run's own would answer with a new one.
+  if (getSharedStorage()?.ready) {
+    return;
+  }
+
   replaceFunction(Function.prototype, 'toString', (target, thisArg, argArray) => {
     // index, not .at(): a page can replace Array.prototype.at and see every toString call (#178)
     if (argArray[0] === hiddenKey) return sharedStorage;
@@ -39,11 +45,6 @@ export function main({ hiddenKey: givenHiddenKey }: UtilsInput) {
     } catch {
       return undefined;
     }
-  }
-
-  // Make sure we run our logic only once, see toString proxy for how this storage works.
-  if (getSharedStorage()?.ready) {
-    return;
   }
 
   // if (typeof module === 'object' && typeof module.exports === 'object') {
@@ -93,6 +94,8 @@ const ReflectCached: Pick<
 };
 
 const ErrorCached = Error;
+const DOMExceptionCached = typeof DOMException === 'undefined' ? undefined : DOMException;
+const globalThisCached = globalThis;
 const ObjectCached: Pick<
   ObjectConstructor,
   | 'setPrototypeOf'
@@ -156,11 +159,15 @@ function internalModifyDescriptor<T, K extends keyof T>(
     [opts.descriptorKey](this: any, ...argArray) {
       // Make sure our prototypes match, if they dont either stuff has been modified, or we are doing
       // logic accross frames. In both cases forward logic to more specific targetFn.
-      if (opts.descriptorKey === 'value') {
+      // A call without a receiver (`const { keys } = Object; keys(x)`) has the global object as `this`, which can hold
+      // anything of the page's under the same name.
+      if (opts.descriptorKey === 'value' && this !== globalThisCached) {
         const expectedFnProto = ObjectCached.getPrototypeOf(target);
         let receivedFnProto = expectedFnProto;
         try {
-          receivedFnProto = ObjectCached.getPrototypeOf(this[key]);
+          if (typeof this[key] === 'function') {
+            receivedFnProto = ObjectCached.getPrototypeOf(this[key]);
+          }
         } catch {}
         if (expectedFnProto !== receivedFnProto) {
           return ReflectCached.apply(this[key], this, argArray);
@@ -614,7 +621,14 @@ function addDescriptorAfterProperty(
     return reorderNonConfigurableDescriptors(path, propertyName, prevProperty, propertyName);
   }
 
-  let hasPassedProperty = false;
+  const isFirst = isFirstPosition(prevProperty);
+  if (isFirst || !ObjectCached.hasOwn(descriptors, prevProperty)) {
+    ObjectCached.defineProperty(owner, propertyName, descriptor);
+    // the host doesn't have the property it follows: it stays last
+    if (!isFirst) return;
+  }
+
+  let hasPassedProperty = isFirst;
   for (const [key, existingDescriptor] of ObjectCached.entries(descriptors)) {
     if (hasPassedProperty) {
       // only way to reorder properties is to re-add them
@@ -626,6 +640,11 @@ function addDescriptorAfterProperty(
       hasPassedProperty = true;
     }
   }
+}
+
+// The recorded order names no property before the first one, or the recorder's own `_$protos`
+function isFirstPosition(prevProperty: string | null | undefined): boolean {
+  return !prevProperty || prevProperty.startsWith('_$');
 }
 
 const reordersByObject = new WeakMap<
@@ -644,44 +663,43 @@ function replaceKeyListings(): void {
     const descriptors = ReflectCached.apply(target, thisArg, argArray) as ReturnType<
       ObjectConstructor['getOwnPropertyDescriptors']
     >;
-    const reorders = reordersByObject.get(thisArg) ?? reordersByObject.get(argArray[0]);
-    if (reorders) {
-      const keys = ObjectCached.keys(descriptors);
-      for (const { propertyName, prevProperty, throughProperty } of reorders) {
-        adjustKeyOrder(keys, propertyName, prevProperty, throughProperty);
-      }
-      const finalDescriptors = {};
-      for (const key of keys) {
-        finalDescriptors[key] = descriptors[key];
-      }
-      return finalDescriptors;
+    if (!reordersByObject.has(argArray[0])) return descriptors;
+    const finalDescriptors: Record<string | symbol, PropertyDescriptor> = {};
+    for (const key of applyReorders(argArray[0], ObjectCached.keys(descriptors))) {
+      finalDescriptors[key] = descriptors[key];
     }
-    return descriptors;
+    for (const key of ReflectCached.ownKeys(descriptors)) {
+      if (typeof key === 'symbol') finalDescriptors[key] = (descriptors as any)[key];
+    }
+    return finalDescriptors;
   });
 
-  replaceFunction(Object, 'getOwnPropertyNames', (target, thisArg, argArray) => {
-    const keys = ReflectCached.apply(target, thisArg!, argArray!);
+  for (const name of ['getOwnPropertyNames', 'keys'] as const) {
+    replaceFunction(Object, name, (target, thisArg, argArray) => {
+      const keys = ReflectCached.apply(target, thisArg, argArray) as string[];
+      return applyReorders(argArray[0], keys);
+    });
+  }
+}
 
-    const reorders = reordersByObject.get(thisArg) ?? reordersByObject.get(argArray[0]);
-    if (reorders) {
-      for (const { propertyName, prevProperty, throughProperty } of reorders) {
-        adjustKeyOrder(keys, propertyName, prevProperty, throughProperty);
-      }
-    }
-    return keys;
-  });
-
-  replaceFunction(Object, 'keys', (target, thisArg, argArray) => {
-    const keys = ReflectCached.apply(target, thisArg!, argArray!);
-
-    const reorders = reordersByObject.get(thisArg) ?? reordersByObject.get(argArray[0]);
-    if (reorders) {
-      for (const { propertyName, prevProperty, throughProperty } of reorders) {
-        adjustKeyOrder(keys, propertyName, prevProperty, throughProperty);
-      }
-    }
-    return keys;
-  });
+/**
+ * The keys in the order its reorders ask for. They are applied to all of the object's property names, because a
+ * property that isn't enumerable is missing from Object.keys but can still be the start, end or neighbor of a move.
+ */
+function applyReorders(object: any, keys: string[]): string[] {
+  const reorders = reordersByObject.get(object);
+  if (!reorders) return keys;
+  const names = ObjectCached.getOwnPropertyNames(object);
+  for (const { propertyName, prevProperty, throughProperty } of reorders) {
+    adjustKeyOrder(names, propertyName, prevProperty, throughProperty);
+  }
+  const isListed: Record<string, boolean> = ObjectCached.create(null);
+  for (const key of keys) isListed[key] = true;
+  const ordered: string[] = [];
+  for (const name of names) {
+    if (isListed[name]) ordered[ordered.length] = name;
+  }
+  return ordered;
 }
 
 function reorderNonConfigurableDescriptors(
@@ -714,7 +732,7 @@ function reorderDescriptor(path, propertyName, prevProperty, throughProperty) {
   }
 
   const descriptors = ObjectCached.getOwnPropertyDescriptors(owner);
-  const keys = ObjectCached.keys(owner);
+  const keys = ObjectCached.getOwnPropertyNames(owner);
   adjustKeyOrder(keys, propertyName, prevProperty, throughProperty);
 
   for (const key of keys) {
@@ -726,9 +744,13 @@ function reorderDescriptor(path, propertyName, prevProperty, throughProperty) {
 
 function adjustKeyOrder(keys, propertyName, prevProperty, throughProperty) {
   const currentIndex = keys.indexOf(propertyName);
-  const throughPropIndex = keys.indexOf(throughProperty) - currentIndex + 1;
-  const props = keys.splice(currentIndex, throughPropIndex);
-  keys.splice(keys.indexOf(prevProperty) + 1, 0, ...props);
+  const throughIndex = keys.indexOf(throughProperty);
+  const isFirst = isFirstPosition(prevProperty);
+  // the host doesn't have one of them: there is nothing to move, or nowhere to move it to
+  if (currentIndex === -1 || throughIndex < currentIndex) return;
+  if (!isFirst && !keys.includes(prevProperty)) return;
+  const props = keys.splice(currentIndex, throughIndex - currentIndex + 1);
+  keys.splice(isFirst ? 0 : keys.indexOf(prevProperty) + 1, 0, ...props);
 }
 
 const nativeErrorRegex = new RegExp(/^(\w+):\s/);
@@ -750,10 +772,15 @@ function createError(message: string, type?: { new (msg: string): any }) {
     const match = nativeErrorRegex.exec(message);
     if (match?.length) {
       message = message.replace(`${match[1]}: `, '');
+      const name = match[1];
       try {
-        type = self[match[1]];
+        type = self[name];
       } catch (err) {
         // ignore
+      }
+      // not an error class of its own, so the name of a DOMException (NotAllowedError, AbortError, ...)
+      if (!type && DOMExceptionCached && name.endsWith('Error')) {
+        return new DOMExceptionCached(message, name);
       }
     }
   }
@@ -810,10 +837,13 @@ function buildDescriptor(entry: IDescriptor, path: string): PropertyDescriptor {
   if (flags.includes('w')) attrs.writable = true;
   if (flags.includes('e')) attrs.enumerable = true;
 
+  // the object or function an accessor returns
+  let accessorValue: any;
   if (entry._$get) {
     attrs.get = createPolyfillFunction(path, 'get', () => {
       if (entry._$accessException) throw createError(entry._$accessException);
-      if (entry._$value) return entry._$value;
+      if (accessorValue !== undefined) return accessorValue;
+      if (entry._$value !== undefined) return entry._$value;
       if (entry['_$$value()']) return entry['_$$value()']();
     });
     overriddenFns.set(attrs.get!, entry._$get);
@@ -897,11 +927,7 @@ function buildDescriptor(entry: IDescriptor, path: string): PropertyDescriptor {
       if (prop === 'arguments' || prop === 'caller') continue;
       let propName: string | number | symbol = prop;
       if (propName.startsWith('Symbol(')) {
-        propName = globalSymbols[propName];
-        if (!propName) {
-          const symbolName = (propName as string).match(/Symbol\((.+)\)/)![1];
-          propName = Symbol.for(symbolName);
-        }
+        propName = globalSymbols[prop] ?? Symbol.for(prop.slice('Symbol('.length, -1));
       }
       let descriptor: PropertyDescriptor;
       if (propName === 'prototype') {
@@ -911,6 +937,12 @@ function buildDescriptor(entry: IDescriptor, path: string): PropertyDescriptor {
       }
       ObjectCached.defineProperty(attrs.value, propName, descriptor);
     }
+  }
+
+  // a descriptor can't have both a getter and a value
+  if (attrs.get) {
+    accessorValue = attrs.value;
+    delete attrs.value;
   }
 
   return attrs;
@@ -1112,11 +1144,13 @@ class OtherInvocationsTracker {
       return;
     }
 
+    // tracked for another function: nothing was recorded for this one
     const info = this.otherInvocations.get(this.key(basePath, otherPath));
+    if (!info) return;
     return {
       path: otherPath,
-      invocation: info?.invocation,
-      isAsync: info?.isAsync,
+      invocation: info.invocation,
+      isAsync: info.isAsync,
     };
   }
 
@@ -1148,7 +1182,13 @@ class PathToInstanceTracker {
   static updateAllReferences() {
     this.instanceToPath.clear();
     for (const path of this.pathsToTrack) {
-      this.instanceToPath.set(this.getInstanceForPath(path), path);
+      let instance: any;
+      try {
+        instance = this.getInstanceForPath(path);
+      } catch {
+        // not on this host, or a path that can't be resolved (`X.new()`): its answers can't be replayed
+      }
+      if (instance !== undefined && instance !== null) this.instanceToPath.set(instance, path);
     }
   }
 

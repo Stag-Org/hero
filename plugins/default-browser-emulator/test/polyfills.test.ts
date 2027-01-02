@@ -562,3 +562,326 @@ test('async replays resolve to arrays and objects, not their recorded text (#175
     fails: 'rejected',
   });
 });
+
+// runs the injected scripts before the page's own, and reads an expression
+async function readWith(
+  overrides: { name: InjectedScript; args: any }[],
+  expression: string,
+): Promise<any> {
+  const builder = new DomOverridesBuilder();
+  for (const { name, args } of overrides) builder.add(name, args);
+  const page = await createPage();
+  await page.addNewDocumentScript(builder.build('page').script, false);
+  await Promise.all([
+    page.navigate(httpServer.baseUrl),
+    page.mainFrame.waitOn('frame-lifecycle', event => event.name === 'load'),
+  ]);
+  return await page.mainFrame.evaluate<any>(expression);
+}
+
+const addItem = (propertyName: string, property: any, rest: any = {}) => ({
+  path: 'window',
+  propertyName,
+  prevProperty: 'Atomics',
+  property,
+  ...rest,
+});
+const numberProperty = { _$type: 'number', _$flags: 'cew', _$value: 1 };
+
+test('added accessors return falsy recorded values and objects', async () => {
+  const getter = (name: string, value?: any, rest: any = {}) =>
+    addItem(name, {
+      _$flags: 'ce',
+      _$get: `function get ${name}() { [native code] }`,
+      _$value: value,
+      ...rest,
+    });
+  const result = await readWith(
+    [
+      {
+        name: InjectedScript.POLYFILL_ADD,
+        args: {
+          itemsToAdd: [
+            getter('isFalse', false),
+            getter('isZero', 0),
+            getter('isEmpty', ''),
+            getter('isNull', null),
+            getter('isText', 'text'),
+            getter('isObject', undefined, {
+              _$type: 'object',
+              _$protos: ['EventTarget.prototype'],
+              size: { _$type: 'number', _$flags: 'ce', _$value: 3 },
+            }),
+          ],
+        },
+      },
+    ],
+    `({
+      values: [isFalse, isZero, isEmpty, isNull, isText],
+      hasObject: 'isObject' in window,
+      size: window.isObject?.size,
+      isSame: window.isObject !== undefined && window.isObject === window.isObject,
+      isEventTarget: window.isObject instanceof EventTarget,
+      hasGetter: typeof Object.getOwnPropertyDescriptor(window, 'isObject')?.get,
+    })`,
+  );
+  expect(result).toEqual({
+    values: [false, 0, '', null, 'text'],
+    hasObject: true,
+    size: 3,
+    isSame: true,
+    isEventTarget: true,
+    hasGetter: 'function',
+  });
+});
+
+test('recorded DOMExceptions are replayed as DOMExceptions', async () => {
+  const method = (invocation: string, isAsync: boolean) => ({
+    _$type: 'function',
+    _$function: 'function () { [native code] }',
+    _$invocation: invocation,
+    _$isAsync: isAsync,
+    _$flags: 'cew',
+  });
+  const result = await readWith(
+    [
+      {
+        name: InjectedScript.POLYFILL_ADD,
+        args: {
+          itemsToAdd: [
+            addItem('failsLater', method('NotAllowedError: denied', true)),
+            addItem('failsNow', method('InvalidStateError: too early', false)),
+            addItem('typeError', method('TypeError: Illegal invocation', false)),
+          ],
+        },
+      },
+    ],
+    `(async () => {
+      const describe = error => [error.name, error.message, error instanceof DOMException, error.constructor.name];
+      const caught = fn => { try { fn(); } catch (error) { return describe(error); } };
+      return {
+        later: await failsLater().catch(describe),
+        now: caught(failsNow),
+        typeError: caught(typeError),
+      };
+    })()`,
+  );
+  expect(result).toEqual({
+    later: ['NotAllowedError', 'denied', true, 'DOMException'],
+    now: ['InvalidStateError', 'too early', true, 'DOMException'],
+    typeError: ['TypeError', 'Illegal invocation', false, 'TypeError'],
+  });
+});
+
+test('an added object can have a symbol that is not a well-known one', async () => {
+  const result = await readWith(
+    [
+      {
+        name: InjectedScript.POLYFILL_ADD,
+        args: {
+          itemsToAdd: [
+            addItem('withSymbols', {
+              _$type: 'object',
+              _$flags: 'cw',
+              'Symbol(custom)': numberProperty,
+              'Symbol(Symbol.toStringTag)': { _$type: 'string', _$flags: 'c', _$value: 'Tagged' },
+            }),
+          ],
+        },
+      },
+    ],
+    `({
+      symbols: window.withSymbols && Object.getOwnPropertySymbols(withSymbols).map(String),
+      tag: String(window.withSymbols),
+    })`,
+  );
+  expect(result).toEqual({
+    symbols: ['Symbol(custom)', 'Symbol(Symbol.toStringTag)'],
+    tag: '[object Tagged]',
+  });
+});
+
+test('members are added first, or last when the property they follow is missing', async () => {
+  const path = 'window.AbortController.prototype';
+  const result = await readWith(
+    [
+      {
+        name: InjectedScript.POLYFILL_ADD,
+        args: {
+          itemsToAdd: [
+            addItem('first', numberProperty, { path, prevProperty: '_$protos' }),
+            addItem('second', numberProperty, { path, prevProperty: 'first' }),
+            addItem('last', numberProperty, { path, prevProperty: 'notOnThisHost' }),
+          ],
+        },
+      },
+    ],
+    `Object.getOwnPropertyNames(AbortController.prototype)`,
+  );
+  expect(result.slice(0, 2)).toEqual(['first', 'second']);
+  expect(result[result.length - 1]).toBe('last');
+  expect([...result].sort()).toEqual(
+    ['abort', 'constructor', 'first', 'last', 'second', 'signal'].sort(),
+  );
+});
+
+test('reorders leave other keys in place when a property is missing or not enumerable', async () => {
+  const reorder = (propertyName: string, prevProperty: string | null, path = 'window') => ({
+    path,
+    propertyName,
+    prevProperty,
+    throughProperty: propertyName,
+  });
+  const result = await readWith(
+    [
+      {
+        name: InjectedScript.POLYFILL_ADD,
+        args: {
+          itemsToAdd: [
+            addItem('HiddenFirst', { _$type: 'number', _$flags: 'cw', _$value: 1 }),
+            addItem('HiddenSecond', { _$type: 'number', _$flags: 'cw', _$value: 2 }),
+            addItem('visible', numberProperty, { prevProperty: 'HiddenSecond' }),
+          ],
+        },
+      },
+      {
+        name: InjectedScript.POLYFILL_REORDER,
+        args: {
+          itemsToReorder: [
+            reorder('missing', 'Atomics'),
+            reorder('origin', 'notOnThisHost'),
+            reorder('closed', null),
+            reorder('missing', 'abort', 'window.AbortController.prototype'),
+          ],
+        },
+      },
+    ],
+    `(() => {
+      const plain = document.body.appendChild(document.createElement('iframe')).contentWindow;
+      const added = ['HiddenFirst', 'HiddenSecond', 'visible'];
+      const unmoved = keys => keys.filter(x => !added.includes(x) && x !== 'closed');
+      const before = {
+        keys: unmoved(Reflect.ownKeys(window).filter(x => typeof x === 'string' && Object.getOwnPropertyDescriptor(window, x).enumerable)),
+        names: unmoved(Reflect.ownKeys(window).filter(x => typeof x === 'string')),
+      };
+      const keys = Object.keys(window);
+      const names = Object.getOwnPropertyNames(window);
+      window.a = 1;
+      window.b = 2;
+      return {
+        first: [keys[0], names[0]],
+        afterAtomics: names.slice(names.indexOf('Atomics') + 1, names.indexOf('Atomics') + 4),
+        otherKeysUnmoved: String(unmoved(keys)) === String(before.keys),
+        otherNamesUnmoved: String(unmoved(names)) === String(before.names),
+        lastKeys: Object.keys(window).slice(-2),
+        prototype: String(Object.keys(AbortController.prototype)) === String(Object.keys(plain.AbortController.prototype)),
+      };
+    })()`,
+  );
+  expect(result).toEqual({
+    first: ['closed', 'closed'],
+    afterAtomics: ['HiddenSecond', 'visible', 'HiddenFirst'],
+    otherKeysUnmoved: true,
+    otherNamesUnmoved: true,
+    lastKeys: ['a', 'b'],
+    prototype: true,
+  });
+});
+
+test('replaced key listings keep symbols and work without a receiver', async () => {
+  const result = await readWith(
+    [
+      {
+        name: InjectedScript.POLYFILL_ADD,
+        args: { itemsToAdd: [addItem('visible', numberProperty)] },
+      },
+    ],
+    `(() => {
+      window[Symbol.for('app.state')] = 'state';
+      const descriptors = Object.getOwnPropertyDescriptors(window);
+      window.keys = {};
+      window.getOwnPropertyNames = async function () {};
+      const nativeKeys = Object.keys;
+      const nativeNames = Object.getOwnPropertyNames;
+      const attempt = fn => { try { return fn(); } catch (error) { return String(error); } };
+      return {
+        symbol: descriptors[Symbol.for('app.state')]?.value,
+        symbols: Object.getOwnPropertySymbols(descriptors).length === Object.getOwnPropertySymbols(window).length,
+        keys: attempt(() => nativeKeys({ x: 1 })),
+        otherReceiver: attempt(() => nativeKeys.call({ keys: {} }, { x: 1 })),
+        names: attempt(() => nativeNames({ y: 1 })),
+      };
+    })()`,
+  );
+  expect(result).toEqual({
+    symbol: 'state',
+    symbols: true,
+    keys: ['x'],
+    otherReceiver: ['x'],
+    names: ['y'],
+  });
+});
+
+const recordedAnswer = (path: string, object: string, property: any) => ({
+  path,
+  propertyName: `_$otherInvocation.${object}`,
+  property,
+});
+
+test('a recorded answer is replayed only for the function it was recorded for', async () => {
+  const result = await readWith(
+    [
+      {
+        name: InjectedScript.POLYFILL_MODIFY,
+        args: {
+          itemsToModify: [
+            recordedAnswer(
+              'window.Node.prototype.hasChildNodes',
+              'window.document.hasChildNodes',
+              'recorded',
+            ),
+            recordedAnswer(
+              'window.Node.prototype.contains',
+              'window.document.body.contains',
+              'body',
+            ),
+          ],
+        },
+      },
+    ],
+    `({
+      recorded: [document.hasChildNodes(), document.body.contains()],
+      // document and body are tracked, each for the other function
+      documentContains: String(document.contains(document.body)),
+      bodyHasChildNodes: String(document.body.hasChildNodes()),
+    })`,
+  );
+  expect(result).toEqual({
+    recorded: ['recorded', 'body'],
+    documentContains: 'true',
+    bodyHasChildNodes: expect.stringMatching(/^(true|false)$/),
+  });
+});
+
+test('a recorded path that is not on this host does not stop the others', async () => {
+  const result = await readWith(
+    [
+      {
+        name: InjectedScript.POLYFILL_MODIFY,
+        args: {
+          itemsToModify: [
+            recordedAnswer('window.Array.prototype.join', 'window.Missing.new().join', 'x'),
+            recordedAnswer('window.Array.prototype.join', 'window.missing.child.join', 'x'),
+            recordedAnswer(
+              'window.Node.prototype.hasChildNodes',
+              'window.document.hasChildNodes',
+              'recorded',
+            ),
+          ],
+        },
+      },
+    ],
+    `({ recorded: document.hasChildNodes(), join: [1, 2].join() })`,
+  );
+  expect(result).toEqual({ recorded: 'recorded', join: '1,2' });
+});
