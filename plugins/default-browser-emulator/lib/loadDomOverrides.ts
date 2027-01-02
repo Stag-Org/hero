@@ -180,11 +180,14 @@ export default function loadDomOverrides(
     colorDepth: viewport.colorDepth ?? frame.colorDepth,
   });
 
-  domOverrides.addOverrideAndUseConfig(
-    InjectedScript.UNHANDLED_ERRORS_AND_REJECTIONS,
-    { preventDefaultUncaughtError: true, preventDefaultUnhandledRejection: true },
-    { registerWorkerOverride: true },
-  );
+  // Chrome doesn't report an error whose default is prevented, so not in a session that asks for page errors
+  if (emulationProfile.options?.pageErrors !== true) {
+    domOverrides.addOverrideAndUseConfig(
+      InjectedScript.UNHANDLED_ERRORS_AND_REJECTIONS,
+      { preventDefaultUncaughtError: true, preventDefaultUnhandledRejection: true },
+      { registerWorkerOverride: true },
+    );
+  }
 
   domOverrides.addOverrideAndUseConfig(
     InjectedScript.WEBGL_RENDERING_CONTEXT_PROTOTYPE_GETPARAMETERS,

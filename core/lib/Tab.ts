@@ -996,7 +996,10 @@ export default class Tab
 
     this.close = this.close.bind(this);
     this.events.once(page, 'close', this.close);
-    this.events.on(page, 'page-error', this.onPageError.bind(this), true);
+    // listening switches on Chrome's Runtime domain, which a page can notice (#38)
+    if (this.session.options?.pageErrors === true) {
+      this.events.on(page, 'page-error', this.onPageError.bind(this), true);
+    }
     this.events.on(page, 'crashed', this.onTargetCrashed.bind(this));
     this.events.on(page, 'console', this.onConsole.bind(this), true);
     this.events.on(page, 'frame-created', this.onFrameCreated.bind(this), true);

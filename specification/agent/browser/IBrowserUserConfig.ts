@@ -33,4 +33,10 @@ export default interface IBrowserUserConfig {
    * Chrome's default context.
    */
   allowExternalDriver?: boolean;
+  /**
+   * Record the uncaught errors and unhandled rejections of each page and its workers in the session's page logs. Off
+   * by default. Turning it on can get a session detected: it switches on Chrome's Runtime domain, which a page can
+   * notice, and the default browser emulator stops hiding its own errors from the page.
+   */
+  pageErrors?: boolean;
 }
