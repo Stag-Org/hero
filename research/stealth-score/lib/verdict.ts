@@ -19,13 +19,14 @@ export interface IComparison {
   // Hero worse than the control, not in the baseline: fails the job
   newFailures: string[];
   // Hero worse than the control, in the baseline: warns
-  knownFailures: { check: string; issue?: number }[];
+  // (mayPass: its result varies between runs)
+  knownFailures: { check: string; issue?: number; mayPass?: boolean }[];
   // in the baseline but Hero no longer worse than the control: fails the job, so the entry gets removed
   fixed: { check: string; issue?: number }[];
   // a check Hero gave no result for (left out, or 'na') where the control had one, and baseline entries for checks
   // Hero gave no result for: not a pass and not a fix, so it fails the job until the detector reports it again
   missing: string[];
-  // Hero worse than the control on a check the profile's claimed OS decides (Windows or Mac claimed on Linux)
+  // Hero warns, and the control doesn't, on a check the profile's claimed OS decides (Windows or Mac claimed on Linux)
   osBound: string[];
   // failing for both Hero and the control: what this machine can't pass
   failingForBoth: string[];
@@ -38,10 +39,14 @@ const severity: Record<CheckStatus, number> = { na: 0, pass: 0, warn: 1, fail: 2
 /**
  * A check counts against Hero only when Hero does worse than the control (warn or fail where the control passes,
  * fail where it warns). A check the control never reported counts as passed by it. A check Hero has no result for
- * ('na', or left out) is missing, not passed (#221).
+ * ('na', or left out) is missing, not passed (#221). When both fail a check that stands for several probes, it counts
+ * against Hero if Hero fails a probe the control passes.
  */
 export function compare(
-  detector: Pick<IDetector, 'id' | 'osBoundChecks' | 'informational' | 'reportsFailuresOnly'>,
+  detector: Pick<
+    IDetector,
+    'id' | 'osBoundChecks' | 'informational' | 'reportsFailuresOnly' | 'failuresOnlyGroups'
+  >,
   profile: { id: string; matchesHost: boolean },
   heroChecks: ICheckResult[],
   controlChecks: ICheckResult[],
@@ -49,28 +54,45 @@ export function compare(
 ): IComparison {
   const control = new Map(controlChecks.map(x => [x.id, x.status]));
   const heroStatus = new Map(heroChecks.map(x => [x.id, x.status]));
-  const hasResult = (status: CheckStatus | undefined): boolean =>
-    status ? status !== 'na' : !!detector.reportsFailuresOnly;
+  const controlProbes = new Map(controlChecks.map(x => [x.id, x.probes]));
+  // whether leaving this check out means it passed
+  const isPassWhenLeftOut = (id: string): boolean => {
+    if (detector.reportsFailuresOnly) return true;
+    const [group] = id.split(':');
+    return (
+      !!detector.failuresOnlyGroups?.includes(group) &&
+      heroStatus.get(`${group}:collected`) === 'pass'
+    );
+  };
+  const hasResult = (id: string, status: CheckStatus | undefined): boolean =>
+    status ? status !== 'na' : isPassWhenLeftOut(id);
   const worse: string[] = [];
   const failingForBoth: string[] = [];
   const missing = new Set<string>();
-  if (!detector.reportsFailuresOnly) {
-    for (const [id, status] of control) if (status !== 'na' && !heroStatus.has(id)) missing.add(id);
+  for (const [id, status] of control) {
+    if (status !== 'na' && !heroStatus.has(id) && !isPassWhenLeftOut(id)) missing.add(id);
   }
   for (const check of heroChecks) {
     if (check.status === 'na') {
-      if (hasResult(control.get(check.id))) missing.add(check.id);
+      if (hasResult(check.id, control.get(check.id))) missing.add(check.id);
       continue;
     }
     const heroSeverity = severity[check.status];
     const controlSeverity = severity[control.get(check.id) ?? 'pass'];
-    if (heroSeverity > controlSeverity) worse.push(check.id);
+    const sharedProbes = controlProbes.get(check.id);
+    const failsOtherProbes =
+      heroSeverity > 0 && !!sharedProbes && !!check.probes?.some(x => !sharedProbes.includes(x));
+    if (heroSeverity > controlSeverity || failsOtherProbes) worse.push(check.id);
     else if (heroSeverity > 0 && controlSeverity > 0) failingForBoth.push(check.id);
   }
 
   const osBound = profile.matchesHost
     ? []
-    : worse.filter(id => detector.osBoundChecks?.some(x => id === x || id.startsWith(`${x}.`)));
+    : worse.filter(
+        id =>
+          heroStatus.get(id) === 'warn' &&
+          detector.osBoundChecks?.some(x => id === x || id.startsWith(`${x}.`)),
+      );
   const counted = worse.filter(id => !osBound.includes(id));
 
   const entries = baseline.filter(
@@ -82,7 +104,10 @@ export function compare(
   const newFailures = counted.filter(id => !entryFor(id)).sort();
   const knownFailures = counted
     .filter(id => entryFor(id))
-    .map(id => ({ check: id, issue: entryFor(id).issue }))
+    .map(id => {
+      const { issue, mayPass } = entryFor(id);
+      return { check: id, issue, ...(mayPass ? { mayPass } : {}) };
+    })
     .sort((a, b) => a.check.localeCompare(b.check));
   const fixed: IComparison['fixed'] = [];
   for (const entry of entries) {
@@ -99,7 +124,7 @@ export function compare(
           results.get(plugin + ':collected') !== 'pass' ||
           (results.has(plugin + ':scored') && results.get(plugin + ':scored') !== 'pass'),
       );
-    if (unscored || !hasResult(heroStatus.get(id))) missing.add(id);
+    if (unscored || !hasResult(id, heroStatus.get(id))) missing.add(id);
     else fixed.push({ check: id, issue: entry.issue });
   }
 
@@ -136,7 +161,22 @@ export function publicSummary(comparisons: IComparison[]): string {
     let line = `${x.detector} (${x.profile}${x.informational ? ', information only' : ''}): ${parts.join(', ')}`;
     if (x.newFailures.length && !x.informational) line += `\n  new: ${x.newFailures.join(', ')}`;
     if (x.fixed.length && !x.informational) {
-      line += `\n  now passing (remove from baseline.json): ${x.fixed.map(f => `${f.check}${f.issue ? ` (#${f.issue})` : ''}`).join(', ')}`;
+      const list = (fixed: IComparison['fixed']): string =>
+        fixed.map(f => `${f.check}${f.issue ? ` (#${f.issue})` : ''}`).join(', ');
+      // one entry can cover several profiles: removing it would fail those that still need it
+      const isNeeded = ({ check }: { check: string }): boolean =>
+        comparisons.some(
+          other =>
+            other !== x &&
+            other.detector === x.detector &&
+            (other.knownFailures.some(k => k.check === check) || other.missing.includes(check)),
+        );
+      const removable = x.fixed.filter(f => !isNeeded(f));
+      const needed = x.fixed.filter(isNeeded);
+      if (removable.length)
+        line += `\n  now passing (remove from baseline.json): ${list(removable)}`;
+      if (needed.length)
+        line += `\n  now passing for ${x.profile} only (take it out of the entry's profiles in baseline.json): ${list(needed)}`;
     }
     if (x.missing.length && !x.informational)
       line += `\n  no result for Hero: ${x.missing.join(', ')}`;

@@ -6,7 +6,8 @@ import { IComparison } from './verdict';
  * The Chrome gate: before a new Chrome becomes Hero's default, the Stealth Score suites run once on the current
  * default and once on the new Chrome (each with its own control), and this compares the two runs. The new Chrome
  * fails the gate when Hero does worse than the control on a check where it didn't with the current default, or
- * when one of its runs is missing or had page errors.
+ * when one of its runs is missing or had page errors. A known failure the baseline marks mayPass varies between runs
+ * of one Chrome, so it counts neither way.
  *
  * Usage: node stealth-score/lib/chromeGate.js <reports of the current default> <reports of the new Chrome>
  * The output is public (counts and check ids only), like the suites' summaries.
@@ -62,9 +63,12 @@ export function readRun(dir: string): IRun {
   return run;
 }
 
-// what Hero does worse than the control on, whether or not the baseline knows it
+// what Hero does worse than the control on in every run, whether or not the baseline knows it
 function worseThanControl(comparison: IComparison): Set<string> {
-  return new Set([...comparison.newFailures, ...comparison.knownFailures.map(x => x.check)]);
+  return new Set([
+    ...comparison.newFailures,
+    ...comparison.knownFailures.filter(x => !x.mayPass).map(x => x.check),
+  ]);
 }
 
 const keyOf = (x: IComparison): string => `${x.detector} (${x.profile})`;

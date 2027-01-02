@@ -13,8 +13,8 @@ import CdpPipe from './CdpPipe';
  *
  * It runs with a window, except on Linux without a display (CI runs the suite under Xvfb, so it has one).
  *
- * Pages that need clicks (DoubleAgent's) are driven over --remote-debugging-pipe with the Page, DOM and Input
- * domains only: nothing is evaluated in the page and Runtime is never enabled.
+ * Pages that need clicks (DoubleAgent's) are driven over --remote-debugging-pipe with the Page, Network, DOM
+ * and Input domains only: nothing is evaluated in the page and Runtime is never enabled.
  */
 export default class ControlBrowser {
   public readonly isHeadless = process.platform === 'linux' && !process.env.DISPLAY;

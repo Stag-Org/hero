@@ -85,7 +85,7 @@ loads every DoubleAgent page in Hero and in the control, and compares their scor
   tests, and the control accepts only this certificate's public key.
 
 Then run `stealth-score/test/doubleAgent.test.js` the same way as the detectors. It takes about 3 minutes.
-DoubleAgent's servers listen on port 3000 and up (`COLLECT_PORT`). The TCP plugin is left out: it needs root to
+DoubleAgent's servers listen on port 3000 and up (`COLLECT_PORT`), and its STUN server on UDP port 3478 (`STUN_PORT`). The TCP plugin is left out: it needs root to
 capture packets, and Hero and the control share the machine's TCP stack, so it couldn't tell them apart.
 
 `stealth-score/test/doubleAgentPool.test.js` runs a pool of Hero sessions (20, or `HERO_STEALTH_POOL_SIZE`) as
@@ -100,7 +100,8 @@ in the Chrome gate.
 Run the Stealth Score workflow by hand with `browser_id` set to the new Chrome (for example `chrome-160-0`). The job installs `@stag-org/<browser_id>`, runs both
 suites on the current default and then on the new Chrome, each with its own control, and compares them with
 `lib/chromeGate.ts`. It fails when Hero does worse than the control on a check where it didn't with the current
-default, or when a run of the new Chrome is missing or had page errors. Checks the new Chrome fixes are counted.
+default, or when a run of the new Chrome is missing or had page errors. Known failures marked `mayPass` vary between
+runs, so they don't count. Checks the new Chrome fixes are counted.
 
 The new Chrome needs its emulator data in this commit (`emulator-data/as-<browser_id>`) and its real
 Chrome profiles in Stag-Org/browser-profile-data; the job stops early, saying which, when either is missing.
@@ -125,7 +126,8 @@ shows as "now passing" without being fixed on Linux: read these runs as reports,
 
 - **new**: Hero does worse than the control on a check the baseline doesn't list. Fix it, or add it to
   `baseline.json` with the issue that will fix it.
-- **now passing**: a baseline entry no longer fails. Remove it from `baseline.json`.
+- **now passing**: a baseline entry no longer fails. Remove it from `baseline.json`, or when the line says it passes for
+  one profile only, list the others in the entry's `profiles`.
 - **OS-bound**: a check the claimed operating system decides (for example the colour Chrome uses for `ActiveText`
   on Windows). It only warns when the profile's OS differs from the machine's.
 - **failing for both**: the control fails it too, so it says something about the machine, not Hero.
