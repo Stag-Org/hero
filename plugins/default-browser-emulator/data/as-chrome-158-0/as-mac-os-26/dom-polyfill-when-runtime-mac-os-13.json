@@ -1,0 +1,27 @@
+{
+  "add": [],
+  "remove": [
+    {
+      "path": "window",
+      "propertyName": "cdc_adoQpoasnfa76pfcZLmcfl"
+    }
+  ],
+  "modify": [
+    {
+      "path": "window.webkitRTCPeerConnection.startDiagnosticLogging",
+      "propertyName": "_$invocation",
+      "property": "50154bbe-7825-4c60-a7d5-c37379e2f323"
+    },
+    {
+      "path": "window.DOMRectReadOnly.prototype.toJSON",
+      "propertyName": "_$otherInvocation.window.viewport.segments.0.toJSON",
+      "property": "{x: 0,y: 0,width: 980,height: 607,top: 0,right: 980,bottom: 607,left: 0}"
+    },
+    {
+      "path": "window.ClipboardChangeEvent.new().timeStamp",
+      "propertyName": "_$value",
+      "property": 6049.200000047684
+    }
+  ],
+  "reorder": []
+}
