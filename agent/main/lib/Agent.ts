@@ -68,8 +68,8 @@ export default class Agent extends TypedEventEmitter<{ close: void }> {
       const url = new URL(this.emulationProfile.upstreamProxyUrl);
       return {
         address: `${url.protocol}//${url.host}`,
-        username: url.username,
-        password: url.password,
+        username: decodeURIComponent(url.username),
+        password: decodeURIComponent(url.password),
       };
     }
     if (this.isolatedMitm) {
