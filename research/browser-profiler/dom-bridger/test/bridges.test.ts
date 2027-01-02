@@ -4,6 +4,7 @@ import * as Path from 'path';
 import { gzipSync } from 'zlib';
 import BrowserProfiler from '@stag-org/unblocked-browser-profiler';
 import BrowserstackIndicatorExtractor from '../lib/extractors/BrowserstackIndicatorExtractor';
+import foreachBridgeSet from '../lib/foreachBridgeSet';
 import WindowChangeExtractor from '../lib/extractors/WindowChangeExtractor';
 
 let dataDir: string;
@@ -56,6 +57,29 @@ test('raw mappings compare each folder with its own pair and keep removed values
   expect(localToBrowserstack.removed).toEqual({
     'window.localOnly': { lhs: { fileKeys: 'ALL', value: 'here' } },
   });
+});
+
+test('a dump that was cut off is skipped, unless many are', () => {
+  const folders = Array.from(
+    { length: 12 },
+    (_, i) => `windows-10--chrome-${i + 100}-0--headed-selenium`,
+  );
+  for (const folder of folders) writeDoms(`browserstack/${folder}`, { run: 1 }, { run: 2 });
+  const cutOff = (folder: string): void => {
+    const path = `${dataDir}/profiled-doms/browserstack/${folder}/browser-dom-environment--https--2.json.gz`;
+    Fs.writeFileSync(path, Fs.readFileSync(path).subarray(0, 30));
+  };
+  const compared = (): string[] => {
+    const keys: string[] = [];
+    foreachBridgeSet('https', ['instance', 'instance'], key => keys.push(key));
+    return keys;
+  };
+  const all = compared();
+  cutOff(folders[0]);
+  expect(compared()).toHaveLength(all.length - 1);
+  cutOff(folders[1]);
+  cutOff(folders[2]);
+  expect(compared).toThrow('have a truncated dump');
 });
 
 test('the scroll position, scroll bars and BrowserStack languages reach the patterns', () => {

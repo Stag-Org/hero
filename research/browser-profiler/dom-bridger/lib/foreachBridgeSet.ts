@@ -5,13 +5,15 @@ import { gunzipSync } from 'zlib';
 import { extractDirGroupsMap } from './BridgeUtils';
 import IBridgeType from '../interfaces/IBridgeType';
 
-const baseDomsDir = Path.resolve(BrowserProfiler.dataDir, 'profiled-doms');
+// About 1% of the BrowserStack dumps (2024 and 2025) were cut off when they were saved, and can't be recorded again
+const maxTruncatedShare = 0.1;
 
 export default function foreachBridgeSet(
   protocol: 'http' | 'https',
   bridge: [IBridgeType, IBridgeType],
   runFn: (key: string, dom1: any, dom2) => void,
 ): void {
+  const baseDomsDir = Path.resolve(BrowserProfiler.dataDir, 'profiled-doms');
   const dirGroupsMap = extractDirGroupsMap(bridge, baseDomsDir);
 
   for (const key of Object.keys(dirGroupsMap)) {
@@ -26,7 +28,9 @@ export default function foreachBridgeSet(
     throw new Error(`No paired profiles for ${bridge.join(' to ')}`);
   }
 
-  for (const key of Object.keys(dirGroupsMap)) {
+  const keys = Object.keys(dirGroupsMap);
+  const truncated: string[] = [];
+  for (const key of keys) {
     const dirName1 = dirGroupsMap[key][bridge[0]];
     const dirName2 = dirGroupsMap[key][bridge[1]];
 
@@ -50,7 +54,18 @@ export default function foreachBridgeSet(
       const fileKey = `${key}/${fileName}`;
       runFn(fileKey, dom1, dom2);
     } catch (err) {
+      // the gzip stream ends early
+      if (err.code === 'Z_BUF_ERROR') {
+        console.log('TRUNCATED, SKIPPED: ', key);
+        truncated.push(key);
+        continue;
+      }
       throw new Error('Failed to process ' + domDir1 + ' and ' + domDir2 + ': ' + String(err));
     }
+  }
+  if (truncated.length > keys.length * maxTruncatedShare) {
+    throw new Error(
+      `${truncated.length} of ${keys.length} ${bridge.join(' to ')} pairs have a truncated dump: ${truncated.join(', ')}`,
+    );
   }
 }
