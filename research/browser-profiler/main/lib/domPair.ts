@@ -55,3 +55,33 @@ export async function publishPair(
     if (!keep) await Fs.rm(work, { recursive: true, force: true });
   }
 }
+
+/**
+ * Whether `target` holds a pair publishPair made from the captures now in `first`. A dump that is missing, or a link to
+ * one that is gone, makes it incomplete; captures collected again since make it old.
+ */
+export async function isPairCurrent(
+  first: string,
+  target: string,
+  plugin: string,
+  count: number,
+): Promise<boolean> {
+  try {
+    const names = (await Fs.readdir(first)).filter(
+      name => name.startsWith(plugin) && /[.]json([.]gz)?$/.test(name),
+    );
+    if (names.length !== count) return false;
+    for (const name of names) {
+      const pairPath = Path.join(target, name.replace(/[.]json([.]gz)?$/, ''));
+      gunzipSync(await Fs.readFile(pairPath + '--2.json.gz')); // throws on one cut short
+      const source = await Fs.readFile(Path.join(first, name));
+      const copy = await Fs.readFile(pairPath + '--1.json.gz');
+      if (source.equals(copy)) continue;
+      const json = name.endsWith('.gz') ? gunzipSync(source) : source;
+      if (!json.equals(gunzipSync(copy))) return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}

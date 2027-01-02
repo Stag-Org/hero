@@ -1,7 +1,7 @@
 import '../env';
 import { promises as Fs } from 'fs';
 import { randomUUID } from 'crypto';
-import { publishPair } from '../lib/domPair';
+import { isPairCurrent, publishPair } from '../lib/domPair';
 import * as Path from 'path';
 import getAllPlugins from '@double-agent/collect/lib/getAllPlugins';
 import Queue from 'p-queue';
@@ -37,31 +37,34 @@ export default async function runBrowserstack(): Promise<void> {
       console.log('RealUserAgents is missing browser: ', operatingSystemId, browserId);
       continue;
     }
+    // eg linux, which only self-hosted machines profile
+    if (!operatingSystem) {
+      console.log('RealUserAgents is missing operating system: ', operatingSystemId, browserId);
+      continue;
+    }
 
     if (browser.name === 'Firefox' && Number(browser.version.major) < 100) continue;
     // TODO: The dom environment plugin hangs <= 94. Need to investigate for scraper report eventually
     if (browser.name === 'Chrome' && Number(browser.version.major) < 125) continue;
     if (browser.name === 'Edge' && Number(browser.version.major) < 95) continue;
-    if (browser.name === 'Safari' && Number(browser.version.major) < 13) continue;
+    // no SharedWorker before 16, so the DOM can't be collected (see runBrowserstack)
+    if (browser.name === 'Safari' && Number(browser.version.major) < 16) continue;
     // no support for Promises, lambdas... detections need refactor for support
     if (browser.name === 'IE') continue;
     if (process.env.BROWSER_ID && !browser.id.includes(process.env.BROWSER_ID)) continue;
 
     // 1. Does this need to run? Clean up as needed.
     const domDir = Path.join(baseDomsDir, `${userAgentId}--${features}`);
+    if (await hasCurrentDoms(userAgentId, domDir)) {
+      console.log(`FOUND ${userAgentId}--${features}... skipping`);
+      continue;
+    }
+    if (BrowserProfiler.findMissingPlugins(userAgentId, [browserDomPlugin]).length) {
+      console.log(`${userAgentId} has no complete first DOM dump: collect its profile first`);
+      continue;
+    }
     if (await existsAsync(domDir)) {
-      const filesCount = (await Fs.readdir(domDir)).length;
-      if (filesCount >= browserDomPlugin.outputFiles * 2) {
-        console.log(`FOUND ${userAgentId}--${features}... skipping`);
-        continue;
-      } else {
-        console.log(`FOUND CORRUPTED ${userAgentId}--${features}... REDOING`, {
-          filesCount,
-          expected: browserDomPlugin.outputFiles * 2,
-        });
-        // clean dir
-        // await Fs.rm(domDir, { recursive: true });
-      }
+      console.log(`FOUND INCOMPLETE OR OLD ${userAgentId}--${features}... REDOING`);
     }
 
     const browserStackAgent = await BrowserStack.createAgent(operatingSystem, browser);
@@ -88,6 +91,16 @@ async function createSecondDomProfile(
     options => runners.singleAssignment(agent, userAgentId, options),
     userAgentId,
     domDir,
+  );
+}
+
+/** Whether domDir has both dumps, and the first is still the one in the profile. */
+export function hasCurrentDoms(userAgentId: string, domDir: string): Promise<boolean> {
+  return isPairCurrent(
+    BrowserProfiler.userAgentDir(userAgentId),
+    domDir,
+    browserDomPlugin.id,
+    browserDomPlugin.outputFiles,
   );
 }
 

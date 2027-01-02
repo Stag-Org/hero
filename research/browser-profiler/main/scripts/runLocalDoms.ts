@@ -5,6 +5,7 @@ import { execFileSync, spawnSync } from 'child_process';
 import { existsSync, promises as Fs } from 'fs';
 import * as Path from 'path';
 import runDomPage from '../lib/runDomPage';
+import getAllPlugins from '@double-agent/collect/lib/getAllPlugins';
 import { existsAsync } from '@stag-org/commons/lib/fileUtils';
 import AssignmentsClient, { IAssignment } from '@double-agent/runner/lib/AssignmentsClient';
 import saveAssignmentToProfileDir from '@double-agent/runner/lib/saveAssignmentToProfileDir';
@@ -156,10 +157,15 @@ async function runDockerChromes(
   }
 }
 
-async function localDomsExist(folder: string, i: number): Promise<boolean> {
+export async function localDomsExist(folder: string, i: number): Promise<boolean> {
   if (!(await existsAsync(folder))) return false;
-  // a run from before DoubleAgent dumped workers has no worker files: run it again (#271)
-  return existsAsync(`${folder}/browser-dom-environment--https-dedicated-worker--${i}.json.gz`);
+  // Every dump: an interrupted run leaves some of them, and one from before DoubleAgent dumped workers has only the
+  // window's (#271)
+  const dumps = (await Fs.readdir(folder)).filter(
+    x => x.startsWith('browser-dom-environment--') && x.endsWith(`--${i}.json.gz`),
+  );
+  const plugin = getAllPlugins().find(x => x.id === 'browser-dom-environment');
+  return dumps.length >= plugin.outputFiles;
 }
 
 async function runLocalChromes(
@@ -243,9 +249,10 @@ function createFolderName(
   return `${osId}--${browserId}--${headType}-${automationType}`;
 }
 
-function getLocalOsId(): string {
+export function getLocalOsId(): string {
   const osMeta = getLocalOperatingSystemMeta();
-  return `${osMeta.name}-${osMeta.version}`;
+  // Linux has no version
+  return [osMeta.name, osMeta.version].filter(Boolean).join('-');
 }
 
 // biome-ignore lint/correctness/noUnusedVariables: kept for its side effect or signature
