@@ -107,6 +107,8 @@ export default class DirectRequests {
         timeoutMs: remainingMs,
       });
 
+      direct.context.hasDefaultNavigationAccept =
+        mode === 'navigate' && lowerCaseKeys(userHeaders).accept === undefined;
       let response: IDirectHttpResponse;
       try {
         response = await direct.send();

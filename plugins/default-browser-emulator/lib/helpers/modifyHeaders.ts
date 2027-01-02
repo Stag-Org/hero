@@ -92,7 +92,10 @@ export default function modifyHeaders(
       value = clientHintHeaderValue(lowerName, userAgentData);
     } else if (value && lowerName.startsWith('sec-')) {
       // keep given value
-    } else if (lowerName === 'accept' || lowerName === 'accept-encoding') {
+    } else if (
+      (lowerName === 'accept' && !resource.hasDefaultNavigationAccept) ||
+      lowerName === 'accept-encoding'
+    ) {
       // Content negotiation belongs to the caller, including identity for byte ranges.
     } else if (lowerName === 'user-agent') {
       value = userAgentString;

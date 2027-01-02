@@ -79,6 +79,18 @@ function recordingHandler(
 }
 
 describe('headers', () => {
+  test('preserves explicit document negotiation and range encoding', async () => {
+    const seen: ISeenRequest[] = [];
+    const server = await Helpers.runHttp2Server(recordingHandler(seen));
+    const { session } = await createSession();
+    await session.request(`${server.url}document`, {
+      headers: { aCCept: 'application/pdf', Range: 'bytes=0-63', 'Accept-Encoding': 'identity' },
+    });
+    const headers = Object.fromEntries(comparable(seen[0].rawHeaders));
+    expect(headers.accept).toBe('application/pdf');
+    expect(headers['accept-encoding']).toBe('identity');
+    expect(headers.range).toBe('bytes=0-63');
+  });
   test('a navigation sends the same headers in the same order as the browser (HTTP/2)', async () => {
     const seen: ISeenRequest[] = [];
     const server = await Helpers.runHttp2Server(recordingHandler(seen));
