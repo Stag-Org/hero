@@ -8,7 +8,11 @@ export default class CheckGenerator {
 
   private readonly profile: IFingerprintProfile;
 
-  constructor(profile: IFingerprintProfile) {
+  // sessionProfiles: those of every session judged together, for an over-time run
+  constructor(
+    profile: IFingerprintProfile,
+    private readonly sessionProfiles: IFingerprintProfile[] = [profile],
+  ) {
     this.profile = profile;
     this.extractChecks();
   }
@@ -25,8 +29,24 @@ export default class CheckGenerator {
         { isUniversal: true },
         { path: 'fingerprint-js' },
         fingerprints[0],
+        this.sessionProfiles.filter(x => x.data[0]?.browserHash === fingerprints[0]).length,
       ),
     );
     this.checks.push(...createCoherenceChecks(this.profile));
+  }
+
+  // The tested profile's answer to each probe a reference can make: one that asks for two samples, or for one
+  public createSessionChecks(): SessionFingerprintCheck[] {
+    const { userAgentId, data } = this.profile;
+    const fingerprints = data.map(x => x.browserHash);
+    return [1, 2].map(
+      samplesNeeded =>
+        new SessionFingerprintCheck(
+          { userAgentId },
+          { path: 'fingerprint-js' },
+          fingerprints,
+          samplesNeeded,
+        ),
+    );
   }
 }

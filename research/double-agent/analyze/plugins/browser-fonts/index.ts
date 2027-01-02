@@ -20,6 +20,7 @@ export default class BrowserFonts extends Plugin {
       layerKey: 'FNT',
       layerName: 'Fonts',
       checks,
+      profiles,
       matcher: PositiveMatcher,
       scorer: DiffGradient,
     });

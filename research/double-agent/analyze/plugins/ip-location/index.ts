@@ -20,6 +20,7 @@ export default class IpLocation extends Plugin {
       layerKey: 'IPL',
       layerName: 'IP Location',
       checks,
+      profiles,
       matcher: PositiveMatcher,
       scorer: DiffGradient,
     });

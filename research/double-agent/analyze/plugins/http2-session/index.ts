@@ -17,6 +17,7 @@ export default class Http2SessionHeaders extends Plugin {
       layerName: 'Http2 Session',
       // description: 'Compares session settings and frame order',
       checks,
+      profiles,
       matcher: PositiveMatcher,
       scorer: DiffGradient,
     });

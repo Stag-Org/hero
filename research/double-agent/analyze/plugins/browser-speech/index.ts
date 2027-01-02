@@ -12,7 +12,8 @@ import ISpeechProfile from '@double-agent/collect-browser-speech/interfaces/IPro
  * language and flags, and the reference's voices must be there.
  */
 export default class BrowserSpeech extends Plugin {
-  initialize(profiles: ISpeechProfile[]) {
+  initialize(allProfiles: ISpeechProfile[]) {
+    const profiles = allProfiles.filter(x => this.isMeasured(x));
     const checks: any[] = [];
     for (const [profileIndex, profile] of profiles.entries()) {
       checks.push(...this.fromProfile(profileIndex, createChecks(profile)));
@@ -22,9 +23,15 @@ export default class BrowserSpeech extends Plugin {
       layerKey: 'SPC',
       layerName: 'Speech Voices',
       checks,
+      profiles,
       matcher: PositiveMatcher,
       scorer: DiffGradient,
     });
+  }
+
+  // without the https page's answer, its voices aren't known: that isn't an empty list
+  override isMeasured(profile: ISpeechProfile): boolean {
+    return !!profile.data?.https;
   }
 
   override runIndividual(profile: ISpeechProfile) {

@@ -1,12 +1,16 @@
 import Plugin, { extraCheckName, IResultFlag } from '@double-agent/analyze/lib/Plugin';
 import { PositiveMatcher } from '@double-agent/analyze/lib/matchers';
 import { DiffGradient } from '@double-agent/analyze/lib/scorers';
+import DecimalLengthCheck from '@double-agent/analyze/lib/checks/DecimalLengthCheck';
+import NumberLengthCheck from '@double-agent/analyze/lib/checks/NumberLengthCheck';
 import IProfile from '@double-agent/collect-browser-dom-environment/interfaces/IProfile';
-import CheckGenerator from './lib/CheckGenerator';
+import CheckGenerator, { isClockPath } from './lib/CheckGenerator';
+import FlagsCheck from './lib/checks/FlagsCheck';
 import { createScopeChecks, scopeOfPath } from './lib/scopes';
 
 export default class BrowserDom extends Plugin {
-  initialize(profiles: IProfile[]) {
+  initialize(allProfiles: IProfile[]) {
+    const profiles = allProfiles.filter(x => this.isMeasured(x));
     const checks: any[] = [];
     for (const [profileIndex, profile] of profiles.entries()) {
       const checkGenerator = new CheckGenerator(profile);
@@ -21,22 +25,39 @@ export default class BrowserDom extends Plugin {
       layerKey: 'DOM',
       layerName: 'Document Object Model',
       checks,
+      profiles,
       matcher: PositiveMatcher,
       scorer: DiffGradient,
     });
   }
 
+  // every check starts from the main window over https: a run that stopped before it has nothing to score
+  override isMeasured(profile: IProfile): boolean {
+    return !!(profile.data as any)?.https;
+  }
+
   override runIndividual(profile: any) {
     const checkGenerator = new CheckGenerator(profile);
-    // a worker or iframe scope is checked only once the references have it (older references don't)
-    const referenceScopes = new Set(this.probes.map(probe => scopeOfPath(probe.check.meta.path)));
+    // a worker or iframe scope is checked only once this user agent's references have it (older ones don't)
+    const referenceScopes = new Set<string>();
+    for (const bucket of this.probeBuckets) {
+      if (bucket.userAgentIds.length && !bucket.userAgentIds.includes(profile.userAgentId))
+        continue;
+      for (const probe of bucket.probes) referenceScopes.add(scopeOfPath(probe.checkMeta.path));
+    }
     const scopeChecks = createScopeChecks(profile).filter(check =>
       referenceScopes.has(scopeOfPath(check.meta.path)),
     );
     const checks = [...checkGenerator.checks, ...scopeChecks];
     const flags = this.runProbes('DOM', profile.userAgentId, checks, undefined, {
-      // a property no reference has (eg window.cdc_..., added by ChromeDriver)
-      extraCheckKey: check => check.meta.path,
+      // a property no reference has (eg window.cdc_..., added by ChromeDriver). Having no flags doesn't count: probes
+      // saved before that was checked don't have a property that only its lack of flags was recorded for.
+      extraCheckKey: check =>
+        check instanceof FlagsCheck && !check.args[0].length ? undefined : check.meta.path,
+      // probes saved when a clock's value was compared by its number of digits
+      ignoreProbe: probe =>
+        isClockPath(probe.checkMeta.path) &&
+        [DecimalLengthCheck.name, NumberLengthCheck.name].includes(probe.checkName),
     });
     return onlyOutermostExtraPaths(flags);
   }

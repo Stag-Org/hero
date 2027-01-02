@@ -10,12 +10,13 @@ export default class UniqueFingerprintCheck extends BaseCheck {
 
   public readonly fingerprint: string;
 
-  private readonly countsByFingerprint: { [fingerprint: string]: number } = {};
-  private totalCount = 0;
+  // how many of the sessions judged together have this fingerprint, this one included
+  private readonly sessionCount: number;
 
-  constructor(identity: ICheckIdentity, meta: ICheckMeta, fingerprint: string) {
+  constructor(identity: ICheckIdentity, meta: ICheckMeta, fingerprint: string, sessionCount = 1) {
     super(identity, meta);
     this.fingerprint = fingerprint;
+    this.sessionCount = sessionCount;
   }
 
   public get signature() {
@@ -32,11 +33,8 @@ export default class UniqueFingerprintCheck extends BaseCheck {
   ): number {
     let humanScore = 100;
     super.ensureComparableCheck(check);
-    if (!check) return humanScore;
-
-    this.countsByFingerprint[check.fingerprint] = this.countsByFingerprint[check.fingerprint] || 0;
-    this.countsByFingerprint[check.fingerprint] += 1;
-    this.totalCount += 1;
+    // a fingerprint no other session has is unique, however few sessions there are
+    if (!check || check.sessionCount <= 1) return humanScore;
 
     // Until we're able to perform our own uniqueness probabilities for FingerprintJs, I'm going with the 74% odds
     // mentioned here:
@@ -44,8 +42,7 @@ export default class UniqueFingerprintCheck extends BaseCheck {
     const oddsOfUniqueId = 0.75;
     const oddsOfSameId = 1 - oddsOfUniqueId;
 
-    const countOfSameId = this.countsByFingerprint[check.fingerprint];
-    const pctWithSameId = countOfSameId / profileCountOverTime;
+    const pctWithSameId = check.sessionCount / profileCountOverTime;
 
     if (pctWithSameId > oddsOfSameId) {
       const botScore = ((pctWithSameId - oddsOfSameId) / oddsOfUniqueId) * 100;

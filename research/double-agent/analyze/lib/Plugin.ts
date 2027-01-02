@@ -1,7 +1,7 @@
 import * as Path from 'path';
 import IBaseProfile from '@double-agent/collect/interfaces/IBaseProfile';
 import ProbeBucketGenerator, { IProbeBucketMeta } from './ProbeBucketGenerator';
-import ProbeBucket from './ProbeBucket';
+import ProbeBucket, { IOptionalReferences } from './ProbeBucket';
 import Layer from './Layer';
 import BaseCheck, { CheckType, ICheckMeta, ICheckType } from './checks/BaseCheck';
 import Probe from './Probe';
@@ -32,16 +32,27 @@ export default abstract class Plugin {
     return Object.values(probesById);
   }
 
-  // whether any probe applies to this user agent: without one, its data can't be scored (#217)
+  // whether any individual probe applies to this user agent: without one, its data can't be scored (#217). Over-time
+  // probes don't count: runIndividual doesn't use them.
   public hasProbesFor(userAgentId: string): boolean {
     return this.probeBuckets.some(
-      x => x.probes.length && (!x.userAgentIds.length || x.userAgentIds.includes(userAgentId)),
+      x =>
+        x.checkType === CheckType.Individual &&
+        x.probes.length &&
+        (!x.userAgentIds.length || x.userAgentIds.includes(userAgentId)),
     );
+  }
+
+  // Whether the profile has what runIndividual scores. A profile saved before its collection finished may not.
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  public isMeasured(profile: IBaseProfile): boolean {
+    return true;
   }
 
   public abstract initialize(profiles: IBaseProfile[]): void;
   public runIndividual?(profile: IBaseProfile): IResultFlag[];
-  public runOverTime?(profile: IBaseProfile, profileCountOverTime: number): IResultFlag[];
+  // sessionProfiles: the profiles of every session judged together, this one's included
+  public runOverTime?(profile: IBaseProfile, sessionProfiles: IBaseProfile[]): IResultFlag[];
 
   /**
    * Marks which reference profile made each check: several machines can profile one user agent, and a probe only
@@ -99,11 +110,13 @@ export default abstract class Plugin {
     // A probe that only some of this user agent's reference profiles made (several machines) is optional: missing
     // it is fine as long as the tested browser matches another probe of the same check.
     const matchedCheckIds = new Set<string>();
-    const unmatchedOptionalFlags = new Map<string, IResultFlag>();
+    const requiredCheckIds = new Set<string>();
+    const optionalResultsByCheckId = new Map<string, IOptionalResult[]>();
     for (const probeBucket of probeBuckets) {
       const isOptional = probeBucket.optionalUserAgentIds?.includes(userAgentId);
       for (const probe of probeBucket.probes) {
-        if (probe.checkType !== checkType) continue;
+        if (probe.checkType !== checkType || options.ignoreProbe?.(probe)) continue;
+        if (!isOptional) requiredCheckIds.add(probe.check.id);
         if (
           isOptional &&
           !checksById.has(probe.check.id) &&
@@ -114,6 +127,14 @@ export default abstract class Plugin {
         const humanScore = probe.check.generateHumanScore(toCheck, profileCountOverTime);
 
         this.evaluatedProbes++;
+        let optionalResult: IOptionalResult;
+        if (isOptional) {
+          optionalResult = { references: probeBucket.optionalReferences?.[userAgentId] };
+          if (!optionalResultsByCheckId.has(probe.check.id)) {
+            optionalResultsByCheckId.set(probe.check.id, []);
+          }
+          optionalResultsByCheckId.get(probe.check.id).push(optionalResult);
+        }
         if (humanScore >= 100) {
           matchedCheckIds.add(probe.check.id);
           continue;
@@ -137,17 +158,18 @@ export default abstract class Plugin {
           checkMeta: probe.checkMeta,
           toCheckArgs: toCheck?.args,
         };
-        if (isOptional) {
-          if (!unmatchedOptionalFlags.has(probe.check.id)) {
-            unmatchedOptionalFlags.set(probe.check.id, flag);
-          }
-        } else {
-          flags.push(flag);
-        }
+        if (isOptional) optionalResult.flag = flag;
+        else flags.push(flag);
       }
     }
-    for (const [checkId, flag] of unmatchedOptionalFlags) {
-      if (!matchedCheckIds.has(checkId)) flags.push(flag);
+    for (const [checkId, results] of optionalResultsByCheckId) {
+      const flag = results.find(x => x.flag)?.flag;
+      if (!flag) continue;
+      // probes saved before optionalReferences don't say which reference made them: any match will do
+      const isMatch = results.every(x => x.references)
+        ? matchesOneReference(results, requiredCheckIds.has(checkId) || !checksById.has(checkId))
+        : matchedCheckIds.has(checkId);
+      if (!isMatch) flags.push(flag);
     }
 
     if (options.extraCheckKey) {
@@ -206,12 +228,32 @@ export default abstract class Plugin {
   }
 }
 
+interface IOptionalResult {
+  references?: IOptionalReferences;
+  // unset: the probe matched
+  flag?: IResultFlag;
+}
+
+/**
+ * Whether the tested values of one check include all those of at least one reference profile. Two references with
+ * [AAC, Opus] and [AAC, FLAC] accept either list, but not AAC alone.
+ */
+function matchesOneReference(results: IOptionalResult[], isMatchWithoutProbes: boolean): boolean {
+  const { present, absent } = results[0].references;
+  return [...present, ...absent].some(profileKey => {
+    const ofReference = results.filter(x => x.references.present.includes(profileKey));
+    return ofReference.length ? ofReference.every(x => !x.flag) : isMatchWithoutProbes;
+  });
+}
+
 // the checkName of a flag for something the reference browsers don't send
 export const extraCheckName = 'Extra';
 
 export interface IRunProbesOptions {
   // Flag every check whose key (eg the header name or property path) matches no probe of this user agent
   extraCheckKey?: (check: BaseCheck) => string | undefined;
+  // Skip a saved probe whose expected value doesn't hold for a real browser
+  ignoreProbe?: (probe: Probe) => boolean;
 }
 
 export interface IResultFlag {

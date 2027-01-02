@@ -84,6 +84,11 @@ export default class Analyze {
       }
 
       const profile = importProfile<IBaseProfile>(profilePath, userAgentId);
+      if (!plugin.isMeasured(profile)) {
+        console.log(`${userAgentId} HAS PARTIAL ${plugin.id} data`);
+        incomplete.push(plugin.id);
+        continue;
+      }
 
       const flags = plugin.runIndividual(profile);
       for (const flag of flags) this.resultsMap.byUserAgentId[userAgentId].push(flag);
@@ -112,20 +117,27 @@ export default class Analyze {
           : {};
         return { sessionKey, userAgentId, paths };
       });
-    const counts = new Map(
-      plugins
-        .filter(p => p.runOverTime)
-        .map(p => [p.id, sessions.filter(s => s.paths[p.id]?.[s.userAgentId]).length]),
+    // every session's profiles first: a session is judged against all the others
+    const overTimePlugins = plugins.filter(p => p.runOverTime);
+    const profilesByPluginId = new Map(
+      overTimePlugins.map(plugin => {
+        const profiles = new Map<string, IBaseProfile>();
+        for (const { sessionKey, userAgentId, paths } of sessions) {
+          const path = paths[plugin.id]?.[userAgentId];
+          if (path) profiles.set(sessionKey, importProfile<IBaseProfile>(path, userAgentId));
+        }
+        return [plugin.id, profiles];
+      }),
     );
     const results:IResult[] = [];
-    for (const { sessionKey, userAgentId, paths } of sessions) {
+    for (const { sessionKey, userAgentId } of sessions) {
       const flags: IResultFlag[] = [];
       let missingData = true;
-      for (const plugin of plugins) {
-        const path = paths[plugin.id]?.[userAgentId];
-        if (!path || !plugin.runOverTime) continue;
-        const profile = importProfile<IBaseProfile>(path, userAgentId);
-        for (const flag of plugin.runOverTime(profile, counts.get(plugin.id))) flags.push(flag);
+      for (const plugin of overTimePlugins) {
+        const profiles = profilesByPluginId.get(plugin.id);
+        const profile = profiles.get(sessionKey);
+        if (!profile) continue;
+        for (const flag of plugin.runOverTime(profile, [...profiles.values()])) flags.push(flag);
         missingData = false;
       }
       results.push({ sessionKey, userAgentId, flags, missingData });

@@ -1,4 +1,5 @@
-import ProbeBucket from './ProbeBucket';
+import IBaseProfile from '@double-agent/collect/interfaces/IBaseProfile';
+import ProbeBucket, { IOptionalReferences } from './ProbeBucket';
 import Probe from './Probe';
 import Layer from './Layer';
 import { BaseMatcher } from './matchers';
@@ -31,6 +32,16 @@ export default class ProbeBucketGenerator {
     const profileKeysByUserAgentId = new Map<string, Set<string>>();
     const profileKeysBySignatureAndUserAgentId = new Map<string, Set<string>>();
     const profilesByCheckId = new Map<string, Set<string>>();
+    const addProfileKey = (userAgentId: string, profileKey: string): void => {
+      if (!profileKeysByUserAgentId.has(userAgentId)) {
+        profileKeysByUserAgentId.set(userAgentId, new Set());
+      }
+      profileKeysByUserAgentId.get(userAgentId).add(profileKey);
+    };
+    // a profile that made no checks counts too: what the others made is optional
+    for (const [profileIndex, { userAgentId }] of meta.profiles.entries()) {
+      addProfileKey(userAgentId, String(profileIndex));
+    }
     for (const check of meta.checks) {
       const signature = check.signature;
       probesByCheckSignature[signature] =
@@ -39,10 +50,7 @@ export default class ProbeBucketGenerator {
       if (userAgentId) {
         userAgentIdsByCheckSignature[signature] ??= new Set();
         userAgentIdsByCheckSignature[signature].add(userAgentId);
-        if (!profileKeysByUserAgentId.has(userAgentId)) {
-          profileKeysByUserAgentId.set(userAgentId, new Set());
-        }
-        profileKeysByUserAgentId.get(userAgentId).add(profileKey);
+        addProfileKey(userAgentId, profileKey);
         const idKey = JSON.stringify([userAgentId, check.id]);
         if (!profilesByCheckId.has(idKey)) profilesByCheckId.set(idKey, new Set());
         profilesByCheckId.get(idKey).add(profileKey);
@@ -63,6 +71,7 @@ export default class ProbeBucketGenerator {
       [groupId: string]: {
         userAgentIds: string[];
         optionalUserAgentIds: string[];
+        optionalReferences: Record<string, IOptionalReferences>;
         checkType: ICheckType;
         checkSignatures: string[];
       };
@@ -76,10 +85,22 @@ export default class ProbeBucketGenerator {
           profileKeysBySignatureAndUserAgentId.get(`${checkSignature}\n${userAgentId}`).size <
           profileKeysByUserAgentId.get(userAgentId).size,
       );
-      const groupId = `${checkType}:${userAgentIds.join(':')}|${optionalUserAgentIds.join(':')}`;
+      const optionalReferences: Record<string, IOptionalReferences> = {};
+      for (const userAgentId of optionalUserAgentIds) {
+        const present = profileKeysBySignatureAndUserAgentId.get(
+          `${checkSignature}\n${userAgentId}`,
+        );
+        const profileKeys = [...profileKeysByUserAgentId.get(userAgentId)];
+        optionalReferences[userAgentId] = {
+          present: profileKeys.filter(x => present.has(x)),
+          absent: profileKeys.filter(x => !present.has(x)),
+        };
+      }
+      const groupId = `${checkType}:${userAgentIds.join(':')}|${referencesKey(optionalReferences)}`;
       groupsById[groupId] ??= {
         userAgentIds,
         optionalUserAgentIds,
+        optionalReferences,
         checkType,
         checkSignatures: [],
       };
@@ -103,6 +124,7 @@ export default class ProbeBucketGenerator {
           groupsById[`${checkType}:universal`] = {
             userAgentIds: [],
             optionalUserAgentIds: [],
+            optionalReferences: {},
             checkType: checkType as ICheckType,
             checkSignatures: Array.from(universalCheckSignatures),
           };
@@ -118,12 +140,14 @@ export default class ProbeBucketGenerator {
       if (isBucketed || group.userAgentIds.length <= 1) continue;
       for (const userAgentId of group.userAgentIds) {
         const checkType = group.checkType;
-        const isOptional = group.optionalUserAgentIds.includes(userAgentId);
+        const references = group.optionalReferences[userAgentId];
+        const optionalReferences = references ? { [userAgentId]: references } : {};
         for (const checkSignature of group.checkSignatures) {
-          const newGroupId = `${checkType}:${userAgentId}|${isOptional ? userAgentId : ''}`;
+          const newGroupId = `${checkType}:${userAgentId}|${referencesKey(optionalReferences)}`;
           groupsById[newGroupId] = groupsById[newGroupId] || {
             userAgentIds: [userAgentId],
-            optionalUserAgentIds: isOptional ? [userAgentId] : [],
+            optionalUserAgentIds: references ? [userAgentId] : [],
+            optionalReferences,
             checkType,
             checkSignatures: [],
           };
@@ -156,6 +180,7 @@ export default class ProbeBucketGenerator {
         meta.scorer,
         group.optionalUserAgentIds,
       );
+      probeBucket.optionalReferences = group.optionalReferences;
 
       // Different values in all references still require that the check exists.
       for (const user of group.optionalUserAgentIds) {
@@ -178,6 +203,12 @@ export default class ProbeBucketGenerator {
   }
 }
 
+function referencesKey(optionalReferences: Record<string, IOptionalReferences>): string {
+  return Object.entries(optionalReferences)
+    .map(([userAgentId, { present }]) => `${userAgentId}=${present.join(',')}`)
+    .join(':');
+}
+
 // TYPES //////
 
 type Constructable<T> = new (...args: any[]) => T;
@@ -189,4 +220,6 @@ export interface IProbeBucketMeta {
   matcher: Constructable<BaseMatcher>;
   scorer: Constructable<BaseScorer>;
   checks: BaseCheck[];
+  // the reference profiles the checks were made from, in the order of their fromProfile index
+  profiles: IBaseProfile[];
 }
