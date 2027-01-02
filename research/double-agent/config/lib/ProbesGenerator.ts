@@ -55,7 +55,7 @@ export default class ProbesGenerator {
     const probeBucketsDir = Path.join(probesDataDir, 'probe-buckets');
     const probesDir = Path.join(probesDataDir, 'probes');
     const probeIdsDir = Path.join(probesDataDir, 'probe-ids');
-    // drop the old probes (probe ids stay, so probes keep their ids)
+    // drop the old probes (probe ids stay, so probes keep their ids, unless several checks share one)
     Fs.rmSync(probeBucketsDir, { recursive: true, force: true });
     Fs.rmSync(probesDir, { recursive: true, force: true });
     if (!Fs.existsSync(probeBucketsDir)) Fs.mkdirSync(probeBucketsDir, { recursive: true });
@@ -68,6 +68,8 @@ export default class ProbesGenerator {
 
       const profiledProfiles = this.getProfiles<IBaseProfile>(plugin.id);
       console.log(`LOADED ${plugin.id}`);
+      const dropped = dropSharedProbeIds(Config.probeIdsMap[plugin.id] ?? {});
+      if (dropped) console.log(`NEW IDS for ${dropped} checks of ${plugin.id} that shared one`);
       plugin.initialize(profiledProfiles);
 
       console.log(`SAVING ${plugin.id}`);
@@ -111,6 +113,11 @@ export default class ProbesGenerator {
     }
     const missing = expected.filter(x => !Fs.existsSync(x));
     if (missing.length) throw new Error(`Probe data is missing ${missing.join(', ')}`);
+    for (const plugin of this.plugins) {
+      const path = Path.join(probesDataDir, 'probe-ids', `${plugin.id}.json`);
+      const shared = dropSharedProbeIds(JSON.parse(Fs.readFileSync(path, 'utf8')));
+      if (shared) throw new Error(`${shared} checks of ${plugin.id} share a probe id with another`);
+    }
     if (!this.totalChecks) throw new Error('No probes were generated: the profiles made no checks');
   }
 
@@ -125,4 +132,22 @@ export default class ProbesGenerator {
 
     return profiles;
   }
+}
+
+/**
+ * Probes are stored by id, so checks that share one replace each other's probe (#906: ids saved before #218 was fixed).
+ * The first check keeps the id. The others lose theirs, and get a new one when their probe is created.
+ * Returns how many lost theirs.
+ */
+export function dropSharedProbeIds(idsBySignature: { [signature: string]: string }): number {
+  const seen = new Set<string>();
+  let dropped = 0;
+  for (const [signature, id] of Object.entries(idsBySignature)) {
+    if (seen.has(id)) {
+      delete idsBySignature[signature];
+      dropped += 1;
+    }
+    seen.add(id);
+  }
+  return dropped;
 }
