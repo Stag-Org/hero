@@ -269,10 +269,13 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
   }
 
   removeDocumentScript(identifier: string, devtoolsSession?: DevtoolsSession): Promise<void> {
-    return (devtoolsSession ?? this.devtoolsSession).send(
-      'Page.removeScriptToEvaluateOnNewDocument',
-      { identifier },
+    const session = devtoolsSession ?? this.devtoolsSession;
+    const pending = this.framesManager.pendingNewDocumentScripts;
+    const index = pending.findIndex(
+      script => script.identifier === identifier && script.session === session,
     );
+    if (index >= 0) pending.splice(index, 1);
+    return session.send('Page.removeScriptToEvaluateOnNewDocument', { identifier });
   }
 
   async setJavaScriptEnabled(enabled: boolean): Promise<void> {

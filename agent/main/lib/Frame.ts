@@ -139,6 +139,7 @@ export default class Frame extends TypedEventEmitter<IFrameEvents> implements IF
   private frameElementDevtoolsNodeId?: Promise<string>;
   private readonly parentFrame: Frame | null;
   private defaultLoaderId?: string;
+  private readonly initialDocumentId?: string;
   private startedLoaderId?: string;
   // set by onAttached(), which the constructor calls
   private internalFrame!: PageFrame;
@@ -195,11 +196,14 @@ export default class Frame extends TypedEventEmitter<IFrameEvents> implements IF
     this.setEventsToLog(this.logger, ['frame-navigated']);
     this.storeEventsWithoutListeners = true;
     this.onAttached(internalFrame);
+    // A target can already have a committed page when the client first connects.
+    if (this.url?.startsWith('http')) this.initialDocumentId = this.activeLoaderId;
   }
 
   public async updateDevtoolsSession(devtoolsSession: DevtoolsSession): Promise<void> {
     if (this.devtoolsSession === devtoolsSession) return;
 
+    this.resetContextIds();
     this.devtoolsSession = devtoolsSession;
     if (
       devtoolsSession === this.#framesManager.devtoolsSession ||
@@ -237,7 +241,11 @@ export default class Frame extends TypedEventEmitter<IFrameEvents> implements IF
 
   public async runPendingNewDocumentScripts(): Promise<void> {
     if (this.closedWithError) throw this.closedWithError;
-    if (this.activeLoaderId !== this.defaultLoaderId) return;
+    if (
+      this.activeLoaderId !== this.defaultLoaderId &&
+      this.activeLoaderId !== this.initialDocumentId
+    )
+      return;
     if (this.parentId) return;
 
     const newDocumentScripts = [
@@ -643,6 +651,7 @@ export default class Frame extends TypedEventEmitter<IFrameEvents> implements IF
   }
 
   public onAttached(internalFrame: PageFrame): void {
+    if (this.internalFrame?.loaderId !== internalFrame.loaderId) this.resetContextIds();
     this.internalFrame = internalFrame;
     this.updateUrl();
     if (!internalFrame.loaderId) return;
@@ -664,6 +673,7 @@ export default class Frame extends TypedEventEmitter<IFrameEvents> implements IF
   }
 
   public onNavigated(frame: PageFrame, navigatedEvent: FrameNavigatedEvent): void {
+    this.resetContextIds();
     this.jsPath.resetDocument();
     this.internalFrame = frame;
     this.updateUrl();
@@ -733,34 +743,22 @@ export default class Frame extends TypedEventEmitter<IFrameEvents> implements IF
     // we're using params on about:blank, so make sure to strip for url
     if (url.startsWith(DEFAULT_PAGE)) url = DEFAULT_PAGE;
 
-    let isForActiveDomain = false;
-    if (this.activeLoader) {
-      try {
-        const previousUrl = new URL(this.activeLoader.url ?? '');
-        if (url.startsWith(previousUrl.origin)) {
-          isForActiveDomain = true;
-        }
-      } catch {}
-    }
+    // CDP already identified the same document. Opaque origins such as
+    // about:srcdoc serialize to "null", which cannot be used as a URL prefix.
+    const isDomLoaded = this.activeLoader?.lifecycle?.DOMContentLoaded;
     this.url = url;
-
-    const isDomLoaded = isForActiveDomain && this.activeLoader?.lifecycle?.DOMContentLoaded;
     const loaderId = `${InPageNavigationLoaderPrefix}${(this.inPageCounter += 1)}`;
     this.setLoader(loaderId, url);
-    if (isDomLoaded) {
-      this.activeLoader.markLoaded();
-    }
+    this.activeLoader?.setNavigationResult(url);
+    if (isDomLoaded) this.activeLoader.markLoaded();
 
-    if (isForActiveDomain) {
-      // set load state back to all loaded
-      this.navigations.onNavigationRequested(
-        'inPage',
-        this.url,
-        this.page.browserContext.commandMarker.lastId,
-        loaderId,
-      );
-      this.emit('frame-navigated', { frame: this, navigatedInDocument: true, loaderId });
-    }
+    this.navigations.onNavigationRequested(
+      'inPage',
+      this.url,
+      this.page.browserContext.commandMarker.lastId,
+      loaderId,
+    );
+    this.emit('frame-navigated', { frame: this, navigatedInDocument: true, loaderId });
   }
 
   /////// LIFECYCLE ////////////////////////////////////////////////////////////////////////////////////////////////////

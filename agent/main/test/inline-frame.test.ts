@@ -51,3 +51,30 @@ test('an ordinary frame still relies on the network request', () => {
   commit('remote', 'https://example.org/child');
   expect(nav.top).toBeUndefined();
 });
+
+test('document replacement expires both execution context caches', () => {
+  const { frame, commit } = child();
+  commit('one');
+  frame._defaultContextId = Promise.resolve(2);
+  frame._isolatedContextId = Promise.resolve(3);
+  commit('two');
+  expect(frame._defaultContextId).toBeUndefined();
+  expect(frame._isolatedContextId).toBeUndefined();
+});
+
+test.each(['file:///tmp/doc.html', 'about:srcdoc'])(
+  'same-document navigation settles on %s',
+  async url => {
+    const { frame, commit, nav } = child();
+    commit('one', url);
+    const logger = { createChild: () => logger, info: vi.fn() };
+    Object.assign(frame, { logger, inPageCounter: 0 });
+    Object.defineProperty(frame, 'page', {
+      value: { browserContext: { commandMarker: { lastId: 2 } } },
+    });
+    frame.onNavigatedWithinDocument(url + '#anchor');
+    expect(frame.activeLoader.isNavigationComplete).toBe(true);
+    expect(nav.currentUrl).toBe(url + '#anchor');
+    await expect(frame.activeLoader.navigationResolver.promise).resolves.toBe(url + '#anchor');
+  },
+);
