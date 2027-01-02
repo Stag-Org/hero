@@ -182,7 +182,8 @@ async function runLocalChromes(
   const todoList: { automationType: string; headType: string; folderName: string }[] = [];
   for (const headType of ['headless', 'headed']) {
     for (const automationType of ['devtools', 'nodevtools']) {
-      if (localFeatures.length && !localFeatures.includes(`${headType}-${automationType}`)) continue;
+      if (localFeatures.length && !localFeatures.includes(`${headType}-${automationType}`))
+        continue;
       const folderName = createFolderName(osId, browserId, headType, automationType);
       const exists = await localDomsExist(`${baseDomsDir}/${folderName}`, i);
       if (exists) {
