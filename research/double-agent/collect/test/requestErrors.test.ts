@@ -9,10 +9,12 @@ import * as https from 'https';
 import { AddressInfo } from 'net';
 import * as net from 'net';
 import * as Path from 'path';
+import { Readable } from 'stream';
 import createTlsRequestHandler from '../lib/createTlsRequestHandler';
+import extractRequestDetails from '../lib/extractRequestDetails';
 import SessionTracker from '../lib/SessionTracker';
 import BaseServer from '../servers/BaseServer';
-import Http2Server from '../servers/Http2Server';
+import Http2Server, { IHttp2Connection } from '../servers/Http2Server';
 import HttpServer from '../servers/HttpServer';
 
 const { MainDomain, TlsDomain } = Config.collect.domains;
@@ -145,6 +147,43 @@ test('closes an HTTP/2 request for a host it does not serve, and keeps serving',
   expect(res.status).toBe(404);
 });
 
+test("records an HTTP/2 connection's origins", async () => {
+  await withHttp2Request(({ session }) => {
+    expect(session.originSet).toEqual([expect.stringMatching(/^https:\/\/localhost/)]);
+  });
+});
+
+test('records when an HTTP/2 stream closes', async () => {
+  await withHttp2Request(({ activity }) =>
+    vi.waitFor(() =>
+      expect(activity.find(x => x.type === 'streamClosed')?.data.code).toBe(
+        http2.constants.NGHTTP2_NO_ERROR,
+      ),
+    ),
+  );
+});
+
+test("records a script's JSON post as a fetch, and a form's as a page", async () => {
+  const read = async (method: string, contentType?: string): Promise<string> => {
+    const req: any = Readable.from([contentType === 'application/json' ? '{}' : 'a=1']);
+    Object.assign(req, {
+      method,
+      url: '/browser-fingerprints/save',
+      headers: { host: MainDomain, 'content-type': contentType },
+      rawHeaders: [],
+    });
+    Object.defineProperty(req, 'socket', {
+      value: { remoteAddress: '127.0.0.1', remotePort: 50000 },
+    });
+    const session = tracker.getSession(sessionId);
+    const { requestDetails } = await extractRequestDetails(httpServer, req, session);
+    return requestDetails.resourceType;
+  };
+  expect(await read('POST', 'application/json')).toBe('Fetch');
+  expect(await read('POST', 'application/x-www-form-urlencoded')).toBe('Document');
+  expect(await read('GET')).toBe('Document');
+});
+
 test('answers TLS requests for an unknown host or session', async () => {
   const server = await new BaseServer('tls', 0, {}).start(context);
   const handler = createTlsRequestHandler(server, context);
@@ -174,6 +213,30 @@ test('answers TLS requests for an unknown host or session', async () => {
     ['3', 404],
   ]);
 });
+
+// Makes one request, then checks what the server recorded of its connection while that is still open
+async function withHttp2Request(
+  check: (connection: IHttp2Connection) => void | Promise<void>,
+): Promise<void> {
+  const client = http2.connect(`https://localhost:${portOf(http2Server)}`, {
+    rejectUnauthorized: false,
+  });
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const stream = client.request({
+        ':path': `/page?sessionId=${sessionId}`,
+        ':authority': MainDomain,
+      });
+      stream.resume();
+      stream.on('error', reject);
+      stream.on('close', resolve);
+      stream.setTimeout(5e3, () => reject(new Error('No answer')));
+    });
+    await check(http2Server.sessions.at(-1));
+  } finally {
+    client.close();
+  }
+}
 
 function portOf(server: BaseServer): number {
   const internal = (server as any).httpServer ?? (server as any).http2Server;

@@ -46,7 +46,9 @@ export default class CheckGenerator {
     const setsByKey = new Map<string, Set<string>>();
     for (const page of headers) {
       const path = page.pathname.replace(/^\/[^/]+/, '');
-      const key = `${page.protocol}:${page.domainType}:${page.resourceType}:${path}`;
+      // the script's POST /save was recorded as a Document before it was a Fetch: the saved probes name it that
+      const resourceType = page.method === 'POST' ? 'Document' : page.resourceType;
+      const key = `${page.protocol}:${page.domainType}:${resourceType}:${path}`;
       const names = hintHeaders(page)
         .map(([name]) => name.toLowerCase())
         .sort()

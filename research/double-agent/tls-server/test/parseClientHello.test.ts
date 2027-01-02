@@ -1,5 +1,6 @@
 import * as Fs from 'fs';
-import parseClientHello from '../lib/parseClientHello';
+import parseClientHello, { cipherName } from '../lib/parseClientHello';
+import * as cipherNames from '../spec/ciphers.json';
 
 function fixture(name: string): Buffer {
   return Buffer.from(Fs.readFileSync(`${__dirname}/fixtures/${name}.hex`, 'utf8').trim(), 'hex');
@@ -75,4 +76,12 @@ test('rejects a truncated ClientHello', () => {
   expect(() => parseClientHello(fixture('chrome-158-headless').subarray(0, 100))).toThrow(
     'truncated',
   );
+});
+
+test('names every cipher in the table, whichever case its key has', () => {
+  for (const [key, name] of Object.entries(cipherNames)) {
+    if (!/^0x[0-9a-f]{4}$/i.test(key)) continue;
+    expect(cipherName(Number(key))).toBe(name);
+  }
+  expect(cipherName(0xc05c)).toBe('TLS_ECDHE_ECDSA_WITH_ARIA_128_GCM_SHA256');
 });
