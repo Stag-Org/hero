@@ -1,3 +1,4 @@
+import { Script } from 'node:vm';
 import { isDeepStrictEqual } from 'node:util';
 import { ISendToCoreFn } from '@stag-org/hero-interfaces/IClientPlugin';
 import ClientPlugin from '@stag-org/hero-plugin-utils/lib/ClientPlugin';
@@ -54,7 +55,23 @@ export default class ExecuteJsClientPlugin extends ClientPlugin {
         );
       }
       fnName = fn.name;
-      fnSerialized = `(${fn.toString()})(${json.slice(1, -1)});`;
+      let source = Function.prototype.toString.call(fn);
+      // Concise methods are not standalone expressions. Check syntax without
+      // running the callback or rewriting normal functions and arrow functions.
+      try {
+        new Script('(' + source + ')');
+      } catch {
+        const method = /^(async\s+)?(\*\s*)?([\w$]+)\s*\(/.exec(source);
+        if (!method) throw new TypeError('Unsupported executeJs callback');
+        source =
+          (method[1] ?? '') +
+          'function' +
+          (method[2] ?? '') +
+          ' ' +
+          source.slice((method[1]?.length ?? 0) + (method[2]?.length ?? 0));
+        new Script('(' + source + ')');
+      }
+      fnSerialized = `(${source})(${json.slice(1, -1)});`;
     }
     return sendToCore(pluginId, <IExecuteJsArgs>{
       fnName,
