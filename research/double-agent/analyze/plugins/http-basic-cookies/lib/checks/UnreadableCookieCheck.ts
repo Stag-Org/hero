@@ -24,6 +24,12 @@ export default class UnreadableCookieCheck extends BaseCheck {
     this.getDetails = getDetails;
   }
 
+  // Whether one getter can read the cookie: readable and unreadable are two values of this check. The signature keeps
+  // its own form, which the saved probe ids are looked up by.
+  public override get id(): string {
+    return `${this.meta.path}:CookieCheck:${this.getDetails.getter}`;
+  }
+
   public get signature() {
     const setDetails = Object.keys(this.setDetails)
       .sort()
@@ -33,7 +39,7 @@ export default class UnreadableCookieCheck extends BaseCheck {
       .sort()
       .map(k => this.getDetails[k])
       .join(',');
-    return `${this.id}:${setDetails};${getDetails}`;
+    return `${super.id}:${setDetails};${getDetails}`;
   }
 
   public get args() {
