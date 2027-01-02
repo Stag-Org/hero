@@ -95,7 +95,7 @@ const Hero = require('@stag-org/hero-playground');
   - upstreamProxyExitCheck `object`. Fails the session before its first page unless the proxy exits where expected. A ProxyPool with `verifyExit` sets this for you. Needs an IP database in Core (`ULX_GEOIP_DB`, `ULX_GEOIP_ASN_DB`).
     - countryCode `string`. The ISO country code the exit IP must be in, eg `US`.
     - rejectHostingNetwork `boolean`. Fail when the exit IP belongs to a hosting or cloud network.
-  - upstreamProxyUseSystemDns `boolean`. A variable to indicate DNS should be resolved on the host machine. By default, if a proxy is used, hosts will be resolved by the remote proxy.
+  - upstreamProxyUseLocalDns `boolean`. A variable to indicate DNS should be resolved on the host machine. By default, if a proxy is used, hosts will be resolved by the remote proxy.
   - upstreamProxyIpMask `object`. Optional settings to mask the Public IP Address of a host machine when using a proxy. This is used by the default BrowserEmulator to mask WebRTC IPs. If the proxy exits from the host's own public IP, the session fails with `ERR_UPSTREAM_PROXY_EXIT` (reason `host-ip`).
     - ipLookupService `string`. The URL of an http based IpLookupService. A list of common options can be found in the [Unblocked Plugin](https://github.com/Stag-Org/hero/blob/main/plugins/default-browser-emulator/lib/helpers/lookupPublicIp.ts#L81). Through an `http:` or `https:` upstream proxy, the service is always requested over `https:`. This host's own IP is looked up again after 5 minutes.
     - proxyIp `string`. The optional IP address of your proxy, if known ahead of time.
@@ -206,7 +206,7 @@ Retrieves metadata about the hero configuration:
 - blockedResourceTypes `BlockedResourceType[]`. The blocked resource types.
 - blockedResourceUrls `(string | RegExp)[]`. The blocked urls.
 - upstreamProxyUrl `string`. The proxy url in use for this hero.
-- upstreamProxyUseSystemDns `boolean`. A variable to indicate DNS should be resolved on the host machine.
+- upstreamProxyUseLocalDns `boolean`. A variable to indicate DNS should be resolved on the host machine.
 - upstreamProxyIpMask `object`. The proxy IP mask settings for this hero.
   - ipLookupService `string`. Lookup service used to find public IP.
   - proxyIp `string`. The public IP address of the proxy.
