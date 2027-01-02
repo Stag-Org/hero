@@ -637,6 +637,7 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
       return;
     }
     this.emulationProfile.geolocation = geolocation;
+    this.emulationProfile.isGeolocationInferred = true;
     this.#isGeolocationFromIp = true;
     this.logger.info('Geolocation set from public IP', { publicIp, geolocation });
   }
