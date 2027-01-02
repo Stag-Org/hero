@@ -1,0 +1,11 @@
+{
+  "add": [],
+  "remove": [
+    {
+      "path": "window",
+      "propertyName": "cdc_adoQpoasnfa76pfcZLmcfl"
+    }
+  ],
+  "modify": [],
+  "reorder": []
+}
