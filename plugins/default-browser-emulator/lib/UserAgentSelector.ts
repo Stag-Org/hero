@@ -15,23 +15,36 @@ export default class UserAgentSelector {
     if (!this.selectors.length) return true;
 
     for (const { name, matches } of this.selectors) {
-      let version: string;
+      // must match every selector
       if (name === userAgent.browserName) {
-        version = userAgent.browserBaseVersion.filter(x => x !== null && x !== undefined).join('.');
+        if (!this.browserVersions(userAgent).some(x => matches.every(y => isMatch(x, y)))) {
+          return false;
+        }
       } else if (name === userAgent.operatingSystemName) {
-        version = this.convertToSemVer(userAgent.operatingSystemVersion);
+        const version = this.operatingSystemVersion(userAgent.operatingSystemVersion);
+        // Mac OS entries stand for all of their point releases, so a part they leave out matches any
+        const isRollup = name === 'Mac OS';
+        if (!matches.every(x => isMatch(version, x, isRollup))) return false;
       } else {
         return false;
       }
-      for (const match of matches) {
-        if (match.version === '*.*.*') continue;
-        const isValid = compareVersions.compare(version, match.version, match.operator);
-
-        // must match every selector
-        if (!isValid) return false;
-      }
     }
     return true;
+  }
+
+  /** The stable patches of a matching user agent that the selector accepts: it can name a full browser version. */
+  matchingPatches(userAgent: UserAgent): number[] {
+    const matches = this.selectors.find(x => x.name === userAgent.browserName)?.matches ?? [];
+    const [major, minor, build] = userAgent.browserBaseVersion;
+    return userAgent.stablePatchVersions.filter(patch =>
+      matches.every(x => isMatch([major, minor, build ?? 0, patch], x)),
+    );
+  }
+
+  private browserVersions(userAgent: UserAgent): number[][] {
+    const baseVersion = userAgent.browserBaseVersion.map(x => x ?? 0);
+    if (!userAgent.stablePatchVersions.length) return [baseVersion];
+    return userAgent.stablePatchVersions.map(patch => [...baseVersion.slice(0, 3), patch]);
   }
 
   private extractUserAgentSelectors(): ISelector[] {
@@ -40,34 +53,38 @@ export default class UserAgentSelector {
       .substr(1)
       .toLowerCase()
       .split('&')
-      .map(x => x.trim());
+      .map(x => x.trim())
+      .filter(Boolean);
     for (const part of parts) {
-      const matches = part.match(/^([a-z\s-]+)([\s><=]+)?([0-9.x*]+)?/);
-      if (!matches?.length) continue;
-      const [rawName, rawOperator, rawVersion] = matches.slice(1);
-      const name = this.cleanupName(rawName);
-      const operator = this.cleanupOperator(rawOperator);
-      let version = this.cleanupVersion(rawVersion);
-      selectorByName[name] = selectorByName[name] || { name, matches: [] };
-
-      if (operator === '=') {
-        const versionParts = version.split('.');
-        const missingParts = 3 - versionParts.length;
-        for (let i = 0; i < missingParts; i += 1) {
-          versionParts.push('*');
-        }
-        version = versionParts.join('.');
+      // dropping a clause that can't be read would select more than the caller asked for
+      const clause = part.match(
+        /^([a-z][a-z\s-]*?)(?:(?:\s*([<>]\s*=|[<>=])\s*|\s+|(?=\d))((?:\d+|[x*])(?:\.(?:\d+|[x*]))*))?$/,
+      );
+      if (!clause) {
+        throw new Error(
+          `Can't read "${part}" in the user agent selector (${this.userAgentSelector}). Use a name, or a name, an operator (=, <, <=, > or >=) and a version.`,
+        );
       }
-      if (version) selectorByName[name].matches.push({ operator, version });
+      const [, rawName, rawOperator = '=', rawVersion = '*'] = clause;
+      const name = this.cleanupName(rawName);
+      const operator = rawOperator.replace(/\s/g, '');
+      // only the parts before a wildcard are compared
+      const versionParts = rawVersion
+        .split(/\.?[x*]/)[0]
+        .split('.')
+        .filter(Boolean)
+        .map(Number);
+      selectorByName[name] = selectorByName[name] || { name, matches: [] };
+      selectorByName[name].matches.push({ operator, version: versionParts });
     }
 
     return Object.values(selectorByName);
   }
 
-  private convertToSemVer(version: IVersion): string {
+  private operatingSystemVersion(version: IVersion): number[] {
     return [version.major, version.minor, version.patch]
       .filter(x => x !== undefined && x !== null)
-      .join('.');
+      .map(Number);
   }
 
   private cleanupName(name: string): string {
@@ -80,20 +97,23 @@ export default class UserAgentSelector {
     if (name.startsWith('linux')) return 'Linux';
     return name.split(' ')[0];
   }
-
-  private cleanupOperator(operator: string): string {
-    if (!operator) return '=';
-    return operator.replace(/[^<>=]+/g, '');
-  }
-
-  private cleanupVersion(version: string): string {
-    if (!version) return '*';
-    return version.trim().replace(/[^0-9x*]+/g, '.');
-  }
 }
+
+/**
+ * Compares as many parts as the selector names, so "<= 106" includes every build of 106 and "> 106" starts at 107.
+ */
+function isMatch(version: number[], match: ISelectorMatch, isRollup = false): boolean {
+  let length = match.version.length;
+  if (isRollup) length = Math.min(length, version.length);
+  if (!length) return true;
+  const toString = (parts: number[]): string =>
+    Array.from({ length }, (_, i) => parts[i] ?? 0).join('.');
+  return compareVersions.compare(toString(version), toString(match.version), match.operator);
+}
+
 interface ISelectorMatch {
   operator: string;
-  version: string;
+  version: number[];
 }
 
 interface ISelector {

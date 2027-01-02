@@ -33,7 +33,7 @@ When you initiate a new [Hero](../basic-client/hero.md) instance, one of the con
 Selectors are indicated by starting a `userAgent` parameter with a `~`
   - You may limit to a type of browser `~ chrome`
   - You may select an exact browser `~ chrome = 105`
-  - You may select a minimum browser version `~ chrome > 105`
+  - You may select a minimum browser version `~ chrome >= 105`
   - You may select a range of browser versions `~ chrome >= 105 && chrome <= 106`
   - You may also combine a browser and operating system choice `~ chrome = 105 && mac`
   - You may also combine a browser and operating system version `~ chrome = 105 && mac 10.15`
