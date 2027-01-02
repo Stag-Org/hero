@@ -1,4 +1,4 @@
-import { ChildProcess, spawn } from 'child_process';
+import { ChildProcess, spawn, spawnSync } from 'child_process';
 import * as ChromeLauncher from 'chrome-launcher';
 import { LaunchedChrome } from 'chrome-launcher';
 // import = require: chrome-remote-interface exports a function, which a namespace import can't call (#375)
@@ -80,7 +80,12 @@ export async function startChromeAndLoadUrl(
 
 export async function stopChrome(): Promise<void> {
   if (chromeProcess) {
-    await chromeProcess.kill();
+    if (process.platform === 'win32') {
+      // kill() ends only the shell that started Chrome there
+      spawnSync('taskkill', ['/pid', String(chromeProcess.pid), '/T', '/F']);
+    } else {
+      chromeProcess.kill();
+    }
     await new Promise(resolve => setTimeout(resolve, 1e3));
     chromeProcess = undefined;
   }

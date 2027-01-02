@@ -23,7 +23,8 @@ test('reads the worker dumps of Linux and macOS hosts', () => {
     write('windows-11--chrome-158-0--headless-devtools', 'dedicated-worker');
 
     const doms = getFoundationWorkerDoms('chrome-158-0', dir);
-    expect(Object.keys(doms).sort()).toEqual(['linux', 'mac-os-26']);
+    expect(Object.keys(doms).sort()).toEqual(['linux', 'mac-os-26', 'windows-11']);
+    expect(Object.keys(doms['windows-11'])).toEqual(['dedicated-worker']);
     expect(Object.keys(doms['mac-os-26']).sort()).toEqual(['dedicated-worker', 'service-worker']);
     expect(doms['mac-os-26']['dedicated-worker']).toEqual({
       self: { folder: 'mac-os-26--chrome-158-0--headless-devtools' },
