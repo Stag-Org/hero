@@ -241,9 +241,19 @@ describeOnLinux('a session with the default emulator', () => {
       ...(reports.answersMediaTypes
         ? ['HTMLMediaElement.prototype.canPlayType', 'MediaRecorder.isTypeSupported']
         : []),
-      ...(reports.answersWebRtcCodecs ? ['RTCRtpSender.getCapabilities'] : []),
+      // (setCodecPreferences must take the codecs that getCapabilities listed)
+      ...(reports.answersWebRtcCodecs
+        ? ['RTCRtpSender.getCapabilities', 'RTCRtpTransceiver.prototype.setCodecPreferences']
+        : []),
       // emulated camera and microphone ids
       'MediaDevices.prototype.enumerateDevices',
+      // the emulated camera is an object of Chrome's own class, whose getters need an answer for it
+      'InputDeviceInfo.prototype.getCapabilities',
+      'MediaDeviceInfo.prototype.deviceId (get)',
+      'MediaDeviceInfo.prototype.groupId (get)',
+      'MediaDeviceInfo.prototype.kind (get)',
+      'MediaDeviceInfo.prototype.label (get)',
+      'MediaDeviceInfo.prototype.toJSON',
       // emulated memory (the heap size limit only on a machine whose own limit rounds differently)
       ...(reports.patchesHeapSizeLimit ? ['MemoryInfo.prototype.jsHeapSizeLimit (get)'] : []),
       'Navigator.prototype.deviceMemory (get)',
