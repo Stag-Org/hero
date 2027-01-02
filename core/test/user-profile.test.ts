@@ -80,6 +80,58 @@ describe('UserProfile cookie tests', () => {
     expect(cookie).toBe('Is Set');
   }, 20e3);
 
+  it('lets a userAgent replace the one of the profile', async () => {
+    const meta = await connection.createSession({ userAgent: '~ mac = 14' });
+    const session = Session.getTab(meta)!.session;
+    Helpers.needsClosing.push(session);
+    const profile = await session.exportUserProfile();
+
+    const replaced = await connection.createSession({
+      userProfile: profile,
+      userAgent: '~ windows = 11',
+    });
+    const replacedSession = Session.getTab(replaced)!.session;
+    Helpers.needsClosing.push(replacedSession);
+    expect((await replacedSession.getHeroMeta()).operatingSystemName).toBe('windows');
+    // with a device and screen of that system, not the saved Mac's
+    const { deviceProfile } = replacedSession.emulationProfile;
+    expect(profile.deviceProfile!.deviceId).toMatch(/^mac/);
+    expect(deviceProfile!.deviceId).toMatch(/^windows/);
+    expect(deviceProfile!.webGlParameters).not.toEqual(profile.deviceProfile!.webGlParameters);
+    expect(deviceProfile!.viewport).not.toEqual(profile.deviceProfile!.viewport);
+
+    // the profile's own string, as a resumed session has, keeps its operating system version
+    const same = await connection.createSession({
+      userProfile: profile,
+      userAgent: profile.userAgentString,
+    });
+    const sameSession = Session.getTab(same)!.session;
+    Helpers.needsClosing.push(sameSession);
+    expect(sameSession.emulationProfile.userAgentOption).toEqual(profile.userAgent);
+  });
+
+  it('records the IPs looked up for a session, without changing its options', async () => {
+    koaServer.get('/my-ip', ctx => {
+      ctx.body = '203.0.113.7';
+    });
+    const upstreamProxyIpMask = {
+      ipLookupService: `${koaServer.baseUrl}/my-ip`,
+      proxyIp: '198.51.100.9',
+    };
+    const meta = await connection.createSession({
+      upstreamProxyUrl: 'http://127.0.0.1:1',
+      upstreamProxyIpMask,
+    });
+    const session = Session.getTab(meta)!.session;
+    Helpers.needsClosing.push(session);
+    session.db.flush();
+    expect(session.db.session.get()).toMatchObject({
+      publicIp: '203.0.113.7',
+      proxyIp: '198.51.100.9',
+    });
+    expect(upstreamProxyIpMask).not.toHaveProperty('publicIp');
+  });
+
   it('should track cookies from other domains', async () => {
     let profile: IUserProfile;
     {

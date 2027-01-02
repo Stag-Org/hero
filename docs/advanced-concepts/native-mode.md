@@ -30,7 +30,8 @@ ULX_EMULATION=native node my-script.js
   `'virtual'`) needs no override.
 - **Timezone.** The machine's own, or the timezone of the session's public IP when a GeoIP
   resolver is configured, as in an emulated session.
-- **Locale, geolocation and viewport** are set only when you pass them.
+- **Locale, geolocation and viewport** are set only when you pass them, or when `localeFromIp` and
+  `geolocationFromIp` ask for the first two.
 - **Network.** TLS ClientHello and HTTP/2 settings follow the running Chrome version, and requests
   keep Chrome's own header values in Chrome's order. Linux has no emulator data of its own; Chrome
   sends its headers and HTTP/2 settings the same way on every operating system, so a Linux machine
