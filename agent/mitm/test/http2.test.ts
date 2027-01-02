@@ -1,5 +1,6 @@
 import { Helpers, TestLogger } from '@stag-org/unblocked-agent-testing';
 import * as http2 from 'http2';
+import { text } from 'node:stream/consumers';
 import { IncomingHttpHeaders, IncomingHttpStatusHeader } from 'http2';
 import { URL } from 'url';
 import * as Fs from 'fs';
@@ -177,6 +178,7 @@ test('should support push streams', async () => {
   });
 
   const client = await createH2Connection('push-streams', server.baseUrl);
+  const pushedBodies: Record<string, Promise<Buffer>> = {};
   const pushRequestHeaders: {
     [path: string]: { requestHeaders: IHttpHeaders; responseHeaders?: IHttpHeaders };
   } = {};
@@ -189,6 +191,7 @@ test('should support push streams', async () => {
       rawHeaders: string[],
     ) => {
       const path = headers1[':path'] as string;
+      pushedBodies[path] = Helpers.readableToBuffer(stream);
       pushRequestHeaders[path] = { requestHeaders: parseRawHeaders(rawHeaders) };
       stream.on(
         'push',
@@ -205,6 +208,8 @@ test('should support push streams', async () => {
   const h2stream = client.request({ ':path': '/' });
   const buffer = await Helpers.readableToBuffer(h2stream);
   expect(buffer.toString()).toBe('H2 response');
+  expect((await pushedBodies['/push1']).toString()).toBe('Push1');
+  expect((await pushedBodies['/push2']).toString()).toBe('Push2');
   expect(pushRequestHeaders['/push1']).toBeTruthy();
   expect(pushRequestHeaders['/push2']).toBeTruthy();
   expect(pushRequestHeaders['/push2'].responseHeaders!['x-push-test']).toStrictEqual([
@@ -231,7 +236,9 @@ test('should handle cache headers for h2', async () => {
   const client = await createH2Connection('cached-etag', server.baseUrl);
   const res1 = await client.request({ ':path': '/cached' });
   expect(res1).toBeTruthy();
-  await new Promise(resolve => res1.once('response', resolve));
+  // CacheHandler commits the entry on response end, after headers are sent.
+  // Starting the next request at the header event races the cache write.
+  expect(await text(res1)).toBe('cached');
   expect(etags).toHaveLength(1);
   expect(etags[0]).not.toBeTruthy();
 
@@ -241,12 +248,13 @@ test('should handle cache headers for h2', async () => {
     res2.once('response', resolve),
   );
   expect(result[':status']).toBe(200);
+  expect(await text(res2)).toBe('cached');
   expect(etags).toHaveLength(2);
   expect(etags[1]).toBe('"46e2aa1bef425becb0cb4651c23fff38:1573670083.753497"');
 
   const res3 = await client.request({ ':path': '/cached', 'if-none-match': 'etag2' });
   expect(res3).toBeTruthy();
-  await new Promise(resolve => res3.once('response', resolve));
+  expect(await text(res3)).toBe('cached');
   expect(etags).toHaveLength(3);
   expect(etags[2]).toBe('etag2');
 });
@@ -507,3 +515,41 @@ function createSession(mitmProxy: MitmServer, sessionId = '') {
 
   return session;
 }
+
+test('a reused connection forwards early push headers and trailers after an async check', async () => {
+  const server = await Helpers.runHttp2Server((req, res) => {
+    if (req.url === '/warm') return res.end('warm');
+    res.stream.pushStream({ ':path': '/early' }, (error, stream) => {
+      if (error) throw error;
+      stream.respond({ ':status': 200, 'x-start': 'yes' }, { waitForTrailers: true });
+      stream.once('wantTrailers', () => stream.sendTrailers({ 'x-end': 'yes' }));
+      stream.end('content');
+    });
+    setTimeout(() => res.end('main'), 120);
+  });
+  const client = await createH2Connection('push-reused', server.baseUrl, session => {
+    session.hook({
+      shouldInterceptRequest: async url => {
+        if (url.pathname === '/early') await new Promise(resolve => setTimeout(resolve, 20));
+        return false;
+      },
+    });
+  });
+  await Helpers.readableToBuffer(client.request({ ':path': '/warm' }));
+  const pushed = new Promise<Buffer>((resolve, reject) => {
+    client.once('stream', stream => {
+      stream.once('push', headers => {
+        if (headers['x-start'] !== 'yes') reject(new Error('missing header'));
+      });
+      stream.once('trailers', headers => {
+        trailer = headers['x-end'];
+      });
+      Helpers.readableToBuffer(stream).then(resolve, reject);
+    });
+  });
+  let trailer: unknown;
+  const main = Helpers.readableToBuffer(client.request({ ':path': '/main' }));
+  expect((await pushed).toString()).toBe('content');
+  expect(trailer).toBe('yes');
+  expect((await main).toString()).toBe('main');
+}, 5000);

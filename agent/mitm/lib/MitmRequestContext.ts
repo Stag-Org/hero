@@ -7,6 +7,7 @@ import IResourceResponse from '@stag-org/unblocked-specification/agent/net/IReso
 import OriginType, { isOriginType } from '@stag-org/unblocked-specification/agent/net/OriginType';
 import * as http from 'http';
 import * as http2 from 'http2';
+import { getPublicSuffix } from 'tough-cookie';
 import { TLSSocket } from 'tls';
 import { URL } from 'url';
 import CacheHandler from '../handlers/CacheHandler';
@@ -220,7 +221,9 @@ export default class MitmRequestContext {
 
     const response = <IResourceResponse>{
       url: ctx.responseUrl,
-      statusCode: ctx.originalStatus ?? ctx.status,
+      statusCode: ctx.cacheHandler?.shouldServeCachedData
+        ? ctx.status
+        : (ctx.originalStatus ?? ctx.status),
       statusMessage: ctx.statusMessage,
       headers: ctx.responseHeaders,
       trailers: ctx.responseTrailers,
@@ -266,32 +269,41 @@ export default class MitmRequestContext {
     ctx.proxyToServerMitmSocket = mitmSocket;
     ctx.dnsResolvedIp = mitmSocket.dnsResolvedIp;
     ctx.isServerHttp2 = mitmSocket.isHttp2();
+    if (!ctx.clientToProxyRequest && !ctx.isHttp2Push)
+      ctx.protocol = ctx.isServerHttp2 ? 'h2' : 'http/1.1';
     ctx.localAddress = mitmSocket.localAddress;
     ctx.remoteAddress = mitmSocket.remoteAddress;
   }
 
   public static getOriginType(url: URL, headers: IHttpHeaders): OriginType {
-    if (isOriginType(headers['Sec-Fetch-Site'] as string)) {
-      return headers['Sec-Fetch-Site'] as OriginType;
-    }
-
-    let origin = (headers.Origin ?? headers.origin) as string;
-    if (!origin) {
-      const referer = (headers.Referer ?? headers.referer) as string;
-      if (referer) origin = new URL(referer).origin;
-    }
-    let originType: OriginType = 'none';
-    if (origin) {
-      const urlOrigin = url.origin;
-      if (urlOrigin === origin) {
-        originType = 'same-origin';
-      } else if (urlOrigin.includes(origin) || origin.includes(urlOrigin)) {
-        originType = 'same-site';
-      } else {
-        originType = 'cross-site';
+    const site = HeadersHandler.getRequestHeader<string>(
+      { requestHeaders: headers },
+      'sec-fetch-site',
+    );
+    if (site && isOriginType(site)) return site as OriginType;
+    const origin = (headers.Origin ??
+      headers.origin ??
+      headers.Referer ??
+      headers.referer) as string;
+    if (!origin) return 'none';
+    try {
+      const source = new URL(origin);
+      const destination = new URL(url.href);
+      for (const endpoint of [source, destination]) {
+        if (endpoint.protocol === 'ws:') endpoint.protocol = 'http:';
+        if (endpoint.protocol === 'wss:') endpoint.protocol = 'https:';
       }
+      if (source.origin === 'null' || destination.origin === 'null') return 'cross-site';
+      if (source.origin === destination.origin) return 'same-origin';
+      const domain = (host: string) =>
+        getPublicSuffix(host, { allowSpecialUseDomain: true, ignoreError: true }) ?? host;
+      return source.protocol === destination.protocol &&
+        domain(source.hostname) === domain(destination.hostname)
+        ? 'same-site'
+        : 'cross-site';
+    } catch {
+      return 'cross-site';
     }
-    return originType;
   }
 
   public static readHttp1Response(ctx: IMitmRequestContext, response: http.IncomingMessage): void {

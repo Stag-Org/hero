@@ -1,3 +1,4 @@
+import { IFrame } from '@stag-org/unblocked-specification/agent/browser/IFrame';
 import IUserProfile from '@stag-org/hero-interfaces/IUserProfile';
 import IDomStorage, {
   IDomStorageForOrigin,
@@ -24,6 +25,11 @@ export default class UserProfile {
 
     const liveOrigins = new Set<string>();
     const exportedStorage: IDomStorage = { ...(session.options.userProfile?.storage ?? {}) };
+    const aliases = new Map<string, string[]>();
+    for (const key of Object.keys(exportedStorage)) {
+      const origin = key.toLowerCase();
+      if (origin !== key) aliases.set(origin, [...(aliases.get(origin) ?? []), key]);
+    }
     for (const tab of session.tabsById.values()) {
       const page = tab.page;
       await Promise.all(
@@ -46,6 +52,7 @@ export default class UserProfile {
             objectStores: [...x.objectStores],
           })),
         };
+        for (const alias of aliases.get(origin) ?? []) delete exportedStorage[alias];
         exportedStorage[origin] = originStorage;
 
         if (frame) {
@@ -57,6 +64,7 @@ export default class UserProfile {
                 isolateFromWebPageEnvironment: true,
               },
             );
+            await this.captureKeyGenerators(frame, liveData);
             liveOrigins.add(origin);
             originStorage.localStorage = liveData.localStorage;
             originStorage.sessionStorage = liveData.sessionStorage;
@@ -73,7 +81,10 @@ export default class UserProfile {
     return <IUserProfile>{
       cookies,
       storage: exportedStorage,
-      geolocation: session.emulationProfile.geolocation,
+      // A restored, explicit position causes a permission grant. Never persist an estimate as one.
+      geolocation: session.emulationProfile.isGeolocationInferred
+        ? undefined
+        : session.emulationProfile.geolocation,
       locale: session.emulationProfile.locale,
       timezoneId: session.emulationProfile.timezoneId,
       userAgent: session.emulationProfile.userAgentOption,
@@ -129,10 +140,28 @@ export default class UserProfile {
       `window.exportDomStorage(${databaseNames})`,
       { isolateFromWebPageEnvironment: true },
     );
+    await this.captureKeyGenerators(frame, liveData);
     for (const db of liveData.indexedDB.filter(Boolean)) {
       const index = storage.indexedDB.findIndex(x => x.name === db.name);
       if (index >= 0) storage.indexedDB[index] = db;
       else storage.indexedDB.push(db);
+    }
+  }
+
+  private static async captureKeyGenerators(
+    frame: IFrame,
+    data: IDomStorageForOrigin,
+  ): Promise<void> {
+    for (const db of data.indexedDB.filter(Boolean)) {
+      for (const store of db.objectStores) {
+        if (!store.autoIncrement) continue;
+        const metadata = await frame.devtoolsSession.send('IndexedDB.getMetadata', {
+          securityOrigin: frame.securityOrigin,
+          databaseName: db.name,
+          objectStoreName: store.name,
+        });
+        store.keyGeneratorValue = metadata.keyGeneratorValue;
+      }
     }
   }
 
@@ -168,7 +197,7 @@ export default class UserProfile {
         continue;
       }
       const og = origin.toLowerCase();
-      origins.push(og);
+      if (!domStorage[og]) origins.push(og);
       domStorage[og] = storage;
     }
     if (!origins.length) return;
@@ -281,7 +310,8 @@ ${script}
       log.stats('UserProfile.installedStorage', { sessionId, parentLogId });
     }
 
-    const restoredStorage: IDomStorage = {};
+    // The first page already holds this map. Seed it in place for future updates.
+    const restoredStorage = page.domStorageTracker.storageByOrigin;
     browserContext.domStorage = restoredStorage;
 
     for (const [origin, originStorage] of Object.entries(domStorage)) {

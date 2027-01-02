@@ -11,13 +11,21 @@ module.exports = async () => {
     process.env[key] = dataDir;
   }
   let manager;
+  let timeout;
   try {
     const CertificateManager = require('./agent/mitm-socket/lib/CertificateGenerator').default;
     manager = new CertificateManager({ storageDir: dataDir });
-    await manager.waitForConnected;
+    // IPC connects before the certificate authority finishes writing its files.
+    await Promise.race([
+      manager.getCertificate('localhost'),
+      new Promise(resolve => {
+        timeout = setTimeout(resolve, 15_000);
+      }),
+    ]);
   } catch {
     // Tests can create their own certificates on demand.
   } finally {
+    clearTimeout(timeout);
     await manager?.close();
   }
   return () => {

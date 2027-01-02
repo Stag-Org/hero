@@ -15,6 +15,7 @@ export default class CdpPipe extends EventEmitter {
   constructor(
     private readonly writer: Writable,
     reader: Readable,
+    private readonly commandTimeoutMs = 30_000,
   ) {
     super();
     reader.setEncoding('utf8');
@@ -33,12 +34,20 @@ export default class CdpPipe extends EventEmitter {
     this.lastId += 1;
     const id = this.lastId;
     const message = JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) });
-    return new Promise<T>((resolve, reject) => {
+    let timer: NodeJS.Timeout;
+    const response = new Promise<T>((resolve, reject) => {
+      timer = setTimeout(() => {
+        reject(new Error(`${method}: command timed out after ${this.commandTimeoutMs}ms`));
+      }, this.commandTimeoutMs);
       this.pending.set(id, {
         resolve,
         reject: error => reject(new Error(`${method}: ${error.message}`)),
       });
       this.writer.write(`${message}\0`);
+    });
+    return response.finally(() => {
+      clearTimeout(timer);
+      this.pending.delete(id);
     });
   }
 

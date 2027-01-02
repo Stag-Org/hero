@@ -16,10 +16,31 @@ export default class HttpResponseCache {
   }
 
   public add(url: string, file: Buffer, headers: IHttpHeaders): void {
-    const resource = { file } as IResource;
+    // A changed response supersedes the previous validator even when the new
+    // representation cannot be shared or has no ETag.
+    this.remove(url);
+    const resource = { file, representationHeaders: {} } as IResource;
     for (const [key, value] of Object.entries(headers)) {
       const lower = key.toLowerCase();
-      const val = value as string;
+      const val = Array.isArray(value) ? value.join(', ') : value;
+      // This cache is URL-keyed and cannot select a variant.
+      if (lower === 'vary' && val.trim()) return;
+      if (
+        [
+          'content-disposition',
+          'content-language',
+          'content-location',
+          'last-modified',
+          'etag',
+          'cache-control',
+          'expires',
+          'accept-ranges',
+          'content-security-policy',
+          'x-content-type-options',
+        ].includes(lower)
+      ) {
+        resource.representationHeaders[key] = value;
+      }
 
       if (lower === 'etag') {
         resource.etag = val;
@@ -38,7 +59,7 @@ export default class HttpResponseCache {
       }
       if (lower === 'cache-control') {
         resource.cacheControl = val;
-        if (resource.cacheControl.includes('no-store')) {
+        if (/(?:^|,)\s*(?:no-store|private)\s*(?:=|,|$)/i.test(val)) {
           return;
         }
       }
@@ -48,6 +69,12 @@ export default class HttpResponseCache {
     this.cache.set(url, resource);
     this.recordAccess(url);
     this.cleanCache();
+  }
+
+  public remove(url: string): void {
+    if (!this.cache.delete(url)) return;
+    const index = this.accessList.indexOf(url);
+    if (index >= 0) this.accessList.splice(index, 1);
   }
 
   private recordAccess(url: string): void {
@@ -71,6 +98,7 @@ export default class HttpResponseCache {
 
 interface IResource {
   file: Buffer;
+  representationHeaders: IHttpHeaders;
   etag: string;
   cacheControl: string;
   contentType: string;

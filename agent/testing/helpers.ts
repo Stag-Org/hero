@@ -26,6 +26,7 @@ import { Helpers, TestLogger } from './index';
 
 const { log } = Logger(module);
 
+// Keep fixture servers referenced until cleanup so Vitest can detect a missing close.
 export const needsClosing: { close: () => Promise<any> | void; onlyCloseOnFinal?: boolean }[] = [];
 
 export interface ITestKoaServer extends KoaRouter {
@@ -61,11 +62,9 @@ export async function runKoaServer(onlyCloseOnFinal = true): Promise<ITestKoaSer
   koa.on('error', error => log.warn('Koa error', { error } as any));
 
   const server = await new Promise<Server>(resolve => {
-    const koaServer = koa
-      .listen(() => {
-        resolve(koaServer);
-      })
-      .unref();
+    const koaServer = koa.listen(() => {
+      resolve(koaServer);
+    });
   });
 
   const destroyer = destroyServerFn(server);
@@ -109,7 +108,7 @@ export async function runHttpsServer(
     ...sslCerts(),
   };
 
-  const server = https.createServer(options, handler).listen(0).unref();
+  const server = https.createServer(options, handler).listen(0);
   await new Promise(resolve => server.once('listening', resolve));
 
   const destroyServer = destroyServerFn(server);
@@ -151,7 +150,7 @@ export async function runHttpServer(
   } = {},
 ): Promise<ITestHttpServer<http.Server>> {
   const { onRequest, onPost, addToResponse, handler } = params;
-  const server = http.createServer().unref();
+  const server = http.createServer();
   const destroyServer = destroyServerFn(server);
   server.on('request', async (request, response) => {
     if (handler) return handler(request, response);
@@ -249,10 +248,8 @@ export function httpRequest(
   const client = url.protocol === 'https:' ? https : http;
   const req = client.request(options, (res): void => {
     if (createdPromise.isResolved) return;
-    let data = '';
     if (response) response(res);
-    res.on('end', () => resolve(data));
-    res.on('data', chunk => (data += chunk));
+    resolve(readResponseBody(res));
   });
   req.on('error', reject);
   if (postData) req.write(postData);
@@ -294,7 +291,7 @@ export async function http2Get(
   Helpers.needsClosing.push(socketSession);
 
   const tlsConnection = getTlsConnection(
-    Number(hostUrl.port ?? 443),
+    Number(hostUrl.port || 443),
     hostUrl.hostname,
     false,
     proxyUrl,
@@ -308,8 +305,35 @@ export async function http2Get(
     createConnection: () => tlsSocket,
   });
   Helpers.onClose(() => client.close());
-  const responseStream = await client.request(headers);
-  await new Promise(resolve => responseStream.once('response', resolve));
+  return await readHttp2Response(client, headers);
+}
+
+export async function readHttp2Response(
+  client: http2.ClientHttp2Session,
+  headers: http2.OutgoingHttpHeaders,
+): Promise<string> {
+  const responseStream = client.request(headers);
+  const ready = createPromise<void>(10e3, 'Timeout waiting for HTTP/2 response headers');
+  const onHeaders = (): void => ready.resolve();
+  const onInterrupted = (): void =>
+    ready.reject(new Error('HTTP/2 stream closed before response headers'));
+  responseStream.once('response', onHeaders);
+  responseStream.once('aborted', onInterrupted);
+  responseStream.once('close', onInterrupted);
+  responseStream.once('error', ready.reject);
+  client.once('error', ready.reject);
+  try {
+    await ready.promise;
+  } catch (error) {
+    responseStream.destroy();
+    throw error;
+  } finally {
+    responseStream.off('response', onHeaders);
+    responseStream.off('aborted', onInterrupted);
+    responseStream.off('close', onInterrupted);
+    responseStream.off('error', ready.reject);
+    client.off('error', ready.reject);
+  }
   return (await readableToBuffer(responseStream)).toString();
 }
 
@@ -318,15 +342,14 @@ export async function runHttp2Server(
 ): Promise<ITestHttpServer<http2.Http2SecureServer>> {
   const h2ServerStarted = createPromise();
   const sessions = new Set<http2.ServerHttp2Session>();
-  const server = http2
-    .createSecureServer(sslCerts(), handler)
-    .unref()
-    .listen(0, () => {
-      h2ServerStarted.resolve();
-    });
+  const server = http2.createSecureServer(sslCerts(), handler).listen(0, () => {
+    h2ServerStarted.resolve();
+  });
   bindSslListeners(server);
+  const closeServer = destroyServerFn(server);
   server.on('session', session => {
     sessions.add(session);
+    session.once('close', () => sessions.delete(session));
   });
   await h2ServerStarted.promise;
   const port = (server.address() as net.AddressInfo).port;
@@ -347,9 +370,8 @@ export async function runHttp2Server(
         session.socket?.unref();
         session.destroy();
       }
-      return new Promise(resolve => {
-        server.close(() => setTimeout(resolve, 10));
-      });
+      // Destroy raw connections too, including peers still negotiating TLS.
+      return closeServer();
     },
     baseUrl,
     url: `${baseUrl}/`,
@@ -365,16 +387,12 @@ export function httpGetWithSocket(
   clientOptions: https.RequestOptions,
   socket: net.Socket,
 ): Promise<string> {
-  return new Promise<string>((resolve, reject) => {
-    let isResolved = false;
-    socket.once('close', () => {
-      if (isResolved) return;
-      reject(new Error('Socket closed before resolve'));
-    });
-    socket.once('error', err => {
-      if (isResolved) return;
-      reject(err);
-    });
+  const onSocketClose = (): void => rejectSocket(new Error('Socket closed before response'));
+  let rejectSocket: (err: Error) => void;
+  const result = new Promise<string>((resolve, reject) => {
+    rejectSocket = reject;
+    socket.once('close', onSocketClose);
+    socket.once('error', reject);
     const request = https.get(
       url,
       {
@@ -383,17 +401,20 @@ export function httpGetWithSocket(
         agent: undefined,
         createConnection: () => socket,
       },
-      async res => {
-        isResolved = true;
-        const buffer = await readableToBuffer(res);
-        resolve(buffer.toString('utf8'));
-      },
+      res => resolve(readResponseBody(res)),
     );
-    request.on('error', err => {
-      if (isResolved) return;
-      reject(err);
-    });
+    request.on('error', reject);
   });
+  return result.finally(() => {
+    socket.off('close', onSocketClose);
+    socket.off('error', rejectSocket);
+  });
+}
+
+async function readResponseBody(res: IncomingMessage): Promise<string> {
+  // The async iterator rejects on a premature close. Decode only once, after the last byte.
+  const body = await readableToBuffer(res);
+  return body.toString('utf8');
 }
 
 let sessionId = 0;
@@ -487,7 +508,7 @@ function extractPort(url: URL) {
 }
 
 function destroyServerFn(
-  server: http.Server | http2.Http2Server | https.Server,
+  server: http.Server | http2.Http2Server | http2.Http2SecureServer | https.Server,
 ): () => Promise<void> {
   const connections = new Set<net.Socket>();
 

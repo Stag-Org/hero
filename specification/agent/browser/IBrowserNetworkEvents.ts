@@ -14,6 +14,8 @@ export declare type IBrowserResourceRequest = Omit<
   browserRequestId: string;
   frameId?: string;
   redirectedFromUrl?: string;
+  /** Fulfilled locally by the browser request interceptor. */
+  browserFulfilled?: boolean;
 };
 
 export interface IBrowserNetworkEvents {

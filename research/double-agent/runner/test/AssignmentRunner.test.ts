@@ -31,12 +31,15 @@ beforeEach(() => {
   ran = [];
   vi.spyOn(console, 'error').mockImplementation(() => null);
   vi.spyOn(console, 'log').mockImplementation(() => null);
-  vi
-    .spyOn(AssignmentsClient.prototype, 'start')
-    .mockResolvedValue([{ id: '1' }, { id: '2' }, { id: '3' }] as IAssignment[]);
-  vi
-    .spyOn(AssignmentsClient.prototype, 'activate')
-    .mockImplementation(async id => ({ id, sessionId: `session-${id}` }) as IAssignment);
+  vi.spyOn(AssignmentsClient.prototype, 'start').mockResolvedValue([
+    { id: '1' },
+    { id: '2' },
+    { id: '3' },
+  ] as IAssignment[]);
+  vi.spyOn(AssignmentsClient.prototype, 'activate').mockImplementation(
+    async id => ({ id, sessionId: `session-${id}` }) as IAssignment,
+  );
+  vi.spyOn(AssignmentsClient.prototype, 'release').mockResolvedValue(undefined);
   vi.spyOn(AssignmentsClient.prototype, 'finish').mockResolvedValue(undefined);
   // the runner downloads each finished assignment's profiles from the controller
   vi.spyOn(AssignmentsClient.prototype, 'downloadAll').mockResolvedValue(undefined);
@@ -68,6 +71,7 @@ test('rejects when a runner cannot be created', async () => {
     }),
   });
   await expect(run(runnerFactory)).rejects.toThrow('no browser');
+  expect(AssignmentsClient.prototype.release).toHaveBeenCalledTimes(3);
 });
 
 test('rejects when the factory cannot start or stop', async () => {
@@ -89,14 +93,37 @@ test('rejects when the factory cannot start or stop', async () => {
 
 test('rejects, rather than exiting the process, when an assignment cannot be activated', async () => {
   const exit = vi.spyOn(process, 'exit').mockImplementation((() => null) as () => never);
-  vi
-    .spyOn(AssignmentsClient.prototype, 'activate')
-    .mockRejectedValue(new Error('controller is gone'));
+  vi.spyOn(AssignmentsClient.prototype, 'activate').mockRejectedValue(
+    new Error('controller is gone'),
+  );
   const runnerFactory = factory();
 
   await expect(run(runnerFactory)).rejects.toThrow('controller is gone');
   expect(exit).not.toHaveBeenCalled();
-  // the rest are skipped
-  expect(AssignmentsClient.prototype.activate).toHaveBeenCalledTimes(1);
+  expect(AssignmentsClient.prototype.activate).toHaveBeenCalledTimes(3);
   expect(runnerFactory.stopFactory).toHaveBeenCalled();
+});
+
+test('a limited workload activates only the requested assignment type', async () => {
+  vi.mocked(AssignmentsClient.prototype.start).mockResolvedValue([
+    { id: 'first', type: 'Individual' },
+    { id: 'second', type: 'OverTime' },
+  ] as IAssignment[]);
+  await new AssignmentRunner(factory(), 'input.json', 'assignments', 1, 'OverTime').run();
+  expect(ran).toEqual(['second']);
+});
+
+test('independent batches own distinct controller namespaces', async () => {
+  await Promise.all([run(factory()), run(factory())]);
+  const users = vi
+    .mocked(AssignmentsClient.prototype.start)
+    .mock.contexts.map(client => (client as AssignmentsClient).userId);
+  expect(new Set(users).size).toBe(2);
+});
+
+test('a failed activation leaves other assignments queued', async () => {
+  vi.mocked(AssignmentsClient.prototype.activate).mockRejectedValueOnce(new Error('busy'));
+  await expect(run(factory())).rejects.toThrow('busy');
+  expect(ran).toEqual(['2', '3']);
+  expect(AssignmentsClient.prototype.release).toHaveBeenCalledTimes(2);
 });

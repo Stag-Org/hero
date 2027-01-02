@@ -6,11 +6,14 @@ import IHttpHeaders from '@stag-org/unblocked-specification/agent/net/IHttpHeade
  */
 export function parseRawHeaders(rawHeaders: string[]): IHttpHeaders {
   const headers: IHttpHeaders = Object.create(null);
+  const names = new Map<string, string>();
   for (let i = 0; i < rawHeaders.length; i += 2) {
-    const key = rawHeaders[i];
+    const lower = toLowerCase(rawHeaders[i]);
+    const key = names.get(lower) ?? rawHeaders[i];
+    names.set(lower, key);
     const value = rawHeaders[i + 1];
     const existing = headers[key];
-    if (existing !== undefined || toLowerCase(key) === 'set-cookie') {
+    if (existing !== undefined || lower === 'set-cookie') {
       if (Array.isArray(existing)) {
         existing.push(value);
       } else if (existing !== undefined) {
@@ -56,4 +59,9 @@ export function waitForDrain(stream: NodeJS.WritableStream): Promise<void> {
     stream.on('close', done);
     stream.on('error', done);
   });
+}
+
+export function requestPath(url: URL): string {
+  // URL.search is empty both for '/path' and '/path?'.
+  return url.pathname + (url.search || (url.href.split('#', 1)[0].endsWith('?') ? '?' : ''));
 }

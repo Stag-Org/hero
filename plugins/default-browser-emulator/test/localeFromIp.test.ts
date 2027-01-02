@@ -242,6 +242,7 @@ describe('geolocation from the public IP of a session', () => {
 
     const geolocation = agent.emulationProfile.geolocation;
     expect(geolocation).toBeTruthy();
+    expect(agent.emulationProfile.isGeolocationInferred).toBe(true);
     expect(Math.abs(geolocation.latitude - munich.latitude)).toBeLessThan(0.03);
     expect(Math.abs(geolocation.longitude - munich.longitude)).toBeLessThan(0.05);
     // the locale is separate

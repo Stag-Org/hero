@@ -1,5 +1,8 @@
+import { WsTransportToCore } from '@stag-org/net';
 import { IJsWorldOptions } from '@stag-org/hero-interfaces/IJsWorld';
 import { BlockedResourceType } from '@stag-org/hero-interfaces/ITabOptions';
+import Resolvable from '@stag-org/commons/lib/Resolvable';
+import TimeoutError from '@stag-org/commons/interfaces/TimeoutError';
 import { bindFunctions } from '@stag-org/commons/lib/utils';
 import ISessionCreateOptions from '@stag-org/hero-interfaces/ISessionCreateOptions';
 import SuperDocument from '@stag-org/awaited-dom/impl/super-klasses/SuperDocument';
@@ -66,7 +69,7 @@ import IInteractions, {
   IInteraction,
   ITypeInteraction,
 } from '../interfaces/IInteractions';
-import Tab, { createTab, getCoreTab } from './Tab';
+import Tab, { createTab, getCoreTab, getElementCoreFrame } from './Tab';
 import IHeroCreateOptions, { IHeroProxyPoolOptions } from '../interfaces/IHeroCreateOptions';
 import { IProxyLease, IProxyOutcome, IProxyProvider } from '../interfaces/IProxyProvider';
 import AwaitedEventTarget from './AwaitedEventTarget';
@@ -120,7 +123,6 @@ export default class Hero extends AwaitedEventTarget<IHeroEvents> {
   readonly #clientPlugins: IClientPlugin[] = [];
   readonly #connectionToCore: ConnectionToHeroCore;
   readonly #didAutoCreateConnection: boolean = false;
-  #didInitializeClientPlugins = false;
   // created on the first command; null when core disconnected while creating it
   #coreSessionPromise?: Promise<CoreSession | Error | null>;
   // both set together with #coreSessionPromise, in #getCoreSessionOrReject
@@ -128,6 +130,8 @@ export default class Hero extends AwaitedEventTarget<IHeroEvents> {
   #activeTab!: Tab;
   #connected = false;
   #isClosingPromise?: Promise<void>;
+  readonly #lifetime = new AbortController();
+  #timeout?: NodeJS.Timeout;
 
   #upstreamProxyRequest?: IHeroProxyPoolOptions;
   #upstreamProxyLease?: HeroProxyLease;
@@ -166,8 +170,11 @@ export default class Hero extends AwaitedEventTarget<IHeroEvents> {
     } else if (upstreamProxyUrl) {
       this.#upstreamProxyRequest = toProxyPoolOptions(upstreamProxyUrl);
     }
-    options.blockedResourceTypes ??= Hero.defaults.blockedResourceTypes;
-    options.blockedResourceUrls ??= Hero.defaults.blockedResourceUrls;
+    if (!options.resumeSessionId) {
+      options.blockedResourceTypes ??= Hero.defaults.blockedResourceTypes;
+      options.blockedResourceUrls ??= Hero.defaults.blockedResourceUrls;
+      options.interceptedResources ??= Hero.defaults.interceptedResources;
+    }
     options.userProfile ??= Hero.defaults.userProfile;
 
     this.#options = {
@@ -197,9 +204,17 @@ export default class Hero extends AwaitedEventTarget<IHeroEvents> {
     );
 
     this.#didAutoCreateConnection = this.#connectionToCore !== connect;
+    const budget = this.#connectionToCore.options.instanceTimeoutMillis;
+    if (budget != null) {
+      this.#timeout = setTimeout(() => {
+        this.#lifetime.abort(new TimeoutError('Hero exceeded instanceTimeoutMillis'));
+      }, budget).unref();
+    }
   }
 
   public get activeTab(): Tab {
+    if (this.#options.mode === 'browserless')
+      throw new Error('A browserless session has no active tab.');
     this.#getCoreSessionOrReject().catch(() => null);
     return this.#activeTab;
   }
@@ -280,7 +295,10 @@ export default class Hero extends AwaitedEventTarget<IHeroEvents> {
   }
 
   public get coreHost(): Promise<string | undefined> {
-    return Promise.resolve(this.#connectionToCore?.transport.host);
+    const transport = this.#connectionToCore.transport;
+    if (transport instanceof WsTransportToCore)
+      return transport.hostPromise.then(() => transport.host);
+    return Promise.resolve(transport.host);
   }
 
   public get Request(): typeof Request {
@@ -325,7 +343,7 @@ export default class Hero extends AwaitedEventTarget<IHeroEvents> {
   }
 
   public async detach(elementOrResource: Resource | WebsocketResource): Promise<DetachedResource>;
-  public async detach(elementOrResource: Resource | WebsocketResource): Promise<DetachedElement>;
+  public async detach(elementOrResource: IDomExtensionClass): Promise<DetachedElement>;
   public async detach(
     elementOrResource: Resource | WebsocketResource | IDomExtensionClass,
   ): Promise<DetachedResource | DetachedElement> {
@@ -340,24 +358,35 @@ export default class Hero extends AwaitedEventTarget<IHeroEvents> {
   }
 
   public close(): Promise<void> {
-    return (this.#isClosingPromise ??= new Promise(async (resolve, reject) => {
-      try {
-        const sessionOrError = await this.#coreSessionPromise;
-        if (sessionOrError instanceof CoreSession) {
-          try {
-            await sessionOrError.close();
-          } finally {
-            this.#upstreamProxyLease?.close();
-          }
+    if (!this.#connected) {
+      clearTimeout(this.#timeout);
+      this.#lifetime.abort(new CanceledPromiseError('Hero has been closed'));
+    }
+    return (this.#isClosingPromise ??= this.#closeSession());
+  }
+
+  async #closeSession(): Promise<void> {
+    let failure: unknown;
+    try {
+      const session = await this.#coreSessionPromise;
+      if (session instanceof CoreSession) {
+        try {
+          await session.close();
+        } finally {
+          this.#upstreamProxyLease?.close();
         }
-        if (this.#didAutoCreateConnection) {
-          await this.#connectionToCore.disconnect();
-        }
-      } catch (error) {
-        if (!(error instanceof DisconnectedError)) return reject(error);
       }
-      resolve();
-    }));
+    } catch (error) {
+      if (!(error instanceof DisconnectedError)) failure = error;
+    }
+    if (this.#didAutoCreateConnection) {
+      try {
+        await this.#connectionToCore.disconnect();
+      } catch (error) {
+        if (!(error instanceof DisconnectedError)) failure ??= error;
+      }
+    }
+    if (failure) throw failure;
   }
 
   public async newTab(): Promise<Tab> {
@@ -414,7 +443,11 @@ export default class Hero extends AwaitedEventTarget<IHeroEvents> {
   public async waitForNewTab(options?: IWaitForOptions): Promise<Tab> {
     const coreTab = await getCoreTab(this.activeTab);
     const newCoreTab = coreTab.waitForNewTab(options);
-    await newCoreTab;
+    const popup = await newCoreTab;
+    for (let i = 0; i < this.#tabs.length; i++) {
+      const existing = this.#tabs[i];
+      if ((await existing.tabId) === popup.tabId) return existing;
+    }
     const tab = createTab(this, newCoreTab, this.#callsiteLocator);
     this.#tabs.push(tab);
     return tab;
@@ -446,7 +479,11 @@ export default class Hero extends AwaitedEventTarget<IHeroEvents> {
   public async getFrameEnvironment(
     frameElement: IHTMLFrameElementIsolate | IHTMLIFrameElementIsolate | IHTMLObjectElementIsolate,
   ): Promise<FrameEnvironment | null> {
-    return await this.activeTab.getFrameEnvironment(frameElement);
+    const frame = await getElementCoreFrame(frameElement);
+    for (const tab of this.#tabs ?? []) {
+      if ((await getCoreTab(tab)) === frame.coreTab) return tab.getFrameEnvironment(frameElement);
+    }
+    throw new Error('The frame element does not belong to an open tab in this session');
   }
 
   public async interact(...interactions: IInteractions): Promise<void> {
@@ -505,7 +542,7 @@ export default class Hero extends AwaitedEventTarget<IHeroEvents> {
 
   // PLUGINS
 
-  public use(PluginObject: string | IClientPluginClass | { [name: string]: IPluginClass }): void {
+  public use(PluginObject: string | IClientPluginClass | { [name: string]: IPluginClass }): this {
     const ClientPluginsById: { [id: string]: IClientPluginClass } = {};
 
     if (this.#coreSessionPromise) {
@@ -537,9 +574,11 @@ export default class Hero extends AwaitedEventTarget<IHeroEvents> {
       clientPlugins.push(clientPlugin);
       this.#options.dependencyMap[ClientPlugin.id] = ClientPlugin.coreDependencyIds || [];
     }
-    if (this.#didInitializeClientPlugins) {
-      this.#initializeClientPlugins(clientPlugins);
+    // A plugin method may itself be the first command that connects Hero.
+    for (const plugin of clientPlugins) {
+      plugin.onHero?.(this, this.#sendToActiveTab.bind(this));
     }
+    return this;
   }
 
   /////// METHODS THAT DELEGATE TO ACTIVE TAB //////////////////////////////////////////////////////////////////////////
@@ -664,7 +703,7 @@ export default class Hero extends AwaitedEventTarget<IHeroEvents> {
 
   public async flowCommand(
     commandFn: () => Promise<void>,
-    optionsOrExitState?: IDomStateAllFn | IFlowCommandOptions,
+    optionsOrExitState?: IDomState | IDomStateAllFn | IFlowCommandOptions,
   ): Promise<void> {
     return await this.activeTab.flowCommand(commandFn, optionsOrExitState);
   }
@@ -757,16 +796,26 @@ export default class Hero extends AwaitedEventTarget<IHeroEvents> {
 
   #getCoreSessionOrReject(): Promise<CoreSession> {
     if (!this.#coreSessionPromise) {
+      if (this.#isClosingPromise)
+        return Promise.reject(new CanceledPromiseError('Hero has been closed'));
       this.#coreSessionPromise = this.#leaseUpstreamProxy()
-        .then(() => this.#connectionToCore.createSession(this.#options, this.#callsiteLocator))
+        .then(() =>
+          this.#connectionToCore.createSession(
+            this.#options,
+            this.#callsiteLocator,
+            this.#lifetime.signal,
+          ),
+        )
         .then(async session => {
           if (!session) throw new CanceledPromiseError('No connection to Hero Core established.');
           try {
+            this.#lifetime.signal.throwIfAborted();
             this.#upstreamProxyLease?.onSessionCreated(session);
-            this.#initializeClientPlugins(this.#clientPlugins);
             this.#connected = true;
             session.once('close', () => {
+              clearTimeout(this.#timeout);
               this.#connected = false;
+              this.#upstreamProxyLease?.close();
             });
             this.#directEventEmitter.emit('connected');
             return session;
@@ -778,23 +827,29 @@ export default class Hero extends AwaitedEventTarget<IHeroEvents> {
         })
         .catch(err => {
           const error = err instanceof Error ? err : new Error(String(err));
+          clearTimeout(this.#timeout);
           this.#upstreamProxyLease?.onSessionFailed(error);
           return error;
         });
 
-      const coreTab = this.#coreSessionPromise
-        .then(x => {
-          if (x instanceof Error) throw x;
-          if (!x) throw new CanceledPromiseError('No connection to Hero Core established.');
-          return x.firstTab;
-        })
-        .catch(err => err);
+      if (this.#options.mode === 'browserless') {
+        this.#tabs = [];
+      } else {
+        const coreTab = this.#coreSessionPromise
+          .then(x => {
+            if (x instanceof Error) throw x;
+            if (!x) throw new CanceledPromiseError('No connection to Hero Core established.');
+            return x.firstTab;
+          })
+          .catch(err => err);
 
-      this.#activeTab = createTab(this, coreTab, this.#callsiteLocator);
-      this.#tabs = [this.#activeTab];
+        this.#activeTab = createTab(this, coreTab, this.#callsiteLocator);
+        this.#tabs = [this.#activeTab];
+      }
     }
 
     return this.#coreSessionPromise.then(coreSession => {
+      this.#lifetime.signal.throwIfAborted();
       if (coreSession instanceof CoreSession) return coreSession;
       // core disconnected before the session was created
       if (coreSession === null) {
@@ -805,18 +860,33 @@ export default class Hero extends AwaitedEventTarget<IHeroEvents> {
   }
 
   async #leaseUpstreamProxy(): Promise<void> {
+    const { signal } = this.#lifetime;
+    signal.throwIfAborted();
     if (!this.#upstreamProxyRequest) return;
     const { pool, tags, stickyKey } = this.#upstreamProxyRequest;
-    const lease = await pool.acquire({ tags, stickyKey });
-    this.#upstreamProxyLease = new HeroProxyLease(lease);
-    this.#options.upstreamProxyUrl = lease.url;
-    if (lease.exitCheck) this.#options.upstreamProxyExitCheck = lease.exitCheck;
-  }
-
-  #initializeClientPlugins(plugins: IClientPlugin[]): void {
-    this.#didInitializeClientPlugins = true;
-    for (const clientPlugin of plugins) {
-      if (clientPlugin.onHero) clientPlugin.onHero(this, this.#sendToActiveTab.bind(this));
+    // Third-party providers may ignore cancellation. Return any late lease
+    // without letting the pending acquire hold up close().
+    const pending = new Resolvable<IProxyLease>();
+    const cancel = (): void => pending.reject(signal.reason);
+    signal.addEventListener('abort', cancel, { once: true });
+    try {
+      void pool
+        .acquire({ tags, stickyKey, signal })
+        .then(acquired => {
+          if (pending.isResolved) acquired.release();
+          else pending.resolve(acquired);
+        })
+        .catch(pending.reject);
+      const lease = await pending;
+      if (signal.aborted) {
+        lease.release();
+        throw signal.reason;
+      }
+      this.#upstreamProxyLease = new HeroProxyLease(lease);
+      this.#options.upstreamProxyUrl = lease.url;
+      if (lease.exitCheck) this.#options.upstreamProxyExitCheck = lease.exitCheck;
+    } finally {
+      signal.removeEventListener('abort', cancel);
     }
   }
 
@@ -854,15 +924,21 @@ addGlobalInstance(Hero);
 async function getCoreFrameForInteractions(
   interactions: IInteractions,
 ): Promise<CoreFrameEnvironment | undefined> {
+  let selected: CoreFrameEnvironment | undefined;
   for (const interaction of interactions) {
     if (typeof interaction !== 'object') continue;
     for (const element of Object.values(interaction)) {
       const target =
         element && typeof element === 'object' && 'element' in element ? element.element : element;
       const coreFrame = await getCoreFrameEnvironmentForPosition(target);
-      if (coreFrame) return coreFrame;
+      if (!coreFrame) continue;
+      if (selected && selected !== coreFrame) {
+        throw new Error('Interaction targets must belong to the same frame');
+      }
+      selected = coreFrame;
     }
   }
+  return selected;
 }
 
 function toProxyPoolOptions(option: IProxyProvider | IHeroProxyPoolOptions): IHeroProxyPoolOptions {
@@ -922,6 +998,7 @@ class HeroProxyLease implements IProxyLease {
   }
 
   onSessionFailed(error: Error): void {
+    if (this.#isClosed) return;
     const outcome = getProxyOutcomeForError(error);
     this.#isClosed = true;
     try {

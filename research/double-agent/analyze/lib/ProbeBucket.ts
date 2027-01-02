@@ -5,7 +5,8 @@ import Layer from './Layer';
 import { ICheckType } from './checks/BaseCheck';
 
 const COUNTER_START = 1000;
-const layerMetaMap: { [key: string]: { counter: number; pluginId: string } } = {};
+const owners = new Map<string,string>();
+const counters = new WeakMap<Layer,number>();
 
 export default class ProbeBucket {
   public id: string;
@@ -103,16 +104,12 @@ export default class ProbeBucket {
 // HELPERS //////
 
 function generateId(layer: Layer): string {
-  layerMetaMap[layer.key] = layerMetaMap[layer.key] || {
-    counter: COUNTER_START,
-    pluginId: layer.pluginId,
-  };
-  layerMetaMap[layer.key].counter += 1;
-  if (layerMetaMap[layer.key].pluginId !== layer.pluginId) {
-    throw new Error(`Layer key (${layer.key}) already assigned to ${layer.pluginId} plugin.`);
-  }
-
-  return `${layer.key}-${layerMetaMap[layer.key].counter}`;
+  const owner=owners.get(layer.key);
+  if (owner && owner!==layer.pluginId) throw new Error(`Layer key (${layer.key}) already assigned to ${owner} plugin.`);
+  owners.set(layer.key,layer.pluginId);
+  const count=(counters.get(layer) ?? COUNTER_START)+1;
+  counters.set(layer,count);
+  return `${layer.key}-${count}`;
 }
 
 // TYPES //////

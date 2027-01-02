@@ -35,7 +35,7 @@ export function HTMLElementGenerator(Element: Constructable<IElement>, ElementCS
     }
 
     public get autoCapitalize(): Promise<string> {
-      return awaitedHandler.getProperty<string>(this, 'autoCapitalize', false);
+      return awaitedHandler.getProperty<string>(this, 'autocapitalize', false);
     }
 
     public get dir(): Promise<string> {

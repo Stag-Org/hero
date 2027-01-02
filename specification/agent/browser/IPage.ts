@@ -73,6 +73,7 @@ export interface IPageEvents extends IFrameManagerEvents, IBrowserNetworkEvents 
   console: { frameId: number; type: string; message: string; location: string };
   'dialog-opening': { dialog: IDialog };
   filechooser: { prompt: IFileChooserPrompt };
+  /** Subscribing enables Chrome Runtime exception reporting for this page and its workers. */
   'page-error': { frameId: number; error: Error };
   'page-callback-triggered': { name: string; frameId: number; payload: string };
   screenshot: { imageBase64: string; timestamp: number };

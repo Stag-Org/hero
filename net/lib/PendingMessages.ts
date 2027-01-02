@@ -9,17 +9,28 @@ export default class PendingMessages<IPayload> {
 
   constructor(private marker = `\n${'------CONNECTION'.padEnd(50, '-')}\n`) {}
 
-  public cancel(error: CanceledPromiseError): void {
+  public cancel(error: CanceledPromiseError, includeHooks = false): void {
     for (const id of this.pendingRequestsById.keys()) {
-      if (this.dontCancelIds.has(id)) {
+      if (!includeHooks && this.dontCancelIds.has(id)) {
         continue;
       }
-      this.reject(id, error);
+      // Each rejection gets its own request stack. Preserve subclass fields and cause.
+      const copy = Object.create(
+        Object.getPrototypeOf(error),
+        Object.getOwnPropertyDescriptors(error),
+      );
+      Object.defineProperty(copy, 'stack', {
+        value: error.stack,
+        writable: true,
+        configurable: true,
+      });
+      this.reject(id, copy);
     }
   }
 
   public resolve(id: string, data: IPayload): void {
     this.pendingRequestsById.get(id)?.resolve(data);
+    this.dontCancelIds.delete(id);
     this.pendingRequestsById.delete(id);
   }
 
@@ -27,6 +38,7 @@ export default class PendingMessages<IPayload> {
     const entry = this.pendingRequestsById.get(id);
     if (!entry) return;
 
+    this.dontCancelIds.delete(id);
     this.pendingRequestsById.delete(id);
 
     if (!error.stack?.includes(this.marker)) {
@@ -37,6 +49,7 @@ export default class PendingMessages<IPayload> {
 
   public delete(id: string): void {
     this.pendingRequestsById.get(id)?.resolve();
+    this.dontCancelIds.delete(id);
     this.pendingRequestsById.delete(id);
   }
 

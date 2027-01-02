@@ -12,14 +12,14 @@ Workers that are attached to a page will be automatically created.
 
 ## Methods
 
-### evaluate<T>(expression, isolatedContext): Promise<T>
+### evaluate<T>(expression, isInitializationScript): Promise<T>
 
 Evaluate a Javascript expression/script in this Worker environment.
 
 #### **Arguments**:
 
 - expression `string`. A Javascript expression to evaluate. Multiple lines need to be wrapped in a containing, self-calling function.
-- isolatedContext `boolean`. Whether to isolate this expression from the default worker memory space. Default `false`.
+- isInitializationScript `boolean`. Keep the default `false` to wait for worker readiness and promise resolution. Initialization scripts run before the worker resumes and cannot await promises.
 
 ## Hooks
 

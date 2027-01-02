@@ -7,6 +7,18 @@ import IResourceSummary from '@stag-org/hero-interfaces/IResourceSummary';
 import IResourceProcessingDetails from '@stag-org/unblocked-agent/interfaces/IResourceProcessingDetails';
 import { decompressBuffer } from '@stag-org/commons/lib/bufferUtils';
 
+async function decodeBody(
+  body: Buffer | null | undefined,
+  encoding?: string,
+): Promise<Buffer | null | undefined> {
+  if (!encoding || !body) return body;
+  // Content codings are applied in listed order. Undo the outermost first.
+  for (const coding of encoding.split(',').reverse()) {
+    body = await decompressBuffer(body, coding.trim().toLowerCase());
+  }
+  return body;
+}
+
 export default class ResourcesTable extends SqliteTable<IResourcesRecord> {
   // the columns of the stored table, which can be a session recorded by an older version
   private storedColumns?: Set<string>;
@@ -152,7 +164,7 @@ export default class ResourcesTable extends SqliteTable<IResourcesRecord> {
 
     const buffer =
       'responseData' in record
-        ? await decompressBuffer(record.responseData, record.responseEncoding)
+        ? await decodeBody(record.responseData, record.responseEncoding)
         : null;
 
     return {
@@ -171,7 +183,10 @@ export default class ResourcesTable extends SqliteTable<IResourcesRecord> {
         headers: record.requestHeaders ? JSON.parse(record.requestHeaders) : null,
         timestamp: record.requestTimestamp,
         trailers: record.requestTrailers ? JSON.parse(record.requestTrailers) : null,
-        postData: 'requestPostData' in record ? Buffer.from(record.requestPostData ?? []) : null,
+        postData:
+          'requestPostData' in record && record.requestPostData != null
+            ? Buffer.from(record.requestPostData)
+            : null,
         postDataTooLargeToRecord: record.requestPostDataTooLargeToRecord ? true : undefined,
       },
       response: {
@@ -258,7 +273,7 @@ export default class ResourcesTable extends SqliteTable<IResourcesRecord> {
     existingDbRecord.statusCode ??= newResponse?.statusCode;
     existingDbRecord.statusMessage ??= newResponse?.statusMessage;
     existingDbRecord.browserLoadFailure = newResponse?.browserLoadFailure;
-    existingDbRecord.browserLoadedTimestamp ??= newResponse?.timestamp;
+    existingDbRecord.browserLoadedTimestamp ??= newResponse?.browserLoadedTime;
     existingDbRecord.frameId ??= newResourceDetails.frameId;
 
     // a resource that failed before its response is given an empty one to record the failure on
@@ -283,6 +298,7 @@ export default class ResourcesTable extends SqliteTable<IResourcesRecord> {
     }
 
     existingResponse.browserLoadFailure = newResponse?.browserLoadFailure;
+    existingResponse.browserLoadedTime ??= existingDbRecord.browserLoadedTimestamp;
 
     this.save(existingDbRecord);
   }
@@ -298,12 +314,10 @@ export default class ResourcesTable extends SqliteTable<IResourcesRecord> {
   ): void {
     const errorString = ResourcesTable.getErrorString(error);
 
-    let contentEncoding: string | undefined;
-    if (meta.response && meta.response.headers) {
-      contentEncoding = <string>(
-        (meta.response.headers['Content-Encoding'] ?? meta.response.headers['content-encoding'])
-      );
-    }
+    const codings = Object.entries(meta.response?.headers ?? {})
+      .filter(([name]) => name.toLowerCase() === 'content-encoding')
+      .flatMap(([, value]) => value ?? []);
+    const contentEncoding = codings.length ? codings.join(', ').toLowerCase() : undefined;
     return this.queuePendingInsert([
       meta.id,
       extras.browserRequestId,
@@ -452,7 +466,7 @@ from ${this.tableName}${whereClause}`,
 
     const { responseData, responseEncoding } = record;
     if (!decompress) return responseData;
-    return await decompressBuffer(responseData, responseEncoding);
+    return await decodeBody(responseData, responseEncoding);
   }
 
   private hasColumn(name: keyof IResourcesRecord): boolean {

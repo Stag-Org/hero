@@ -2,6 +2,7 @@ import { BrowserUtils } from '@stag-org/unblocked-agent-testing/index';
 import * as Fs from 'fs';
 import * as Os from 'os';
 import * as Path from 'path';
+import env from '../env';
 import { Browser, Pool } from '../index';
 import IConnectionTransport from '../interfaces/IConnectionTransport';
 
@@ -158,6 +159,70 @@ test('pool config is applied and the current context receives the creation hook'
     expect(browser.canReuse).toBe(false);
     await done;
   } finally {
+    await pool.close();
+  }
+});
+
+test('disabling interception in the environment restores certificate checks on reuse', () => {
+  const previous = env.disableMitm;
+  try {
+    env.disableMitm = true;
+    const engine = {
+      ...BrowserUtils.defaultBrowserEngine,
+      launchArguments: ['--ignore-certificate-errors'],
+    };
+    const browser = new Browser(engine, undefined, { disableMitm: false });
+    expect(browser.engine.launchArguments).not.toContain('--ignore-certificate-errors');
+    expect(engine.launchArguments).toContain('--ignore-certificate-errors');
+  } finally {
+    env.disableMitm = previous;
+  }
+});
+
+test.each([true, false])(
+  'the transport matches the configured port mode %s',
+  useRemoteDebuggingPort => {
+    const engine = {
+      ...BrowserUtils.defaultBrowserEngine,
+      useRemoteDebuggingPort: !useRemoteDebuggingPort,
+      launchArguments: [
+        useRemoteDebuggingPort ? '--remote-debugging-pipe' : '--remote-debugging-port=0',
+      ],
+    };
+    const browser = new Browser(engine, undefined, { useRemoteDebuggingPort });
+    expect(browser.engine.useRemoteDebuggingPort).toBe(useRemoteDebuggingPort);
+    expect(
+      browser.engine.launchArguments.filter(arg => arg.startsWith('--remote-debugging-')),
+    ).toEqual([useRemoteDebuggingPort ? '--remote-debugging-port=0' : '--remote-debugging-pipe']);
+  },
+);
+
+test('default contexts apply the configured route without exposing credentials in launch arguments', async () => {
+  const pool = new Pool(BrowserUtils.newPoolOptions);
+  const engine = BrowserUtils.defaultBrowserEngine;
+  const original = [...engine.launchArguments];
+  const upstreamProxyUrl = 'http://test%40local:fixture%2521@127.0.0.1:8123';
+  const agent = pool.createAgent({
+    options: { disableMitm: true, disableIncognito: true, upstreamProxyUrl },
+  });
+  try {
+    const browser = await pool.getBrowser(
+      engine,
+      agent.id,
+      { profile: { upstreamProxyUrl } },
+      { disableMitm: true, disableIncognito: true },
+    );
+    expect(browser.engine.launchArguments.filter(arg => arg.startsWith('--proxy-server='))).toEqual(
+      ['--proxy-server=http://127.0.0.1:8123'],
+    );
+    expect(engine.launchArguments).toEqual(original);
+    expect(agent['proxyConnectionInfo']).toEqual({
+      address: 'http://127.0.0.1:8123',
+      username: 'test@local',
+      password: 'fixture%21',
+    });
+  } finally {
+    await agent.close();
     await pool.close();
   }
 });

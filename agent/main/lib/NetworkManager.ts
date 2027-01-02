@@ -31,6 +31,9 @@ interface IResourcePublishing {
   emitTimeout?: NodeJS.Timeout;
   isPublished?: boolean;
   isDetailsEmitted?: boolean;
+  hasExtraInfo?: boolean;
+  earlyHeaders?: RequestWillBeSentExtraInfoEvent['headers'][];
+  awaitingHeaders?: IBrowserResourceRequest[];
 }
 
 const mbBytes = 1028 * 1028;
@@ -39,6 +42,7 @@ export default class NetworkManager extends TypedEventEmitter<IBrowserNetworkEve
   protected readonly logger: IBoundLog;
   private readonly devtools: DevtoolsSession;
   private readonly attemptedAuthentications = new Set<string>();
+  private readonly fulfilledIds = new Set<string>();
   private readonly redirectsById = new Map<string, IBrowserResourceRequest[]>();
   private readonly requestsById = new Map<string, IBrowserResourceRequest>();
   private readonly requestPublishingById = new Map<string, IResourcePublishing>();
@@ -48,7 +52,10 @@ export default class NetworkManager extends TypedEventEmitter<IBrowserNetworkEve
   private readonly requestIdsToIgnore = new Set<string>();
 
   private parentManager?: NetworkManager;
+  private closed = false;
+  public findReplacementParent?: () => NetworkManager | undefined;
   private readonly events = new EventSubscriber();
+  private disableSessionLogging = false;
   private mockNetworkRequests?: (
     request: Protocol.Fetch.RequestPausedEvent,
   ) => Promise<Protocol.Fetch.FulfillRequestRequest | Protocol.Fetch.ContinueRequestRequest>;
@@ -97,14 +104,13 @@ export default class NetworkManager extends TypedEventEmitter<IBrowserNetworkEve
   public override emit<
     K extends (keyof IBrowserNetworkEvents & string) | (keyof IBrowserNetworkEvents & symbol),
   >(eventType: K, event?: IBrowserNetworkEvents[K]): boolean {
-    if (this.parentManager) {
-      this.parentManager.emit(eventType, event);
-    }
+    const parent = this.parentManager?.closed ? this.findReplacementParent?.() : this.parentManager;
+    if (parent && !parent.closed) parent.emit(eventType, event);
     return super.emit(eventType, event);
   }
 
   public async initialize(): Promise<void> {
-    if (this.mockNetworkRequests) {
+    if (this.mockNetworkRequests && this.disableSessionLogging) {
       return this.devtools
         .send('Fetch.enable', {
           handleAuthRequests: !!this.proxyConnectionOptions?.password,
@@ -119,7 +125,7 @@ export default class NetworkManager extends TypedEventEmitter<IBrowserNetworkEve
       { urlPattern: 'http://hero.localhost/*' },
       { urlPattern: 'data://hero.localhost/*' },
     ];
-    if (this.proxyConnectionOptions?.password) {
+    if (this.mockNetworkRequests || this.proxyConnectionOptions?.password) {
       // Pattern needs to match website url (not proxy url), so wildcard is only option we really have here
       patternsToIntercepts.push({ urlPattern: '*' });
     }
@@ -150,6 +156,7 @@ export default class NetworkManager extends TypedEventEmitter<IBrowserNetworkEve
     disableSessionLogging: boolean,
   ): Promise<void> {
     this.mockNetworkRequests = mockNetworkRequests;
+    this.disableSessionLogging = disableSessionLogging;
 
     const promises: Promise<any>[] = [];
     if (disableSessionLogging) {
@@ -168,6 +175,7 @@ export default class NetworkManager extends TypedEventEmitter<IBrowserNetworkEve
   }
 
   public close(): void {
+    this.closed = true;
     this.events.close();
     this.cancelPendingEvents('NetworkManager closed');
   }
@@ -175,6 +183,7 @@ export default class NetworkManager extends TypedEventEmitter<IBrowserNetworkEve
   public reset(): void {
     this.attemptedAuthentications.clear();
     this.navigationRequestIdsToLoaderId.clear();
+    this.fulfilledIds.clear();
     this.redirectsById.clear();
     this.requestsById.clear();
     this.requestPublishingById.clear();
@@ -184,6 +193,7 @@ export default class NetworkManager extends TypedEventEmitter<IBrowserNetworkEve
   public initializeFromParent(parentManager: NetworkManager): Promise<void> {
     this.parentManager = parentManager;
     this.mockNetworkRequests = parentManager.mockNetworkRequests;
+    this.disableSessionLogging = parentManager.disableSessionLogging;
     return this.initialize();
   }
 
@@ -221,6 +231,7 @@ export default class NetworkManager extends TypedEventEmitter<IBrowserNetworkEve
   }
 
   private async onRequestPaused(networkRequest: RequestPausedEvent): Promise<void> {
+    let replacedHeaders = false;
     try {
       let continueDetails: Fetch.ContinueRequestRequest = {
         requestId: networkRequest.requestId,
@@ -237,23 +248,25 @@ export default class NetworkManager extends TypedEventEmitter<IBrowserNetworkEve
         if (response) {
           // a response code means an answer, even with an empty body: never the live network (#196)
           if ((response as Fetch.FulfillRequestRequest).responseCode !== undefined) {
+            if (networkRequest.networkId) this.fulfilledIds.add(networkRequest.networkId);
             return await this.devtools.send('Fetch.fulfillRequest', response as any);
           }
 
-          if ((response as Fetch.ContinueRequestRequest).url) {
-            continueDetails = response;
-            if (continueDetails.url) networkRequest.request.url = continueDetails.url;
-            if (continueDetails.headers) {
-              for (const [key, value] of Object.entries(continueDetails.headers)) {
-                networkRequest.request.headers[key] = value as any;
-              }
-            }
+          continueDetails = response;
+          if (continueDetails.url) networkRequest.request.url = continueDetails.url;
+          if (continueDetails.method) networkRequest.request.method = continueDetails.method;
+          if (continueDetails.headers) {
+            replacedHeaders = true;
+            networkRequest.request.headers = Object.fromEntries(
+              continueDetails.headers.map(({ name, value }) => [name, value]),
+            );
           }
         }
       }
 
       await this.devtools.send('Fetch.continueRequest', continueDetails);
     } catch (error) {
+      if (networkRequest.networkId) this.fulfilledIds.delete(networkRequest.networkId);
       if (error instanceof CanceledPromiseError) return;
       await this.devtools
         .send('Fetch.failRequest', { requestId: networkRequest.requestId, errorReason: 'Failed' })
@@ -299,7 +312,7 @@ export default class NetworkManager extends TypedEventEmitter<IBrowserNetworkEve
     const existing = this.requestsById.get(resource.browserRequestId);
 
     if (existing) {
-      if (existing.url === resource.url) {
+      if (!replacedHeaders && existing.url?.href === resource.url?.href) {
         resource.requestHeaders = existing.requestHeaders ?? {};
       }
 
@@ -310,11 +323,12 @@ export default class NetworkManager extends TypedEventEmitter<IBrowserNetworkEve
     }
     this.mergeRequestHeaders(resource, networkRequest.request.headers);
 
-    if (networkRequest.networkId && !this.requestsById.has(networkRequest.networkId)) {
-      this.requestsById.set(networkRequest.networkId, resource);
-    }
-    if (networkRequest.requestId !== networkRequest.networkId) {
-      this.requestsById.set(networkRequest.requestId, resource);
+    // All subsequent Network events use the network id. Fetch ids are only
+    // needed when a service worker generated no corresponding Network event.
+    if (!existing) this.requestsById.set(resource.browserRequestId, resource);
+    else if (existing.url) {
+      existing.method = resource.method;
+      existing.requestHeaders = resource.requestHeaders;
     }
 
     // requests from service workers (and others?) will never register with RequestWillBeSentEvent
@@ -384,13 +398,21 @@ export default class NetworkManager extends TypedEventEmitter<IBrowserNetworkEve
     // NOTE: same requestId will be used in devtools for redirected resources
     if (existing) {
       if (isNewRedirect && redirectResponse) {
+        if (!publishing.isPublished) this.doEmitResourceRequested(resource.browserRequestId);
+        if (this.fulfilledIds.delete(resource.browserRequestId)) existing.browserFulfilled = true;
         const existingRedirects = this.redirectsById.get(resource.browserRequestId) ?? [];
         existing.redirectedToUrl = networkRequest.request.url;
         existing.responseHeaders = redirectResponse.headers;
+        existing.browserLoadedTime = resource.requestTime;
         existing.status = redirectResponse.status;
         existing.statusMessage = redirectResponse.statusText;
         this.redirectsById.set(resource.browserRequestId, [...existingRedirects, existing]);
         publishing.isPublished = false;
+        publishing.isDetailsEmitted = false;
+        if (networkRequest.redirectHasExtraInfo && !publishing.hasExtraInfo) {
+          (publishing.awaitingHeaders ??= []).push(existing);
+        }
+        publishing.hasExtraInfo = false;
         clearTimeout(publishing.emitTimeout);
         publishing.emitTimeout = undefined;
       } else {
@@ -401,6 +423,11 @@ export default class NetworkManager extends TypedEventEmitter<IBrowserNetworkEve
 
     this.requestsById.set(resource.browserRequestId, resource);
     this.mergeRequestHeaders(resource, networkRequest.request.headers);
+    const early = publishing.earlyHeaders?.shift();
+    if (early) {
+      this.mergeRequestHeaders(resource, early);
+      publishing.hasExtraInfo = true;
+    }
 
     this.emitResourceRequested(resource.browserRequestId);
   }
@@ -411,20 +438,23 @@ export default class NetworkManager extends TypedEventEmitter<IBrowserNetworkEve
     const requestId = networkRequest.requestId;
     if (this.requestIdsToIgnore.has(requestId)) return;
 
-    let resource = this.requestsById.get(requestId);
-    if (!resource) {
-      // the rest arrives with requestWillBeSent
-      resource = {} as IBrowserResourceRequest;
-      this.requestsById.set(requestId, resource);
+    const publishing = this.getOrCreatePublishing(requestId);
+    // Chrome reuses the request ID across hops. Extra-info events are ordered
+    // separately and can arrive on either side of the corresponding request.
+    const previous = publishing.awaitingHeaders?.shift();
+    if (previous) {
+      this.mergeRequestHeaders(previous, networkRequest.headers);
+      return;
     }
 
+    const resource = this.requestsById.get(requestId);
+    if (!resource || !publishing.hasRequestWillBeSentEvent || publishing.hasExtraInfo) {
+      (publishing.earlyHeaders ??= []).push(networkRequest.headers);
+      return;
+    }
+    publishing.hasExtraInfo = true;
     this.mergeRequestHeaders(resource, networkRequest.headers);
-
-    const hasNetworkRequest =
-      this.requestPublishingById.get(requestId)?.hasRequestWillBeSentEvent === true;
-    if (hasNetworkRequest) {
-      this.doEmitResourceRequested(resource.browserRequestId);
-    }
+    this.doEmitResourceRequested(resource.browserRequestId);
   }
 
   private mergeRequestHeaders(
@@ -504,7 +534,9 @@ export default class NetworkManager extends TypedEventEmitter<IBrowserNetworkEve
       resource.responseHeaders = response.headers;
       resource.status = response.status;
       resource.statusMessage = response.statusText;
-      resource.remoteAddress = `${response.remoteIPAddress}:${response.remotePort}`;
+      if (response.remoteIPAddress && response.remotePort != null) {
+        resource.remoteAddress = `${response.remoteIPAddress}:${response.remotePort}`;
+      }
       resource.protocol = response.protocol;
       resource.responseUrl = response.url;
       resource.responseTime = response.responseTime;
@@ -570,10 +602,12 @@ export default class NetworkManager extends TypedEventEmitter<IBrowserNetworkEve
         this.doEmitResourceRequested(requestId);
       }
 
+      this.fulfilledIds.delete(requestId);
+      this.emitRedirects(requestId, this.navigationRequestIdsToLoaderId.get(requestId));
+      this.navigationRequestIdsToLoaderId.delete(requestId);
       this.emit('resource-failed', {
         resource,
       });
-      this.redirectsById.delete(requestId);
       this.requestsById.delete(requestId);
       this.requestPublishingById.delete(requestId);
     }
@@ -592,25 +626,16 @@ export default class NetworkManager extends TypedEventEmitter<IBrowserNetworkEve
 
     const resource = this.requestsById.get(id);
     if (resource) {
-      if (!this.requestPublishingById.get(id)?.isPublished) this.emitResourceRequested(id);
+      if (!this.requestPublishingById.get(id)?.isPublished) this.doEmitResourceRequested(id);
       this.requestsById.delete(id);
       this.requestPublishingById.delete(id);
       const loaderId = this.navigationRequestIdsToLoaderId.get(id);
 
       resource.browserLoadedTime = timestamp;
 
-      if (this.redirectsById.has(id)) {
-        for (const redirect of this.redirectsById.get(id) ?? []) {
-          redirect.browserLoadedTime = timestamp;
-          this.emit('resource-loaded', {
-            resource: redirect,
-            frameId: redirect.frameId,
-            loaderId,
-            body: () => Promise.resolve(Buffer.from('')),
-          });
-        }
-        this.redirectsById.delete(id);
-      }
+      this.emitRedirects(id, loaderId);
+      this.navigationRequestIdsToLoaderId.delete(id);
+      if (this.fulfilledIds.delete(id)) resource.browserFulfilled = true;
 
       const body = this.downloadRequestBody.bind(this, id);
       this.emit('resource-loaded', {
@@ -618,6 +643,19 @@ export default class NetworkManager extends TypedEventEmitter<IBrowserNetworkEve
         frameId: resource.frameId,
         loaderId,
         body,
+      });
+    }
+  }
+
+  private emitRedirects(id: string, loaderId?: string): void {
+    const redirects = this.redirectsById.get(id);
+    this.redirectsById.delete(id);
+    for (const resource of redirects ?? []) {
+      this.emit('resource-loaded', {
+        resource,
+        frameId: resource.frameId,
+        loaderId,
+        body: () => Promise.resolve(Buffer.alloc(0)),
       });
     }
   }

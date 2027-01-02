@@ -2,27 +2,26 @@ package main
 
 import (
 	"bufio"
-	"bytes"
 	"crypto/tls"
 	"encoding/base64"
 	"errors"
 	"fmt"
-	"io"
-	"io/ioutil"
 	"net"
 	"net/http"
 	"net/url"
-	"strings"
 	"time"
 )
 
 func DialAddrViaHttpProxy(dialer net.Dialer, addr string, proxyUrl *url.URL, allowInsecure bool, userAgent string) (net.Conn, error) {
 	isSecure, proxyHost, err := getCleanHost(proxyUrl)
+	if err != nil {
+		return nil, err
+	}
 
 	fmt.Printf("Dialing proxy connect %s to %s\n", proxyHost, addr)
 	connectReq := &http.Request{
 		Method: "CONNECT",
-		URL:    proxyUrl,
+		URL:    &url.URL{Host: addr},
 		Host:   addr,
 		Header: make(http.Header),
 	}
@@ -31,15 +30,9 @@ func DialAddrViaHttpProxy(dialer net.Dialer, addr string, proxyUrl *url.URL, all
 	}
 
 	if proxyUrl.User != nil {
-		authBuffer := bytes.NewBuffer(nil)
-		authEncoder := base64.NewEncoder(base64.StdEncoding, authBuffer)
-		authEncoder.Write([]byte(proxyUrl.User.Username()))
-		if password, passwordSet := proxyUrl.User.Password(); passwordSet {
-			authEncoder.Write([]byte{':'})
-			authEncoder.Write([]byte(password))
-		}
-		authEncoder.Close() // flush any partially written blocks
-		connectReq.Header.Set("Proxy-Authorization", fmt.Sprintf("Basic %s", authBuffer.Bytes()))
+		password, _ := proxyUrl.User.Password()
+		encoded := base64.StdEncoding.EncodeToString([]byte(proxyUrl.User.Username() + ":" + password))
+		connectReq.Header.Set("Proxy-Authorization", "Basic "+encoded)
 	}
 
 	conn, err := dialer.Dial("tcp", proxyHost)
@@ -80,8 +73,6 @@ func DialAddrViaHttpProxy(dialer net.Dialer, addr string, proxyUrl *url.URL, all
 		return nil, errors.New(responseMessage)
 	}
 	// Read response.
-	// Okay to use and discard buffered reader here, because
-	// TLS server will not speak until spoken to.
 	br := bufio.NewReader(conn)
 
 	resp, err := http.ReadResponse(br, connectReq)
@@ -92,38 +83,44 @@ func DialAddrViaHttpProxy(dialer net.Dialer, addr string, proxyUrl *url.URL, all
 	}
 
 	if resp.StatusCode != 200 {
-		body, err := ioutil.ReadAll(io.LimitReader(resp.Body, 500))
-		if err != nil {
-			return nil, err
-		}
-		conn.Close()
-		responseMessage := fmt.Sprintf("HTTP_PROXY_ERR connection refused (%d)\n%s", resp.StatusCode, string(body))
-		return nil, errors.New(responseMessage)
+		// The connection is discarded on refusal. Never wait for an unframed
+		// body or pass arbitrary response content into the IPC error channel.
+		return nil, fmt.Errorf("HTTP_PROXY_ERR connection refused (%d)", resp.StatusCode)
 	}
 	if err := conn.SetDeadline(time.Time{}); err != nil {
 		return nil, err
 	}
 	owned = false
+	if br.Buffered() > 0 {
+		return &prefetchedConn{Conn: conn, reader: br}, nil
+	}
 	return conn, nil
 }
 
-func getCleanHost(proxyUrl *url.URL) (bool, string, error) {
-	var isSecure = false
+type prefetchedConn struct {
+	net.Conn
+	reader *bufio.Reader
+}
 
-	proxyHost := proxyUrl.Host
+func (c *prefetchedConn) Read(p []byte) (int, error) { return c.reader.Read(p) }
+func (c *prefetchedConn) CloseWrite() error {
+	if half, ok := c.Conn.(interface{ CloseWrite() error }); ok {
+		return half.CloseWrite()
+	}
+	return errors.New("connection does not support half close")
+}
 
-	if proxyUrl.Scheme == "" || proxyUrl.Scheme == "http" {
-		if strings.IndexRune(proxyHost, ':') == -1 {
-			proxyHost += ":80"
+func getCleanHost(proxyURL *url.URL) (bool, string, error) {
+	host, port := proxyURL.Hostname(), proxyURL.Port()
+	if host == "" {
+		return false, "", errors.New("HTTP_PROXY_ERR missing host")
+	}
+	secure := proxyURL.Scheme == "https" || proxyURL.Scheme == "wss"
+	if port == "" {
+		port = "80"
+		if secure {
+			port = "443"
 		}
 	}
-
-	if proxyUrl.Scheme == "https" || proxyUrl.Scheme == "wss" {
-		isSecure = true
-		if strings.IndexRune(proxyHost, ':') == -1 {
-			proxyHost += ":443"
-		}
-	}
-
-	return isSecure, proxyHost, nil
+	return secure, net.JoinHostPort(host, port), nil
 }

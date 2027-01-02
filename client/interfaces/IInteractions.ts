@@ -44,29 +44,32 @@ export enum Command {
   waitForMillis = 'waitForMillis',
 }
 
-export type ICommand = keyof typeof Command;
+export type ICommand = Exclude<
+  keyof typeof Command,
+  'keyPress' | 'keyDown' | 'keyUp' | 'keyShortcut' | 'type' | 'waitForMillis'
+>;
 
 export interface ICommandDetailed {
-  [Command.scroll]?: IMousePositionXY | ISuperElement;
-  [Command.move]?: IMousePositionXY | ISuperElement;
-  [Command.click]?: IMousePositionXY | ISuperElement | ISuperElementWithVerification;
-  [Command.clickLeft]?: IMousePositionXY | ISuperElement;
-  [Command.clickMiddle]?: IMousePositionXY | ISuperElement;
-  [Command.clickRight]?: IMousePositionXY | ISuperElement;
-  [Command.doubleclick]?: IMousePositionXY | ISuperElement | ISuperElementWithVerification;
-  [Command.doubleclickLeft]?: IMousePositionXY | ISuperElement;
-  [Command.doubleclickMiddle]?: IMousePositionXY | ISuperElement;
-  [Command.doubleclickRight]?: IMousePositionXY | ISuperElement;
-  [Command.clickUp]?: IMousePositionXY | ISuperElement;
-  [Command.clickUpLeft]?: IMousePositionXY | ISuperElement;
-  [Command.clickUpMiddle]?: IMousePositionXY | ISuperElement;
-  [Command.clickUpRight]?: IMousePositionXY | ISuperElement;
-  [Command.clickDown]?: IMousePositionXY | ISuperElement;
-  [Command.clickDownLeft]?: IMousePositionXY | ISuperElement;
-  [Command.clickDownMiddle]?: IMousePositionXY | ISuperElement;
-  [Command.clickDownRight]?: IMousePositionXY | ISuperElement;
+  [Command.scroll]?: null | IMousePositionXY | ISuperElement;
+  [Command.move]?: null | IMousePositionXY | ISuperElement;
+  [Command.click]?: null | IMousePositionXY | ISuperElement | ISuperElementWithVerification;
+  [Command.clickLeft]?: null | IMousePositionXY | ISuperElement;
+  [Command.clickMiddle]?: null | IMousePositionXY | ISuperElement;
+  [Command.clickRight]?: null | IMousePositionXY | ISuperElement;
+  [Command.doubleclick]?: null | IMousePositionXY | ISuperElement | ISuperElementWithVerification;
+  [Command.doubleclickLeft]?: null | IMousePositionXY | ISuperElement;
+  [Command.doubleclickMiddle]?: null | IMousePositionXY | ISuperElement;
+  [Command.doubleclickRight]?: null | IMousePositionXY | ISuperElement;
+  [Command.clickUp]?: null | IMousePositionXY | ISuperElement;
+  [Command.clickUpLeft]?: null | IMousePositionXY | ISuperElement;
+  [Command.clickUpMiddle]?: null | IMousePositionXY | ISuperElement;
+  [Command.clickUpRight]?: null | IMousePositionXY | ISuperElement;
+  [Command.clickDown]?: null | IMousePositionXY | ISuperElement;
+  [Command.clickDownLeft]?: null | IMousePositionXY | ISuperElement;
+  [Command.clickDownMiddle]?: null | IMousePositionXY | ISuperElement;
+  [Command.clickDownRight]?: null | IMousePositionXY | ISuperElement;
 
-  [Command.type]?: ITypeInteraction;
+  [Command.type]?: ITypeInteraction | ITypeInteraction[];
   [Command.keyPress]?: IKeyboardKeyCode;
   [Command.keyUp]?: IKeyboardKeyCode;
   [Command.keyDown]?: IKeyboardKeyCode;

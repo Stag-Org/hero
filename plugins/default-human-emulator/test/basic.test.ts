@@ -20,6 +20,20 @@ beforeAll(() => {
 });
 
 describe('typing', () => {
+  test('types a single newline for CRLF input', async () => {
+    const steps: IInteractionStep[] = [];
+    await new HumanEmulator({ logger }).playInteractions(
+      [[{ command: InteractionCommand.type, keyboardCommands: [{ string: 'a\r\nb\nc' }] }]],
+      async step => {
+        steps.push(step);
+      },
+      {} as any,
+    );
+    expect(steps.flatMap(step => step.keyboardCommands)).toEqual(
+      Array.from('a\nb\nc', string => ({ string })),
+    );
+  });
+
   test('should spread out characters based on a wpm range', async () => {
     HumanEmulator.wordsPerMinuteRange = [34, 34];
     const humanEmulator = new HumanEmulator({
@@ -69,12 +83,15 @@ describe('move', () => {
       logger: log as IBoundLog,
     });
     const commands: IInteractionStep[] = [];
-    // @ts-ignore
-    await humanEmulator.scroll(
-      {
-        command: 'move',
-        mousePosition: [['document', 'querySelector', 'x']],
-      },
+    await humanEmulator.playInteractions(
+      [
+        [
+          {
+            command: 'move' as IInteractionStep['command'],
+            mousePosition: [['document', 'querySelector', 'x']],
+          },
+        ],
+      ],
       async step => {
         commands.push(step);
       },
@@ -91,6 +108,7 @@ describe('move', () => {
       }),
     );
 
+    expect(commands.every(step => step.command === 'move')).toBe(true);
     expect(commands.length).toBeGreaterThanOrEqual(2);
   });
 });
@@ -223,3 +241,22 @@ function createInteractHelper(extras: Partial<IInteractionsHelper>): IInteractio
     ...extras,
   };
 }
+test('move preserves explicit coordinates after scroll adjustment', async () => {
+  const emulator = new HumanEmulator({ logger: log as IBoundLog });
+  const commands: IInteractionStep[] = [];
+  await emulator.playInteractions(
+    [[{ command: 'move', mousePosition: [25, 50] } as IInteractionStep]],
+    async step => {
+      commands.push(step);
+    },
+    createInteractHelper({
+      async lookupBoundingRect() {
+        return { x: 25, y: 47, width: 1, height: 1 };
+      },
+      createPointInRect() {
+        throw new Error('explicit coordinates need no sampling');
+      },
+    }),
+  );
+  expect(commands.at(-1)?.mousePosition).toEqual([25, 47]);
+});

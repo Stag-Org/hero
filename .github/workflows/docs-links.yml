@@ -24,6 +24,12 @@ jobs:
         with:
           persist-credentials: false
 
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 26
+      - name: Check links.yaml against the generated page inventory
+        run: node tools/docs-server/docs-server.mjs check-sidebar
+
       - name: Check README
         uses: becheran/mlc@c925f90a9a25e16e4c4bfa29058f6f9ffa9f0d8c # v0.21.0
         with:

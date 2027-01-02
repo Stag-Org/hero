@@ -21,44 +21,89 @@ export default class InterceptorHandler {
     if (typeof decision === 'object') {
       ctx.blockedBy = decision.blockedBy;
       if (decision.failRequest) {
+        ctx.didFailIntercept = true;
         InterceptorHandler.failRequest(ctx);
         return true;
       }
     }
 
     if (ctx.proxyToClientResponse) {
-      if (
-        ctx.clientToProxyRequest &&
-        (await requestSession.didHandleInterceptResponse(
-          ctx,
-          ctx.clientToProxyRequest,
-          ctx.proxyToClientResponse,
-        ))
-      ) {
-        ctx.responseHeaders ??= ctx.proxyToClientResponse.getHeaders() as any;
-        ctx.responseTime ??= Date.now();
-        ctx.status ??= ctx.proxyToClientResponse.statusCode;
-        ctx.statusMessage ??= ctx.proxyToClientResponse.statusMessage;
-        ctx.didInterceptResource = true;
-        return true;
-      }
+      if (ctx.clientToProxyRequest && (await this.handleLocalResponse(ctx))) return true;
 
       let contentType = 'text/html';
       if (ctx.resourceType === 'Image') {
         contentType = `image/${ctx.url.pathname.split('.').pop()}`;
       }
 
-      ctx.proxyToClientResponse.writeHead(200, {
+      ctx.responseHeaders = {
         'Content-Type': contentType,
         'Access-Control-Allow-Origin': '*',
-      });
+      };
+      ctx.status = 200;
+      ctx.responseTime = Date.now();
+      ctx.responseBodySize = 0;
+      ctx.proxyToClientResponse.writeHead(200, ctx.responseHeaders);
       ctx.proxyToClientResponse.end('');
     }
     // don't proceed
     return true;
   }
 
-  public static getRequestDetails(ctx: Pick<IMitmRequestContext, 'method' | 'requestHeaders'>): {
+  private static async handleLocalResponse(ctx: IMitmRequestContext): Promise<boolean> {
+    const response = ctx.proxyToClientResponse!;
+    const write = response.write;
+    const end = response.end;
+    // The hook receives the real ServerResponse, including its backpressure and
+    // callback semantics. Observe only bytes supplied while the hook owns it.
+    let size = 0;
+    let ending = false;
+    const record = (value: unknown, encoding: unknown): void => {
+      if (
+        ending ||
+        (!Buffer.isBuffer(value) && !(value instanceof Uint8Array) && typeof value !== 'string')
+      )
+        return;
+      const bytes =
+        typeof value === 'string'
+          ? Buffer.from(value, typeof encoding === 'string' ? (encoding as BufferEncoding) : 'utf8')
+          : Buffer.from(value);
+      size += bytes.length;
+      ctx.cacheHandler?.onResponseData(bytes);
+    };
+    response.write = function (...args: unknown[]) {
+      record(args[0], args[1]);
+      return Reflect.apply(write, response, args);
+    } as typeof write;
+    response.end = function (...args: unknown[]) {
+      record(args[0], args[1]);
+      ending = true;
+      return Reflect.apply(end, response, args);
+    } as typeof end;
+    try {
+      if (
+        !(await ctx.requestSession!.didHandleInterceptResponse(
+          ctx,
+          ctx.clientToProxyRequest!,
+          response,
+        ))
+      )
+        return false;
+      ctx.responseHeaders ??= response.getHeaders() as IHttpHeaders;
+      ctx.responseTime ??= Date.now();
+      ctx.status ??= response.statusCode;
+      ctx.statusMessage ??= response.statusMessage;
+      ctx.responseBodySize = size;
+      return true;
+    } finally {
+      response.write = write;
+      response.end = end;
+    }
+  }
+
+  public static getRequestDetails(
+    ctx: Pick<IMitmRequestContext, 'method' | 'requestHeaders' | 'documentUrl'>,
+  ): {
+    documentUrl?: string;
     method: string;
     headers: IHttpHeaders;
   } {
@@ -66,7 +111,7 @@ export default class InterceptorHandler {
     for (const [name, value] of Object.entries(ctx.requestHeaders ?? {})) {
       headers[name.toLowerCase()] = value;
     }
-    return { method: ctx.method, headers };
+    return { method: ctx.method, headers, documentUrl: ctx.documentUrl };
   }
 
   /**

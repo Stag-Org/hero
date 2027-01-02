@@ -99,37 +99,40 @@ export default class RequestSession
     this.hooks.push(hooks);
   }
 
-  public lookupSourceRedirect(resource: IHttpResourceLoadDetails): void {
-    const url = resource.url.href;
-    const redirect = this.redirectsByRedirectedUrl[url]?.find(
-      x => x.responseTime !== undefined && resource.requestTime - x.responseTime < 5e3,
-    );
+  private previousRedirect(resource: IHttpResourceLoadDetails) {
+    const key = resource.url.href.split('#', 1)[0];
+    const entries = this.redirectsByRedirectedUrl[key];
+    if (!entries) return;
+    let latest: (typeof entries)[number] | undefined;
+    for (const entry of entries) {
+      if (entry.responseTime === undefined) continue;
+      const age = resource.requestTime - entry.responseTime;
+      if (age >= 0 && age < 5000 && entry.responseTime >= (latest?.responseTime ?? 0))
+        latest = entry;
+    }
+    return latest;
+  }
 
+  public lookupSourceRedirect(resource: IHttpResourceLoadDetails): void {
+    const redirect = this.previousRedirect(resource);
     resource.isFromRedirect = !!redirect;
     if (redirect) {
-      const redirectChain = [redirect.url, ...redirect.redirectChain];
-      resource.previousUrl = redirectChain[0];
-      resource.firstRedirectingUrl = redirectChain[redirectChain.length - 1];
+      resource.previousUrl = redirect.url;
+      resource.firstRedirectingUrl = redirect.redirectChain.at(-1) ?? redirect.url;
     }
   }
 
   public trackResourceRedirects(resource: IHttpResourceLoadDetails): void {
     if (!resource.redirectedToUrl) return;
-
-    const resourceRedirect = {
+    // Resolve the predecessor before inserting a potential self-redirect.
+    const previous = this.previousRedirect(resource);
+    const key = resource.redirectedToUrl.split('#', 1)[0];
+    const history = (this.redirectsByRedirectedUrl[key] ??= []);
+    history.push({
       url: resource.url.href,
       responseTime: resource.responseTime,
-      redirectChain: [] as string[],
-    };
-    this.redirectsByRedirectedUrl[resource.redirectedToUrl] ??= [];
-    this.redirectsByRedirectedUrl[resource.redirectedToUrl].push(resourceRedirect);
-
-    const redirect = this.redirectsByRedirectedUrl[resourceRedirect.url]?.find(
-      x => x.responseTime !== undefined && resource.requestTime - x.responseTime < 5e3,
-    );
-    if (redirect) {
-      resourceRedirect.redirectChain = [redirect.url, ...redirect.redirectChain];
-    }
+      redirectChain: previous ? [previous.url, ...previous.redirectChain] : [],
+    });
   }
 
   // NOTE: must change names from plugin callbacks or it will loop back here
@@ -220,9 +223,7 @@ export default class RequestSession
     }
 
     for (const handler of this.interceptorHandlers) {
-      if (handler.types && resourceType) {
-        if (handler.types.includes(resourceType)) return true;
-      }
+      if (matchesType(handler.types, resourceType, url)) return true;
       if (!handler.urls) continue;
       if (!handler.hasParsed) {
         handler.urls = handler.urls.map(x => {
@@ -255,8 +256,7 @@ export default class RequestSession
     for (const handler of this.interceptorHandlers) {
       const resourceType = ctx.resourceType;
       const isMatch =
-        (resourceType !== undefined && handler.types?.includes(resourceType)) ||
-        handler.urls?.some(x => url.match(x));
+        matchesType(handler.types, resourceType, ctx.url) || handler.urls?.some(x => url.match(x));
       if (
         isMatch &&
         handler.handlerFn &&
@@ -276,9 +276,14 @@ export default class RequestSession
     return Promise.resolve();
   }
 
-  public recordDocumentUserActivity(event: { url: string }): void {
+  public async recordDocumentUserActivity(event: { url: string }): Promise<void> {
     for (const hook of this.hooks) {
-      void hook.websiteHasFirstPartyInteraction?.(new URL(event.url));
+      try {
+        await hook.websiteHasFirstPartyInteraction?.(new URL(event.url));
+      } catch (error) {
+        // Navigation notifications have no awaiting caller.
+        this.logger.warn('DocumentUserActivity.failed', { error });
+      }
     }
   }
 
@@ -380,4 +385,19 @@ export function stringToRegex(str: string): RegExp {
   // every * is a wildcard (leading, mid-path or trailing); everything else matches literally (#195)
   const escaped = str.replace(/[-[/\]{}()*+?.,\\^$|#\s]/g, '\\$&').replace(/\\\*/g, '.*');
   return new RegExp(escaped);
+}
+
+function matchesType(
+  types: IResourceType[] | undefined,
+  type: IResourceType | undefined,
+  url: URL,
+): boolean {
+  if (!types) return false;
+  if (type && types.includes(type)) return true;
+  // Chrome reports favicons as Image or Other. Preserve the original type for other hooks.
+  return (
+    types.includes('Ico') &&
+    (!type || type === 'Image' || type === 'Other') &&
+    /\.ico$/i.test(url.pathname)
+  );
 }

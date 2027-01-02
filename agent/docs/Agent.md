@@ -51,7 +51,7 @@ const { Agent } = require('@stag-org/unblocked-agent');
   - id `string` Optional id to track unique logs for this entry
   - browserEngine `IBrowserEngine` - A [BrowserEngine](./BrowserEngine.md) to launch.
   - plugins `IUnblockedPluginClass[]` - A list of [Plugins](https://github.com/Stag-Org/hero/tree/main/specification/plugin/IUnblockedPlugin.ts) classes (`IUnblockedPluginClass`). These plugins will be installed into all hooks for the agent.
-  - userAgentOptions `IUserAgentOptions` An optional object describing the operating system and browser version that should be emulated by any installed Unblocked Plugins.
+  - userAgentOption `IUserAgentOption` An optional object describing the operating system and browser version that should be emulated by any installed Unblocked Plugins.
   - commandMarker `ICommandMarker` An optional module to track the markers between operations (ie, waitForLocation, interact, etc).
   - options `IEmulationOptions` An optional configuration accepting all [EmulationProfile](https://github.com/Stag-Org/hero/tree/main/specification#emulation-profile) settings.
 

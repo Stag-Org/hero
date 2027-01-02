@@ -10,6 +10,7 @@ const Types = {
   Infinity: 'Infinity',
   NegativeInfinity: '-Infinity',
   DateIso: 'DateIso',
+  Undefined: 'Undefined',
   Buffer64: 'Buffer64',
   ArrayBuffer64: 'ArrayBuffer64',
   RegExp: 'RegExp',
@@ -36,19 +37,24 @@ export default class TypeSerializer {
   private static unrevivedEntries?: WeakSet<object>;
 
   public static parse(stringified: string, stackMarker = 'SERIALIZER'): any {
-    return JSON.parse(stringified, this.reviver.bind(this, stackMarker));
+    // A JSON.parse reviver returning undefined deletes the array index. Revive
+    // after parsing so explicit undefined arguments keep their slots.
+    return this.revive(JSON.parse(stringified), undefined, stackMarker);
   }
 
-  public static revive(object: any, objectKey?: string): any {
+  public static revive(object: any, objectKey?: string, stackMarker = 'SERIALIZER'): any {
     // revive children first, as JSON.parse does, so each value is revived once
     if (object && typeof object === Types.object) {
       object = Array.isArray(object)
-        ? object.map(x => this.revive(x))
+        ? object.map(x => this.revive(x, undefined, stackMarker))
         : Object.fromEntries(
-            Object.entries(object).map(([key, value]) => [key, this.revive(value, key)]),
+            Object.entries(object).map(([key, value]) => [
+              key,
+              this.revive(value, key, stackMarker),
+            ]),
           );
     }
-    return this.reviver('SERIALIZER', objectKey, object);
+    return this.reviver(stackMarker, objectKey, object);
   }
 
   public static stringify<T>(
@@ -74,7 +80,11 @@ export default class TypeSerializer {
 
     if (object && typeof object === Types.object) {
       if (Array.isArray(object)) {
-        return object.map(x => this.replace(x, options));
+        return object.map(x =>
+          x === undefined
+            ? { __type: Types.Undefined }
+            : this.replace(x, { sortKeys: options?.sortKeys }),
+        );
       }
       return this.escapeTypeKey(this.replaceValues(object, options));
     }
@@ -93,7 +103,7 @@ export default class TypeSerializer {
       if (options?.ignoreProperties) {
         if (options.ignoreProperties.includes(key as any)) continue;
       }
-      response[key] = this.replace(object[key], options);
+      response[key] = this.replace(object[key], { sortKeys: options?.sortKeys });
     }
     return response;
   }
@@ -136,21 +146,20 @@ export default class TypeSerializer {
     }
 
     if (value instanceof Date) {
-      return { __type: Types.DateIso, value: value.toISOString() };
+      return {
+        __type: Types.DateIso,
+        value: Number.isNaN(value.getTime()) ? null : value.toISOString(),
+      };
     }
 
     if (value instanceof RegExp) {
       return { __type: Types.RegExp, value: [value.source, value.flags] };
     }
 
-    if (
-      value instanceof Error ||
-      (type === 'object' &&
-        'stack' in value &&
-        'name' in value &&
-        (value.name as string)?.endsWith?.('Error'))
-    ) {
+    if (value instanceof Error || Object.prototype.toString.call(value) === '[object Error]') {
       const { name, message, stack, ...data } = value;
+      if (Object.prototype.hasOwnProperty.call(value, 'cause') && value.cause !== value)
+        data.cause = value.cause;
       const extras = this.replaceValues(data, options);
       return {
         __type: Types.Error,
@@ -166,7 +175,7 @@ export default class TypeSerializer {
     }
 
     if (value instanceof Set) {
-      return { __type: Types.Set, value: [...value].map(x => this.replace(x, options)) };
+      return { __type: Types.Set, value: this.replace([...value], options) };
     }
 
     if (this.isNodejs) {
@@ -266,7 +275,8 @@ export default class TypeSerializer {
     if (type === Types.NaN) return Number.NaN;
     if (type === Types.Infinity) return Number.POSITIVE_INFINITY;
     if (type === Types.NegativeInfinity) return Number.NEGATIVE_INFINITY;
-    if (type === Types.DateIso) return new Date(value);
+    if (type === Types.Undefined) return undefined;
+    if (type === Types.DateIso) return new Date(value === null ? NaN : value);
     if (type === Types.Buffer64 || type === Types.ArrayBuffer64) {
       const buffer = this.base64StringToUint8Array(value);
       if (!entry.arrayType) {

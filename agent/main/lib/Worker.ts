@@ -6,6 +6,7 @@ import { createPromise } from '@stag-org/commons/lib/utils';
 import { IWorker, IWorkerEvents } from '@stag-org/unblocked-specification/agent/browser/IWorker';
 import { IBrowserContextHooks } from '@stag-org/unblocked-specification/agent/hooks/IHooks';
 import Protocol from 'devtools-protocol';
+import Timer from '@stag-org/commons/lib/Timer';
 import BrowserContext from './BrowserContext';
 import ConsoleMessage from './ConsoleMessage';
 import DevtoolsSession from './DevtoolsSession';
@@ -35,6 +36,7 @@ export class Worker extends TypedEventEmitter<IWorkerEvents> implements IWorker 
   private beforeScriptPause: Promise<void> = Promise.resolve();
 
   private readonly events = new EventSubscriber();
+  private closed = false;
 
   public get id(): string {
     return this.targetInfo.targetId;
@@ -71,11 +73,33 @@ export class Worker extends TypedEventEmitter<IWorkerEvents> implements IWorker 
       browserContext.proxy,
       browserContext.secretKey,
     );
+    if (this.type === 'shared_worker') {
+      // Shared workers can outlive their original page. Avoid attributing
+      // requests to another origin or guessing between multiple tabs.
+      this.networkManager.findReplacementParent = () => {
+        const origin = originOf(this.url);
+        if (!origin || origin === 'null') return;
+        const pages = [...browserContext.pagesById.values()].filter(
+          page => !page.isClosed && originOf(page.mainFrame?.url) === origin,
+        );
+        return pages.length === 1 ? pages[0].networkManager : undefined;
+      };
+    }
     const session = this.devtoolsSession;
+    this.onEventListenerAdded = event => {
+      if (event !== 'page-error') return;
+      this.onEventListenerAdded = undefined;
+      this.events.on(session, 'Runtime.exceptionThrown', ({ exceptionDetails }) => {
+        this.emit('page-error', { error: ConsoleMessage.exceptionToError(exceptionDetails) });
+      });
+      void session.send('Runtime.enable').catch(error => {
+        if (!this.closed) this.logger.warn('Worker.errorSubscription', { error });
+      });
+    };
     this.events.on(session, 'Inspector.targetReloadedAfterCrash', () => {
-      return this.initialize(parentNetworkManager);
+      this.isReady = this.initialize(parentNetworkManager).catch(err => err);
     });
-    this.events.once(session, 'disconnected', this.emit.bind(this, 'close'));
+    this.events.once(session, 'disconnected', () => this.didClose());
     this.isReady = this.initialize(parentNetworkManager).catch(err => err);
   }
 
@@ -101,7 +125,12 @@ export class Worker extends TypedEventEmitter<IWorkerEvents> implements IWorker 
     if (!isInitializationScript) {
       await this.isReady;
       // an expression sent while the breakpoint before the worker's script is set would stop at it itself
-      await this.beforeScriptPause;
+      const startup = new Timer(30_000);
+      try {
+        await startup.waitForPromise(this.beforeScriptPause, 'Worker startup did not complete');
+      } finally {
+        startup.clear();
+      }
     }
     const result = await this.devtoolsSession.send('Runtime.evaluate', {
       expression,
@@ -126,10 +155,18 @@ export class Worker extends TypedEventEmitter<IWorkerEvents> implements IWorker 
   }
 
   close(): void {
+    if (this.closed) return;
     this.devtoolsSession.send('Target.closeTarget', { targetId: this.id }).catch(() => undefined);
+    this.didClose();
+  }
+
+  private didClose(): void {
+    if (this.closed) return;
+    this.closed = true;
     this.networkManager.close();
     this.cancelPendingEvents('Worker closing', ['close']);
     this.events.close();
+    this.emit('close');
   }
 
   toJSON(): unknown {
@@ -283,5 +320,13 @@ export class Worker extends TypedEventEmitter<IWorkerEvents> implements IWorker 
       withBreakpoint ? this.devtoolsSession.send('Debugger.disable') : null,
       this.devtoolsSession.send('Runtime.runIfWaitingForDebugger'),
     ]);
+  }
+}
+
+function originOf(url?: string): string | undefined {
+  try {
+    return url ? new URL(url).origin : undefined;
+  } catch {
+    return undefined;
   }
 }

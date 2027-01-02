@@ -9,6 +9,9 @@ import ResourceState from '../interfaces/ResourceState';
 const { log } = Log(module);
 
 export default class HttpUpgradeHandler extends BaseHttpHandler {
+  private ended = false;
+  private upstream?: net.Socket;
+
   constructor(
     request: Omit<IMitmRequestStart, 'proxyToClientResponse'>,
     readonly clientSocket: net.Socket,
@@ -33,7 +36,17 @@ export default class HttpUpgradeHandler extends BaseHttpHandler {
         return;
       }
 
-      this.context.events.once(proxyToServerRequest, 'upgrade', this.onResponse.bind(this));
+      this.context.events.once(proxyToServerRequest, 'upgrade', (response, socket, head) => {
+        this.upstream = socket;
+        this.context.events.on(
+          socket,
+          'error',
+          this.onError.bind(this, 'ServerToProxy.UpgradeSocketError'),
+        );
+        void this.onResponse(response, socket, head).catch(error =>
+          this.onError('Upgrade.Response', error),
+        );
+      });
       this.context.events.once(proxyToServerRequest, 'response', response => {
         if (!(response instanceof http.IncomingMessage)) return;
         // Node already decoded chunked framing. Delimit the rejection by closing the tunnel.
@@ -71,6 +84,8 @@ export default class HttpUpgradeHandler extends BaseHttpHandler {
   }
 
   protected onError(errorType: string, error: Error): void {
+    if (this.ended) return;
+    this.ended = true;
     const socket = this.clientSocket;
     const context = this.context;
     const url = context.url.href;
@@ -87,6 +102,9 @@ export default class HttpUpgradeHandler extends BaseHttpHandler {
         url,
       });
     }
+    this.upstream?.destroy();
+    context.proxyToServerRequest?.destroy();
+    context.proxyToServerMitmSocket?.close();
     socket.destroy(error);
     this.cleanup();
   }
@@ -113,9 +131,13 @@ export default class HttpUpgradeHandler extends BaseHttpHandler {
       return;
     }
 
+    events.once(clientSocket, 'close', () => proxyToServerMitmSocket.close());
+    events.once(serverSocket, 'close', () => proxyToServerMitmSocket.close());
     events.on(clientSocket, 'end', () => proxyToServerMitmSocket.close());
     events.on(serverSocket, 'end', () => proxyToServerMitmSocket.close());
     events.on(proxyToServerMitmSocket, 'close', () => {
+      if (this.ended) return;
+      this.ended = true;
       this.context.setState(ResourceState.End);
       // don't try to write again
       try {
@@ -127,13 +149,17 @@ export default class HttpUpgradeHandler extends BaseHttpHandler {
       }
     });
 
-    // copy response message (have to write to raw socket)
-    let responseMessage = `HTTP/${serverResponse.httpVersion} ${serverResponse.statusCode} ${serverResponse.statusMessage}\r\n`;
-    for (let i = 0; i < serverResponse.rawHeaders.length; i += 2) {
-      responseMessage += `${serverResponse.rawHeaders[i]}: ${serverResponse.rawHeaders[i + 1]}\r\n`;
-    }
     this.context.responseBodySize = 0;
     await requestSession.willSendHttpResponse(this.context);
+    if (this.ended || clientSocket.destroyed || serverSocket.destroyed) return;
+    let responseMessage = `HTTP/${serverResponse.httpVersion} ${serverResponse.statusCode} ${serverResponse.statusMessage}\r\n`;
+    for (const [name, value] of Object.entries(this.context.responseHeaders ?? {})) {
+      http.validateHeaderName(name);
+      for (const item of Array.isArray(value) ? value : [value]) {
+        http.validateHeaderValue(name, item);
+        responseMessage += `${name}: ${item}\r\n`;
+      }
+    }
 
     this.context.setState(ResourceState.WriteProxyToClientResponseBody);
     clientSocket.write(`${responseMessage}\r\n`, error => {
@@ -153,7 +179,6 @@ export default class HttpUpgradeHandler extends BaseHttpHandler {
         // don't log if error
       }
     }
-    events.on(serverSocket, 'error', this.onError.bind(this, 'ServerToProxy.UpgradeSocketError'));
 
     if (serverResponse.statusCode === 101) {
       clientSocket.setNoDelay(true);

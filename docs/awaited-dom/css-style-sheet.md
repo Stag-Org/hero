@@ -50,7 +50,7 @@ Inserts a new rule at the specified position in the stylesheet, given the textua
       <li>**For rule-sets**, both a selector and a style declaration.</li>
       <li>**For at-rules**, both an at-identifier and the rule content.</li>
      </ul>
- - index `number`. A positive integer less than or equal to <code>stylesheet.cssRules.length</code>, representing the newly inserted rule's position in <code>CSSStyleSheet.cssRules</code>. The default is <code>0</code>. (In older implementations, this was required. See <a href="#Browser_compatibility">Browser compatibility</a> for details.)
+ - index `number`. A positive integer less than or equal to <code>stylesheet.cssRules.length</code>, representing the newly inserted rule's position in <code>CSSStyleSheet.cssRules</code>. The default is <code>0</code>. (In older implementations, this was required. See <a href="https://developer.mozilla.org/en-US/docs/Web/API/CSSStyleSheet#Browser_compatibility">Browser compatibility</a> for details.)
 
 #### **Returns**: `Promise<number>`
 

@@ -2,10 +2,6 @@ import type { ScriptInput } from './_utils';
 
 export type Args = never;
 
-export function main({ utils: { replaceFunction, ReflectCached } }: ScriptInput<Args>) {
-  replaceFunction(JSON, 'stringify', (target, thisArg, argArray) => {
-    const result = ReflectCached.apply(target, thisArg, [argArray[0], null, 2]);
-    console.log(result);
-    return result;
-  });
-}
+// Retain the legacy module for configuration compatibility. Serializing a
+// value must never copy page data into logs or bypass a caller's redaction.
+export function main(_input: ScriptInput<Args>): void {}

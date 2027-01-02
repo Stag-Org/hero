@@ -1,3 +1,4 @@
+import GeoIpDatabase from '../plugins/ip-location/lib/GeoIpDatabase';
 import { compareLocation, offsetOfTimeZone } from '../plugins/ip-location/lib/compareLocation';
 
 const winter = new Date(Date.UTC(2026, 0, 15, 12));
@@ -59,4 +60,21 @@ test('without a time zone in the database, compares with the solar time of the l
     compareLocation({ longitude: -157.4 }, { timeZone: 'Pacific/Kiritimati', timezoneOffset: -840 })
       .timeZone,
   ).toBe('matches-ip');
+});
+
+test('concurrent opens share a failure and the next call retries', async () => {
+  const files = require('node:fs').promises;
+  const read = vi
+    .spyOn(files, 'readFile')
+    .mockRejectedValueOnce(new Error('busy'))
+    .mockRejectedValueOnce(new Error('retry'));
+  try {
+    const db = new GeoIpDatabase('unused');
+    const pair = await Promise.allSettled([db.lookup('192.0.2.1'), db.lookup('192.0.2.1')]);
+    expect(pair.map(item => item.status)).toEqual(['rejected', 'rejected']);
+    await expect(db.lookup('192.0.2.1')).rejects.toThrow('retry');
+    expect(read).toHaveBeenCalledTimes(2);
+  } finally {
+    read.mockRestore();
+  }
 });

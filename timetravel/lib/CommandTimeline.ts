@@ -44,7 +44,6 @@ export default class CommandTimeline<T extends ICommandMeta = ICommandMeta> {
       LoadStatus.HttpRequested,
     );
 
-    let isClosed = false;
     for (let i = 0; i < commands.length; i += 1) {
       const command = { ...commands[i] } as T & ICommandTimelineOffset;
       command.commandGapMs = 0;
@@ -66,7 +65,7 @@ export default class CommandTimeline<T extends ICommandMeta = ICommandMeta> {
         // if command ends before timeline start, don't include it
         if (endDate < timelineStart) continue;
         // if command runs within range of start, truncate to start
-        if (command.startTime < timelineStart && endDate > timelineStart) {
+        if (command.startTime < timelineStart) {
           command.startTime = timelineStart;
         }
       }
@@ -96,9 +95,7 @@ export default class CommandTimeline<T extends ICommandMeta = ICommandMeta> {
       this.addNavigation(command.startNavigationId);
       this.addNavigation(command.endNavigationId);
       this.commands.push(command);
-      if (command.name === 'close') isClosed = true;
-
-      if (isClosed) break;
+      if (command.name === 'close' && !command.result?.didKeepAlive) break;
     }
   }
 
@@ -108,8 +105,10 @@ export default class CommandTimeline<T extends ICommandMeta = ICommandMeta> {
   }
 
   public getTimelineOffsetForTimestamp(timestamp: number): number {
-    if (!timestamp || this.startTime === undefined || this.endTime === undefined) return -1;
-    if (timestamp > this.endTime) return -1;
+    if (!Number.isFinite(timestamp) || this.startTime === undefined || this.endTime === undefined)
+      return -1;
+    if (timestamp < this.startTime || timestamp > this.endTime) return -1;
+    if (!this.runtimeMs) return 0;
 
     const runtimeMillis = timestamp - this.startTime;
     return this.getTimelineOffsetForRuntimeMillis(runtimeMillis);

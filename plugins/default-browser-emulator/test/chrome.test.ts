@@ -1,5 +1,4 @@
-import * as Fs from 'fs';
-import * as Path from 'path';
+import DataLoader from '../lib/DataLoader';
 import * as Helpers from '@stag-org/unblocked-agent-testing/helpers';
 import { defaultHooks } from '@stag-org/unblocked-agent-testing/browserUtils';
 import { inspect } from 'util';
@@ -7,7 +6,6 @@ import { Browser } from '@stag-org/unblocked-agent';
 import Page from '@stag-org/unblocked-agent/lib/Page';
 import { TestLogger } from '@stag-org/unblocked-agent-testing';
 import BrowserEmulator from '../index';
-import { emulatorDataDir } from '../paths';
 import DomExtractor = require('./DomExtractor');
 
 let chrome: any;
@@ -16,12 +14,8 @@ let browser: Browser;
 beforeEach(Helpers.beforeEach);
 beforeAll(async () => {
   const selectBrowserMeta = BrowserEmulator.selectBrowserMeta('~ mac = 14');
-  const { browserVersion, operatingSystemVersion } = selectBrowserMeta.userAgentOption;
-  const windowChromePath = Path.resolve(
-    emulatorDataDir,
-    `as-chrome-${browserVersion.major}-0/as-mac-os-${operatingSystemVersion.major}/window-chrome.json`,
-  );
-  ({ chrome } = JSON.parse(Fs.readFileSync(windowChromePath, 'utf8')) as any);
+  const data = new DataLoader().as(selectBrowserMeta.userAgentOption);
+  ({ chrome } = data.windowChrome as any);
   browser = new Browser(selectBrowserMeta.browserEngine, defaultHooks);
   Helpers.onClose(() => browser.close(), true);
   await browser.launch();

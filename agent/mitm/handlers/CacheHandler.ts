@@ -23,7 +23,6 @@ export default class CacheHandler {
    * was passed on to the browser, but not kept.
    */
   public get buffer(): Buffer | null {
-    if (this.cachedFile) return this.cachedFile;
     if (!this.recorder) return Buffer.alloc(0);
     return this.recorder.body;
   }
@@ -52,6 +51,7 @@ export default class CacheHandler {
     if (
       ctx.method === 'GET' &&
       !HeadersHandler.getRequestHeader(ctx, 'range') &&
+      !HeadersHandler.getRequestHeader(ctx, 'if-modified-since') &&
       !HeadersHandler.getRequestHeader(ctx, 'if-none-match')
     ) {
       const cache = this.responseCache?.get(ctx.url.href);
@@ -68,29 +68,28 @@ export default class CacheHandler {
   public onHttp2PushStream(): void {
     this.ctx.setState(ResourceState.CheckCacheOnRequest);
     if (!CacheHandler.isEnabled) return;
-    if (this.ctx.method === 'GET' && !HeadersHandler.getRequestHeader(this.ctx, 'range')) {
-      const cached = this.responseCache?.get(this.ctx.url.href);
-      if (cached) {
-        this.didProposeCachedResource = true;
-        this.useCached();
-      }
-    }
+    // Push does not send our validator. Consume the actual pushed response.
   }
 
-  public onResponseData(chunk: Buffer): Buffer | null {
-    let data: Buffer | null = chunk;
-    if (this.shouldServeCachedData) {
-      data = null;
-    } else if (chunk) {
-      this.record(chunk);
-    }
-    return data;
+  public onResponseData(chunk: Buffer): Buffer {
+    this.record(chunk);
+    return chunk;
   }
 
   public onResponseHeaders(): void {
     if (!CacheHandler.isEnabled) return;
     if (this.didProposeCachedResource && this.ctx.status === 304) {
-      if (this.useCached()) this.ctx.status = 200;
+      if (this.useCached()) {
+        this.ctx.status = 200;
+        this.ctx.statusMessage = 'OK';
+        // A validator can introduce Vary or prohibit further storage.
+        if (this.cachedFile)
+          this.responseCache?.add(
+            this.ctx.url.href,
+            this.cachedFile,
+            this.ctx.responseHeaders ?? {},
+          );
+      }
     }
   }
 
@@ -99,6 +98,13 @@ export default class CacheHandler {
     ctx.setState(ResourceState.CheckCacheOnResponseEnd);
     if (!CacheHandler.isEnabled) return;
     const body = this.recorder?.body;
+    if (
+      this.didProposeCachedResource &&
+      ctx.status === 200 &&
+      !this.shouldServeCachedData &&
+      !body?.length
+    )
+      this.responseCache?.remove(ctx.url.href);
     if (
       ctx.method === 'GET' &&
       ctx.status === 200 &&
@@ -138,12 +144,17 @@ export default class CacheHandler {
     for (const key of Object.keys(responseHeaders)) {
       if (key.toLowerCase() === key) isLowerKeys = true;
       if (
-        key.match(/content-encoding/i) ||
-        key.match(/transfer-encoding/i) ||
-        key.match(/content-length/i)
+        key.match(/^content-encoding$/i) ||
+        key.match(/^transfer-encoding$/i) ||
+        key.match(/^content-length$/i)
       ) {
         delete responseHeaders[key];
       }
+    }
+    const supplied = new Set(Object.keys(responseHeaders).map(key => key.toLowerCase()));
+    for (const [key, value] of Object.entries(cached.representationHeaders)) {
+      if (!supplied.has(key.toLowerCase()))
+        responseHeaders[isLowerKeys ? key.toLowerCase() : key] = value;
     }
     if (cached.encoding) {
       const key = isLowerKeys ? 'content-encoding' : 'Content-Encoding';

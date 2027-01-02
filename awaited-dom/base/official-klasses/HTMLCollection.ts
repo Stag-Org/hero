@@ -26,7 +26,7 @@ export function HTMLCollectionGenerator(HTMLCollectionBase: Constructable<IHTMLC
           }
 
           // delegate to indexer property
-          if ((typeof prop === 'string' || typeof prop === 'number') && !isNaN(prop as unknown as number)) {
+          if (typeof prop === 'string' && /^(0|[1-9]\d*)$/.test(prop) && Number(prop) < 0xffffffff) {
             const param = parseInt(prop as string, 10);
             return target.item(param);
           }

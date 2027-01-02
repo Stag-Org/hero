@@ -247,7 +247,7 @@ describe('BrowserContext', () => {
         expires: undefined,
         secure: false,
         httpOnly: false,
-        sameSite: 'None',
+        sameSite: undefined,
       });
       expect(await page.evaluate('document.cookie')).toBe('gridcookie=GRID');
       await page.goto(server.emptyPage);
@@ -285,21 +285,13 @@ describe('BrowserContext', () => {
   })('${server.crossProcessBaseUrl}/grid.html')`);
       await page.frames[1].evaluate(`document.cookie = 'username=John Doe'`);
       await new Promise(resolve => setTimeout(resolve, 2e3));
-      const allowsThirdParty = false; // options.CHROME || options.FIREFOX;
-      const cookies = await context.getCookies(new URL(`${server.crossProcessBaseUrl}/grid.html}`));
-      if (allowsThirdParty) {
-        expect(cookies).toEqual([
-          {
-            domain: '127.0.0.1',
-            expires: undefined,
-            httpOnly: false,
-            name: 'username',
-            path: '/',
-            sameSite: 'None',
-            secure: false,
-            value: 'John Doe',
-          },
-        ]);
+      const visible = await page.frames[1].evaluate<string>('document.cookie');
+      const cookies = await context.getCookies(new URL(`${server.crossProcessBaseUrl}/grid.html`));
+      // Chrome's third-party cookie policy varies by version and profile.
+      if (visible.includes('username=John Doe')) {
+        expect(cookies).toMatchObject([{ name: 'username', value: 'John Doe', path: '/' }]);
+      } else {
+        expect(cookies).toEqual([]);
       }
     });
 
@@ -320,7 +312,7 @@ describe('BrowserContext', () => {
         expires: undefined,
         httpOnly: false,
         secure: false,
-        sameSite: 'None',
+        sameSite: undefined,
       });
     });
 
@@ -344,7 +336,7 @@ describe('BrowserContext', () => {
         expires: expect.any(String),
         httpOnly: false,
         secure: false,
-        sameSite: 'None',
+        sameSite: undefined,
       });
     });
 
@@ -399,7 +391,7 @@ describe('BrowserContext', () => {
         expires: undefined,
         httpOnly: false,
         secure: true,
-        sameSite: 'None',
+        sameSite: undefined,
       });
     });
   });

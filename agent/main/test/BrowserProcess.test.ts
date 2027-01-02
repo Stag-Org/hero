@@ -92,20 +92,25 @@ describe('launchProcess', () => {
 
   it('should throw a friendly error if its headed and there is no xserver on linux running', async () => {
     if (Os.platform() !== 'linux') return;
-    process.env.REMOTE = undefined;
-    const browser = new Browser(
-      { ...BrowserUtils.browserEngineOptions, launchArguments: [] },
-      {},
-      { showChrome: true },
-    );
-    Helpers.needsClosing.push(browser);
-    const error = await browser.launch().catch(e => e);
-    expect(error).toBeInstanceOf(BrowserLaunchError);
-    if (browser.majorVersion > 97) {
+    vi.stubEnv('REMOTE', undefined);
+    vi.stubEnv('DISPLAY', undefined);
+    vi.stubEnv('WAYLAND_DISPLAY', undefined);
+    try {
+      const browser = new Browser(
+        { ...BrowserUtils.browserEngineOptions, launchArguments: [] },
+        {},
+        { showChrome: true },
+      );
+      Helpers.needsClosing.push(browser);
+      const error = await browser.launch().catch(e => e);
+      expect(error).toBeInstanceOf(BrowserLaunchError);
+      expect(error.stack).toBeDefined();
       expect(error.stack).toMatch(
         /Looks like you launched Headed Chrome without an XServer running./,
       );
       expect(error.stack).toMatch(/xvfb-run/);
+    } finally {
+      vi.unstubAllEnvs();
     }
   });
 

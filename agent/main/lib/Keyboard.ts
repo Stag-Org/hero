@@ -74,8 +74,16 @@ export class Keyboard implements IKeyboard {
   async up(key: IKeyboardKey): Promise<void> {
     const description = this.keyDescriptionForString(key);
 
-    this.modifiers &= ~Keyboard.modifierBit(description.key);
     this.pressedKeys.delete(description.code);
+    // The bit describes the logical key. Both physical sides may be held.
+    const bit = Keyboard.modifierBit(description.key);
+    if (
+      bit &&
+      !this.pressedKeys.has(description.key + 'Left') &&
+      !this.pressedKeys.has(description.key + 'Right')
+    ) {
+      this.modifiers &= ~bit;
+    }
     await this.waitForInputReady();
     await this.devtoolsSession.send('Input.dispatchKeyEvent', {
       type: 'keyUp',
@@ -176,6 +184,8 @@ export class Keyboard implements IKeyboard {
   /** The code of the key that types this character with Shift held, or null if it needs no Shift. */
   public static shiftedCharacterCode(char: string): IKeyboardKey | null {
     const definitions = keyDefinitions as Readonly<Record<string, IKeyDefinition | undefined>>;
+    if (char === '*') return 'Digit8';
+    if (char === '+') return 'Equal';
     const definition = definitions[char];
     if (!definition?.code) return null;
     const base = definitions[definition.code];
@@ -203,10 +213,6 @@ const sharedEditingCommands: { [key: string]: string | string[] } = {
   ArrowRight: 'moveRight',
   F5: 'complete',
   Delete: 'deleteForward',
-  Home: 'scrollToBeginningOfDocument', // chromium says MoveToBeginningOfLine
-  End: 'scrollToEndOfDocument', // chromium says MoveToEndOfLine
-  PageUp: 'scrollPageUp',
-  PageDown: 'scrollPageDown',
   'Shift+Backspace': 'deleteBackward',
   'Shift+Enter': 'insertNewline',
   'Shift+NumpadEnter': 'insertNewline',
@@ -216,8 +222,6 @@ const sharedEditingCommands: { [key: string]: string | string[] } = {
   'Shift+ArrowLeft': 'moveLeftAndModifySelection',
   'Shift+ArrowRight': 'moveRightAndModifySelection',
   'Shift+F5': 'complete',
-  'Shift+Home': 'moveToBeginningOfDocumentAndModifySelection',
-  'Shift+End': 'moveToEndOfDocumentAndModifySelection',
   'Shift+PageUp': 'pageUpAndModifySelection',
   'Shift+PageDown': 'pageDownAndModifySelection',
   'Shift+Numpad5': 'delete',
@@ -232,6 +236,13 @@ const sharedEditingCommands: { [key: string]: string | string[] } = {
 
 // BAB: copied from Playwright (https://github.com/microsoft/playwright/blob/afae5bef5db1e0e8147a614b9933e31fc56c0076/src/server/macEditingCommands.ts)
 const macEditingCommands: { [key: string]: string | string[] } = {
+  Home: 'scrollToBeginningOfDocument', // chromium says MoveToBeginningOfLine
+  End: 'scrollToEndOfDocument', // chromium says MoveToEndOfLine
+  PageUp: 'scrollPageUp',
+  PageDown: 'scrollPageDown',
+  'Shift+Home': 'moveToBeginningOfDocumentAndModifySelection',
+  'Shift+End': 'moveToEndOfDocumentAndModifySelection',
+
   'Control+Tab': 'selectNextKeyView',
   'Control+Enter': 'insertLineBreak',
   'Control+NumpadEnter': 'insertLineBreak',
@@ -324,6 +335,12 @@ const macEditingCommands: { [key: string]: string | string[] } = {
 // https://github.com/chromium/chromium/blob/c4d3c31083a2e1481253ff2d24298a1dfe19c754/third_party/blink/renderer/core/editing/editing_behavior.cc
 
 const otherOsEditingCommands: { [key: string]: string | string[] } = {
+  Home: 'moveToBeginningOfLine',
+  End: 'moveToEndOfLine',
+  PageUp: 'pageUp',
+  PageDown: 'pageDown',
+  'Shift+Home': 'moveToBeginningOfLineAndModifySelection',
+  'Shift+End': 'moveToEndOfLineAndModifySelection',
   'Control+ArrowLeft': 'moveWordLeft',
   'Control+ArrowRight': 'moveWordRight',
   'Control+Home': 'moveToBeginningOfDocument',

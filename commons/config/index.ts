@@ -10,7 +10,7 @@ export default class UlixeeConfig {
     return this.globalConfig;
   }
 
-  public static isCacheEnabled = process.env.NODE_END === 'production';
+  public static isCacheEnabled = process.env.NODE_ENV === 'production';
 
   private static globalConfigDirectory = Path.join(getDataDirectory(), 'ulixee');
   private static globalConfig: UlixeeConfig;
@@ -36,7 +36,8 @@ export default class UlixeeConfig {
     }
   }
 
-  public save(): Promise<void> {
+  public async save(): Promise<void> {
+    await Fs.promises.mkdir(this.directoryPath, { recursive: true });
     return safeOverwriteFile(this.configPath, JSON.stringify(this.getData(), null, 2));
   }
 
@@ -99,12 +100,11 @@ export default class UlixeeConfig {
     // look up hierarchy from the entrypoint of the script
     let currentPath = Path.dirname(entrypoint);
     do {
+      const configPath = this.hasConfigDirectory(currentPath);
+      if (configPath) return configPath;
       const upDirectory = Path.dirname(currentPath);
       if (upDirectory === currentPath) break;
       currentPath = upDirectory;
-
-      const configPath = this.hasConfigDirectory(currentPath);
-      if (configPath) return configPath;
     } while (currentPath.length && Fs.existsSync(currentPath));
 
     const configPath = this.hasConfigDirectory(workingDirectory);

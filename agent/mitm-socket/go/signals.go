@@ -27,10 +27,8 @@ func RegisterSignals() *Signals {
 	signal.Notify(sigc, os.Interrupt, os.Kill, syscall.SIGINT, syscall.SIGTERM)
 
 	go func() {
-		_, err := fmt.Scanf("disconnect")
-		if err != nil {
-			panic(err)
-		}
+		// Explicit shutdown and EOF from a departing parent both stop the worker.
+		_, _ = fmt.Scanf("disconnect")
 		sigc <- syscall.SIGINT
 	}()
 

@@ -40,6 +40,7 @@ export default class AwaitedPath {
     for (let i = 0; i < path.length; i++) {
       const char = path.charAt(i);
       if (char === '\\') {
+        if (isEscape) pendingString += '\\';
         isEscape = !isEscape;
         continue;
       }

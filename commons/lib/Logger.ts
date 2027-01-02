@@ -33,7 +33,9 @@ class Log implements ILog {
 
   public readonly boundContext: any = {};
   private readonly module: string;
-  private logtimeById: { [parentId: number]: number } = {};
+  // Log ids never repeat. Reuse slots and check the id before reading a timestamp.
+  private static readonly historySize = 4096;
+  private readonly logtimeById: { id: number; time: number }[] = [];
 
   constructor(module: NodeModule, boundContext?: any) {
     this.module = module ? extractPathFromModule(module) : '';
@@ -113,8 +115,9 @@ class Log implements ILog {
     const id = logId;
     const timestamp = new Date();
     const now = timestamp.getTime();
-    const startTime = parentId ? this.logtimeById[parentId] : now;
-    this.logtimeById[id] = now;
+    const parent = parentId ? this.logtimeById[parentId % Log.historySize] : undefined;
+    const startTime = parent && parent.id === parentId ? parent.time : now;
+    this.logtimeById[id % Log.historySize] = { id, time: now };
     const entry: ILogEntry = {
       id,
       sessionId,
@@ -292,7 +295,7 @@ function extractPathFromModule(module: NodeModule): string {
       .replace(/\\/g, '/')
       .replace(/^(.*)[/\\]unblocked[/\\](.+)$/, '$2')
       .replace(/^(.*)[/\\]ulixee[/\\](.+)$/, '$2')
-      .replace(/^(.*)[/\\]@ulixee[/\\](.+)$/, '$2')
+      .replace(/^(.*)[/\\]@(?:ulixee|stag-org)[/\\](.+)$/, '$2')
       .replace(/^(.*)[/\\]commons[/\\](.+)$/, '$2')
       .replace(/^.*[/\\]packages[/\\](.+)$/, '$1');
   }
@@ -324,11 +327,11 @@ export function registerNamespaceMapping(filter: string | undefined = process.en
       if (part === 'ulx*' || part === 'ulx:*') logFilters.namespaces.active.add('*');
     }
   }
-  for (const ns of logFilters.namespaces.active) {
+  function addNamespace(ns: string, target: RegExp[]): void {
     if (ns.includes('ulx:*') || ns.includes('ulx*') || ns === '*') {
-      active.push(/.*/);
+      target.push(/.*/);
     } else if (ns === 'ulx') {
-      active.push(
+      target.push(
         /hero[/-].*/,
         /agent\/.*/,
         /plugins\/.*/,
@@ -337,19 +340,24 @@ export function registerNamespaceMapping(filter: string | undefined = process.en
         /datastore[/-].*/,
         /broker\/.*/,
       );
-      skip.push(/desktop[/-]?.*/, /DevtoolsSessionLogger/);
+      if (target === active && !logFilters.namespaces.active.has('*')) {
+        if (!logFilters.namespaces.active.has('ulx:desktop')) skip.push(/desktop[/-]?.*/);
+        if (!logFilters.namespaces.active.has('ulx:devtools')) skip.push(/DevtoolsSessionLogger/);
+      }
     } else if (ns.includes('ulx:desktop')) {
-      active.push(/desktop[/-]?.*/);
+      target.push(/desktop[/-]?.*/);
     } else if (ns.includes('ulx:mitm')) {
-      active.push(/agent[/-]mitm.*/);
+      target.push(/agent[/-]mitm.*/);
     } else if (ns.includes('ulx:devtools')) {
-      active.push(/DevtoolsSessionLogger/);
+      target.push(/DevtoolsSessionLogger/);
     } else if (ns.includes('hero')) {
-      active.push(/^hero[/-].*/, /net\/.*/);
+      target.push(/^hero[/-].*/, /net\/.*/);
     } else if (ns.includes('datastore')) {
-      active.push(/^datastore[/-].*/, /net\/.*/);
+      target.push(/^datastore[/-].*/, /net\/.*/);
     }
   }
+  for (const ns of logFilters.namespaces.active) addNamespace(ns, active);
+  for (const ns of logFilters.namespaces.inactive) addNamespace(ns, skip);
 }
 
 function isEnabled(modulePath: string): boolean {
@@ -362,8 +370,6 @@ function isEnabled(modulePath: string): boolean {
 
   registerNamespaceMapping(process.env.DEBUG);
   if (modulePath in logFilters.enabledNamesCache) return logFilters.enabledNamesCache[modulePath];
-
-  if (logFilters.namespaces.active.has('*')) return true;
 
   for (const ns of logFilters.skip) {
     if (ns.test(modulePath)) {

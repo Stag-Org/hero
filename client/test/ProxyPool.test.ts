@@ -402,3 +402,88 @@ it('rejects bad options', () => {
   expect(() => new ProxyPool({ proxies: [] })).toThrow('at least one proxy');
   expect(() => new ProxyPool({ proxies: urls, maxSessionsPerProxy: 0 })).toThrow('1 or more');
 });
+
+describe('lease bookkeeping', () => {
+  it.each([false, true])(
+    'does not charge a throwing URL factory to the proxy (queued: %s)',
+    async queued => {
+      const pool = createPool({
+        proxies: [
+          {
+            url: ({ stickyKey }) => {
+              if (!stickyKey) throw new Error('missing key');
+              return urls[0];
+            },
+          },
+        ],
+        maxSessionsPerProxy: 1,
+        acquireTimeoutMs: 0,
+      });
+      const holder = queued ? await pool.acquire({ stickyKey: 'owner' }) : undefined;
+      const bad = expect(pool.acquire()).rejects.toThrow('missing key');
+      holder?.release();
+      await bad;
+      expect(pool.stats()[0]).toMatchObject({ activeSessions: 0, leases: queued ? 1 : 0 });
+      (await pool.acquire({ stickyKey: 'next' })).release();
+    },
+  );
+
+  it('serves a waiting sticky key on another proxy as soon as its proxy rests', async () => {
+    const pool = createPool({
+      proxies: urls.slice(0, 2),
+      maxSessionsPerProxy: 1,
+      failureThreshold: 1,
+    });
+    const request = { stickyKey: 'account' };
+    const holder = await pool.acquire(request);
+    const waiting = pool.acquire(request);
+    holder.report('proxy-error');
+    const immediate = await Promise.race([waiting, Promise.resolve(null)]);
+    holder.release();
+    const next = await waiting;
+    expect(immediate).toBe(next);
+    expect(next.name).toBe(urls[1]);
+    next.release();
+  });
+
+  it('orders LRU leases within a single clock tick without changing public timestamps', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(12345);
+    const pool = createPool({ proxies: urls, strategy: 'least-recently-used' });
+    const leases = await Promise.all(Array.from({ length: 30 }, () => pool.acquire()));
+    expect(pool.stats().map(s => s.leases)).toEqual([10, 10, 10]);
+    expect(pool.stats().map(s => s.lastAcquiredAt?.getTime())).toEqual([12345, 12345, 12345]);
+    for (const lease of leases) lease.release();
+  });
+
+  it('ignores a late verification from before the last rest', async () => {
+    vi.useFakeTimers();
+    const pool = createPool({
+      proxies: [{ url: urls[0], tags: { country: 'DE' } }],
+      verifyExit: 'first-use',
+      cooldownMs: 10,
+      cooldownJitter: 0,
+      failureThreshold: 1,
+    });
+    const old = await pool.acquire();
+    const failing = await pool.acquire();
+    failing.report('proxy-error');
+    failing.release();
+    await vi.advanceTimersByTimeAsync(10);
+    old.exitVerified?.();
+    old.release();
+    const current = await pool.acquire();
+    expect(current.exitCheck).toEqual({ countryCode: 'DE' });
+    current.exitVerified?.();
+    current.release();
+    const verified = await pool.acquire();
+    expect(verified.exitCheck).toBeUndefined();
+    verified.release();
+  });
+});
+
+test('an aborted acquisition never consumes a free slot', async () => {
+  const pool = createPool({ proxies: urls });
+  const controller = new AbortController();
+  controller.abort(new Error('cancelled'));
+  await expect(pool.acquire({ signal: controller.signal })).rejects.toBe(controller.signal.reason);
+});

@@ -58,6 +58,7 @@ export default class MirrorPage extends TypedEventEmitter<{
   public domRecording!: IDomRecording;
 
   private events = new EventSubscriber();
+  private pageEvents = new EventSubscriber();
   private createdPage = false;
   private sessionId?: string;
   private pendingDomChanges: IDomChangeRecord[] = [];
@@ -78,6 +79,7 @@ export default class MirrorPage extends TypedEventEmitter<{
     domRecording: IDomRecording,
     public showChromeInteractions = false,
     private debugLogging = true,
+    private readonly ownsNetwork = false,
   ) {
     super();
     this.setDomRecording(domRecording);
@@ -94,18 +96,19 @@ export default class MirrorPage extends TypedEventEmitter<{
       this.isReady = readyResolvable.promise;
     }
     try {
-      this.events.once(page, 'close', this.close.bind(this));
+      this.pageEvents.close();
+      this.pageEvents.once(page, 'close', this.close.bind(this));
       if (this.debugLogging) {
-        this.events.on(page, 'console', msg => {
+        this.pageEvents.on(page, 'console', msg => {
           this.logger.info('MirrorPage.console', msg);
         });
-        this.events.on(page, 'crashed', msg => {
+        this.pageEvents.on(page, 'crashed', msg => {
           this.logger.info('MirrorPage.crashed', msg);
         });
       }
 
       const promises: (Promise<any> | null)[] = [
-        page.setNetworkRequestInterceptor(this.network.mirrorNetworkRequests),
+        page.setNetworkRequestInterceptor(this.network.mirrorNetworkRequests, true),
       ];
 
       const marker = page as unknown as { [installedScriptsSymbol]?: boolean };
@@ -123,14 +126,18 @@ export default class MirrorPage extends TypedEventEmitter<{
           page.addNewDocumentScript(injectedScript, this.useIsolatedContext),
           // .then(() => page.reload()),
         );
-        marker[installedScriptsSymbol] = true;
       }
       await Promise.all(promises);
+      marker[installedScriptsSymbol] = true;
+      readyResolvable?.resolve();
     } catch (error) {
-      this.logger.error('ERROR creating mirror page', { error });
-      readyResolvable?.reject(error as Error);
-    } finally {
-      if (readyResolvable) readyResolvable.resolve();
+      this.pageEvents.close();
+      if (readyResolvable) {
+        readyResolvable.reject(error as Error, true);
+        this.isReady = null;
+        this.page = null as unknown as Page;
+      }
+      throw error;
     }
   }
 
@@ -162,12 +169,18 @@ export default class MirrorPage extends TypedEventEmitter<{
         });
       }
     } catch (error) {
-      ready.reject(error as Error);
-    } finally {
-      ready.resolve();
-      this.emit('open');
+      this.pageEvents.close();
+      if (this.createdPage && this.page && !this.page.isClosed) {
+        await this.page.close().catch(() => null);
+      }
+      this.createdPage = false;
+      this.page = null as unknown as Page;
+      ready.reject(error as Error, true);
+      this.isReady = null;
+      throw error;
     }
-    return this.isReady;
+    ready.resolve();
+    this.emit('open');
   }
 
   public async replaceDomRecording(domRecording: IDomRecording): Promise<void> {
@@ -252,7 +265,14 @@ export default class MirrorPage extends TypedEventEmitter<{
             url: loadingDocument.url,
           });
         }
-        const loader = await this.page.navigate(loadingDocument.url);
+        // A fragment-only navigation reuses the old document and its node IDs.
+        const target = loadingDocument.url;
+        const current = this.page.mainFrame.url;
+        if (target.includes('#') && current?.split('#')[0] === target.split('#')[0]) {
+          const blank = await this.page.navigate('about:blank');
+          await this.page.mainFrame.waitForLifecycleEvent('DOMContentLoaded', blank.loaderId);
+        }
+        const loader = await this.page.navigate(target);
 
         this.emit('goto', { url: loadingDocument.url, loaderId: loader.loaderId });
         await this.page.mainFrame.waitForLifecycleEvent('DOMContentLoaded', loader.loaderId);
@@ -310,7 +330,10 @@ export default class MirrorPage extends TypedEventEmitter<{
   }
 
   public async close(): Promise<void> {
-    this.loadQueue.stop();
+    this.pageEvents.close();
+    this.loadQueue.reset();
+    this.loadedPaintIndex = -1;
+    this.isReady = null;
     if (this.page && !this.page.isClosed) {
       if (this.createdPage) {
         await this.page.close();
@@ -324,7 +347,7 @@ export default class MirrorPage extends TypedEventEmitter<{
     // release the page; nothing reads it after close
     this.page = null as unknown as Page;
     this.loadedDocument = null;
-    this.network.close();
+    if (this.ownsNetwork) this.network.close();
     this.events.close();
     this.emit('close');
   }
@@ -333,9 +356,17 @@ export default class MirrorPage extends TypedEventEmitter<{
     paintIndex: number,
     nodeId: number,
     frameElementNodePointerId?: number,
+    recordedFrameId?: number,
   ): Promise<{ html: string | null; url: string | undefined }> {
     return await this.load(paintIndex, undefined, async () => {
-      const frame = await this.getFrameWithDomNodeId(frameElementNodePointerId);
+      const path =
+        recordedFrameId === undefined
+          ? undefined
+          : this.domRecording.domNodePathByFrameId?.[recordedFrameId];
+      const frame =
+        path === undefined
+          ? await this.getFrameWithDomNodeId(frameElementNodePointerId)
+          : await this.getFrameByPath(path);
       if (!frame)
         throw new Error(`No frame was found for the frame element (${frameElementNodePointerId}).`);
       const url = frame.url;
@@ -368,13 +399,28 @@ export default class MirrorPage extends TypedEventEmitter<{
     };
   }
 
+  private async getFrameByPath(path: string): Promise<IFrame | undefined> {
+    // Frame element node numbers are local to the containing document.
+    const [root, ...segments] = path.split('_');
+    if (root !== 'main') return undefined;
+    let parent: IFrame = this.page.mainFrame;
+    for (const segment of segments) {
+      const nodeId = Number(segment);
+      if (!Number.isSafeInteger(nodeId) || nodeId <= 0) return undefined;
+      const child = await this.getFrameWithDomNodeId(nodeId, parent.id);
+      if (!child) return undefined;
+      parent = child;
+    }
+    return parent;
+  }
+
   private async getFrameWithDomNodeId(
     frameDomNodeId: number | undefined,
+    parentId?: string,
   ): Promise<IFrame | undefined> {
     if (!frameDomNodeId) return this.page.mainFrame;
     for (const frame of this.page.frames) {
-      // don't check main frame
-      if (!frame.parentId) continue;
+      if (!frame.parentId || (parentId !== undefined && frame.parentId !== parentId)) continue;
 
       try {
         const frameNodePointerId = await frame.getFrameElementNodePointerId();
@@ -444,7 +490,7 @@ export default class MirrorPage extends TypedEventEmitter<{
     for (const paint of domRecording.paintEvents) {
       const existing = this.paintEventByTimestamp[paint.timestamp];
 
-      if (loadedDocument && paint.timestamp > loadedDocument.paintStartTimestamp) {
+      if (loadedDocument && paint.timestamp >= loadedDocument.paintStartTimestamp) {
         if (!nextDocument || paint.timestamp < nextDocument.paintStartTimestamp) {
           this.isLoadedDocumentDirty = true;
         }
@@ -611,10 +657,10 @@ const injectedScript = `(function mirrorInjectedScripts() {
   ${CorePageInjectedScript};
 
   ${pageScripts.DomActions};
+  window.waitForFramesReady = true;
   ${pageScripts.domReplayer};
   ${pageScripts.domReplayerUI};
   
-  window.waitForFramesReady = true;
   window.blockClickAndSubmit = true;
 })();`;
 

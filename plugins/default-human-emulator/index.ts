@@ -98,7 +98,7 @@ export default class DefaultHumanEmulator implements IUnblockedPlugin {
             const millisPerCharacter = this.calculateMillisPerChar();
 
             if ('string' in keyboardCommand) {
-              for (const char of keyboardCommand.string) {
+              for (const char of keyboardCommand.string.replace(/\r\n/g, '\n')) {
                 await runFn(this.getKeyboardCommandWithDelay({ string: char }, millisPerCharacter));
               }
             } else {
@@ -156,6 +156,7 @@ export default class DefaultHumanEmulator implements IUnblockedPlugin {
     }
 
     const retries = 3;
+    let missedTarget: IMouseResult | undefined;
 
     for (let i = 0; i < retries; i += 1) {
       const targetRect = await helper.lookupBoundingRect(mousePosition, {
@@ -183,9 +184,11 @@ export default class DefaultHumanEmulator implements IUnblockedPlugin {
         }
       }
 
-      const targetPoint = helper.createPointInRect(targetRect, {
-        paddingPercent: DefaultHumanEmulator.boxPaddingPercent,
-      });
+      const targetPoint = isMousePositionXY(mousePosition)
+        ? { x: targetRect.x, y: targetRect.y }
+        : helper.createPointInRect(targetRect, {
+            paddingPercent: DefaultHumanEmulator.boxPaddingPercent,
+          });
       await this.moveMouseToPoint(interactionStep, runFn, helper, targetPoint, targetRect.width);
 
       let mouseResultVerifier: (() => Promise<IMouseResult>) | undefined;
@@ -218,6 +221,7 @@ export default class DefaultHumanEmulator implements IUnblockedPlugin {
         const mouseUpResult = await mouseResultVerifier();
 
         if (!mouseUpResult.didClickLocation) {
+          missedTarget = mouseUpResult;
           continue;
         }
       }
@@ -225,6 +229,13 @@ export default class DefaultHumanEmulator implements IUnblockedPlugin {
       return;
     }
 
+    if (missedTarget) {
+      const target = missedTarget.targetNodePreview ?? 'an unknown target';
+      const expected = missedTarget.expectedNodePreview ?? 'the requested element';
+      throw new Error(
+        `"Interaction.${interactionStep.command}" click verification failed after ${retries} attempts. Hit ${target} instead of ${expected}.`,
+      );
+    }
     throw new Error(
       `"Interaction.${interactionStep.command}" element invisible after ${retries} attempts to move it into view.`,
     );
@@ -240,9 +251,11 @@ export default class DefaultHumanEmulator implements IUnblockedPlugin {
       relativeToScrollOffset: interactionStep.relativeToScrollOffset,
       useLastKnownPosition: interactionStep.verification === 'none',
     });
-    const targetPoint = helper.createPointInRect(rect, {
-      paddingPercent: DefaultHumanEmulator.boxPaddingPercent,
-    });
+    const targetPoint = isMousePositionXY(interactionStep.mousePosition)
+      ? { x: rect.x, y: rect.y }
+      : helper.createPointInRect(rect, {
+          paddingPercent: DefaultHumanEmulator.boxPaddingPercent,
+        });
 
     await this.moveMouseToPoint(interactionStep, run, helper, targetPoint, rect.width);
     return targetPoint;

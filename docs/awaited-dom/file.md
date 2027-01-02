@@ -53,7 +53,7 @@ Returns a new <code>Blob</code> object containing the data in the specified rang
  - end `number`. An index into the <code>Blob</code> indicating the first byte that will *not* be included in the new <code>Blob</code> (i.e. the byte exactly at this index is not included). If you specify a negative value, it's treated as an offset from the end of the <code>Blob</code> toward the beginning. For example, -10 would be the 10th from last byte in the <code>Blob</code>. The default value is <code>size</code>.
  - contentType `string`. The content type to assign to the new <code>Blob</code>; this will be the value of its <code>type</code> property. The default value is an empty string.
 
-#### **Returns**: `Promise<Blob>`
+#### **Returns**: [`Promise<Blob>`](./blob.md)
 
 ### .text *()* <div class="specs"><i>W3C</i></div> {#text}
 

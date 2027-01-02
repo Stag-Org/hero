@@ -30,6 +30,7 @@ async function runTool(fn: () => Promise<string | CallToolResult>): Promise<Call
 export default function createHeroMcpServer(options: IHeroMcpOptions = {}): {
   server: McpServer;
   session: HeroMcpSession;
+  closeSession: () => Promise<void>;
 } {
   const session = new HeroMcpSession(options);
   const run = (fn: () => Promise<string | CallToolResult>) => runTool(() => session.enqueue(fn));
@@ -96,9 +97,7 @@ export default function createHeroMcpServer(options: IHeroMcpOptions = {}): {
     'select',
     {
       description:
-        'Choose an option of a select element, by its value or its visible text. It uses the ' +
-        'keyboard (trusted events). Where the keys do not change the select (Chrome on macOS), it ' +
-        'sets the option by script instead and says so: the page then sees untrusted events.',
+        'Select by value or visible text. A single keyboard step uses trusted events. Other choices use script to avoid intermediate changes and report untrusted events.',
       inputSchema: { ref, value: z.string() },
     },
     ({ ref: target, value }) => run(() => session.select(target, value)),
@@ -192,6 +191,8 @@ export default function createHeroMcpServer(options: IHeroMcpOptions = {}): {
     );
   }
 
-  server.server.onclose = () => void session.close().catch(() => null);
-  return { server, session };
+  let closing: Promise<void> | undefined;
+  const closeSession = (): Promise<void> => (closing ??= session.close());
+  server.server.onclose = () => void closeSession().catch(() => null);
+  return { server, session, closeSession };
 }

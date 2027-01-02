@@ -484,14 +484,11 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
     let foundExitIp: string | undefined;
     let lookup: { exitIp: string; location: IGeoIpLocation | null };
     try {
-      lookup = await withTimeout(
-        (async () => {
-          foundExitIp = await this.lookupSessionPublicIp(agent);
-          const ipLocation = await this.lookupSessionLocation(foundExitIp, resolver);
-          return { exitIp: foundExitIp, location: ipLocation };
-        })(),
-        DefaultBrowserEmulator.geoIpLookupTimeoutMs,
-      );
+      lookup = await withTimeout(async signal => {
+        foundExitIp = await this.lookupSessionPublicIp(agent, signal);
+        const ipLocation = await this.lookupSessionLocation(foundExitIp, resolver);
+        return { exitIp: foundExitIp, location: ipLocation };
+      }, DefaultBrowserEmulator.geoIpLookupTimeoutMs);
     } catch (error) {
       if (isUpstreamProxyConnectError(error)) throw error;
       throw new UpstreamProxyExitError(
@@ -565,14 +562,11 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
     let foundPublicIp: string | undefined;
     let lookup: { publicIp: string; location: IGeoIpLocation | null };
     try {
-      lookup = await withTimeout(
-        (async () => {
-          foundPublicIp = await this.lookupSessionPublicIp(agent);
-          const ipLocation = await this.lookupSessionLocation(foundPublicIp, resolver);
-          return { publicIp: foundPublicIp, location: ipLocation };
-        })(),
-        DefaultBrowserEmulator.geoIpLookupTimeoutMs,
-      );
+      lookup = await withTimeout(async signal => {
+        foundPublicIp = await this.lookupSessionPublicIp(agent, signal);
+        const ipLocation = await this.lookupSessionLocation(foundPublicIp, resolver);
+        return { publicIp: foundPublicIp, location: ipLocation };
+      }, DefaultBrowserEmulator.geoIpLookupTimeoutMs);
     } catch (error) {
       const publicIp = foundPublicIp;
       // If the host's own IP can't be looked up (or the lookup hangs), don't make each of the next
@@ -643,6 +637,7 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
       return;
     }
     this.emulationProfile.geolocation = geolocation;
+    this.emulationProfile.isGeolocationInferred = true;
     this.#isGeolocationFromIp = true;
     this.logger.info('Geolocation set from public IP', { publicIp, geolocation });
   }
@@ -691,20 +686,23 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
     return this.#sessionLocation;
   }
 
-  private lookupSessionPublicIp(agent: IHttpSocketAgent): Promise<string> {
+  private lookupSessionPublicIp(agent: IHttpSocketAgent, signal: AbortSignal): Promise<string> {
     // the exit check and the timezone both need it: look it up once per session
-    this.#sessionPublicIp ??= this.lookupSessionPublicIpUncached(agent);
+    this.#sessionPublicIp ??= this.lookupSessionPublicIpUncached(agent, signal);
     return this.#sessionPublicIp;
   }
 
-  private async lookupSessionPublicIpUncached(agent: IHttpSocketAgent): Promise<string> {
+  private async lookupSessionPublicIpUncached(
+    agent: IHttpSocketAgent,
+    signal: AbortSignal,
+  ): Promise<string> {
     const { upstreamProxyUrl, upstreamProxyIpMask } = this.emulationProfile;
     const ipLookupService = upstreamProxyIpMask?.ipLookupService;
 
     if (upstreamProxyUrl) {
       const proxyIp =
         upstreamProxyIpMask?.proxyIp ??
-        (await lookupPublicIp(ipLookupService, agent, upstreamProxyUrl));
+        (await lookupPublicIp(ipLookupService, agent, upstreamProxyUrl, signal));
       const ip = proxyIp?.trim();
       if (!ip) throw new Error("The upstream proxy's exit IP could not be found");
       return ip;
@@ -716,7 +714,7 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
       throw new Error('The public IP of this host could not be looked up. Not retrying yet.');
     }
     // cached by lookupPublicIp after the first success
-    const hostIp = (await lookupPublicIp(ipLookupService))?.trim();
+    const hostIp = (await lookupPublicIp(ipLookupService, undefined, undefined, signal))?.trim();
     if (!hostIp) throw new Error('The public IP of this host could not be found');
     return hostIp;
   }
@@ -758,11 +756,12 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
         emulationProfile.browserEngine = browserEngine;
         emulationProfile.userAgentOption = userAgentOption;
       } catch (e) {
-        if (emulationProfile.customEmulatorConfig?.userAgentSelector) {
-          emulationProfile.logger?.error('Failed to instantiate a default browser engine.', {
+        emulationProfile.logger?.error(
+          'Failed to instantiate a default browser engine. Check installed Chrome packages.',
+          {
             error: e,
-          });
-        }
+          },
+        );
         return false;
       }
     }
@@ -868,10 +867,15 @@ function isHostPublicIpLookupPaused(): boolean {
   return Date.now() - hostPublicIpLookupFailedAt < hostPublicIpRetryDelayMs;
 }
 
-function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
+function withTimeout<T>(run: (signal: AbortSignal) => Promise<T>, timeoutMs: number): Promise<T> {
+  const controller = new AbortController();
+  const promise = run(controller.signal);
   let timer: NodeJS.Timeout;
   const timeout = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(() => reject(new Error(`Timed out after ${timeoutMs}ms`)), timeoutMs);
+    timer = setTimeout(() => {
+      reject(new Error(`Timed out after ${timeoutMs}ms`));
+      controller.abort();
+    }, timeoutMs);
   });
   // if the timeout wins, a later failure of the abandoned promise must not go unhandled
   promise.catch(() => null);

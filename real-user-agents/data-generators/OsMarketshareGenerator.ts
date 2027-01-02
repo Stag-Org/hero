@@ -11,16 +11,23 @@ export default class OsMarketshareGenerator {
     winVersions: IStatcounterMarketshare;
   }) {
     const { macVersions, osVersions, winVersions } = statcounter;
-    const macPct = ['OS X', 'macOS'].reduce((sum, label) => {
-      const values = osVersions.results[label];
-      return sum + (values?.length ? averagePercent(values.map(Number)) : 0);
-    }, 0);
+    for (const report of [macVersions, winVersions]) {
+      if (
+        report.fromMonthYear !== osVersions.fromMonthYear ||
+        report.toMonthYear !== osVersions.toMonthYear
+      )
+        throw new Error('Market share reports cover different months');
+    }
+    const winPct = osVersions.results.Windows.map(Number);
+    const macPct = winPct.map(
+      (_, i) =>
+        Number(osVersions.results['OS X']?.[i] ?? 0) + Number(osVersions.results.macOS?.[i] ?? 0),
+    );
     for (const [rawOsString, rawValues] of Object.entries(macVersions.results)) {
       const id = extractOsId(rawOsString);
       this.byId[id] = (this.byId[id] ?? 0) + extractMarketshare(rawValues, macPct);
     }
 
-    const winPct = averagePercent(osVersions.results.Windows.map(s => Number(s)));
     for (const [rawOsString, rawValues] of Object.entries(winVersions.results)) {
       const id = extractOsId(rawOsString);
       this.byId[id] = (this.byId[id] ?? 0) + extractMarketshare(rawValues, winPct);
@@ -50,8 +57,10 @@ function extractOsId(rawOsString: string): string {
   return createOsId({ name, version });
 }
 
-function extractMarketshare(rawValues: string[], osPct: number): number {
-  const percents = rawValues.map(x => (Number(x) * osPct) / 100);
+function extractMarketshare(rawValues: string[], osPct: number[]): number {
+  if (rawValues.length !== osPct.length || !osPct.length)
+    throw new Error('Incomplete monthly data');
+  const percents = rawValues.map((x, i) => (Number(x) * osPct[i]) / 100);
   return averagePercent(percents);
 }
 
@@ -73,6 +82,8 @@ function extractVersion(osString: string, osName: string): IOperatingSystemVersi
     };
   }
 
-  const [majorVersion, minorVersion] = versionString.split('.');
+  // Statcounter can combine a marketing name and a numeric release, e.g. Big Sur 10.16.
+  const release = versionString.match(/(?:^|\s)(\d+\.\d+)$/)?.[1] ?? versionString;
+  const [majorVersion, minorVersion] = release.split('.');
   return createOsVersion(osName, majorVersion, minorVersion ?? '0');
 }

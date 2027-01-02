@@ -149,9 +149,16 @@ export async function runAssignments(
   userAgentsToTestPath: string,
   dataDir: string,
   concurrency: number,
+  assignmentType?: 'OverTime',
 ): Promise<void> {
   await Fs.promises.rm(dataDir, { recursive: true, force: true });
-  await new AssignmentRunner(factory, userAgentsToTestPath, dataDir, concurrency).run();
+  await new AssignmentRunner(
+    factory,
+    userAgentsToTestPath,
+    dataDir,
+    concurrency,
+    assignmentType,
+  ).run();
 }
 
 export interface IDoubleAgentResult {

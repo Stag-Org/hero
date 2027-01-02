@@ -38,3 +38,20 @@ test('rejected listeners reach the error handler', async () => {
   emitter.emit('tick');
   await expect(observed).resolves.toBe(error);
 });
+
+test('breaking out of a queue iterator releases subscriptions without an external emitter', async () => {
+  const queue = new Queue<number>();
+  const stopped = vi.spyOn(queue, 'stop');
+  const consume = (async () => {
+    for await (const value of queue.toGenerator()) {
+      expect(value).toBe(42);
+      break;
+    }
+  })();
+  await queue.run(async () => 42);
+  await consume;
+  for (const name of ['run-completed', 'run-error', 'idle', 'stopped'] as const) {
+    expect(queue.listenerCount(name)).toBe(0);
+  }
+  expect(stopped).toHaveBeenCalledTimes(1);
+});

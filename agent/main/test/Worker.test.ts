@@ -86,9 +86,7 @@ describe('Worker test', () => {
     expect(await worker.evaluate('1+1')).toBe(2);
   });
 
-  // TODO re-enabled when runtime enabled or we have new console logging logic
-  // biome-ignore lint/suspicious/noSkippedTests: skipped on purpose
-  it.skip('should report errors', async () => {
+  it('should report errors', async () => {
     const errorPromise = new Promise<{ error: Error }>(resolve => page.on('page-error', resolve));
     await page.evaluate(
       `(() => {
@@ -201,6 +199,40 @@ describe('Worker test', () => {
       })();`);
     const request = await requestPromise;
     expect(request.resource.url.href).toBe(url);
+  });
+
+  it('forwards shared worker requests after its first page closes', async () => {
+    server.setRoute('/shared-fetch.js', (_req, res) => {
+      res.setHeader('Content-Type', 'text/javascript');
+      res.end(`onconnect = event => {
+        const port=event.ports[0];
+        port.onmessage = async () => { await fetch('/worker-tail'); port.postMessage('done'); };
+        port.postMessage('ready');
+      };`);
+    });
+    server.setRoute('/worker-tail', (_req, res) => res.end('ok'));
+    const other = await context.newPage();
+    try {
+      for (const owner of [page, other]) {
+        await owner.goto(server.emptyPage);
+        await owner.evaluate(`new Promise(resolve=>{
+          window.shared = new SharedWorker('/shared-fetch.js');
+          window.shared.port.onmessage=()=>resolve(true);
+        })`);
+      }
+      await page.close();
+      const seen = vi.fn();
+      other.on('resource-will-be-requested', e => {
+        if (e.resource.url.pathname === '/worker-tail') seen();
+      });
+      await other.evaluate(`new Promise(resolve=>{
+        window.shared.port.onmessage=()=>resolve(true);
+        window.shared.port.postMessage('go');
+      })`);
+      await vi.waitFor(() => expect(seen).toHaveBeenCalledOnce());
+    } finally {
+      await other.close();
+    }
   });
 
   it('should survive shared worker restart', async () => {

@@ -8,13 +8,19 @@ import { IIpLocation } from './compareLocation';
  * no time zone), or the flat layout of the ip-location-db packages (country_code, longitude, timezone).
  */
 export default class GeoIpDatabase {
-  private reader: Promise<Reader<CityResponse>>;
+  private reader?: Promise<Reader<CityResponse>>;
 
   constructor(private readonly path: string) {}
 
   public async lookup(address: string): Promise<IIpLocation | null> {
     if (!isIP(address)) return null;
-    this.reader ??= Fs.promises.readFile(this.path).then(x => new Reader<CityResponse>(x));
+    this.reader ??= Fs.promises
+      .readFile(this.path)
+      .then(x => new Reader<CityResponse>(x))
+      .catch(error => {
+        this.reader = undefined;
+        throw error;
+      });
     const reader = await this.reader;
     // an IPv4-only database has no place to look up an IPv6 address
     if (isIP(address) === 6 && reader.metadata.ipVersion === 4) return null;

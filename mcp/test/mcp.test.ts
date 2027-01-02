@@ -10,7 +10,7 @@ import { Dns, IDnsEntry } from '@stag-org/unblocked-agent-mitm/lib/Dns';
 import createHeroMcpServer from '../lib/createServer';
 import startHttpServer from '../lib/httpServer';
 import HeroMcpSession, { IHeroMcpOptions } from '../lib/HeroMcpSession';
-import { htmlToMarkdown } from '../lib/markdown';
+import { htmlToMarkdown, pageToMarkdown } from '../lib/markdown';
 
 let koaServer: ITestKoaServer;
 let baseUrl: string;
@@ -228,10 +228,6 @@ test('a snapshot ref stays valid after an unrelated DOM change', async () => {
   expect(await call(client, 'click', { ref: target })).toContain('Second page');
 });
 
-// On macOS, arrow keys open a closed select's menu instead of changing its value, so select sets
-// the option by script there (#151) and the page sees untrusted events
-const keysChangeSelects = process.platform !== 'darwin';
-
 describe('select', () => {
   test('type and select act on the right elements', async () => {
     const { client, session } = await connectWithSession();
@@ -249,9 +245,9 @@ describe('select', () => {
     await call(client, 'click', { ref: refOf(snapshot, 'Go') });
     const hero = await session.getHero();
     expect(await hero.document.querySelector('#out').textContent).toBe('hero mcp|l|true');
-    // one arrow key per step (Small to Large is two), each with its own input and change event
+    // The page must only see the final choice, never the intermediate Medium.
     expect(await hero.document.querySelector('#events').textContent).toBe(
-      keysChangeSelects ? 'input:true change:true '.repeat(2) : 'input:false change:false ',
+      'input:false change:false ',
     );
     await expect(call(client, 'select', { ref: size, value: 'Huge' })).rejects.toThrow(
       'Options: Small | Medium | Large',
@@ -539,6 +535,13 @@ test('the HTTP transport refuses a connection without the token', async () => {
       body: JSON.stringify(initialize),
     });
   expect((await post({})).status).toBe(401);
+  const malformed = await fetch(http.url, {
+    method: 'POST',
+    headers: { authorization: 'Bearer ' + token },
+    body: '{',
+  });
+  expect(malformed.status).toBe(400);
+  expect(await malformed.json()).toMatchObject({ error: { code: -32700 } });
   expect((await post({ authorization: 'Bearer wrong-token-of-the-same-size!!' })).status).toBe(401);
 
   const client = new Client({ name: 'test', version: '1.0.0' });
@@ -577,4 +580,13 @@ test('Markdown lists use one space after the marker and keep numbering', () => {
       '<ul><li>a<ul><li>b</li></ul></li><li>c</li></ul><ol start="3"><li>x</li><li>y</li></ol>',
     ),
   ).toBe('- a\n  - b\n- c\n\n3. x\n4. y');
+});
+
+test('preserves code whitespace, table data and hard output limits', () => {
+  expect(htmlToMarkdown('<pre><span>a</span>\n\n\nb</pre>')).toContain('a\n\n\nb');
+  expect(htmlToMarkdown('<table><tr><td>x</td><td>y</td></tr></table>')).toContain('| x | y |');
+  for (const limit of [0, 1, 10, 50]) {
+    const result = pageToMarkdown({ html: 'a'.repeat(60), title: '', url: '', source: '' }, limit);
+    expect(result.length).toBeLessThanOrEqual(limit);
+  }
 });

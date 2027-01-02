@@ -141,7 +141,6 @@ export function extractPolyfillFilename(dataDir: string, prefix: string): string
   const localOsMeta = BrowserData.localOsMeta;
   if (!filenameMap) {
     filenameMap = {};
-    polyfillFilesByDatadir[cacheKey] = filenameMap;
     const pattern = new RegExp(`^${prefix}-([a-z-]+)(-([0-9-]+))?\\.json$`);
     for (const filename of Fs.readdirSync(dataDir)) {
       const matches = filename.match(pattern);
@@ -151,6 +150,7 @@ export function extractPolyfillFilename(dataDir: string, prefix: string): string
       filenameMap[osName] = filenameMap[osName] || {};
       filenameMap[osName][osVersion || 'ALL'] = filename;
     }
+    polyfillFilesByDatadir[cacheKey] = filenameMap;
   }
 
   if (!filenameMap[localOsMeta.name]) {

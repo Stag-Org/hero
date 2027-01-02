@@ -75,9 +75,10 @@ export default abstract class Plugin {
     const flags: IResultFlag[] = [];
     const checkType = profileCountOverTime ? CheckType.OverTime : CheckType.Individual;
     const checksBySignature: { [signature: string]: BaseCheck } = {};
-    const checksById: { [id: string]: BaseCheck } = {};
+    const checksById = new Map<string,Set<string>>();
     for (const check of checks) {
-      checksById[check.id] = check;
+      if(!checksById.has(check.id)) checksById.set(check.id,new Set());
+      checksById.get(check.id).add(check.signature);
       checksBySignature[check.signature] = check;
     }
     const layer = this.layers.find(x => x.key === layerKey);
@@ -89,6 +90,12 @@ export default abstract class Plugin {
       );
     });
 
+    const expected = new Set<string>();
+    for (const bucket of probeBuckets) {
+      for (const probe of bucket.probes) {
+        if (probe.checkType === checkType) expected.add(probe.check.signature);
+      }
+    }
     // A probe that only some of this user agent's reference profiles made (several machines) is optional: missing
     // it is fine as long as the tested browser matches another probe of the same check.
     const matchedCheckIds = new Set<string>();
@@ -99,7 +106,7 @@ export default abstract class Plugin {
         if (probe.checkType !== checkType) continue;
         if (
           isOptional &&
-          !checksById[probe.check.id] &&
+          !checksById.has(probe.check.id) &&
           probeBucket.absentCheckIds?.[userAgentId]?.includes(probe.check.id)
         )
           continue;
@@ -111,7 +118,11 @@ export default abstract class Plugin {
           matchedCheckIds.add(probe.check.id);
           continue;
         }
-        const invalidCheckSignature = checksById[probe.check.id]?.signature ?? '[None Provided]';
+        const observed = checksById.get(probe.check.id);
+        // Other members of a multi-valued check are not evidence against the missing value.
+        const onlyValue = observed?.size === 1 ? observed.values().next().value : undefined;
+        const invalidCheckSignature = toCheck?.signature ??
+          (onlyValue && !expected.has(onlyValue) ? onlyValue : '[None Provided]');
         const flag: IResultFlag = {
           pluginId: this.id,
           userAgentId,

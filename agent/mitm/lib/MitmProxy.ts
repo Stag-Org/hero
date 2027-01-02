@@ -72,20 +72,33 @@ export default class MitmProxy {
     this.options = options;
     this.certificateGenerator = options.certificateGenerator;
 
-    this.httpServer = http.createServer({ insecureHTTPParser: true });
+    // Bound the loopback upload window separately from slow header delivery.
+    const httpOptions = {
+      insecureHTTPParser: true,
+      requestTimeout: 30 * 60_000,
+      maxHeaderSize: 64 * 1024,
+    };
+    this.httpServer = http.createServer(httpOptions);
     this.events.on(this.httpServer, 'connect', this.onHttpConnect.bind(this));
-    this.events.on(this.httpServer, 'clientError', this.onClientError.bind(this, false));
+    this.events.on(this.httpServer, 'clientError', this.onClientError.bind(this));
     this.events.on(this.httpServer, 'request', this.onHttpRequest.bind(this, false));
     this.events.on(this.httpServer, 'upgrade', this.onHttpUpgrade.bind(this, false));
 
-    this.httpsServer = https.createServer({ insecureHTTPParser: true });
+    this.httpsServer = https.createServer(httpOptions);
     this.events.on(this.httpsServer, 'connect', this.onHttpConnect.bind(this));
     this.events.on(this.httpsServer, 'request', this.onHttpRequest.bind(this, true));
     this.events.on(this.httpsServer, 'upgrade', this.onHttpUpgrade.bind(this, true));
 
-    this.http2Server = http2.createSecureServer({ allowHTTP1: true });
+    this.http2Server = http2.createSecureServer({ allowHTTP1: true, maxHeaderListPairs: 512 });
     this.events.on(this.http2Server, 'session', this.onHttp2Session.bind(this));
-    this.events.on(this.http2Server, 'sessionError', this.onClientError.bind(this, true));
+    this.events.on(this.http2Server, 'sessionError', (error: Error) => {
+      // The second argument is a session. Node owns shutdown of its underlying socket.
+      if ((error as NodeJS.ErrnoException).code !== 'ECONNRESET')
+        log.error('Mitm.Http2.SessionError', {
+          sessionId: this.isolatedProxyForSessionId ?? null,
+          error,
+        });
+    });
     this.events.on(this.http2Server, 'request', this.onHttpRequest.bind(this, true));
     this.events.on(this.http2Server, 'upgrade', this.onHttpUpgrade.bind(this, true));
   }
@@ -151,6 +164,10 @@ export default class MitmProxy {
   /////// RequestSessions //////////////////////////////////////////////////////////////////////////////////////////////
 
   public registerSession(session: RequestSession, isDefault: boolean): void {
+    if (this.isClosing || session.isClosing) {
+      if (isDefault) this.close();
+      throw new CanceledPromiseError('Cannot register a closed request session or proxy');
+    }
     const { sessionId } = session;
     this.sessionById[sessionId] = session;
     this.sessionIdByProxyPassword.set(session.proxyPassword, sessionId);
@@ -178,9 +195,14 @@ export default class MitmProxy {
   }
 
   protected async listen(): Promise<this> {
-    await startServer(this.httpServer, this.options.port ?? 0);
-    await startServer(this.httpsServer);
-    await startServer(this.http2Server);
+    try {
+      await startServer(this.httpServer, this.options.port ?? 0);
+      await startServer(this.httpsServer);
+      await startServer(this.http2Server);
+    } catch (error) {
+      this.close();
+      throw error;
+    }
 
     // don't listen for errors until server already started
     this.events.on(this.httpServer, 'error', this.onGenericHttpError.bind(this, false));
@@ -207,7 +229,11 @@ export default class MitmProxy {
     }
 
     const requestSession = this.sessionById[sessionId];
-    if (requestSession?.isClosing) return;
+    if (requestSession?.isClosing) {
+      proxyToClientResponse.writeHead(503);
+      proxyToClientResponse.end();
+      return;
+    }
 
     if (!requestSession) {
       log.warn('MitmProxy.RequestWithoutSession', {
@@ -300,7 +326,7 @@ export default class MitmProxy {
         clientToProxyRequest,
       });
     } catch (error) {
-      this.onClientError(false, error as Error, socket);
+      this.onClientError(error as Error, socket);
     }
   }
 
@@ -405,7 +431,7 @@ export default class MitmProxy {
       );
       this.serverConnects.add(proxyConnection);
       proxyConnection.on('error', error => {
-        this.onConnectError(request.url, 'ProxyToProxy.ConnectError', error);
+        connectedPromise.reject(error, true);
         if (!socket.destroyed && socket.writable && socket.readable) {
           socket.destroy(error);
         }
@@ -414,10 +440,18 @@ export default class MitmProxy {
       proxyConnection.once('end', () => this.serverConnects.delete(proxyConnection));
       socket.once('end', () => this.serverConnects.delete(socket));
 
-      proxyConnection.once('close', () => destroyConnection(socket));
+      proxyConnection.once('close', () => {
+        connectedPromise.reject(new CanceledPromiseError('Loopback connection closed'), true);
+        this.serverConnects.delete(proxyConnection);
+        destroyConnection(socket);
+      });
       socket.once('close', () => destroyConnection(proxyConnection));
 
       await connectedPromise;
+      if (this.isClosing || proxyConnection.destroyed || socket.destroyed) {
+        destroyConnection(proxyConnection);
+        return;
+      }
       this.registerProxySession(proxyConnection, sessionId);
 
       socket.setNoDelay(true);
@@ -486,12 +520,11 @@ export default class MitmProxy {
     }
   }
 
-  private onClientError(isHttp2: boolean, error: Error, socket: net.Socket): void {
+  private onClientError(error: Error, socket: net.Socket): void {
     if ((error as any).code === 'ECONNRESET' || !socket.writable) {
       return;
     }
-    const kind = isHttp2 ? 'Http2.SessionError' : 'Http.ClientError';
-    log.error(`Mitm.${kind}`, {
+    log.error('Mitm.Http.ClientError', {
       sessionId: this.isolatedProxyForSessionId ?? null,
       error,
       socketAddress: socket.address(),

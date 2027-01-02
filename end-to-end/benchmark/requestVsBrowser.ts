@@ -1,7 +1,7 @@
 /**
  * Time and memory to load the same pages through the browser (hero.goto) and through hero.request in a
  * browserless session. Run after a build:
- * `ULX_MITM_ALLOW_INSECURE=true node build/end-to-end/benchmark/requestVsBrowser.js [pages]`
+ * `ULX_MITM_ALLOW_INSECURE=true node end-to-end/benchmark/requestVsBrowser.js [pages]`
  * (the local server has a self-signed certificate).
  *
  * The pages come from a local HTTP/2 server, so the numbers measure Hero's own cost, not the network. Each page
@@ -16,6 +16,8 @@ import TransportBridge from '@stag-org/net/lib/TransportBridge';
 // biome-ignore lint/correctness/noUndeclaredDependencies: a benchmark, which uses the test helpers like the tests do
 import { Helpers } from '@stag-org/hero-testing';
 
+import { formatMeasurement, readMeasurement } from './measurement';
+
 const pageCount = Number(process.argv[2] ?? 100);
 // each mode runs in its own process, so the browser run's memory doesn't count against the request run
 const onlyMode = process.argv[3] as 'browser' | 'request' | undefined;
@@ -25,11 +27,15 @@ async function main(): Promise<void> {
   if (!onlyMode) {
     const results: Record<string, unknown> = {};
     for (const mode of ['browser', 'request']) {
-      const output = execFileSync(process.execPath, [__filename, String(pageCount), mode], {
-        encoding: 'utf8',
-        stdio: ['ignore', 'pipe', 'ignore'],
-      });
-      results[mode] = JSON.parse(output.slice(output.indexOf('{')));
+      const output = execFileSync(
+        process.execPath,
+        [__filename, String(pageCount), mode, '--report'],
+        {
+          encoding: 'utf8',
+          stdio: ['ignore', 'pipe', 'inherit'],
+        },
+      );
+      results[mode] = readMeasurement(output);
     }
     // biome-ignore lint/suspicious/noConsole: prints to the console on purpose
     console.log(
@@ -97,7 +103,7 @@ async function main(): Promise<void> {
   });
 
   // biome-ignore lint/suspicious/noConsole: prints to the console on purpose
-  console.log(JSON.stringify(result));
+  console.log(process.argv[4] === '--report' ? formatMeasurement(result) : JSON.stringify(result));
   await connectionToCore.disconnect();
   await core.close();
   server.close();

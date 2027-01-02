@@ -51,7 +51,7 @@ Configurations include:
   - positionX? `number`. Optional override browser X position on screen in pixels (minimum 0, maximum 10000000).
   - positionY? `number`. Optional override browser Y position on screen in pixels (minimum 0, maximum 10000000).
   - upstreamProxyUrl `string`. A socks5 or http proxy url (and optional auth) to use for all HTTP requests in this session. The optional "auth" should be included in the UserInfo section of the url, eg: `http://username:password@proxy.com:80`.
-  - upstreamProxyUseSystemDns `boolean`. A variable to indicate DNS should be resolved on the host machine. By default, if a proxy is used, hosts will be resolved by the remote proxy.
+  - upstreamProxyUseLocalDns `boolean`. A variable to indicate DNS should be resolved on the host machine. By default, if a proxy is used, hosts will be resolved by the remote proxy.
   - upstreamProxyIpMask `object`. Optional settings to mask the Public IP Address of a host machine when using a proxy. This is used by the default BrowserEmulator to mask WebRTC IPs.
   - ipLookupService `string`. The URL of an http based IpLookupService.
   - proxyIp `string`. The optional IP address of your proxy, if known ahead of time.
@@ -223,17 +223,6 @@ runFn({ command: 'click', mousePosition: [150, 150], delayMillis: 25 });
 - interactions: [`IInteractionGroup[]`](./agent/interact/IInteractions.ts). A group of steps that are used to control the browser. Steps are things like Click on an Element, Move the Mouse to Coordinates, etc.
 - runFn: `function(interaction: IInteractionStep)`. A provided function that will perform the final interaction with the webpage.
 - helper: [`IInteractionsHelper`](./agent/interact/IInteractionsHelper.ts). A series of utility functions to calculate points and DOM Node locations.
-
-#### beforeEachInteractionStep(step, isMouseCommand)
-
-A callback run before each interaction step.
-
-- interactionStep: [`IInteractionStep`](./agent/interact/IInteractions.ts). The step being performed: things like Click on an Element, Move the Mouse to Coordinates, etc.
-- isMouseCommand: `boolean`. Is this a mouse interaction step?
-
-#### afterInteractionGroups()
-
-A callback run after all interaction groups from a single `playInteractions` have completed.
 
 #### adjustStartingMousePoint(point, helper)
 

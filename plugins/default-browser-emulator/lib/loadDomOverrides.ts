@@ -52,10 +52,6 @@ export default function loadDomOverrides(
     registerWorkerOverride: true,
   });
 
-  domOverrides.addOverrideAndUseConfig(InjectedScript.JSON_STRINGIFY, undefined, {
-    registerWorkerOverride: true,
-  });
-
   domOverrides.addOverrideAndUseConfig(InjectedScript.MEDIA_DEVICES_PROTOTYPE_ENUMERATE_DEVICES, {
     groupId: deviceProfile.videoDevice?.groupId,
     deviceId: deviceProfile.videoDevice?.deviceId,

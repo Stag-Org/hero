@@ -84,6 +84,9 @@ tsconfig*
     if (finalPackageJson.scripts && !overridesJson.scripts) {
       for (const [key, value] of Object.entries(finalPackageJson.scripts)) {
         if (
+          (isDist &&
+            !finalPackageJson.private &&
+            (key === 'update' || key.startsWith('update:'))) ||
           key.startsWith('watch') ||
           key.startsWith('build') ||
           (!finalPackageJson.private && (key.startsWith('tsc') || key.startsWith('lint')))

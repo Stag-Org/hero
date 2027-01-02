@@ -79,6 +79,8 @@ function movementsToTargets(events: IRecordedEvent[]): IMovement[] {
   const movements: IMovement[] = [];
   let points: { t: number; x: number; y: number }[] = [];
   for (const e of events) {
+    // Motion during the preceding press does not belong to the next movement.
+    if (e.type === 'mouseup') points = [];
     if (e.type === 'pointermove' && e.pointerType !== 'touch') {
       points.push({ t: e.t, x: e.clientX, y: e.clientY });
     }
@@ -86,6 +88,8 @@ function movementsToTargets(events: IRecordedEvent[]): IMovement[] {
       if (String(e.target).startsWith('target-') && points.length > 2) {
         const first = points[0];
         const last = { t: e.t, x: e.clientX, y: e.clientY };
+        // Measure the same endpoints in both the path and straight-line distances.
+        points.push(last);
         let pathLength = 0;
         let peakSpeed = 0;
         let peakSpeedT = first.t;
@@ -208,7 +212,7 @@ export function summarize(recording: IInputRecording): IFeatures {
   features['movement during press px'] = fmtQ(pressMoves, 1);
   features['pointerdown pressure'] = topValues(byType('pointerdown').map(e => e.pressure));
   features['click detail'] = topValues(byType('click').map(e => e.detail));
-  const dbl = byType('dblclick')[0];
+  const dbl = byType('dblclick').find(e => e.target === 'dbl');
   if (dbl) {
     const downs = events.filter(e => e.type === 'mousedown' && e.target === 'dbl' && e.t <= dbl.t);
     const ups = events.filter(e => e.type === 'mouseup' && e.target === 'dbl' && e.t <= dbl.t);

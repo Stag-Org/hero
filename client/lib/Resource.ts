@@ -142,7 +142,7 @@ export default class Resource {
     const startStack = new Error('').stack!.slice(8); // "Error: \n" is 8 chars
     const resourceFilter = { url: filter.url, type: filter.type };
     const resourceOptions: IWaitForResourceOptions = {
-      sinceCommandId: options?.sinceCommandId,
+      sinceCommandId: options?.sinceCommandId ?? coreTab.commandQueue.lastCommandId,
       timeoutMs: 2e3,
       throwIfTimeout: false,
     };
@@ -150,51 +150,68 @@ export default class Resource {
     let isComplete = false;
     const done = (): boolean => (isComplete = true);
 
-    do {
-      try {
-        const waitForResourcePromise = coreTab.waitForResources(resourceFilter, resourceOptions);
-        const foundResources = await timer.waitForPromise(
-          waitForResourcePromise,
-          'Timeout waiting for Resource(s)',
-        );
-        resourceOptions.sinceCommandId = coreTab.commandQueue.lastCommandId;
+    try {
+      do {
+        try {
+          if (timer.timeoutMillis > 0) timer.throwIfExpired('Timeout waiting for Resource(s)');
+          const remaining =
+            timer.timeoutMillis > 0
+              ? Math.max(1, Math.ceil(timer.timeoutMillis - timer.elapsedMillis()))
+              : 2000;
+          const waitForResourcePromise = coreTab.waitForResources(resourceFilter, {
+            ...resourceOptions,
+            timeoutMs: Math.min(2000, remaining),
+            excludeResourceIds: [...idsSeen],
+          });
+          const foundResources = await timer.waitForPromise(
+            waitForResourcePromise,
+            'Timeout waiting for Resource(s)',
+          );
+          // A stopped queue returns null. A concurrent command can observe a
+          // different resource between polls, so keep the original cursor.
+          if (!foundResources) break;
 
-        for (const resourceMeta of foundResources) {
-          if (idsSeen.has(resourceMeta.id)) continue;
-          idsSeen.add(resourceMeta.id);
+          for (const resourceMeta of foundResources) {
+            if (idsSeen.has(resourceMeta.id)) continue;
+            idsSeen.add(resourceMeta.id);
 
-          const resource = createResource(Promise.resolve(coreTab), resourceMeta);
+            const resource = createResource(Promise.resolve(coreTab), resourceMeta);
 
-          let shouldInclude = true;
+            let shouldInclude = true;
 
-          if (filter.filterFn) {
-            // resources can trigger commandQueue functions, so time them out
-            shouldInclude = await timer.waitForPromise(
-              Promise.resolve(filter.filterFn(resource, done)),
-              'Timeout waiting for waitResource.filterFn',
-            );
+            if (filter.filterFn) {
+              // resources can trigger commandQueue functions, so time them out
+              shouldInclude = await timer.waitForPromise(
+                Promise.resolve(filter.filterFn(resource, done)),
+                'Timeout waiting for waitResource.filterFn',
+              );
+            }
+
+            if (shouldInclude) resources.push(resource);
+
+            if (isComplete) break;
           }
-
-          if (shouldInclude) resources.push(resource);
-
-          if (isComplete) break;
-        }
-      } catch (err) {
-        if (err instanceof TimeoutError) {
-          if (options?.throwIfTimeout === false) {
-            return resources;
+        } catch (err) {
+          if (err instanceof TimeoutError) {
+            if (options?.throwIfTimeout === false) {
+              return resources;
+            }
           }
+          if (err instanceof Error) {
+            coreTab.commandQueue.appendTrace(err, startStack);
+            coreTab.commandQueue.decorateErrorStack(err);
+          }
+          throw err;
         }
-        coreTab.commandQueue.appendTrace(err as Error, startStack);
-        coreTab.commandQueue.decorateErrorStack(err as Error);
-        throw err;
-      }
 
-      // if no filter callback provided, break after 1 found
-      if (!filter.filterFn && resources.length) {
-        done();
-      }
-    } while (!isComplete);
+        // if no filter callback provided, break after 1 found
+        if (!filter.filterFn && resources.length) {
+          done();
+        }
+      } while (!isComplete);
+    } finally {
+      timer.clear();
+    }
 
     return resources;
   }

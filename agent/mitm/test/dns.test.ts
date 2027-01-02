@@ -104,9 +104,9 @@ describe('basic', () => {
     const spy = vi.spyOn<any, any>(dns, 'lookupDnsEntry');
     const ip = await dns.lookupIp(domain);
     expect(ip).toBeTruthy();
-    expect(Dns.dnsEntries.get(domain)!.isResolved).toBeTruthy();
+    expect(dns['entries'].get(domain)!.isResolved).toBeTruthy();
 
-    const cached = await Dns.dnsEntries.get(domain)!.promise;
+    const cached = await dns['entries'].get(domain)!.promise;
     expect(cached.aRecords).toHaveLength(3);
 
     const ip2 = await dns.lookupIp(domain);
@@ -131,9 +131,9 @@ describe('basic', () => {
 
     const ip = await dns.lookupIp(domain);
     expect(ip).toBeTruthy();
-    expect(Dns.dnsEntries.get(domain)!.isResolved).toBeTruthy();
+    expect(dns['entries'].get(domain)!.isResolved).toBeTruthy();
 
-    const cached = await Dns.dnsEntries.get(domain)!.promise;
+    const cached = await dns['entries'].get(domain)!.promise;
     expect(cached.aRecords).toHaveLength(1);
     expect(lookupSpy).toHaveBeenCalledTimes(1);
     expect(systemLookupSpy).toHaveBeenCalledTimes(1);

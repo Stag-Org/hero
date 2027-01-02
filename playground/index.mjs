@@ -34,7 +34,6 @@ const {
   INodeList,
   IHTMLCollection,
   Core,
-  defaults,
   HeroReplay,
   DetachedElement,
   ProxyPool,
@@ -77,7 +76,6 @@ export {
   INodeList,
   IHTMLCollection,
   Core,
-  defaults,
   HeroReplay,
   DetachedElement,
   ProxyPool,
@@ -86,4 +84,5 @@ export {
   HttpResponse,
 };
 
+export const defaults = cjsImport.default.defaults;
 export default cjsImport.default;

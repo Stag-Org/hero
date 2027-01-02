@@ -3,7 +3,12 @@
 #   install-hero.sh <version or dist-tag>
 set -euo pipefail
 
-version="${1:-latest}"
+# Resolve a moving dist-tag once before selecting the Chrome installer or any Hero packages.
+version="$(pnpm view "@stag-org/hero@${1:-latest}" version)"
+if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$ ]]; then
+  echo "Expected one published Hero version, got '$version'" >&2
+  exit 1
+fi
 
 # The Chrome package Hero's agent depends on (@stag-org/chrome-N-0) changes with the Hero version
 chrome=$(pnpm view "@stag-org/unblocked-agent@$version" dependencies --json | node -e '

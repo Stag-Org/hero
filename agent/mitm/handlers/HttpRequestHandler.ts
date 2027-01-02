@@ -1,6 +1,7 @@
 import { CanceledPromiseError } from '@stag-org/commons/interfaces/IPendingWaitEvent';
 import Log, { hasBeenLoggedSymbol } from '@stag-org/commons/lib/Logger';
 import * as http from 'http';
+import { Readable } from 'stream';
 import { ClientHttp2Stream, constants, Http2ServerRequest, Http2ServerResponse } from 'http2';
 import { CertificateError } from '@stag-org/unblocked-agent-mitm-socket';
 import IMitmRequestContext, { IMitmRequestStart } from '../interfaces/IMitmRequestContext';
@@ -42,6 +43,11 @@ export default class HttpRequestHandler extends BaseHttpHandler {
         return;
       }
       this.forwardEarlyHints(proxyToServerRequest);
+      if (this.context.isServerHttp2) {
+        this.context.events.once(proxyToServerRequest as ClientHttp2Stream, 'trailers', headers => {
+          this.context.responseTrailers = headers;
+        });
+      }
 
       type HttpServerResponse = [
         response: NonNullable<IMitmRequestContext['serverToProxyResponse']>,
@@ -131,6 +137,7 @@ export default class HttpRequestHandler extends BaseHttpHandler {
   }
 
   protected onError(kind: string, error: Error): void {
+    if (this.context.didFailIntercept) return;
     const isCanceled = error instanceof CanceledPromiseError;
 
     const url = this.context.url.href;
@@ -216,6 +223,22 @@ export default class HttpRequestHandler extends BaseHttpHandler {
     }
     // Node sends early hints only with a Link header, as they have no other use
     if (!hints.link) return;
+    // IncomingMessage joins duplicate Link fields, but writeEarlyHints expects individual values.
+    if (typeof hints.link === 'string') {
+      const links: string[] = [];
+      let start = 0;
+      let quoted = false;
+      for (let i = 0; i < hints.link.length; i++) {
+        const char = hints.link[i];
+        if (quoted && char === '\\') i++;
+        else if (char === '"') quoted = !quoted;
+        else if (char === ',' && !quoted && /^\s*</.test(hints.link.slice(i + 1))) {
+          links.push(hints.link.slice(start, i).trim());
+          start = i + 1;
+        }
+      }
+      if (start) hints.link = [...links, hints.link.slice(start).trim()];
+    }
 
     try {
       response.writeEarlyHints(hints);
@@ -296,8 +319,6 @@ export default class HttpRequestHandler extends BaseHttpHandler {
 
   private writeResponseHead(): void {
     const context = this.context;
-    const { events } = context;
-    const serverToProxyResponse = this.live('serverToProxyResponse');
     const proxyToClientResponse = this.live('proxyToClientResponse');
     const requestSession = this.live('requestSession');
     if (context.status === undefined) throw new Error('No response status to write');
@@ -330,11 +351,15 @@ export default class HttpRequestHandler extends BaseHttpHandler {
       }
     }
 
-    events.once(serverToProxyResponse, 'trailers', headers => {
-      context.responseTrailers = headers;
-    });
-
+    if (
+      context.statusMessage &&
+      context.status === context.originalStatus &&
+      !('stream' in proxyToClientResponse)
+    ) {
+      proxyToClientResponse.statusMessage = context.statusMessage;
+    }
     proxyToClientResponse.writeHead(proxyToClientResponse.statusCode);
+    if (proxyToClientResponse instanceof http.ServerResponse) proxyToClientResponse.flushHeaders();
   }
 
   private async writeResponse(): Promise<void> {
@@ -345,7 +370,12 @@ export default class HttpRequestHandler extends BaseHttpHandler {
     context.setState(ResourceState.WriteProxyToClientResponseBody);
 
     context.responseBodySize = 0;
-    context.responseBodyStream = serverToProxyResponse;
+    const cached = this.live('cacheHandler').cacheData;
+    if (cached) serverToProxyResponse.resume();
+    // Let response hooks and the per-session recorder see the delivered bytes.
+    context.responseBodyStream = cached
+      ? Readable.from([Buffer.from(cached)])
+      : serverToProxyResponse;
     await this.live('requestSession').willSendHttpResponseBody(this.context);
     // a hook can replace the stream
     for await (const chunk of this.live('responseBodyStream')) {
@@ -355,11 +385,6 @@ export default class HttpRequestHandler extends BaseHttpHandler {
       await this.safeWriteToClient(data);
     }
     delete this.context.responseBodyStream;
-
-    const cacheHandler = this.live('cacheHandler');
-    if (cacheHandler.shouldServeCachedData) {
-      await this.safeWriteToClient(cacheHandler.cacheData);
-    }
 
     if (serverToProxyResponse instanceof http.IncomingMessage) {
       context.responseTrailers = parseRawHeaders(serverToProxyResponse.rawTrailers);

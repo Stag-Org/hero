@@ -49,7 +49,13 @@ export default class Resources
   >();
 
   private readonly mitmRequestsPendingBrowserRequest: IMitmRequestPendingBrowserRequest[] = [];
-  private lastUpstreamProxyError?: { error: IUpstreamProxyConnectError; timestamp: number };
+  private readonly proxyErrors: {
+    error: IUpstreamProxyConnectError;
+    timestamp: number;
+    url: string;
+    tabId?: number;
+    requestId?: string;
+  }[] = [];
   private events = new EventSubscriber();
 
   constructor(private browserContext: BrowserContext) {
@@ -106,23 +112,30 @@ export default class Resources
 
   public cleanup(): void {
     this.navigationTimeouts.clear();
-    this.mitmRequestsPendingBrowserRequest.length = 0;
+    this.cancelPending();
     this.mitmErrorsByUrl.clear();
     this.resourcesById.clear();
     this.cookiesByDomain.clear();
     this.browserRequestIdToResources.clear();
+    this.proxyErrors.length = 0;
     this.events.close();
     // release the context; nothing reads it after cleanup (the event subscriptions are closed)
     this.browserContext = null as unknown as BrowserContext;
   }
 
-  /**
-   * The last error caused by the session's upstream proxy (unreachable, refused or rejected the
-   * request) at or after the given time, if any.
-   */
-  public getUpstreamProxyErrorSince(timestamp: number): IUpstreamProxyConnectError | undefined {
-    const last = this.lastUpstreamProxyError;
-    if (last && last.timestamp >= timestamp) return last.error;
+  public getUpstreamProxyErrorSince(
+    timestamp: number,
+    url: string,
+    tabId: number,
+  ): IUpstreamProxyConnectError | undefined {
+    const destination = url.split('#')[0];
+    return this.proxyErrors.find(entry => {
+      if (entry.timestamp < timestamp || entry.url !== destination) return false;
+      const owner = entry.tabId ?? this.getBrowserRequestTabId(entry.requestId);
+      return (
+        owner === tabId || (owner === undefined && this.browserContext.pagesByTabId.size === 1)
+      );
+    })?.error;
   }
 
   public cancelPending(): void {
@@ -170,6 +183,8 @@ export default class Resources
     const replaceIdx = resources.findIndex(x => x.id === resource.id);
     if (replaceIdx !== -1) resources[replaceIdx] = resource;
     else resources.push(resource);
+    if (resource.type === 'Websocket')
+      this.browserContext.websocketMessages.onUpgrade(browserRequestId, resource.id);
   }
 
   public async createNewResourceIfUnseen(
@@ -253,10 +268,22 @@ export default class Resources
   public onBrowserResourceLoaded(tabId: number, resource: IBrowserResourceRequest): boolean {
     if (!this.isCollecting) return false;
     const stale = this.mitmRequestsPendingBrowserRequest.findIndex(
-      x => x.browserRequestId === resource.browserRequestId && x.mitmResourceId === undefined,
+      x =>
+        x.browserRequestId === resource.browserRequestId &&
+        x.mitmResourceId === undefined &&
+        x.url === resource.url?.href,
     );
     if (stale >= 0) this.mitmRequestsPendingBrowserRequest.splice(stale, 1);
-    const knownResource = this.getBrowserRequestLatestResource(resource.browserRequestId);
+    // A redirect chain shares a request id. Completion events may arrive after later hops.
+    const url = resource.url?.href.split('#')[0];
+    const chain = this.browserRequestIdToResources.get(resource.browserRequestId);
+    const matches = chain?.filter(
+      hop =>
+        (!url || hop.request.url.split('#')[0] === url) &&
+        (hop.tabId == null || hop.tabId === tabId),
+    );
+    const knownResource =
+      matches?.find(hop => hop.response?.browserLoadedTime === undefined) ?? matches?.at(-1);
     if (knownResource) {
       if (!knownResource.response) {
         const ctx = MitmRequestContext.createFromResourceRequest(resource);
@@ -309,17 +336,17 @@ export default class Resources
     }
     resourceId ??= this.getBrowserRequestLatestResource(resource.browserRequestId)?.id;
 
-    // this function will resolve any pending resourceId for a navigation
-    return this.emitBrowserRequestFailed(
-      tabId,
-      // browser resources have no proxy id of their own: use the matched resource's
-      MitmRequestContext.toEmittedResource({ ...resource, id: resourceId } as any),
-      loadError,
-    );
+    const context = MitmRequestContext.createFromResourceRequest(resource);
+    if (resourceId) context.id = resourceId;
+    const details = MitmRequestContext.toEmittedResource(context);
+    if (frameId !== undefined) details.frameId = frameId;
+    return this.emitBrowserRequestFailed(tabId, details, loadError);
   }
 
   public resolveBrowserRequest(mitmResource: IHttpResourceLoadDetails): void {
-    const pendingBrowserRequest = this.findMatchingRequest(mitmResource, 'noMitmResourceId');
+    const pendingBrowserRequest = this.mitmRequestsPendingBrowserRequest.find(
+      pending => pending.mitmResourceId === mitmResource.id,
+    );
     if (pendingBrowserRequest && !pendingBrowserRequest.browserRequestedPromise.isResolved) {
       pendingBrowserRequest.browserRequestedPromise.resolve();
     }
@@ -382,8 +409,19 @@ export default class Resources
   }
 
   protected onMitmError(event: IRequestSessionHttpErrorEvent): void {
-    if (isUpstreamProxyConnectError(event.error)) {
-      this.lastUpstreamProxyError = { error: event.error, timestamp: Date.now() };
+    if (
+      isUpstreamProxyConnectError(event.error) &&
+      event.request.request?.url &&
+      (!event.request.resourceType || event.request.resourceType === 'Document')
+    ) {
+      this.proxyErrors.unshift({
+        error: event.error,
+        timestamp: Date.now(),
+        url: event.request.request.url.split('#')[0],
+        tabId: this.getBrowserRequestTabId(event.request.browserRequestId),
+        requestId: event.request.browserRequestId,
+      });
+      if (this.proxyErrors.length > 32) this.proxyErrors.pop();
     }
     if (!this.isCollecting) return;
     const { browserRequestId, request, resourceType, response } = event.request;
@@ -710,7 +748,7 @@ export default class Resources
     if (!setCookie) return;
 
     if (!Array.isArray(setCookie)) setCookie = [setCookie];
-    const defaultDomain = responseEvent.url.host;
+    const defaultDomain = responseEvent.url.hostname;
     for (const cookieHeader of setCookie) {
       if (cookieHeader === '') continue;
       const cookie = Cookie.parse(cookieHeader, { loose: true });
@@ -723,38 +761,43 @@ export default class Resources
       }
       let domainCookies = this.cookiesByDomain.get(domain);
       if (!domainCookies) {
-        domainCookies = {};
+        domainCookies = Object.create(null) as Record<string, ICookie>;
         this.cookiesByDomain.set(domain, domainCookies);
       }
-      let action = 'add';
-      const existing = domainCookies[cookie.key];
-      if (existing) {
-        if (cookie.expires && cookie.expires < new Date()) {
-          action = 'remove';
-        } else {
-          action = 'update';
-        }
-      }
-
-      let finalCookie: ICookie | undefined;
-      if (action === 'remove') {
-        delete domainCookies[cookie.key];
+      const pathname = responseEvent.url.pathname;
+      const path = cookie.path?.startsWith('/')
+        ? cookie.path
+        : pathname.slice(0, pathname.lastIndexOf('/')) || '/';
+      const key = JSON.stringify([cookie.key, path]);
+      const existing = domainCookies[key];
+      const expires = cookie.expiryTime(new Date());
+      const removed = expires !== undefined && expires <= Date.now();
+      const action = removed ? 'remove' : existing ? 'update' : 'add';
+      let finalCookie: ICookie;
+      if (removed) {
+        if (!existing) continue;
+        finalCookie = existing;
+        delete domainCookies[key];
+        if (!Object.keys(domainCookies).length) this.cookiesByDomain.delete(domain);
       } else {
         finalCookie = {
           name: cookie.key,
           sameSite: cookie.sameSite as any,
           url: responseEvent.url.href,
           domain,
-          path: cookie.path ?? undefined,
+          path,
           httpOnly: cookie.httpOnly,
           value: cookie.value,
           secure: cookie.secure,
-          expires: cookie.expires instanceof Date ? cookie.expires.toISOString() : undefined,
+          expires:
+            expires !== undefined && Number.isFinite(expires) && expires <= 8.64e15
+              ? new Date(expires).toISOString()
+              : undefined,
         };
 
         if (areCookiesEqual(existing, finalCookie)) continue;
 
-        domainCookies[cookie.key] = finalCookie;
+        domainCookies[key] = finalCookie;
       }
       this.emit('cookie-change', {
         tabId,
@@ -801,6 +844,7 @@ function areCookiesEqual(a: ICookie | undefined, b: ICookie | undefined): boolea
   if (a.expires !== b.expires) return false;
   if (a.path !== b.path) return false;
   if (a.secure !== b.secure) return false;
+  if (a.sameSite !== b.sameSite) return false;
   if (a.sameParty !== b.sameParty) return false;
   if (a.httpOnly !== b.httpOnly) return false;
   return true;

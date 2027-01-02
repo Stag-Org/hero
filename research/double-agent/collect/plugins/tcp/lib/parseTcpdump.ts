@@ -79,7 +79,7 @@ export function parseSynLine(
     source,
     ipVersion: ipHeader.ipVersion,
     // the initial TTL, before the hops on the way: 64, 128 or 255
-    ttl: 2 ** Math.ceil(Math.log2(ipHeader.ttl)),
+    ttl: Math.min(255, 2 ** Math.ceil(Math.log2(ipHeader.ttl))),
     windowSize,
     options,
     mss,

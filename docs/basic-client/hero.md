@@ -95,7 +95,7 @@ const Hero = require('@stag-org/hero-playground');
   - upstreamProxyExitCheck `object`. Fails the session before its first page unless the proxy exits where expected. A ProxyPool with `verifyExit` sets this for you. Needs an IP database in Core (`ULX_GEOIP_DB`, `ULX_GEOIP_ASN_DB`).
     - countryCode `string`. The ISO country code the exit IP must be in, eg `US`.
     - rejectHostingNetwork `boolean`. Fail when the exit IP belongs to a hosting or cloud network.
-  - upstreamProxyUseSystemDns `boolean`. A variable to indicate DNS should be resolved on the host machine. By default, if a proxy is used, hosts will be resolved by the remote proxy.
+  - upstreamProxyUseLocalDns `boolean`. A variable to indicate DNS should be resolved on the host machine. By default, if a proxy is used, hosts will be resolved by the remote proxy.
   - upstreamProxyIpMask `object`. Optional settings to mask the Public IP Address of a host machine when using a proxy. This is used by the default BrowserEmulator to mask WebRTC IPs. If the proxy exits from the host's own public IP, the session fails with `ERR_UPSTREAM_PROXY_EXIT` (reason `host-ip`).
     - ipLookupService `string`. The URL of an http based IpLookupService. A list of common options can be found in the [Unblocked Plugin](https://github.com/Stag-Org/hero/blob/main/plugins/default-browser-emulator/lib/helpers/lookupPublicIp.ts#L81). Through an `http:` or `https:` upstream proxy, the service is always requested over `https:`. This host's own IP is looked up again after 5 minutes.
     - proxyIp `string`. The optional IP address of your proxy, if known ahead of time.
@@ -153,7 +153,7 @@ Returns a list of [FrameEnvironments](../advanced-client/frame-environment.md) l
 
 `True` if the "load" event has triggered on the active tab.
 
-NOTE: this event does not fire in some circumstances (such as a long-loading asset.md). You frequently just want to know if the page has loaded for a user (see [isPaintingStable](#is-painting-stable)).
+NOTE: this event does not fire in some circumstances (such as a long-loading asset). You frequently just want to know if the page has loaded for a user (see [isPaintingStable](#is-painting-stable)).
 
 Wait for this event to trigger with [Tab.waitForLoad(AllContentLoaded)](../advanced-client/tab.md#wait-for-load).
 
@@ -191,11 +191,7 @@ Alias for [activeTab.lastCommandId](../advanced-client/tab.md#lastCommandId)
 
 ### hero.mainFrameEnvironment {#main-frame-environment}
 
-Returns a reference to the document of the [mainFrameEnvironment](#main-frame-environment) of the active tab.
-
-Alias for [tab.mainFrameEnvironment.document](../advanced-client/frame-environment.md#document).
-
-#### **Type**: [`SuperDocument`](../awaited-dom/super-document.md)
+Returns the [FrameEnvironment](../advanced-client/frame-environment.md) for the active tab's main frame. Use `hero.mainFrameEnvironment.document` to access its document.
 
 ### hero.meta {#meta}
 
@@ -205,12 +201,12 @@ Retrieves metadata about the hero configuration:
 - sessionName `string`. The unique session name that will be visible in Replay.
 - timezoneId `string`. The configured unicode TimezoneId or host default (eg, America/New_York).
 - locale `string`. The configured locale in use (eg, en-US).
-- geolocation `IGeolocation`. The configured geolocation of the user (if set.md).
+- geolocation `IGeolocation`. The configured geolocation of the user (if set).
 - viewport `IViewport`. The emulated viewport size and location.
 - blockedResourceTypes `BlockedResourceType[]`. The blocked resource types.
 - blockedResourceUrls `(string | RegExp)[]`. The blocked urls.
 - upstreamProxyUrl `string`. The proxy url in use for this hero.
-- upstreamProxyUseSystemDns `boolean`. A variable to indicate DNS should be resolved on the host machine.
+- upstreamProxyUseLocalDns `boolean`. A variable to indicate DNS should be resolved on the host machine.
 - upstreamProxyIpMask `object`. The proxy IP mask settings for this hero.
   - ipLookupService `string`. Lookup service used to find public IP.
   - proxyIp `string`. The public IP address of the proxy.
@@ -219,7 +215,6 @@ Retrieves metadata about the hero configuration:
 - browserName `string`. The emulated browser (eg, chrome)
 - browserFullVersion `string`. The emulated full version of Chrome (eg, 98.0.4758.102)
 - operatingSystemName `string`. The emulated operating system (eg, windows)
-- operatingSystemPlatform `string`. The emulated operating platform (eg, Win32, MacIntel)
 - operatingSystemVersion `string`. The emulated operating system version (eg, 11.0.1)
 - renderingEngine `string`. The actual browser being used (eg, chrome)
 - renderingEngineVersion `string`. The actual full version of Chrome (eg, 98.0.4758.102)
@@ -281,7 +276,7 @@ Get/set default properties to be applied to all Hero instances.
 - blockedResourceTypes `BlockedResourceType[]`. Controls browser resource loading. Valid options are listed [here](../overview/configuration.md#blocked-resources).
 - blockedResourceUrls: `(string | RegExp)[]`. Also controls browser resource loading. See for more information [here](../overview/configuration.md#blocked-urls).
 - userProfile `IUserProfile`. A json object matching the format created by [hero.exportUserProfile()](#export-profile). This property allows restoring user storage and cookies from a previous session.
-- shutdownOnProcessSignals `boolean`. Default `true`. Should Hero connections interrupt and cleanup on process abort signals (eg, SIGINT, SIGTERM, SIGQUIt.md).
+- shutdownOnProcessSignals `boolean`. Default `true`. Should Hero connections interrupt and cleanup on process abort signals (eg, SIGINT, SIGTERM, SIGQUIT).
 
 #### **Type**: `IHeroDefaults` described above.
 
@@ -302,29 +297,35 @@ To retrieve at a later time with [HeroReplay](./hero-replay.md):
 
 ```js
 const replay = new HeroReplay({
-  /* previousSessionId */
+  replaySessionId: previousSessionId,
+  replaySessionToken: previousSessionToken,
 });
 const h1 = await replay.detachedElements.get('title');
 ```
 
 #### **Arguments**:
 
-- elementOrResource `AwaitedDOM`. This can be any AwaitedDOM element, collection of elements, or resource(s).
-- options `object`. Optional settings to apply to this extraction
-  - name `string`. A name to use in retrieving from [DetachedElements](./hero.md#detached-elements). It does not need to be unique - items with the same name will be added to a list.
+- name `string`. The key used to retrieve the saved items. Reuse a name to collect several items.
+- elementOrResource. A single AwaitedDOM element, resource or WebSocket resource.
 
 #### **Returns**: `Promise<void>`
 
-### hero.click _(mousePosition, verification?)_ {#click}
+### hero.click _(mousePosition, options?)_ {#click}
 
-Executes a click interaction. This is a shortcut for `hero.interact({ click: mousePosition })`. See the [Interactions page](./interactions.md) for more details.
+Click an element or a point in the viewport.
+
+```js
+const button = hero.document.querySelector('button');
+await hero.click(button, { clickVerification: 'exactElement' });
+```
 
 #### **Arguments**:
 
-- mousePosition [`MousePosition`](./interactions.md#mouseposition)
-- verification [`ClickVerficiation`](./interactions.md#clickverification)
+- mousePosition A [SuperElement](../awaited-dom/super-element.md) or an `[x, y]` pair.
+- options `object`. Optional.
+  - clickVerification [ClickVerification](./interactions.md#clickverification). For element targets, choose `elementAtPath` (default), `exactElement`, or `none`. Coordinates skip element verification.
 
-#### **Returns**: `Promise`
+#### **Returns**: `Promise<void>`
 
 ### hero.close _()_ {#close}
 
@@ -352,7 +353,7 @@ Returns an element or resource as a [DetachedElement](./detached-element.md) or 
 const hero = new Hero();
 await hero.goto('https://example.org');
 const h1Elem = await hero.detach(hero.querySelector('h1'));
-console.log('title: ', h1Elem.getAttribute.get('title'));
+console.log('title: ', h1Elem.getAttribute('title'));
 ```
 
 #### **Arguments**:
@@ -437,7 +438,8 @@ To retrieve later with [HeroReplay](./hero-replay.md):
 
 ```js
 const replay = new HeroReplay({
-  /* previousSessionId */
+  replaySessionId: previousSessionId,
+  replaySessionToken: previousSessionToken,
 });
 const when = await replay.getSnippet('time');
 ```
@@ -573,9 +575,21 @@ Alias for [Tab.fetch()](../advanced-client/tab.md#fetch)
 
 Alias for [Tab.findResource()](../advanced-client/tab.md#find-resource)
 
-### hero.flowCommand _(commandFn, exitState?, options?)_ {#flow-command}
+### hero.flowCommand _(commandFn, optionsOrExitState?)_ {#flow-command}
 
-Alias for [Tab.flowCommand](../advanced-client/tab.md#flow-command)
+Alias for [Tab.flowCommand](../advanced-client/tab.md#flow-command) on the active tab. Pass an exit-state callback directly as the second argument, or combine `exitState` and `maxRetries` in one options object.
+
+```js
+await hero.flowCommand(
+  async () => {
+    await hero.click(hero.document.querySelector('#save'));
+  },
+  {
+    exitState: assert => assert(hero.document.querySelector('#saved').$exists, true),
+    maxRetries: 5,
+  },
+);
+```
 
 ### hero.getFrameEnvironment _(frameElement)_ {#get-frame-environment}
 
@@ -589,13 +603,21 @@ Alias for [Tab.getComputedStyle()](../advanced-client/tab.md#computed-style)
 
 Alias for [Tab.getJsValue()](../advanced-client/tab.md#get-js-value)
 
-### hero.goBack _(timeoutMs?)_
+### hero.goBack _(options?)_
 
-Alias for [Tab.goBack](../advanced-client/tab.md#back)
+Alias for [Tab.goBack](../advanced-client/tab.md#back) on the active tab.
 
-### hero.goForward _(timeoutMs?)_
+```js
+await hero.goBack({ timeoutMs: 120000 });
+```
 
-Alias for [Tab.goForward](../advanced-client/tab.md#forward)
+### hero.goForward _(options?)_
+
+Alias for [Tab.goForward](../advanced-client/tab.md#forward) on the active tab.
+
+```js
+await hero.goForward({ timeoutMs: 120000 });
+```
 
 ### hero.goto _(href, options?: { timeoutMs?, referrer?, handleChallenges? })_ {#goto}
 
@@ -617,9 +639,13 @@ Alias for [Tab.querySelectorAll](../advanced-client/tab.md#query-selector-all)
 
 Alias for [Tab.registerFlowHandler](../advanced-client/tab.md#register-flow-handler)
 
-### hero.reload _(timeoutMs?)_ {#reload}
+### hero.reload _(options?)_ {#reload}
 
-Alias for [Tab.reload](../advanced-client/tab.md#reload)
+Alias for [Tab.reload](../advanced-client/tab.md#reload) on the active tab.
+
+```js
+await hero.reload({ timeoutMs: 120000 });
+```
 
 ### hero.takeScreenshot _(options?)_ {#take-screenshot}
 

@@ -31,7 +31,9 @@ The inventory was taken on 22 December 2026. The Hero Core service's parts were 
 | `research/double-agent/.env` (gitignored)                                | The collect-controller token (`DA_CONTROLLER_TOKEN`) and controller host for local profiler runs (`profile:self-hosted`, `profile:dom-local`). It exists only in the worktrees where it was created. **Secret**                  |
 | `research/double-agent/collect/certs/fullchain.pem`, `privkey.pem` | Self-signed certificate for DoubleAgent's four test host names, used by the Stealth Score DoubleAgent test (`research/stealth-score/README.md`). Valid for 30 days. The test creates it when it's missing or expired.                     |
 | `.data-test/`, `research/.data-test/`                           | Hero's data folders for tests (`ULX_DATA_DIR=.data-test`), including the certificate authority its proxy uses in tests.                                                                                                          |
-| `build-dist/`, `build-docs/`, `.data/`, `node_modules/`         | The packages built for a release, the static docs site (`pnpm docs:build`), test databases and dependencies. Regenerable.                                                                                                        |
+| `build-dist/`, `build-docs/`, `.data/`, `node_modules/`         | Release packages, the static docs site (`pnpm docs:build`), test databases and dependencies. Regenerable.                                                                                                        |
+
+TypeScript compiles beside the source files. Local tests use the data directories listed above.
 
 ## 3. Developer machine: home folder (`~/`)
 

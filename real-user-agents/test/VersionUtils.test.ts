@@ -1,5 +1,11 @@
+import findVersions from '../lib/findUaClientHintsPlatformVersion';
+import UserAgent from '../lib/UserAgent';
 import { findClosestVersionMatch } from '../lib/VersionUtils';
 import getLocalOperatingSystemMeta from '../lib/getLocalOperatingSystemMeta';
+
+test('a release list includes its exact base version', () => {
+  expect(findVersions('mac-os-15')).toContain('15.0.0');
+});
 
 test('it should findClosestVersionMatch even if minor is not matched', async () => {
   const versionMatch1 = findClosestVersionMatch('10-16', ['11']);
@@ -36,4 +42,10 @@ test('a Windows 11 host is told apart from Windows 10 by its build number (#184)
     name: 'windows',
     version: '7',
   });
+});
+
+test('missing optional version fields survive JSON round trips', () => {
+  const { browserBaseVersion } = new UserAgent({ browserBaseVersion: [12, 0, null, 0] } as any);
+  expect(browserBaseVersion[2]).toBeUndefined();
+  expect(browserBaseVersion[3]).toBe(0);
 });

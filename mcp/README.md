@@ -11,22 +11,22 @@ switched on.
 
 ## Tools
 
-| Tool                      | What it does                                                                                                                                                                                                                                       |
-| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `navigate`                | Open a URL. Returns the title and URL.                                                                                                                                                                                                             |
-| `back`                    | Go back one page.                                                                                                                                                                                                                                  |
-| `snapshot`                | An outline of the visible page: landmarks, headings, text and every control with a `ref`. Pass a `ref` to outline one part. Size-capped.                                                                                                           |
-| `read_markdown`           | The page's main content as Markdown (headings, lists, tables, links, code). `fullPage` keeps navigation and footers.                                                                                                                               |
-| `click`                   | Click a `ref` with Hero's human-like mouse movement.                                                                                                                                                                                               |
-| `type`                    | Click a field, replace its text, optionally press Enter (`submit`).                                                                                                                                                                                |
-| `select`                  | Choose an option of a `<select>` by value or text, with the keyboard so the page sees trusted events. Where the arrow keys don't change a select (Chrome on macOS), it sets the option by script and says so: the page then sees untrusted events. |
-| `scroll`                  | Scroll a screen up or down, or scroll a `ref` into view.                                                                                                                                                                                           |
-| `wait_for`                | Wait for text, a `ref`, or a navigation.                                                                                                                                                                                                           |
-| `screenshot`              | PNG of the viewport.                                                                                                                                                                                                                               |
-| `list_tabs`, `switch_tab` | Tabs a page opened.                                                                                                                                                                                                                                |
-| `get_cookies`             | Cookies of the current page.                                                                                                                                                                                                                       |
-| `close`                   | Close the browser session; the next call starts a new one.                                                                                                                                                                                         |
-| `evaluate`                | Only when the operator sets `allowJavaScript`: an expression in the isolated world.                                                                                                                                                                |
+| Tool                      | What it does                                                                                                                                                                                                                     |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `navigate`                | Open a URL. Returns the title and URL.                                                                                                                                                                                           |
+| `back`                    | Go back one page.                                                                                                                                                                                                                |
+| `snapshot`                | An outline of the visible page: landmarks, headings, text and every control with a `ref`. Pass a `ref` to outline one part. Size-capped.                                                                                         |
+| `read_markdown`           | The page's main content as Markdown (headings, lists, tables, links, code). `fullPage` keeps navigation and footers.                                                                                                             |
+| `click`                   | Click a `ref` with Hero's human-like mouse movement.                                                                                                                                                                             |
+| `type`                    | Click a field, replace its text, optionally press Enter (`submit`).                                                                                                                                                              |
+| `select`                  | Choose an enabled option by value or visible text. Hero uses one keyboard step when possible. It reports when it uses script and untrusted events to avoid intermediate choices or handle keys that do not change the selection. |
+| `scroll`                  | Scroll a screen up or down, or scroll a `ref` into view.                                                                                                                                                                         |
+| `wait_for`                | Wait for text, a `ref`, or a navigation.                                                                                                                                                                                         |
+| `screenshot`              | PNG of the viewport.                                                                                                                                                                                                             |
+| `list_tabs`, `switch_tab` | Tabs a page opened.                                                                                                                                                                                                              |
+| `get_cookies`             | Cookies of the current page.                                                                                                                                                                                                     |
+| `close`                   | Close the browser session; the next call starts a new one.                                                                                                                                                                       |
+| `evaluate`                | Only when the operator sets `allowJavaScript`: an expression in the isolated world.                                                                                                                                              |
 
 A `ref` is Hero's node id for the element. It stays valid while the element is on the page, also when
 other parts of the page change, and a stale one is refused with "Take a new snapshot".
@@ -53,7 +53,7 @@ Install from GitHub Packages (see the repository README for the `.npmrc` line), 
 
 ```bash
 pnpm exec hero-mcp                     # stdio, with a Hero Core in the same process
-pnpm exec hero-mcp --core localhost:1818   # use a Hero Core you already run
+pnpm exec hero-mcp --core localhost:1818   # set HERO_CORE_AUTH_TOKEN for this Core first
 HERO_MCP_TOKEN=$(openssl rand -hex 24) pnpm exec hero-mcp --http --port 8931   # Streamable HTTP at /mcp
 ```
 
@@ -128,11 +128,18 @@ The model can't change any of this. `--config` takes a JSON file:
 ## From code
 
 ```js
-const { createHeroMcpServer, startHttpServer } = require('@stag-org/hero-mcp');
-const { StdioServerTransport } = require('@modelcontextprotocol/sdk/server/stdio.js');
+async function main() {
+  const { createHeroMcpServer } = require('@stag-org/hero-mcp');
+  const { StdioServerTransport } = require('@modelcontextprotocol/sdk/server/stdio.js');
 
-const { server } = createHeroMcpServer({ allowDomains: ['example.com'], maxPages: 20 });
-await server.connect(new StdioServerTransport());
+  const { server } = createHeroMcpServer({ allowDomains: ['example.com'], maxPages: 20 });
+  await server.connect(new StdioServerTransport());
+}
+
+main().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});
 ```
 
 `htmlToMarkdown`, `pageHtmlScript` and `snapshotScript` are exported for use in your own Hero scripts:

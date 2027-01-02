@@ -6,7 +6,7 @@ Hero's session logic is managed in the [Core](./client-vs-core.md), with only a 
 
 ### Default Database Location
 
-By default, session databases are located in `os.tmpdir()\.ulixee`. Tmpdir refers to the NodeJs function in the [OS module](https://nodejs.org/api/os.html#os_os_tmpdir).
+Core stores session databases in `hero-sessions` under its data directory. Use the `databasePath` from the closed event for the exact file.
 
 You can control the location sessions are stored using the [`dataDir`](../overview/configuration.md#data-dir) configuration when starting a Core.
 
@@ -25,12 +25,12 @@ You can subscribe to closed Session databases for automated cleanup (this will r
 
 ```js
 import { Session } from '@stag-org/hero-core';
-import * as Fs from 'fs'
+import * as Fs from 'node:fs/promises'
 
 Session.events.on('closed', ({ id, databasePath }) => {
   // NOTE: determine if database should be kept (track session ids vs errors on your own)
   if (!didHaveErrors(id)) {
-    Fs.unlink(databasePath);
+    Fs.unlink(databasePath).catch(error => console.error(error));
   }
 });
 ```

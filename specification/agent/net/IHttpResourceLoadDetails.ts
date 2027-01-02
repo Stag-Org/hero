@@ -29,6 +29,8 @@ export default interface IHttpResourceLoadDetails {
   requestTime: number;
   requestOriginalHeaders: IHttpHeaders;
   requestHeaders: IHttpHeaders;
+  /** This navigation used a generated fallback Accept value, not a caller preference. */
+  hasDefaultNavigationAccept?: boolean;
   requestTrailers?: IHttpHeaders;
   requestPostData?: Buffer;
   requestPostDataStream?: Readable;

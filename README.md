@@ -24,7 +24,7 @@ pnpm add @stag-org/hero-playground
 
 If pnpm blocks dependency scripts, run `pnpm approve-builds`. Review the list and approve only the trusted packages this installation needs for Chrome, the SQLite binding (`better-sqlite3`), and the Hero socket worker (`@stag-org/unblocked-agent-mitm-socket`). Then run `pnpm install` again.
 
-Once you're ready to graduate to deploying, check out the docs here: [Deploying Hero](./docs/advanced-concepts/deployment).
+Once you're ready to graduate to deploying, check out the docs here: [Deploying Hero](./docs/advanced-concepts/deployment.md).
 
 ## Support matrix
 
@@ -94,7 +94,7 @@ Using this setup everything will be automatically installed with the exact same 
 
 ### Browser Profiles
 
-If you want to work with profiles (ie, update Emulator Data, generate Double Agent probes, etc), you'll need to download the BrowserProfiles data: `$ pnpm --filter @stag-org/unblocked-browser-profiler run downloadData`. This will clone data into a folder called `browser-profile-data` adjacent to the `unblocked` folder.
+If you want to work with profiles (ie, update Emulator Data, generate Double Agent probes, etc), you'll need to download the BrowserProfiles data: `$ pnpm --dir research/browser-profiler/main run downloadData`. This will clone data into a folder called `browser-profile-data` adjacent to the `unblocked` folder.
 
 ## Unblocked
 

@@ -35,6 +35,7 @@ export default class CoreEventHeap {
   private readonly meta: ISessionMeta;
   private readonly commandCounter: ICommandCounter;
   private readonly pendingByHandle = new Map<string, Promise<void>>();
+  private readonly pendingDispatch = new Map<string, Promise<void>>();
   private pendingRegistrations: Promise<any> = Promise.resolve();
   private callsiteLocator: CallsiteLocator;
 
@@ -91,6 +92,7 @@ export default class CoreEventHeap {
     let registration!: Promise<void>;
     registration = (async () => {
       const response = await subscriptionPromise;
+      if (!response) throw new DisconnectedError(this.connection.transport?.host);
       const { listenerId } = response;
 
       const wrapped = this.wrapHandler(type, listenerFn);
@@ -152,19 +154,24 @@ export default class CoreEventHeap {
   public incomingEvent(meta: ISessionMeta, listenerId: string | undefined, eventArgs: any[]): void {
     // an event without a listener id has no listener to call
     if (!listenerId) return;
-    let waitForPending = Promise.resolve();
-    if (!this.listenerFnById.has(listenerId)) {
-      waitForPending = this.pendingRegistrations;
-    }
-    waitForPending
+    const pending =
+      this.pendingDispatch.get(listenerId) ??
+      (this.listenerFnById.has(listenerId) ? Promise.resolve() : this.pendingRegistrations);
+    // Order callback invocation without waiting on user promises (callbacks
+    // can themselves wait for the next event).
+    const report = (error: unknown): void =>
+      void log.error('incomingEvent Error: ', { error, sessionId: this.meta.sessionId });
+    const dispatch = pending
       .then(() => {
-        const listenerFn = this.listenerFnById.get(listenerId);
-        if (listenerFn) return listenerFn(...eventArgs);
-        return null;
+        const listener = this.listenerFnById.get(listenerId);
+        if (listener) void Promise.resolve(listener(...eventArgs)).catch(report);
       })
-      .catch(error => {
-        log.error('incomingEvent Error: ', { error, sessionId: this.meta.sessionId });
-      });
+      .catch(report);
+    this.pendingDispatch.set(listenerId, dispatch);
+    void dispatch.then(() => {
+      if (this.pendingDispatch.get(listenerId) === dispatch)
+        this.pendingDispatch.delete(listenerId);
+    });
   }
 
   private generateListenerHandle(

@@ -51,6 +51,24 @@ describe('Frames Out of Process', () => {
     expect(page.frames.filter(x => x.parentId === page.mainFrame.id)).toHaveLength(2);
   });
 
+  it('relays storage updates and intercepts file choosers in the child process', async () => {
+    await page.goto(server.emptyPage);
+    const url = server.crossProcessBaseUrl + '/empty.html';
+    const attached = page.waitOn('frame-navigated', event => event.frame.url === url);
+    await attachFrame(page, 'child', url);
+    const { frame } = await attached;
+    expect(frame.isOopif()).toBe(true);
+    const update = page.waitOn('dom-storage-updated', event => event.key === 'childKey', 5000);
+    await frame.evaluate('sessionStorage.setItem("childKey", "childValue")');
+    expect((await update).value).toBe('childValue');
+    const chooser = page.waitOn('filechooser', undefined, 5000);
+    await frame.devtoolsSession.send('Runtime.evaluate', {
+      expression: `document.body.innerHTML = '<input type="file">'; document.querySelector("input").click()`,
+      userGesture: true,
+    });
+    expect((await chooser).prompt.frameId).toBe(frame.frameId);
+  });
+
   it('should track navigations within OOP iframes', async () => {
     await page.goto(server.emptyPage);
     // biome-ignore lint/suspicious/noShadow: the outer name is declared after this one
@@ -116,9 +134,15 @@ describe('Frames Out of Process', () => {
 
     const { frame } = await framePromise;
     expect(frame.isOopif()).toBe(false);
-    const nav = frame.waitForLoad({ loadStatus: 'JavascriptReady' });
-    await navigateFrame(page, 'frame1', `${server.crossProcessBaseUrl}/empty.html`);
-    await nav;
+    const target = `${server.crossProcessBaseUrl}/empty.html`;
+    const navigation = page.waitOn(
+      'frame-navigated',
+      event => event.frame === frame && event.frame.url === target,
+    );
+    await navigateFrame(page, 'frame1', target);
+    await navigation;
+    const nav = await frame.waitForLoad({ loadStatus: 'JavascriptReady' });
+    expect(nav?.finalUrl ?? nav?.requestedUrl).toBe(target);
     expect(frame.isOopif()).toBe(true);
     await detachFrame(page, 'frame1');
     if (browser.majorVersion >= 109) expect(page.frames).toHaveLength(1);

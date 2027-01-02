@@ -2,7 +2,7 @@
 
 > Resource requests are the raw underlying http request details made to access a resource.
 
-Instances of this class are associated with a resource returned from [`tab.waitForResource`](../advanced-client/tab.md##wait-for-resource), listening for resources [`tab.on('resource')`](../advanced-client/tab.md#resource-event) or from the initial window document load.
+Instances of this class are associated with a resource returned from [`tab.waitForResource`](../advanced-client/tab.md#wait-for-resource), listening for resources [`tab.on('resource')`](../advanced-client/tab.md#resource-event) or from the initial window document load.
 
 ## Properties
 
@@ -32,9 +32,9 @@ The response url (if redirected).
 
 ### timestamp
 
-ISO formatted date string.
+Time the response arrived.
 
-#### **Returns** `string`
+#### **Returns** `Date | null | undefined`
 
 ### remoteAddress
 
@@ -50,7 +50,7 @@ NOTE: this value might be null if no HTTP response occurred, or an error occurre
 
 #### **Returns** `number`
 
-### statusText
+### statusMessage
 
 Http response status message.
 
@@ -60,7 +60,7 @@ Http response status message.
 
 A `number` indicating bytes returned in the response body.
 
-#### **Type**: `Promise<number>`
+#### **Type**: `number | undefined`
 
 ### bodyTooLargeToRecord
 
@@ -74,13 +74,13 @@ Load the underlying buffer returned by this network response. Resolves to `null`
 
 #### **Returns** `Promise<Buffer | null>`
 
-### text<em>()</em>
+### text
 
 Convert the returned resource body to a string.
 
 #### **Returns** `Promise<string>`
 
-### json<em>()</em>
+### json
 
 Convert the returned resource body into json.
 

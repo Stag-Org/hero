@@ -50,6 +50,7 @@ import { Keyboard } from './Keyboard';
 import Mouse from './Mouse';
 import NetworkManager from './NetworkManager';
 import { Worker } from './Worker';
+import ConsoleMessage from './ConsoleMessage';
 import FileChooserOpenedEvent = Protocol.Page.FileChooserOpenedEvent;
 import JavascriptDialogClosedEvent = Protocol.Page.JavascriptDialogClosedEvent;
 import JavascriptDialogOpeningEvent = Protocol.Page.JavascriptDialogOpeningEvent;
@@ -95,6 +96,7 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
   public isClosed = false;
   public readonly isReady: Promise<void>;
   public windowOpenParams?: Protocol.Page.WindowOpenEvent;
+  private pendingWindowOpens?: WindowOpenEvent[];
   public installJsPathIntoIsolatedContext = true;
 
   // tabId is an assigned incremental id
@@ -123,8 +125,11 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
 
   public readonly logger: IBoundLog;
   private isClosing = false;
+  private closeAttempt?: Promise<void>;
   private closePromise = createPromise();
   private readonly events = new EventSubscriber();
+  private reportingErrors = false;
+  private readonly attachedWorkers = new Set<Worker>();
 
   private waitTimeouts: { timeout: NodeJS.Timeout; reject: (reason?: any) => void }[] = [];
   private inputReady?: { loaderId: string; promise: Promise<void> };
@@ -192,7 +197,7 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
     ]);
 
     const session = this.devtoolsSession;
-    this.events.once(session, 'disconnected', this.emit.bind(this, 'close'));
+    this.events.once(session, 'disconnected', () => this.didClose());
     this.bindSessionEvents(session);
 
     const resources = this.browserContext.resources;
@@ -204,6 +209,9 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
     );
     this.events.on(this.networkManager, 'websocket-frame', this.onWebsocketFrame.bind(this));
 
+    this.onEventListenerAdded = event => {
+      if (event === 'page-error' && !this.reportingErrors) this.reportErrors();
+    };
     browserContext.trackPage(this);
 
     this.isReady = this.initialize().catch(error => {
@@ -218,9 +226,14 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
   async setNetworkRequestInterceptor(
     networkRequestsFn: (
       request: Protocol.Fetch.RequestPausedEvent,
-    ) => Promise<Protocol.Fetch.FulfillRequestRequest>,
+    ) => Promise<Protocol.Fetch.FulfillRequestRequest | Protocol.Fetch.ContinueRequestRequest>,
+    disableSessionLogging = false,
   ): Promise<void> {
-    return await this.networkManager.setNetworkInterceptor(networkRequestsFn, true);
+    // Network events supply the resource id awaited by goto, even for a local response.
+    return await this.networkManager.setNetworkInterceptor(
+      networkRequestsFn,
+      disableSessionLogging,
+    );
   }
 
   interact(...interactionGroups: IInteractionGroup[]): Promise<void> {
@@ -262,10 +275,13 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
   }
 
   removeDocumentScript(identifier: string, devtoolsSession?: DevtoolsSession): Promise<void> {
-    return (devtoolsSession ?? this.devtoolsSession).send(
-      'Page.removeScriptToEvaluateOnNewDocument',
-      { identifier },
+    const session = devtoolsSession ?? this.devtoolsSession;
+    const pending = this.framesManager.pendingNewDocumentScripts;
+    const index = pending.findIndex(
+      script => script.identifier === identifier && script.session === session,
     );
+    if (index >= 0) pending.splice(index, 1);
+    return session.send('Page.removeScriptToEvaluateOnNewDocument', { identifier });
   }
 
   async setJavaScriptEnabled(enabled: boolean): Promise<void> {
@@ -303,7 +319,11 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
     if (navigationResponse.errorText) {
       // Chrome only sees the error page the MITM answered with. Report the proxy's own error, with a
       // stable code, so a client can tell a failing proxy apart from a failing website.
-      const proxyError = this.browserContext.resources.getUpstreamProxyErrorSince(startTime);
+      const proxyError = this.browserContext.resources.getUpstreamProxyErrorSince(
+        startTime,
+        url,
+        this.tabId,
+      );
       if (proxyError) {
         throw createUpstreamProxyNavigationError(proxyError, navigationResponse.errorText);
       }
@@ -321,13 +341,14 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
     let navigateOptions = {};
 
     try {
-      formattedUrl = Url.format(new Url.URL(url), { unicode: true });
+      formattedUrl = new Url.URL(url).href;
     } catch {
       throw new Error('Cannot navigate to an invalid URL');
     }
     this.browserContext.commandMarker.incrementMark?.('goto');
 
-    const navigation = this.mainFrame.navigations.onNavigationRequested(
+    const { navigations, navigationsObserver } = this.mainFrame;
+    const navigation = navigations.onNavigationRequested(
       'goto',
       formattedUrl,
       this.lastActivityId,
@@ -353,10 +374,38 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
           // the proxy can give a more specific reason than Chrome (eg, a certificate that failed verification)
           throw navigation?.navigationError ?? error;
         });
-      if (navigation) this.mainFrame.navigations.assignLoaderId(navigation, loader.loaderId);
+      // A frame listener can already have started another goto. Redirects and
+      // replacement requests can create a distinct entry for the returned loader.
+      let destination = navigation;
+      if (navigation) {
+        if (loader.loaderId) {
+          destination =
+            navigations.findMostRecentHistory(
+              entry => entry.loaderId === loader.loaderId && entry.id >= navigation.id,
+            ) ?? navigation;
+        } else {
+          destination =
+            navigations.history.find(
+              entry =>
+                entry.id > navigation.id &&
+                entry.navigationReason === 'inPage' &&
+                entry.finalUrl === formattedUrl,
+            ) ?? navigation;
+        }
+        if (destination === navigation) navigations.assignLoaderId(navigation, loader.loaderId);
+      }
+      // A committed blank document never issues an HTTP request.
+      if (formattedUrl.split(/[?#]/, 1)[0] === 'about:blank') {
+        if (navigation) {
+          navigation.finalUrl = formattedUrl;
+          navigation.resourceIdResolvable.resolve(-1);
+          this.mainFrame.navigations.setPageReady(navigation, Date.now());
+        }
+        return undefined;
+      }
 
       const resourceId = await timer.waitForPromise(
-        this.mainFrame.navigationsObserver.waitForNavigationResourceId(),
+        navigationsObserver.waitForNavigationResourceId(destination),
         timeoutMessage,
       );
       return resourceId === undefined ? undefined : this.browserContext.resources.get(resourceId);
@@ -377,63 +426,42 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
     timeoutMs?: number;
     waitForLoadStatus?: LoadStatus;
   }): Promise<string | undefined> {
-    this.mainFrame.navigations.initiatedUserAction = {
-      reason: 'goBack',
-      startCommandId: this.lastActivityId,
-    };
-    this.browserContext.commandMarker.incrementMark?.('goBack');
-    if ((await this.navigateToHistory(-1)) === null) return this.mainFrame.url;
-    if (this.mainFrame.isDefaultUrl) return this.mainFrame.url;
-
-    await this.mainFrame.waitForLoad({
-      loadStatus: options?.waitForLoadStatus ?? LoadStatus.PaintingStable,
-      timeoutMs: options?.timeoutMs,
-    });
-    return this.mainFrame.url;
+    return this.traverseHistory(-1, options);
   }
 
   async goForward(options?: {
     timeoutMs?: number;
     waitForLoadStatus?: LoadStatus;
   }): Promise<string | undefined> {
-    this.mainFrame.navigations.initiatedUserAction = {
-      reason: 'goForward',
-      startCommandId: this.lastActivityId,
-    };
-    this.browserContext.commandMarker.incrementMark?.('goForward');
-    if ((await this.navigateToHistory(1)) === null) return this.mainFrame.url;
-    if (this.mainFrame.isDefaultUrl) return this.mainFrame.url;
-
-    await this.mainFrame.waitForLoad({
-      loadStatus: options?.waitForLoadStatus ?? LoadStatus.PaintingStable,
-      timeoutMs: options?.timeoutMs,
-    });
-    return this.mainFrame.url;
+    return this.traverseHistory(1, options);
   }
 
   async reload(options?: { timeoutMs?: number }): Promise<IResourceMeta | undefined> {
+    this.browserContext.commandMarker.incrementMark?.('reload');
     this.mainFrame.navigations.initiatedUserAction = {
       reason: 'reload',
       startCommandId: this.lastActivityId,
     };
-    this.browserContext.commandMarker.incrementMark?.('reload');
-
     const timer = new Timer(options?.timeoutMs ?? 30e3, this.waitTimeouts);
     const timeoutMessage = `Timeout waiting for "tab.reload()"`;
 
-    const loaderId = this.mainFrame.activeLoader?.id;
-    await timer.waitForPromise(this.devtoolsSession.send('Page.reload'), timeoutMessage);
-    if (this.mainFrame.activeLoader?.id === loaderId) {
-      await timer.waitForPromise(
-        this.mainFrame.waitOn('frame-navigated', undefined, options?.timeoutMs),
+    try {
+      const loaderId = this.mainFrame.activeLoader?.id;
+      await timer.waitForPromise(this.devtoolsSession.send('Page.reload'), timeoutMessage);
+      if (this.mainFrame.activeLoader?.id === loaderId) {
+        await timer.waitForPromise(
+          this.mainFrame.waitOn('frame-navigated', undefined, options?.timeoutMs),
+          timeoutMessage,
+        );
+      }
+      const resource = await timer.waitForPromise(
+        this.mainFrame.navigationsObserver.waitForNavigationResourceId(),
         timeoutMessage,
       );
+      return resource === undefined ? undefined : this.browserContext.resources.get(resource);
+    } finally {
+      timer.clear();
     }
-    const resource = await timer.waitForPromise(
-      this.mainFrame.navigationsObserver.waitForNavigationResourceId(),
-      timeoutMessage,
-    );
-    return resource === undefined ? undefined : this.browserContext.resources.get(resource);
   }
 
   async bringToFront(): Promise<void> {
@@ -450,7 +478,7 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
    * each event; it evaluates once per document, and never in headless Chrome.
    */
   async waitForInputReady(): Promise<void> {
-    if (!this.browserContext.browser.engine.isHeaded || this.isClosing || this.activeDialog) return;
+    if (this.isClosing || this.activeDialog || !this.browserContext.browser.engine.isHeaded) return;
     const frame = this.mainFrame;
     if (!frame) return;
     const loaderId = frame.activeLoaderId ?? '';
@@ -548,6 +576,38 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
     return Buffer.from(result.data, 'base64');
   }
 
+  private reportErrors(): void {
+    this.reportingErrors = true;
+    const session = this.devtoolsSession;
+    const frames = new Map<number, string>();
+    this.events.on(session, 'Runtime.executionContextCreated', ({ context }) => {
+      if (context.auxData?.frameId) frames.set(context.id, context.auxData.frameId);
+    });
+    this.events.on(session, 'Runtime.executionContextDestroyed', event =>
+      frames.delete(event.executionContextId),
+    );
+    this.events.on(session, 'Runtime.executionContextsCleared', () => frames.clear());
+    this.events.on(session, 'Runtime.exceptionThrown', ({ exceptionDetails }) => {
+      const id = frames.get(exceptionDetails.executionContextId ?? -1);
+      const frame = (id && this.framesManager.framesById.get(id)) || this.mainFrame;
+      if (frame)
+        this.emit('page-error', {
+          frameId: frame.frameId,
+          error: ConsoleMessage.exceptionToError(exceptionDetails),
+        });
+    });
+    void session.send('Runtime.enable').catch(error => {
+      if (!this.isClosed) this.logger.warn('Page.errorSubscription', { error });
+    });
+    for (const worker of this.attachedWorkers) this.forwardWorkerErrors(worker);
+  }
+
+  private forwardWorkerErrors(worker: Worker): void {
+    this.events.on(worker, 'page-error', ({ error }) => {
+      if (this.mainFrame) this.emit('page-error', { frameId: this.mainFrame.frameId, error });
+    });
+  }
+
   onWorkerAttached(
     devtoolsSession: DevtoolsSession,
     targetInfo: TargetInfo,
@@ -570,16 +630,22 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
     this.browserContext.onWorkerAttached(worker);
 
     this.events.on(worker, 'console', this.emit.bind(this, 'console'));
-    this.events.on(worker, 'page-error', this.emit.bind(this, 'page-error'));
-    this.events.on(worker, 'close', () => this.workersById.delete(targetId));
+    this.attachedWorkers.add(worker);
+    if (this.reportingErrors) this.forwardWorkerErrors(worker);
+    this.events.on(worker, 'close', () => {
+      this.attachedWorkers.delete(worker);
+      if (this.workersById.get(targetId) === worker) this.workersById.delete(targetId);
+    });
 
     this.emit('worker', { worker });
     return worker.isReady;
   }
 
   async reset(): Promise<void> {
+    if (this.closeAttempt) return this.closeAttempt;
     if (this.isClosing || this.closePromise.isResolved) return this.closePromise.promise;
     if (!this.devtoolsSession.isConnected()) return;
+    this.pendingWindowOpens = undefined;
     this.mainFrame.navigations.reset();
     this.networkManager.reset();
     this.framesManager.reset();
@@ -595,44 +661,50 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
   }
 
   async close(options?: { timeoutMs?: number }): Promise<void> {
-    if (this.isClosing || this.closePromise.isResolved) return this.closePromise.promise;
-    this.isClosing = true;
-    const parentLogId = this.logger.stats('Page.Closing');
-    options ??= {};
-    const timeoutMs = options.timeoutMs ?? 30e3;
+    if (this.closePromise.isResolved) return this.closePromise.promise;
+    const timer = new Timer(options?.timeoutMs ?? 30e3);
+    const message = 'Timeout waiting for page to close';
+    const joined = this.closeAttempt;
     try {
+      if (joined) return await timer.waitForPromise(joined, message);
+      this.isClosing = true;
+      const parentLogId = this.logger.stats('Page.Closing');
       const cancelMessage = 'Terminated command because Page closing';
       Timer.expireAll(this.waitTimeouts, new CanceledPromiseError(cancelMessage));
 
-      if (this.devtoolsSession.isConnected() && !this.isClosed) {
-        const timeout = setTimeout(() => this.didClose(), timeoutMs);
-        // trigger beforeUnload
-        try {
-          await this.devtoolsSession.send('Page.close');
-        } catch (err) {
-          const message = String((err as Error | undefined)?.message ?? '');
-          if (message.includes('Not attached to an active page')) {
-            // Chrome answers this while the page swaps its main frame (for example to an error
-            // page), and the page stays open. Close the target instead; it reports back as
-            // Target.targetDestroyed, which closes this Page.
-            await this.closeTargetFromBrowser();
-          } else if (message.includes('Target closed') || err instanceof CanceledPromiseError) {
-            this.didClose();
-          } else {
-            throw err;
-          }
-        }
-        if (!this.isClosed) {
-          // wait for Chrome to report the target gone, until the timeout above
-          await this.closePromise.promise;
-        }
-        clearTimeout(timeout);
-      } else {
-        this.didClose();
-      }
-      await this.closePromise.promise;
-    } finally {
+      // The close event may precede the command reply. A reply alone does not
+      // confirm closure, since a beforeunload prompt can leave the page open.
+      const closed = this.closePromise.promise;
+      const request = this.requestClose(timer).then(() => closed);
+      this.closeAttempt = timer.waitForPromise(Promise.race([request, closed]), message);
+      await this.closeAttempt;
       this.logger.stats('Page.Closed', { parentLogId });
+    } finally {
+      timer.clear();
+      if (!joined) {
+        this.closeAttempt = undefined;
+        this.isClosing = this.isClosed;
+      }
+    }
+  }
+
+  private async requestClose(timer: Timer): Promise<void> {
+    if (!this.devtoolsSession.isConnected()) return this.didClose();
+    try {
+      await this.devtoolsSession.send('Page.close');
+    } catch (err) {
+      if (this.isClosed || timer.isResolved()) return;
+      const message = String((err as Error | undefined)?.message ?? '');
+      if (message.includes('Not attached to an active page')) {
+        // The main frame can be swapping. Wait for targetDestroyed after the fallback too.
+        await this.browserContext.browser.devtoolsSession.send('Target.closeTarget', {
+          targetId: this.targetId,
+        });
+      } else if (message.includes('Target closed') || !this.devtoolsSession.isConnected()) {
+        this.didClose();
+      } else {
+        throw err;
+      }
     }
   }
 
@@ -648,6 +720,7 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
     if (this.closePromise.isResolved) return;
     this.isClosing = true;
     this.isClosed = true;
+    this.attachedWorkers.clear();
     try {
       this.framesManager.close(closeError);
       this.networkManager.close();
@@ -697,17 +770,6 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
     );
   }
 
-  private async closeTargetFromBrowser(): Promise<void> {
-    try {
-      await this.browserContext.browser.devtoolsSession.send('Target.closeTarget', {
-        targetId: this.targetId,
-      });
-    } catch {
-      // the target is already gone
-      this.didClose();
-    }
-  }
-
   private cleanup(): void {
     this.waitTimeouts.length = 0;
     this.workersById.clear();
@@ -716,25 +778,64 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
     this.networkManager = null as unknown as NetworkManager;
     this.domStorageTracker = null as unknown as DomStorageTracker;
     this.popupInitializeFn = undefined;
+    this.pendingWindowOpens = undefined;
     this.browserContext = null as unknown as BrowserContext;
   }
 
-  private async navigateToHistory(delta: number): Promise<string | null> {
-    const history = await this.whileDocumentSwaps(() =>
-      this.devtoolsSession.send('Page.getNavigationHistory'),
-    );
-    const entry = history.entries[history.currentIndex + delta];
-    if (!entry) {
-      this.mainFrame.navigations.initiatedUserAction = undefined;
-      return null;
+  private async traverseHistory(
+    delta: -1 | 1,
+    options?: { timeoutMs?: number; waitForLoadStatus?: LoadStatus },
+  ): Promise<string | undefined> {
+    const action = delta < 0 ? 'goBack' : 'goForward';
+    const frame = this.mainFrame;
+    this.browserContext.commandMarker.incrementMark?.(action);
+    frame.navigations.initiatedUserAction = { reason: action, startCommandId: this.lastActivityId };
+    const timeoutMs = options?.timeoutMs ?? 30e3;
+    const timer = new Timer(timeoutMs, this.waitTimeouts);
+    const message = 'Timeout waiting for tab.' + action + '()';
+    const navigated = createPromise<void>();
+    const onNavigate = () => navigated.resolve();
+    try {
+      const history = await timer.waitForPromise(
+        this.whileDocumentSwaps(
+          () => this.devtoolsSession.send('Page.getNavigationHistory'),
+          timer,
+        ),
+        message,
+      );
+      const entry = history.entries[history.currentIndex + delta];
+      if (!entry) {
+        frame.navigations.initiatedUserAction = undefined;
+        return frame.url;
+      }
+      // The navigation event can arrive before the command reply.
+      frame.once('frame-navigated', onNavigate);
+      await timer.waitForPromise(
+        Promise.all([
+          this.whileDocumentSwaps(
+            () => this.devtoolsSession.send('Page.navigateToHistoryEntry', { entryId: entry.id }),
+            timer,
+          ),
+          navigated.promise,
+        ]),
+        message,
+      );
+      if (!frame.isDefaultUrl) {
+        const remaining =
+          timeoutMs > 0 ? Math.max(1, Math.ceil(timeoutMs - timer.elapsedMillis())) : timeoutMs;
+        await timer.waitForPromise(
+          frame.waitForLoad({
+            loadStatus: options?.waitForLoadStatus ?? LoadStatus.PaintingStable,
+            timeoutMs: remaining,
+          }),
+          message,
+        );
+      }
+      return frame.url;
+    } finally {
+      frame.off('frame-navigated', onNavigate);
+      timer.clear();
     }
-    await Promise.all([
-      this.whileDocumentSwaps(() =>
-        this.devtoolsSession.send('Page.navigateToHistoryEntry', { entryId: entry.id }),
-      ),
-      this.mainFrame.waitOn('frame-navigated'),
-    ]);
-    return entry.url;
   }
 
   // For a while after a navigation to another site commits (so after goto has returned), Chrome can
@@ -742,9 +843,10 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
   // document in place: a goBack straight after such a goto can be refused. Chrome took the command
   // again within 1.6 seconds in every case measured, so it's sent again until Chrome takes it, for up
   // to 5 seconds. Other errors are thrown as they come.
-  private async whileDocumentSwaps<T>(command: () => Promise<T>): Promise<T> {
+  private async whileDocumentSwaps<T>(command: () => Promise<T>, timer: Timer): Promise<T> {
     const giveUpAt = Date.now() + 5e3;
     for (;;) {
+      if (timer.timeout) timer.throwIfExpired();
       try {
         return await command();
       } catch (error) {
@@ -758,6 +860,8 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
   }
 
   private async initialize(): Promise<void> {
+    // Match in creation order before any popup can finish initializing out of order.
+    const windowOpenParams = this.opener?.pendingWindowOpens?.shift();
     const promises = [
       this.networkManager.initialize().catch(err => err),
       this.framesManager.initialize(this.devtoolsSession).catch(err => err),
@@ -808,10 +912,10 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
         await this.mainFrame.waitOn('frame-loader-created', undefined, 2e3).catch(() => null);
         if (this.isClosed) return;
       }
-      await this.opener.popupInitializeFn(this, this.opener.windowOpenParams);
+      await this.opener.popupInitializeFn(this, windowOpenParams);
       this.logger.stats('Popup initialized', {
         targetId: this.targetId,
-        windowOpenParams: this.opener.windowOpenParams,
+        windowOpenParams,
       });
     }
   }
@@ -859,6 +963,7 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
 
   private onWindowOpen(event: WindowOpenEvent): void {
     this.windowOpenParams = event;
+    (this.pendingWindowOpens ??= []).push(event);
   }
 
   private onJavascriptDialogOpening(dialog: JavascriptDialogOpeningEvent): void {
@@ -917,6 +1022,7 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
     this.browserContext.websocketMessages.record(
       {
         resourceId,
+        browserRequestId: event.browserRequestId,
         message: event.message,
         isFromServer: event.isFromServer,
         lastCommandId: this.lastActivityId,

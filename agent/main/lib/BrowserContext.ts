@@ -83,6 +83,7 @@ export default class BrowserContext
   public commandMarker: ICommandMarker;
 
   private attachedTargetIds = new Set<string>();
+  private readonly pageHooks = new Map<string, IBrowserContextHooks>();
   private pageOptionsByTargetId = new Map<string, IPageCreateOptions | undefined>();
   private readonly createdTargetIds = new Set<string>();
   private creatingTargetPromises: Promise<void>[] = [];
@@ -134,6 +135,7 @@ export default class BrowserContext
   }
 
   async newPage(options?: IPageCreateOptions): Promise<Page> {
+    if (this.isClosing) throw new CanceledPromiseError('BrowserContext shutting down');
     const createTargetPromise = new Resolvable<void>();
     this.creatingTargetPromises.push(createTargetPromise.promise);
 
@@ -165,6 +167,8 @@ export default class BrowserContext
       if (idx >= 0) void this.creatingTargetPromises.splice(idx, 1);
     }
 
+    // close may have already canceled all waiters while attachToTarget was in flight.
+    if (this.isClosing) throw new CanceledPromiseError('BrowserContext shutting down');
     let page = this.pagesById.get(targetId);
     if (!page) {
       const pageAttachedPromise = new Resolvable<Page>(
@@ -172,8 +176,11 @@ export default class BrowserContext
         'Error creating page. Timed-out waiting to attach',
       );
       this.waitForPageAttachedById.set(targetId, pageAttachedPromise);
-      page = await pageAttachedPromise.promise;
-      this.waitForPageAttachedById.delete(targetId);
+      try {
+        page = await pageAttachedPromise.promise;
+      } finally {
+        this.waitForPageAttachedById.delete(targetId);
+      }
     }
 
     await page.isReady;
@@ -181,10 +188,14 @@ export default class BrowserContext
     return page;
   }
 
-  addPageInitializationOptions(optionsByTargetId: {
-    [targetId: string]: IPageCreateOptions;
-  }): void {
+  addPageInitializationOptions(
+    optionsByTargetId: {
+      [targetId: string]: IPageCreateOptions;
+    },
+    hooks?: IBrowserContextHooks,
+  ): void {
     for (const [targetId, options] of Object.entries(optionsByTargetId)) {
+      if (hooks) this.pageHooks.set(targetId, hooks);
       this.pageOptionsByTargetId.set(targetId, options);
     }
   }
@@ -197,13 +208,16 @@ export default class BrowserContext
   initializePage(page: Page): Promise<any> {
     if (page.runPageScripts === false) return Promise.resolve();
 
-    return this.hooks.onNewPage?.(page) ?? Promise.resolve();
+    return (this.pageHooks.get(page.targetId) ?? this.hooks).onNewPage?.(page) ?? Promise.resolve();
   }
 
   initializeOutOfProcessIframe(frame: FrameOutOfProcess): Promise<any> {
     if (frame.page.runPageScripts === false) return Promise.resolve();
 
-    return this.hooks.onNewFrameProcess?.(frame.frame) ?? Promise.resolve();
+    return (
+      (this.pageHooks.get(frame.page.targetId) ?? this.hooks).onNewFrameProcess?.(frame.frame) ??
+      Promise.resolve()
+    );
   }
 
   onIframeAttached(devtoolsSession: DevtoolsSession, targetInfo: TargetInfo, pageId: string): void {
@@ -221,6 +235,15 @@ export default class BrowserContext
     this.attachedTargetIds.add(targetInfo.targetId);
     this.targetsById.set(targetInfo.targetId, targetInfo);
     await Promise.all(this.creatingTargetPromises);
+    if (
+      this.isClosing ||
+      !this.attachedTargetIds.has(targetInfo.targetId) ||
+      !devtoolsSession.isConnected()
+    ) {
+      const error = new CanceledPromiseError('Page closed before attachment');
+      this.waitForPageAttachedById.get(targetInfo.targetId)?.reject(error, true);
+      throw error;
+    }
     const existingPage = this.pagesById.get(targetInfo.targetId);
     if (existingPage) return existingPage;
 
@@ -250,7 +273,24 @@ export default class BrowserContext
     );
     this.lastOpenedPage = page;
     this.waitForPageAttachedById.get(page.targetId)?.resolve(page);
-    await page.isReady;
+    try {
+      await page.isReady;
+    } catch (error) {
+      // An unsuccessful initialization must not leave a tab in the page indexes.
+      // Only close remote targets created by this context.
+      if (this.pagesById.get(page.targetId) === page) {
+        const owned = this.createdTargetIds.delete(page.targetId);
+        this.pageOptionsByTargetId.delete(page.targetId);
+        if (this.lastOpenedPage === page) this.lastOpenedPage = opener ?? undefined;
+        this.onTargetDetached(page.targetId);
+        if (owned) {
+          await this.sendWithBrowserDevtoolsSession('Target.closeTarget', {
+            targetId: page.targetId,
+          }).catch(() => null);
+        }
+      }
+      throw error;
+    }
     this.emit('page', { page });
     return page;
   }
@@ -258,10 +298,14 @@ export default class BrowserContext
   onTargetDetached(targetId: string): void {
     this.attachedTargetIds.delete(targetId);
     this.targetsById.delete(targetId);
-    if (this.onPageTargetGone(targetId)) return;
+    this.createdTargetIds.delete(targetId);
+    this.pageOptionsByTargetId.delete(targetId);
+    this.pageHooks.delete(targetId);
+    this.onPageTargetGone(targetId);
 
     const devtoolsSession = this.devtoolsSessionsById.get(targetId);
     if (devtoolsSession) {
+      this.devtoolsSessionsById.delete(targetId);
       this.onDevtoolsPanelDetached(devtoolsSession);
     }
   }
@@ -302,20 +346,25 @@ export default class BrowserContext
 
   onWorkerAttached(worker: Worker): void {
     this.workersById.set(worker.id, worker);
-    this.events.once(worker, 'close', () => this.workersById.delete(worker.id));
+    this.events.once(worker, 'close', () => {
+      if (this.workersById.get(worker.id) === worker) this.workersById.delete(worker.id);
+    });
     this.emit('worker', { worker });
   }
 
   targetDestroyed(targetId: string): void {
-    this.attachedTargetIds.delete(targetId);
-    // Chrome can send Target.targetDestroyed before Target.detachedFromTarget, and Page.close()
-    // resolves as soon as the page closes, so remove the page (and emit all-pages-closed) here too
-    this.onPageTargetGone(targetId);
+    // Chrome may deliver destruction and detachment in either order or omit one.
+    this.onTargetDetached(targetId);
   }
 
   targetKilled(targetId: string, errorCode: number): void {
     const page = this.pagesById.get(targetId);
-    if (page) page.onTargetKilled(errorCode);
+    if (!page) return;
+    try {
+      page.onTargetKilled(errorCode);
+    } finally {
+      this.onTargetDetached(targetId);
+    }
   }
 
   async attachToTarget(targetId: string): Promise<void> {
@@ -381,7 +430,9 @@ export default class BrowserContext
           name: c.name,
           value: c.value,
           secure: c.secure,
-          sameSite: c.sameSite ?? 'None',
+          sameSite: c.sameSite,
+          partitionKey: c.partitionKey,
+          partitionKeyOpaque: c.partitionKeyOpaque,
           sameParty: (c as any).sameParty,
           expires: c.expires === -1 ? undefined : new Date(c.expires * 1000).toISOString(),
           httpOnly: c.httpOnly,
@@ -392,11 +443,20 @@ export default class BrowserContext
       .filter(c => {
         if (!url) return true;
 
-        let domain = c.domain ?? '';
-        if (!domain.startsWith('.')) domain = `.${domain}`;
-        if (!`.${url.hostname}`.endsWith(domain)) return false;
-        if (!url.pathname.startsWith(c.path ?? '/')) return false;
-        if (c.secure === true && url.protocol !== 'https:') return false;
+        const domain = c.domain ?? '';
+        if (!matchesCookieHost(url.hostname, domain)) return false;
+        const path = c.path || '/';
+        if (
+          url.pathname !== path &&
+          !url.pathname.startsWith(path.endsWith('/') ? path : path + '/')
+        )
+          return false;
+        if (
+          c.secure &&
+          url.protocol !== 'https:' &&
+          !(url.protocol === 'http:' && url.hostname === 'localhost')
+        )
+          return false;
         return true;
       });
   }
@@ -408,7 +468,8 @@ export default class BrowserContext
     const originUrls = (origins ?? []).map(x => new URL(x));
     const parsedCookies: CookieParam[] = [];
     for (const cookie of cookies) {
-      assert(cookie.name, 'Cookie should have a name');
+      assert(typeof cookie.name === 'string', 'Cookie should have a name');
+      assert(!cookie.partitionKeyOpaque, 'Cannot restore an opaque cookie partition');
       assert(cookie.value !== undefined && cookie.value !== null, 'Cookie should have a value');
       assert(cookie.domain || cookie.url, 'Cookie should have a domain or url');
 
@@ -426,23 +487,35 @@ export default class BrowserContext
         expires = expires.getTime() / 1e3;
       }
 
-      const cookieToSend: CookieParam = {
+      if (typeof cookie.expires === 'number' && cookie.expires > 1e10)
+        expires = cookie.expires / 1e3;
+      // CDP originally typed partition keys as strings. Modern browsers
+      // return an object which must round-trip without dropping the partition.
+      const cookieToSend = {
         ...cookie,
         expires: expires as number,
-      };
+      } as CookieParam;
 
       const domain = cookie.domain;
       // (the assert above means a cookie without a url has a domain)
       if (!cookieToSend.url && domain) {
-        cookieToSend.url = `http${cookie.secure ? 's' : ''}://${domain}${cookie.path}`;
+        cookieToSend.url = `http${cookie.secure ? 's' : ''}://${domain.replace(/^\./, '')}${cookie.path || '/'}`;
         const match = originUrls.find(x => {
-          return x.hostname.endsWith(domain);
+          return (
+            matchesCookieHost(x.hostname, domain) && (!cookie.secure || x.protocol === 'https:')
+          );
         });
         if (match) cookieToSend.url = match.href;
       }
 
       // chrome won't allow same site not for non-secure cookies
-      if (!cookie.secure && cookie.sameSite === 'None') {
+      if (
+        cookie.secure === undefined &&
+        cookieToSend.url?.startsWith('https:') &&
+        cookie.sameSite === 'None'
+      )
+        cookieToSend.secure = true;
+      if (!cookieToSend.secure && cookie.sameSite === 'None') {
         delete cookieToSend.sameSite;
       }
 
@@ -466,6 +539,12 @@ export default class BrowserContext
     this.workersById.clear();
     this.pagesById.clear();
     this.pagesByTabId.clear();
+    this.lastOpenedPage = undefined;
+    this.createdTargetIds.clear();
+    this.pageOptionsByTargetId.clear();
+    this.pageHooks.clear();
+    this.attachedTargetIds.clear();
+    this.targetsById.clear();
     this.devtoolsSessionsById.clear();
     this.waitForPageAttachedById.clear();
     this.creatingTargetPromises.length = 0;
@@ -473,16 +552,26 @@ export default class BrowserContext
     this.commandMarker = null as unknown as ICommandMarker;
   }
 
-  /** Removes a closed page target; returns true if the target was a page. */
-  private onPageTargetGone(targetId: string): boolean {
+  private onPageTargetGone(targetId: string): void {
     const page = this.pagesById.get(targetId);
-    if (!page) return false;
+    if (!page) return;
     this.pagesById.delete(targetId);
     this.pagesByTabId.delete(page.tabId);
-    page.didClose();
+    if (this.lastOpenedPage === page) {
+      this.lastOpenedPage = undefined;
+      for (const candidate of this.pagesById.values()) {
+        if (!candidate.isClosed) this.lastOpenedPage = candidate;
+      }
+    }
+    if (!page.isClosed) page.didClose();
     if (this.pagesById.size === 0) {
       this.emit('all-pages-closed');
     }
-    return true;
   }
+}
+
+function matchesCookieHost(host: string, domain: string): boolean {
+  domain = domain.toLowerCase();
+  if (!domain.startsWith('.')) return host === domain;
+  return host === domain.slice(1) || host.endsWith(domain);
 }

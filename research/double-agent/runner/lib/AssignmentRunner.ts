@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto';
 import Queue from 'p-queue';
 import IAssignment from '@double-agent/collect-controller/interfaces/IAssignment';
 import AssignmentsClient from './AssignmentsClient';
@@ -12,6 +13,7 @@ export default class AssignmentRunner {
     private userAgentsToTestPath: string,
     private assignmentsDataOutDir: string,
     runnerConcurrency = 5,
+    private readonly assignmentType?: IAssignment['type'],
   ) {
     this.queue = new Queue({ concurrency: runnerConcurrency });
   }
@@ -49,11 +51,14 @@ export default class AssignmentRunner {
   async runFactoryRunners(runnerID: string): Promise<void> {
     console.log(`run all assignments for runner: ${runnerID}!`);
 
-    const assignmentsClient = new AssignmentsClient(`runner-${runnerID}`);
-    const assignments = await assignmentsClient.start({
+    const assignmentsClient = new AssignmentsClient(`runner-${randomUUID()}`);
+    const available = await assignmentsClient.start({
       userAgentsToTestPath: this.userAgentsToTestPath,
     });
 
+    const assignments = available.filter(
+      x => !this.assignmentType || x.type === this.assignmentType,
+    );
     const errors: Error[] = [];
     for (const { id: assignmentId } of assignments) {
       void this.queue.add(async () => {
@@ -64,8 +69,6 @@ export default class AssignmentRunner {
         } catch (error) {
           console.error('ERROR activating assignment: ', error);
           errors.push(error);
-          // the controller can't hand out assignments: skip the rest
-          this.queue.clear();
           return;
         }
 
@@ -76,25 +79,33 @@ export default class AssignmentRunner {
           assignment.id,
         );
 
-        let runner: IRunner;
         try {
-          runner = await this.runnerFactory.spawnRunner(assignment);
-        } catch (error) {
-          console.error(`failed to create runner ${runnerID}`, error);
-          errors.push(error);
-          return;
-        }
+          let runner: IRunner;
+          try {
+            runner = await this.runnerFactory.spawnRunner(assignment);
+          } catch (error) {
+            console.error(`failed to create runner ${runnerID}`, error);
+            errors.push(error);
+            return;
+          }
 
-        try {
-          await runner.run(assignment);
-        } catch (error) {
-          console.error(`runner ${runnerID} run failed with exception`, error);
-          errors.push(error);
+          try {
+            await runner.run(assignment);
+          } catch (error) {
+            console.error(`runner ${runnerID} run failed with exception`, error);
+            errors.push(error);
+          } finally {
+            try {
+              await runner.stop();
+            } catch (error) {
+              console.error(`failed to stop runner ${runnerID}`, error);
+              errors.push(error);
+            }
+          }
         } finally {
           try {
-            await runner.stop();
+            await assignmentsClient.release(assignment);
           } catch (error) {
-            console.error(`failed to stop runner ${runnerID}`, error);
             errors.push(error);
           }
         }

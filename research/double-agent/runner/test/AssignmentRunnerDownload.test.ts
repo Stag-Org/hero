@@ -80,7 +80,11 @@ test('runs assignments with the token and downloads their profiles into its own 
     const outDir = Path.join(tmpDir, 'out');
     const stale = Path.join(outDir, 'individual', 'obsolete');
     await Fs.mkdir(stale, { recursive: true });
-    await new AssignmentRunner(factory, userAgentsToTestPath, outDir, 1).run();
+    const batch = new AssignmentRunner(factory, userAgentsToTestPath, outDir, 1);
+    batch.beforeFinishFn = async () => {
+      expect(sessions.size).toBe(0);
+    };
+    await batch.run();
 
     expect(existsSync(stale)).toBe(false);
     const assignmentDir = Path.join(outDir, 'individual', 'mac-os-14--chrome-120-0');

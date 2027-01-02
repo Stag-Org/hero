@@ -17,3 +17,19 @@ test('a devtools connection that fails rejects, with the connection error', asyn
     code: 'ECONNREFUSED',
   });
 }, 30e3);
+
+test('DevTools navigation error rejects and closes the client', async () => {
+  const enable = vi.fn();
+  const close = vi.fn();
+  const client = {
+    Network: { enable },
+    Page: { enable, navigate: () => ({ errorText: 'net::ERR_FAILED' }) },
+    Runtime: { enable, consoleAPICalled: vi.fn(), exceptionThrown: vi.fn() },
+    Log: { enable, entryAdded: vi.fn() },
+    close,
+  };
+  await expect(navigateDevtoolsToUrl('about:blank', 0, async () => client as any)).rejects.toThrow(
+    'net::ERR_FAILED',
+  );
+  expect(close).toHaveBeenCalledOnce();
+});

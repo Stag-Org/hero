@@ -64,6 +64,7 @@ export default class MitmSocket
   public closedPromise = new Resolvable<Date>();
   public connectError?: string;
   public receivedEOF = false;
+  private relayFailed = false;
 
   protected logger: IBoundLog;
 
@@ -112,7 +113,7 @@ export default class MitmSocket
   }
 
   public isReusable(): boolean {
-    if (!this.socket || this.isClosing || !this.isConnected) return false;
+    if (this.relayFailed || !this.socket || this.isClosing || !this.isConnected) return false;
     return this.socket.writable && !this.socket.destroyed;
   }
 
@@ -172,6 +173,10 @@ export default class MitmSocket
   }
 
   public onConnected(socket: net.Socket): void {
+    if (this.isClosing) {
+      socket.destroy();
+      return;
+    }
     this.ipcConnectionTime = new Date();
     this.socket = socket;
     this.events.on(socket, 'error', error => {
@@ -224,6 +229,8 @@ export default class MitmSocket
           this.callStack,
           this.serverName,
         );
+      this.isConnected = true;
+      this.emit('connect');
     } catch (error) {
       this.close();
       throw error;
@@ -235,8 +242,8 @@ export default class MitmSocket
   public onMessage(message: any): void {
     const status = message?.status;
     if (status === 'connected') {
+      if (this.isClosing) return;
       this.connectTime = new Date();
-      this.isConnected = true;
       if (message.alpn) this.alpn = message.alpn;
       if (message.rawApplicationSettings) {
         // settings are http2 frames
@@ -258,9 +265,17 @@ export default class MitmSocket
       this.remoteAddress = message.remoteAddress;
       this.localAddress = message.localAddress;
       if (Array.isArray(message.certificateNames)) this.certificateNames = message.certificateNames;
-      this.emit('connect');
       this.connectPromise?.resolve();
     } else if (status === 'error') {
+      const step = message['error-step'];
+      if (this.connectTime && (step === 'readErr' || step === 'writeErr')) {
+        // Error and closing travel on a separate pipe. Bytes already handed
+        // to the data socket still belong to the caller, even while paused.
+        this.errorTime = new Date();
+        this.relayFailed = true;
+        this.logger.info('MitmSocket.relayError', { step, host: this.connectOpts.host });
+        return;
+      }
       this.onError(message.error);
     } else if (status === 'eof') {
       this.receivedEOF = true;
@@ -271,7 +286,7 @@ export default class MitmSocket
     } else if (status === 'closing') {
       // A control message can overtake buffered response bytes. Let the data
       // socket deliver its own end before destroying it.
-      if (this.receivedEOF && this.socket && !this.socket.destroyed) return;
+      if ((this.receivedEOF || this.relayFailed) && !this.socket?.destroyed) return;
       setImmediate(this.close.bind(this));
     }
   }
@@ -296,24 +311,11 @@ export default class MitmSocket
 
   private onError(message: string): void {
     this.errorTime = new Date();
-    this.connectError ??= message.trim();
+    // The IPC error is authoritative regardless of platform-specific wording.
+    // Strip only a wrapper prefix. Upstream response text can itself contain "Error:".
+    this.connectError ??= message.trim().replace(/^Error:\s*/, '');
     this.logger.info('MitmSocket.error', { message, host: this.connectOpts.host });
-    if (
-      message.includes('panic: runtime error:') ||
-      message.includes('tlsConn.Handshake error') ||
-      message.includes('connection refused') ||
-      message.includes('no such host') ||
-      message.includes('Dial (proxy/remote)') ||
-      message.includes('PROXY_ERR') ||
-      CertificateError.isVerificationError(message)
-    ) {
-      this.connectError = message.trim();
-      if (this.connectError.includes('Error:')) {
-        this.connectError = this.connectError.split('Error:').pop()?.trim() ?? this.connectError;
-      }
-
-      this.triggerConnectErrorIfNeeded();
-    }
+    this.triggerConnectErrorIfNeeded();
     this.close();
   }
 

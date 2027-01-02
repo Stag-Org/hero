@@ -38,11 +38,8 @@ export default class ConnectionToHeroCore extends ConnectionToCore<any, {}> {
       null,
       callsiteLocator ?? new CallsiteLocator(),
     );
-    this.coreSessions = new CoreSessions(
-      this,
-      this.options.maxConcurrency,
-      this.options.instanceTimeoutMillis,
-    );
+    // Only the first session may enter the queue worker before Core negotiates capacity.
+    this.coreSessions = new CoreSessions(this, 1, this.options.instanceTimeoutMillis);
 
     this.hooks.afterConnectFn = this.afterConnect.bind(this);
     this.hooks.beforeDisconnectFn = this.beforeDisconnect.bind(this);
@@ -65,9 +62,10 @@ export default class ConnectionToHeroCore extends ConnectionToCore<any, {}> {
   public async createSession(
     options: ISessionCreateOptions,
     callsiteLocator: CallsiteLocator,
+    signal?: AbortSignal,
   ): Promise<CoreSession | null> {
     try {
-      return await this.coreSessions.create(options, callsiteLocator);
+      return await this.coreSessions.create(options, callsiteLocator, signal);
     } catch (error) {
       if (error instanceof DisconnectedError && this.disconnectAction) return null;
       throw error;
@@ -85,11 +83,7 @@ export default class ConnectionToHeroCore extends ConnectionToCore<any, {}> {
   protected async afterConnect(connectAction: IConnectAction): Promise<void> {
     if (this.queuesStopped) {
       this.commandQueue.reset();
-      this.coreSessions = new CoreSessions(
-        this,
-        this.options.maxConcurrency,
-        this.options.instanceTimeoutMillis,
-      );
+      this.coreSessions = new CoreSessions(this, 1, this.options.instanceTimeoutMillis);
       this.queuesStopped = false;
     }
     const connectOptions = <ICoreConfigureOptions>{
@@ -112,10 +106,10 @@ export default class ConnectionToHeroCore extends ConnectionToCore<any, {}> {
           maxConcurrency,
           sessionId: null,
         });
-        this.coreSessions.concurrency = maxConcurrency;
         this.options.maxConcurrency = maxConcurrency;
       }
     }
+    this.coreSessions.concurrency = this.options.maxConcurrency ?? 10;
   }
 
   protected async afterDisconnectHook(): Promise<void> {

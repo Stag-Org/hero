@@ -44,14 +44,23 @@ const clientHelloId = process.env.SMOKE_CLIENT_HELLO_ID || 'chrome-158';
     if (socket.alpn !== 'h2') throw new Error(`expected ALPN h2, got ${socket.alpn}`);
 
     const client = http2.connect(`https://${host}`, { createConnection: () => socket.socket });
-    const status = await new Promise((resolve, reject) => {
-      const request = client.request({ ':path': '/' });
-      request.once('response', headers => resolve(headers[':status']));
-      request.once('error', reject);
-      request.resume();
-      request.end();
-    });
-    client.destroy();
+    let status;
+    let timer;
+    try {
+      status = await new Promise((resolve, reject) => {
+        timer = setTimeout(() => reject(new Error('Timed out waiting for HTTP/2 headers')), 30e3);
+        client.once('error', reject);
+        const request = client.request({ ':path': '/' });
+        request.once('response', headers => resolve(headers[':status']));
+        request.once('error', reject);
+        request.once('close', () => reject(new Error('Stream closed before HTTP/2 headers')));
+        request.resume();
+        request.end();
+      });
+    } finally {
+      clearTimeout(timer);
+      client.destroy();
+    }
     console.log('HTTP/2 GET https://%s/ -> %s', host, status);
     if (!(status >= 200 && status < 400)) throw new Error(`unexpected status ${status}`);
   } finally {

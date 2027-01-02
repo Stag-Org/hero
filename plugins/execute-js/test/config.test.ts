@@ -80,6 +80,7 @@ test('it should not activate if config === false', async () => {
   core.use(TestingExecuteJsCorePlugin2);
 
   const hero = new Hero({
+    connectionToCore,
     pluginConfigs: {
       [TestingExecuteJsCorePlugin2.id]: false,
     },
@@ -111,6 +112,7 @@ test('it should skip shouldActivate if config === true', async () => {
   core.use(TestingExecuteJsCorePlugin3);
 
   const hero = new Hero({
+    connectionToCore,
     pluginConfigs: {
       [TestingExecuteJsCorePlugin3.id]: true,
     },

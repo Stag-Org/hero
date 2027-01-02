@@ -60,9 +60,9 @@ function extractMacOsVersion(release: string): string {
   const minorMatch = getClosestNumberMatch(Number(minor), minors);
   versionMatch += `.${minorMatch}`;
 
-  if (build) {
-    const builds = darwinVersionTree[majorMatch][minorMatch];
-    const buildMatch = getClosestNumberMatch(Number(build), builds);
+  const builds = darwinVersionTree[majorMatch][minorMatch];
+  if (builds.length && (build || !(versionMatch in darwinToMacOsVersionMap))) {
+    const buildMatch = getClosestNumberMatch(Number(build ?? 0), builds.map(Number));
     versionMatch += `.${buildMatch}`;
   }
 

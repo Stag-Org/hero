@@ -1,23 +1,13 @@
 // End-to-end Hero smoke test: local page (DOM, fetch, WebSocket), two real HTTPS sites, session DB.
 // Usage: node v26/e2e.cjs [dir whose node_modules has Hero]   (default: v26/, whose package.json links them)
-const { createRequire } = require('node:module');
+const resolveInstall = require('./resolve.cjs');
 const http = require('node:http');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
 const root = path.resolve(process.argv[2] || __dirname);
-const req = createRequire(path.join(root, 'package.json'));
-// This branch names Hero's packages @stag-org/*; upstream's npm releases are @ulixee/*. Use whichever is installed.
-const scope =
-  ['@stag-org', '@ulixee'].find(s => {
-    try {
-      req.resolve(`${s}/hero-core`);
-      return true;
-    } catch {
-      return false;
-    }
-  }) || '@stag-org';
+const { req, scope, core } = resolveInstall(root);
 console.log('package scope:', scope);
 // Keep test sessions out of the default Ulixee data folder unless one is given.
 process.env.ULX_DATA_DIR ||= fs.mkdtempSync(path.join(os.tmpdir(), 'hero-e2e-'));
@@ -47,7 +37,7 @@ async function main() {
   );
   console.log(`hero from ${root}; data in ${process.env.ULX_DATA_DIR}`);
   const { default: Hero, Core } = req(`${scope}/hero-playground`);
-  const { WebSocketServer } = req('ws');
+  const { WebSocketServer } = core('ws');
 
   // Local site: HTML + fetch() + WebSocket echo, all of which must pass through Hero's MITM proxy.
   const server = http.createServer((rq, rs) => {
@@ -73,7 +63,8 @@ ws.onmessage = e => { document.querySelector('#ws').textContent = e.data; };
   await new Promise(r => server.listen(0, '127.0.0.1', r));
   const port = server.address().port;
 
-  const hero = new Hero();
+  // Save page console messages alongside exceptions in PageLogs for log-errors.cjs.
+  const hero = new Hero({ pageConsole: true });
   let sessionId;
   try {
     sessionId = await hero.sessionId;
@@ -134,7 +125,7 @@ ws.onmessage = e => { document.querySelector('#ws').textContent = e.data; };
   // 3. Session database written by better-sqlite3
   const dbPath = path.join(process.env.ULX_DATA_DIR, 'hero-sessions', `${sessionId}.db`);
   if (sessionId && fs.existsSync(dbPath)) {
-    const Database = req('better-sqlite3');
+    const Database = core('better-sqlite3');
     const db = new Database(dbPath, { readonly: true });
     const tables = db
       .prepare(`select name from sqlite_master where type='table'`)

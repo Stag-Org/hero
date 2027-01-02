@@ -68,8 +68,8 @@ export default class Agent extends TypedEventEmitter<{ close: void }> {
       const url = new URL(this.emulationProfile.upstreamProxyUrl);
       return {
         address: `${url.protocol}//${url.host}`,
-        username: url.username,
-        password: url.password,
+        username: decodeURIComponent(url.username),
+        password: decodeURIComponent(url.password),
       };
     }
     if (this.isolatedMitm) {
@@ -88,9 +88,7 @@ export default class Agent extends TypedEventEmitter<{ close: void }> {
     if (pool) {
       this.pool = pool;
     } else {
-      const ownPool = new Pool({ maxConcurrentAgents: 1 });
-      this.pool = ownPool;
-      this.events.once(this, 'close', () => ownPool.close());
+      this.pool = new Pool({ maxConcurrentAgents: 1 });
       this.closeBrowserOnClose = true;
     }
 
@@ -121,19 +119,27 @@ export default class Agent extends TypedEventEmitter<{ close: void }> {
     });
   }
 
+  private async finishConfiguration(): Promise<void> {
+    await this.plugins.waitForConfigured();
+    if (this.isClosing) throw new Error('Agent closed');
+    // Hooks registered after construction can set the required network route.
+    // Apply both fields before the first request, including HTTP-only startup.
+    const profile = this.plugins.profile;
+    this.mitmRequestSession.upstreamProxyUrl = profile.upstreamProxyUrl;
+    this.mitmRequestSession.upstreamProxyUseSystemDns = profile.upstreamProxyUseLocalDns;
+  }
+
   public async open(): Promise<BrowserContext> {
     if (this.isClosing) throw new Error('Agent closed');
     if (this.isOpen) return this.isOpen.promise;
     const isOpen = new Resolvable<BrowserContext>();
     this.isOpen = isOpen;
     try {
-      if (!this.options.browserEngine)
-        throw new Error('A browserEngine is required to create a new Agent instance.');
-
       const pool = this.pool;
       await this.waitForPoolSlot();
-      await this.plugins.waitForConfigured();
-      if (this.isClosing) throw new Error('Agent closed');
+      await this.finishConfiguration();
+      if (!this.options.browserEngine)
+        throw new Error('A browserEngine is required to create a new Agent instance.');
       const browser = await pool.getBrowser(
         this.options.browserEngine,
         this.id,
@@ -143,9 +149,6 @@ export default class Agent extends TypedEventEmitter<{ close: void }> {
       if (this.isClosing) {
         if (this.closeBrowserOnClose) await browser.close();
         throw new Error('Agent closed');
-      }
-      if (this.closeBrowserOnClose) {
-        this.events.once(this, 'close', () => browser.close());
       }
       this.events.once(browser, 'close', () => this.close());
 
@@ -189,13 +192,19 @@ export default class Agent extends TypedEventEmitter<{ close: void }> {
    * onHttpAgentInitialized hooks run as they do when a browser context opens.
    */
   public async openHttpOnly(): Promise<void> {
+    if (this.isClosing) throw new Error('Agent closed');
     if (this.isHttpOnlyOpen) return this.isHttpOnlyOpen;
     // counts against the pool's limit like a browser, without a slot in a browser
     this.isHttpOnlyOpen = (async () => {
       await this.waitForPoolSlot();
-      await this.plugins.waitForConfigured();
+      await this.finishConfiguration();
       await this.plugins.onHttpAgentInitialized(this.mitmRequestSession.requestAgent);
-    })();
+      if (this.isClosing) throw new Error('Agent closed');
+    })().catch(async error => {
+      // Like open(), release the shared pool reservation on failed startup.
+      await this.close();
+      throw error;
+    });
     return this.isHttpOnlyOpen;
   }
 
@@ -231,6 +240,16 @@ export default class Agent extends TypedEventEmitter<{ close: void }> {
       this.isolatedMitm?.close();
     } catch (error) {
       this.logger.warn('Agent.CloseIsolatedError', { error });
+    }
+
+    // A standalone agent owns the pool, which in turn owns every browser it launched.
+    // Event listeners are not awaited, so join pool shutdown before settling close.
+    if (this.closeBrowserOnClose) {
+      try {
+        await this.pool.close();
+      } catch (error) {
+        this.logger.warn('Agent.ClosePoolError', { error });
+      }
     }
 
     try {

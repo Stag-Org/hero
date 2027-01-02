@@ -207,14 +207,11 @@ export default class DomOverridesBuilder {
     callbackFn?: (data: string, frame: IFrame) => any,
   ): void {
     args ??= {};
-    args.callbackName ??= `injectedCallback${this.alwaysPageScripts.size}`;
+    if (callbackFn) args.callbackName ??= `injectedCallback${this.alwaysPageScripts.size}`;
     const wrapped = this.wrapScript('customScript', script, args);
     this.alwaysPageScripts.add({
       script: wrapped,
-      callback: {
-        name: args.callbackName,
-        fn: callbackFn ?? null,
-      },
+      callback: callbackFn ? { name: args.callbackName!, fn: callbackFn } : undefined,
     });
   }
 

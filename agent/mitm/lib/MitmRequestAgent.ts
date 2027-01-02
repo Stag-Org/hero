@@ -3,6 +3,7 @@ import * as http2 from 'http2';
 import { ClientHttp2Session, Http2ServerRequest } from 'http2';
 import * as https from 'https';
 import * as http from 'http';
+import { isIP } from 'net';
 import MitmSocketSession from '@stag-org/unblocked-agent-mitm-socket/lib/MitmSocketSession';
 import IHttpHeaders from '@stag-org/unblocked-specification/agent/net/IHttpHeaders';
 import ITcpSettings from '@stag-org/unblocked-specification/agent/net/ITcpSettings';
@@ -16,6 +17,7 @@ import EventSubscriber from '@stag-org/commons/lib/EventSubscriber';
 import IMitmRequestContext from '../interfaces/IMitmRequestContext';
 import MitmRequestContext from './MitmRequestContext';
 import RequestSession from '../handlers/RequestSession';
+import { requestPath } from './Utils';
 import HeadersHandler from '../handlers/HeadersHandler';
 import ResourceState from '../interfaces/ResourceState';
 import SocketPool from './SocketPool';
@@ -28,6 +30,7 @@ export default class MitmRequestAgent {
   public socketSession: MitmSocketSession;
   private readonly session: RequestSession;
   private isClosed = false;
+  private readonly pushParents = new WeakMap<ClientHttp2Session, Set<IMitmRequestContext>>();
   private readonly maxConnectionsPerOrigin: number;
   private readonly events = new EventSubscriber();
   private readonly socketPoolByOrigin = new Map<string, SocketPool>();
@@ -73,7 +76,7 @@ export default class MitmRequestAgent {
 
     const requestSettings: https.RequestOptions = {
       method: ctx.method,
-      path: url.pathname + url.search,
+      path: requestPath(url),
       host: url.hostname,
       port: url.port || (ctx.isSSL ? 443 : 80),
       headers: ctx.requestHeaders,
@@ -84,6 +87,7 @@ export default class MitmRequestAgent {
 
     await this.assignSocket(ctx, requestSettings as any);
 
+    this.checkActive(ctx);
     ctx.cacheHandler?.onRequest();
 
     ctx.setState(ResourceState.BeforeSendRequest);
@@ -112,6 +116,11 @@ export default class MitmRequestAgent {
 
     requestSettings.headers = ctx.requestHeaders;
     return this.http1Request(ctx, requestSettings);
+  }
+
+  private checkActive(ctx: IMitmRequestContext): void {
+    if (this.isClosed || this.session.isClosing || ctx.requestCanceled)
+      throw new CanceledPromiseError('Request canceled before dispatch');
   }
 
   public freeSocket(ctx: IMitmRequestContext): void {
@@ -171,6 +180,8 @@ export default class MitmRequestAgent {
 
     const dnsLookupTime = new Date();
     const ipIfNeeded = await session.lookupDns(options.host);
+    if (this.isClosed || session.isClosing)
+      throw new CanceledPromiseError('The request session closed');
 
     const mitmSocket = new MitmSocket(session.sessionId, session.logger, {
       host: ipIfNeeded || options.host,
@@ -182,17 +193,22 @@ export default class MitmRequestAgent {
       keylogPath: env.sslKeylogFile,
       debug: options.debug ?? env.isDebug,
     });
-    mitmSocket.dnsResolvedIp = ipIfNeeded ?? undefined;
+    mitmSocket.dnsResolvedIp = ipIfNeeded && isIP(ipIfNeeded) ? ipIfNeeded : undefined;
     mitmSocket.dnsLookupTime = dnsLookupTime;
-    this.events.on(mitmSocket, 'connect', () =>
-      session.emit('socket-connect', { socket: mitmSocket }),
-    );
+    mitmSocket.once('connect', () => session.emit('socket-connect', { socket: mitmSocket }));
 
     if (session.upstreamProxyUrl) {
       mitmSocket.setProxyUrl(session.upstreamProxyUrl);
     }
 
-    await mitmSocket.connect(this.socketSession, timeoutMillis);
+    try {
+      await mitmSocket.connect(this.socketSession, timeoutMillis);
+      if (this.isClosed || session.isClosing)
+        throw new CanceledPromiseError('The request session closed');
+    } catch (error) {
+      mitmSocket.close();
+      throw error;
+    }
 
     if (options.isWebsocket) {
       mitmSocket.socket?.setNoDelay(true);
@@ -254,6 +270,7 @@ export default class MitmRequestAgent {
     ctx: IMitmRequestContext,
     requestSettings: http.RequestOptions,
   ): Promise<http.ClientRequest> {
+    this.checkActive(ctx);
     const httpModule = ctx.isSSL ? https : http;
     ctx.setState(ResourceState.CreateProxyToServerRequest);
 
@@ -339,11 +356,21 @@ export default class MitmRequestAgent {
   /////// ////////// Http2 helpers //////////////////////////////////////////////////////////////////
 
   private async http2Request(ctx: IMitmRequestContext): Promise<http2.ClientHttp2Stream> {
+    this.checkActive(ctx);
     const client = await this.createHttp2Session(ctx);
+    this.checkActive(ctx);
     ctx.setState(ResourceState.CreateProxyToServerRequest);
     // Node ignores priority options since 24.2 and 22.23 (DEP0194). The MITM socket adds Chrome's stream priority
     // to each HEADERS frame instead, from the request's `priority` header (mitm-socket/go/h2_priority.go, #47).
-    return client.request(ctx.requestHeaders, { waitForTrailers: true });
+    const request = client.request(ctx.requestHeaders, {
+      waitForTrailers: true,
+      ...(ctx.method === 'DELETE' ? { endStream: false } : {}),
+    });
+    const active = this.pushParents.get(client) ?? new Set<IMitmRequestContext>();
+    this.pushParents.set(client, active);
+    active.add(ctx);
+    request.once('close', () => active.delete(ctx));
+    return request;
   }
 
   private async createHttp2Session(ctx: IMitmRequestContext): Promise<ClientHttp2Session> {
@@ -430,15 +457,19 @@ export default class MitmRequestAgent {
       },
     );
     this.events.on(proxyToServerH2Client, 'stream', async (stream, headers, flags, rawHeaders) => {
-      // a session opened by a direct request has no browser to push to. Chrome turns push off anyway.
-      if (!ctx.clientToProxyRequest) {
+      // Node emits pushes on the connection without exposing the parent id.
+      // Refuse ambiguous pushes instead of attaching them to another client.
+      const parents = this.pushParents.get(proxyToServerH2Client);
+      const parent = parents?.size === 1 ? parents.values().next().value : undefined;
+      if (!parent?.clientToProxyRequest) {
         stream.close(http2.constants.NGHTTP2_REFUSED_STREAM);
         return;
       }
       try {
-        const pushPromise = new Http2PushPromiseHandler(ctx, stream, headers, flags, rawHeaders);
+        const pushPromise = new Http2PushPromiseHandler(parent, stream, headers, flags, rawHeaders);
         await pushPromise.onRequest();
       } catch (error) {
+        if (!stream.destroyed) stream.close(http2.constants.NGHTTP2_CANCEL);
         this.logger.warn('Http2.ClientToProxy.ReadPushPromiseError', {
           rawHeaders,
           error,

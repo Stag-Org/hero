@@ -44,13 +44,19 @@ Returns <code>true</code> if the list contains the given <code><var>token</var><
 
 Returns an <code>iterator</code>, allowing you to go through all key/value pairs contained in this object.
 
-#### **Returns**: `Promise<>`
+#### **Returns**: `Promise<IterableIterator<[number, string]>>`
 
-### .forEach *()* <div class="specs"><i>W3C</i></div> {#forEach}
+### .forEach *(callbackfn, thisArg?)* <div class="specs"><i>W3C</i></div> {#forEach}
 
 Executes a provided <code><var>callback</var></code> function once per <code>DOMTokenList</code> element.
 
-#### **Returns**: `Promise<>`
+#### **Arguments**:
+
+
+ - callbackfn `(value: string, key: number, parent: DOMTokenList) => void`. Called once for each entry.
+ - thisArg `any`. Optional receiver for callbackfn.
+
+#### **Returns**: `Promise<void>`
 
 ### .item *(index)* <div class="specs"><i>W3C</i></div> {#item}
 
@@ -67,7 +73,7 @@ Returns the item in the list by its <code><var>index</var></code>, or <code>unde
 
 Returns an <code>iterator</code>, allowing you to go through all keys of the key/value pairs contained in this object.
 
-#### **Returns**: `Promise<>`
+#### **Returns**: `Promise<IterableIterator<number>>`
 
 ### .remove *(...tokens)* <div class="specs"><i>W3C</i></div> {#remove}
 
@@ -119,4 +125,4 @@ Removes&nbsp;<code><var>token</var></code> from the list if it exists, or adds <
 
 Returns an <code>iterator</code>, allowing you to go through all values of the key/value pairs contained in this object.
 
-#### **Returns**: `Promise<>`
+#### **Returns**: `Promise<IterableIterator<string>>`

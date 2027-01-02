@@ -26,7 +26,7 @@ Usage: $self <command>
   env              Print the variables scripts need: eval "\$($self env)"
   logs             Follow its logs; options go to docker logs, for example: $self logs --tail 50
 
-  version          Show its Hero version, and whether there is a newer image
+  version          Show the Hero version and whether the registry manifest changed
   update           Move to the newest image, keeping the token; deletes recorded sessions
   remove [--yes]   Delete the container, its token and its recorded sessions
 
@@ -51,7 +51,7 @@ need_docker() {
     PATH="$PATH:/Applications/Docker.app/Contents/Resources/bin"
   fi
   command -v docker > /dev/null || fail "Docker isn't installed, or isn't on the PATH."
-  docker version > /dev/null 2>&1 || fail "Docker isn't running."
+  docker version > /dev/null || fail "Docker version check failed. Check the Docker diagnostic above."
 }
 
 # running, exited, created... or nothing when there is no container
@@ -62,9 +62,19 @@ token() {
   docker container inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$name" |
     sed -n 's/^HERO_CORE_AUTH_TOKEN=//p'
 }
+container_port() {
+  local value
+  value="$(docker container inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$name" |
+    sed -n 's/^HERO_CORE_PORT=//p')"
+  value="${value:-1818}"
+  [[ "$value" =~ ^[0-9]+$ ]] || fail "Invalid container port."
+  printf '%s' "$value"
+}
 port() {
+  local inner
+  inner="$(container_port)"
   docker container inspect \
-    --format '{{(index (index .HostConfig.PortBindings "1818/tcp") 0).HostPort}}' "$name"
+    --format "{{(index (index .HostConfig.PortBindings \"$inner/tcp\") 0).HostPort}}" "$name"
 }
 hero_version() {
   docker exec "$name" node -p 'require("/home/hero/app/node_modules/@stag-org/hero-core/package.json").version'
@@ -85,11 +95,11 @@ pull() {
     fail "Can't pull $image. The GitHub CLI's token may lack read:packages: gh auth refresh --scopes read:packages"
 }
 
-# create <token> <port>
+# create <token> <published port> <container port> [docker run options...]
 create() {
   # -e with only a name takes the value from the environment, so the token isn't in the process list
-  HERO_CORE_AUTH_TOKEN="$1" docker run -d "${@:3}" --name "$name" --init --shm-size=2g \
-    -p "127.0.0.1:$2:1818" -e HERO_CORE_AUTH_TOKEN "$image" > /dev/null
+  HERO_CORE_AUTH_TOKEN="$1" docker run -d "${@:4}" --name "$name" --init --shm-size=2g \
+    -p "127.0.0.1:$2:$3" -e "HERO_CORE_PORT=$3" -e HERO_CORE_AUTH_TOKEN "$image" > /dev/null
 }
 
 wait_until_healthy() {
@@ -105,7 +115,9 @@ wait_until_healthy() {
 
 # A client in the container opens a page it serves itself, so this needs no internet
 test_page() {
-  docker exec -i -e HERO_CORE_HOST=127.0.0.1:1818 "$name" node - <<'JS' || fail "Hero Core runs, but the test page failed."
+  local inner
+  inner="$(container_port)"
+  docker exec -i -e "HERO_CORE_HOST=127.0.0.1:$inner" "$name" node - <<'JS' || fail "Hero Core runs, but the test page failed."
 const { default: Hero } = require('@stag-org/hero');
 const page = require('node:http').createServer((_, res) => {
   res.writeHead(200, { 'content-type': 'text/html' });
@@ -140,7 +152,13 @@ start() {
     running) ;;
     '')
       docker image inspect "$image" > /dev/null 2>&1 || pull
-      create "${HERO_CORE_AUTH_TOKEN:-$(openssl rand -hex 32)}" "${HERO_CORE_PORT:-1818}"
+      local secret
+      secret="${HERO_CORE_AUTH_TOKEN:-}"
+      if [ -z "$secret" ]; then
+        secret="$(openssl rand -hex 32)" || fail "Token generation failed. Install openssl or set HERO_CORE_AUTH_TOKEN."
+        [ -n "$secret" ] || fail "Token generation returned an empty value."
+      fi
+      create "$secret" "${HERO_CORE_PORT:-1818}" 1818
       ;;
     *) docker start "$name" > /dev/null ;;
   esac
@@ -158,9 +176,10 @@ status() {
     if [ -n "$(state)" ]; then echo "stopped"; else echo "not set up"; fi
     exit 1
   fi
-  local sessions
+  local sessions started
+  started="$(docker container inspect --format '{{.State.StartedAt}}' "$name")"
   # from the last line Core logs each minute
-  sessions="$(docker logs --since 2m "$name" 2>&1 | sed -n 's/.*"event":"stats".*"activeSessions":\([0-9]*\).*/\1/p' | tail -1)"
+  sessions="$(docker logs --since "$started" "$name" 2>&1 | sed -n 's/.*"event":"stats".*"activeSessions":\([0-9]*\).*/\1/p' | tail -1)"
   echo "running ($(health)) on localhost:$(port)${sessions:+, $sessions open sessions (counted every minute)}"
 }
 
@@ -175,16 +194,17 @@ show_version() {
   if grep -qF "@$newest" <<< "$(docker image inspect --format '{{json .RepoDigests}}' "$(image_id)")"; then
     echo "This is the newest image."
   else
-    echo "There is a newer image. Move to it with: $self update"
+    echo "The registry manifest changed. It may affect another platform only. Run $self update to compare and apply the image for this platform."
   fi
 }
 
 update() (
   need_container
-  local old_image old_token old_port
+  local old_image old_token old_port old_container_port
   old_image="$(image_id)"
   old_token="$(token)"
   old_port="$(port)"
+  old_container_port="$(container_port)"
   # first, so a failed pull leaves the running service alone
   pull
   if [ "$old_image" = "$(docker image inspect --format '{{.Id}}' "$image")" ]; then
@@ -215,7 +235,7 @@ update() (
   docker rename "$name" "$saved" || { rmdir "$state_dir"; return 1; }
   trap rollback EXIT
   if [ "$was" = running ]; then docker stop "$saved" > /dev/null; fi
-  create "$old_token" "$old_port" --cidfile "$state_dir/cid"
+  create "$old_token" "$old_port" "$old_container_port" --cidfile "$state_dir/cid"
   ready
   trap - EXIT
   rm -f "$state_dir/cid"
@@ -295,7 +315,7 @@ case "$command" in
     ;;
   env)
     need_container
-    printf "export HERO_CORE_HOST='localhost:%s'\nexport HERO_CORE_AUTH_TOKEN='%s'\n" "$(port)" "$(token)"
+    printf "export HERO_CORE_HOST='localhost:%s'\nexport HERO_CORE_AUTH_TOKEN=%q\n" "$(port)" "$(token)"
     ;;
   logs)
     need_container

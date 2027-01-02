@@ -11,3 +11,8 @@ export function createBrowserIdFromUserAgentString(userAgentString: string): str
   const { name, version } = extractUserAgentMeta(userAgentString);
   return createBrowserId({ name, version });
 }
+
+export function browserIdFromCapability(browser: string, release: string): string {
+  const [major, minor = '0'] = release.split('.');
+  return createBrowserId({ name: browser, version: { major, minor } });
+}

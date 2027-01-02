@@ -22,12 +22,9 @@ The ChromeEngine wrapper makes an IBrowserEngine "writeable" so you can modify l
 
 ```js
 const { Agent } = require('@stag-org/unblocked-agent');
-const ChromeEngine = require('@stag-org/unblocked-agent/lib/ChromeEngine');
-const Chrome159 = require('@stag-org/chrome-159-0');
+const ChromeEngine = require('@stag-org/unblocked-agent/lib/ChromeEngine').default;
 
 const agent = new Agent({
-  browserEngine: ChromeEngine.fromPackageName('@stag-org/chrome-159-0'),
+  browserEngine: ChromeEngine.default(),
 });
-
-// use chrome 100
 ```

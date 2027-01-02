@@ -19,12 +19,25 @@ async function exportIndexedDbs(dbNames: string[]) {
     dbNames.map(async name => {
       const openDBRequest = window.indexedDB.open(name);
 
-      const idbDatabase = await new Promise<IDBDatabase>((resolve, reject) => {
-        openDBRequest.onerror = () => reject(openDBRequest.error);
+      const idbDatabase = await new Promise<IDBDatabase | undefined>((resolve, reject) => {
+        let missing = false;
+        openDBRequest.onupgradeneeded = event => {
+          // No version was requested, so an upgrade means the name is stale.
+          if (event.oldVersion === 0) {
+            missing = true;
+            openDBRequest.transaction?.abort();
+          }
+        };
+        openDBRequest.onerror = event => {
+          if (!missing) return reject(openDBRequest.error);
+          event.preventDefault();
+          resolve(undefined);
+        };
         openDBRequest.onsuccess = event => {
           resolve((event.target as IDBRequest).result as IDBDatabase);
         };
       });
+      if (!idbDatabase) return;
       try {
         const objectStoreNames = Array.from(idbDatabase.objectStoreNames);
         if (!objectStoreNames.length) return;

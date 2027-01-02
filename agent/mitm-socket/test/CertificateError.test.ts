@@ -19,6 +19,14 @@ describe('certificate error codes', () => {
       'tls: failed to verify certificate: x509: certificate is not valid for any names, but wanted to match localhost',
       'ERR_CERT_COMMON_NAME_INVALID',
     ],
+    [
+      "x509: cannot validate certificate for 127.0.0.1 because it doesn't contain any IP SANs",
+      'ERR_CERT_COMMON_NAME_INVALID',
+    ],
+    [
+      'x509: certificate relies on legacy Common Name field, use SANs instead',
+      'ERR_CERT_COMMON_NAME_INVALID',
+    ],
     ['tls: failed to verify certificate: x509: unhandled critical extension', 'ERR_CERT_INVALID'],
   ])('maps "%s" to %s', (goError, code) => {
     expect(CertificateError.isVerificationError(goError)).toBe(true);

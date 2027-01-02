@@ -40,6 +40,26 @@ let browserIdCounter = 0;
 export default class Browser extends TypedEventEmitter<IBrowserEvents> implements IBrowser {
   // the first Chrome whose Extensions.loadUnpacked takes enableInIncognito
   public static readonly minExtensionsMajorVersion = 146;
+
+  public static copyEngine(engine: IBrowserEngine): IBrowserEngine {
+    const generated = generatedProfiles.get(engine);
+    const copy: IBrowserEngine = Object.assign(
+      Object.create(Object.getPrototypeOf(engine)),
+      engine,
+    );
+    copy.launchArguments = engine.launchArguments.filter(
+      arg => !generated || arg !== '--user-data-dir=' + generated,
+    );
+    if (generated && copy.userDataDir === generated) copy.userDataDir = undefined;
+    if (engine.env) copy.env = { ...engine.env };
+    // A custom validator may refer to private class fields that a shallow copy cannot carry.
+    if (
+      engine.verifyLaunchable &&
+      engine.verifyLaunchable !== ChromeEngine.prototype.verifyLaunchable
+    )
+      copy.verifyLaunchable = engine.verifyLaunchable.bind(engine);
+    return copy;
+  }
   // set by launch(); a browser is used only after launch() resolves
   public devtoolsSession!: DevtoolsSession;
   public readonly id: string;
@@ -47,6 +67,7 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
   // the default (non-incognito) context is stored under undefined
   public readonly browserContextsById = new Map<string | undefined, BrowserContext>();
   public hooks: IBrowserHooks = {};
+  public readonly configuration: Promise<void>;
   public get name(): string {
     if (!this.version) return 'Unlaunched';
     return this.version.product.split('/').shift() ?? 'Unknown';
@@ -104,8 +125,10 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
   private version?: GetVersionResponse;
   private preferencesInterceptor?: DevtoolsPreferences;
 
-  private browserContextCreationHooks?: IBrowserContextHooks;
-  private connectOnlyToPageTargets?: { [targetId: string]: IPageCreateOptions };
+  private connectOnlyToPageTargets?: Map<
+    string,
+    { options: IPageCreateOptions; hooks?: IBrowserContextHooks }
+  >;
 
   private get defaultBrowserContext(): BrowserContext | undefined {
     return this.browserContextsById.get(undefined);
@@ -118,19 +141,7 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
     private debugLog = false,
   ) {
     super();
-    this.engine = engine;
-    const generated = generatedProfiles.get(engine);
-    if (engine instanceof ChromeEngine) {
-      this.engine = new ChromeEngine(engine.source);
-      if (engine.userDataDir !== generated) this.engine.userDataDir = engine.userDataDir;
-    } else if (generated) {
-      this.engine = Object.assign(Object.create(Object.getPrototypeOf(engine)), engine, {
-        userDataDir: engine.userDataDir === generated ? undefined : engine.userDataDir,
-        launchArguments: engine.launchArguments.filter(
-          arg => arg !== `--user-data-dir=${generated}`,
-        ),
-      });
-    }
+    this.engine = Browser.copyEngine(engine);
     this.id = String((browserIdCounter += 1));
     browserUserConfig ??= {};
     this.usesDefaultContext = browserUserConfig.disableIncognito === true;
@@ -151,10 +162,11 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
     this.applyDefaultLaunchArgs(browserUserConfig);
     this.setUserDataDir();
 
-    if (hooks) {
-      this.hooks = hooks;
-      hooks.onNewBrowser?.(this, browserUserConfig);
-    }
+    if (hooks) this.hooks = hooks;
+    // Call synchronously for existing hooks, but keep their returned promise for
+    // pool matching and direct launches. Construction can precede launch by a turn.
+    this.configuration = Promise.resolve(hooks?.onNewBrowser?.(this, browserUserConfig));
+    void this.configuration.catch(() => null);
   }
 
   public async connect(transport: IConnectionTransport): Promise<Browser> {
@@ -166,11 +178,11 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
     this.isLaunchStarted = true;
     try {
       this.connection = new Connection(transport);
+      await this.configuration;
       this.devtoolsSession = this.connection.rootSession;
       this.bindDevtoolsEvents();
-      this.connection.on('on-attach', this.emit.bind(this, 'new-session'));
       this.version = await this.devtoolsSession.send('Browser.getVersion');
-      this.connection.once('disconnected', this.emit.bind(this, 'close'));
+      this.connection.once('disconnected', this.notifyClosed.bind(this));
       this.launchPromise.resolve();
       return this;
     } catch (error) {
@@ -181,6 +193,7 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
   }
 
   public async launch(): Promise<Browser> {
+    if (this.isShuttingDown) throw new CanceledPromiseError('This Browser has been shut down');
     if (this.isLaunchStarted) {
       await this.launchPromise.promise;
       return this;
@@ -195,12 +208,15 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
     let processEnv: NodeJS.ProcessEnv | undefined;
     try {
       this.isLaunchStarted = true;
+      await this.configuration;
+      if (this.isShuttingDown)
+        throw new CanceledPromiseError('Browser closed during configuration');
       await this.engine.verifyLaunchable?.();
       await prepareMacChromeBundle(this.engine);
       processEnv = await this.getProcessEnv();
     } catch (launchError) {
       this.launchPromise.reject(launchError as Error);
-      setImmediate(() => this.emit('close'));
+      setImmediate(() => this.notifyClosed());
       // will bomb here
       await this.launchPromise.promise;
     }
@@ -225,7 +241,11 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
 
         if (this.engine.isHeaded)
           this.preferencesInterceptor = new DevtoolsPreferences(this.engine);
-        browserProcess.once('close', () => this.emit('close'));
+        // An attempt may still fail after the version handshake. A disconnect before
+        // startup commits belongs to that attempt and can still be retried.
+        if (this.connection.isClosed) throw new Error('Chrome disconnected during startup');
+        this.connection.once('disconnected', this.notifyClosed.bind(this));
+        browserProcess.once('close', () => this.notifyClosed());
 
         this.launchPromise.resolve();
         log.stats('Browser.Launched', {
@@ -244,7 +264,7 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
         if (!browserProcess) {
           // the process could not be created: nothing to clean up or retry
           this.launchPromise.reject(err);
-          setImmediate(() => this.emit('close'));
+          setImmediate(() => this.notifyClosed());
           break;
         }
         // If Chrome quit on its own, say how before we kill it (a kill would report SIGKILL instead)
@@ -298,7 +318,7 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
           chromeStderr: browserProcess.launchStderr.join('\n'),
           sessionId: null,
         });
-        setImmediate(() => this.emit('close'));
+        setImmediate(() => this.notifyClosed());
       }
       break;
     }
@@ -311,27 +331,32 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
     if (this.hasShutDown) throw new CanceledPromiseError('This Browser has been shut down');
     if (!this.isLaunchStarted) throw new Error('This Browser has not had launch() called on it');
 
-    const error = await this.launchPromise.promise;
-    if (error) throw error;
+    const launchError = await this.launchPromise.promise;
+    if (launchError) throw launchError;
 
     if (this.isShuttingDown) throw new Error('Shutting down');
 
     options.isIncognito ??= true;
 
-    if (!options.isIncognito) {
-      let defaultContext = this.defaultBrowserContext;
-      if (!defaultContext) {
-        defaultContext = new BrowserContext(this, false, options);
-        await this.onNewContext(defaultContext, options.hooks);
-      }
-      defaultContext.proxy = options.proxy;
-      return defaultContext;
+    const existing = !options.isIncognito && this.defaultBrowserContext;
+    if (existing) {
+      existing.proxy = options.proxy;
+      return existing;
     }
-
-    const isolatedContext = new BrowserContext(this, true, options);
-    await isolatedContext.open();
-    await this.onNewContext(isolatedContext, options.hooks);
-    return isolatedContext;
+    const context = new BrowserContext(this, options.isIncognito, options);
+    try {
+      if (options.isIncognito) await context.open();
+      await this.onNewContext(context, options.hooks);
+      return context;
+    } catch (error) {
+      // The constructor subscribes to protocol messages even before open has returned an id.
+      await context
+        .close()
+        .catch(cleanupError =>
+          log.warn('Browser.ContextCleanup', { error: cleanupError, sessionId: null }),
+        );
+      throw error;
+    }
   }
 
   public async connectToPage(
@@ -339,10 +364,16 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
     options: IPageCreateOptions,
     hooks?: IBrowserContextHooks,
   ): Promise<Page | undefined> {
-    this.connectOnlyToPageTargets ??= {};
-    this.connectOnlyToPageTargets[targetId] = options;
-    this.browserContextCreationHooks = hooks;
-    await this.devtoolsSession.send('Target.attachToTarget', { targetId, flatten: true });
+    this.connectOnlyToPageTargets ??= new Map();
+    const request = { options, hooks };
+    this.connectOnlyToPageTargets.set(targetId, request);
+    try {
+      await this.devtoolsSession.send('Target.attachToTarget', { targetId, flatten: true });
+    } catch (error) {
+      if (this.connectOnlyToPageTargets.get(targetId) === request)
+        this.connectOnlyToPageTargets.delete(targetId);
+      throw error;
+    }
     await new Promise(setImmediate);
     for (const context of this.browserContextsById.values()) {
       const page = context.pagesById.get(targetId);
@@ -388,6 +419,14 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
     return true;
   }
 
+  private didNotifyClose = false;
+
+  private notifyClosed(): void {
+    if (this.didNotifyClose) return;
+    this.didNotifyClose = true;
+    this.emit('close');
+  }
+
   public async close(): Promise<void | Error> {
     if (this.isShuttingDown) return this.isShuttingDown;
     if (!this.isLaunchStarted) return;
@@ -398,7 +437,7 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
     try {
       return await this.isShuttingDown;
     } finally {
-      this.emit('close');
+      this.notifyClosed();
       this.removeAllListeners();
       log.stats('Browser.Closed', { parentLogId, sessionId: null });
     }
@@ -453,6 +492,7 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
   }
 
   protected bindDevtoolsEvents(): void {
+    this.connection?.on('on-attach', this.emit.bind(this, 'new-session'));
     this.devtoolsSession.on('Target.attachedToTarget', this.onAttachedToTarget.bind(this));
     this.devtoolsSession.on('Target.detachedFromTarget', this.onDetachedFromTarget.bind(this));
     this.devtoolsSession.on('Target.targetCreated', this.onTargetCreated.bind(this));
@@ -472,8 +512,6 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
       discover: true,
     });
     this.version = await this.devtoolsSession.send('Browser.getVersion');
-
-    this.connection?.once('disconnected', this.emit.bind(this, 'close'));
   }
 
   /**
@@ -511,14 +549,21 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
   }
 
   private applyDefaultLaunchArgs(options: IBrowserUserConfig): void {
+    const disableMitm = env.disableMitm || options.disableMitm;
     const launchArgs = [
-      ...this.engine.launchArguments,
+      ...this.engine.launchArguments.filter(arg => {
+        // A reused engine can still carry flags from the previous launch.
+        if (disableMitm && arg === '--ignore-certificate-errors') return false;
+        return options.useRemoteDebuggingPort
+          ? arg !== '--remote-debugging-pipe'
+          : !arg.startsWith('--remote-debugging-port=');
+      }),
       '--no-startup-window',
       '--use-mock-keychain', // Use mock keychain on Mac to prevent blocking permissions dialogs
       '--disable-features=AimEnabled', // Disable ai search assist eligibility (this causes unexpected internal network traffic otherwise: "https://www.google.com/async/folae?async=_fmt:pb")
     ];
 
-    if (!options.disableMitm) {
+    if (!disableMitm) {
       launchArgs.push('--ignore-certificate-errors');
     }
 
@@ -535,6 +580,7 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
       launchArgs.push('--enable-unsafe-extension-debugging');
     }
 
+    if (options.disableGpu === true) launchArgs.push('--disable-gpu');
     if (options.noChromeSandbox === true) {
       launchArgs.push('--no-sandbox');
     } else if (os.platform() === 'linux') {
@@ -547,8 +593,8 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
         launchArgs.push('--no-sandbox');
       }
     }
-    if (options.useRemoteDebuggingPort) {
-      this.engine.useRemoteDebuggingPort = true;
+    this.engine.useRemoteDebuggingPort = !!options.useRemoteDebuggingPort;
+    if (this.engine.useRemoteDebuggingPort) {
       launchArgs.push('--remote-debugging-port=0');
     } else {
       launchArgs.push('--remote-debugging-pipe');
@@ -606,6 +652,7 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
 
     const isDevtoolsPanel = targetInfo.url.startsWith('devtools://devtools');
     const isContextLess = !targetInfo.browserContextId;
+    const pageRequest = this.connectOnlyToPageTargets?.get(targetInfo.targetId);
     // an extension's own pages (background, offscreen, options) are not the session's tabs
     const isExtensionPage =
       targetInfo.type !== 'service_worker' && targetInfo.url.startsWith('chrome-extension://');
@@ -615,7 +662,7 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
       (event.targetInfo.type === 'page' &&
         !isDevtoolsPanel &&
         this.connectOnlyToPageTargets &&
-        !this.connectOnlyToPageTargets[targetInfo.targetId])
+        !pageRequest)
     ) {
       if (this.debugLog) {
         log.stats('Not connecting to target', { event, sessionId: null });
@@ -640,7 +687,7 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
     }
     if (
       this.connectOnlyToPageTargets &&
-      this.connectOnlyToPageTargets[targetInfo.targetId] &&
+      pageRequest &&
       !this.browserContextsById.has(targetInfo.browserContextId)
     ) {
       if (this.debugLog) {
@@ -650,13 +697,10 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
         });
       }
       const context = new BrowserContext(this, false);
-      context.hooks = this.browserContextCreationHooks ?? {};
+      context.hooks = pageRequest.hooks ?? {};
       context.id = targetInfo.browserContextId;
       context.targetsById.set(targetInfo.targetId, targetInfo);
 
-      if (this.connectOnlyToPageTargets) {
-        context.addPageInitializationOptions(this.connectOnlyToPageTargets);
-      }
       void this.onNewContext(context);
     }
 
@@ -674,6 +718,12 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
           .then(() => this.devtoolsSession.send('Target.detachFromTarget', { sessionId }))
           .catch(() => null);
         return;
+      }
+      if (pageRequest) {
+        context.addPageInitializationOptions(
+          { [targetInfo.targetId]: pageRequest.options },
+          pageRequest.hooks ?? {},
+        );
       }
       context.onPageAttached(devtoolsSession, targetInfo).catch(console.error);
       return;
@@ -716,7 +766,8 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
       const context = this.getBrowserContext(targetInfo.browserContextId);
 
       this.preferencesInterceptor?.installOnConnect(devtoolsSession).catch(() => null);
-      void this.hooks?.onDevtoolsPanelAttached?.(devtoolsSession).catch(() => null);
+      if (this.hooks !== context?.hooks)
+        void this.hooks?.onDevtoolsPanelAttached?.(devtoolsSession).catch(() => null);
       context?.onDevtoolsPanelAttached(devtoolsSession, targetInfo);
       return;
     }
@@ -768,6 +819,7 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
 
   private onTargetDestroyed(event: Protocol.Target.TargetDestroyedEvent): void {
     const { targetId } = event;
+    this.connectOnlyToPageTargets?.delete(targetId);
     if (this.debugLog) {
       log.stats('onTargetDestroyed', { targetId, sessionId: null });
     }
@@ -829,7 +881,16 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
     this.virtualDisplay ??= await VirtualDisplay.acquire();
     // a browser that exits without close() (a crash) still gives the display back
     this.once('close', () => void this.releaseVirtualDisplay());
-    return { ...process.env, ...engineEnv, DISPLAY: this.virtualDisplay.display };
+    // Do not let an inherited Wayland session take precedence over the virtual X display.
+    const displayEnv: NodeJS.ProcessEnv = {
+      ...process.env,
+      ...engineEnv,
+      DISPLAY: this.virtualDisplay.display,
+      XDG_SESSION_TYPE: 'x11',
+    };
+    delete displayEnv.WAYLAND_DISPLAY;
+    delete displayEnv.WAYLAND_SOCKET;
+    return displayEnv;
   }
 
   private releaseVirtualDisplay(): Promise<void> {

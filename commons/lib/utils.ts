@@ -26,7 +26,14 @@ export function toUrl(hostOrUrlFragment: string, defaultProtocol = 'ws:'): URL |
 
 export async function isPortInUse(port: number | string): Promise<boolean> {
   if (await isPortInUseOnHost(port, 'localhost')) return true;
-  return await isPortInUseOnHost(port, '::');
+  try {
+    return await isPortInUseOnHost(port, '::');
+  } catch (error) {
+    // An IPv4-only host cannot bind the IPv6 wildcard even on an unused port.
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code === 'EAFNOSUPPORT' || code === 'EADDRNOTAVAIL') return false;
+    throw error;
+  }
 }
 
 export function isPortInUseOnHost(port: number | string, host = 'localhost'): Promise<boolean> {
@@ -58,14 +65,18 @@ export function isPortInUseOnHost(port: number | string, host = 'localhost'): Pr
 }
 
 export function escapeUnescapedChar(str: string, char: string): string {
-  let i = str.indexOf(char);
-  while (i !== -1) {
-    if (str[i - 1] !== '\\') {
-      str = `${str.substr(0, i)}\\${str.substr(i)}`;
-    }
-    i = str.indexOf(char, i + 2);
+  if (!char) return str;
+  let offset = 0;
+  let result = '';
+  for (let i = str.indexOf(char); i !== -1; i = str.indexOf(char, offset)) {
+    result += str.slice(offset, i);
+    let start = i;
+    while (start > 0 && str[start - 1] === '\\') start--;
+    if ((i - start) % 2 === 0) result += '\\';
+    result += char;
+    offset = i + char.length;
   }
-  return str;
+  return result + str.slice(offset);
 }
 
 function isClass(func: any): boolean {

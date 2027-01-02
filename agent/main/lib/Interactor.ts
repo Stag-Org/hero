@@ -36,6 +36,8 @@ import BrowserContext from './BrowserContext';
 
 const commandsNeedingScroll = new Set([
   InteractionCommand.click,
+  InteractionCommand.clickDown,
+  InteractionCommand.clickUp,
   InteractionCommand.doubleclick,
   InteractionCommand.move,
 ]);
@@ -45,7 +47,6 @@ const mouseCommands = new Set(
     InteractionCommand.move,
     InteractionCommand.click,
     InteractionCommand.doubleclick,
-    InteractionCommand.click,
     InteractionCommand.clickUp,
     InteractionCommand.clickDown,
   ].map(String),
@@ -99,6 +100,12 @@ export default class Interactor implements IInteractionsHelper {
   private isReady?: Promise<void>;
 
   private readonly frame: Frame;
+  private readonly rearmByResult = new WeakMap<IMouseResult, () => Promise<INodeVisibility>>();
+  private readonly typing = new WeakSet<IResolvablePromise>();
+
+  public isTyping(pending: IResolvablePromise): boolean {
+    return this.typing.has(pending);
+  }
 
   private get hooks(): IInteractHooks {
     return this.frame.hooks;
@@ -252,7 +259,11 @@ export default class Interactor implements IInteractionsHelper {
     const mouseListener = new MouseListener(this.frame, nodeId);
     const nodeVisibility = await mouseListener.register();
 
-    let mouseResult: IMouseResult;
+    let mouseResult: IMouseResult | undefined;
+    const rearm = (): Promise<INodeVisibility> => {
+      mouseResult = undefined;
+      return mouseListener.register();
+    };
 
     return {
       nodeVisibility,
@@ -260,6 +271,7 @@ export default class Interactor implements IInteractionsHelper {
         if (mouseResult) return mouseResult;
 
         mouseResult = await mouseListener.didTriggerMouseEvent();
+        this.rearmByResult.set(mouseResult, rearm);
         mouseResult.didStartInteractWithPaintingStable =
           this.preInteractionPaintStableStatus?.isStable === true;
         return mouseResult;
@@ -296,6 +308,18 @@ export default class Interactor implements IInteractionsHelper {
         if (isMousePositionXY(interactionStep.mousePosition) === false) {
           const interactRect = await this.getInteractionRect(interactionStep);
           const isRectVisible = this.isRectInViewport(interactRect, this.viewportSize, 50);
+          if (isRectVisible.all && !this.frame.parentId) return;
+          // Wheel events target whatever is currently under the pointer. Let
+          // the browser scroll the element's own ancestors, including frames.
+          if (
+            interactRect.nodeId &&
+            (await MouseListener.scrollIntoView(this.frame, interactRect.nodeId))
+          ) {
+            // A cross-process scroll can reach the outer document after the child returns.
+            // Wait for its viewport before resolving the next step's absolute coordinates.
+            if (this.frame.isOopif()) await this.frame.page.mainFrame.waitForScrollStop();
+            return;
+          }
           if (isRectVisible.all) return;
 
           const pointForRect = this.createScrollPointForRect(interactRect, this.viewportSize);
@@ -352,13 +376,23 @@ export default class Interactor implements IInteractionsHelper {
 
         // a double click is two presses: the first reports detail 1 (and fires a click), the second detail 2
         if (command === InteractionCommand.doubleclick) {
+          let first: IMouseResult | undefined;
           await this.mouse.down({ button, clickCount: 1 });
           try {
             if (delayMillis) await waitFor(delayMillis, resolvable);
+            first = await mouseResultVerifier?.();
+            if (first && !first.didClickLocation) break;
           } finally {
             await this.mouse.up({ button, clickCount: 1 });
           }
           if (delayMillis) await waitFor(delayMillis, resolvable);
+          // A click handler can replace the target. Arm the original node
+          // again and retire the check without pressing if it disappeared.
+          const rearm = first && this.rearmByResult.get(first);
+          if (rearm && !(await rearm()).isClickable) {
+            await mouseResultVerifier?.();
+            break;
+          }
         }
 
         let release = command === InteractionCommand.clickUp;
@@ -379,37 +413,44 @@ export default class Interactor implements IInteractionsHelper {
       }
 
       case InteractionCommand.type: {
-        let counter = 0;
-        for (const keyboardCommand of interactionStep.keyboardCommands ?? []) {
-          const delay = interactionStep.keyboardDelayBetween;
-          const keyupDelay = interactionStep.keyboardKeyupDelay;
-          if (counter > 0 && delay) {
-            await waitFor(delay, resolvable);
-          }
-
-          if ('keyCode' in keyboardCommand) {
-            const key = requireKeyboardKey(keyboardCommand.keyCode);
-            await this.keyboard.press(key, keyupDelay);
-          } else if ('up' in keyboardCommand) {
-            const key = requireKeyboardKey(keyboardCommand.up);
-            await this.keyboard.up(key);
-          } else if ('down' in keyboardCommand) {
-            const key = requireKeyboardKey(keyboardCommand.down);
-            await this.keyboard.down(key);
-          } else if ('shortcut' in keyboardCommand) {
-            await this.keyboard.command(keyboardCommand.shortcut);
-          } else if ('string' in keyboardCommand) {
-            const text = keyboardCommand.string;
-            for (const char of text) {
-              if (char in KeyboardKey) {
-                await this.keyboard.typeCharacter(char as IKeyboardKey, keyupDelay);
-              } else {
-                await this.keyboard.sendCharacter(char);
-              }
-              if (delay) await waitFor(delay, resolvable);
+        this.typing.add(resolvable);
+        try {
+          let counter = 0;
+          for (const keyboardCommand of interactionStep.keyboardCommands ?? []) {
+            if (resolvable.isResolved) return;
+            const delay = interactionStep.keyboardDelayBetween;
+            const keyupDelay = interactionStep.keyboardKeyupDelay;
+            if (counter > 0 && delay) {
+              await waitFor(delay, resolvable);
             }
+
+            if ('keyCode' in keyboardCommand) {
+              const key = requireKeyboardKey(keyboardCommand.keyCode);
+              await this.keyboard.press(key, keyupDelay);
+            } else if ('up' in keyboardCommand) {
+              const key = requireKeyboardKey(keyboardCommand.up);
+              await this.keyboard.up(key);
+            } else if ('down' in keyboardCommand) {
+              const key = requireKeyboardKey(keyboardCommand.down);
+              await this.keyboard.down(key);
+            } else if ('shortcut' in keyboardCommand) {
+              await this.keyboard.command(keyboardCommand.shortcut);
+            } else if ('string' in keyboardCommand) {
+              const text = keyboardCommand.string.replace(/\r\n/g, '\n');
+              for (const char of text) {
+                if (resolvable.isResolved) return;
+                if (char in KeyboardKey) {
+                  await this.keyboard.typeCharacter(char as IKeyboardKey, keyupDelay);
+                } else {
+                  await this.keyboard.sendCharacter(char);
+                }
+                if (delay) await waitFor(delay, resolvable);
+              }
+            }
+            counter += 1;
           }
-          counter += 1;
+        } finally {
+          this.typing.delete(resolvable);
         }
         break;
       }

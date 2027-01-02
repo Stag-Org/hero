@@ -4,7 +4,7 @@ Real User Agents is a library Hero uses. It sources real user agent strings from
 
 ## Updating
 
-Source data can be updated by using `pnpm run update`.
+The update commands require a built monorepo checkout with development dependencies. Run them in the source `real-user-agents` directory. The published package omits these maintenance commands.
 
 1. Update Browserstack UserAgent Strings
    - `$ pnpm run update:agents`

@@ -1,6 +1,7 @@
 import * as Fs from 'fs';
 import * as Path from 'path';
 import { AddressInfo } from 'net';
+import AdBlocker from '@stag-org/ad-blocker-plugin/lib/AdBlockerCorePlugin';
 import Core from '../index';
 import { Helpers, Hero } from '@stag-org/hero-testing';
 import { ITestKoaServer } from '@stag-org/hero-testing/helpers';
@@ -9,6 +10,7 @@ import { Dns, IDnsEntry } from '@stag-org/unblocked-agent-mitm/lib/Dns';
 import {
   getAdBlockerDir,
   loadEngine,
+  refreshIfStale,
   updateLists,
 } from '@stag-org/ad-blocker-plugin/lib/FilterLists';
 
@@ -121,6 +123,7 @@ test('loads no engine and blocks nothing when blockAds is off', async () => {
     fetch: 'resolved 200',
     allowedFetch: 'resolved 200',
   });
+  expect(await hero.getJsValue('window.adLoaded', { world: 'main' })).toBe(true);
   expect(count('/ad.js')).toBe(before + 1);
   const isEngineLoaded = Object.keys(require.cache).some(x => x.includes('@ghostery/adblocker'));
   expect(isEngineLoaded).toBe(false);
@@ -141,6 +144,7 @@ test('downloads lists only with the update command', async () => {
 });
 
 test('blocks listed third-party requests the way a content blocker does', async () => {
+  await updateLists(dataDir, [listUrl()]);
   const hero = new Hero({ blockAds: { lists: [listUrl()] } });
   Helpers.needsClosing.push(hero);
   const adRequests = count('/ad.js');
@@ -156,7 +160,7 @@ test('blocks listed third-party requests the way a content blocker does', async 
     fetch: 'rejected TypeError',
     allowedFetch: 'resolved 200',
   });
-  expect(await hero.getJsValue('window.adLoaded')).toBeUndefined();
+  expect(await hero.getJsValue('window.adLoaded', { world: 'main' })).toBeUndefined();
 
   // never sent upstream
   expect(count('/ad.js')).toBe(adRequests);
@@ -174,6 +178,7 @@ test('blocks listed third-party requests the way a content blocker does', async 
 });
 
 test('does not block a first-party request, the page itself, or allowed urls', async () => {
+  await updateLists(dataDir, [listUrl()]);
   const hero = new Hero({ blockAds: { lists: [listUrl()], allow: ['cdn.test:*/banner/'] } });
   Helpers.needsClosing.push(hero);
 
@@ -207,6 +212,7 @@ test('resets a blocked HTTP/2 stream without failing the rest of the connection'
     res.setHeader('access-control-allow-origin', '*');
     res.end('ok');
   });
+  await updateLists(dataDir, [listUrl()]);
   const hero = new Hero({ blockAds: { lists: [listUrl()] } });
   Helpers.needsClosing.push(hero);
   await hero.goto(`https://site.test:${server.port}/page`);
@@ -241,6 +247,73 @@ test('recompiles overlapping filter list sets when one input changes', async () 
     );
   } finally {
     fetchMock.mockRestore();
+    Fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('match WebSockets, beacons and third-party stylesheet subresources', async () => {
+  const dir = Fs.mkdtempSync(Path.join(dataDir, 'types-'));
+  const lists = ['https://example.test/rules'];
+  const download = vi
+    .spyOn(globalThis, 'fetch')
+    .mockImplementation(
+      async () =>
+        new Response(
+          [
+            '||socket.test^$websocket',
+            '||stats.test^$ping',
+            '||css.test^$third-party,domain=page.test',
+          ].join('\n'),
+        ),
+    );
+  try {
+    await updateLists(dir, lists);
+    const plugin = new AdBlocker({
+      emulationProfile: {},
+      dataDir: dir,
+      customConfig: { lists },
+    } as any);
+    const match = (url: string, type: string, dest: string) =>
+      plugin.shouldInterceptRequest(new URL(url), type as any, {
+        documentUrl: 'https://page.test/',
+        headers: {
+          'sec-fetch-dest': dest,
+          'sec-fetch-site': 'cross-site',
+          referer: 'https://css.test/style.css',
+        },
+      });
+    expect(match('wss://socket.test/data', 'Websocket', 'empty')).toBeTruthy();
+    expect(match('https://stats.test/send', 'Ping', 'empty')).toBeTruthy();
+    expect(match('https://stats.test/send', 'XHR', 'empty')).toBe(false);
+    expect(match('https://css.test/a.png', 'Image', 'image')).toBeTruthy();
+  } finally {
+    download.mockRestore();
+    Fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('concurrent list updates retain independent timestamps and retry only stale lists', async () => {
+  const dir = Fs.mkdtempSync(Path.join(dataDir, 'partial-'));
+  const a = 'https://a.test/rules',
+    b = 'https://b.test/rules',
+    bad = 'https://missing.test/rules';
+  const download = vi
+    .spyOn(globalThis, 'fetch')
+    .mockImplementation(async url =>
+      String(url) === bad ? new Response('', { status: 503 }) : new Response('||ads.test^'),
+    );
+  try {
+    await Promise.all([updateLists(dir, [a]), updateLists(dir, [b])]);
+    await expect(updateLists(dir, [a, bad])).rejects.toThrow(/503/);
+    download.mockClear();
+    const error = await new Promise<Error>(resolve =>
+      refreshIfStale(dir, [a, b, bad], 24, resolve),
+    );
+    expect(error.message).toContain('503');
+    expect(download.mock.calls.map(x => x[0])).toEqual([bad]);
+    expect(loadEngine(dir, [a, b])).toBeTruthy();
+  } finally {
+    download.mockRestore();
     Fs.rmSync(dir, { recursive: true, force: true });
   }
 });

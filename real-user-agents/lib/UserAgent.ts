@@ -38,7 +38,11 @@ export default class UserAgent implements IUserAgent {
     this.operatingSystemId = operatingSystemId;
     this.browserId = browserId;
     this.marketshare = marketshare;
-    this.browserBaseVersion = browserBaseVersion;
+    // Optional tuple entries serialized through JSON come back as null.
+    const [major, minor, build, patch] = browserBaseVersion;
+    this.browserBaseVersion = [major, minor];
+    if (build != null) this.browserBaseVersion[2] = build;
+    if (patch != null) this.browserBaseVersion[3] = patch;
     this.stablePatchVersions = stablePatchVersions;
     this.allPatchVersions = allPatchVersions;
     this.uaClientHintsPlatformVersions = uaClientHintsPlatformVersions;

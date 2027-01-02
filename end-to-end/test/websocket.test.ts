@@ -68,6 +68,8 @@ describe('Websocket tests', () => {
 </html>`;
     });
     const hero = new Hero();
+    Helpers.needsClosing.push(hero);
+    const beforeNavigation = await hero.lastCommandId;
     await hero.goto(`${koaServer.baseUrl}/ws-test`);
 
     await hero.waitForElement(hero.document.querySelector('h1'));
@@ -75,7 +77,11 @@ describe('Websocket tests', () => {
     expect(receivedMessages).toHaveLength(20);
     expect(upgradeSpy).toHaveBeenCalledTimes(1);
 
-    const resource = await hero.waitForResource({ type: 'Websocket' });
+    // The page opens this socket during navigation, before waitForElement.
+    const resource = await hero.waitForResource(
+      { type: 'Websocket' },
+      { sinceCommandId: beforeNavigation ?? 0 },
+    );
 
     const wsResource = resource as WebsocketResource;
 

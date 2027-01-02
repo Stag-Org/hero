@@ -2,7 +2,7 @@
 
 > Websocket Resources are core websocket connections between a client and server.
 
-Instances of this class are associated with a resource returned from [`tab.waitForResource`](../advanced-client/tab.md##wait-for-resource), listening for resources [`tab.on('resource')`](../advanced-client/tab.md#resource-event) or from the initial window document load. It contains all properties of a `Resource` in addition to an ability to subscribe to messages sent back and forth.
+Instances of this class are associated with a resource returned from [`tab.waitForResource`](../advanced-client/tab.md#wait-for-resource), listening for resources [`tab.on('resource')`](../advanced-client/tab.md#resource-event) or from the initial window document load. It contains all properties of a `Resource` in addition to an ability to subscribe to messages sent back and forth.
 
 ## Properties
 
@@ -28,7 +28,7 @@ The Http Upgrade url.
 
 The type of resource.
 
-#### **Returns** `ResourceType=WebSocket`
+#### **Returns** `'Websocket'`
 
 ### isRedirect
 
@@ -36,11 +36,11 @@ Was this request redirected
 
 #### **Returns** `boolean`
 
-### data
+### messages
 
-Invalid call. Throws an Error. To subscribe to messages, see `on('message', callback)`
+Read the messages collected so far. Use [on](#on) to subscribe to new messages.
 
-#### **Returns** `Promise<Buffer>`
+#### **Returns** [`Promise<WebsocketMessage[]>`](#websocket-message)
 
 ## Methods
 
@@ -79,13 +79,13 @@ Alias for `off('message', callback')`
 #### **Returns** `Promise<void>`
 
 
-### text<em>()</em> {#text}
+### text {#text}
 
 Invalid call. Throws an Error. To subscribe to messages, see `on('message', callback)`
 
 #### **Returns** `Promise<string>`
 
-### json<em>()</em> {#json}
+### json {#json}
 
 Invalid call. Throws an Error. To subscribe to messages, see `on('message', callback)`
 

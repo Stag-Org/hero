@@ -1,6 +1,6 @@
 # [AwaitedDOM](../basic-client/awaited-dom) <span>/</span> Headers
 
-<div class='overview'><span class="seoSummary">The <strong><code>Headers</code></strong> interface of the Fetch API allows you to perform various actions on HTTP request and response headers. These actions include retrieving, setting, adding to, and removing headers from the list of the request's headers.</span> A <code>Headers</code> object has an associated header list, which is initially empty and consists of zero or more name and value pairs.  <span style="line-height: 19.0909080505371px;">You can add to this using methods like <code>append()</code> (see <a href="#Examples">Examples</a>.) </span>In all methods of this interface, header names are matched by case-insensitive byte sequence. </div>
+<div class='overview'><span class="seoSummary">The <strong><code>Headers</code></strong> interface of the Fetch API allows you to perform various actions on HTTP request and response headers. These actions include retrieving, setting, adding to, and removing headers from the list of the request's headers.</span> A <code>Headers</code> object has an associated header list, which is initially empty and consists of zero or more name and value pairs.  <span style="line-height: 19.0909080505371px;">You can add to this using methods like <code>append()</code> (see <a href="https://developer.mozilla.org/en-US/docs/Web/API/Headers#Examples">Examples</a>.) </span>In all methods of this interface, header names are matched by case-insensitive byte sequence. </div>
 
 <div class='overview'>For security reasons, some headers can only be controlled by the user agent. These headers include the forbidden header names  and forbidden response header names.</div>
 
@@ -39,13 +39,19 @@ Deletes a header from a <code>Headers</code> object.
 
 Returns an <code>iterator</code> allowing to go through all key/value pairs contained in this object.
 
-#### **Returns**: `Promise<>`
+#### **Returns**: `Promise<IterableIterator<[string, string]>>`
 
-### .forEach *()* <div class="specs"><i>W3C</i></div> {#forEach}
+### .forEach *(callbackfn, thisArg?)* <div class="specs"><i>W3C</i></div> {#forEach}
 
 Executes a provided function once for each array element.
 
-#### **Returns**: `Promise<>`
+#### **Arguments**:
+
+
+ - callbackfn `(value: string, key: string, parent: Headers) => void`. Called once for each entry.
+ - thisArg `any`. Optional receiver for callbackfn.
+
+#### **Returns**: `Promise<void>`
 
 ### .get *(name)* <div class="specs"><i>W3C</i></div> {#get}
 
@@ -73,7 +79,7 @@ Returns a boolean stating whether a <code>Headers</code> object contains a certa
 
 Returns an <code>iterator</code> allowing you to go through all keys of the key/value pairs contained in this object.
 
-#### **Returns**: `Promise<>`
+#### **Returns**: `Promise<IterableIterator<string>>`
 
 ### .set *(name, value)* <div class="specs"><i>W3C</i></div> {#set}
 
@@ -91,4 +97,4 @@ Sets a new value for an existing header inside a <code>Headers</code> object, or
 
 Returns an <code>iterator</code> allowing you to go through all values of the key/value pairs contained in this object.
 
-#### **Returns**: `Promise<>`
+#### **Returns**: `Promise<IterableIterator<string>>`

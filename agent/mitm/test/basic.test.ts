@@ -573,13 +573,14 @@ describe('basic MitM tests', () => {
     const serverMessagePromise = createPromise();
     const wsServer = new WebSocket.Server({ noServer: true });
     const session = createSession(mitmServer);
+    session.hook({
+      beforeHttpResponse: async ctx => {
+        ctx.responseHeaders!['X-Upgrade-Test'] = 'modified';
+      },
+    });
 
     httpServer.server.on('upgrade', (request, socket, head) => {
-      // ensure header is stripped
-      expect(request.headers).toBeTruthy();
-      for (const key of Object.keys(session.getProxyCredentials())) {
-        expect(request.headers).not.toHaveProperty(key);
-      }
+      expect(request.headers).not.toHaveProperty('proxy-authorization');
 
       wsServer.handleUpgrade(request, socket as Socket, head, async (ws: WebSocket) => {
         ws.on('message', msg => {
@@ -599,6 +600,10 @@ describe('basic MitM tests', () => {
       agent: new HttpProxyAgent(proxyUrl),
     });
 
+    let receivedHeader: unknown;
+    wsClient.on('upgrade', res => {
+      receivedHeader = res.headers['x-upgrade-test'];
+    });
     Helpers.onClose(async () => wsClient.close());
 
     const messagePromise = createPromise();
@@ -618,9 +623,40 @@ describe('basic MitM tests', () => {
     });
     await messagePromise.promise;
     await serverMessagePromise;
+    expect(receivedHeader).toBe('modified');
     expect(upgradeSpy).toHaveBeenCalledTimes(1);
     expect(requestSpy).not.toHaveBeenCalled();
   });
+
+  it('closes both sides when a WebSocket response hook rejects', async () => {
+    const server = await Helpers.runHttpServer();
+    const proxy = await MitmServer.start(certificateGenerator);
+    Helpers.needsClosing.push(proxy);
+    const session = createSession(proxy);
+    const failed = vi.fn();
+    session.on('http-error', failed);
+    session.hook({
+      beforeHttpResponse: async () => {
+        throw new Error('rejected response');
+      },
+    });
+    const closed = createPromise();
+    server.server.on('upgrade', (_request, socket) => {
+      socket.on('error', () => {});
+      socket.on('close', () => closed.resolve());
+      socket.resume();
+      socket.write(
+        'HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n',
+      );
+    });
+    const target = `http://${session.getProxyCredentials()}@localhost:${proxy.port}`;
+    const ws = new WebSocket(`ws://localhost:${server.port}`, {
+      agent: new HttpProxyAgent(target),
+    });
+    ws.on('error', () => {});
+    await Promise.all([closed.promise, new Promise(resolve => ws.once('close', resolve))]);
+    expect(failed).toHaveBeenCalledTimes(1);
+  }, 5000);
 
   it('should intercept requests', async () => {
     mocks.HeadersHandler.determineResourceType.mockRestore();
@@ -660,6 +696,27 @@ describe('basic MitM tests', () => {
     expect(resourceType).toBe('Document');
     expect(response.remoteAddress).toContain(`${httpServer.port}`);
     expect(wasCached).toBe(false);
+    session.interceptorHandlers.push({
+      urls: [/\/local-only$/],
+      handlerFn: async (_url, _type, _request, res) => {
+        (res as http.ServerResponse).write('handled ');
+        res.end(Buffer.from('locally'));
+        return true;
+      },
+    });
+    await expect(
+      Helpers.httpGet(`${httpServer.url}local-only`, proxyHost, proxyCredentials),
+    ).resolves.toBe('handled locally');
+    expect(onresponse.mock.calls.at(-1)?.[0].wasIntercepted).toBe(true);
+    const local = onresponse.mock.calls.at(-1)?.[0];
+    expect(local.body.toString()).toBe('handled locally');
+    expect(local.response.bodyBytes).toBe(Buffer.byteLength('handled locally'));
+    session.interceptorHandlers.push({ urls: [/\/default-only$/] });
+    await Helpers.httpGet(`${httpServer.url}default-only`, proxyHost, proxyCredentials);
+    const empty = onresponse.mock.calls.at(-1)?.[0];
+    expect(empty.response.statusCode).toBe(200);
+    expect(empty.response.bodyBytes).toBe(0);
+    expect(empty.response.headers['Content-Type']).toBe('text/html');
     expect(onError).not.toHaveBeenCalled();
     mocks.HeadersHandler.determineResourceType.mockImplementation(async () => ({}) as any);
 
@@ -750,6 +807,37 @@ async function waitForSteadyCount(getCount: () => number): Promise<number> {
 }
 
 describe('MitM proxy access', () => {
+  it('releases the first listener if a later bind fails', async () => {
+    const proxy = new MitmServer({ certificateGenerator });
+    vi.spyOn((proxy as any).httpsServer, 'listen').mockImplementationOnce(() => {
+      throw new Error('bind failure');
+    });
+    await expect((proxy as any).listen()).rejects.toThrow('bind failure');
+    expect(proxy.httpPort).toBeUndefined();
+    expect((proxy as any).httpServer.listening).toBe(false);
+  });
+
+  it('refuses closed sessions and shuts down an orphaned dedicated proxy', async () => {
+    const proxy = await MitmServer.start(certificateGenerator);
+    Helpers.needsClosing.push(proxy);
+    const closed = { isClosing: true } as any;
+    expect(() => proxy.registerSession(closed, false)).toThrow(/closed/);
+    expect(proxy.httpPort).toBeTruthy();
+    expect(() => proxy.registerSession(closed, true)).toThrow(/closed/);
+    expect(proxy.httpPort).toBeUndefined();
+  });
+
+  it('returns a terminal response while the request session closes', async () => {
+    const proxy = await MitmServer.start(certificateGenerator);
+    Helpers.needsClosing.push(proxy);
+    const session = createSession(proxy);
+    const response = { writeHead: vi.fn(), end: vi.fn() };
+    vi.spyOn(proxy as any, 'readSessionId').mockReturnValue(session.sessionId);
+    await session.close();
+    await (proxy as any).onHttpRequest(false, { headers: {}, socket: {} }, response);
+    expect(response.writeHead).toHaveBeenCalledWith(503);
+    expect(response.end).toHaveBeenCalledOnce();
+  });
   it('should listen on the loopback address only', async () => {
     const listenSpy = vi.spyOn(Server.prototype, 'listen');
     const mitmServer = await MitmServer.start(certificateGenerator);

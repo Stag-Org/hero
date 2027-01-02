@@ -2,14 +2,15 @@ import { spawnSync } from 'child_process';
 import * as Fs from 'fs';
 import BrowserData from '..';
 
-const path = BrowserData.dataDir;
-if (!Fs.existsSync(path)) Fs.mkdirSync(path, { recursive: true });
-
-console.log('DOWNLOADING LOTS!! OF BROWSER PROFILE DATA.... sit tight!');
-console.log(`git clone https://github.com/Stag-Org/browser-profile-data ${path}`);
-spawnSync('git clone https://github.com/Stag-Org/browser-profile-data .', {
-  cwd: path,
-  stdio: ['inherit', 'inherit', 'inherit'],
-  encoding: 'utf8',
-  shell: true,
-});
+export function cloneData(path = BrowserData.dataDir): void {
+  Fs.mkdirSync(path, { recursive: true });
+  const result = spawnSync(
+    'git',
+    ['clone', 'https://github.com/Stag-Org/browser-profile-data', '.'],
+    { cwd: path, stdio: 'inherit' },
+  );
+  if (result.error) throw result.error;
+  if (result.status !== 0)
+    throw new Error('Profile clone failed: ' + (result.signal ?? result.status));
+}
+if (require.main === module) cloneData();

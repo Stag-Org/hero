@@ -42,6 +42,7 @@ describe('basic DomExtender tests', () => {
       counter += 1;
       await expect(entry.textContent).resolves.toBe(`here ${counter}`);
     }
+    expect(counter).toBe(3);
   });
 
   it('can find the focused field', async () => {

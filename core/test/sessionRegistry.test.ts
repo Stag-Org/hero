@@ -105,7 +105,7 @@ test('a resumed client cannot replace a recorded command with the same id and re
 test('a reader can release before a writer, and a late close does not replace stored history', async () => {
   const registry = new DefaultSessionRegistry(dir);
   const db = registry.create('active-session');
-  const first = await registry.retain('active-session');
+  const first = await registry.retain('active-session.db');
   await registry.release(first);
   expect(db.readonly).toBe(false);
   const commands = new Commands(db);
@@ -118,7 +118,7 @@ test('a reader can release before a writer, and a late close does not replace st
   commands.onStart(internal, 2);
   db.flush();
   const reader = await registry.retain('active-session');
-  await registry.close('active-session', false);
+  await registry.close('active-session.db', false);
   reader.commands.insert({ ...internal, id: 14, name: 'close' });
   expect(reader.commands.loadHistory().map(m => m.id)).toEqual([12, 13]);
   await registry.release(reader);

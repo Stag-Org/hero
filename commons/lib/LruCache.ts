@@ -7,10 +7,10 @@ export default class LruCache<T> {
 
   public get(key: string): T | undefined {
     const item = this.cache.get(key);
-    if (item) {
+    if (this.cache.has(key)) {
       // refresh key
       this.cache.delete(key);
-      this.cache.set(key, item);
+      this.cache.set(key, item as T);
     }
     return item;
   }

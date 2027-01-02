@@ -77,6 +77,7 @@ export default class Tab
 
   public readonly parentTabId?: number;
   public session: Session;
+  private static readonly configuredInterceptors = new WeakSet<object>();
   public readonly frameEnvironmentsById = new Map<number, FrameEnvironment>();
   public readonly frameEnvironmentsByDevtoolsId = new Map<string, FrameEnvironment>();
   public page: Page;
@@ -234,6 +235,7 @@ export default class Tab
       interceptor = mitmSession.interceptorHandlers[mitmSession.interceptorHandlers.length - 1];
     }
     const types = (interceptor.types ??= []);
+    types.length = 0;
     let enableJs = true;
 
     if (blockedResourceTypes.includes('None')) {
@@ -286,6 +288,11 @@ export default class Tab
     const mitmSession = this.session.mitmRequestSession;
 
     if (interceptedResources) {
+      // The list is session-wide. Only replace entries installed by this option.
+      const handlers = mitmSession.interceptorHandlers;
+      for (let i = handlers.length - 1; i >= 0; i -= 1) {
+        if (Tab.configuredInterceptors.has(handlers[i])) handlers.splice(i, 1);
+      }
       for (const resource of interceptedResources) {
         if (resource) {
           const interceptor: NonNullable<typeof mitmSession>['interceptorHandlers'][number] = {
@@ -296,7 +303,18 @@ export default class Tab
                 response.statusCode = resource.statusCode;
               }
 
-              if (resource.headers) {
+              if (Array.isArray(resource.headers)) {
+                const values = new Map<string, string[]>();
+                for (const { name, value } of resource.headers) {
+                  const key = name.toLowerCase();
+                  const list = values.get(key) ?? [];
+                  list.push(value);
+                  values.set(key, list);
+                }
+                for (const [key, list] of values) {
+                  response.setHeader(key, list.length === 1 ? list[0] : list);
+                }
+              } else if (resource.headers) {
                 for (const [key, value] of Object.entries(resource.headers)) {
                   response.setHeader(key, value);
                 }
@@ -312,6 +330,7 @@ export default class Tab
             },
           };
 
+          Tab.configuredInterceptors.add(interceptor);
           mitmSession.interceptorHandlers.push(interceptor);
         }
       }
@@ -487,7 +506,7 @@ export default class Tab
   public findStorageChange(
     filter: Omit<IStorageChangesEntry, 'tabId' | 'timestamp' | 'value' | 'meta'>,
   ): IStorageChangesEntry {
-    return this.session.db.storageChanges.findChange(this.id, filter);
+    return this.session.db.storageChanges.findChange(this.id, filter, 'latest');
   }
 
   /////// DELEGATED FNS ////////////////////////////////////////////////////////////////////////////////////////////////
@@ -666,6 +685,7 @@ export default class Tab
         paintIndex,
         detachedElement.nodePointerId,
         frameDomNodeId,
+        detachedElement.frameId,
       );
       detachedElement.documentUrl = outerHtml.url ?? detachedElement.documentUrl;
       detachedElement.outerHTML = outerHtml.html ?? undefined;
@@ -736,6 +756,7 @@ export default class Tab
   ): Promise<IResourceMeta[]> {
     const timer = new Timer(options?.timeoutMs ?? 60e3, this.waitTimeouts);
     const resourcesById: Record<number, IResourceMeta> = {};
+    const excluded = new Set(options?.excludeResourceIds);
     const promise = createPromise();
     let sinceCommandId: number | undefined = -1;
     if (options?.sinceCommandId !== undefined && Number.isInteger(options.sinceCommandId)) {
@@ -753,6 +774,7 @@ export default class Tab
 
     const onResource = (resourceMeta: IResourceMeta): void => {
       if (
+        excluded.has(resourceMeta.id) ||
         resourcesById[resourceMeta.id] ||
         !this.isResourceFilterMatch(resourceMeta, filter, sinceCommandId)
       )
@@ -781,7 +803,7 @@ export default class Tab
 
   public async waitForFileChooser(options?: IWaitForOptions): Promise<IFileChooserPrompt> {
     let startCommandId: number | undefined =
-      options?.sinceCommandId && Number.isInteger(options.sinceCommandId)
+      options?.sinceCommandId != null && Number.isInteger(options.sinceCommandId)
         ? options.sinceCommandId
         : undefined;
 
@@ -806,6 +828,8 @@ export default class Tab
   }
 
   public waitForMillis(millis: number): Promise<void> {
+    // Timer(0) disables timeouts, but a zero delay is already complete.
+    if (millis <= 0) return Promise.resolve();
     return new Timer(millis, this.waitTimeouts).waitForTimeout();
   }
 
@@ -847,10 +871,11 @@ export default class Tab
     frameId?: number,
     sinceCommandId?: number,
   ): Promise<IDomChangeRecord[]> {
-    await this.mainFrameEnvironment.flushPageEventsRecorder();
+    const targetFrameId = frameId ?? this.mainFrameId;
+    await this.frameEnvironmentsById.get(targetFrameId)?.flushPageEventsRecorder();
     this.session.db.flush();
 
-    return this.session.db.domChanges.getFrameChanges(frameId ?? this.mainFrameId, sinceCommandId);
+    return this.session.db.domChanges.getFrameChanges(targetFrameId, sinceCommandId);
   }
 
   public registerFlowHandler(
@@ -908,7 +933,7 @@ export default class Tab
     } else if (type === 'dom-state') {
       const id = JSON.stringify(jsPath);
       const domStateListener = this.addDomStateListener(id, options);
-      this.events.on(domStateListener, 'updated', listener.listenFn);
+      domStateListener.on('updated', listener.listenFn);
     } else {
       this.on(type, listener.listenFn);
     }
@@ -916,7 +941,7 @@ export default class Tab
   }
 
   public removeRemoteEventListener(listenerId: string, options?: any): Promise<any> {
-    const listener = this.session.commands.getRemoteEventListener(listenerId);
+    const listener = this.session.commands.takeRemoteEventListener(listenerId);
     if (!listener) return Promise.resolve();
     const { listenFn, type, jsPath } = listener;
     if (jsPath) {
@@ -1013,24 +1038,30 @@ export default class Tab
     sinceCommandId?: number,
   ): boolean {
     if (resourceMeta.tabId !== this.id) return false;
-    if (!resourceMeta.seenAtCommandId) {
+    // The starting command may itself have triggered the request.
+    if (sinceCommandId !== undefined) {
+      if (
+        resourceMeta.receivedAtCommandId != null &&
+        resourceMeta.receivedAtCommandId < sinceCommandId
+      )
+        return false;
+      if (resourceMeta.seenAtCommandId != null && resourceMeta.seenAtCommandId <= sinceCommandId)
+        return false;
+    }
+    if (filter.type && resourceMeta.type !== filter.type) return false;
+    if (filter.url && !resourceMeta.url.match(filter.url)) return false;
+
+    const { method, statusCode } = filter.httpRequest ?? {};
+    if (method && resourceMeta.request.method !== method) return false;
+    if (statusCode && resourceMeta.response?.statusCode !== statusCode) return false;
+
+    // Only mark actual matches. Other filters can still select the same batch.
+    if (resourceMeta.seenAtCommandId == null) {
       resourceMeta.seenAtCommandId = this.lastCommandId;
       this.session.db.resources.updateSeenAtCommandId(
         resourceMeta.id,
         resourceMeta.seenAtCommandId,
       );
-    } else if (sinceCommandId && resourceMeta.seenAtCommandId <= sinceCommandId) {
-      return false;
-    }
-    if (filter.type && resourceMeta.type !== filter.type) return false;
-    if (filter.url && !resourceMeta.url.match(filter.url)) return false;
-
-    if (!filter.httpRequest) return true;
-
-    const { method, statusCode } = filter.httpRequest;
-    if (method && resourceMeta.request.method !== method) return false;
-    if (statusCode && resourceMeta.response?.statusCode !== statusCode) {
-      return false;
     }
     return true;
   }

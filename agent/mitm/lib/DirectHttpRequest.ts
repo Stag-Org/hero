@@ -1,6 +1,7 @@
 import * as http from 'http';
 import * as http2 from 'http2';
 import { Readable } from 'stream';
+import BodyRecorder from './BodyRecorder';
 import { URL } from 'url';
 import TimeoutError from '@stag-org/commons/interfaces/TimeoutError';
 import { CanceledPromiseError } from '@stag-org/commons/interfaces/IPendingWaitEvent';
@@ -91,6 +92,7 @@ export default class DirectHttpRequest {
     try {
       return await Promise.race([this.run(), timeoutPromise]);
     } catch (error) {
+      this.context.requestCanceled = true;
       this.abort();
       this.context.setState(ResourceState.Error);
       throw error;
@@ -122,6 +124,7 @@ export default class DirectHttpRequest {
       throw new Error(`The session blocks this url ${reason}: ${ctx.url.href}`);
     }
 
+    if (this.isDone) throw new CanceledPromiseError('Request timed out');
     const request = await session.requestAgent.request(ctx).catch(error => {
       // The timeout path may have run before socket assignment completed.
       if (this.isDone) this.abort();
@@ -142,6 +145,9 @@ export default class DirectHttpRequest {
       ctx.events.on(request, 'error', reject);
       if (ctx.isServerHttp2) {
         const stream = request as http2.ClientHttp2Stream;
+        ctx.events.once(stream, 'trailers', (headers: http2.IncomingHttpHeaders) => {
+          ctx.responseTrailers = { ...headers } as IHttpHeaders;
+        });
         ctx.events.once(stream, 'close', () =>
           reject(new Error(`HTTP/2 stream closed before a response (code ${stream.rstCode})`)),
         );
@@ -184,15 +190,17 @@ export default class DirectHttpRequest {
       ctx.events.once(stream, 'wantTrailers', () => stream.sendTrailers({}));
     }
 
-    const data: Buffer[] = [];
+    const data = new BodyRecorder(this.requestSession.maxRecordedBodyBytes);
     for await (const chunk of ctx.requestPostDataStream) {
       const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
-      data.push(buffer);
+      if (this.isDone) throw new CanceledPromiseError('Request timed out');
+      data.add(buffer);
       request.write(buffer);
     }
     delete ctx.requestPostDataStream;
     await new Promise<void>(resolve => request.end(resolve));
-    if (data.length) ctx.requestPostData = Buffer.concat(data);
+    if (data.isTooLarge) ctx.requestPostDataTooLargeToRecord = true;
+    else if (data.body?.length) ctx.requestPostData = data.body;
   }
 
   private readResponseHead(
@@ -227,13 +235,6 @@ export default class DirectHttpRequest {
     const response = ctx.serverToProxyResponse;
     if (!response) throw new Error('No response to read');
     ctx.setState(ResourceState.WriteProxyToClientResponseBody);
-
-    if (!(response instanceof http.IncomingMessage)) {
-      ctx.events.once(response, 'trailers', (headers: http2.IncomingHttpHeaders) => {
-        // node leaves no header undefined in a received header map
-        ctx.responseTrailers = { ...headers } as IHttpHeaders;
-      });
-    }
 
     ctx.responseBodySize = 0;
     ctx.responseBodyStream = response;

@@ -39,19 +39,27 @@ You should not create Frames. They're built by the `FramesManager` class as it d
 
 ### frame.close(): Promise<void>
 
-### evaluate<T>(script, isolateFromWebpage, options): Promise<T>
+### evaluate<T>(expression, options?): Promise<T>
 
-Evaluate a Javascript expression/script on this Frame.
+Evaluate a JavaScript expression in this frame. Pass all options together as the second argument.
+
+```js
+const title = await frame.evaluate('document.title', {
+  isolateFromWebPageEnvironment: true,
+  timeoutMs: 5000,
+});
+```
 
 #### **Arguments**:
 
-- script `string`. A Javascript expression to evaluate. It should call itself if this is a function. Multiple lines need to be wrapped in a containing script.
-- isolateFromWebpage `boolean`. Whether to isolate this expression from the webpage memory space. Default `false`.
-- options
-  - shouldAwaitExpression `boolean` Should wait for a promise result
-  - retriesWaitingForLoad `number` Should retry if the ExecutionContext hasn't been loaded
-  - returnByValue `boolean` Should return the result by value (or attempt to serialize using Chrome object references).
-  - includeCommandLineAPI `boolean` Should Devtools Console apis be available?
+- expression `string`. The JavaScript to run. To run a function, include the call in the expression.
+- options `object`. All fields are optional.
+  - isolateFromWebPageEnvironment `boolean`. Set to `true` to use the isolated execution context. The default is `false`, which uses the page's JavaScript context.
+  - timeoutMs `number`. Timeout in milliseconds for the evaluation request.
+  - shouldAwaitExpression `boolean`. Wait for a returned promise to settle. Defaults to `true`.
+  - retriesWaitingForLoad `number`. Limit retries when the execution context disappears during a navigation.
+  - returnByValue `boolean`. Ask Chrome to return the value directly. Defaults to `true`.
+  - includeCommandLineAPI `boolean`. Make DevTools console helpers available. Defaults to `false`.
 
 ### frame.waitForLifecycleEvent(event, loaderId?, timeoutMs?): Promise<void>
 
@@ -63,7 +71,7 @@ Low-level Devtools Protocol level method to wait for a raw Lifecycle event to oc
 - loaderId? `string`. Optional loaderId to specifically wait for. Defaults to the `activeLoaderId`.
 - timeoutMs `number`. Timeout in milliseconds. Default `30,000`.
 
-### frame.waitForLoad(options): Promise<INavigation>
+### frame.waitForLoad(options): Promise<INavigation | undefined>
 
 Wait for the load status of this Frame to complete (if not already completed).
 
@@ -71,10 +79,10 @@ Wait for the load status of this Frame to complete (if not already completed).
 
 - options `object`
   - loadStatus `LoadStatus` The load status event to wait for. Default `JavascriptReady`
-  - timeoutMs `number`. Timeout in milliseconds. Default `30,000`.
+  - timeoutMs `number`. Timeout in milliseconds. Default `60,000`.
   - sinceCommandId `number`. A `commandId` from which to look for status changed.
 
-#### **Returns** `Promise<INavigation>` The navigation that fulfilled this request.
+#### **Returns** `Promise<INavigation | undefined>` The navigation that fulfilled this request.
 
 The following are possible `LoadStatuses` and their meanings:
 
@@ -196,17 +204,7 @@ Wait for a Navigation Loader to complete.
 
 Waits until the default loader has activated.
 
-### frame.getActiveContextId(): Promise<number>
-
-Gets the default Execution Context Id (to use in low-level `Runtime.evaluate` calls).
-
-### frame.waitForActiveContextId(isolatedFromWebPage): Promise<number>
-
-Wait until an Execution Context Id has been created. If `isolatedFromWebPage` is true, waits until the `__agent_world__` isolated execution context is created for the current Frame.
-
-#### **Arguments**:
-
-- isolatedFromWebPage `boolean`. Should wait for the isolated context to be available.
+For isolated execution use `frame.evaluate(expression, { isolateFromWebPageEnvironment: true })`. Frame manages the execution context internally.
 
 ## Hooks
 

@@ -61,6 +61,8 @@ export default class ConnectionToHeroClient
     return this.core?.clearIdleConnectionsAfterMillis ?? 0;
   }
 
+  private readonly pendingFinalizations = new Set<Promise<void>>();
+  private readonly pendingCreations = new Set<AbortController>();
   private autoShutdownTimer?: NodeJS.Timeout;
   private readonly sessionIdToRemoteEvents = new Map<string, RemoteEvents>();
   // the sessionTokenHash of each session this connection created or was given (with its sessionToken). Kept after the
@@ -101,6 +103,7 @@ export default class ConnectionToHeroClient
     const args = payload.args.map(x => (x === null ? undefined : x));
 
     let data: any;
+    let errorAsData = false;
     try {
       this.activeCommandMessageIds.add(messageId);
       if (recordCommands) await this.recordCommands(meta, payload.sendTime, recordCommands);
@@ -108,8 +111,9 @@ export default class ConnectionToHeroClient
 
       // make sure to get tab metadata
       data = this.serializeToMetadata(data);
+      errorAsData = data instanceof Error;
     } catch (thrown) {
-      const error = thrown as Error;
+      const error = (thrown ?? new Error('Command rejected without an error')) as Error;
       const isClosing = session?.isClosing || !!this.disconnectPromise;
       // if we're closing, don't emit errors
       let shouldSkipLogging = isClosing && error instanceof CanceledPromiseError;
@@ -117,7 +121,7 @@ export default class ConnectionToHeroClient
       // don't log timeouts when explicitly provided timeout (NOTE: doesn't cover goto)
       if (args && error instanceof TimeoutError) {
         for (const arg of args) {
-          if (arg && !Number.isNaN((arg as { timeoutMs?: number }).timeoutMs)) {
+          if (arg && Number.isFinite((arg as { timeoutMs?: number }).timeoutMs)) {
             shouldSkipLogging = true;
           }
         }
@@ -140,6 +144,7 @@ export default class ConnectionToHeroClient
 
     const response: ICoreResponsePayload<any, any> = {
       responseId: messageId,
+      ...(errorAsData ? { errorAsData: true as const } : {}),
       data,
     };
     try {
@@ -194,7 +199,9 @@ export default class ConnectionToHeroClient
     try {
       const logId = log.stats('ConnectionToClient.Disconnecting', { sessionId: null, fatalError });
       clearTimeout(this.autoShutdownTimer);
-      const closeAll: Promise<any>[] = [];
+      for (const pending of this.pendingCreations)
+        pending.abort(new CanceledPromiseError('Connection closed'));
+      const closeAll: Promise<any>[] = [...this.pendingFinalizations];
       for (const id of this.sessionIdToRemoteEvents.keys()) {
         const session = Session.get(id);
         if (session) closeAll.push(session.close(true).catch(err => err));
@@ -210,7 +217,11 @@ export default class ConnectionToHeroClient
   }
 
   public isActive(): boolean {
-    return this.sessionIdToRemoteEvents.size > 0 || this.activeCommandMessageIds.size > 0;
+    return (
+      this.pendingCreations.size > 0 ||
+      this.sessionIdToRemoteEvents.size > 0 ||
+      this.activeCommandMessageIds.size > 0
+    );
   }
 
   public isAllowedCommand(method: string): boolean {
@@ -235,6 +246,25 @@ export default class ConnectionToHeroClient
   ): Promise<ISessionMeta & { sessionToken: string; lastCommandId?: number }> {
     if (this.disconnectPromise) throw new Error('Connection closed');
     clearTimeout(this.autoShutdownTimer);
+    const pending = new AbortController();
+    this.pendingCreations.add(pending);
+    try {
+      return await this.startSession(options, pending.signal);
+    } finally {
+      this.pendingCreations.delete(pending);
+      if (
+        !this.disconnectPromise &&
+        !this.sessionIdToRemoteEvents.size &&
+        !this.pendingCreations.size
+      )
+        this.checkForAutoShutdown();
+    }
+  }
+
+  private async startSession(
+    options: ISessionCreateOptions,
+    signal: AbortSignal,
+  ): Promise<ISessionMeta & { sessionToken: string; lastCommandId?: number }> {
     const core = this.requireCore();
 
     // a sessionId the client chooses can name a stored session. Using it again opens that database, so it needs that
@@ -288,7 +318,7 @@ export default class ConnectionToHeroClient
     this.sessionTokenHashes.add(hashSessionToken(newSessionToken));
     let created: Awaited<ReturnType<typeof Session.create>>;
     try {
-      created = await Session.create(options, core, this.isTrusted, newSessionToken);
+      created = await Session.create(options, core, this.isTrusted, newSessionToken, signal);
     } catch (error) {
       if (chosenDbPath) this.failedSessionDbPaths.add(chosenDbPath);
       throw error;
@@ -305,7 +335,15 @@ export default class ConnectionToHeroClient
     if (!this.sessionIdToRemoteEvents.has(sessionId)) {
       const remoteEvents = new RemoteEvents(session, this.sendEvent);
       this.sessionIdToRemoteEvents.set(sessionId, remoteEvents);
-      session.once('closing', () => this.sessionIdToRemoteEvents.delete(sessionId));
+      session.once('closing', () => {
+        this.sessionIdToRemoteEvents.delete(sessionId);
+        const pending = session.close(true).then(
+          () => undefined,
+          () => undefined,
+        );
+        this.pendingFinalizations.add(pending);
+        void pending.then(() => this.pendingFinalizations.delete(pending));
+      });
       session.once('closed', this.checkForAutoShutdown);
     }
     return {
@@ -423,7 +461,7 @@ export default class ConnectionToHeroClient
 
     const commandRunner = new CommandRunner(command, args, {
       Session: session,
-      Events: meta ? events?.getEventTarget(meta) : undefined,
+      Events: meta && command.startsWith('Events.') ? events?.getEventTarget(meta) : undefined,
       Core: this,
       Tab: tab,
       FrameEnvironment: frame,
@@ -433,7 +471,13 @@ export default class ConnectionToHeroClient
       session.commands.presetMeta = commandMeta;
     }
 
-    return await commandRunner.runFn();
+    // Recorded commands consume the preset synchronously. Do not leave it for an unrelated call.
+    try {
+      return commandRunner.runFn();
+    } finally {
+      if (session && commandMeta && session.commands.presetMeta === commandMeta)
+        session.commands.presetMeta = null;
+    }
   }
 
   private disconnectIfInactive(): Promise<void> {
@@ -442,7 +486,7 @@ export default class ConnectionToHeroClient
   }
 
   private checkForAutoShutdown(): void {
-    if (this.autoShutdownMillis <= 0) return;
+    if (this.disconnectPromise || this.autoShutdownMillis <= 0) return;
     clearTimeout(this.autoShutdownTimer);
     this.autoShutdownTimer = setTimeout(this.disconnectIfInactive, this.autoShutdownMillis).unref();
   }

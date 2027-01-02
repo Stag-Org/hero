@@ -29,16 +29,16 @@ export function SuperNodeListGenerator(NodeListIsolate: Constructable<INodeListI
       });
       // proxy supports indexed property access
       const proxy = new Proxy(this, {
-        get(target, prop) {
+        get(target, prop, receiver) {
           if (prop in target) {
             // @ts-ignore
             const value: any = target[prop];
-            if (typeof value === 'function') return value.bind(target);
+            if (typeof value === 'function') return value.bind(prop === 'forEach' ? receiver : target);
             return value;
           }
 
           // delegate to indexer property
-          if ((typeof prop === 'string' || typeof prop === 'number') && !isNaN(prop as unknown as number)) {
+          if (typeof prop === 'string' && /^(0|[1-9]\d*)$/.test(prop) && Number(prop) < 0xffffffff) {
             const param = parseInt(prop as string, 10);
             return target.item(param);
           }

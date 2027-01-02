@@ -14,6 +14,7 @@ export default class TlsServer extends EventEmitter {
   private child: ChildProcess;
   private port: number;
   private hasListenResult = false;
+  private listening = false;
   private listenCallback: (error?: Error) => void;
 
   private readonly options: { key: Buffer; cert: Buffer };
@@ -44,6 +45,13 @@ export default class TlsServer extends EventEmitter {
       else this.finishListen(err);
     });
     this.child.once('exit', (code, signal) => {
+      if (this.listening) {
+        this.listening = false;
+        this.emitError(
+          new Error(`TLS child exited unexpectedly (${code ?? signal}) on port ${this.port}`),
+        );
+        return;
+      }
       this.finishListen(
         new Error(`The tls child process ended (${code ?? signal}) before listening`),
       );
@@ -51,12 +59,15 @@ export default class TlsServer extends EventEmitter {
 
     this.child.on('message', this.handleChildMessage.bind(this));
 
+    // A failed spawn can return a child without an IPC channel. Its error event carries the cause.
+    if (!this.child.connected || typeof this.child.send !== 'function') return;
     this.child.send({
       start: { ...this.options, port },
     });
   }
 
   public close(): void {
+    this.listening = false;
     this.child?.kill('SIGKILL');
   }
 
@@ -104,6 +115,7 @@ export default class TlsServer extends EventEmitter {
   private finishListen(error?: Error): void {
     if (this.hasListenResult) return;
     this.hasListenResult = true;
+    this.listening = !error;
     const callback = this.listenCallback;
     this.listenCallback = null;
     if (error) {

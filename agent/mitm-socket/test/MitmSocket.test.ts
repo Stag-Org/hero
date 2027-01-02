@@ -250,6 +250,17 @@ test('should handle upstream disconnects', async () => {
 });
 
 describe('connected messages', () => {
+  async function acceptControlMessage(connection: MitmSocket, frame: Buffer) {
+    await connection.connect({
+      requestSocket: async () => {
+        connection.onMessage(connectedMessage(frame));
+        expect(connection.isConnected).toBe(false);
+        // The worker normally supplies the second channel independently.
+        connection.onConnected(new net.Socket());
+      },
+    } as unknown as MitmSocketSession);
+  }
+
   test('should read the first entry of an ACCEPT_CH frame', () => {
     const tlsConnection = getTlsConnection(443, 'example.com');
     tlsConnection.onMessage(
@@ -266,18 +277,16 @@ describe('connected messages', () => {
     });
   });
 
-  test('should connect when an ACCEPT_CH frame has an empty value', () => {
+  test('should connect when an ACCEPT_CH frame has an empty value', async () => {
     const tlsConnection = getTlsConnection(443, 'example.com');
     const onConnect = vi.fn();
     tlsConnection.on('connect', onConnect);
-    expect(() =>
-      tlsConnection.onMessage(connectedMessage(acceptChEntry('https://example.com', ''))),
-    ).not.toThrow();
+    await acceptControlMessage(tlsConnection, acceptChEntry('https://example.com', ''));
     expect(onConnect).toHaveBeenCalledTimes(1);
     expect(tlsConnection.alps?.acceptCh).toEqual({ domain: 'https://example.com', headers: [] });
   });
 
-  test('should connect when an ACCEPT_CH frame is truncated', () => {
+  test('should connect when an ACCEPT_CH frame is truncated', async () => {
     for (const frame of [
       Buffer.from([0]),
       acceptChEntry('https://example.com', 'DPR').subarray(0, 20),
@@ -286,7 +295,7 @@ describe('connected messages', () => {
       const tlsConnection = getTlsConnection(443, 'example.com');
       const onConnect = vi.fn();
       tlsConnection.on('connect', onConnect);
-      expect(() => tlsConnection.onMessage(connectedMessage(frame))).not.toThrow();
+      await acceptControlMessage(tlsConnection, frame);
       expect(onConnect).toHaveBeenCalledTimes(1);
       expect(tlsConnection.alpn).toBe('h2');
       expect(tlsConnection.alps?.acceptCh).toBeUndefined();

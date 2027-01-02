@@ -6,24 +6,25 @@
 
 Adding a new plugin is as simple as creating a javascript class with the correct properties and methods, then registering it with `hero.use()`.
 
-We recommend using the CorePlugin base class provided by `@stag-org/hero-plugin-utils`, which handles setting most of the required properties and methods, everything except the static `id` property. Here's a simple plugin that adds a single hello() method to hero, which outputs to the browser's console.
+We recommend using the CorePlugin base class provided by `@stag-org/hero-plugin-utils`, which handles setting most of the required properties and methods, everything except the static `id` property. Here's a simple plugin that adds a single hello() method to hero, which returns a greeting from Core.
 
 ```javascript
 import { ClientPlugin, CorePlugin } from '@stag-org/hero-plugin-utils';
 
 export class ClientHelloPlugin extends ClientPlugin {
-  static readonly id = 'hello-plugin';
+  static id = 'hello-plugin';
+  static coreDependencyIds = ['hello-plugin'];
 
   onHero(hero, sendToCore) {
-    hero.hello = async (name) => await sendToCore('hello-plugin', name);  
-  } 
+    hero.hello = name => sendToCore('hello-plugin', name);
+  }
 }
 
 export class CoreHelloPlugin extends CorePlugin {
-  static readonly id = 'hello-plugin';
+  static id = 'hello-plugin';
 
-  onClientCommand({ page }, name) {
-    `Hello ${name}`);
+  onClientCommand(_context, name) {
+    return `Hello ${name}`;
   }
 }
 ```
@@ -33,13 +34,17 @@ As shown above, you can export multiple plugins from the same file. Also a clien
 A Core plugin runs inside Core, so it must be registered where Core runs. You do need to understand the [Client vs Core](../advanced-concepts/client-vs-core.md) separation. Wherever your `Core` process is going to be initialized, register the plugin with `@stag-org/hero-core`:
 
 ```javascript
-import HeroCore from '@stag-org/hero-core';
-import CorePlugin from './HelloPlugin'
+import Hero, { Core } from '@stag-org/hero-playground';
+import { ClientHelloPlugin, CoreHelloPlugin } from './HelloPlugin.js';
 
-// run before main code (or during initialization)
-HeroCore.use(CorePlugin);
-
-(function main() { // your code here
+Core.use(CoreHelloPlugin);
+const hero = new Hero();
+try {
+  hero.use(ClientHelloPlugin);
+  console.log(await hero.hello('World'));
+} finally {
+  await hero.close();
+}
 ```
 
 A registered Core plugin is available to every session. A client plugin that depends on it (through `coreDependencyIds`) works once the Core plugin is registered. If a client asks for a Core plugin that is not registered, creating the session fails with an error that names the plugin.
@@ -49,11 +54,16 @@ A registered Core plugin is available to every session. A client plugin that dep
 Core can also load a plugin that a client names, by module name or file path:
 
 ```javascript
-import hero from '@stag-org/hero';
+import { createRequire } from 'node:module';
+import Hero from '@stag-org/hero-playground';
 
-hero.use(require.resolve('./HelloPlugin'));
-
-await hero.hello('World');
+const hero = new Hero();
+try {
+  hero.use(createRequire(import.meta.url).resolve('./HelloPlugin.js'));
+  console.log(await hero.hello('World'));
+} finally {
+  await hero.close();
+}
 ```
 
 Loading a module runs its code on the machine running Core, so this is off by default. Turn it on only when every client that connects to Core is trusted to run code there, for example a script and Core in the same process or on your own machine:
@@ -72,15 +82,23 @@ The rest of this page documents the various functionalities you can add to your 
 
 ### new CorePlugin<em>(createOptions)</em>
 
-New instance of CorePlugin is created for every hero instance. The createOptions object has three properties.
+Core creates each active plugin with one `ICorePluginCreateOptions` object. For example, inside a subclass constructor, pass the options to the base class before using the instance.
+
+```js
+// Inside constructor(options), after super(options)
+const { emulationProfile, corePlugins, sessionSummary, logger } = options;
+const sessionId = sessionSummary.id;
+```
 
 #### **Arguments**:
 
-- createOptions `object` Receives the following:
-  - userAgentOption `UserAgentOption`. An object containing various attributes of the chosen userAgent (name, version, etc).
-  - browserEngine `BrowserEngine`. An instance containing the current BrowserEngine.
-  - plugins `Plugins`. An instance containing the current instance of Plugins attached to this session.
-  - logger `BoundLog`. An instance of logger you can use to log output.
+- createOptions `ICorePluginCreateOptions`
+  - emulationProfile `IEmulationProfile`. The session profile. Its `userAgentOption` and `browserEngine` fields are optional.
+  - corePlugins `ICorePlugins`. The plugin manager. The base class exposes it as `this.plugins`.
+  - sessionSummary `ISessionSummary`. The session ID can be `null` when the plugin runs outside a session.
+  - logger `IBoundLog`. The logger for this instance.
+  - customConfig Optional configuration supplied for this plugin.
+  - dataDir Optional path to Core's data directory.
 
 ## Class Properties
 
@@ -98,7 +116,7 @@ This tells Hero that the plugin is a CorePlugin. It must always be set.
 
 ## Instance Method Hooks
 
-The following methods are optional. Add them to your plugin as needed. 
+The following methods are optional. Add them to your plugin as needed.
 
 NOTE: Many of these API calls allow you to tap into the underlying [Unblocked Plugin](https://github.com/Stag-Org/hero/tree/main/plugins) Specification ([spec](https://github.com/Stag-Org/hero/tree/main/specification)). You can find detailed documentation in the two projects listed above.
 
@@ -154,7 +172,7 @@ This method is called every time a ClientPlugin calls sendToCore to this plugin'
 
 #### **Arguments**:
 
-- meta `OnClientCommandMeta`. 
+- meta `OnClientCommandMeta`.
   - page `IPage`. The given Unblocked Agent `Page`.
   - frame `IFrame`. The given Unblocked Agent `Frame` if applicable.
 - args: `any[]`. Whatever args the ClientPlugin passed through sendToCore.

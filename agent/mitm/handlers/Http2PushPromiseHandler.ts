@@ -16,7 +16,7 @@ const { log } = Log(module);
 
 export default class Http2PushPromiseHandler {
   private readonly context: IMitmRequestContext;
-  private onResponseHeadersPromise?: Promise<void>;
+  private onResponseHeadersPromise?: Promise<boolean>;
   private logger: IBoundLog;
   private readonly session: RequestSession;
 
@@ -53,17 +53,13 @@ export default class Http2PushPromiseHandler {
     const session = this.session;
     const serverPushStream = this.context.serverToProxyResponse as http2.ClientHttp2Stream;
 
-    if (await InterceptorHandler.shouldIntercept(pushContext)) {
-      await pushContext.browserHasRequested;
-      session.emit('response', MitmRequestContext.toEmittedResource(pushContext));
-      pushContext.setState(ResourceState.Intercepted);
-      return serverPushStream.close(http2.constants.NGHTTP2_CANCEL);
-    }
-
-    HeadersHandler.cleanPushHeaders(pushContext);
-
-    this.onResponseHeadersPromise = new Promise<void>(resolve => {
+    this.onResponseHeadersPromise = new Promise<boolean>(resolve => {
       const events = this.context.events;
+      events.once(serverPushStream, 'close', () => resolve(false));
+      events.once(serverPushStream, 'error', () => resolve(false));
+      events.once(serverPushStream, 'trailers', headers => {
+        pushContext.responseTrailers = headers as IHttpHeaders;
+      });
       events.once(serverPushStream, 'push', (responseHeaders, responseFlags, rawHeaders) => {
         MitmRequestContext.readHttp2Response(
           pushContext,
@@ -71,11 +67,22 @@ export default class Http2PushPromiseHandler {
           responseHeaders[':status'],
           rawHeaders,
         );
-        resolve();
+        resolve(true);
       });
     });
 
+    if (await InterceptorHandler.shouldIntercept(pushContext)) {
+      await pushContext.browserHasRequested;
+      session.emit('response', MitmRequestContext.toEmittedResource(pushContext));
+      pushContext.setState(ResourceState.Intercepted);
+      this.cleanupEventListeners();
+      return serverPushStream.close(http2.constants.NGHTTP2_CANCEL);
+    }
+
+    HeadersHandler.cleanPushHeaders(pushContext);
+
     if (serverPushStream.destroyed) {
+      this.cleanupEventListeners();
       pushContext.setState(ResourceState.PrematurelyClosed);
       return;
     }
@@ -88,6 +95,8 @@ export default class Http2PushPromiseHandler {
         this.onClientPushPromiseCreated.bind(this),
       );
     } catch (error) {
+      serverPushStream.close(http2.constants.NGHTTP2_CANCEL);
+      this.cleanupEventListeners();
       this.logger.warn('Http2.ClientToProxy.CreatePushStreamError', {
         error,
       });
@@ -105,6 +114,8 @@ export default class Http2PushPromiseHandler {
     const events = this.context.events;
 
     if (createPushStreamError) {
+      serverToProxyPushStream.close(http2.constants.NGHTTP2_CANCEL);
+      this.cleanupEventListeners();
       this.logger.warn('Http2.ClientToProxy.PushStreamError', {
         error: createPushStreamError,
       });
@@ -123,55 +134,62 @@ export default class Http2PushPromiseHandler {
       if (!proxyToClientPushStream.destroyed) proxyToClientPushStream.additionalHeaders(additional);
     });
 
-    let trailers: http2.IncomingHttpHeaders | undefined;
-    events.once(serverToProxyPushStream, 'trailers', trailerHeaders => {
-      trailers = trailerHeaders;
+    events.once(proxyToClientPushStream, 'close', () => {
+      if (!serverToProxyPushStream.destroyed)
+        serverToProxyPushStream.close(http2.constants.NGHTTP2_CANCEL);
     });
-
-    await this.onResponseHeadersPromise;
-    if (proxyToClientPushStream.destroyed || serverToProxyPushStream.destroyed) {
-      return;
-    }
-    cache.onHttp2PushStream();
-
     try {
-      if (cache.shouldServeCachedData) {
-        if (!proxyToClientPushStream.destroyed) {
-          this.context.status = 200;
-          proxyToClientPushStream.respond({ ...this.context.responseHeaders, ':status': 200 });
-          proxyToClientPushStream.write(cache.cacheData, err => {
-            if (err) this.onHttp2PushError('Http2PushProxyToClient.CacheWriteError', err);
-          });
-        }
-        if (!serverToProxyPushStream.destroyed) {
-          serverToProxyPushStream.close(http2.constants.NGHTTP2_REFUSED_STREAM);
-        }
-      } else {
-        proxyToClientPushStream.respond(
-          { ...this.context.responseHeaders, ':status': this.context.status ?? 200 },
-          { waitForTrailers: true },
-        );
-        events.on(proxyToClientPushStream, 'wantTrailers', (): void => {
-          // node leaves no header undefined in a received header map
-          this.context.responseTrailers = trailers as IHttpHeaders | undefined;
-          if (trailers) proxyToClientPushStream.sendTrailers(this.context.responseTrailers ?? {});
-          else proxyToClientPushStream.close();
-        });
-
-        this.context.setState(ResourceState.ServerToProxyPushResponse);
+      const receivedHeaders = await this.onResponseHeadersPromise;
+      if (
+        !receivedHeaders ||
+        proxyToClientPushStream.destroyed ||
+        serverToProxyPushStream.destroyed
+      ) {
+        if (!proxyToClientPushStream.destroyed)
+          proxyToClientPushStream.close(http2.constants.NGHTTP2_CANCEL);
+        return;
+      }
+      cache.onHttp2PushStream();
+      proxyToClientPushStream.respond(
+        { ...this.context.responseHeaders, ':status': this.context.status ?? 200 },
+        { waitForTrailers: true },
+      );
+      this.context.setState(ResourceState.ServerToProxyPushResponse);
+      this.context.responseBodySize = 0;
+      try {
         for await (const chunk of serverToProxyPushStream) {
-          if (proxyToClientPushStream.destroyed || serverToProxyPushStream.destroyed) return;
+          if (proxyToClientPushStream.destroyed) return;
+          this.context.responseBodySize += Buffer.byteLength(chunk);
           cache.onResponseData(chunk);
-          const canWriteMore = proxyToClientPushStream.write(chunk, err => {
-            if (err) this.onHttp2PushError('Http2PushProxyToClient.WriteError', err);
-          });
-          // read the pushed body only as fast as the browser takes it
+          const canWriteMore = proxyToClientPushStream.write(chunk);
           if (!canWriteMore) await waitForDrain(proxyToClientPushStream);
         }
-        if (!serverToProxyPushStream.destroyed) serverToProxyPushStream.end();
+      } catch (error) {
+        // Node may report a premature close on the writable half of a
+        // read-only push after delivering END_STREAM with trailers.
+        if (
+          (error as NodeJS.ErrnoException).code !== 'ERR_STREAM_PREMATURE_CLOSE' ||
+          !serverToProxyPushStream.readableEnded ||
+          serverToProxyPushStream.rstCode !== 0 ||
+          !this.context.responseTrailers
+        )
+          throw error;
       }
-
-      if (!proxyToClientPushStream.destroyed) proxyToClientPushStream.end();
+      if (proxyToClientPushStream.destroyed) return;
+      await new Promise<void>((resolve, reject) => {
+        events.once(proxyToClientPushStream, 'close', resolve);
+        events.once(proxyToClientPushStream, 'error', reject);
+        events.once(proxyToClientPushStream, 'wantTrailers', () => {
+          try {
+            if (!proxyToClientPushStream.destroyed)
+              proxyToClientPushStream.sendTrailers(this.context.responseTrailers ?? {});
+            resolve();
+          } catch (error) {
+            reject(error);
+          }
+        });
+        proxyToClientPushStream.end();
+      });
       cache.onResponseEnd();
 
       await HeadersHandler.determineResourceType(this.context);

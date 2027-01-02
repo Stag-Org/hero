@@ -214,9 +214,9 @@ self.addEventListener('fetch', event => {
       credentials: 'include',
       headers: {
         'Intercepted': true,
-        'original-proxy-auth': event.request.headers['proxy-authorization']
+        'original-proxy-auth': event.request.headers.has('proxy-authorization')
       },
-      body: event.request.headers['proxy-authorization'] ? 'ProxyAuth' : 'LooksGoodFromPage'
+      body: event.request.headers.has('proxy-authorization') ? 'ProxyAuth' : 'LooksGoodFromPage'
     });
   }());
 });
@@ -520,3 +520,26 @@ test('a mocked response with an empty body is answered, not sent to the network 
   expect(scriptRequests).toBe(0);
   expect(await page.evaluate('window.fromNetwork === undefined')).toBe(true);
 });
+
+test.each(['data', 'fulfilled'])(
+  'goto resolves a %s document without a proxy response',
+  async mode => {
+    const agent = pool.createAgent({ logger: TestLogger.forTest(module) });
+    Helpers.needsClosing.push(agent);
+    const page = await agent.newPage();
+    const html = '<body>local document</body>';
+    let url = 'data:text/html,' + encodeURIComponent(html);
+    if (mode === 'fulfilled') {
+      url = koa.baseUrl + '/fulfilled-document';
+      await page.setNetworkRequestInterceptor(async request => ({
+        requestId: request.requestId,
+        responseCode: 200,
+        responseHeaders: [{ name: 'Content-Type', value: 'text/html' }],
+        body: Buffer.from(html).toString('base64'),
+      }));
+    }
+    const result = await page.goto(url, { timeoutMs: 5000 });
+    expect(result?.id).toBeTruthy();
+    expect(await page.evaluate('document.body.innerText')).toBe('local document');
+  },
+);

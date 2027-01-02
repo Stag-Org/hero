@@ -17,6 +17,20 @@ async function restoreIndexedDb(restoreDBs: IIndexedDB[]): Promise<void> {
               keyPath: objectStoreToRestore.keyPath,
             });
 
+            // A deleted high key still advances the generator. Seed before
+            // adding the real rows, while this new store is guaranteed empty.
+            const next = objectStoreToRestore.keyGeneratorValue;
+            if (objectStore.autoIncrement && next !== undefined && next > 1) {
+              const last = next - 1;
+              if (typeof objectStore.keyPath === 'string') {
+                const seed = objectStore.keyPath
+                  .split('.')
+                  .reduceRight<unknown>((value, part) => ({ [part]: value }), last);
+                objectStore.add(seed);
+              } else objectStore.add({}, last);
+              objectStore.delete(last);
+            }
+
             for (const restoreIndex of objectStoreToRestore.indexes) {
               // an index always has a key path
               if (restoreIndex.keyPath === null) continue;
@@ -36,7 +50,8 @@ async function restoreIndexedDb(restoreDBs: IIndexedDB[]): Promise<void> {
             reject(err);
           }
         };
-        openDBRequest.onerror = reject;
+        openDBRequest.onerror = () =>
+          reject(openDBRequest.error ?? new Error('Failed to open IndexedDB'));
       });
     }),
   );
@@ -55,7 +70,12 @@ async function restoreData(db: IDBDatabase, restoreDB: IIndexedDB) {
     }
     await new Promise((resolve, reject) => {
       insertStore.transaction.oncomplete = resolve;
-      insertStore.transaction.onerror = reject;
+      insertStore.transaction.onerror = event =>
+        reject(
+          (event.target as IDBRequest)?.error ??
+            insertStore.transaction.error ??
+            new Error('IndexedDB write failed'),
+        );
     });
   }
 }

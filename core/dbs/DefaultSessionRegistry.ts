@@ -87,6 +87,7 @@ export default class DefaultSessionRegistry implements ISessionRegistry {
     isDeleteRequested: boolean,
     customPath?: string,
   ): Promise<void> {
+    if (sessionId.endsWith('.db')) sessionId = sessionId.slice(0, -3);
     const dbPath = this.resolvePath(sessionId, customPath);
     const entry = this.byPath[dbPath];
     if (!entry) return;

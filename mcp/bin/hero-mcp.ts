@@ -12,12 +12,13 @@ Streamable HTTP at /mcp and needs HERO_MCP_TOKEN (clients send "Authorization: B
 
   --config  JSON with heroOptions, allowDomains, denyDomains, allowPrivateNetwork, maxPages,
             maxSnapshotChars, maxMarkdownChars, allowJavaScript, timeoutMs.
-  --core    Use a running Hero Core (ws host) instead of starting one in this process.`;
+  --core    Use a running Hero Core. Set HERO_CORE_AUTH_TOKEN or configure connectionToCore.authToken.`;
 
 async function main(argv: string[]): Promise<void> {
   const args = new Map<string, string | true>();
   for (let i = 0; i < argv.length; i += 1) {
-    const [name, inline] = argv[i].split('=');
+    const [name, ...parts] = argv[i].split('=');
+    const inline = parts.length ? parts.join('=') : undefined;
     const next = argv[i + 1];
     if (inline !== undefined) args.set(name, inline);
     else if (next && !next.startsWith('--')) {
@@ -34,7 +35,19 @@ async function main(argv: string[]): Promise<void> {
     ? JSON.parse(Fs.readFileSync(String(args.get('--config')), 'utf8'))
     : {};
   if (args.has('--core')) {
-    options.heroOptions = { ...options.heroOptions, connectionToCore: String(args.get('--core')) };
+    const configured = options.heroOptions?.connectionToCore;
+    const connection =
+      typeof configured === 'object' && configured && !('transport' in configured)
+        ? configured
+        : {};
+    options.heroOptions = {
+      ...options.heroOptions,
+      connectionToCore: {
+        ...connection,
+        host: String(args.get('--core')),
+        authToken: connection.authToken ?? process.env.HERO_CORE_AUTH_TOKEN,
+      },
+    };
   }
 
   if (args.has('--http')) {

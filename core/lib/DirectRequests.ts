@@ -107,6 +107,8 @@ export default class DirectRequests {
         timeoutMs: remainingMs,
       });
 
+      direct.context.hasDefaultNavigationAccept =
+        mode === 'navigate' && lowerCaseKeys(userHeaders).accept === undefined;
       let response: IDirectHttpResponse;
       try {
         response = await direct.send();
@@ -123,7 +125,13 @@ export default class DirectRequests {
 
       const setCookies = getHeaderValues(responseHeaders, 'set-cookie');
       if (setCookies.length) {
-        await this.cookies.storeSetCookies(currentUrl, setCookies, sameSiteContext);
+        // A top-level navigation can set cookies even when the outgoing
+        // cross-site POST could not send them. Fetch keeps its site restrictions.
+        await this.cookies.storeSetCookies(
+          currentUrl,
+          setCookies,
+          mode === 'navigate' ? 'strict' : sameSiteContext,
+        );
       }
       this.record(context, response.body, undefined, startTime);
 
@@ -304,6 +312,7 @@ export default class DirectRequests {
         method: context.method,
         headers: context.requestHeaders,
         timestamp: context.requestTime ?? startTime,
+        postDataTooLargeToRecord: context.requestPostDataTooLargeToRecord,
       },
     };
     if (context.status) {
@@ -311,6 +320,10 @@ export default class DirectRequests {
         ...event.response,
         url: context.url.href,
       };
+    }
+    if (body && body.length > session.mitmRequestSession.maxRecordedBodyBytes) {
+      if (meta.response) meta.response.bodyTooLargeToRecord = true;
+      body = undefined;
     }
     session.db.resources.insert(
       undefined,

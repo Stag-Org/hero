@@ -25,13 +25,10 @@ function trackUploadDirs(): () => Promise<string[]> {
 
 describe('Filechooser tests', () => {
   it('can upload a file', async () => {
-    const didSubmit = createPromise<void>();
+    const didSubmit = createPromise<{ originalname: string; mimetype: string }>();
     koaServer.post('/upload', koaServer.upload.single('file'), ctx => {
       ctx.body = 'Ok';
-      expect(ctx.file).toBeTruthy();
-      expect(ctx.file.originalname).toBe('test.js');
-      expect(ctx.file.mimetype).toBe('text/javascript');
-      didSubmit.resolve();
+      didSubmit.resolve(ctx.file);
     });
     koaServer.get('/get-upload', ctx => {
       ctx.body = `<html>
@@ -63,7 +60,10 @@ describe('Filechooser tests', () => {
     await expect(input.files.item(0).type).resolves.toBe('text/javascript');
 
     await hero.click(hero.document.querySelector('#submitter'));
-    await didSubmit.promise;
+    const uploaded = await didSubmit.promise;
+    expect(uploaded).toBeTruthy();
+    expect(uploaded.originalname).toBe('test.js');
+    expect(uploaded.mimetype).toBe('text/javascript');
   });
 
   it('can trigger file upload when a user profile is set', async () => {
@@ -107,14 +107,10 @@ describe('Filechooser tests', () => {
   });
 
   it('can upload multiple files', async () => {
-    const didSubmit = createPromise<void>();
+    const didSubmit = createPromise<{ originalname: string; mimetype: string }[]>();
     koaServer.post('/upload-multi', koaServer.upload.array('sourcefiles'), ctx => {
       ctx.body = 'Ok';
-      expect(ctx.files).toHaveLength(2);
-      const files = ctx.files as { originalname: string; mimetype: string }[];
-      expect(files[0].originalname).toBe('filechooser.test.js');
-      expect(files[0].mimetype).toBe('text/javascript');
-      didSubmit.resolve();
+      didSubmit.resolve(Array.isArray(ctx.files) ? ctx.files : []);
     });
     koaServer.get('/get-upload-multi', ctx => {
       ctx.body = `<html>
@@ -151,7 +147,10 @@ describe('Filechooser tests', () => {
     await expect(input.files.item(0).type).resolves.toBe('text/javascript');
 
     await hero.click(hero.document.querySelector('input[type=submit]'));
-    await didSubmit.promise;
+    const files = await didSubmit.promise;
+    expect(files).toHaveLength(2);
+    expect(files[0].originalname).toBe('filechooser.test.js');
+    expect(files[0].mimetype).toBe('text/javascript');
   });
 
   it('keeps uploaded file names inside the temp directory', async () => {

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"net"
 	"net/url"
 	"time"
@@ -9,7 +10,11 @@ import (
 const setupTimeout = 15 * time.Second
 
 func Dial(addr string, connectArgs ConnectArgs, sessionArgs SessionArgs) (net.Conn, error) {
-	var dialTimeout = setupTimeout
+	dialTimeout := setupTimeout
+	// Return a typed failure before the agent's default ten-second connect timeout.
+	if connectArgs.ProxyUrl != "" {
+		dialTimeout = 8 * time.Second
+	}
 
 	/// Dial the server
 	dialer := net.Dialer{
@@ -19,8 +24,9 @@ func Dial(addr string, connectArgs ConnectArgs, sessionArgs SessionArgs) (net.Co
 
 	if connectArgs.ProxyUrl != "" {
 		proxyUrl, err := url.Parse(connectArgs.ProxyUrl)
-		if err != nil {
-			return nil, err
+		if err != nil || proxyUrl.Hostname() == "" {
+			// url.Parse errors can include credentials. Never forward them to IPC.
+			return nil, errors.New("HTTP_PROXY_ERR invalid proxy URL")
 		}
 
 		if proxyUrl.Scheme == "socks5" || proxyUrl.Scheme == "socks5h" {

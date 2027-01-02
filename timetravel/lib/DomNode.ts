@@ -11,6 +11,7 @@ export default class DomNode {
   previousSiblingId?: number;
   childNodeIds: number[] = [];
   tagName?: string;
+  namespaceUri?: string;
   classes?: Set<string>;
   id?: string | null;
   // null: the attribute was removed
@@ -18,6 +19,10 @@ export default class DomNode {
   properties: { [name: string]: string } = {};
   nodeType?: NodeType;
   changes: IDomChangeRecord[] = [];
+
+  get isInShadowTree(): boolean {
+    return this.nodeType === NodeType.ShadowRoot || this.parentNode?.isInShadowTree === true;
+  }
 
   get isConnected(): boolean {
     if (this.#isConnectedToHierarchy === false) return false;
@@ -60,14 +65,15 @@ export default class DomNode {
   apply(change: IDomChangeRecord): void {
     this.changes.push(change);
 
+    if (change.namespaceUri) this.namespaceUri = change.namespaceUri;
     if (change.tagName) this.tagName = change.tagName;
     if (change.nodeType) this.nodeType = change.nodeType;
-    if (change.textContent) this.#textContent = change.textContent;
+    if (change.textContent !== undefined) this.#textContent = change.textContent;
 
     if (change.attributes) {
       for (const [key, value] of Object.entries(change.attributes)) {
         if (key === 'id') this.id = value;
-        if (key === 'class') this.classes = new Set((value ?? '').split(' '));
+        if (key === 'class') this.classes = new Set((value ?? '').split(/\s+/).filter(Boolean));
 
         this.attributes[key] = value;
       }
@@ -76,6 +82,13 @@ export default class DomNode {
       for (const [key, value] of Object.entries(change.properties)) {
         this.properties[key] = value;
       }
+    }
+
+    if (change.action === DomActionType.added) {
+      const previousParent = this.parentNode;
+      const index = previousParent?.childNodeIds.indexOf(this.nodeId) ?? -1;
+      if (previousParent && index >= 0) previousParent.childNodeIds.splice(index, 1);
+      this.previousSiblingId = change.previousSiblingId;
     }
 
     if (change.parentNodeId) {

@@ -83,7 +83,7 @@ export default class Analyze {
         continue;
       }
 
-      const profile = importProfile<IBaseProfile>(profilePath);
+      const profile = importProfile<IBaseProfile>(profilePath, userAgentId);
 
       const flags = plugin.runIndividual(profile);
       for (const flag of flags) this.resultsMap.byUserAgentId[userAgentId].push(flag);
@@ -94,7 +94,10 @@ export default class Analyze {
 
   public addOverTime(sessionsDir: string, pickType: IUserAgentToTestPickType): IResult[] {
     const plugins = loadAllPlugins(this.probesDataDir);
-    if (!Fs.existsSync(sessionsDir)) return [];
+    if (!Fs.existsSync(sessionsDir)) {
+      this.resultsMap.byPickType[pickType]=[];
+      return [];
+    }
     const sessions = Fs.readdirSync(sessionsDir, { withFileTypes: true })
       .filter(
         x => x.isDirectory() && x.name.startsWith(pickType + '-') && /^[a-z]+-\d+:.+$/.test(x.name),
@@ -114,21 +117,23 @@ export default class Analyze {
         .filter(p => p.runOverTime)
         .map(p => [p.id, sessions.filter(s => s.paths[p.id]?.[s.userAgentId]).length]),
     );
-    const results = (this.resultsMap.byPickType[pickType] = [] as IResult[]);
+    const results:IResult[] = [];
     for (const { sessionKey, userAgentId, paths } of sessions) {
       const flags: IResultFlag[] = [];
       let missingData = true;
       for (const plugin of plugins) {
         const path = paths[plugin.id]?.[userAgentId];
         if (!path || !plugin.runOverTime) continue;
-        const profile = importProfile<IBaseProfile>(path);
+        const profile = importProfile<IBaseProfile>(path, userAgentId);
         for (const flag of plugin.runOverTime(profile, counts.get(plugin.id))) flags.push(flag);
         missingData = false;
       }
       results.push({ sessionKey, userAgentId, flags, missingData });
     }
 
-    return this.resultsMap.byPickType[pickType];
+    // Publish only a complete pass. A failed import can be retried without partial rows.
+    this.resultsMap.byPickType[pickType]=results;
+    return results;
   }
 
   public generateTestResults(): IAnalyzeScore {
@@ -160,7 +165,7 @@ export default class Analyze {
       const sessionDetails: ISessionScore[] = [];
       for (const sessionResult of this.resultsMap.byPickType[pickType]) {
         const { userAgentId, flags } = sessionResult;
-        const humanScoreIndividual = humanScoreMap.individualByUserAgentId[userAgentId];
+        const humanScoreIndividual = humanScoreMap.individualByUserAgentId[userAgentId] ?? null;
         const humanScoreOverTime = sessionResult.missingData
           ? null
           : flags.reduce((score, flag) => Math.min(score, flag.humanScore), 100);
@@ -187,7 +192,7 @@ export default class Analyze {
       }
       humanScoreMap.sessionsByPickType[pickType] = sessionDetails;
       const totals = sessionDetails.map(x => x.humanScore.total);
-      humanScoreMap.total[pickType] = totals.includes(null)
+      humanScoreMap.total[pickType] = !totals.length || totals.includes(null)
         ? null
         : totals.reduce((a, b) => Math.min(a, b), 100);
     }
@@ -227,7 +232,7 @@ function loadAllPlugins(probesDataDir: string): Plugin[] {
 }
 
 export interface IAnalyzeScore {
-  // null: a session couldn't be scored on every plugin (see incompleteByUserAgentId)
+  // Null when there are no sessions or a session is incomplete.
   total: {
     [UserAgentToTestPickType.popular]: number | null;
     [UserAgentToTestPickType.random]: number | null;

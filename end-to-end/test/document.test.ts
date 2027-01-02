@@ -2,6 +2,7 @@ import { Helpers, Hero } from '@stag-org/hero-testing';
 import { XPathResult } from '@stag-org/hero-interfaces/AwaitedDom';
 import { ITestKoaServer } from '@stag-org/hero-testing/helpers';
 import { FrameEnvironment, LocationStatus } from '@stag-org/hero';
+import { createPromise } from '@stag-org/commons/lib/utils';
 import Dialog from '@stag-org/hero/lib/Dialog';
 import HTMLIFrameElement from '@stag-org/awaited-dom/impl/official-klasses/HTMLIFrameElement';
 import { IDocumentFragment, IDOMTokenList } from '@stag-org/awaited-dom/base/interfaces/official';
@@ -76,7 +77,7 @@ describe('basic Document tests', () => {
           <a href="javascript:void(0)" onclick="clicker()">link</a>
           <script>
             function clicker() {
-              document.querySelector('ul').append('<li>4</li>');
+              document.querySelector('ul').insertAdjacentHTML('beforeend', '<li>4</li>');
             }
           </script>
         </body>
@@ -89,14 +90,8 @@ describe('basic Document tests', () => {
 
     const link = await hero.document.querySelector('a');
     await hero.click(link);
-    try {
-      // should throw
-      for (const child of lis) {
-        expect(child).not.toBeTruthy();
-      }
-    } catch (error) {
-      expect(String(error)).toMatch(/Please add an await/);
-    }
+    expect(() => Array.from(lis)).toThrow(/Please add an await/);
+    expect(Array.from(await ul.getElementsByTagName('li'))).toHaveLength(4);
   });
 
   it('can re-await an element to refresh the underlying nodePointer ids', async () => {
@@ -372,19 +367,21 @@ describe('basic Document tests', () => {
         <body>
           <h1>Dialog page</h1>
           <script type="text/javascript">
-           setTimeout(() => confirm('Do you want to do this'), 500);
+           confirm('Do you want to do this');
           </script>
         </body>
       `;
     });
-    const hero = await openBrowser(`/dialog`);
-    const { document } = hero;
-    const dialogPromise = new Promise<Dialog>(resolve => hero.activeTab.on('dialog', resolve));
-    await expect(dialogPromise).resolves.toBeTruthy();
-    const dialog = await dialogPromise;
-    await expect(dialog.dismiss(true)).resolves.toBe(undefined);
-    // test that we don't hang here
-    await expect(document.querySelector('h1').textContent).resolves.toBeTruthy();
+    const hero = new Hero();
+    Helpers.needsClosing.push(hero);
+    const opened = createPromise<Dialog>();
+    await hero.activeTab.once('dialog', dialog => opened.resolve(dialog));
+    // A synchronous dialog can block navigation until the test dismisses it.
+    await Promise.all([
+      hero.goto(`${koaServer.baseUrl}/dialog`),
+      opened.promise.then(dialog => expect(dialog.dismiss(true)).resolves.toBe(undefined)),
+    ]);
+    await expect(hero.document.querySelector('h1').textContent).resolves.toBe('Dialog page');
   });
 
   it('can get a dataset attribute', async () => {

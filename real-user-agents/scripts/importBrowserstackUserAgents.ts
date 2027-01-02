@@ -1,5 +1,5 @@
 import * as Fs from 'fs';
-import { requireAll } from './requiredInputs';
+import { importConcurrency, requireAll, requireTunnel } from './requiredInputs';
 import Queue from 'p-queue';
 import { By, until, Builder, Capabilities, WebDriver } from 'selenium-webdriver';
 import Axios from 'axios';
@@ -8,6 +8,7 @@ import * as http from 'http';
 import { createServer } from 'http';
 import * as BrowserStack from 'browserstack-local';
 import { createOsId, createOsVersion } from '../lib/OsUtils';
+import { browserIdFromCapability } from '../lib/BrowserUtils';
 import { getDataFilePath } from '../lib/paths';
 
 const userAgentsPath = getDataFilePath('external-raw/browserstack/userAgents.json');
@@ -24,72 +25,82 @@ ShutdownHandler.register(() => {
 });
 
 export default async function importBrowserstackUserAgents(): Promise<void> {
+  const queue = new Queue({ concurrency: importConcurrency(process.env.BROWSERSTACK_PARALLEL) });
   const browserStack = await createBrowserStackTunnel();
-  const server = await createTestServer();
-  const queue = new Queue({ concurrency: 5 });
-
-  const capabilities = await Axios.get('https://api.browserstack.com/automate/browsers.json', {
-    auth: {
-      username: requireEnv('BROWSERSTACK_USER'),
-      password: requireEnv('BROWSERSTACK_ACCESS_KEY'),
-    },
-  }).then(x => x.data.filter((capability: { real_mobile?: boolean }) => !capability.real_mobile));
-
-  const todoList: { osId: string; id: string; capability: any }[] = [];
-
-  for (let i = 0; i < capabilities.length; i += 1) {
-    const capability = capabilities[i];
-    const { browser, browser_version, os, os_version } = capability;
-    if (browser_version.includes('beta') || os_version.includes('beta')) continue;
-
-    if (browser === 'chrome' && parseFloat(browser_version) <= 120) continue;
-    if (browser === 'firefox' && parseFloat(browser_version) < 100) continue;
-    if (browser === 'safari' && parseFloat(browser_version) < 11) continue;
-    if (browser === 'edge' && parseFloat(browser_version) < 100) continue;
-    if (browser === 'opera') continue; // can't get opera to work with selenium
-    // eg BROWSER_ID=chrome-158 (the Profiles workflow's browserId input): only that browser's versions
-    const browserId = `${browser}-${parseInt(browser_version, 10)}-0`;
-    if (process.env.BROWSER_ID && !browserId.includes(process.env.BROWSER_ID)) continue;
-    console.log({ browser, browser_version });
-
-    capability.browserName = titleize(browser);
-
-    const id = `${capability.browserName}-${browser_version}--${os}-${os_version}`;
-    if (userAgentsIds.has(id)) {
-      // console.log(
-      //   `${i} - FOUND ${capability.browserName} ${browser_version} on ${os} ${os_version}`,
-      // );
-      continue;
-    }
-    userAgentsIds.add(id);
-    // NOTE: we need to create the correct OS id here because some browsers started capping the OS version sent in the
-    // user agent - particularly mac 10_15_7 (https://chromestatus.com/feature/5452592194781184)
-    // split always returns at least one item
-    const [osFromId, osVersion] = id.split('--').pop()!.split('-');
-    const osName = osFromId === 'OS X' ? 'Mac OS' : 'Windows';
-    const osId = createOsId({ name: osName, version: createOsVersion(osName, osVersion, '') });
-    todoList.push({ osId, id, capability });
-  }
-
-  console.log(`TOTAL OF ${capabilities.length} browsers. ${todoList.length} need Processing.`);
-  console.log('---------------------');
-
-  const tasks = todoList.map(({ capability, osId, id }, i) =>
-    queue.add(() => getRunnerForAgent(capability, osId, id, i)),
-  );
+  let server: http.Server | undefined;
   try {
+    server = await createTestServer();
+
+    const capabilities = await Axios.get('https://api.browserstack.com/automate/browsers.json', {
+      auth: {
+        username: requireEnv('BROWSERSTACK_USER'),
+        password: requireEnv('BROWSERSTACK_ACCESS_KEY'),
+      },
+    }).then(x => x.data.filter((capability: { real_mobile?: boolean }) => !capability.real_mobile));
+
+    const todoList: { osId: string; id: string; capability: any }[] = [];
+
+    for (let i = 0; i < capabilities.length; i += 1) {
+      const capability = capabilities[i];
+      const { browser, browser_version, os, os_version } = capability;
+      if (browser_version.includes('beta') || os_version.includes('beta')) continue;
+
+      if (browser === 'chrome' && parseFloat(browser_version) <= 120) continue;
+      if (browser === 'firefox' && parseFloat(browser_version) < 100) continue;
+      if (browser === 'safari' && parseFloat(browser_version) < 11) continue;
+      if (browser === 'edge' && parseFloat(browser_version) < 100) continue;
+      if (browser === 'opera') continue; // can't get opera to work with selenium
+      // eg BROWSER_ID=chrome-158 (the Profiles workflow's browserId input): only that browser's versions
+      const browserId = browserIdFromCapability(browser, browser_version);
+      if (
+        process.env.BROWSER_ID &&
+        browserId !== process.env.BROWSER_ID &&
+        !browserId.startsWith(process.env.BROWSER_ID + '-')
+      )
+        continue;
+      console.log({ browser, browser_version });
+
+      capability.browserName = titleize(browser);
+
+      const id = `${capability.browserName}-${browser_version}--${os}-${os_version}`;
+      if (userAgentsIds.has(id)) {
+        // console.log(
+        //   `${i} - FOUND ${capability.browserName} ${browser_version} on ${os} ${os_version}`,
+        // );
+        continue;
+      }
+      userAgentsIds.add(id);
+      // NOTE: we need to create the correct OS id here because some browsers started capping the OS version sent in the
+      // user agent - particularly mac 10_15_7 (https://chromestatus.com/feature/5452592194781184)
+      // split always returns at least one item
+      const [osFromId, osVersion] = id.split('--').pop()!.split('-');
+      const osName = osFromId === 'OS X' ? 'Mac OS' : 'Windows';
+      const osId = createOsId({ name: osName, version: createOsVersion(osName, osVersion, '') });
+      todoList.push({ osId, id, capability });
+    }
+
+    console.log(`TOTAL OF ${capabilities.length} browsers. ${todoList.length} need Processing.`);
+    console.log('---------------------');
+
+    const before = userAgentsData.length;
+    const tasks = todoList.map(({ capability, osId, id }, i) =>
+      queue.add(() => getRunnerForAgent(capability, osId, id, i)),
+    );
     await requireAll(tasks, () => {
+      if (userAgentsData.length === before) return;
       Fs.writeFileSync(userAgentsPath, `${JSON.stringify(userAgentsData, null, 2)}\n`);
     });
+    const added = userAgentsData.length - before;
+    if (added !== todoList.length) throw new Error('Incomplete import');
+    console.log('Finished importing ' + added + ' browsers');
   } finally {
     await Promise.allSettled([
       ...[...drivers].map(async x => x.quit()),
       new Promise<void>(resolve => browserStack.stop(resolve)),
     ]);
     drivers.clear();
-    server.close();
+    server?.close();
   }
-  console.log('Finished importing ' + todoList.length + ' browsers');
 }
 
 async function getRunnerForAgent(
@@ -98,7 +109,7 @@ async function getRunnerForAgent(
   id: string,
   i: number,
 ): Promise<void> {
-  if (isStopping) return;
+  if (isStopping) throw new Error('Import interrupted');
   const capabilities: Capabilities & any = {
     browserName: agent.browserName,
     browserVersion: agent.browser_version,
@@ -148,11 +159,11 @@ async function getRunnerForAgent(
 async function createBrowserStackTunnel(): Promise<BrowserStack.Local> {
   const browserStack = new BrowserStack.Local();
   console.log(`ESTABLISHING BROWSERSTACK TUNNEL`);
-  const didStart = await new Promise<Error | undefined>(resolve =>
+  await requireTunnel(resolve =>
     browserStack.start({ key: requireEnv('BROWSERSTACK_ACCESS_KEY') }, resolve),
   );
   ShutdownHandler.register(() => new Promise<void>(resolve => browserStack.stop(resolve)));
-  console.log('ESTABLISHED BrowserStackLocal', { startError: didStart });
+  console.log('ESTABLISHED BrowserStackLocal');
   return browserStack;
 }
 
@@ -170,7 +181,13 @@ async function createTestServer(): Promise<http.Server> {
       </script>
     `);
   });
-  await new Promise<void>(resolve => server.listen(port, resolve));
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(port, () => {
+      server.off('error', reject);
+      resolve();
+    });
+  });
   ShutdownHandler.register(() => new Promise(resolve => server.close(resolve)));
   return server;
 }
