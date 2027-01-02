@@ -20,6 +20,7 @@ import { Session } from '@stag-org/hero-core';
 import { Dns, IDnsEntry } from '@stag-org/unblocked-agent-mitm/lib/Dns';
 import { createPromise } from '@stag-org/commons/lib/utils';
 import { defaultBrowserEngine } from '@stag-org/default-browser-emulator';
+import { emulatorScriptNamePattern } from '@stag-org/default-browser-emulator/lib/DomOverridesBuilder';
 import {
   ILeakProbeState,
   leakProbeFrame,
@@ -57,6 +58,7 @@ let devtoolsCommands: {
   params?: string;
 }[] = [];
 let browserMajorVersion: number;
+let grantedMediaDevices: { permission: string; labels: string[] };
 
 // http://localhost is a secure origin, and Chrome lets a secure page load scripts from private IP literals (Local
 // Network Access), so the mixed-content script comes from a made-up public host name that Hero's proxy resolves to
@@ -176,6 +178,16 @@ describeOnLinux('Stealth Score: automation leaks a page can observe', () => {
         workerNumber: x.workerNumber,
         params: x.params,
       }));
+
+    // Chrome shows a page the labels of its media devices only with permission. Last, so no probe above sees it
+    await session!.browserContext!.browser.devtoolsSession.send('Browser.grantPermissions', {
+      browserContextId: session!.browserContext!.id,
+      permissions: ['audioCapture', 'videoCapture'],
+    });
+    grantedMediaDevices = await hero.getJsValue(`(async () => ({
+      permission: (await navigator.permissions.query({ name: 'camera' })).state,
+      labels: (await navigator.mediaDevices.enumerateDevices()).map(device => device.label),
+    }))()`);
     await hero.close();
   }, 60e3);
 
@@ -264,11 +276,10 @@ describeOnLinux('Stealth Score: automation leaks a page can observe', () => {
       expect(snapshots.afterLoad.windowChromeKeys).toEqual(expectedKeys);
     });
 
-    // #43 renames the injected scripts; today their frames are already cut from these stacks
     test('errors thrown by replaced native functions show no injected script names', () => {
       const stacks = snapshots.afterLoad.errorStacks;
       expect(stacks.length).toBeGreaterThan(0);
-      expect(stacks.filter(stack => stack.includes('<anonymous-'))).toEqual([]);
+      expect(stacks.filter(stack => emulatorScriptNamePattern.test(stack))).toEqual([]);
     });
   });
 
@@ -295,10 +306,20 @@ describeOnLinux('Stealth Score: automation leaks a page can observe', () => {
       expect(read!.eventY).toBe(read!.screenY + read!.outerHeight - read!.innerHeight - sideFrame);
     });
 
-    test('no media device has a fake device label', () => {
-      expect(snapshots.afterLoad.mediaDeviceLabels.filter(label => /fake/i.test(label))).toEqual(
-        [],
-      );
+    test('a page without media permission sees its media devices without labels', () => {
+      const labels = snapshots.afterLoad.mediaDeviceLabels;
+      expect(labels.length).toBeGreaterThan(0);
+      expect(labels.filter(Boolean)).toEqual([]);
+    });
+
+    test('a page with media permission can read the labels of its media devices', () => {
+      expect(grantedMediaDevices.permission).toBe('granted');
+      expect(grantedMediaDevices.labels.length).toBeGreaterThan(0);
+    });
+
+    // known gap: --use-fake-device-for-media-stream stays, because a server has no media devices without it (#39)
+    test.fails('no media device has a fake device label', () => {
+      expect(grantedMediaDevices.labels.filter(label => /fake/i.test(label))).toEqual([]);
     });
   });
 
