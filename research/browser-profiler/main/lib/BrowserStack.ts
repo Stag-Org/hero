@@ -2,6 +2,7 @@ import Axios from 'axios';
 import * as webdriver from 'selenium-webdriver';
 import IBrowser from '@stag-org/real-user-agents/interfaces/IBrowser';
 import IOperatingSystem from '@stag-org/real-user-agents/interfaces/IOperatingSystem';
+import { createBrowserIdFromUserAgentString } from '@stag-org/real-user-agents/lib/BrowserUtils';
 import SeleniumRunner from '@stag-org/double-agent-stacks/lib/SeleniumRunner';
 import IBrowserstackAgent from '../interfaces/IBrowserstackAgent';
 import env from '../env';
@@ -61,6 +62,11 @@ export default class BrowserStack {
     if (await this.isBrowserSupported(agent)) {
       return agent;
     }
+    // BrowserStack can list another version than the user agent says: its Safari 16.0 on Ventura reports 16.1
+    for (const listedVersion of getListedVersions(os.id, browser.id)) {
+      const listedAgent = { ...agent, browser_version: listedVersion };
+      if (await this.isBrowserSupported(listedAgent)) return listedAgent;
+    }
 
     console.log("BrowserStack doesn't support", browser.id, os.id);
     return null;
@@ -93,6 +99,18 @@ export default class BrowserStack {
       );
     });
   }
+}
+
+/** The versions BrowserStack listed for a browser when its user agent was imported. */
+function getListedVersions(osId: string, browserId: string): string[] {
+  const imported: {
+    id: string;
+    string: string;
+    osId: string;
+  }[] = require('@stag-org/real-user-agents/data/external-raw/browserstack/userAgents.json');
+  return imported
+    .filter(x => x.osId === osId && createBrowserIdFromUserAgentString(x.string) === browserId)
+    .map(x => x.id.split('--')[0].split('-')[1]); // eg Safari-16.0--OS X-Ventura
 }
 
 export const browserStackHubUrl = 'https://hub-cloud.browserstack.com/wd/hub';

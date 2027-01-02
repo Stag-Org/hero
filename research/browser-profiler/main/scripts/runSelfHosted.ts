@@ -8,7 +8,7 @@ import getAllPlugins from '@double-agent/collect/lib/getAllPlugins';
 import { createUserAgentIdFromIds } from '@double-agent/config';
 import BrowserProfiler from '../index';
 import SeleniumRunners from '../lib/SeleniumRunners';
-import { baseDomsDir, features, saveSecondDomProfile } from './runBrowserstackDoms';
+import { baseDomsDir, features, hasCurrentDoms, saveSecondDomProfile } from './runBrowserstackDoms';
 
 /**
  * The self-hosted alternative to runBrowserstack + runBrowserstackDoms.
@@ -113,13 +113,12 @@ export default async function runSelfHosted(): Promise<void> {
 
       // 2. The second DOM dump (needs the first, from the profile)
       const domDir = Path.join(baseDomsDir, `${userAgentId}--${features}`);
-      const domFiles = Fs.existsSync(domDir) ? Fs.readdirSync(domDir).length : 0;
       let domStatus = 'ok';
       if (!profileOk) {
         domStatus = 'not run';
       } else if (onlyPluginIds.length && !onlyPluginIds.includes(domPlugin.id)) {
         domStatus = 'skipped (PLUGIN_IDS)';
-      } else if (domFiles >= domPlugin.outputFiles * 2) {
+      } else if (await hasCurrentDoms(userAgentId, domDir)) {
         domStatus = 'already there';
       } else {
         const domOk = await saveSecondDomProfile(

@@ -45,7 +45,13 @@ export default async function runBrowserstack(): Promise<void> {
     if (browser.name === 'IE') continue;
     if (process.env.BROWSER_ID && !browser.id.includes(process.env.BROWSER_ID)) continue;
 
-    const rerunPluginIds = BrowserProfiler.findMissingPlugins(userAgentId, plugins);
+    // Safari has no SharedWorker before version 16: the DOM plugin's shared worker page would never finish, and the
+    // session's other profiles would be lost with it
+    const hasSharedWorkers = browser.name !== 'Safari' || Number(browser.version.major) >= 16;
+    const rerunPluginIds = BrowserProfiler.findMissingPlugins(
+      userAgentId,
+      plugins.filter(x => hasSharedWorkers || x.id !== 'browser-dom-environment'),
+    );
     if (!rerunPluginIds.length) continue;
     console.log('RERUNNING PLUGINS', { rerunPluginIds, userAgentId });
 
