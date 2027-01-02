@@ -163,8 +163,8 @@ test('a macOS name without a known version is left for a later import', async ()
       stop = (done: () => void): void => done();
     },
   };
-  const importBrowserstackUserAgents =
-    require('../scripts/importBrowserstackUserAgents').default as () => Promise<void>;
+  const importBrowserstackUserAgents = require('../scripts/importBrowserstackUserAgents')
+    .default as () => Promise<void>;
   const capability = { browser: 'safari', browser_version: '96.0', os: 'OS X' };
   vi.spyOn(axios, 'get').mockResolvedValue({
     data: [
