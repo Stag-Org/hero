@@ -98,7 +98,7 @@ export default class DefaultHumanEmulator implements IUnblockedPlugin {
             const millisPerCharacter = this.calculateMillisPerChar();
 
             if ('string' in keyboardCommand) {
-              for (const char of keyboardCommand.string) {
+              for (const char of keyboardCommand.string.replace(/\r\n/g, '\n')) {
                 await runFn(this.getKeyboardCommandWithDelay({ string: char }, millisPerCharacter));
               }
             } else {
