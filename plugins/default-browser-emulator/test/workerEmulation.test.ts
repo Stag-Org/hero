@@ -140,29 +140,26 @@ const readMacScope = `(async () => {
   };
 })()`;
 
-// there is no worker polyfill data for a Windows host yet, so its workers keep the host's objects (#305)
-test.skipIf(process.platform === 'win32')(
-  'every scope gets the emulated macOS objects and media answers (#271, #269, #282)',
-  async () => {
-    const chromeMajor = Number(defaultBrowserEngine!.version.major);
-    // the emulator data has worker polyfills and media answers from Chrome 158's references on
-    if (chromeMajor < 158) return;
+test('every scope gets the emulated macOS objects and media answers (#271, #269, #282)', async () => {
+  const chromeMajor = Number(defaultBrowserEngine!.version.major);
+  // the emulator data has worker polyfills and media answers from Chrome 158's references on
+  if (chromeMajor < 158) return;
 
-    koaServer.get('/mac-scope/dedicated.js', ctx => {
-      ctx.set('content-type', 'application/javascript');
-      ctx.body = `${readMacScope}.then(postMessage);`;
-    });
-    koaServer.get('/mac-scope/shared.js', ctx => {
-      ctx.set('content-type', 'application/javascript');
-      ctx.body = `onconnect = event => ${readMacScope}.then(x => event.ports[0].postMessage(x));`;
-    });
-    koaServer.get('/mac-scope/service.js', ctx => {
-      ctx.set('content-type', 'application/javascript');
-      ctx.body = `self.addEventListener('install', () => self.skipWaiting());
+  koaServer.get('/mac-scope/dedicated.js', ctx => {
+    ctx.set('content-type', 'application/javascript');
+    ctx.body = `${readMacScope}.then(postMessage);`;
+  });
+  koaServer.get('/mac-scope/shared.js', ctx => {
+    ctx.set('content-type', 'application/javascript');
+    ctx.body = `onconnect = event => ${readMacScope}.then(x => event.ports[0].postMessage(x));`;
+  });
+  koaServer.get('/mac-scope/service.js', ctx => {
+    ctx.set('content-type', 'application/javascript');
+    ctx.body = `self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('message', event => ${readMacScope}.then(x => event.source.postMessage(x)));`;
-    });
-    koaServer.get('/mac-scope/page', ctx => {
-      ctx.body = `<html><body><script>
+  });
+  koaServer.get('/mac-scope/page', ctx => {
+    ctx.body = `<html><body><script>
   window.results = {};
   ${readMacScope}.then(x => (results.page = x));
   new Worker('/mac-scope/dedicated.js').onmessage = event => (results.dedicated = event.data);
@@ -173,35 +170,35 @@ self.addEventListener('message', event => ${readMacScope}.then(x => event.source
     .then(registration => (registration.installing || registration.waiting || registration.active).postMessage('report'))
     .catch(error => (results.service = { error: String(error) }));
 </script></body></html>`;
-    });
+  });
 
-    const agent = pool.createAgent({
-      logger,
-      customEmulatorConfig: {
-        userAgentSelector: `~ chrome >= ${chromeMajor} & chrome < ${chromeMajor + 1} & mac = 15`,
-      },
-    });
-    Helpers.needsClosing.push(agent);
-    const page = await agent.newPage();
-    await page.goto(`${koaServer.baseUrl}/mac-scope/page`);
-    let results: Record<string, any> = {};
-    for (let i = 0; i < 100; i += 1) {
-      results = (await page.evaluate<Record<string, any>>('window.results')) ?? {};
-      if (results.page && results.dedicated && results.shared && results.service) break;
-      await new Promise(resolve => setTimeout(resolve, 100));
-    }
-    // HEVC is only claimed where the host's Chrome has it: on a Mac, not on a Linux server (O12.32)
-    const hasHevc = process.platform === 'darwin';
-    const mac = { barcodeDetector: 'function', notificationImage: false, hevcFile: hasHevc };
-    expect(results.page).toEqual({
-      ...mac,
-      hevcDecoder: hasHevc,
-      windowMedia: hasHevc ? 'probably,true,true' : ',true,false',
-    });
-    const worker = { ...mac, hevcDecoder: 'not checked', windowMedia: 'not checked' };
-    expect(results.dedicated).toEqual(worker);
-    expect(results.shared).toEqual(worker);
-    expect(results.service).toEqual(worker);
-  },
-  60e3,
-);
+  const agent = pool.createAgent({
+    logger,
+    customEmulatorConfig: {
+      userAgentSelector: `~ chrome >= ${chromeMajor} & chrome < ${chromeMajor + 1} & mac = 15`,
+    },
+  });
+  Helpers.needsClosing.push(agent);
+  const page = await agent.newPage();
+  await page.goto(`${koaServer.baseUrl}/mac-scope/page`);
+  let results: Record<string, any> = {};
+  for (let i = 0; i < 100; i += 1) {
+    results = (await page.evaluate<Record<string, any>>('window.results')) ?? {};
+    if (results.page && results.dedicated && results.shared && results.service) break;
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
+  // HEVC is only claimed where the host's Chrome has it: on a Mac, not on a Linux server (O12.32)
+  // On Windows it depends on the machine's GPU, so there every scope only has to agree with the page.
+  const hasHevc =
+    process.platform === 'win32' ? results.page.hevcFile : process.platform === 'darwin';
+  const mac = { barcodeDetector: 'function', notificationImage: false, hevcFile: hasHevc };
+  expect(results.page).toEqual({
+    ...mac,
+    hevcDecoder: hasHevc,
+    windowMedia: hasHevc ? 'probably,true,true' : ',true,false',
+  });
+  const worker = { ...mac, hevcDecoder: 'not checked', windowMedia: 'not checked' };
+  expect(results.dedicated).toEqual(worker);
+  expect(results.shared).toEqual(worker);
+  expect(results.service).toEqual(worker);
+}, 60e3);
