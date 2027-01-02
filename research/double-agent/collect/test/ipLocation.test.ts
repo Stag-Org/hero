@@ -78,3 +78,20 @@ test('concurrent opens share a failure and the next call retries', async () => {
     read.mockRestore();
   }
 });
+
+test("accepts a country's other official languages", () => {
+  const language = (countryCode: string, first: string): string =>
+    compareLocation({ countryCode }, { languages: [first] }, winter).language;
+  for (const [countryCode, first] of [
+    ['CH', 'it-CH'],
+    ['ES', 'ca-ES'],
+    ['NO', 'nn-NO'],
+    ['NO', 'no'],
+    ['IN', 'ta-IN'],
+    ['IN', 'bn-IN'],
+  ]) {
+    expect([first, language(countryCode, first)]).toEqual([first, 'matches-ip-country']);
+  }
+  expect(language('CH', 'es-ES')).toBe('other');
+  expect(language('DE', 'it-IT')).toBe('other');
+});

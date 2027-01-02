@@ -1,5 +1,30 @@
 import countryLanguages from './CountryLanguages';
 
+// Official languages (also of a region) that CountryLanguages leaves out: it has only those Hero picks for a country,
+// by share of the population. Norway's browsers also send `no` and `nn`.
+const otherOfficialLanguages: Record<string, string[]> = {
+  AF: ['ps'],
+  BA: ['hr', 'sr'],
+  BY: ['ru'],
+  CH: ['it', 'rm'],
+  ES: ['ca', 'eu', 'gl'],
+  GB: ['cy', 'gd'],
+  IE: ['ga'],
+  IN: ['as', 'bn', 'gu', 'kn', 'ml', 'mr', 'ne', 'or', 'pa', 'sd', 'ta', 'te', 'ur'],
+  IQ: ['ku', 'ckb'],
+  IT: ['de', 'fr', 'sl'],
+  LU: ['lb'],
+  MK: ['sq'],
+  MO: ['pt'],
+  MT: ['mt'],
+  NO: ['no', 'nn'],
+  NZ: ['mi'],
+  SG: ['ms', 'ta'],
+  SJ: ['no', 'nn'],
+  XK: ['sr'],
+  ZA: ['af', 'nso', 'st', 'tn', 'ts', 'xh', 'zu'],
+};
+
 export interface IIpLocation {
   // MaxMind databases have the time zone; DB-IP's free one only the coordinates
   timeZone?: string;
@@ -53,9 +78,10 @@ export function compareLocation(
   const country = ip?.countryCode?.toUpperCase();
   if (first && country && countryLanguages[country]) {
     const primary = first.split('-')[0];
-    const countryPrimaries = new Set(
-      countryLanguages[country].map(([list]) => list.split(',')[0].split('-')[0].toLowerCase()),
-    );
+    const countryPrimaries = new Set([
+      ...countryLanguages[country].map(([list]) => list.split(',')[0].split('-')[0].toLowerCase()),
+      ...(otherOfficialLanguages[country] ?? []),
+    ]);
     if (countryPrimaries.has(primary)) language = 'matches-ip-country';
     else if (primary === 'en') language = 'english';
     else language = 'other';
