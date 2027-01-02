@@ -119,6 +119,16 @@ export default class Agent extends TypedEventEmitter<{ close: void }> {
     });
   }
 
+  private async finishConfiguration(): Promise<void> {
+    await this.plugins.waitForConfigured();
+    if (this.isClosing) throw new Error('Agent closed');
+    // Hooks registered after construction can set the required network route.
+    // Apply both fields before the first request, including HTTP-only startup.
+    const profile = this.plugins.profile;
+    this.mitmRequestSession.upstreamProxyUrl = profile.upstreamProxyUrl;
+    this.mitmRequestSession.upstreamProxyUseSystemDns = profile.upstreamProxyUseLocalDns;
+  }
+
   public async open(): Promise<BrowserContext> {
     if (this.isClosing) throw new Error('Agent closed');
     if (this.isOpen) return this.isOpen.promise;
@@ -127,8 +137,7 @@ export default class Agent extends TypedEventEmitter<{ close: void }> {
     try {
       const pool = this.pool;
       await this.waitForPoolSlot();
-      await this.plugins.waitForConfigured();
-      if (this.isClosing) throw new Error('Agent closed');
+      await this.finishConfiguration();
       if (!this.options.browserEngine)
         throw new Error('A browserEngine is required to create a new Agent instance.');
       const browser = await pool.getBrowser(
@@ -188,8 +197,7 @@ export default class Agent extends TypedEventEmitter<{ close: void }> {
     // counts against the pool's limit like a browser, without a slot in a browser
     this.isHttpOnlyOpen = (async () => {
       await this.waitForPoolSlot();
-      await this.plugins.waitForConfigured();
-      if (this.isClosing) throw new Error('Agent closed');
+      await this.finishConfiguration();
       await this.plugins.onHttpAgentInitialized(this.mitmRequestSession.requestAgent);
       if (this.isClosing) throw new Error('Agent closed');
     })().catch(async error => {
