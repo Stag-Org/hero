@@ -83,7 +83,7 @@ export default class Analyze {
         continue;
       }
 
-      const profile = importProfile<IBaseProfile>(profilePath);
+      const profile = importProfile<IBaseProfile>(profilePath, userAgentId);
 
       const flags = plugin.runIndividual(profile);
       for (const flag of flags) this.resultsMap.byUserAgentId[userAgentId].push(flag);
@@ -124,7 +124,7 @@ export default class Analyze {
       for (const plugin of plugins) {
         const path = paths[plugin.id]?.[userAgentId];
         if (!path || !plugin.runOverTime) continue;
-        const profile = importProfile<IBaseProfile>(path);
+        const profile = importProfile<IBaseProfile>(path, userAgentId);
         for (const flag of plugin.runOverTime(profile, counts.get(plugin.id))) flags.push(flag);
         missingData = false;
       }

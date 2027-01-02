@@ -21,8 +21,15 @@ export function extractProfilePathsMap(
     // browser-profile-data stores large profiles (the DOM environment) gzipped
     const isGzipped = fileName.endsWith('.json.gz');
     if (!fileName.endsWith('.json') && !isGzipped) continue;
-    // a run that already unzipped a profile keeps both files: read the plain one
-    if (isGzipped && fileNames.includes(fileName.replace(/\.gz$/, ''))) continue;
+    // Incremental collection may change encoding. Choose the newest copy
+    // regardless of directory order, retaining the plain file on exact ties.
+    const plain = fileName.replace(/\.gz$/, '');
+    if (fileNames.includes(plain) && fileNames.includes(plain + '.gz')) {
+      const newerGzip =
+        Fs.statSync(Path.join(profileDir, plain + '.gz')).mtimeMs >
+        Fs.statSync(Path.join(profileDir, plain)).mtimeMs;
+      if (isGzipped !== newerGzip) continue;
+    }
     const [pluginId, filenameSuffix] = fileName.replace(/\.json(\.gz)?$/, '').split('--');
     const profilePath = Path.join(profileDir, fileName);
     profilePathsMap[pluginId] = profilePathsMap[pluginId] || {};
@@ -36,11 +43,22 @@ export function extractProfilePathsMap(
   return profilePathsMap;
 }
 
-export function importProfile<TProfile>(profilePath: IProfilePath): TProfile {
+export function importProfile<TProfile>(
+  profilePath: IProfilePath,
+  expectedUserAgentId?: string,
+): TProfile {
+  let expected = expectedUserAgentId;
+  const check = (profile: { userAgentId?: string }, path: string) => {
+    if (expected !== undefined && profile.userAgentId !== expected)
+      throw new Error('Profile identity mismatch in ' + path);
+    expected ??= profile.userAgentId;
+  };
   if (typeof profilePath === 'string') {
     const rawData = readProfileFile(profilePath);
     try {
-      return JSON.parse(rawData) as TProfile;
+      const parsed = JSON.parse(rawData);
+      check(parsed, profilePath);
+      return parsed as TProfile;
     } catch (error) {
       console.log(profilePath);
       throw error;
@@ -52,6 +70,7 @@ export function importProfile<TProfile>(profilePath: IProfilePath): TProfile {
       const rawData = readProfileFile(profilePath[filenameSuffix]);
       try {
         profile = JSON.parse(rawData);
+        check(profile, profilePath[filenameSuffix]);
       } catch (error) {
         console.log(profilePath[filenameSuffix]);
         throw error;
