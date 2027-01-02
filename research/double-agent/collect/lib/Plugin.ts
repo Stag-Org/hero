@@ -78,6 +78,8 @@ export default abstract class Plugin extends EventEmitter implements IPlugin {
 
   protected routes: { [protocol: string]: { [path: string]: IRoute } } = {};
 
+  private readonly starting = new Map<string, Promise<void>>();
+  private readonly closing = new Map<string, Promise<void>>();
   protected httpServer: HttpServer;
   protected httpsServer: HttpsServer;
   protected http2Server: Http2Server;
@@ -182,11 +184,23 @@ export default abstract class Plugin extends EventEmitter implements IPlugin {
   }
 
   public async closeServersForSession(sessionId: string): Promise<void> {
-    if (!this.tlsServerBySessionId[sessionId]) return;
-    await this.tlsServerBySessionId[sessionId].stop();
-    releasePort(this.tlsServerBySessionId[sessionId].port);
-    delete this.tlsServerBySessionId[sessionId];
-    this.emit('tls-stopped');
+    const pending = this.closing.get(sessionId);
+    if (pending) return pending;
+    const server = this.tlsServerBySessionId[sessionId];
+    if (!server) return;
+    const closing = Promise.resolve().then(async () => {
+      await server.stop();
+      releasePort(server.port);
+      if (this.tlsServerBySessionId[sessionId] === server)
+        delete this.tlsServerBySessionId[sessionId];
+      this.emit('tls-stopped');
+    });
+    this.closing.set(sessionId, closing);
+    try {
+      await closing;
+    } finally {
+      this.closing.delete(sessionId);
+    }
   }
 
   public getServer(
@@ -283,8 +297,27 @@ export default abstract class Plugin extends EventEmitter implements IPlugin {
     sessionId: string,
     routesByPath: IRoutesByPath,
   ): Promise<void> {
+    const key = protocol === Protocol.tls ? protocol + ':' + sessionId : protocol;
+    const pending = this.starting.get(key);
+    if (pending) return pending;
+    const start = this.startServer(protocol, serverContext, sessionId, routesByPath);
+    this.starting.set(key, start);
+    try {
+      await start;
+    } finally {
+      this.starting.delete(key);
+    }
+  }
+
+  private async startServer(
+    protocol: IServerProtocol,
+    serverContext: IServerContext,
+    sessionId: string,
+    routesByPath: IRoutesByPath,
+  ): Promise<void> {
     // one HTTP, HTTPS and HTTP/2 server for the plugin, and a TLS server for each session
     if (protocol === Protocol.tls) {
+      if (this.tlsServerBySessionId[sessionId]) return;
       const server = await startOnFreePort(port =>
         new TlsServer(port, routesByPath).start(serverContext),
       );
@@ -313,21 +346,28 @@ export default abstract class Plugin extends EventEmitter implements IPlugin {
   }
 }
 
-// Starts a server on the next free plugin port. A port another program listens on is skipped, and not tried again.
+// Skip occupied ports only for the duration of this allocation. Do not put
+// them at the front of the recycled queue ahead of never-tried ports.
 async function startOnFreePort<T extends { port: number }>(
   start: (port: number) => Promise<T>,
 ): Promise<T> {
-  for (let attempt = 1; ; attempt += 1) {
-    const port = takePort();
-    try {
-      return await start(port);
-    } catch (error) {
-      if (error?.code !== 'EADDRINUSE' || attempt >= 10) {
-        releasePort(port);
-        throw error;
+  const occupied: number[] = [];
+  try {
+    for (let attempt = 1; ; attempt += 1) {
+      const port = takePort();
+      try {
+        return await start(port);
+      } catch (error) {
+        if (error?.code !== 'EADDRINUSE') {
+          releasePort(port);
+          throw error;
+        }
+        occupied.push(port);
+        if (attempt >= 10) throw error;
       }
-      console.log(`Plugin port ${port} is taken by another program: trying the next one`);
     }
+  } finally {
+    for (const port of occupied) portsInUse.delete(port);
   }
 }
 
