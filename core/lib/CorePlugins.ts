@@ -115,11 +115,24 @@ export default class CorePlugins implements ICorePlugins {
         ) === false)
     )
       return;
+    const plugins = this;
     const corePlugin = new CorePlugin({
       emulationProfile: this.agent.emulationProfile,
       logger: this.logger,
       corePlugins: this,
-      sessionSummary: this.sessionSummary,
+      // Plugins retain this object across resume. Resolve each field against
+      // the active session, including the empty summary after close.
+      sessionSummary: {
+        get id() {
+          return plugins.sessionSummary.id;
+        },
+        get options() {
+          return plugins.sessionSummary.options;
+        },
+        get challenges() {
+          return plugins.sessionSummary.challenges;
+        },
+      },
       customConfig: typeof config === 'boolean' ? undefined : config,
       dataDir: this.dataDir,
     });
