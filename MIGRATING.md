@@ -1343,17 +1343,18 @@ codepoint). Chrome 133 to 143 keep `HelloChrome_133`. Hero's Chrome 158 hello ma
 - `navigator.mediaCapabilities.decodingInfo()` (files and Media Source), `encodingInfo()` (WebRTC) and
   the WebCodecs `isConfigSupported()` methods answer with the emulated machine's recorded answers for
   each codec (H.264, HEVC, VP8, VP9, AV1, AAC, Opus, FLAC, MP3), in pages and workers. A Linux server
-  says it can't decode or encode HEVC, encode AAC, or decode H.264 power-efficiently, where a Mac
-  says it can. Only the answer changes: a page that then decodes HEVC on a Linux host still fails.
+  says it can't encode AAC or decode H.264 power-efficiently, where a Mac says it can. HEVC is only
+  claimed when the host's Chrome supports it too, so a page doesn't pick a video it can't play: a
+  macOS profile on a Linux server says it has no HEVC.
   In a dedicated worker the WebCodecs methods keep the host's answer: Chrome adds WebCodecs there
   after Hero's worker scripts have run. _Since 2.0.0-alpha.38, #269._
 - `canPlayType()`, `MediaRecorder.isTypeSupported()` and `RTCRtpSender.getCapabilities()` answer with
-  the emulated machine's lists: a macOS profile plays HEVC, records MP4 with AAC and offers H265 over
-  WebRTC, where Chrome on a Linux server does none of these. A type the reference was asked about
+  the emulated machine's lists: a macOS profile records MP4 with AAC, where Chrome on a Linux server
+  doesn't. Playing, recording and sending HEVC (H265) is only claimed when the host's Chrome supports
+  it too. A type the reference was asked about
   gets its recorded answer, and any other type gets the answer for its container and codecs; a codec
   Hero doesn't know keeps Chrome's answer. The `RTCRtpSender.getCapabilities` script existed but was
-  never loaded. As with the media answers above, a page that then plays, records or sends HEVC on a
-  Linux host still fails, and a WebRTC offer still lists only the host's codecs. _Since 2.0.0-alpha.38, #282._
+  never loaded. A WebRTC offer still lists only the host's codecs. _Since 2.0.0-alpha.38, #282._
 - Dedicated, shared and service workers get the emulated system's objects: a macOS profile's
   workers have `BarcodeDetector` and no `Notification.prototype.image`, in macOS's key order. Each
   kind of worker has its own polyfill (`dom-polyfill-workers-when-runtime-linux.json` in the

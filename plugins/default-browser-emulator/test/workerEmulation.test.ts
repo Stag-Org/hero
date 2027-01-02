@@ -190,8 +190,14 @@ self.addEventListener('message', event => ${readMacScope}.then(x => event.source
       if (results.page && results.dedicated && results.shared && results.service) break;
       await new Promise(resolve => setTimeout(resolve, 100));
     }
-    const mac = { barcodeDetector: 'function', notificationImage: false, hevcFile: true };
-    expect(results.page).toEqual({ ...mac, hevcDecoder: true, windowMedia: 'probably,true,true' });
+    // HEVC is only claimed where the host's Chrome has it: on a Mac, not on a Linux server (O12.32)
+    const hasHevc = process.platform === 'darwin';
+    const mac = { barcodeDetector: 'function', notificationImage: false, hevcFile: hasHevc };
+    expect(results.page).toEqual({
+      ...mac,
+      hevcDecoder: hasHevc,
+      windowMedia: hasHevc ? 'probably,true,true' : ',true,false',
+    });
     const worker = { ...mac, hevcDecoder: 'not checked', windowMedia: 'not checked' };
     expect(results.dedicated).toEqual(worker);
     expect(results.shared).toEqual(worker);

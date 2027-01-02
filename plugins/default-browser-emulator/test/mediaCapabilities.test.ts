@@ -156,12 +156,24 @@ test("pages and workers get the emulated machine's media answers (#269)", async 
 
   await page.navigate(`${httpServer.baseUrl}/media-answers`);
   await page.mainFrame.waitForLoad();
-  expect(await page.evaluate(questions)).toEqual(expected);
+  // HEVC is only claimed where this Chrome has it (O12.32)
+  const plainPage = await context.newPage();
+  Helpers.onClose(() => plainPage.close());
+  await plainPage.navigate(`${httpServer.baseUrl}/media-answers`);
+  await plainPage.mainFrame.waitForLoad();
+  const plain = await plainPage.evaluate<any>(questions);
+  const expectedHere = {
+    ...expected,
+    hevcFile: plain.hevcFile.startsWith('true') ? expected.hevcFile : 'false,false,false',
+    hevcDecoder: plain.hevcDecoder,
+    hevcEncoder: plain.hevcEncoder,
+  };
+  expect(await page.evaluate(questions)).toEqual(expectedHere);
 
   let workerAnswers: any = null;
   for (let i = 0; i < 50 && !workerAnswers; i += 1) {
     await new Promise(resolve => setTimeout(resolve, 100));
     workerAnswers = await page.evaluate<any>('window.workerAnswers');
   }
-  expect(workerAnswers).toEqual(expected);
+  expect(workerAnswers).toEqual(expectedHere);
 });
