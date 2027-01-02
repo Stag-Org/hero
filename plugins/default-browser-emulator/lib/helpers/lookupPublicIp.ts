@@ -22,6 +22,7 @@ export default async function lookupPublicIp(
   ipLookupServiceUrl: string = IpLookupServices.ipify,
   agent?: IHttpSocketAgent,
   proxyUrl?: string,
+  signal?: AbortSignal,
 ): Promise<string> {
   if (!ipLookupServiceUrl.startsWith('http')) ipLookupServiceUrl = `https://${ipLookupServiceUrl}`;
   if (proxyUrl && proxyUrl.startsWith('http')) {
@@ -36,6 +37,7 @@ export default async function lookupPublicIp(
 
   const requestOptions: http.RequestOptions = {
     method: 'GET',
+    signal,
   };
   // hostname, not host: host includes the port of a lookup service url that has one
   const hostname = parseLookupServiceUrl.hostname;
@@ -67,6 +69,10 @@ export default async function lookupPublicIp(
     socketWrapper = await agent.createSocketConnection(socketOptions);
   }
 
+  if (signal?.aborted) {
+    socketWrapper?.close();
+    signal.throwIfAborted();
+  }
   if (socketWrapper?.isHttp2()) {
     const wrapper = socketWrapper;
     const socket = requireSocket(wrapper);
@@ -74,7 +80,7 @@ export default async function lookupPublicIp(
       createConnection: () => socket,
     });
     try {
-      const ip = await http2Get(parseLookupServiceUrl.path ?? '/', h2Client);
+      const ip = await http2Get(parseLookupServiceUrl.path ?? '/', h2Client, signal);
       if (isMachineLookup) cacheMachineIp(ipLookupServiceUrl, ip);
       return ip;
     } finally {
@@ -139,10 +145,14 @@ export function httpGet(
   });
 }
 
-export async function http2Get(path: string, h2Client: http2.ClientHttp2Session): Promise<string> {
+export async function http2Get(
+  path: string,
+  h2Client: http2.ClientHttp2Session,
+  signal?: AbortSignal,
+): Promise<string> {
   return new Promise<string>((resolve, reject) => {
     h2Client.on('error', reject);
-    const res = h2Client.request({ ':path': path });
+    const res = h2Client.request({ ':path': path }, { signal });
     const timer = setTimeout(() => {
       reject(new Error('Lookup timed out'));
       h2Client.destroy();
