@@ -29,8 +29,9 @@ export default function codecPageScript(ctx: IRequestContext) {
     const videoElt = document.createElement('video');
     const audioElt = document.createElement('audio');
     if (window["RTCRtpSender"] && RTCRtpSender.getCapabilities) {
-      webRtcAudioCodecs = RTCRtpSender.getCapabilities("audio").codecs || [];
-      webRtcVideoCodecs = RTCRtpSender.getCapabilities("video").codecs || [];
+      // null for a kind the browser has no codecs for
+      webRtcAudioCodecs = (RTCRtpSender.getCapabilities("audio") || {}).codecs || [];
+      webRtcVideoCodecs = (RTCRtpSender.getCapabilities("video") || {}).codecs || [];
     }
     for (const format of audioMimes) {
       {
@@ -151,17 +152,12 @@ export default function codecPageScript(ctx: IRequestContext) {
 
   const promise = new Promise(resolve => {
     if (window.requestIdleCallback) {
-      requestIdleCallback(() => {
-        testCodecs();
-        resolve();
-      });
+      requestIdleCallback(resolve);
     } else {
-      setTimeout(() => {
-        testCodecs();
-        resolve();
-      }, 100);
+      setTimeout(resolve, 100);
     }
   }).then(async () => {
+    testCodecs();
     const mediaCapabilities = await withTimeout(testMediaCapabilities());
     const webCodecs = await withTimeout(testWebCodecs());
     const keySystems = await withTimeout(testKeySystems());
@@ -179,7 +175,7 @@ export default function codecPageScript(ctx: IRequestContext) {
       }),
     });
   });
-  window.pageQueue.push(promise);
+  window.pageQueue.push(promise.catch(console.error));
 })();
 </script>`;
 }

@@ -6,8 +6,8 @@ export function loadServiceWorker(ctx: IRequestContext) {
   return `
 <script type=text/javascript>
 (function serviceWorkerProbe() {
-    const run = new Promise(resolve => {
-        navigator.serviceWorker.register("${ctx.buildUrl('/service-worker.js')}");
+    const run = new Promise((resolve, reject) => {
+        navigator.serviceWorker.register("${ctx.buildUrl('/service-worker.js')}").catch(reject);
         navigator.serviceWorker.ready.then(registration => {
             const broadcast = new BroadcastChannel('da_channel');
             broadcast.onmessage = () => {
@@ -17,6 +17,12 @@ export function loadServiceWorker(ctx: IRequestContext) {
             }
             return broadcast.postMessage({ type: 'domScript' });
         });
+    }).catch(error => {
+        console.error(error);
+        return fetch("${ctx.buildUrl('/dump-failed')}", {
+            method: 'POST',
+            headers: { 'Page-Name': '${PageNames.ServiceWorkerDom}' },
+        }).catch(console.error);
     });
     self.pageQueue.push(run);
 })();

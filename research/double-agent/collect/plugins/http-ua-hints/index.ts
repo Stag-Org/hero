@@ -5,7 +5,7 @@ import * as fs from 'fs';
 import { DomainType } from '@double-agent/collect/lib/DomainUtils';
 import Config from '@double-agent/config/index';
 import { IProfileData } from './interfaces/IProfile';
-import uaPageScript from './uaPageScript';
+import uaPageScript, { waitForRequestsScript } from './uaPageScript';
 
 const img = fs.readFileSync(`${__dirname}/public/img.png`);
 
@@ -60,7 +60,7 @@ export default class HttpUaHintsPlugin extends Plugin {
   ];
 
   public initialize(): void {
-    this.registerRoute('https', '/', this.loadScript);
+    this.registerRoute('https', '/', this.saveAndLoadScript);
     this.registerRoute('https', '/iframe', this.saveAndLoadScript);
     this.registerRoute('http2', '/', this.saveAndLoadScript);
     this.registerRoute('http2', '/iframe', this.saveAndLoadScript);
@@ -119,6 +119,7 @@ export default class HttpUaHintsPlugin extends Plugin {
     }
     // TEST out what a "third party" domain does.
     if (ctx.requestDetails.domainType === DomainType.MainDomain) {
+      document.injectBodyTag(waitForRequestsScript());
       document.injectBodyTag(
         `<iframe src='${ctx.buildUrl('/iframe', DomainType.CrossDomain)}'></iframe>`,
       );
