@@ -118,7 +118,12 @@ describe('upstreamProxyIpMask', () => {
     async webrtc => {
       const config = { ...defaultConfig, webrtc } as IBrowserEmulatorConfig;
       const mask = { publicIp: '203.0.113.7', proxyIp: '198.51.100.9' };
-      const session = { upstreamProxyUrl: proxyUrl, upstreamProxyIpMask: mask };
+      const session = {
+        upstreamProxyUrl: proxyUrl,
+        upstreamProxyIpMask: mask,
+        // macOS has German voices. The Windows profiles only have American ones
+        customEmulatorConfig: { userAgentSelector: '~ mac' },
+      };
       const voicesScript = (emulator: BrowserEmulator): string => {
         // @ts-expect-error: protected
         const { script } = emulator.domOverridesBuilder.build('page');
