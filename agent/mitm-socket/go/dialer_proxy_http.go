@@ -7,8 +7,6 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
-	"io"
-	"io/ioutil"
 	"net"
 	"net/http"
 	"net/url"
@@ -92,13 +90,9 @@ func DialAddrViaHttpProxy(dialer net.Dialer, addr string, proxyUrl *url.URL, all
 	}
 
 	if resp.StatusCode != 200 {
-		body, err := ioutil.ReadAll(io.LimitReader(resp.Body, 500))
-		if err != nil {
-			return nil, err
-		}
-		conn.Close()
-		responseMessage := fmt.Sprintf("HTTP_PROXY_ERR connection refused (%d)\n%s", resp.StatusCode, string(body))
-		return nil, errors.New(responseMessage)
+		// The connection is discarded on refusal. Never wait for an unframed
+		// body or pass arbitrary response content into the IPC error channel.
+		return nil, fmt.Errorf("HTTP_PROXY_ERR connection refused (%d)", resp.StatusCode)
 	}
 	if err := conn.SetDeadline(time.Time{}); err != nil {
 		return nil, err

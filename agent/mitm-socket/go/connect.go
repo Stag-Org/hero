@@ -98,7 +98,7 @@ func handleSocket(connectArgs ConnectArgs, sessionArgs SessionArgs, signals *Sig
 
 	id := connectArgs.Id
 	if sessionArgs.Debug {
-		fmt.Printf("[id=%d] Serving at socket path %+s. ConnectArgs %#v\n", id, connectArgs.SocketPath, connectArgs)
+		fmt.Printf("[id=%d] Serving at socket path %+s.\n", id, connectArgs.SocketPath)
 	}
 
 	domainConn, connErr := DialOnDomain(connectArgs.SocketPath)
