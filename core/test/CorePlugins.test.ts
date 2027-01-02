@@ -74,3 +74,25 @@ test.each([true, false])('requires an exact dependency export (present=%s)', pre
     Fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('a retained plugin summary reads options from the resumed session', () => {
+  let current: any = { id: 'existing', options: { defaultJsWorld: 'isolated' } };
+  let summary: any;
+  class Reader extends Sample {
+    constructor(options: any) {
+      super();
+      summary = options.sessionSummary;
+    }
+  }
+  const agent = { logger: { createChild: () => ({}) }, hook: vi.fn() };
+  const plugins = new CorePlugins(
+    agent as any,
+    { getSessionSummary: () => current },
+    { sample: Reader as any },
+  );
+  expect(summary.options.defaultJsWorld).toBe('isolated');
+  current = { id: 'existing', options: { defaultJsWorld: 'main' } };
+  expect(summary.options.defaultJsWorld).toBe('main');
+  plugins.cleanup();
+  expect(summary.id).toBeNull();
+});
