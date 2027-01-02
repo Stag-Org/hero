@@ -267,8 +267,8 @@
       "name": "Tahoe",
       "major": "26"
     },
-    "releaseDate": "unknown",
-    "description": ""
+    "releaseDate": "2025-09-15",
+    "description": "MacOS is a series of proprietary graphical operating systems developed and marketed by Apple Inc. since 2001. It is the primary operating system for Apple's Mac computers. Within the market of desktop, laptop and home computers, and by web usage, it is the second most widely used desktop OS, after Microsoft Windows."
   },
   "mac-os-27": {
     "id": "mac-os-27",
@@ -279,7 +279,7 @@
       "name": "Golden Gate",
       "major": "27"
     },
-    "releaseDate": "unknown",
-    "description": ""
+    "releaseDate": "2026-09-14",
+    "description": "MacOS is a series of proprietary graphical operating systems developed and marketed by Apple Inc. since 2001. It is the primary operating system for Apple's Mac computers. Within the market of desktop, laptop and home computers, and by web usage, it is the second most widely used desktop OS, after Microsoft Windows."
   }
 }

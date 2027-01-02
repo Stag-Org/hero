@@ -69,7 +69,7 @@ export default class RealUserAgents {
     let selectedMarketshare = 0;
 
     for (const userAgent of sortedUserAgents) {
-      if (selectedMarketshare > marketshareNeeded) break;
+      if (selectedMarketshare >= marketshareNeeded) break;
       if (filterFn && !filterFn(userAgent)) continue;
       selectedMarketshare += userAgent.marketshare;
       selectedUserAgents.push(userAgent);

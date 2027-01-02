@@ -1,8 +1,7 @@
 import * as Os from 'os';
 import { convertMacOsVersionString } from './OsUtils';
 import { convertVersionsToTree, getClosestNumberMatch } from './VersionUtils';
-import * as darwinToMacOsVersionMap from '../data/os-mappings/darwinToMacOsVersionMap.json';
-import * as windowsToWindowsVersionMap from '../data/os-mappings/windowsToWindowsVersionMap.json';
+import { readDataFile } from './paths';
 
 export default function getLocalOperatingSystemMeta(
   platform = Os.platform(),
@@ -66,7 +65,7 @@ function extractMacOsVersion(release: string): string {
     versionMatch += `.${buildMatch}`;
   }
 
-  const versionString = (darwinToMacOsVersionMap as Record<string, string>)[versionMatch];
+  const versionString = darwinToMacOsVersionMap[versionMatch];
   return convertMacOsVersionString(versionString);
 }
 
@@ -80,6 +79,11 @@ const platformToOsName: Record<string, string> = {
   sunos: 'linux',
 };
 
-const windowsVersionMap = windowsToWindowsVersionMap as Record<string, string>;
+const darwinToMacOsVersionMap = readDataFile<Record<string, string>>(
+  'os-mappings/darwinToMacOsVersionMap.json',
+);
+const windowsVersionMap = readDataFile<Record<string, string>>(
+  'os-mappings/windowsToWindowsVersionMap.json',
+);
 const darwinVersionTree = convertVersionsToTree(Object.keys(darwinToMacOsVersionMap));
-const windowsVersionTree = convertVersionsToTree(Object.keys(windowsToWindowsVersionMap));
+const windowsVersionTree = convertVersionsToTree(Object.keys(windowsVersionMap));
