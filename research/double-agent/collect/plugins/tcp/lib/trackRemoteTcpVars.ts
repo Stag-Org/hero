@@ -7,14 +7,9 @@ import { createTcpdumpParser, ITcpSyn } from './parseTcpdump';
 import readPcapSyn from './readPcapSyn';
 
 let device = Config.collect.tcpNetworkDevice;
-// .env.defaults sets the macOS loopback (lo0). On Linux, use the configured device, else the first
-// external IPv4 interface (cloud servers often name it ens5, not eth0), else eth0.
-if (os.platform() === 'linux' && (!device || device === 'lo0')) {
-  const external = Object.entries(os.networkInterfaces()).find(([, addresses]) =>
-    addresses?.some(x => x.family === 'IPv4' && !x.internal),
-  );
-  device = external?.[0] ?? 'eth0';
-}
+// .env.defaults sets the macOS loopback (lo0). On Linux, use the configured device, else every interface: a local
+// browser connects over lo, another machine's over an interface whose name differs (eth0, ens5).
+if (os.platform() === 'linux' && (!device || device === 'lo0')) device = 'any';
 
 const isDebug = !!Config.collect.tcpDebug;
 
@@ -33,8 +28,11 @@ export default function trackRemoteTcpVars(serverPort: string | number) {
   const packets = new Map<string, { packet: IPacket; time: number }>();
   const emitter = new EventEmitter();
   const record = (addr: string, packet: IPacket): void => {
-    if (packets.has(addr)) return;
     const now = Date.now();
+    const existing = packets.get(addr);
+    // the first SYN counts, not one sent again; after synTtlMs it is another connection from a reused port
+    if (existing && now - existing.time < synTtlMs) return;
+    packets.delete(addr);
     for (const [oldAddr, entry] of packets) {
       if (packets.size < maxSyns && now - entry.time < synTtlMs) break;
       packets.delete(oldAddr);
@@ -63,7 +61,7 @@ export default function trackRemoteTcpVars(serverPort: string | number) {
   // the SYN arrives before the request, so a missing one (capture not allowed, or stopped) won't come later
   async function waitForPacket(addr: string): Promise<IPacket | null> {
     const entry = packets.get(addr);
-    if (entry) return entry.packet;
+    if (entry && Date.now() - entry.time < synTtlMs) return entry.packet;
     return await new Promise(resolve => {
       const onPacket = (packet: IPacket): void => {
         clearTimeout(timeout);
