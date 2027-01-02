@@ -7,7 +7,7 @@
 # DA_CONTROLLER_TOKEN is collect-controller's token (the repository secret of that name, or DA_CONTROLLER_TOKEN in
 # ~/double-agent/.env on the server).
 # SUB_DOMAIN and TLS_DOMAIN default to sub.<MAIN_DOMAIN> and tls.<MAIN_DOMAIN>; set them to override.
-# Needs bash, curl, openssl and dig (or getent). Exits non-zero if anything fails.
+# Needs bash, curl, GNU timeout, openssl and dig (or getent). Exits non-zero if anything fails.
 #
 # DoubleAgent doesn't listen on 443 itself: it starts its plugin servers on ports from 3001 up when a
 # session starts. So this asks collect-controller for a basic assignment (which starts a session), then
@@ -35,7 +35,7 @@ resolve() {
 # Prints the certificate's expiry and returns 0 when the handshake verifies for the host name.
 tls_ok() {
   local host="$1" port="$2" out
-  out="$(openssl s_client -connect "$host:$port" -servername "$host" -verify_hostname "$host" \
+  out="$(timeout -k 2s 10s openssl s_client -connect "$host:$port" -servername "$host" -verify_hostname "$host" \
     -verify_return_error </dev/null 2>/dev/null)" || return 1
   grep -q 'Verify return code: 0 (ok)' <<<"$out" || return 1
   openssl x509 -noout -enddate <<<"$out" 2>/dev/null | sed 's/notAfter=/expires /'
