@@ -67,14 +67,14 @@ You must install data files for "${engine.id}" to support emulating the browser.
         continue;
       }
 
-      const [major, minor, patch, build] = ChromeVersion.fullVersion.split('.');
+      const [major, minor, build, patch] = ChromeVersion.fullVersion.split('.');
       this.installedOptions.push({
         ...engine,
         version: {
           minor,
           major,
-          patch,
           build,
+          patch,
         },
       });
     }
@@ -90,7 +90,10 @@ You must install data files for "${engine.id}" to support emulating the browser.
     if (platform.startsWith('win')) platform = 'win';
     // arm64 Linux Chrome has the same versions as x86 Linux Chrome
     if (platform.startsWith('linux')) platform = 'linux';
-    const latest = option.stablePatchesByOs[platform];
-    return `${option.majorVersion}.0.${option.buildVersion}.${latest[0]}`;
+    const { stablePatchesByOs } = option;
+    // some releases have no stable patch recorded for a system: use the newest one of the others
+    const latest =
+      stablePatchesByOs[platform]?.[0] ?? Math.max(0, ...Object.values(stablePatchesByOs).flat());
+    return `${option.majorVersion}.0.${option.buildVersion}.${latest}`;
   }
 }
