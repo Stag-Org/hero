@@ -17,6 +17,7 @@ export default class TlsClienthello extends Plugin {
       layerName: 'Client Hello',
       // description: 'Checks that the browser agent supports the ${title} codecs found in a default installation`',
       checks,
+      profiles,
       matcher: PositiveMatcher,
       scorer: DiffGradient,
     });

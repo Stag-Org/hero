@@ -22,6 +22,7 @@ export default class Http3Upgrade extends Plugin {
       layerKey: 'H3U',
       layerName: 'HTTP/3 Upgrade',
       checks,
+      profiles,
       matcher: PositiveMatcher,
       scorer: DiffGradient,
     });

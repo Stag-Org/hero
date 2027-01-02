@@ -16,6 +16,7 @@ export default class HttpUaHints extends Plugin {
       layerKey: 'UAH',
       layerName: 'User Agent Hints',
       checks,
+      profiles,
       matcher: PositiveMatcher,
       scorer: DiffGradient,
     });

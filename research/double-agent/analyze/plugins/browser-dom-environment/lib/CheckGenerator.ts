@@ -5,7 +5,7 @@ import BooleanCheck from '@double-agent/analyze/lib/checks/BooleanCheck';
 import DecimalLengthCheck from '@double-agent/analyze/lib/checks/DecimalLengthCheck';
 import NumberLengthCheck from '@double-agent/analyze/lib/checks/NumberLengthCheck';
 import IBaseProfile from '@double-agent/collect/interfaces/IBaseProfile';
-import Config, { pathIsPatternMatch } from '@double-agent/config';
+import Config, { pathIsPatternMatch, userAgentDataPath } from '@double-agent/config';
 import extractDomEndpoints, { IEndpoint } from './extractDomEndpoints';
 import EndpointType, { IEndpointType } from '../interfaces/EndpointType';
 import KeyOrderCheck from './checks/KeyOrderCheck';
@@ -69,7 +69,8 @@ export default class CheckGenerator {
   private addFlagChecks(path: string, object: IDomDescriptor) {
     const { userAgentId } = this;
 
-    if (object._$flags) {
+    // '': not writable, enumerable or configurable, which is checked too
+    if (object._$flags !== undefined) {
       this.add(new FlagsCheck({ userAgentId }, { path }, object._$flags.split('')));
     }
 
@@ -95,7 +96,8 @@ export default class CheckGenerator {
     if (object._$type !== EndpointType.number) return;
 
     const { userAgentId } = this;
-    if (Config.shouldIgnorePathValue(path)) {
+    this.addUserAgentDataTypeCheck(path, EndpointType.number);
+    if (Config.shouldIgnorePathValue(path) || isClockPath(path)) {
       this.add(new TypeCheck({ userAgentId }, { path }, EndpointType.number));
     } else if (object._$value === null || object._$value === undefined) {
       this.add(new NumberCheck({ userAgentId }, { path }, object._$value as number));
@@ -137,6 +139,7 @@ export default class CheckGenerator {
     if (object._$type !== EndpointType.string) return;
 
     const { userAgentId } = this;
+    this.addUserAgentDataTypeCheck(path, EndpointType.string);
     if (Config.shouldIgnorePathValue(path)) {
       this.add(new TypeCheck({ userAgentId }, { path }, EndpointType.string));
     } else if (path.endsWith('.stack')) {
@@ -207,6 +210,7 @@ export default class CheckGenerator {
     if (object._$type !== EndpointType.boolean) return;
 
     const { userAgentId } = this;
+    this.addUserAgentDataTypeCheck(path, EndpointType.boolean);
     if (Config.shouldIgnorePathValue(path)) {
       this.add(new TypeCheck({ userAgentId }, { path }, EndpointType.boolean));
     } else {
@@ -234,6 +238,12 @@ export default class CheckGenerator {
 
     const { userAgentId } = this;
     this.add(new TypeCheck({ userAgentId }, { path }, object._$type));
+  }
+
+  // Probes saved while the userAgent pattern also covered userAgentData expect only the type of its values
+  private addUserAgentDataTypeCheck(path: string, type: IEndpointType) {
+    if (!path.startsWith(userAgentDataPath)) return;
+    this.add(new TypeCheck({ userAgentId: this.userAgentId }, { path }, type));
   }
 
   private didAddAutomationChecks(path: string, object: IDomDescriptor): boolean {
@@ -277,6 +287,12 @@ export default class CheckGenerator {
 const expectedIndicatorValues: { [path: string]: boolean } = {
   'window.navigator.webdriver': false,
 };
+
+// An event's timeStamp is when it was made, in milliseconds since the page loaded: 4905.5 in one run,
+// 4735.200000000186 in the next
+export function isClockPath(path: string): boolean {
+  return path.endsWith('.timeStamp');
+}
 
 function extractInvocation(path: string, object: any) {
   if (Config.shouldIgnorePathValue(path)) {

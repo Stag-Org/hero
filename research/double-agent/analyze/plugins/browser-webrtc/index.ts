@@ -22,6 +22,7 @@ export default class BrowserWebRtc extends Plugin {
       layerKey: 'RTC',
       layerName: 'WebRTC Addresses',
       checks,
+      profiles,
       matcher: PositiveMatcher,
       scorer: DiffGradient,
     });

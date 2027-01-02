@@ -35,6 +35,7 @@ export default class TcpPlugin extends Plugin {
       layerName: 'Time-to-Live',
       // description: 'Checks that the browser agent supports the ${title} codecs found in a default installation`',
       checks: ttlChecks,
+      profiles,
       matcher: PositiveMatcher,
       scorer: DiffGradient,
     });
@@ -44,6 +45,7 @@ export default class TcpPlugin extends Plugin {
       layerName: 'Window Size',
       // description: 'Checks that the browser agent supports the ${title} codecs found in a default installation`',
       checks: winChecks,
+      profiles,
       matcher: PositiveMatcher,
       scorer: DiffGradient,
     });
@@ -52,6 +54,7 @@ export default class TcpPlugin extends Plugin {
       layerKey: 'TOP',
       layerName: 'TCP Options',
       checks: optionChecks,
+      profiles,
       matcher: PositiveMatcher,
       scorer: DiffGradient,
     });
@@ -67,7 +70,10 @@ export default class TcpPlugin extends Plugin {
     return [
       ...this.runProbes('TTL', profile.userAgentId, checkGenerator.ttlChecks),
       ...this.runProbes('WNS', profile.userAgentId, checkGenerator.winChecks),
-      ...this.runProbes('TOP', profile.userAgentId, checkGenerator.optionChecks),
+      // the pcap fallback doesn't read the SYN's options: nothing to compare
+      ...(profile.data.options
+        ? this.runProbes('TOP', profile.userAgentId, checkGenerator.optionChecks)
+        : []),
     ];
   }
 

@@ -70,3 +70,9 @@ test('an operating system outside the table is scored against its references onl
     ),
   ).toEqual(['time-to-live:ExpectedValuesCheck']);
 });
+
+test('a profile captured without SYN options (pcap) is not scored on them', () => {
+  const options = ['mss', 'nop', 'wscale', 'nop', 'nop', 'sackOK'];
+  const withOptions = { ...windows, data: { ...windows.data, options } };
+  expect(scoreAgainst(Tcp, 'tcp', [withOptions], windows)).toEqual([]);
+});

@@ -7,6 +7,9 @@ enum CodecType {
   video = 'video',
 }
 
+// what the page saves for a query that didn't answer in time: no value, so not one to expect
+export const timedOut = 'timeout';
+
 export default class CheckGenerator {
   private readonly profile: ICodecProfile;
   private readonly checksByType = {
@@ -71,7 +74,7 @@ export default class CheckGenerator {
   }
 
   private addMediaChecks(path: string, value: unknown): void {
-    if (value === undefined || value === null) return;
+    if (value === undefined || value === null || value === timedOut) return;
     if (typeof value === 'object') {
       for (const [key, child] of Object.entries(value))
         this.addMediaChecks(`${path}.${key}`, child);

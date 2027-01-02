@@ -138,6 +138,8 @@ export default class Config {
   }
 
   static isVariationPath(path: string): boolean {
+    // the window.navigator.userAgent pattern matches it too, but its values don't vary between machines
+    if (path.startsWith(userAgentDataPath)) return false;
     if (instanceVariations.changed.some(pattern => pathIsPatternMatch(path, pattern))) return true;
     if (instanceVariations.extraChanged.some(pattern => pathIsPatternMatch(path, pattern)))
       return true;
@@ -163,6 +165,8 @@ export default class Config {
     return false;
   }
 }
+
+export const userAgentDataPath = 'window.navigator.userAgentData';
 
 export function pathIsPatternMatch(path: string, pattern: string): boolean {
   if (pattern.charAt(0) === '*') {

@@ -20,6 +20,7 @@ export default class HttpAssetHeaders extends Plugin {
       layerName: 'Asset Headers',
       // description: 'Compares header order, capitalization and default values to normal (recorded) user agent values',
       checks,
+      profiles,
       matcher: PositiveMatcher,
       scorer: DiffGradient,
     });

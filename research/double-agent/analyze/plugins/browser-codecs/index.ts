@@ -2,7 +2,8 @@ import { DiffGradient } from '@double-agent/analyze/lib/scorers';
 import { PositiveMatcher } from '@double-agent/analyze/lib/matchers';
 import Plugin from '@double-agent/analyze/lib/Plugin';
 import ICodecProfile from '@double-agent/collect-browser-codecs/interfaces/IProfile';
-import CheckGenerator from './lib/CheckGenerator';
+import StringCheck from '@double-agent/analyze/lib/checks/StringCheck';
+import CheckGenerator, { timedOut } from './lib/CheckGenerator';
 
 export default class BrowserCodecs extends Plugin {
   initialize(profiledProfiles: ICodecProfile[]) {
@@ -21,6 +22,7 @@ export default class BrowserCodecs extends Plugin {
       layerName: 'Video Codecs',
       // description: 'Checks that the browser agent supports the ${title} codecs found in a default installation`',
       checks: videoChecks,
+      profiles: profiledProfiles,
       matcher: PositiveMatcher,
       scorer: DiffGradient,
     });
@@ -30,6 +32,7 @@ export default class BrowserCodecs extends Plugin {
       layerName: 'Audio Codecs',
       // description: 'Compares mime types and clock rates.',
       checks: audioChecks,
+      profiles: profiledProfiles,
       matcher: PositiveMatcher,
       scorer: DiffGradient,
     });
@@ -38,6 +41,7 @@ export default class BrowserCodecs extends Plugin {
       layerKey: 'MED',
       layerName: 'Media Capabilities',
       checks: mediaChecks,
+      profiles: profiledProfiles,
       matcher: PositiveMatcher,
       scorer: DiffGradient,
     });
@@ -48,7 +52,10 @@ export default class BrowserCodecs extends Plugin {
     return [
       ...this.runProbes('VCD', profile.userAgentId, checkGenerator.videoChecks),
       ...this.runProbes('ACD', profile.userAgentId, checkGenerator.audioChecks),
-      ...this.runProbes('MED', profile.userAgentId, checkGenerator.mediaChecks),
+      ...this.runProbes('MED', profile.userAgentId, checkGenerator.mediaChecks, undefined, {
+        // probes saved from a reference whose query timed out
+        ignoreProbe: probe => probe.checkName === StringCheck.name && probe.args[0] === timedOut,
+      }),
     ];
   }
 }

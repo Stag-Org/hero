@@ -52,6 +52,7 @@ test('a user agent with no data or no probes is incomplete, not 100 (#217)', () 
       {
         id: 'fixture',
         hasProbesFor: () => true,
+        isMeasured: () => true,
         runIndividual: () => Array(200000).fill({ humanScore: 95 }),
       } as any,
     ];

@@ -19,6 +19,8 @@ export default class ProbeBucket {
   // user agents for which these probes are optional: only some of the user agent's reference profiles have them
   public optionalUserAgentIds: string[];
   public absentCheckIds: Record<string, string[]> = {};
+  // for each of optionalUserAgentIds, which of its reference profiles have these probes
+  public optionalReferences: Record<string, IOptionalReferences> = {};
 
   constructor(
     id: string,
@@ -55,6 +57,9 @@ export default class ProbeBucket {
       probeIds: this.probes.map(p => p.id),
       ...(this.optionalUserAgentIds.length
         ? { optionalUserAgentIds: this.optionalUserAgentIds }
+        : {}),
+      ...(Object.keys(this.optionalReferences).length
+        ? { optionalReferences: this.optionalReferences }
         : {}),
     };
   }
@@ -97,6 +102,7 @@ export default class ProbeBucket {
       optionalUserAgentIds,
     );
     bucket.absentCheckIds = probeBucketObj.absentCheckIds ?? {};
+    bucket.optionalReferences = probeBucketObj.optionalReferences ?? {};
     return bucket;
   }
 }
@@ -113,5 +119,11 @@ function generateId(layer: Layer): string {
 }
 
 // TYPES //////
+
+// profile keys (see ICheckIdentity)
+export interface IOptionalReferences {
+  present: string[];
+  absent: string[];
+}
 
 type Constructable<T> = new (...args: any[]) => T;

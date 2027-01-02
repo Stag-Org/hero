@@ -17,6 +17,7 @@ export default class HttpCookies extends Plugin {
       layerName: 'Basic Cookies',
       // description: 'Compares header order, capitalization and default values to normal (recorded) user agent values',
       checks,
+      profiles,
       matcher: PositiveMatcher,
       scorer: DiffGradient,
     });
