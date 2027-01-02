@@ -144,31 +144,7 @@ func handleSocket(connectArgs ConnectArgs, sessionArgs SessionArgs, signals *Sig
 		protocol = uTlsConn.ConnectionState().NegotiatedProtocol
 		applicationSettings = uTlsConn.ConnectionState().PeerApplicationSettings
 		if applicationSettings != nil {
-			buf := new(bytes.Buffer)
-			alps := bytes.NewBuffer(applicationSettings)
-			framer := http2.NewFramer(buf, alps)
-			framer.AllowIllegalReads = true
-			alpsFrames = AlpsFrames{}
-
-			for {
-				frame, err := framer.ReadFrame()
-				if frame == nil || err != nil {
-					break
-				}
-				if unknown, ok := frame.(*http2.UnknownFrame); ok == true {
-					header := frame.Header()
-					if uint8(header.Type) == AcceptChFrameType {
-						alpsFrames.AcceptChPayload = unknown.Payload()
-					}
-				}
-				if settings, ok := frame.(*http2.SettingsFrame); ok == true {
-					alpsFrames.Settings = []http2.Setting{}
-					for i := 0; i < settings.NumSettings(); i++ {
-						alpsFrames.Settings = append(alpsFrames.Settings, settings.Setting(i))
-					}
-				}
-
-			}
+			alpsFrames = readAlpsFrames(applicationSettings)
 		}
 		tcpConn, ok := dialConn.(*net.TCPConn)
 		if protocol == "h2" && ok {
@@ -198,6 +174,33 @@ func handleSocket(connectArgs ConnectArgs, sessionArgs SessionArgs, signals *Sig
 		domainSocketPiper.Pipe(uTlsConn)
 	} else {
 		domainSocketPiper.Pipe(dialConn)
+	}
+}
+
+// readAlpsFrames reads the HTTP/2 frames a server sent in its ALPS settings.
+func readAlpsFrames(applicationSettings []byte) AlpsFrames {
+	alpsFrames := AlpsFrames{}
+	framer := http2.NewFramer(new(bytes.Buffer), bytes.NewBuffer(applicationSettings))
+	framer.AllowIllegalReads = true
+
+	for {
+		frame, err := framer.ReadFrame()
+		if frame == nil || err != nil {
+			return alpsFrames
+		}
+		if unknown, ok := frame.(*http2.UnknownFrame); ok == true {
+			header := frame.Header()
+			if uint8(header.Type) == AcceptChFrameType {
+				// the framer reuses the payload's memory for the next frame
+				alpsFrames.AcceptChPayload = bytes.Clone(unknown.Payload())
+			}
+		}
+		if settings, ok := frame.(*http2.SettingsFrame); ok == true {
+			alpsFrames.Settings = []http2.Setting{}
+			for i := 0; i < settings.NumSettings(); i++ {
+				alpsFrames.Settings = append(alpsFrames.Settings, settings.Setting(i))
+			}
+		}
 	}
 }
 

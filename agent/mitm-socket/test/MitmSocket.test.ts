@@ -277,6 +277,15 @@ describe('connected messages', () => {
     });
   });
 
+  test('should keep the ids of ALPS settings', () => {
+    const tlsConnection = getTlsConnection(443, 'example.com');
+    const message = connectedMessage(acceptChEntry('https://example.com', 'DPR'));
+    // the connect process sends Go's http2.Setting, which has these names
+    message.alps.Settings = [{ ID: 3, Val: 100 }];
+    tlsConnection.onMessage(message);
+    expect(tlsConnection.alps?.settings).toEqual([{ id: 3, value: 100 }]);
+  });
+
   test('should connect when an ACCEPT_CH frame has an empty value', async () => {
     const tlsConnection = getTlsConnection(443, 'example.com');
     const onConnect = vi.fn();

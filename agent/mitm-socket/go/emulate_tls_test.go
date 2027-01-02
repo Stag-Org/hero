@@ -14,6 +14,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -465,4 +466,20 @@ func summaryFromProfileJson(t *testing.T, path string) helloSummary {
 	}
 	sort.Slice(s.Extensions, func(i, j int) bool { return s.Extensions[i] < s.Extensions[j] })
 	return s
+}
+
+func TestConcurrentTlsSetup(t *testing.T) {
+	var wg sync.WaitGroup
+	for i := 0; i < 8; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			client, server := net.Pipe()
+			server.Close()
+			defer client.Close()
+			// the handshake fails on the closed pipe, after reading the cipher suites that setup changes
+			EmulateTls(client, "example.com:443", SessionArgs{ClientHelloId: "chrome-143"}, ConnectArgs{Servername: "example.com"})
+		}()
+	}
+	wg.Wait()
 }
