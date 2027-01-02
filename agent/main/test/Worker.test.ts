@@ -86,9 +86,7 @@ describe('Worker test', () => {
     expect(await worker.evaluate('1+1')).toBe(2);
   });
 
-  // TODO re-enabled when runtime enabled or we have new console logging logic
-  // biome-ignore lint/suspicious/noSkippedTests: skipped on purpose
-  it.skip('should report errors', async () => {
+  it('should report errors', async () => {
     const errorPromise = new Promise<{ error: Error }>(resolve => page.on('page-error', resolve));
     await page.evaluate(
       `(() => {
