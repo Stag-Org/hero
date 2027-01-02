@@ -6,6 +6,7 @@ import { createPromise } from '@stag-org/commons/lib/utils';
 import { IWorker, IWorkerEvents } from '@stag-org/unblocked-specification/agent/browser/IWorker';
 import { IBrowserContextHooks } from '@stag-org/unblocked-specification/agent/hooks/IHooks';
 import Protocol from 'devtools-protocol';
+import Timer from '@stag-org/commons/lib/Timer';
 import BrowserContext from './BrowserContext';
 import ConsoleMessage from './ConsoleMessage';
 import DevtoolsSession from './DevtoolsSession';
@@ -124,7 +125,12 @@ export class Worker extends TypedEventEmitter<IWorkerEvents> implements IWorker 
     if (!isInitializationScript) {
       await this.isReady;
       // an expression sent while the breakpoint before the worker's script is set would stop at it itself
-      await this.beforeScriptPause;
+      const startup = new Timer(30_000);
+      try {
+        await startup.waitForPromise(this.beforeScriptPause, 'Worker startup did not complete');
+      } finally {
+        startup.clear();
+      }
     }
     const result = await this.devtoolsSession.send('Runtime.evaluate', {
       expression,
