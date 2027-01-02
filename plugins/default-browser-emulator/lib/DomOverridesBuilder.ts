@@ -9,8 +9,8 @@ import IBrowserEmulatorConfig, { InjectedScript } from '../interfaces/IBrowserEm
 
 const cache: { [name: string]: string } = {};
 const shouldCache = process.env.NODE_ENV === 'production';
-const utilsScript = [fs.readFileSync(`${__dirname}/../injected-scripts/_utils.js`, 'utf8')].join(
-  '\n',
+const utilsScript = withoutSourceMap(
+  fs.readFileSync(`${__dirname}/../injected-scripts/_utils.js`, 'utf8'),
 );
 
 // the shape of every session's script name (see DomOverridesBuilder.scriptName), for log filters
@@ -156,7 +156,7 @@ export default class DomOverridesBuilder {
     }
   })();
 })();
-//# sourceURL=${this.scriptName}`.replace(/\/\/# sourceMap.+/g, ''),
+//# sourceURL=${this.scriptName}`,
     };
   }
 
@@ -206,7 +206,8 @@ export default class DomOverridesBuilder {
     args: Record<string, any> & { callbackName?: string },
     callbackFn?: (data: string, frame: IFrame) => any,
   ): void {
-    args ??= {};
+    // a copy: the caller can use one object for several scripts, which each have their own callback
+    args = { ...args };
     if (callbackFn) args.callbackName ??= `injectedCallback${this.alwaysPageScripts.size}`;
     const wrapped = this.wrapScript('customScript', script, args);
     this.alwaysPageScripts.add({
@@ -251,12 +252,13 @@ export default class DomOverridesBuilder {
     const serialized = TypeSerializer.stringify(args);
     // JSON.stringify needed in script to make sure everything is escape correctly
     // as sending this over CDP already reverses some logic
+    // `main` is a parameter so that a script without its own doesn't run the shared utilities' main again
     return `
 try{
-  (function newDocumentScript_${name.replace(/\./g, '__')}(args) {
+  (function newDocumentScript_${name.replace(/\./g, '__')}(args, main) {
     try {
-      ${script};
-      main({...baseScriptInput, args});
+      ${withoutSourceMap(script)};
+      if (typeof main === 'function') main({...baseScriptInput, args});
     } catch(err) {
       console.log('Failed to initialize "${name}"', err);
     }
@@ -265,6 +267,11 @@ try{
     console.log(error)
   }`;
   }
+}
+
+// The comment names a file that Chrome can't load. Only for a script's own lines: its arguments can hold any text.
+function withoutSourceMap(script: string): string {
+  return script.replace(/^[ \t]*\/\/# sourceMappingURL=.*$/gm, '');
 }
 
 export function getOverrideScript(
