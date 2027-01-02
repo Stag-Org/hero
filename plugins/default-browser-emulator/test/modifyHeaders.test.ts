@@ -436,3 +436,17 @@ describe('header names', () => {
     expect(retainedMb).toBeLessThan(16);
   });
 });
+
+test('keeps caller content negotiation on document and byte range requests', () => {
+  const resource = request(navigation, {});
+  resource.requestHeaders.Accept = 'application/pdf';
+  resource.requestHeaders.Range = 'bytes=0-63';
+  resource.requestHeaders['Accept-Encoding'] = 'identity';
+  sentOrder(resource);
+  const headers = Object.fromEntries(
+    Object.entries(resource.requestHeaders).map(([key, value]) => [key.toLowerCase(), value]),
+  );
+  expect(headers.accept).toBe('application/pdf');
+  expect(headers.range).toBe('bytes=0-63');
+  expect(headers['accept-encoding']).toBe('identity');
+});

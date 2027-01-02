@@ -51,8 +51,6 @@ export default function modifyHeaders(
     return true;
   }
 
-  const isXhr = resource.resourceType === 'Fetch' || resource.resourceType === 'XHR';
-
   const requestLowerHeaders: IHttpHeaders = {};
   for (const [key, value] of Object.entries(resource.requestHeaders)) {
     requestLowerHeaders[toLowerCase(key)] = value;
@@ -94,8 +92,8 @@ export default function modifyHeaders(
       value = clientHintHeaderValue(lowerName, userAgentData);
     } else if (value && lowerName.startsWith('sec-')) {
       // keep given value
-    } else if (value && lowerName === 'accept' && isXhr) {
-      // allow user to customize accept value on fetch/xhr
+    } else if (lowerName === 'accept' || lowerName === 'accept-encoding') {
+      // Content negotiation belongs to the caller, including identity for byte ranges.
     } else if (lowerName === 'user-agent') {
       value = userAgentString;
     } else if (defaults && !defaults.includes(value as string)) {
