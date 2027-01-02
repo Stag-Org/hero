@@ -7,14 +7,18 @@ import IHttpSocketWrapper from '@stag-org/unblocked-specification/agent/net/IHtt
 import MitmSocket from '@stag-org/unblocked-agent-mitm-socket';
 import MitmSocketSession from '@stag-org/unblocked-agent-mitm-socket/lib/MitmSocketSession';
 import Logger from '@stag-org/commons/lib/Logger';
-import ShutdownHandler from '@stag-org/commons/lib/ShutdownHandler';
 import * as http2 from 'http2';
 
-let sharedSession: MitmSocketSession;
 // The machine's own IP (a lookup with no proxy and no agent), by lookup service, for a while: it changes when the
 // network does. A lookup through a proxy or an agent is never cached, because its exit IP can change per connection.
 const machineIpCacheMs = 5 * 60e3;
 const cachedMachineIpsByService = new Map<string, { ip: string; expiresAt: number }>();
+
+const maxRedirects = 3;
+// how long a proxy may take to connect to the lookup service
+const proxyConnectTimeoutMs = 10e3;
+
+type IFollowRedirect = (location: string) => Promise<string>;
 
 const { log } = Logger(module);
 
@@ -25,13 +29,33 @@ export default async function lookupPublicIp(
   signal?: AbortSignal,
 ): Promise<string> {
   if (!ipLookupServiceUrl.startsWith('http')) ipLookupServiceUrl = `https://${ipLookupServiceUrl}`;
+  const isMachineLookup = !proxyUrl && !agent;
+  const cached = isMachineLookup ? cachedMachineIpsByService.get(ipLookupServiceUrl) : undefined;
+  if (cached && cached.expiresAt > Date.now()) return cached.ip;
+
+  // some services end their answer with a newline
+  const ip = (await requestIp(ipLookupServiceUrl, agent, proxyUrl, signal)).trim();
+  if (isMachineLookup) cacheMachineIp(ipLookupServiceUrl, ip);
+  return ip;
+}
+
+async function requestIp(
+  ipLookupServiceUrl: string,
+  agent?: IHttpSocketAgent,
+  proxyUrl?: string,
+  signal?: AbortSignal,
+  redirects = 0,
+): Promise<string> {
   if (proxyUrl && proxyUrl.startsWith('http')) {
     // require https for lookup services over http proxies
     ipLookupServiceUrl = ipLookupServiceUrl.replace(/^http:\/\//, 'https://');
   }
-  const isMachineLookup = !proxyUrl && !agent;
-  const cached = isMachineLookup ? cachedMachineIpsByService.get(ipLookupServiceUrl) : undefined;
-  if (cached && cached.expiresAt > Date.now()) return cached.ip;
+  // each redirect gets its own connection: it can lead to another host, port or protocol
+  const followRedirect: IFollowRedirect = async location => {
+    if (redirects >= maxRedirects) throw new Error('Too many lookup redirects');
+    const redirectUrl = new URL(location, ipLookupServiceUrl).href;
+    return requestIp(redirectUrl, agent, proxyUrl, signal, redirects + 1);
+  };
   const parseLookupServiceUrl = parse(ipLookupServiceUrl);
   const port = parseLookupServiceUrl.port ?? (ipLookupServiceUrl.startsWith('https') ? 443 : 80);
 
@@ -54,15 +78,15 @@ export default async function lookupPublicIp(
 
   // create a temp agent if not using a MITM
   if (proxyUrl && !agent) {
-    if (!sharedSession) {
-      sharedSession = new MitmSocketSession(log, {
-        // set it: the connect binary doesn't verify certificates when it's left out
-        rejectUnauthorized: true,
-      });
-      const session = sharedSession;
-      ShutdownHandler.register(() => session.close());
-    }
-    socketWrapper = new MitmSocket(`session${ipLookupServiceUrl}`, log, socketOptions);
+    const session = new MitmSocketSession(log, {
+      // set it: the connect binary doesn't verify certificates when it's left out
+      rejectUnauthorized: true,
+    });
+    const mitmSocket = new MitmSocket(`session${ipLookupServiceUrl}`, log, socketOptions);
+    // the connect process only serves this lookup. A failed connect closes the socket too.
+    mitmSocket.once('close', () => session.close());
+    await mitmSocket.connect(session, proxyConnectTimeoutMs);
+    socketWrapper = mitmSocket;
   }
 
   if (agent) {
@@ -80,9 +104,7 @@ export default async function lookupPublicIp(
       createConnection: () => socket,
     });
     try {
-      const ip = await http2Get(parseLookupServiceUrl.path ?? '/', h2Client, signal);
-      if (isMachineLookup) cacheMachineIp(ipLookupServiceUrl, ip);
-      return ip;
+      return await http2Get(parseLookupServiceUrl.path ?? '/', h2Client, signal, followRedirect);
     } finally {
       h2Client.close();
       wrapper.close();
@@ -97,9 +119,7 @@ export default async function lookupPublicIp(
       requestOptions.agent = undefined;
     }
 
-    const ip = await httpGet(ipLookupServiceUrl, requestOptions);
-    if (isMachineLookup) cacheMachineIp(ipLookupServiceUrl, ip);
-    return ip;
+    return await httpGet(ipLookupServiceUrl, requestOptions, followRedirect);
   } finally {
     if (socketWrapper) socketWrapper.close();
   }
@@ -108,7 +128,7 @@ export default async function lookupPublicIp(
 export function httpGet(
   requestUrl: string,
   requestOptions: RequestOptions,
-  redirects = 0,
+  followRedirect: IFollowRedirect,
 ): Promise<string> {
   const httpModule = requestUrl.startsWith('https') ? https : http;
 
@@ -117,11 +137,7 @@ export function httpGet(
       const statusCode = res.statusCode ?? 0;
       if (statusCode >= 300 && statusCode < 400 && res.headers.location) {
         res.resume();
-        if (redirects >= 3) {
-          reject(new Error('Too many lookup redirects'));
-          return;
-        }
-        resolve(httpGet(res.headers.location, requestOptions, redirects + 1));
+        resolve(followRedirect(res.headers.location));
         return;
       }
 
@@ -148,7 +164,8 @@ export function httpGet(
 export async function http2Get(
   path: string,
   h2Client: http2.ClientHttp2Session,
-  signal?: AbortSignal,
+  signal: AbortSignal | undefined,
+  followRedirect: IFollowRedirect,
 ): Promise<string> {
   return new Promise<string>((resolve, reject) => {
     h2Client.on('error', reject);
@@ -161,6 +178,10 @@ export async function http2Get(
     res.on('error', reject);
     res.once('response', headers => {
       const status = headers[':status'] ?? 0;
+      if (status >= 300 && status < 400 && headers.location) {
+        resolve(followRedirect(headers.location));
+        return;
+      }
       if (status < 200 || status >= 300) reject(new Error(`IP lookup returned HTTP ${status}`));
     });
     res.on('aborted', () => reject(new Error('Lookup aborted')));

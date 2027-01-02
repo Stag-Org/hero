@@ -165,11 +165,9 @@ test('should override webrtc ip', async () => {
     localIp: expect.any(String),
     proxyIp: '1.1.1.1',
   });
-  const resultCandidates = await page.evaluate<string[]>(webrtcScript(isNetworkTestRun));
-  if (resultCandidates.length) {
-    expect(resultCandidates.filter(x => x.includes('1.1.1.1')).length).toBeGreaterThanOrEqual(0);
-    expect(resultCandidates.find(x => x.includes(publicIp))).toBeFalsy();
-  }
+  const resultCandidates = await page.evaluate<string[]>(webrtcScript(isNetworkTestRun, publicIp));
+  expect(resultCandidates.find(x => x.includes(' 1.1.1.1 5000 '))).toBeTruthy();
+  expect(resultCandidates.find(x => x.includes(publicIp))).toBeFalsy();
 });
 
 test('should override webrtc ip when mitm disabled', async () => {
@@ -196,9 +194,106 @@ test('should override webrtc ip when mitm disabled', async () => {
     localIp: expect.any(String),
     proxyIp: '1.1.1.1',
   });
-  const resultCandidates = await page.evaluate<string[]>(webrtcScript(isNetworkTestRun));
-  expect(resultCandidates.length).toBeGreaterThanOrEqual(1);
+  const resultCandidates = await page.evaluate<string[]>(webrtcScript(isNetworkTestRun, publicIp));
+  // one that Chrome gathered, and the script's own
+  expect(resultCandidates.length).toBeGreaterThanOrEqual(2);
+  expect(resultCandidates.find(x => x.includes(' 1.1.1.1 5000 '))).toBeTruthy();
   expect(resultCandidates.find(x => x.includes(publicIp))).toBeFalsy();
+});
+
+test('looks up and masks the proxy IP when mitm is disabled', async () => {
+  const lookupService = await Helpers.runHttpServer({
+    handler: (req, res) => res.end('1.1.1.1\n'),
+  });
+  const proxy = await startSocksProxy();
+  const agent = pool.createAgent({
+    options: {
+      disableMitm: true,
+      upstreamProxyUrl: proxy.url,
+      upstreamProxyIpMask: {
+        publicIp: testPublicIp,
+        ipLookupService: `http://127.0.0.1:${lookupService.port}/`,
+      },
+    },
+  });
+  Helpers.needsClosing.push(agent);
+  const page = await agent.newPage();
+  expect(proxy.connects).toContain(lookupService.port);
+  const candidates = await page.evaluate<string[]>(webrtcScript(false, testPublicIp));
+  expect(candidates.find(x => x.includes(' 1.1.1.1 5000 '))).toBeTruthy();
+});
+
+test('connects to the lookup service through a proxy without an agent', async () => {
+  const lookupService = await Helpers.runHttpServer({ handler: (req, res) => res.end('1.1.1.1') });
+  const proxy = await startSocksProxy();
+  const url = `http://127.0.0.1:${lookupService.port}/`;
+  await expect(lookupPublicIp(url, undefined, proxy.url)).resolves.toBe('1.1.1.1');
+  expect(proxy.connects).toEqual([lookupService.port]);
+});
+
+test("leaves out the whitespace around a lookup service's answer", async () => {
+  const lookupService = await Helpers.runHttpServer({
+    handler: (req, res) => res.end(`${testPublicIp}\n`),
+  });
+  const url = `http://127.0.0.1:${lookupService.port}/`;
+  await expect(lookupPublicIp(url)).resolves.toBe(testPublicIp);
+  // and from the cache
+  await expect(lookupPublicIp(url)).resolves.toBe(testPublicIp);
+});
+
+describe('lookup service redirects', () => {
+  const answerAtSlash = (req: http.IncomingMessage, res: http.ServerResponse): void => {
+    if (req.url === '/ip/') res.end(testPublicIp);
+    else res.writeHead(301, { location: '/ip/' }).end();
+  };
+
+  test('follows a relative location', async () => {
+    const lookupService = await Helpers.runHttpServer({ handler: answerAtSlash });
+    const url = `http://127.0.0.1:${lookupService.port}/ip`;
+    await expect(lookupPublicIp(url)).resolves.toBe(testPublicIp);
+  });
+
+  test('stops after a few redirects', async () => {
+    let requests = 0;
+    const lookupService = await Helpers.runHttpServer({
+      handler: (req, res) => {
+        requests += 1;
+        res.writeHead(302, { location: '/again' }).end();
+      },
+    });
+    const url = `http://127.0.0.1:${lookupService.port}/`;
+    await expect(lookupPublicIp(url)).rejects.toThrow('Too many lookup redirects');
+    expect(requests).toBe(4);
+  });
+
+  test('connects again through the proxy, from http to https', async () => {
+    const secureService = await Helpers.runHttpsServer((req, res) => res.end(testPublicIp));
+    const lookupService = await Helpers.runHttpServer({
+      handler: (req, res) => res.writeHead(301, { location: `${secureService.baseUrl}/ip` }).end(),
+    });
+    const proxy = await startSocksProxy();
+    const session = new RequestSession('redirect', {}, TestLogger.forTest(module), proxy.url);
+    Helpers.needsClosing.push(session);
+
+    const url = `http://127.0.0.1:${lookupService.port}/`;
+    await expect(lookupPublicIp(url, session.requestAgent, proxy.url)).resolves.toBe(testPublicIp);
+    expect(proxy.connects).toEqual([
+      lookupService.port,
+      Number(new URL(secureService.baseUrl).port),
+    ]);
+  });
+
+  test('follows a redirect of an http2 service', async () => {
+    const lookupService = await Helpers.runHttp2Server((req, res) => {
+      if (req.url === '/ip/') res.end(testPublicIp);
+      else res.writeHead(301, { location: '/ip/' }).end();
+    });
+    const session = new RequestSession('http2-redirect', {}, TestLogger.forTest(module));
+    Helpers.needsClosing.push(session);
+    await expect(lookupPublicIp(`${lookupService.baseUrl}/ip`, session.requestAgent)).resolves.toBe(
+      testPublicIp,
+    );
+  });
 });
 
 async function ipLookupWithRetries(agent?: IHttpSocketAgent): Promise<string> {
@@ -270,12 +365,50 @@ async function startAnsweringProxy(answer: string): Promise<{ url: string; conne
   return { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, connects };
 }
 
-// Without a STUN server, Chrome gathers only host candidates (its own interfaces).
-const webrtcScript = (useStunServer: boolean): string => `(() => {
+/** A socks5 proxy without authentication that connects to 127.0.0.1, whichever host is asked for. */
+async function startSocksProxy(): Promise<{ url: string; connects: number[] }> {
+  const connects: number[] = [];
+  const sockets = new Set<net.Socket>();
+  const server = net.createServer(socket => {
+    sockets.add(socket);
+    socket.on('error', () => null);
+    socket.once('data', () => {
+      socket.write(Buffer.from([5, 0]));
+      socket.once('data', request => {
+        const port = request.readUInt16BE(request.length - 2);
+        connects.push(port);
+        const upstream = net.connect(port, '127.0.0.1', () => {
+          socket.write(Buffer.from([5, 0, 0, 1, 127, 0, 0, 1, 0, 0]));
+          socket.pipe(upstream);
+          upstream.pipe(socket);
+        });
+        sockets.add(upstream);
+        upstream.on('error', () => socket.destroy());
+      });
+    });
+  });
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+  Helpers.needsClosing.push({
+    close() {
+      for (const socket of sockets) socket.destroy();
+      return new Promise<void>(resolve => server.close(() => resolve()));
+    },
+  });
+  return { url: `socks5://127.0.0.1:${(server.address() as AddressInfo).port}`, connects };
+}
+
+// Without a STUN server, Chrome gathers only host candidates (its own interfaces), which never hold the public IP. So
+// the script also reads back a candidate with that IP, as a STUN server would give.
+const webrtcScript = (useStunServer: boolean, publicIp: string): string => `(() => {
 const peerConnection = new RTCPeerConnection({
   iceServers: ${useStunServer ? "[{ urls: 'stun:stun.l.google.com:19302' }]" : '[]'},
 });
-const candidates = [];
+const candidates = [
+  new RTCIceCandidate({
+    candidate: 'candidate:1 1 udp 1677729535 ${publicIp} 5000 typ srflx raddr 0.0.0.0 rport 0',
+    sdpMid: '0',
+  }).candidate,
+];
 // resolve when ICE gathering completes (null candidate), not after a fixed delay: on slow CI runners
 // (Windows) no candidate had arrived after 500 ms. Cap the wait at 5 s.
 let onGatheringDone;
