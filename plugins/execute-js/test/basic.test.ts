@@ -184,3 +184,21 @@ test('preserves an error field on successful values', async () => {
     plugin.onClientCommand({ frame }, { world: 'main', fnSerialized: 'value' }),
   ).resolves.toEqual(value);
 });
+
+test('executeJs accepts object methods and async arrows', async () => {
+  const hero = new Hero();
+  Helpers.onClose(() => hero.close());
+  hero.use(ExecuteJsPlugin);
+  await hero.goto(koaServer.baseUrl);
+  const operations = {
+    add(x: number) {
+      return x + 1;
+    },
+    async twice(x: number) {
+      return x * 2;
+    },
+  };
+  expect(await hero.executeJs(operations.add, 2)).toBe(3);
+  expect(await hero.executeJs(operations.twice, 3)).toBe(6);
+  expect(await hero.executeJs(async (x: number) => x * 3, 3)).toBe(9);
+});
