@@ -238,6 +238,8 @@ export default class NetworkManager extends TypedEventEmitter<IBrowserNetworkEve
       };
       // Internal hero requests
       if (networkRequest.request.url.includes(`hero.localhost/?secretKey=${this.secretKey}`)) {
+        // without session logging there are no Network events to report it
+        if (this.disableSessionLogging) this.emit('internal-request', { request: networkRequest });
         return await this.devtools.send('Fetch.fulfillRequest', {
           requestId: networkRequest.requestId,
           responseCode: 200,

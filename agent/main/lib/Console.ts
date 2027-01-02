@@ -10,7 +10,8 @@ import { IConsoleEvents } from '@stag-org/unblocked-specification/agent/browser/
 const SCRIPT_PLACEHOLDER = '';
 
 export class Console extends TypedEventEmitter<IConsoleEvents> {
-  isReady?: Resolvable<void>;
+  // the page's session, and the session of each out-of-process iframe whose scripts have callbacks
+  private readonly readyBySession = new WeakMap<DevtoolsSession, Promise<void>>();
   /**
    * Also emit the page's own console messages, as 'page-message'. Off by default: it needs the Console domain
    * switched on, which a real browser never has and which a page may be able to detect (#41).
@@ -24,31 +25,35 @@ export class Console extends TypedEventEmitter<IConsoleEvents> {
 
   constructor(
     public devtoolsSession: DevtoolsSession,
-    public secretKey: string | undefined,
+    public secretKey: string,
   ) {
     super();
   }
 
-  async initialize(): Promise<void> {
-    if (this.isReady) return this.isReady.promise;
-    const isReady = new Resolvable<void>();
-    this.isReady = isReady;
+  initialize(devtoolsSession = this.devtoolsSession): Promise<void> {
+    let ready = this.readyBySession.get(devtoolsSession);
+    if (!ready) {
+      ready = this.enable(devtoolsSession);
+      this.readyBySession.set(devtoolsSession, ready);
+    }
+    return ready;
+  }
 
+  private async enable(devtoolsSession: DevtoolsSession): Promise<void> {
     const subscription = this.events.on(
-      this.devtoolsSession,
+      devtoolsSession,
       'Console.messageAdded',
-      this.handleConsoleMessage.bind(this),
+      this.handleConsoleMessage.bind(this, devtoolsSession),
     );
+    this.events.once(devtoolsSession, 'disconnected', () => this.events.off(subscription));
 
     try {
-      await this.devtoolsSession.send('Console.enable');
-      isReady.resolve();
+      await devtoolsSession.send('Console.enable');
     } catch (error) {
       this.events.off(subscription);
-      this.isReady = undefined;
-      isReady.reject(error as Error);
+      this.readyBySession.delete(devtoolsSession);
+      throw error;
     }
-    return isReady.promise;
   }
 
   isConsoleRegisterUrl(url: string): boolean {
@@ -74,8 +79,7 @@ export class Console extends TypedEventEmitter<IConsoleEvents> {
     // complex over time and we want typescript to be able to check proxyScript();
     const scriptFn = injectedScript
       .toString()
-      // a context without a key gets the text "undefined", as before strict types
-      .replaceAll('${this.secretKey}', String(this.secretKey))
+      .replaceAll('${this.secretKey}', this.secretKey)
       // Use function otherwise replace will try todo some magic
       .replace('SCRIPT_PLACEHOLDER', () => script);
 
@@ -83,11 +87,15 @@ export class Console extends TypedEventEmitter<IConsoleEvents> {
     return wsScript;
   }
 
-  private async handleConsoleMessage(msgAdded: Protocol.Console.MessageAddedEvent): Promise<void> {
+  private async handleConsoleMessage(
+    devtoolsSession: DevtoolsSession,
+    msgAdded: Protocol.Console.MessageAddedEvent,
+  ): Promise<void> {
     const { message } = msgAdded;
     if (message.source !== 'console-api') return;
     if (message.level !== 'debug' || !this.isCallbackMessage(message.text)) {
-      if (this.relayPageMessages) {
+      // an iframe's session is only switched on for callbacks
+      if (this.relayPageMessages && devtoolsSession === this.devtoolsSession) {
         this.emit('page-message', {
           level: message.level,
           text: message.text,
