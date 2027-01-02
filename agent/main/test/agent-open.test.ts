@@ -84,3 +84,30 @@ test('closing while configuring prevents a late initialization hook', async () =
     await pool.close();
   }
 });
+
+test('HTTP initialization observes routing policy from asynchronous hooks', async () => {
+  const pool = new Pool({ maxConcurrentAgents: 1 });
+  const agent = pool.createAgent();
+  const seen = vi.fn();
+  const plugin = {
+    async configure(profile: typeof agent.emulationProfile) {
+      await new Promise(setImmediate);
+      profile.upstreamProxyUrl = 'http://gateway.invalid:8080';
+      profile.upstreamProxyUseLocalDns = true;
+    },
+    async onHttpAgentInitialized() {
+      seen(
+        agent.mitmRequestSession.upstreamProxyUrl,
+        agent.mitmRequestSession.upstreamProxyUseSystemDns,
+      );
+    },
+  };
+  agent.hook(plugin);
+  try {
+    await agent.openHttpOnly();
+    expect(seen).toHaveBeenCalledWith('http://gateway.invalid:8080', true);
+  } finally {
+    await agent.close();
+    await pool.close();
+  }
+});
