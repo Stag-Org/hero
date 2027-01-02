@@ -46,7 +46,12 @@ export default function deepDiff(
     return compare;
   }
 
-  if (leftType === 'object' && lhs && rhs) {
+  if (lhs === null || rhs === null) {
+    compare.changed.push({ path, lhs, rhs });
+    return compare;
+  }
+
+  if (leftType === 'object') {
     const lKeys = Object.keys(lhs);
     const rKeys = Object.keys(rhs);
 
@@ -68,8 +73,6 @@ export default function deepDiff(
       if (rKey in lhs) continue;
       compare.added.push({ path: `${path}.${rKey}`, rhs: rhs[rKey] });
     }
-  } else {
-    console.log('removed something?', leftType, lhs);
   }
 
   return compare;

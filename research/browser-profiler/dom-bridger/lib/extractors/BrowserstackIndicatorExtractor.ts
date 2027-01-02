@@ -21,6 +21,7 @@ export default class BrowserstackIndicatorExtractor extends BaseExtractor {
     /window.chrome$/,
     /window.chrome.runtime/,
     /window.HTMLAnchorElement.prototype.hrefTranslate/,
+    /window.navigator.languages/,
     /stack._\$value/,
   ];
 }
