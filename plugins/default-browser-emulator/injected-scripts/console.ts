@@ -35,6 +35,8 @@ export function main({
     'timeLog',
   ] as const;
 
+  const CONSOLE_METHODS_WITH_LABEL: ConsoleKeys = ['count', 'countReset', 'timeLog'] as const;
+
   const ALL_CONSOLE_METHODS: ConsoleKeys = [
     ...CONSOLE_METHODS_WITH_FORMATTING,
     ...CONSOLE_METHODS,
@@ -59,6 +61,21 @@ export function main({
   ALL_CONSOLE_METHODS.forEach(key => {
     if (typeof console[key] !== 'function') return;
     replaceFunction(console, key, (target, thisArg, argArray) => {
+      if (key === 'assert') {
+        // Chrome reads the condition as a boolean: as text, 'false' would pass. The message follows it.
+        const message = argArray.splice(1);
+        formatter(message);
+        if (argArray.length) argArray[0] = !!argArray[0];
+        for (let idx = 0; idx < message.length; idx++) {
+          argArray[idx + 1] = V8ValueStringBuilder.toString(message[idx]);
+        }
+        return ReflectCached.apply(target, thisArg, argArray);
+      }
+      // an undefined label means Chrome's 'default' one, an empty text doesn't
+      if (CONSOLE_METHODS_WITH_LABEL.includes(key) && argArray[0] === undefined) {
+        argArray.length = 0;
+      }
+
       if (CONSOLE_METHODS_WITH_FORMATTING.includes(key)) {
         formatter(argArray);
       }

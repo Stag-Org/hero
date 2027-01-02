@@ -46,8 +46,14 @@ export function main({
       if (!wrappedUrl) {
         // read blob contents synchronously (the page may revoke its URL right after this call)
         const xhr = new XMLHttpRequest();
-        xhr.open('GET', scriptURL, false);
-        xhr.send();
+        try {
+          xhr.open('GET', scriptURL, false);
+          xhr.send();
+        } catch {
+          // The page's connect-src doesn't allow blob:, or the URL was revoked. Chrome decides what happens with it; a
+          // worker that does start may run before the emulator, like a module.
+          return ReflectCached.construct(OriginalSharedWorker, argArray, new.target);
+        }
         const copyUrl = ReflectCached.apply(createObjectURL, URL, [
           new Blob([xhr.response], { type: 'text/javascript' }),
         ]);

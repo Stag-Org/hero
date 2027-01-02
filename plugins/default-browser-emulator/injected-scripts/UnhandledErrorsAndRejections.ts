@@ -39,7 +39,9 @@ export function main({
     return result;
   });
 
-  if (args.preventDefaultUncaughtError) {
+  // Not in a dedicated worker: Chrome only fires the page's worker.onerror for an error the worker didn't prevent
+  const isDedicatedWorker = 'DedicatedWorkerGlobalScope' in self;
+  if (args.preventDefaultUncaughtError && !isDedicatedWorker) {
     self.addEventListener('error', preventDefault);
   }
   if (args.preventDefaultUnhandledRejection) {
