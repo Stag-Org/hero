@@ -24,6 +24,8 @@ echo "Default Chrome: $browser_id"
 # 1. Real Chrome profiles for that Chrome (a clone beside this repository, DA_PROFILES_DATA_DIR, or a cached sparse
 #    clone of the default Chrome's profiles only).
 profiles="${DA_PROFILES_DATA_DIR:-}"
+# the suites run in research/, where a relative path would mean another folder
+if [ -d "$profiles" ]; then profiles="$(cd "$profiles" && pwd)"; fi
 if [ -z "$profiles" ] && [ -d "$repo/../browser-profile-data/profiles" ]; then
   profiles="$(cd "$repo/../browser-profile-data" && pwd)"
 fi
@@ -32,7 +34,10 @@ if [ -z "$profiles" ]; then
   if [ ! -d "$profiles/.git" ]; then
     git clone --depth 1 --filter=blob:none --sparse https://github.com/Stag-Org/browser-profile-data "$profiles"
   fi
-  git -C "$profiles" pull --quiet --depth 1 || true
+  # not a pull: the clone has one commit, and the next one shares no history with it
+  if ! { git -C "$profiles" fetch --quiet --depth 1 origin HEAD && git -C "$profiles" reset --quiet --hard FETCH_HEAD; }; then
+    echo "Could not update $profiles; using the profiles it has" >&2
+  fi
   git -C "$profiles" sparse-checkout set --no-cone "/profiles/*--$browser_id/"
 fi
 if ! ls -d "$profiles"/profiles/*--"$browser_id" >/dev/null 2>&1; then
