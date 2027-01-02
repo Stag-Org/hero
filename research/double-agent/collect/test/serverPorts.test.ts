@@ -168,3 +168,34 @@ function withTimeout<T>(promise: Promise<T>): Promise<T> {
     }),
   ]).finally(() => clearTimeout(timeout));
 }
+
+test('concurrent activations share a listener and racing cleanup releases it once', async () => {
+  await usePluginPorts(3);
+  const plugin = createPlugin();
+  try {
+    await withTimeout(
+      Promise.all(['a', 'b'].map(id => plugin.createServersForSession(createSession(id)))),
+    );
+    const stop = vi.spyOn(plugin.tlsServerBySessionId.a, 'stop');
+    await Promise.all([plugin.closeServersForSession('a'), plugin.closeServersForSession('a')]);
+    expect(stop).toHaveBeenCalledTimes(1);
+    await withTimeout(plugin.createServersForSession(createSession('c')));
+    expect(plugin.tlsServerBySessionId.c).toBeDefined();
+  } finally {
+    await stopPlugin(plugin);
+  }
+});
+test('a briefly occupied port becomes available again after wraparound', async () => {
+  const [first] = await usePluginPorts(3);
+  await block(first + 1);
+  const plugin = createPlugin();
+  try {
+    await withTimeout(plugin.createServersForSession(createSession('a')));
+    const blocker = blockers.pop()!;
+    await new Promise<void>(resolve => blocker.close(() => resolve()));
+    await withTimeout(plugin.createServersForSession(createSession('b')));
+    expect(plugin.tlsServerBySessionId.b.port).toBe(first + 1);
+  } finally {
+    await stopPlugin(plugin);
+  }
+});
