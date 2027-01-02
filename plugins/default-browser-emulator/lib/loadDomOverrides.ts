@@ -58,17 +58,24 @@ export default function loadDomOverrides(
   });
 
   // Media questions get the emulated machine's recorded answers, not the host's (#269)
+  // (arguments in the config don't need recorded ones)
   const media = mediaAnswers(data.codecs);
-  if (media) {
+  if (media || hasArguments(config[InjectedScript.MEDIA_CAPABILITIES])) {
     domOverrides.addOverrideAndUseConfig(InjectedScript.MEDIA_CAPABILITIES, media, {
       registerWorkerOverride: true,
     });
   }
   // and so do the media types it can play, record and send over WebRTC (#282). These are window-only
   const types = mediaTypes(data.codecs);
-  if (types) domOverrides.addOverrideAndUseConfig(InjectedScript.MEDIA_TYPES, types);
+  if (types || hasArguments(config[InjectedScript.MEDIA_TYPES])) {
+    domOverrides.addOverrideAndUseConfig(InjectedScript.MEDIA_TYPES, types);
+  }
   const { webRtcAudioCodecs, webRtcVideoCodecs } = data.codecs ?? ({} as IDataCodecs);
-  if (Array.isArray(webRtcAudioCodecs) || Array.isArray(webRtcVideoCodecs)) {
+  if (
+    Array.isArray(webRtcAudioCodecs) ||
+    Array.isArray(webRtcVideoCodecs) ||
+    hasArguments(config[InjectedScript.RTC_RTP_SENDER_GETCAPABILITIES])
+  ) {
     domOverrides.addOverrideAndUseConfig(InjectedScript.RTC_RTP_SENDER_GETCAPABILITIES, {
       audioCodecs: Array.isArray(webRtcAudioCodecs) ? webRtcAudioCodecs : [],
       videoCodecs: Array.isArray(webRtcVideoCodecs) ? webRtcVideoCodecs : [],
@@ -192,6 +199,11 @@ export default function loadDomOverrides(
   );
 
   return domOverrides;
+}
+
+// a script's config can be its arguments instead of on or off
+function hasArguments(scriptConfig: unknown): boolean {
+  return !!scriptConfig && typeof scriptConfig === 'object';
 }
 
 // configure() and configureDeviceProfile fill these in before the first page
