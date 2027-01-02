@@ -68,6 +68,8 @@ async function main() {
   const args = parseArgs(process.argv.slice(2));
   const root = path.resolve(args.root || __dirname);
   const req = createRequire(path.join(root, 'package.json'));
+  // the local page has a self-signed test certificate (read when Hero loads)
+  if (!args.url) process.env.ULX_MITM_ALLOW_INSECURE ||= 'true';
   process.env.ULX_DATA_DIR ||= fs.mkdtempSync(path.join(os.tmpdir(), 'hero-coherence-'));
 
   const Pool = req('@stag-org/unblocked-agent/lib/Pool').default;
@@ -115,7 +117,7 @@ async function main() {
   let server;
   let baseUrl;
   if (!args.url) {
-    const certs = path.join(root, 'agent/testing/certs');
+    const certs = path.join(__dirname, '../agent/testing/certs');
     server = https.createServer(
       {
         key: fs.readFileSync(path.join(certs, 'key.pem')),
