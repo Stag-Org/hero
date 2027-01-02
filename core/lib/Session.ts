@@ -77,6 +77,7 @@ function normalizeBooleanOptions(options: ISessionCreateOptions): void {
       key === 'showChromeAlive' ||
       key === 'showChromeInteractions' ||
       key === 'pageConsole' ||
+      key === 'pageErrors' ||
       key === 'sessionKeepAlive' ||
       key === 'sessionPersistence'
     ) {

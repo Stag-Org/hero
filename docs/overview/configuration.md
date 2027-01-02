@@ -164,6 +164,21 @@ as `url:line:column`. `frameId` is the frame showing that document, or the main 
 names a script no frame shows. Messages from out-of-process iframes (iframes from another site, which
 Chrome runs in their own process) and from workers are not reported.
 
+### Page Errors <div class="specs"><i>Connection</i><i>Hero</i></div> {#page-errors}
+
+`pageErrors` records the uncaught errors and unhandled rejections of each page and its workers in the
+session's page logs, as `events.page-error`. Hero's own logs show them as `Window.pageError`. It is off by
+default.
+
+```js
+const hero = new Hero({ pageErrors: true });
+```
+
+**Turning it on can get a session detected.** It switches on Chrome's Runtime domain, which a page can
+notice: Chrome then formats the errors a page logs, and the page can see that happen. The default browser
+emulator also stops hiding its own errors from the page, because Chrome doesn't report hidden ones. Use it
+while you build or debug a script.
+
 ### Unpacked Extensions <div class="specs"><i>Connection</i><i>Hero</i><i>Core</i></div> {#extensions}
 
 `extensions` loads unpacked Chrome extensions (folders that hold a `manifest.json`) into the

@@ -27,9 +27,11 @@ test('live boolean strings follow the new session convention', async () => {
     resumeSessionId: session.id,
     sessionKeepAlive: 'false',
     pageConsole: 'TRUE',
+    pageErrors: 'true',
   } as any);
   expect(session.options.sessionKeepAlive).toBe(false);
   expect(session.options.pageConsole).toBe(true);
+  expect(session.options.pageErrors).toBe(true);
 });
 test('explicit restart settings take precedence over the saved defaults', async () => {
   const record = {

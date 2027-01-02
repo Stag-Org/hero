@@ -64,7 +64,7 @@ ws.onmessage = e => { document.querySelector('#ws').textContent = e.data; };
   const port = server.address().port;
 
   // Save page console messages alongside exceptions in PageLogs for log-errors.cjs.
-  const hero = new Hero({ pageConsole: true });
+  const hero = new Hero({ pageConsole: true, pageErrors: true });
   let sessionId;
   try {
     sessionId = await hero.sessionId;
