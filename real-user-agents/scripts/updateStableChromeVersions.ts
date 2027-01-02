@@ -36,7 +36,11 @@ export default async function updateStableChromeVersions(): Promise<void> {
 
   for (const [version, os] of Object.entries(json)) {
     const [major /* zero */, , build, patch] = version.split('.').filter(Boolean).map(Number);
-    versionsByMajor[major] ??= { byOs: { mac: [], win: [], linux: [] }, build };
+    // the patches are of one build: a major version's newest
+    if (versionsByMajor[major]?.build > build) continue;
+    if (versionsByMajor[major]?.build !== build) {
+      versionsByMajor[major] = { byOs: { mac: [], win: [], linux: [] }, build };
+    }
     const byOs = versionsByMajor[major].byOs;
     if (os.mac) {
       byOs.mac.push(patch);

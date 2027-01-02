@@ -3,6 +3,7 @@ import { Agent } from '@stag-org/unblocked-agent';
 import { readFileAsJson } from '@stag-org/commons/lib/fileUtils';
 import * as Fs from 'fs';
 import { getDataFilePath } from '../lib/paths';
+import tableCells from './tableCells';
 
 export default async function importMacOsVersions(): Promise<void> {
   const agent = new Agent({ options: { disableMitm: true } });
@@ -13,39 +14,22 @@ export default async function importMacOsVersions(): Promise<void> {
     const versions = await page.mainFrame.evaluate<
       { darwinVersion: string; macOsVersion: string }[]
     >(`(() => {
+    ${tableCells}
     const results = [];
     let headerKeys = [];
-    let savedCols = [];
+    let spans = [];
     for (const row of document.querySelectorAll('table.wikitable tr')) {
-      let tds = [...row.querySelectorAll('td,th')];
-      
       if (!row.querySelector('td')) {
-        headerKeys = tds.map(x => x.lastChild.textContent.trim());
+        headerKeys = [...row.querySelectorAll('th')].map(x => x.lastChild.textContent.trim());
+        spans = [];
         continue;
       }
-      if (!tds.length) {
-        continue;
-      }
-      
-      for (let i=0;i<tds.length;i+=1) {
-        if (tds[i].rowSpan > 1) {
-          savedCols.push( { td: tds[i], count: tds[i].rowSpan -1, index:i });
-        }
-      }
-      
-      if (tds.length < headerKeys.length) {
-        tds = [...tds];
-        for (const saved of savedCols) {
-          tds.splice(saved.index-1, 0, saved.td);
-          saved.count--;
-        }
-        savedCols = savedCols.filter(x => x.count>0);
-      }
+      const cells = tableCells(row, 'td,th', spans);
       
       const result = {};
       for (let i=0;i<headerKeys.length;i+=1) {
         const header = headerKeys[i];
-        const value = tds[i].textContent.trim();
+        const value = cells[i]?.textContent.trim() ?? '';
         if (header === 'Version') {
           result.darwinVersion = value;
         } 

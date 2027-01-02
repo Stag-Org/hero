@@ -69,13 +69,20 @@ export default async function importBrowserstackUserAgents(): Promise<void> {
         // );
         continue;
       }
-      userAgentsIds.add(id);
       // NOTE: we need to create the correct OS id here because some browsers started capping the OS version sent in the
       // user agent - particularly mac 10_15_7 (https://chromestatus.com/feature/5452592194781184)
       // split always returns at least one item
       const [osFromId, osVersion] = id.split('--').pop()!.split('-');
       const osName = osFromId === 'OS X' ? 'Mac OS' : 'Windows';
       const osId = createOsId({ name: osName, version: createOsVersion(osName, osVersion, '') });
+      // a macOS name not in the map yet has no version: storing it would leave an id nothing can read
+      if (!/^(mac-os|windows)-\d+(-\d+)?$/.test(osId)) {
+        console.warn(
+          `SKIPPING ${id}: add "${os_version}" to data/os-mappings/${osName === 'Mac OS' ? 'macOsNameToVersionMap' : 'winOsNameToVersionMap'}.json`,
+        );
+        continue;
+      }
+      userAgentsIds.add(id);
       todoList.push({ osId, id, capability });
     }
 
