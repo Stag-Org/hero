@@ -295,8 +295,73 @@ test('a replacement collection excludes stale profiles and late writes', async (
   const write = collect.getSession(first.sessionId).onSavePluginProfile;
   write({ id: 'obsolete' }, {});
   const second = await create();
+  expect(collect.getSession(first.sessionId)).toBeUndefined();
   write({ id: 'late' }, {});
   collect.getSession(second.sessionId).onSavePluginProfile({ id: 'fresh' }, {});
   const result = await request(`/download/${second.id}?userId=replace`);
   expect(await listArchive(result.body)).toEqual(['fresh.json']);
+});
+
+async function prepareUser(userId: string) {
+  const result = await request('/create?userId=' + userId, {
+    method: 'POST',
+    body: {
+      userAgentsToTest: [
+        {
+          operatingSystemId: 'mac-os-14',
+          browserId: 'chrome-120-0',
+          string: 'Mozilla/5.0',
+          pickTypes: [],
+          usagePercent: { popular: 0, random: 0 },
+        },
+      ],
+    },
+  });
+  expect(result.status).toBe(200);
+  return '/activate/' + JSON.parse(result.body.toString()).assignments[0].id + '?userId=' + userId;
+}
+
+test('a concurrent activation is rejected and a superseded start is cleaned up', async () => {
+  const path = await prepareUser('concurrent');
+  let ready: (value: any) => void;
+  let resume: () => void;
+  const started = new Promise<any>(resolve => {
+    ready = resolve;
+  });
+  const gate = new Promise<void>(resolve => {
+    resume = resolve;
+  });
+  const original = collect.createSession;
+  const spy = vi.spyOn(collect, 'createSession').mockImplementationOnce(async () => {
+    const session = await original();
+    ready(session);
+    await gate;
+    return session;
+  });
+  try {
+    const first = request(path);
+    const created = await started;
+    expect((await request(path)).status).toBe(409);
+    expect(spy).toHaveBeenCalledTimes(1);
+    await prepareUser('concurrent');
+    resume();
+    expect((await first).status).toBe(409);
+    expect(collect.getSession(created.id)).toBeUndefined();
+  } finally {
+    resume();
+    spy.mockRestore();
+  }
+});
+
+test('expiry releases stale activation data and allows a fresh start', async () => {
+  const path = await prepareUser('expire');
+  const first = JSON.parse((await request(path)).body.toString()).assignment;
+  const session = collect.getSession(first.sessionId);
+  await collect.deleteSession(session);
+  session.onExpired();
+  const next = JSON.parse((await request(path)).body.toString()).assignment;
+  expect(next.sessionId).not.toBe(first.sessionId);
+  session.onExpired();
+  expect((await request(path)).status).not.toBe(200);
+  await request('/finish?userId=expire');
 });
