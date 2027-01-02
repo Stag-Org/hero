@@ -276,3 +276,25 @@ test('first party interaction rejections reach the response handler', async () =
     plugins.websiteHasFirstPartyInteraction(new URL('https://example.org')),
   ).rejects.toThrow('interaction failed');
 });
+
+test('addDomOverride reaches a plugin hooked after the constructor plugins', () => {
+  const first = vi.fn(() => false);
+  const hooked = vi.fn(() => true);
+  class Declines {
+    static id = 'declines';
+    addDomOverride = first;
+  }
+  const plugins = new Plugins({}, [Declines], {});
+  expect(plugins.addDomOverride('page', 'script', {})).toBe(false);
+
+  plugins.hook({ addDomOverride: hooked } as any);
+  const callback = vi.fn();
+  expect(plugins.addDomOverride('page', 'script', { callbackName: 'cb' }, callback)).toBe(true);
+  expect(first).toHaveBeenCalledTimes(2);
+  expect(hooked).toHaveBeenCalledExactlyOnceWith(
+    'page',
+    'script',
+    { callbackName: 'cb' },
+    callback,
+  );
+});

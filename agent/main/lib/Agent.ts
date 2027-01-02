@@ -37,7 +37,6 @@ export default class Agent extends TypedEventEmitter<{ close: void }> {
   public readonly id: string;
   public browserContext: BrowserContext | null = null;
   public readonly pool: Pool;
-  public readonly mitmRequestSession: RequestSession;
   public readonly logger: IBoundLog;
   public readonly plugins: Plugins;
 
@@ -45,10 +44,32 @@ export default class Agent extends TypedEventEmitter<{ close: void }> {
     return this.plugins.profile;
   }
 
+  /**
+   * The agent's network stack. Its DNS, TCP and TLS settings come from hooks that run when it is created, so it is
+   * created on first use (at the latest when the agent opens), after plugins such as Hero's Core plugins are hooked.
+   */
+  public get mitmRequestSession(): RequestSession {
+    if (!this.requestSession) {
+      const profile = this.plugins.profile;
+      this.requestSession = new RequestSession(
+        this.id,
+        this.plugins,
+        this.logger,
+        profile.upstreamProxyUrl,
+        profile.upstreamProxyUseLocalDns,
+        profile.allowInsecureCertificates,
+      );
+      // nothing else would stop its process
+      if (this.isClosing) this.requestSession.close();
+    }
+    return this.requestSession;
+  }
+
   public get isIncognito(): boolean {
     return this.plugins.profile.options?.disableIncognito !== true;
   }
 
+  private requestSession?: RequestSession;
   private isOpen?: Resolvable<BrowserContext>;
   private isHttpOnlyOpen?: Promise<void>;
   private poolSlot?: Promise<void>;
@@ -99,14 +120,6 @@ export default class Agent extends TypedEventEmitter<{ close: void }> {
       });
 
     this.plugins = new Plugins(options, options.plugins, options.pluginConfigs);
-    this.mitmRequestSession = new RequestSession(
-      this.id,
-      this.plugins,
-      this.logger,
-      this.plugins.profile.upstreamProxyUrl,
-      this.plugins.profile.upstreamProxyUseLocalDns,
-      this.plugins.profile.allowInsecureCertificates,
-    );
     this.enableMitm = !env.disableMitm && !this.plugins.profile.options?.disableMitm;
 
     this.logger.info('Agent created', {
@@ -231,7 +244,7 @@ export default class Agent extends TypedEventEmitter<{ close: void }> {
     }
 
     try {
-      this.mitmRequestSession.close();
+      this.requestSession?.close();
     } catch (error) {
       this.logger.warn('Agent.CloseMitmRequestSessionError', { error });
     }
