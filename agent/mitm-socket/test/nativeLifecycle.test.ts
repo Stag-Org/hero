@@ -205,3 +205,36 @@ test('worker exit after the control acknowledgement rejects the pending data con
   } as unknown as MitmSocketSession;
   await expect(socket.connect(session)).rejects.toThrow(/process exited/);
 });
+
+test.each(['readErr', 'writeErr'])(
+  'a %s control message preserves the paused response tail',
+  async step => {
+    const socket = makeSocket();
+    let peer: net.Socket | undefined;
+    const session = {
+      requestSocket: async () => {
+        peer = net.connect(socket.socketPath);
+        await once(peer, 'connect');
+        socket.onMessage({ status: 'connected' });
+      },
+    } as unknown as MitmSocketSession;
+    try {
+      await socket.connect(session);
+      const stream = socket.socket!;
+      stream.pause();
+      peer!.end('response tail');
+      await once(stream, 'readable');
+      socket.onMessage({ status: 'error', 'error-step': step, error: 'reset' });
+      socket.onMessage({ status: 'closing' });
+      await new Promise(resolve => setImmediate(resolve));
+      expect(socket.isReusable()).toBe(false);
+      const chunks: Buffer[] = [];
+      for await (const chunk of stream) chunks.push(chunk);
+      expect(Buffer.concat(chunks).toString()).toBe('response tail');
+      expect(socket.isClosing).toBe(true);
+    } finally {
+      peer?.destroy();
+      socket.close();
+    }
+  },
+);
