@@ -17,10 +17,10 @@ ssh -i "$SERVER_PEM" "root@$REMOTE" /bin/bash << EOF
   cd double-agent
   source "\$HOME/.nvm/nvm.sh"
   pm2 ls
-  pm2 stop da &> /dev/null || true
   rm -rf /tmp/double-agent-download-data/
   pnpm install --frozen-lockfile
   pnpm run build
+  if pm2 describe da > /dev/null 2>&1; then pm2 delete da; fi
   pm2 start "pnpm run prod" --time --name=da
   pm2 save
   pm2 logs da --format --lines=100

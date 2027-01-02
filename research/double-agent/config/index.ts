@@ -3,7 +3,7 @@ import * as Path from 'path';
 import { createOsIdFromUserAgentString } from '@stag-org/real-user-agents/lib/OsUtils';
 import { createBrowserIdFromUserAgentString } from '@stag-org/real-user-agents/lib/BrowserUtils';
 import RealUserAgents from '@stag-org/real-user-agents';
-import { loadEnv, parseEnvInt } from '@stag-org/commons/lib/envUtils';
+import { parseEnvInt } from '@stag-org/commons/lib/envUtils';
 import * as Paths from './paths';
 import * as browserstackIndicators from './data/path-patterns/browserstack-indicators.json';
 import * as instanceVariations from './data/path-patterns/instance-variations.json';
@@ -12,7 +12,6 @@ import * as locationVariations from './data/path-patterns/location-variations.js
 import * as windowVariations from './data/path-patterns/window-variations.json';
 import { probesDataDir, rootDir } from './paths';
 
-loadEnv(Path.resolve(__dirname, '..'));
 const env = process.env;
 
 /////// /////////////////////////////////////////////////////////////////////////////////////
