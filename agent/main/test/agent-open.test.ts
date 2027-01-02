@@ -1,4 +1,5 @@
 import { BrowserUtils } from '@stag-org/unblocked-agent-testing/index';
+import ITcpSettings from '@stag-org/unblocked-specification/agent/net/ITcpSettings';
 import Pool from '../lib/Pool';
 
 test('an already closed agent cannot reserve a slot using either entry point', async () => {
@@ -110,4 +111,55 @@ test('HTTP initialization observes routing policy from asynchronous hooks', asyn
     await agent.close();
     await pool.close();
   }
+});
+
+test('network settings observe hooks added after the agent is created', async () => {
+  const calls: string[] = [];
+  class Emulator {
+    static id = 'emulator';
+    onTcpConfiguration(settings: ITcpSettings) {
+      calls.push('emulator');
+      settings.tcpTtl = 64;
+      settings.tcpWindowSize = 1000;
+    }
+  }
+  const pool = new Pool({ maxConcurrentAgents: 1, plugins: [Emulator] });
+  const agent = pool.createAgent();
+  const dnsOverTlsConnection = { host: '127.0.0.1', servername: 'dns.invalid', port: 853 };
+  agent.hook({
+    onDnsConfiguration(settings) {
+      calls.push('dns');
+      settings.dnsOverTlsConnection = dnsOverTlsConnection;
+    },
+    onTcpConfiguration(settings) {
+      calls.push('tcp');
+      settings.tcpTtl = 128;
+    },
+    onTlsConfiguration(settings) {
+      calls.push('tls');
+      settings.tlsClientHelloId = 'chrome-158';
+    },
+  });
+  try {
+    await agent.openHttpOnly();
+    expect(calls).toEqual(['emulator', 'tcp', 'tls', 'dns']);
+    const { requestAgent, dns } = agent.mitmRequestSession as any;
+    expect(requestAgent.socketSession.options).toMatchObject({
+      tcpTtl: 128,
+      tcpWindowSize: 1000,
+      clientHelloId: 'chrome-158',
+    });
+    expect(dns.dnsSettings).toEqual({ dnsOverTlsConnection });
+  } finally {
+    await agent.close();
+    await pool.close();
+  }
+});
+
+test('an agent closed before it opens leaves no network process', async () => {
+  const pool = new Pool({ maxConcurrentAgents: 1 });
+  const agent = pool.createAgent();
+  await agent.close();
+  expect(agent.mitmRequestSession.isClosing).toBe(true);
+  await pool.close();
 });

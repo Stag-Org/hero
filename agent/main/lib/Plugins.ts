@@ -201,8 +201,8 @@ export default class Plugins implements IUnblockedPlugins {
     callback?: (data: string, frame: IFrame) => any,
   ): boolean {
     // delegate to first plugin implementing addDomOverride
-    for (const plugin of this.instances) {
-      if (plugin.addDomOverride?.(runOn, script, args, callback)) {
+    for (const fn of this.hooksByName.addDomOverride) {
+      if (fn(runOn, script, args, callback)) {
         return true;
       }
     }
