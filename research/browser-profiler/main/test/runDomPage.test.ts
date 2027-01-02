@@ -1,3 +1,4 @@
+import { requireBrowserMatch } from '../lib/getStableChromeVersions';
 import Axios from 'axios';
 import runDomPage from '../lib/runDomPage';
 
@@ -32,4 +33,11 @@ test('navigation failure cancels the request and stops the browser', async () =>
   ).rejects.toThrow('navigation');
   expect(get.mock.calls[0][1].signal.aborted).toBe(true);
   expect(stop).toHaveBeenCalledOnce();
+});
+
+test('a requested version outside the supported window fails before any work', () => {
+  const versions = [{ id: 'chrome-158-0' }, { id: 'chrome-157-0' }];
+  expect(() => requireBrowserMatch(versions, 'chrome-130')).toThrow('BROWSER_ID=chrome-130');
+  expect(requireBrowserMatch(versions, 'chrome-157')).toEqual([versions[1]]);
+  expect(requireBrowserMatch(versions)).toEqual(versions);
 });
