@@ -23,6 +23,13 @@ const emptyResponse = `<html lang="en"><body></body></html>`;
 // The browser runs on this machine, so the proxy accepts connections from it only
 const listenHost = '127.0.0.1';
 
+// Bound the loopback upload window separately from slow header delivery.
+const httpOptions = {
+  insecureHTTPParser: true,
+  requestTimeout: 30 * 60_000,
+  maxHeaderSize: 64 * 1024,
+};
+
 /**
  * This module is heavily inspired by 'https://github.com/joeferner/node-http-mitm-proxy'
  */
@@ -67,40 +74,25 @@ export default class MitmProxy {
   private secureContexts: {
     [hostname: string]: Promise<void>;
   } = {};
+  // A browser sends no server name (SNI) for an IP address, so a shared server can't tell which certificate to
+  // use. Each IP address gets its own servers.
+  private readonly ipServers = new Set<https.Server | http2.Http2SecureServer>();
+  private ipServerPorts: {
+    [protocolAndAddress: string]: Promise<number | undefined>;
+  } = {};
 
   constructor(options: IMitmProxyOptions) {
     this.options = options;
     this.certificateGenerator = options.certificateGenerator;
 
-    // Bound the loopback upload window separately from slow header delivery.
-    const httpOptions = {
-      insecureHTTPParser: true,
-      requestTimeout: 30 * 60_000,
-      maxHeaderSize: 64 * 1024,
-    };
     this.httpServer = http.createServer(httpOptions);
     this.events.on(this.httpServer, 'connect', this.onHttpConnect.bind(this));
     this.events.on(this.httpServer, 'clientError', this.onClientError.bind(this));
     this.events.on(this.httpServer, 'request', this.onHttpRequest.bind(this, false));
     this.events.on(this.httpServer, 'upgrade', this.onHttpUpgrade.bind(this, false));
 
-    this.httpsServer = https.createServer(httpOptions);
-    this.events.on(this.httpsServer, 'connect', this.onHttpConnect.bind(this));
-    this.events.on(this.httpsServer, 'request', this.onHttpRequest.bind(this, true));
-    this.events.on(this.httpsServer, 'upgrade', this.onHttpUpgrade.bind(this, true));
-
-    this.http2Server = http2.createSecureServer({ allowHTTP1: true, maxHeaderListPairs: 512 });
-    this.events.on(this.http2Server, 'session', this.onHttp2Session.bind(this));
-    this.events.on(this.http2Server, 'sessionError', (error: Error) => {
-      // The second argument is a session. Node owns shutdown of its underlying socket.
-      if ((error as NodeJS.ErrnoException).code !== 'ECONNRESET')
-        log.error('Mitm.Http2.SessionError', {
-          sessionId: this.isolatedProxyForSessionId ?? null,
-          error,
-        });
-    });
-    this.events.on(this.http2Server, 'request', this.onHttpRequest.bind(this, true));
-    this.events.on(this.http2Server, 'upgrade', this.onHttpUpgrade.bind(this, true));
+    this.httpsServer = this.createHttpsServer();
+    this.http2Server = this.createHttp2Server();
   }
 
   public close(): void {
@@ -152,6 +144,15 @@ export default class MitmProxy {
     } catch (err) {
       errors.push(err as Error);
     }
+    for (const server of this.ipServers) {
+      try {
+        server.unref().close();
+      } catch (err) {
+        errors.push(err as Error);
+      }
+    }
+    this.ipServers.clear();
+    this.ipServerPorts = {};
     this.events.close('error');
 
     log.stats('MitmProxy.Closed', {
@@ -394,15 +395,21 @@ export default class MitmProxy {
     // for https we create a new connect back to the https server so we can have the proper cert and see the traffic
     if (MitmProxy.isTlsByte(head)) {
       proxyToProxyPort = this.httpsPort;
-      // URL is in the form 'hostname:port'
-      const [hostname, port] = (request.url as string).split(':', 2);
+      // URL is in the form 'hostname:port', with an IPv6 hostname in brackets
+      const [, hostname, port] = (request.url as string).match(
+        /^(.*?)(?::(\d*))?$/,
+      ) as RegExpMatchArray;
+      const address = hostname.replace(/^\[(.*)\]$/, '$1');
+      const isIpAddress = net.isIP(address) !== 0;
 
       try {
         const [isHttp2] = await Promise.all([
           this.isHttp2(sessionId, hostname, port),
-          this.addSecureContext(hostname),
+          isIpAddress ? undefined : this.addSecureContext(hostname),
         ]);
-        if (isHttp2) {
+        if (isIpAddress) {
+          proxyToProxyPort = await this.getIpServerPort(address, isHttp2);
+        } else if (isHttp2) {
           proxyToProxyPort = this.http2Port;
         }
       } catch (error) {
@@ -575,7 +582,6 @@ export default class MitmProxy {
 
   private async addSecureContext(hostname: string): Promise<void> {
     if (this.isClosing) return;
-    if (hostname.includes(':')) hostname = hostname.split(':')[0];
 
     this.secureContexts[hostname] ??= this.certificateGenerator
       .getCertificate(hostname)
@@ -594,6 +600,65 @@ export default class MitmProxy {
       if (error instanceof CanceledPromiseError || this.isClosing) return;
       throw error;
     }
+  }
+
+  private createHttpsServer(certificate?: { cert: Buffer; key: Buffer }): https.Server {
+    const server = https.createServer({ ...httpOptions, ...certificate });
+    this.events.on(server, 'connect', this.onHttpConnect.bind(this));
+    this.events.on(server, 'request', this.onHttpRequest.bind(this, true));
+    this.events.on(server, 'upgrade', this.onHttpUpgrade.bind(this, true));
+    return server;
+  }
+
+  private createHttp2Server(certificate?: { cert: Buffer; key: Buffer }): http2.Http2SecureServer {
+    const server = http2.createSecureServer({
+      allowHTTP1: true,
+      maxHeaderListPairs: 512,
+      ...certificate,
+    });
+    this.events.on(server, 'session', this.onHttp2Session.bind(this));
+    this.events.on(server, 'sessionError', (error: Error) => {
+      // The second argument is a session. Node owns shutdown of its underlying socket.
+      if ((error as NodeJS.ErrnoException).code !== 'ECONNRESET')
+        log.error('Mitm.Http2.SessionError', {
+          sessionId: this.isolatedProxyForSessionId ?? null,
+          error,
+        });
+    });
+    this.events.on(server, 'request', this.onHttpRequest.bind(this, true));
+    this.events.on(server, 'upgrade', this.onHttpUpgrade.bind(this, true));
+    return server;
+  }
+
+  private async getIpServerPort(address: string, isHttp2: boolean): Promise<number | undefined> {
+    if (this.isClosing) return;
+    const key = `${isHttp2 ? 'http2' : 'https'} ${address}`;
+    this.ipServerPorts[key] ??= this.startIpServer(address, isHttp2);
+
+    const pending = this.ipServerPorts[key];
+    try {
+      return await pending;
+    } catch (error) {
+      if (this.ipServerPorts[key] === pending) delete this.ipServerPorts[key];
+      throw error;
+    }
+  }
+
+  private async startIpServer(address: string, isHttp2: boolean): Promise<number | undefined> {
+    const { cert, key } = await this.certificateGenerator.getCertificate(address);
+    if (!cert || !key || this.isClosing) return;
+
+    const server = isHttp2
+      ? this.createHttp2Server({ cert, key })
+      : this.createHttpsServer({ cert, key });
+    await startServer(server);
+    if (this.isClosing) {
+      server.close();
+      return;
+    }
+    this.ipServers.add(server);
+    this.events.on(server, 'error', this.onGenericHttpError.bind(this, isHttp2));
+    return (server.address() as net.AddressInfo).port;
   }
 
   /////// SESSION ID MGMT //////////////////////////////////////////////////////////////////////////////////////////////
