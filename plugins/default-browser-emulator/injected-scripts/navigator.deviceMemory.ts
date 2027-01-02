@@ -51,10 +51,17 @@ export function main({
         (self.navigator as any).webkitTemporaryStorage,
         'queryUsageAndQuota',
         (target, thisArg, argArray) => {
+          const onSuccess = argArray[0];
+          // Chrome throws its own error
+          if (typeof onSuccess !== 'function')
+            return ReflectCached.apply(target, thisArg, argArray);
+          // the rest holds the page's error callback
+          const [, ...rest] = argArray;
           return ReflectCached.apply(target, thisArg, [
             usage => {
-              (argArray[0] as any)(usage, Math.round(storageTib * 1024 * 1024 * 1024 * 1024 * 0.5));
+              onSuccess(usage, Math.round(storageTib * 1024 * 1024 * 1024 * 1024 * 0.5));
             },
+            ...rest,
           ]);
         },
       );
