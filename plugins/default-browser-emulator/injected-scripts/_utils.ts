@@ -74,6 +74,7 @@ export function main({ hiddenKey: givenHiddenKey }: UtilsInput) {
     reorderNonConfigurableDescriptors,
     reorderDescriptor,
     getSharedStorage,
+    toPropertyKey,
   };
 }
 
@@ -583,6 +584,15 @@ function addDescriptorAfterProperty(
     console.log(`ERROR: Parent for property descriptor not found: ${path} -> ${propertyName}`);
     return;
   }
+  if (propertyName.startsWith('Symbol(')) {
+    // symbols list after all names, so there is no order to keep
+    const symbol = toPropertyKey(propertyName);
+    if (typeof symbol === 'symbol' && !ObjectCached.getOwnPropertyDescriptor(owner, symbol)) {
+      ObjectCached.defineProperty(owner, symbol, descriptor);
+    }
+    return;
+  }
+
   const descriptors = ObjectCached.getOwnPropertyDescriptors(owner);
   // if already exists, don't add again
   if (descriptors[propertyName]) {
@@ -728,6 +738,11 @@ for (const symbol of ReflectCached.ownKeys(Symbol)) {
   if (typeof Symbol[symbol] === 'symbol') {
     globalSymbols[`${String(Symbol[symbol])}`] = Symbol[symbol];
   }
+}
+
+// A symbol key as the DOM extractor writes it, 'Symbol(Symbol.iterator)', to that symbol. Other names stay as they are.
+function toPropertyKey(name: string): string | symbol {
+  return name.startsWith('Symbol(') ? (globalSymbols[name] ?? name) : name;
 }
 
 function createError(message: string, type?: { new (msg: string): any }) {
@@ -904,7 +919,12 @@ function buildDescriptor(entry: IDescriptor, path: string): PropertyDescriptor {
 function getParentAndProperty(path: string) {
   const parts = breakdownPath(path, 1);
   if (!parts) return undefined;
-  return { parent: parts.parent, property: parts.remainder[0] };
+  return { parent: parts.parent, property: pathPartToKey(parts.remainder[0]) };
+}
+
+// breakdownPath leaves 'Symbol.iterator' of '.Symbol(Symbol.iterator)'
+function pathPartToKey(part: string): string | symbol {
+  return part.startsWith('Symbol.') ? toPropertyKey(`Symbol(${part})`) : part;
 }
 
 function breakdownPath(path: string, propsToLeave) {
@@ -919,7 +939,7 @@ function breakdownPath(path: string, propsToLeave) {
     let next: string | symbol | undefined = parts.shift();
     if (next === undefined) throw new Error('Reached end of parts without finding obj');
     if (next === 'window') continue;
-    if (next?.startsWith('Symbol.')) next = Symbol.for(next);
+    next = pathPartToKey(next);
     obj = obj[next];
     if (!obj) {
       throw new Error(`Property not found -> ${path} at ${String(next)}`);

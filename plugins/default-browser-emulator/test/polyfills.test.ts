@@ -204,6 +204,59 @@ test('it should be able to change properties', async () => {
   expect(protocolToString).toBe('function registerProtocolHandler() { [unnative code] }');
 });
 
+test('it should be able to add, remove and change symbol properties', async () => {
+  const page = await createPage();
+  const addSymbols = getOverrideScript(InjectedScript.POLYFILL_ADD, {
+    itemsToAdd: [
+      {
+        path: 'window.Navigator.prototype',
+        propertyName: 'Symbol(Symbol.iterator)',
+        prevProperty: 'Symbol(Symbol.toStringTag)',
+        property: { _$type: 'string', _$flags: 'c', _$value: 'added' },
+      },
+    ],
+  });
+  const removeSymbols = getOverrideScript(InjectedScript.POLYFILL_REMOVE, {
+    itemsToRemove: [{ path: 'window.Headers.prototype', propertyName: 'Symbol(Symbol.iterator)' }],
+  });
+  const changeSymbols = getOverrideScript(InjectedScript.POLYFILL_MODIFY, {
+    itemsToModify: [
+      {
+        path: 'window.Navigator.prototype.Symbol(Symbol.toStringTag)',
+        propertyName: '_$value',
+        property: 'OtherNavigator',
+      },
+      {
+        path: 'window.URLSearchParams.prototype.Symbol(Symbol.iterator).name',
+        propertyName: '_$value',
+        property: 'otherName',
+      },
+    ],
+  });
+  for (const { script } of [addSymbols, removeSymbols, changeSymbols])
+    await page.addNewDocumentScript(script, false);
+  await Promise.all([
+    page.navigate(httpServer.baseUrl),
+    page.mainFrame.waitOn('frame-lifecycle', event => event.name === 'load'),
+  ]);
+
+  expect(
+    await page.mainFrame.evaluate(`({
+      added: Navigator.prototype[Symbol.iterator],
+      names: Object.getOwnPropertyNames(Navigator.prototype).filter(x => x.includes('Symbol')),
+      removed: Symbol.iterator in Headers.prototype,
+      changed: Navigator.prototype[Symbol.toStringTag],
+      changedName: URLSearchParams.prototype[Symbol.iterator].name,
+    })`),
+  ).toEqual({
+    added: 'added',
+    names: [],
+    removed: false,
+    changed: 'OtherNavigator',
+    changedName: 'otherName',
+  });
+});
+
 test('it should be able to change property order', async () => {
   const page = await createPage();
 

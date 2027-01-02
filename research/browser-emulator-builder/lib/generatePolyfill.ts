@@ -19,7 +19,11 @@ export default function generatePolyfill(dom1: any, dom2: any): IDomPolyfill {
     diff.added.length || diff.changed.length || diff.removed.length || diff.changedOrder.length;
   if (!hasDiff) return { remove: [], add: [], reorder: [], modify: [] };
 
-  const add = diff.removed.map(x => {
+  // what `new X()` creates and the prototype names of an object can't be added: no path leads to them in the page
+  const addable = diff.removed.filter(
+    x => !x.path.includes('.new()') && !x.path.includes('_$protos'),
+  );
+  const add = addable.map(x => {
     const [propertyName, pathParts] = extractPathParts(x.path);
     const parentPath = pathParts.join('.');
     const parent = get(dom1, parentPath);
@@ -168,7 +172,7 @@ export default function generatePolyfill(dom1: any, dom2: any): IDomPolyfill {
 
 function get<T>(obj: T, path: string): T {
   let current = obj;
-  const split = path.split('.');
+  const split = splitPath(path);
   while (split.length) {
     const key = split.shift();
     const next = current[key];
@@ -184,6 +188,11 @@ function get<T>(obj: T, path: string): T {
   return current;
 }
 
+// 'window.X.prototype.Symbol(Symbol.iterator)._$value' has a symbol key with a dot in it
+function splitPath(path: string): string[] {
+  return path.match(/Symbol\([^)]*\)|[^.]+/g) ?? [];
+}
+
 function extractPathParts(path: string): [string, string[]] {
   let pathParts: string[] = [];
   let propertyName: string;
@@ -197,12 +206,8 @@ function extractPathParts(path: string): [string, string[]] {
       }
       pathParts.push(item);
     }
-  } else if (path.includes('Symbol(')) {
-    const symbolSplit = path.split('.Symbol(');
-    propertyName = symbolSplit.pop().replace(')', '');
-    pathParts = symbolSplit.shift().split('.');
   } else {
-    pathParts = path.split('.');
+    pathParts = splitPath(path);
     propertyName = pathParts.pop();
   }
   return [propertyName, pathParts];
