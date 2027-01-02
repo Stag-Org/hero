@@ -7,6 +7,8 @@ export interface ICheckResult {
   status: CheckStatus;
   // goes to the private report only
   detail?: unknown;
+  // ids of the DoubleAgent probes behind the check, when it stands for several
+  probes?: string[];
 }
 
 export interface IPatch {
@@ -27,11 +29,14 @@ export interface IDetector {
   entryFile: string;
   // information only: its results are reported but never fail the job
   informational?: boolean;
-  // checks a page on Linux can't pass when the profile claims another OS; they only warn there
+  // checks that warn on Linux when the profile claims another OS, and can't be avoided there. Failing one counts
   osBoundChecks?: string[];
   // results list only the checks that flagged something (DoubleAgent): a check left out passed. Other detectors
   // report every check, so one left out is missing
   reportsFailuresOnly?: boolean;
+  // the same for groups of checks, by the start of their ids: "lie" for "lie:<api>". The group's "<start>:collected"
+  // check says whether the detector ran it
+  failuresOnlyGroups?: string[];
   patches: IPatch[];
   // files served that don't exist upstream (our own pages)
   generatedFiles?: Record<string, string>;
@@ -66,7 +71,7 @@ const rebrowser: IDetector = {
   directory: 'rebrowser-bot-detector',
   entry: '/',
   entryFile: 'index.html',
-  osBoundChecks: ['platformMismatch', 'workerConsistency'],
+  osBoundChecks: ['platformMismatch'],
   patches: [
     {
       file: 'index.html',
@@ -122,6 +127,7 @@ const creepjs: IDetector = {
   entry: '/',
   entryFile: 'index.html',
   osBoundChecks: ['likeHeadless.hasKnownBgColor'],
+  failuresOnlyGroups: ['lie', 'trash'],
   patches: [
     {
       file: 'creep.js',
@@ -155,7 +161,10 @@ const creepjs: IDetector = {
     lies?: Record<string, string[]>;
     trash?: { trashBin?: { name: string; value: unknown }[] };
   }): ICheckResult[] {
-    const checks: ICheckResult[] = [];
+    const checks: ICheckResult[] = [
+      { id: 'lie:collected', status: results.lies ? 'pass' : 'na' },
+      { id: 'trash:collected', status: results.trash?.trashBin ? 'pass' : 'na' },
+    ];
     for (const [group, failStatus] of [
       ['likeHeadless', 'warn'],
       ['headless', 'fail'],
@@ -225,7 +234,8 @@ const botd: IDetector = {
     detections?: Record<string, { bot: boolean; botKind?: string }>;
     error?: string;
   }): ICheckResult[] {
-    if (results.error) return [{ id: 'load', status: 'fail', detail: results.error }];
+    // no verdict at all: comparing it would pass when it fails for the control too
+    if (results.error) throw new Error(`BotD did not run: ${results.error}`);
     const checks: ICheckResult[] = [
       { id: 'verdict', status: results.verdict?.bot ? 'fail' : 'pass', detail: results.verdict },
     ];

@@ -1,5 +1,5 @@
 import { compareRuns, gateSummary, IRun } from '../lib/chromeGate';
-import { IComparison } from '../lib/verdict';
+import { compare, IComparison } from '../lib/verdict';
 
 function comparison(overrides: Partial<IComparison>): IComparison {
   return {
@@ -143,4 +143,23 @@ test('missing candidate data cannot erase a previously reported failure', () => 
   );
   expect(result.passed).toBe(false);
   expect(result.lines[0].gone).toEqual([]);
+});
+
+test('a known failure that varies between runs counts neither way', () => {
+  const measure = (flagged: boolean) =>
+    compare(
+      { id: 'creepjs' },
+      { id: 'windows-11', matchesHost: false },
+      [{ id: 'trash:deviceMemory', status: flagged ? 'warn' : 'pass' }],
+      [{ id: 'trash:deviceMemory', status: 'pass' }],
+      [{ check: 'creepjs/trash:deviceMemory', issue: 23, mayPass: true }],
+    );
+  for (const [before, after] of [
+    [false, true],
+    [true, false],
+  ]) {
+    const result = compareRuns(run('158', [measure(before)]), run('160', [measure(after)]));
+    expect(result.passed).toBe(true);
+    expect(result.lines[0]).toMatchObject({ added: [], gone: [] });
+  }
 });

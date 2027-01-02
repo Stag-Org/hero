@@ -31,8 +31,9 @@ import { ensureCertificate } from './doubleAgentCertificate';
 export { probesDataDir };
 
 // The TCP plugin needs root to capture packets, and Hero and the control share the machine's TCP stack, so its
-// checks couldn't tell them apart. Neither browser loads its page.
-export const skippedPluginIds = ['tcp'];
+// checks couldn't tell them apart. The HTTP/3 plugin needs a direct connection, which Hero never has behind its proxy.
+// Neither browser loads their pages.
+export const skippedPluginIds = ['tcp', 'http3-upgrade'];
 
 export function userAgentIdFor(profileId: string, browserId: string): string {
   return `${profileId}--${browserId}`;
@@ -207,8 +208,9 @@ export function analyzeAssignment(
     const detail = `expected ${signatureValue(flag.checkSignature)}; got ${signatureValue(flag.invalidCheckSignature)}`;
     const existing = checks.get(id);
     if (!existing) {
-      checks.set(id, { id, status, detail });
+      checks.set(id, { id, status, detail, probes: [flag.probeId] });
     } else {
+      existing.probes?.push(flag.probeId);
       if (status === 'fail') existing.status = 'fail';
       const details = String(existing.detail ?? '');
       if (!details.includes(detail)) existing.detail = `${details}\n${detail}`;
