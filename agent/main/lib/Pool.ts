@@ -169,9 +169,24 @@ export default class Pool extends TypedEventEmitter<{
       checkOwner();
       if (this.isClosing) throw new CanceledPromiseError('Browser pool shutting down');
       launchArgs ??= {};
-      // You can't proxy browser contexts if the top level proxy isn't enabled
+      const directProxy =
+        (env.disableMitm || launchArgs.disableMitm) && launchArgs.disableIncognito
+          ? hooks.profile?.upstreamProxyUrl
+          : undefined;
+      // A default context has no createBrowserContext call to apply its route.
+      // Keep credentials out of process arguments and leave the shared engine untouched.
+      if (directProxy) {
+        const url = new URL(directProxy);
+        if (!['http:', 'https:', 'socks4:', 'socks5:'].includes(url.protocol) || !url.hostname)
+          throw new Error('Unsupported default context proxy');
+        engine = Browser.copyEngine(engine);
+        engine.launchArguments = engine.launchArguments.filter(
+          arg => !arg.startsWith('--proxy-server='),
+        );
+        engine.launchArguments.push(`--proxy-server=${url.protocol}//${url.host}`);
+      }
       const needsBrowserLevelProxy =
-        launchArgs.disableMitm !== true || !!hooks.profile?.upstreamProxyUrl;
+        !directProxy && (launchArgs.disableMitm !== true || !!hooks.profile?.upstreamProxyUrl);
       if (!this.sharedMitmProxy && needsBrowserLevelProxy) await this.start();
 
       if (this.isClosing) throw new CanceledPromiseError('Browser pool shutting down');
