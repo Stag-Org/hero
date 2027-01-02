@@ -1,3 +1,5 @@
+import * as Fs from 'node:fs';
+import * as Os from 'node:os';
 import * as Path from 'node:path';
 import requirePlugins from '@stag-org/hero-plugin-utils/lib/utils/requirePlugins';
 import Core from '../index';
@@ -42,4 +44,33 @@ test('inactive dependencies and missing commands fail explicitly', async () => {
 test('failed discovery is retried instead of caching an empty plugin list', () => {
   const path = Path.join(__dirname, 'never-present-plugin');
   for (let i = 0; i < 2; i += 1) expect(() => requirePlugins(path)).toThrow(/Cannot find module/);
+});
+
+test.each([true, false])('requires an exact dependency export (present=%s)', present => {
+  const dir = Fs.mkdtempSync(Path.join(Os.tmpdir(), 'hero-plugin-'));
+  const file = Path.join(Fs.realpathSync(dir), 'multi.cjs');
+  const original = Core.allowDynamicPluginLoading;
+  const hook = vi.fn();
+  try {
+    Core.allowDynamicPluginLoading = true;
+    Fs.writeFileSync(
+      file,
+      `
+      class Helper { static type = 'CorePlugin'; static id = 'helper'; id = 'helper'; }
+      class Requested { static type = 'CorePlugin'; static id = __filename; id = __filename; }
+      module.exports = { Helper, Requested: ${present ? 'Requested' : 'undefined'} };
+    `,
+    );
+    const agent = { logger: { createChild: () => ({ info: vi.fn() }) }, hook };
+    const load = () => new CorePlugins(agent as any, { dependencyMap: { client: [file] } }, {});
+    if (present) {
+      expect(load().instances.map(p => p.id)).toEqual([file]);
+    } else {
+      expect(load).toThrow(/Could not find/);
+      expect(hook).not.toHaveBeenCalled();
+    }
+  } finally {
+    Core.allowDynamicPluginLoading = original;
+    Fs.rmSync(dir, { recursive: true, force: true });
+  }
 });

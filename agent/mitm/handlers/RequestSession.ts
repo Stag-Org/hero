@@ -279,9 +279,14 @@ export default class RequestSession
     return Promise.resolve();
   }
 
-  public recordDocumentUserActivity(event: { url: string }): void {
+  public async recordDocumentUserActivity(event: { url: string }): Promise<void> {
     for (const hook of this.hooks) {
-      void hook.websiteHasFirstPartyInteraction?.(new URL(event.url));
+      try {
+        await hook.websiteHasFirstPartyInteraction?.(new URL(event.url));
+      } catch (error) {
+        // Navigation notifications have no awaiting caller.
+        this.logger.warn('DocumentUserActivity.failed', { error });
+      }
     }
   }
 

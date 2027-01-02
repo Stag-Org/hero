@@ -169,11 +169,13 @@ export default class CorePlugins implements ICorePlugins {
         if (this.corePluginsById[corePluginId])
           throw new Error(`Required plugin ${corePluginId} is inactive for ${clientPluginId}`);
         this.logger.info(`Dynamically requiring ${corePluginId} requested by ${clientPluginId}`);
-        const Plugin = requirePlugins<ICorePluginClass>(corePluginId, PluginTypes.CorePlugin)[0];
+        const Plugin = requirePlugins<ICorePluginClass>(corePluginId, PluginTypes.CorePlugin).find(
+          candidate => candidate.id === corePluginId,
+        );
         if (!Plugin) throw new Error(`Could not find ${corePluginId}`);
 
         this.use(Plugin);
-        if (!this.instanceById[Plugin.id])
+        if (!this.instanceById[corePluginId])
           throw new Error(`Required plugin ${corePluginId} is inactive for ${clientPluginId}`);
       }
     }
