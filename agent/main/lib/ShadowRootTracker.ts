@@ -8,7 +8,6 @@ const registerFunction = `function registerShadowRoots(...roots) {
   if (!window.ShadowRoots) return;
   for (const root of roots) window.ShadowRoots.register(root);
 }`;
-const objectGroup = 'hero-shadow-roots';
 
 /**
  * Hands closed shadow roots to the agent's isolated world, without changing anything in the page (#40).
@@ -24,17 +23,22 @@ const objectGroup = 'hero-shadow-roots';
  */
 export default class ShadowRootTracker {
   private readonly checksByFrame = new Map<Frame, Promise<number>>();
+  private readonly registeredByFrame = new WeakMap<Frame, number>();
+  private checkCount = 0;
 
   constructor(private readonly logger: IBoundLog) {}
 
   /**
-   * Checks the elements the frame's isolated world noted. Resolves with the number of closed roots registered.
+   * Checks the elements the frame's isolated world noted. Resolves with the number of closed roots registered since
+   * this call, including by a check that was already running: it may have taken the elements this caller noted.
    */
   public checkHosts(frame: Frame): Promise<number> {
     const previous = this.checksByFrame.get(frame) ?? Promise.resolve(0);
+    const registeredBefore = this.registeredByFrame.get(frame) ?? 0;
     const check = previous
       .catch(() => 0)
       .then(() => this.runCheck(frame))
+      .then(() => (this.registeredByFrame.get(frame) ?? 0) - registeredBefore)
       .finally(() => {
         if (this.checksByFrame.get(frame) === check) this.checksByFrame.delete(frame);
       });
@@ -46,9 +50,12 @@ export default class ShadowRootTracker {
     this.checksByFrame.clear();
   }
 
-  private async runCheck(frame: Frame): Promise<number> {
+  private async runCheck(frame: Frame): Promise<void> {
     const devtoolsSession = frame.devtoolsSession;
-    if (!devtoolsSession.isConnected()) return 0;
+    if (!devtoolsSession.isConnected()) return;
+    // frames share a session and are checked at the same time, so each check releases only its own objects
+    this.checkCount += 1;
+    const objectGroup = `hero-shadow-roots-${this.checkCount}`;
     try {
       const contextId = await this.getIsolatedContextId(frame);
       const { result } = await devtoolsSession.send('Runtime.evaluate', {
@@ -56,7 +63,7 @@ export default class ShadowRootTracker {
         contextId,
         objectGroup,
       });
-      if (!result?.objectId) return 0;
+      if (!result?.objectId) return;
       const { result: properties } = await devtoolsSession.send('Runtime.getProperties', {
         objectId: result.objectId,
         ownProperties: true,
@@ -64,7 +71,7 @@ export default class ShadowRootTracker {
       const hostObjectIds = properties
         .map(x => (/^\d+$/.test(x.name) ? x.value?.objectId : undefined))
         .filter((x): x is string => !!x);
-      if (!hostObjectIds.length) return 0;
+      if (!hostObjectIds.length) return;
 
       const rootObjectIds: string[] = [];
       await Promise.all(
@@ -89,18 +96,20 @@ export default class ShadowRootTracker {
           }
         }),
       );
-      if (!rootObjectIds.length) return 0;
+      if (!rootObjectIds.length) return;
       await devtoolsSession.send('Runtime.callFunctionOn', {
         functionDeclaration: registerFunction,
         executionContextId: contextId,
         arguments: rootObjectIds.map(objectId => ({ objectId })),
       });
-      return rootObjectIds.length;
+      this.registeredByFrame.set(
+        frame,
+        (this.registeredByFrame.get(frame) ?? 0) + rootObjectIds.length,
+      );
     } catch (error) {
       if (!this.isIgnorable(error)) {
         this.logger.info('ShadowRootTracker.checkError', { error, frameId: frame.id });
       }
-      return 0;
     } finally {
       if (devtoolsSession.isConnected()) {
         devtoolsSession.send('Runtime.releaseObjectGroup', { objectGroup }).catch(() => null);

@@ -404,6 +404,33 @@ customElements.define('image-list', class extends HTMLElement {
     await tab!.session.close();
   });
 
+  it('records the closed shadow root of an element defined after it was recorded', async () => {
+    koaServer.get('/late-definition', ctx => {
+      ctx.body = `<body><late-panel id="panel"></late-panel></body>`;
+    });
+    const meta = await connectionToClient.createSession();
+    const tab = Session.getTab(meta);
+    Helpers.needsClosing.push(tab!.session);
+    await tab!.goto(`${koaServer.baseUrl}/late-definition`);
+    await tab!.waitForLoad('DomContentLoaded');
+    const before = await tab!.getDomChanges();
+    expect(before.some(x => x.tagName === 'LATE-PANEL')).toBe(true);
+
+    await tab!.page.evaluate(`customElements.define('late-panel', class extends HTMLElement {
+      constructor() {
+        super();
+        this.attachShadow({ mode: 'closed' }).innerHTML = '<h2>late</h2>';
+      }
+    })`);
+    // each read flushes the recorder, which checks the noted elements
+    await tab!.getDomChanges();
+    const changes = await tab!.getDomChanges();
+    const shadowRoot = changes.find(x => x.action === DomActionType.added && x.nodeType === 40);
+    expect(shadowRoot).toBeTruthy();
+    expect(changes.find(x => x.parentNodeId === shadowRoot!.nodeId)?.tagName).toBe('H2');
+    await tab!.session.close();
+  });
+
   it('supports recording delayed shadow dom roots', async () => {
     koaServer.get('/delayed-shadow', ctx => {
       ctx.body = `<body>

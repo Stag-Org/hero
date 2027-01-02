@@ -37,6 +37,8 @@ class ShadowRoots {
   private static listeners: ((root: ShadowRoot) => void)[] = [];
   private static hostsToCheck = new Set<Element>();
   private static checkedHosts = new WeakSet<Element>();
+  // custom elements checked before their definition loaded, whose constructor may still attach a root
+  private static undefinedHosts = new Set<Element>();
 
   public static register(root: ShadowRoot): void {
     if (!(root instanceof ShadowRoot)) return;
@@ -83,7 +85,21 @@ class ShadowRoots {
   }
 
   public static takeHosts(): Element[] {
-    const hosts = [...this.hostsToCheck].filter(x => x.isConnected);
+    for (const host of this.undefinedHosts) {
+      if (host.isConnected && !host.matches(':defined')) continue;
+      this.undefinedHosts.delete(host);
+      this.hostsToCheck.add(host);
+    }
+    const hosts: Element[] = [];
+    for (const host of this.hostsToCheck) {
+      if (!host.isConnected) {
+        // not checked: it can be noted again when it is back in the document
+        this.checkedHosts.delete(host);
+        continue;
+      }
+      if (!host.matches(':defined')) this.undefinedHosts.add(host);
+      hosts.push(host);
+    }
     this.hostsToCheck.clear();
     return hosts;
   }
