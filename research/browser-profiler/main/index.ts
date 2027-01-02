@@ -111,16 +111,19 @@ export default class BrowserProfiler {
 
   public static findMissingPlugins(userAgentId: string, plugins: Plugin[]): string[] {
     const userAgentDir = this.userAgentDir(userAgentId);
-    // no plugins, needs to run
-    if (!Fs.existsSync(userAgentDir)) return plugins.map(x => x.id);
-
-    const profileFiles = Fs.readdirSync(userAgentDir);
+    const names = Fs.existsSync(userAgentDir)
+      ? Fs.readdirSync(userAgentDir, { withFileTypes: true })
+          .filter(file => file.isFile() && /\.json(\.gz)?$/.test(file.name))
+          .map(file => file.name.replace(/\.json(\.gz)?$/, ''))
+      : [];
+    const outputs = [...new Set(names)];
     const needsRerun: string[] = [];
     for (const plugin of plugins) {
-      const files = profileFiles.filter(x => x.startsWith(plugin.id));
-      if (files.length < plugin.outputFiles) {
-        needsRerun.push(plugin.id);
-      }
+      if (!plugin.pagesByAssignmentType.Individual.length) continue;
+      const count = outputs.filter(
+        name => name === plugin.id || name.startsWith(plugin.id + '--'),
+      ).length;
+      if (count < plugin.outputFiles) needsRerun.push(plugin.id);
     }
     return needsRerun;
   }
@@ -130,37 +133,8 @@ export default class BrowserProfiler {
     plugins: Plugin[],
     rerunPluginIds: string[],
   ): boolean {
-    const userAgentDir = this.userAgentDir(userAgentId);
-    // no plugins, needs to run
-    if (!Fs.existsSync(userAgentDir)) return true;
-
-    const profileFiles = Fs.readdirSync(userAgentDir);
-
-    // if we're re-reunning a specific set, only check that those all exist
-    if (rerunPluginIds.length) {
-      for (const pluginId of rerunPluginIds) {
-        const doesPluginAlreadyExist = profileFiles.some(x => x.startsWith(pluginId));
-        if (doesPluginAlreadyExist === false) {
-          console.log(
-            `FOUND PROFILE ${userAgentId}... rerunning plugins: ${rerunPluginIds.join(', ')}`,
-          );
-          return true;
-        }
-      }
-      return false;
-    }
-
-    const expectedFileCount = plugins.reduce((total, x) => x.outputFiles + total, 0);
-    if (profileFiles.length >= expectedFileCount) {
-      console.log(`FOUND ${userAgentId}... skipping`);
-      return false;
-    }
-
-    console.log(`FOUND CORRUPTED ${userAgentId}... RERUNNING`, {
-      filesCount: profileFiles.length,
-      expectedFileCount,
-    });
-    return true;
+    const missing = this.findMissingPlugins(userAgentId, plugins);
+    return missing.some(id => !rerunPluginIds.length || rerunPluginIds.includes(id));
   }
 }
 
