@@ -64,6 +64,7 @@ export default class MitmSocket
   public closedPromise = new Resolvable<Date>();
   public connectError?: string;
   public receivedEOF = false;
+  private relayFailed = false;
 
   protected logger: IBoundLog;
 
@@ -112,7 +113,7 @@ export default class MitmSocket
   }
 
   public isReusable(): boolean {
-    if (!this.socket || this.isClosing || !this.isConnected) return false;
+    if (this.relayFailed || !this.socket || this.isClosing || !this.isConnected) return false;
     return this.socket.writable && !this.socket.destroyed;
   }
 
@@ -266,6 +267,15 @@ export default class MitmSocket
       if (Array.isArray(message.certificateNames)) this.certificateNames = message.certificateNames;
       this.connectPromise?.resolve();
     } else if (status === 'error') {
+      const step = message['error-step'];
+      if (this.connectTime && (step === 'readErr' || step === 'writeErr')) {
+        // Error and closing travel on a separate pipe. Bytes already handed
+        // to the data socket still belong to the caller, even while paused.
+        this.errorTime = new Date();
+        this.relayFailed = true;
+        this.logger.info('MitmSocket.relayError', { step, host: this.connectOpts.host });
+        return;
+      }
       this.onError(message.error);
     } else if (status === 'eof') {
       this.receivedEOF = true;
@@ -276,7 +286,7 @@ export default class MitmSocket
     } else if (status === 'closing') {
       // A control message can overtake buffered response bytes. Let the data
       // socket deliver its own end before destroying it.
-      if (this.receivedEOF && this.socket && !this.socket.destroyed) return;
+      if ((this.receivedEOF || this.relayFailed) && !this.socket?.destroyed) return;
       setImmediate(this.close.bind(this));
     }
   }
