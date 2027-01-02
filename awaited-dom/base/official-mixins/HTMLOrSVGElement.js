@@ -1,0 +1,33 @@
+"use strict";
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.HTMLOrSVGElementConstantKeys = exports.HTMLOrSVGElementPropertyKeys = exports.awaitedHandler = exports.setState = exports.getState = void 0;
+const AwaitedHandler_1 = __importDefault(require("../AwaitedHandler"));
+const StateMachine_1 = __importDefault(require("../StateMachine"));
+// tslint:disable:variable-name
+({ getState: exports.getState, setState: exports.setState } = (0, StateMachine_1.default)());
+exports.awaitedHandler = new AwaitedHandler_1.default('HTMLOrSVGElement', exports.getState, exports.setState);
+class HTMLOrSVGElement {
+    get dataset() {
+        return exports.awaitedHandler.getProperty(this, 'dataset', false);
+    }
+    get nonce() {
+        return exports.awaitedHandler.getProperty(this, 'nonce', false);
+    }
+    get tabIndex() {
+        return exports.awaitedHandler.getProperty(this, 'tabIndex', false);
+    }
+    // methods
+    blur() {
+        return exports.awaitedHandler.runMethod(this, 'blur', []);
+    }
+    focus() {
+        return exports.awaitedHandler.runMethod(this, 'focus', []);
+    }
+}
+exports.default = HTMLOrSVGElement;
+exports.HTMLOrSVGElementPropertyKeys = ['dataset', 'nonce', 'tabIndex'];
+exports.HTMLOrSVGElementConstantKeys = [];
+//# sourceMappingURL=HTMLOrSVGElement.js.map
