@@ -65,6 +65,7 @@ export default class Server {
   private readonly routeMetaByRegexp: Map<RegExp, any> = new Map();
   private readonly tokenDigest: Buffer | null;
   private readonly host: string | undefined;
+  private readonly starting = new WeakSet<IAssignment>();
   private readonly history = new WeakMap<IAssignment, Session['requests']>();
   private readonly dataDir: string;
   private realDataDir: string;
@@ -309,30 +310,60 @@ export default class Server {
     const activeScraper = this.activeUsersById.get(userId);
     const assignment = activeScraper?.assignmentsById.get(assignmentId);
     if (!assignment) return sendJson(res, { message: 'Assignment not found' }, 500);
-    if (assignment.sessionId)
+    if (this.starting.has(assignment))
+      return sendJson(res, { message: 'Assignment is starting' }, 409);
+    if (assignment.sessionId && this.collect.getSession(assignment.sessionId))
       return sendJson(res, { message: 'Assignment already activated' }, 500);
 
-    const session = await this.collect.createSession(
-      assignment.type,
-      assignment.userAgentId,
-      assignment.userAgentString,
-    );
-    assignment.sessionId = session.id;
-    this.history.set(assignment, session.requests);
-    assignment.pagesByPlugin = session.generatePages();
-
-    session.onSavePluginProfile = (plugin: Plugin, data: any, filenameSuffix: string) => {
-      if (this.activeUsersById.get(userId) !== activeScraper) return;
-      const filename = `${plugin.id}${filenameSuffix ? `--${filenameSuffix}` : ''}`;
-      this.saveFile(
-        activeScraper,
-        [...assignmentDirParts(assignment), 'raw-data'],
-        `${filename}.json`,
-        data,
+    this.starting.add(assignment);
+    try {
+      const session = await this.collect.createSession(
+        assignment.type,
+        assignment.userAgentId,
+        assignment.userAgentString,
       );
-    };
+      // A replacement or finish can win while the listeners are starting.
+      if (
+        this.activeUsersById.get(userId) !== activeScraper ||
+        activeScraper.assignmentsById.get(assignmentId) !== assignment
+      ) {
+        await this.collect.deleteSession(session);
+        return sendJson(res, { message: 'Assignment superseded' }, 409);
+      }
+      try {
+        assignment.pagesByPlugin = session.generatePages();
+      } catch (error) {
+        await this.collect.deleteSession(session);
+        throw error;
+      }
+      assignment.sessionId = session.id;
+      this.history.set(assignment, session.requests);
+      session.onExpired = () => {
+        if (assignment.sessionId !== session.id) return;
+        delete assignment.sessionId;
+        delete assignment.pagesByPlugin;
+        // Request history remains available for download until replacement or finish.
+      };
 
-    sendJson(res, { assignment });
+      session.onSavePluginProfile = (plugin: Plugin, data: any, filenameSuffix: string) => {
+        if (
+          this.activeUsersById.get(userId) !== activeScraper ||
+          assignment.sessionId !== session.id
+        )
+          return;
+        const filename = `${plugin.id}${filenameSuffix ? `--${filenameSuffix}` : ''}`;
+        this.saveFile(
+          activeScraper,
+          [...assignmentDirParts(assignment), 'raw-data'],
+          `${filename}.json`,
+          data,
+        );
+      };
+
+      sendJson(res, { assignment });
+    } finally {
+      this.starting.delete(assignment);
+    }
   }
 
   private async downloadAssignmentProfiles(

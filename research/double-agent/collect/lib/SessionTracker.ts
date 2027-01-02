@@ -79,9 +79,10 @@ export default class SessionTracker {
     this.clearSessionExpiry(sessionId);
     const timeout = setTimeout(() => {
       console.warn('Session expired due to inactivity/ttl', sessionId);
-      this.deleteSession(sessionId).catch(error =>
-        console.log('Error closing expired session %s', sessionId, error),
-      );
+      const session = this.sessions.get(sessionId);
+      this.deleteSession(sessionId)
+        .then(() => session?.onExpired?.())
+        .catch(error => console.log('Error closing expired session %s', sessionId, error));
     }, ttlMs);
     timeout.unref();
     this.sessionExpiryById.set(sessionId, timeout);

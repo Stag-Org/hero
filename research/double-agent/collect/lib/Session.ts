@@ -25,6 +25,7 @@ export default class Session implements ISession {
   public readonly pluginsRun: Set<string> = new Set();
   public readonly requests: IRequestDetails[] = [];
   public userAgentString: string;
+  public onExpired?: () => void;
   public onSavePluginProfile: (plugin: Plugin, profile: any, filenameSuffix?: string) => void;
 
   public readonly sessionTracker: SessionTracker;
