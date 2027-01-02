@@ -223,9 +223,7 @@ export default class RequestSession
     }
 
     for (const handler of this.interceptorHandlers) {
-      if (handler.types && resourceType) {
-        if (handler.types.includes(resourceType)) return true;
-      }
+      if (matchesType(handler.types, resourceType, url)) return true;
       if (!handler.urls) continue;
       if (!handler.hasParsed) {
         handler.urls = handler.urls.map(x => {
@@ -258,8 +256,7 @@ export default class RequestSession
     for (const handler of this.interceptorHandlers) {
       const resourceType = ctx.resourceType;
       const isMatch =
-        (resourceType !== undefined && handler.types?.includes(resourceType)) ||
-        handler.urls?.some(x => url.match(x));
+        matchesType(handler.types, resourceType, ctx.url) || handler.urls?.some(x => url.match(x));
       if (
         isMatch &&
         handler.handlerFn &&
@@ -388,4 +385,19 @@ export function stringToRegex(str: string): RegExp {
   // every * is a wildcard (leading, mid-path or trailing); everything else matches literally (#195)
   const escaped = str.replace(/[-[/\]{}()*+?.,\\^$|#\s]/g, '\\$&').replace(/\\\*/g, '.*');
   return new RegExp(escaped);
+}
+
+function matchesType(
+  types: IResourceType[] | undefined,
+  type: IResourceType | undefined,
+  url: URL,
+): boolean {
+  if (!types) return false;
+  if (type && types.includes(type)) return true;
+  // Chrome reports favicons as Image or Other. Preserve the original type for other hooks.
+  return (
+    types.includes('Ico') &&
+    (!type || type === 'Image' || type === 'Other') &&
+    /\.ico$/i.test(url.pathname)
+  );
 }

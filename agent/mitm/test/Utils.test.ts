@@ -1,3 +1,4 @@
+import MitmRequestContext from '../lib/MitmRequestContext';
 import * as v8 from 'v8';
 import * as vm from 'vm';
 import RequestSession from '../handlers/RequestSession';
@@ -116,3 +117,31 @@ test('a rejected navigation notification is reported and later providers still r
   expect(session.logger.warn).toHaveBeenCalledWith('DocumentUserActivity.failed', { error });
   expect(next).toHaveBeenCalledTimes(1);
 });
+
+test.each([
+  ['https://sub.example.co.uk', 'https://www.example.co.uk', 'same-site'],
+  ['https://other.co.uk', 'https://www.example.co.uk', 'cross-site'],
+  ['https://example.org.attacker.test', 'https://example.org', 'cross-site'],
+  ['https://example.org', 'wss://example.org', 'same-origin'],
+  ['https://example.org', 'http://example.org', 'cross-site'],
+  ['https://example.org', 'https://example.org:8080', 'same-site'],
+  ['null', 'https://example.org', 'cross-site'],
+])('classify %s against %s', (origin, target, expected) => {
+  expect(MitmRequestContext.getOriginType(new URL(target), { origin })).toBe(expected);
+});
+test.each([
+  ['Image', '/favicon.ico?cache=1', true],
+  ['Other', '/assets/image.ICO', true],
+  ['Image', '/image.png?dir=favicon.ico', false],
+  ['Document', '/favicon.ico', false],
+])(
+  'icon interceptor agrees at request and response for %s %s',
+  async (resourceType, path, expected) => {
+    const session = Object.create(RequestSession.prototype);
+    session.hooks = [];
+    session.interceptorHandlers = [{ types: ['Ico'], handlerFn: () => true }];
+    const url = new URL(String(path), 'https://example.org');
+    expect(await session.willInterceptRequest(url, resourceType)).toBe(expected);
+    expect(await session.didHandleInterceptResponse({ url, resourceType }, {}, {})).toBe(expected);
+  },
+);
