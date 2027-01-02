@@ -126,6 +126,8 @@ export default class DomOverridesBuilder {
   }
   ${utilsScript.replaceAll('export function', 'function')};
   const utils = main(utilsInput);
+  // an earlier run already set up this global scope
+  if (!utils) return;
 
   const baseScriptInput = {...utilsInput, utils, TypeSerializer};
   

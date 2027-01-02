@@ -25,6 +25,12 @@ export function main({ hiddenKey: givenHiddenKey }: UtilsInput) {
   type SharedStorage = { ready: boolean; runBeforeScriptExecution?: () => void };
   const sharedStorage: SharedStorage = { ready: false };
 
+  // Make sure we run our logic only once. Asked before toString is replaced below: an earlier run's toString answers
+  // with its storage, where this run's own would answer with a new one.
+  if (getSharedStorage()?.ready) {
+    return;
+  }
+
   replaceFunction(Function.prototype, 'toString', (target, thisArg, argArray) => {
     // index, not .at(): a page can replace Array.prototype.at and see every toString call (#178)
     if (argArray[0] === hiddenKey) return sharedStorage;
@@ -39,11 +45,6 @@ export function main({ hiddenKey: givenHiddenKey }: UtilsInput) {
     } catch {
       return undefined;
     }
-  }
-
-  // Make sure we run our logic only once, see toString proxy for how this storage works.
-  if (getSharedStorage()?.ready) {
-    return;
   }
 
   // if (typeof module === 'object' && typeof module.exports === 'object') {
