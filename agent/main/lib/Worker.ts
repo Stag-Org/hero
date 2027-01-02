@@ -85,6 +85,16 @@ export class Worker extends TypedEventEmitter<IWorkerEvents> implements IWorker 
       };
     }
     const session = this.devtoolsSession;
+    this.onEventListenerAdded = event => {
+      if (event !== 'page-error') return;
+      this.onEventListenerAdded = undefined;
+      this.events.on(session, 'Runtime.exceptionThrown', ({ exceptionDetails }) => {
+        this.emit('page-error', { error: ConsoleMessage.exceptionToError(exceptionDetails) });
+      });
+      void session.send('Runtime.enable').catch(error => {
+        if (!this.closed) this.logger.warn('Worker.errorSubscription', { error });
+      });
+    };
     this.events.on(session, 'Inspector.targetReloadedAfterCrash', () => {
       this.isReady = this.initialize(parentNetworkManager).catch(err => err);
     });

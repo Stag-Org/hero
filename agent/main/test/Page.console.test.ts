@@ -58,6 +58,15 @@ describe('page console messages', () => {
     }
   }
 
+  it('reports uncaught exceptions with the page frame when subscribed', async () => {
+    await page.goto(server.emptyPage);
+    const pending = page.waitOn('page-error');
+    await page.evaluate("setTimeout(() => { throw new Error('fixture failure'); }, 0)");
+    const event = await pending;
+    expect(event.error.stack).toContain('fixture failure');
+    expect(event.frameId).toBe(page.mainFrame.frameId);
+  });
+
   it('relays nothing, and leaves the Console domain off, by default', async () => {
     const messages = collect(page);
     await page.goto(server.emptyPage);

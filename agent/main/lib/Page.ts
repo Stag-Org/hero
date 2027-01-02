@@ -50,6 +50,7 @@ import { Keyboard } from './Keyboard';
 import Mouse from './Mouse';
 import NetworkManager from './NetworkManager';
 import { Worker } from './Worker';
+import ConsoleMessage from './ConsoleMessage';
 import FileChooserOpenedEvent = Protocol.Page.FileChooserOpenedEvent;
 import JavascriptDialogClosedEvent = Protocol.Page.JavascriptDialogClosedEvent;
 import JavascriptDialogOpeningEvent = Protocol.Page.JavascriptDialogOpeningEvent;
@@ -127,6 +128,8 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
   private closeAttempt?: Promise<void>;
   private closePromise = createPromise();
   private readonly events = new EventSubscriber();
+  private reportingErrors = false;
+  private readonly attachedWorkers = new Set<Worker>();
 
   private waitTimeouts: { timeout: NodeJS.Timeout; reject: (reason?: any) => void }[] = [];
   private inputReady?: { loaderId: string; promise: Promise<void> };
@@ -206,6 +209,9 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
     );
     this.events.on(this.networkManager, 'websocket-frame', this.onWebsocketFrame.bind(this));
 
+    this.onEventListenerAdded = event => {
+      if (event === 'page-error' && !this.reportingErrors) this.reportErrors();
+    };
     browserContext.trackPage(this);
 
     this.isReady = this.initialize().catch(error => {
@@ -570,6 +576,38 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
     return Buffer.from(result.data, 'base64');
   }
 
+  private reportErrors(): void {
+    this.reportingErrors = true;
+    const session = this.devtoolsSession;
+    const frames = new Map<number, string>();
+    this.events.on(session, 'Runtime.executionContextCreated', ({ context }) => {
+      if (context.auxData?.frameId) frames.set(context.id, context.auxData.frameId);
+    });
+    this.events.on(session, 'Runtime.executionContextDestroyed', event =>
+      frames.delete(event.executionContextId),
+    );
+    this.events.on(session, 'Runtime.executionContextsCleared', () => frames.clear());
+    this.events.on(session, 'Runtime.exceptionThrown', ({ exceptionDetails }) => {
+      const id = frames.get(exceptionDetails.executionContextId ?? -1);
+      const frame = (id && this.framesManager.framesById.get(id)) || this.mainFrame;
+      if (frame)
+        this.emit('page-error', {
+          frameId: frame.frameId,
+          error: ConsoleMessage.exceptionToError(exceptionDetails),
+        });
+    });
+    void session.send('Runtime.enable').catch(error => {
+      if (!this.isClosed) this.logger.warn('Page.errorSubscription', { error });
+    });
+    for (const worker of this.attachedWorkers) this.forwardWorkerErrors(worker);
+  }
+
+  private forwardWorkerErrors(worker: Worker): void {
+    this.events.on(worker, 'page-error', ({ error }) => {
+      if (this.mainFrame) this.emit('page-error', { frameId: this.mainFrame.frameId, error });
+    });
+  }
+
   onWorkerAttached(
     devtoolsSession: DevtoolsSession,
     targetInfo: TargetInfo,
@@ -592,8 +630,10 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
     this.browserContext.onWorkerAttached(worker);
 
     this.events.on(worker, 'console', this.emit.bind(this, 'console'));
-    this.events.on(worker, 'page-error', this.emit.bind(this, 'page-error'));
+    this.attachedWorkers.add(worker);
+    if (this.reportingErrors) this.forwardWorkerErrors(worker);
     this.events.on(worker, 'close', () => {
+      this.attachedWorkers.delete(worker);
       if (this.workersById.get(targetId) === worker) this.workersById.delete(targetId);
     });
 
@@ -680,6 +720,7 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
     if (this.closePromise.isResolved) return;
     this.isClosing = true;
     this.isClosed = true;
+    this.attachedWorkers.clear();
     try {
       this.framesManager.close(closeError);
       this.networkManager.close();
