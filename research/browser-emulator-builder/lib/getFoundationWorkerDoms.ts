@@ -15,6 +15,20 @@ export default function getFoundationWorkerDoms(
   [operatingSystemId: string]: { [workerKind: string]: any };
 } {
   const result: { [operatingSystemId: string]: { [workerKind: string]: any } } = {};
+  for (const { osId, workerKind, path } of listFoundationWorkers(forBrowserId, profilesDir)) {
+    const { data } = JSON.parse(gunzipSync(Fs.readFileSync(path)).toString());
+    result[osId] ??= {};
+    result[osId][workerKind] = data;
+  }
+  return result;
+}
+
+/** The worker dumps getFoundationWorkerDoms reads. */
+export function listFoundationWorkers(
+  forBrowserId: string,
+  profilesDir: string,
+): { osId: string; workerKind: string; path: string }[] {
+  const result: { osId: string; workerKind: string; path: string }[] = [];
   if (!Fs.existsSync(profilesDir)) return result;
   for (const dirName of Fs.readdirSync(profilesDir)) {
     const [osId, browserId, features] = dirName.split('--');
@@ -22,10 +36,7 @@ export default function getFoundationWorkerDoms(
     if (browserId !== forBrowserId || !isRuntimeOs || features !== 'headless-devtools') continue;
     for (const workerKind of workerKinds) {
       const path = `${profilesDir}/${dirName}/browser-dom-environment--https-${workerKind}--1.json.gz`;
-      if (!Fs.existsSync(path)) continue;
-      const { data } = JSON.parse(gunzipSync(Fs.readFileSync(path)).toString());
-      result[osId] ??= {};
-      result[osId][workerKind] = data;
+      if (Fs.existsSync(path)) result.push({ osId, workerKind, path });
     }
   }
   return result;
