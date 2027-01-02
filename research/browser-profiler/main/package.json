@@ -13,7 +13,7 @@
     "profile:browserstack": "node --inspect -e 'require(\"./scripts/runBrowserstack.js\").default().catch(console.error)'",
     "profile:dom-browserstack": "node --inspect -e 'require(\"./scripts/runBrowserstackDoms.js\").default()'",
     "profile:self-hosted": "node -e 'require(\"./scripts/runSelfHosted.js\").default().catch(e => { console.error(e); process.exit(1); })'",
-    "profile:dom-local": "node --inspect -e 'require(\"./scripts/runLocalDoms.js\").default()'"
+    "profile:dom-local": "node --inspect -e \"require('./scripts/runLocalDoms.js').default()\""
   },
   "dependencies": {
     "@double-agent/collect": "2.0.0-alpha.41",
