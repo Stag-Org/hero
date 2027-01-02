@@ -5,5 +5,8 @@ export default function configureSessionDns(
   emulationProfile: IResolvedEmulationProfile,
   settings: IDnsSettings,
 ): void {
-  settings.dnsOverTlsConnection = undefined;
+  const provider = emulationProfile.dnsOverTlsProvider;
+  if (!provider) return;
+  const { host, servername, port } = provider;
+  settings.dnsOverTlsConnection = { host, servername, port: port ?? 853 };
 }
