@@ -55,6 +55,8 @@ describeWithBash('DoubleAgent server scripts (#231)', () => {
   test('deploy.sh stops the remote steps at the first failure', () => {
     const { calls } = runWithStubs('deploy.sh');
     expect(calls).toMatch(/set -e\n/);
+    expect(calls).toMatch(/pnpm run build[\s\S]*pm2 delete da[\s\S]*pm2 start/);
+    expect(calls).not.toContain('pm2 stop da');
   });
 
   test('run.sh stops only the DoubleAgent it started', () => {
@@ -96,6 +98,55 @@ test('a compiled file whose source is gone is removed from build/ (#232)', () =>
     expect(Fs.existsSync(Path.join(dir, 'build/analyze/lib/Kept.js'))).toBe(true);
     expect(Fs.existsSync(Path.join(dir, 'build/collect/public/page.js'))).toBe(true);
     expect(Fs.existsSync(Path.join(dir, 'build/node_modules/x/index.js'))).toBe(true);
+  } finally {
+    Fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a rebuild removes retired analyzer packages and environment overrides', () => {
+  const root = Fs.mkdtempSync(Path.join(Os.tmpdir(), 'da-incremental-'));
+  try {
+    const build = Path.join(root, 'build');
+    const plugin = Path.join(build, 'analyze', 'plugins', 'removed');
+    Fs.mkdirSync(plugin, { recursive: true });
+    Fs.writeFileSync(Path.join(plugin, 'package.json'), '{}');
+    Fs.writeFileSync(Path.join(plugin, 'index.js'), '');
+    Fs.writeFileSync(Path.join(root, '.env'), 'COLLECT_PORT=1234');
+    Fs.writeFileSync(Path.join(root, '.env.defaults'), 'COLLECT_PORT=1235');
+    const copy = require(script('alsoCopy.js'));
+    copy(root);
+    expect(Fs.existsSync(Path.join(build, '.env'))).toBe(true);
+    Fs.unlinkSync(Path.join(root, '.env'));
+    require(script('removeStaleBuild.js'))(root);
+    copy(root);
+    expect(Fs.existsSync(plugin)).toBe(false);
+    expect(Fs.existsSync(Path.join(build, '.env'))).toBe(false);
+    expect(Fs.readFileSync(Path.join(build, '.env.defaults'), 'utf8')).toBe('COLLECT_PORT=1235');
+  } finally {
+    Fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+test('local environment overrides are loaded when paths are imported directly', () => {
+  const dir = Fs.mkdtempSync(Path.join(Os.tmpdir(), 'da-paths-'));
+  try {
+    const config = Path.join(dir, 'config');
+    Fs.mkdirSync(config);
+    for (const name of ['paths.js', 'paths.json'])
+      Fs.copyFileSync(Path.resolve(__dirname, '..', name), Path.join(config, name));
+    Fs.writeFileSync(Path.join(dir, '.env'), 'DA_PROBES_DATA_DIR=local-output');
+    const env: NodeJS.ProcessEnv = {
+      ...process.env,
+      NODE_PATH: Path.resolve(__dirname, '..', 'node_modules'),
+    };
+    delete env.DA_PROBES_DATA_DIR;
+    const result = spawnSync(
+      process.execPath,
+      ['-p', "require('./config/paths.js').probesDataDir"],
+      { cwd: dir, env, encoding: 'utf8' },
+    );
+    expect(result.status, result.stderr).toBe(0);
+    expect(Fs.realpathSync(Path.dirname(result.stdout.trim()))).toBe(Fs.realpathSync(dir));
+    expect(Path.basename(result.stdout.trim())).toBe('local-output');
   } finally {
     Fs.rmSync(dir, { recursive: true, force: true });
   }

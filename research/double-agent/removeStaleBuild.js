@@ -15,7 +15,18 @@ function removeStaleBuild(sourceDir, buildDir = Path.join(sourceDir, 'build')) {
       const relativePath = Path.join(relativeDir, entry.name);
       if (entry.isDirectory()) {
         // installed packages, not compiled output
-        if (entry.name !== 'node_modules') walk(relativePath);
+        if (entry.name === 'node_modules') continue;
+        if (
+          relativeDir === Path.join('analyze', 'plugins') &&
+          !Fs.existsSync(Path.join(sourceDir, relativePath))
+        ) {
+          // The loader enumerates directories. Package metadata and nested
+          // outputs alone still make an obsolete package discoverable.
+          Fs.rmSync(Path.join(buildDir, relativePath), { recursive: true });
+          removed.push(relativePath);
+          continue;
+        }
+        walk(relativePath);
         continue;
       }
       const suffix = compiledSuffixes.find(x => entry.name.endsWith(x));
