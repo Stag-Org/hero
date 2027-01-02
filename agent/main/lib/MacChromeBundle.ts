@@ -1,6 +1,7 @@
 import Log from '@stag-org/commons/lib/Logger';
 import IBrowserEngine from '@stag-org/unblocked-specification/agent/browser/IBrowserEngine';
 import ChromeApp from '@stag-org/chrome-app';
+import { randomUUID } from 'node:crypto';
 import { execFile } from 'child_process';
 import { promises as Fs } from 'fs';
 import * as Path from 'path';
@@ -172,29 +173,68 @@ async function exists(path: string): Promise<boolean> {
   }
 }
 
+async function removeOwner(lockPath: string, owner: string): Promise<void> {
+  // Only the observed owner can be removed. A replacement directory will
+  // contain a different file, so rmdir cannot accidentally remove a successor.
+  try {
+    await Fs.unlink(Path.join(lockPath, owner));
+    await Fs.rmdir(lockPath);
+  } catch (error) {
+    if (!['ENOENT', 'ENOTEMPTY', 'EEXIST'].includes((error as NodeJS.ErrnoException).code ?? ''))
+      throw error;
+  }
+}
+
+async function recoverAbandonedLock(lockPath: string): Promise<void> {
+  try {
+    const stats = await Fs.lstat(lockPath);
+    if (!stats.isDirectory() || Date.now() - stats.mtimeMs <= staleLockMs) return;
+    const entries = await Fs.readdir(lockPath);
+    // Older versions used empty directories.
+    if (!entries.length) return await Fs.rmdir(lockPath);
+    const match = /^owner-([1-9]\d*)-[a-f0-9-]+$/.exec(entries[0]);
+    if (entries.length !== 1 || !match) return;
+    try {
+      process.kill(Number(match[1]), 0);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ESRCH')
+        await removeOwner(lockPath, entries[0]);
+    }
+  } catch (error) {
+    if (!['ENOENT', 'ENOTEMPTY', 'EEXIST'].includes((error as NodeJS.ErrnoException).code ?? ''))
+      throw error;
+  }
+}
+
 async function withLock(lockPath: string, fn: () => Promise<void>): Promise<void> {
   const waitUntil = Date.now() + lockWaitMs;
-  for (;;) {
-    try {
-      await Fs.mkdir(lockPath);
-      break;
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
-    }
-    const stats = await Fs.stat(lockPath).catch(() => null);
-    if (stats && Date.now() - stats.mtimeMs > staleLockMs) {
-      // left behind by a process that died while it held the lock
-      await Fs.rm(lockPath, { recursive: true, force: true });
-      continue;
-    }
-    if (Date.now() > waitUntil) {
-      throw new Error(`Timed out waiting for another process to release "${lockPath}"`);
-    }
-    await new Promise(resolve => setTimeout(resolve, 100));
-  }
+  const owner = `owner-${process.pid}-${randomUUID()}`;
+  // Publish a nonempty directory atomically. POSIX rename cannot overwrite
+  // a nonempty directory, even when two waiters finish recovery together.
+  const candidate = await Fs.mkdtemp(lockPath + '-');
+  let acquired = false;
   try {
+    await Fs.writeFile(Path.join(candidate, owner), '');
+    while (!acquired) {
+      if (await exists(lockPath)) await recoverAbandonedLock(lockPath);
+      if (!(await exists(lockPath))) {
+        try {
+          await Fs.rename(candidate, lockPath);
+          acquired = true;
+          break;
+        } catch (error) {
+          if (!['ENOTEMPTY', 'EEXIST'].includes((error as NodeJS.ErrnoException).code ?? ''))
+            throw error;
+        }
+      }
+      if (Date.now() > waitUntil) {
+        throw new Error(`Timed out waiting for another process to release "${lockPath}"`);
+      }
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
     await fn();
   } finally {
-    await Fs.rm(lockPath, { recursive: true, force: true });
+    if (acquired) await removeOwner(lockPath, owner);
+    else await Fs.rm(candidate, { recursive: true, force: true });
   }
 }
