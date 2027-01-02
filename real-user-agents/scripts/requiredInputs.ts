@@ -18,3 +18,17 @@ export function chromiumVersions(raw: unknown): string[] {
   if (!versions.length) throw new Error('No Chromium version tags found');
   return versions;
 }
+
+export function importConcurrency(raw: string | undefined): number {
+  if (!raw?.trim()) return 5;
+  const limit = Number(raw);
+  if (!Number.isSafeInteger(limit) || limit < 1)
+    throw new Error('BROWSERSTACK_PARALLEL must be a positive integer');
+  return limit;
+}
+
+export function requireTunnel(start: (callback: (error?: Error) => void) => void): Promise<void> {
+  return new Promise((resolve, reject) => {
+    start(error => (error ? reject(new Error('BrowserStack tunnel startup failed')) : resolve()));
+  });
+}
