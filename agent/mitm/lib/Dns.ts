@@ -29,6 +29,9 @@ export class Dns {
     if (this.requestSession?.upstreamProxyUrl && !this.requestSession.upstreamProxyUseSystemDns)
       return host;
     if (host === 'localhost' || net.isIP(host)) return host;
+    // a url's hostname has brackets around an IPv6 address
+    const ipv6 = host.match(/^\[(.*)\]$/)?.[1];
+    if (ipv6 && net.isIPv6(ipv6)) return ipv6;
 
     try {
       // get cached (or in process resolver)
