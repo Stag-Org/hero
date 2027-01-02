@@ -13,7 +13,7 @@ func ConfigureSocket(ttl int, windowSize int) func(network string, addr string, 
 		}
 		configErr := c.Control(func(fd uintptr) {
 			if ttl > 0 {
-				err := ConfigureTcpTtl(fd, ttl)
+				err := ConfigureTcpTtl(fd, network, ttl)
 				if err != nil {
 					log.Printf("Error setting IP_TTL. %#v", err)
 				}

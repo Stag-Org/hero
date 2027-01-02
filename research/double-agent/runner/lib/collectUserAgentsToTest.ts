@@ -54,8 +54,7 @@ async function collectUserAgentsToTest(
     let string = userAgent.pattern;
     if (userAgent.stablePatchVersions) {
       const patch = userAgent.stablePatchVersions[0];
-      const os = userAgent.uaClientHintsPlatformVersions[0];
-      string = UserAgent.parse(userAgent, patch, os);
+      string = UserAgent.parse(userAgent, patch);
     }
 
     const userAgentToTest = {

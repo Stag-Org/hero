@@ -112,6 +112,34 @@ describe('upstreamProxyIpMask', () => {
     expect(script).toContain('198.51.100.9');
   });
 
+  // the page scripts hold the locale's voices, so they can only be built once the locale is known (O12.12)
+  test.each([true, { localIp: '192.0.2.1', proxyIp: '192.0.2.2' }])(
+    'speech voices follow the locale of the proxy IP (webrtc: %j)',
+    async webrtc => {
+      const config = { ...defaultConfig, webrtc } as IBrowserEmulatorConfig;
+      const mask = { publicIp: '203.0.113.7', proxyIp: '198.51.100.9' };
+      const session = { upstreamProxyUrl: proxyUrl, upstreamProxyIpMask: mask };
+      const voicesScript = (emulator: BrowserEmulator): string => {
+        // @ts-expect-error: protected
+        const { script } = emulator.domOverridesBuilder.build('page');
+        const start = script.indexOf('newDocumentScript_speechSynthesis__getVoices');
+        expect(start).toBeGreaterThan(-1);
+        const end = script.indexOf('newDocumentScript_', start + 20);
+        return script.slice(start, end === -1 ? undefined : end);
+      };
+
+      BrowserEmulator.geoIpResolver = { lookup: () => munich };
+      const fromIp = await setUp({ ...session, localeFromIp: true }, config);
+      const { userAgentOption, locale } = fromIp.emulationProfile;
+      expect(locale).toMatch(/^de-DE/);
+      const german = await setUp({ ...session, userAgentOption, locale }, config);
+      const american = await setUp({ ...session, userAgentOption, locale: 'en-US' }, config);
+
+      expect(voicesScript(fromIp)).toBe(voicesScript(german));
+      expect(voicesScript(fromIp)).not.toBe(voicesScript(american));
+    },
+  );
+
   test('webrtc: false keeps the script out', async () => {
     expect(await pageScript(false)).not.toContain('newDocumentScript_webrtc');
   });

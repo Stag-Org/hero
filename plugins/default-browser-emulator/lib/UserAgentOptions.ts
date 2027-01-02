@@ -216,7 +216,7 @@ export default class UserAgentOptions {
       operatingSystemCleanName: cleanName(agent.operatingSystemName),
       operatingSystemVersion: { ...agent.operatingSystemVersion },
       uaClientHintsPlatformVersion,
-      string: UserAgent.parse(agent, patch, uaClientHintsPlatformVersion),
+      string: UserAgent.parse(agent, patch),
     } as IUserAgentOption;
 
     const parsed = this.parse(userAgent.string);
