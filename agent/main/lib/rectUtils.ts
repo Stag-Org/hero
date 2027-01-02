@@ -9,6 +9,17 @@ export function isPointWithinRect(point: IPoint, rect: IRect): boolean {
   return true;
 }
 
+export function intersectRects(a: IRect, b: IRect): IRect {
+  const x = Math.max(a.x, b.x);
+  const y = Math.max(a.y, b.y);
+  return {
+    x,
+    y,
+    width: Math.max(0, Math.min(a.x + a.width, b.x + b.width) - x),
+    height: Math.max(0, Math.min(a.y + a.height, b.y + b.height) - y),
+  };
+}
+
 export function isRectInViewport(
   rect: IRect,
   viewport: IViewportSize,

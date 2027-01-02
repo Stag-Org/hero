@@ -68,6 +68,10 @@ export default class Interactor implements IInteractionsHelper {
     });
   }
 
+  public get frameBounds(): Promise<IRect> | undefined {
+    return this.frame.parentId ? this.getFrameBounds() : undefined;
+  }
+
   public get doesBrowserAnimateScrolling(): boolean {
     return this.browserContext.browser.engine.doesBrowserAnimateScrolling ?? false;
   }
@@ -94,6 +98,7 @@ export default class Interactor implements IInteractionsHelper {
   public createPointInRect = rectUtils.createPointInRect;
   public createScrollPointForRect = rectUtils.createScrollPointForRect;
   public isRectInViewport = rectUtils.isRectInViewport;
+  public intersectRects = rectUtils.intersectRects;
 
   private preInteractionPaintStableStatus?: { isStable: boolean; timeUntilReadyMs?: number };
 
@@ -467,6 +472,18 @@ export default class Interactor implements IInteractionsHelper {
     const windowOffset = await this.frame.getWindowOffset();
     this.viewportSize = { width: windowOffset.innerWidth, height: windowOffset.innerHeight };
     return windowOffset;
+  }
+
+  private async getFrameBounds(): Promise<IRect> {
+    const [offset, size, root] = await Promise.all([
+      this.frame.getContainerOffset(),
+      this.frame.getWindowOffset(),
+      this.frame.page.mainFrame.getWindowOffset(),
+    ]);
+    return rectUtils.intersectRects(
+      { ...offset, width: size.innerWidth, height: size.innerHeight },
+      { x: 0, y: 0, width: root.innerWidth, height: root.innerHeight },
+    );
   }
 
   private async initializeViewport(isMainFrame: boolean): Promise<void> {

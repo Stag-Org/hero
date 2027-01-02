@@ -1,6 +1,7 @@
 import {
   IInteractionStep,
   InteractionCommand,
+  isMousePositionXY,
 } from '@stag-org/unblocked-specification/agent/interact/IInteractions';
 import Log from '@stag-org/commons/lib/Logger';
 import { IBoundLog } from '@stag-org/commons/interfaces/ILog';
@@ -197,7 +198,10 @@ describe('scroll', () => {
 
     expect(commands.length).toBeGreaterThan(2);
 
-    const scrolls = commands.filter(x => x.command === 'scroll');
+    // this element never comes into view, so a last step leaves it to the browser
+    const scrolls = commands.filter(
+      x => x.command === 'scroll' && isMousePositionXY(x.mousePosition),
+    );
     for (let i = 0; i < scrolls.length; i += 1) {
       const current = scrolls[i];
       const next = scrolls[i + 1];
@@ -259,4 +263,28 @@ test('move preserves explicit coordinates after scroll adjustment', async () => 
     }),
   );
   expect(commands.at(-1)?.mousePosition).toEqual([25, 47]);
+});
+
+test('samples click and move points from the visible part of a partly visible element', async () => {
+  const emulator = new HumanEmulator({ logger: log as IBoundLog });
+  for (const command of ['click', 'move'] as const) {
+    for (let i = 0; i < 50; i += 1) {
+      const commands: IInteractionStep[] = [];
+      await emulator.playInteractions(
+        [[{ command, mousePosition: ['document', ['querySelector', 'x']] }]],
+        async step => {
+          commands.push(step);
+        },
+        createInteractHelper({
+          // its center is in the 600px tall viewport, so it isn't scrolled
+          async lookupBoundingRect() {
+            return { elementTag: 'div', x: 50, y: 490, width: 100, height: 200 };
+          },
+        }),
+      );
+      const [, y] = commands.at(-1)!.mousePosition as [number, number];
+      expect(y).toBeGreaterThanOrEqual(490);
+      expect(y).toBeLessThan(600);
+    }
+  }
 });
