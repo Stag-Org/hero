@@ -38,6 +38,7 @@ export function main({ hiddenKey: givenHiddenKey }: UtilsInput) {
     if (typeof originalFn === 'string') return originalFn;
     return ReflectCached.apply(target, originalFn ?? thisArg, argArray);
   });
+  trackProxyInstances();
 
   function getSharedStorage(): SharedStorage | undefined {
     try {
@@ -312,7 +313,8 @@ function runAndInjectProxyInStack(target: any, thisArg: any, argArray: any, prox
   return wrapper[name]();
 }
 
-(function trackProxyInstances() {
+// Called by main() once it knows this is the first run: a later run would wrap the first one's replacement
+function trackProxyInstances(): void {
   if (typeof self === 'undefined') return;
   const descriptor = ObjectCached.getOwnPropertyDescriptor(self, 'Proxy');
   if (!descriptor) return;
@@ -336,7 +338,7 @@ function runAndInjectProxyInStack(target: any, thisArg: any, argArray: any, prox
 
   ObjectCached.defineProperty(self, 'Proxy', { ...descriptor, value: ProxyReplacement });
   toOriginalFn.set(ProxyReplacement, OriginalProxy);
-})();
+}
 
 /////// END TOSTRING  //////////////////////////////////////////////////////////////////////////////////////////////////
 

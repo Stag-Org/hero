@@ -119,6 +119,8 @@ const readMacScope = `(async () => {
   });
   return {
     barcodeDetector: typeof BarcodeDetector,
+    // Hero attaches to a service worker twice, and its second run must leave the first one's Proxy alone
+    proxySource: Proxy.toString(),
     notificationImage: 'image' in Notification.prototype,
     hevcFile: decoding.supported && decoding.powerEfficient,
     // WebCodecs is in windows and dedicated workers only. In a dedicated worker Chrome adds it (and the other
@@ -191,7 +193,12 @@ self.addEventListener('message', event => ${readMacScope}.then(x => event.source
   // On Windows it depends on the machine's GPU, so there every scope only has to agree with the page.
   const hasHevc =
     process.platform === 'win32' ? results.page.hevcFile : process.platform === 'darwin';
-  const mac = { barcodeDetector: 'function', notificationImage: false, hevcFile: hasHevc };
+  const mac = {
+    barcodeDetector: 'function',
+    proxySource: 'function Proxy() { [native code] }',
+    notificationImage: false,
+    hevcFile: hasHevc,
+  };
   expect(results.page).toEqual({
     ...mac,
     hevcDecoder: hasHevc,

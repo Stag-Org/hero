@@ -121,14 +121,17 @@ describe('session database directory', () => {
 
   it('allows other directories when the operator turns it on', async () => {
     const outside = Fs.mkdtempSync(Path.join(Os.tmpdir(), 'hero-outside-'));
-    Helpers.onClose(() => Fs.rmSync(outside, { recursive: true, force: true }));
     Core.allowSessionDbDirectoryOutsideDataDir = true;
     try {
       const { session } = await Session.create(
         { sessionDbDirectory: outside, sessionPersistence: false },
         core,
       );
-      Helpers.needsClosing.push(session!);
+      // in this order: Windows can't delete a database that is still open
+      Helpers.onClose(async () => {
+        await session.close();
+        Fs.rmSync(outside, { recursive: true, force: true });
+      });
       expect(session.db.path).toBe(Path.join(outside, `${session.id}.db`));
     } finally {
       Core.allowSessionDbDirectoryOutsideDataDir = false;
