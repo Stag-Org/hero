@@ -5,6 +5,9 @@ import Document from '@double-agent/collect/lib/Document';
 import UdpProbeServer from '@double-agent/collect/lib/UdpProbeServer';
 import { IProfileData } from './interfaces/IProfile';
 
+// the page saves about 2 seconds after it loads
+const maxPageTimeMs = 60e3;
+
 /**
  * Real Chrome switches to HTTP/3 with a site that advertises it (`alt-svc: h3`), on direct connections and with a
  * certificate from a public root. The page advertises HTTP/3 on the UDP probe port (STUN_PORT), requests a few
@@ -15,6 +18,9 @@ import { IProfileData } from './interfaces/IProfile';
 export default class Http3UpgradePlugin extends Plugin {
   private udpServer: Promise<UdpProbeServer | null>;
   private readonly pageTimeBySessionId = new Map<string, number>();
+  private readonly addressBySessionId = new Map<string, string>();
+  // sessions whose page was open at the same time as another session's from the same address
+  private readonly sharedAddressSessionIds = new Set<string>();
 
   public initialize() {
     const { stunPort } = Config.collect;
@@ -33,7 +39,26 @@ export default class Http3UpgradePlugin extends Plugin {
 
   public override async closeServersForSession(sessionId: string): Promise<void> {
     await super.closeServersForSession(sessionId);
+    this.forgetPage(sessionId);
+  }
+
+  private trackPage(sessionId: string, address: string): void {
+    const now = Date.now();
+    this.forgetPage(sessionId);
+    for (const [otherId, otherAddress] of this.addressBySessionId) {
+      if (otherAddress !== address) continue;
+      // a page that never saved (the browser left it) isn't open any more
+      if (now - this.pageTimeBySessionId.get(otherId) > maxPageTimeMs) continue;
+      this.sharedAddressSessionIds.add(otherId).add(sessionId);
+    }
+    this.pageTimeBySessionId.set(sessionId, now);
+    this.addressBySessionId.set(sessionId, address);
+  }
+
+  private forgetPage(sessionId: string): void {
     this.pageTimeBySessionId.delete(sessionId);
+    this.addressBySessionId.delete(sessionId);
+    this.sharedAddressSessionIds.delete(sessionId);
   }
 
   private advertise(ctx: IRequestContext): void {
@@ -41,7 +66,7 @@ export default class Http3UpgradePlugin extends Plugin {
   }
 
   private async loadPage(ctx: IRequestContext) {
-    this.pageTimeBySessionId.set(ctx.session.id, Date.now());
+    this.trackPage(ctx.session.id, addressOf(ctx.requestDetails.remoteAddress));
     this.advertise(ctx);
     const document = new Document(ctx);
     document.injectBodyTag(`
@@ -51,7 +76,9 @@ export default class Http3UpgradePlugin extends Plugin {
     // Chrome tries the alternative service on the requests after the one that advertised it
     for (let i = 0; i < 4; i += 1) {
       await new Promise(resolve => setTimeout(resolve, 500));
-      await fetch('${ctx.buildUrl('/resource')}?i=' + i, { cache: 'no-store' }).catch(() => null);
+      const url = new URL('${ctx.buildUrl('/resource')}');
+      url.searchParams.set('i', i);
+      await fetch(url.href, { cache: 'no-store' }).catch(() => null);
     }
     return fetch('${ctx.buildUrl('/save')}', { method: 'POST' });
   }
@@ -69,15 +96,25 @@ export default class Http3UpgradePlugin extends Plugin {
 
   private async save(ctx: IRequestContext) {
     const udpServer = await this.udpServer;
-    const remoteAddress = ctx.requestDetails.remoteAddress;
-    const address = remoteAddress.slice(0, remoteAddress.lastIndexOf(':')).replace(/^::ffff:/, '');
     const since = this.pageTimeBySessionId.get(ctx.session.id) ?? 0;
-    this.pageTimeBySessionId.delete(ctx.session.id);
-    const quicVersion = udpServer?.quicAttemptFrom(address, since);
-    const profile = ctx.session.getPluginProfileData<IProfileData>(this, {});
-    profile.https = { attempted: !!quicVersion, ...(quicVersion ? { quicVersion } : {}) };
-    ctx.session.savePluginProfileData(this, profile);
+    const isSharedAddress = this.sharedAddressSessionIds.has(ctx.session.id);
+    this.forgetPage(ctx.session.id);
+    const quicVersion = udpServer?.quicAttemptFrom(
+      addressOf(ctx.requestDetails.remoteAddress),
+      since,
+    );
+    // Unknown, so not saved: nothing listened for an attempt, or the attempt can be another session's
+    if (udpServer && !(quicVersion && isSharedAddress)) {
+      const profile = ctx.session.getPluginProfileData<IProfileData>(this, {});
+      profile.https = { attempted: !!quicVersion, ...(quicVersion ? { quicVersion } : {}) };
+      ctx.session.savePluginProfileData(this, profile);
+    }
     ctx.res.setHeader('content-type', 'text/plain');
     ctx.res.end('ok');
   }
+}
+
+// "1.2.3.4:5678" or "::ffff:1.2.3.4:5678" -> the address
+function addressOf(remoteAddress: string): string {
+  return remoteAddress.slice(0, remoteAddress.lastIndexOf(':')).replace(/^::ffff:/, '');
 }

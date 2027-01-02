@@ -102,3 +102,19 @@ test('recognizes a QUIC Initial packet', () => {
   stun.writeUInt32BE(0x2112a442, 4);
   expect(readQuicInitialVersion(stun)).toBeUndefined();
 });
+
+test("a local connection isn't compared with the public address an internet STUN server saw", () => {
+  const publicAddress = (candidate: string, connection: string): string =>
+    compareCandidates([srflx(candidate)], connection, () => undefined).publicAddress;
+  for (const connection of ['127.0.0.1', '192.168.1.20', '172.20.0.3', '10.0.0.4']) {
+    expect(publicAddress('203.0.113.5', connection)).toBe('none');
+  }
+  expect(publicAddress('2001:db8::5', '::1')).toBe('none');
+  expect(publicAddress('2001:db8::5', 'fd00::2')).toBe('none');
+  // DoubleAgent's own STUN server on the same network sees the local address
+  expect(publicAddress('192.168.1.20', '192.168.1.20')).toBe('matches-connection');
+  expect(publicAddress('192.168.1.21', '192.168.1.20')).toBe('differs-from-connection');
+  // a public connection still has to match
+  expect(publicAddress('192.168.1.20', '203.0.113.5')).toBe('differs-from-connection');
+  expect(publicAddress('172.32.0.1', '172.32.0.2')).toBe('differs-from-connection');
+});

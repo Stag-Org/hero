@@ -1,3 +1,5 @@
+import { BlockList, isIP } from 'net';
+
 export interface ICandidate {
   protocol: string;
   address: string;
@@ -35,6 +37,24 @@ export function addressOf(addressAndPort: string): string {
   return address.replace(/^::ffff:/, '');
 }
 
+const localAddresses = new BlockList();
+localAddresses.addSubnet('127.0.0.0', 8);
+localAddresses.addSubnet('10.0.0.0', 8);
+localAddresses.addSubnet('172.16.0.0', 12);
+localAddresses.addSubnet('192.168.0.0', 16);
+localAddresses.addSubnet('169.254.0.0', 16);
+localAddresses.addSubnet('100.64.0.0', 10);
+localAddresses.addAddress('::1', 'ipv6');
+localAddresses.addSubnet('fc00::', 7, 'ipv6');
+localAddresses.addSubnet('fe80::', 10, 'ipv6');
+
+// loopback, private and link-local addresses, which a server on the internet never sees
+function isLocalAddress(addressWithZone: string): boolean {
+  const address = addressWithZone.split('%')[0];
+  const family = isIP(address);
+  return !!family && localAddresses.check(address, family === 6 ? 'ipv6' : 'ipv4');
+}
+
 export function compareCandidates(
   candidateLines: string[],
   connectionAddress: string,
@@ -51,10 +71,17 @@ export function compareCandidates(
 
   const connectionKind = addressKind(connectionAddress);
   const reflexive = candidates.filter(x => x.type === 'srflx' && x.protocol === 'udp');
-  const sameFamily = reflexive.filter(x => addressKind(x.address) === connectionKind);
+  // A browser on DoubleAgent's own machine or network connects from a local address. What a STUN server on the
+  // internet reports for it is the router's public address: there is nothing to compare that with.
+  const isLocalConnection = isLocalAddress(connectionAddress);
+  const comparable = reflexive.filter(
+    x =>
+      addressKind(x.address) === connectionKind &&
+      (!isLocalConnection || isLocalAddress(x.address)),
+  );
   let publicAddress: 'matches-connection' | 'differs-from-connection' | 'none' = 'none';
-  if (sameFamily.length) {
-    publicAddress = sameFamily.every(x => x.address === connectionAddress)
+  if (comparable.length) {
+    publicAddress = comparable.every(x => x.address === connectionAddress)
       ? 'matches-connection'
       : 'differs-from-connection';
   }
