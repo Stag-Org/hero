@@ -91,3 +91,44 @@ test('emit a completed redirect before its failed destination', () => {
   expect(events).toEqual(['loaded:302', 'failed']);
   expect(internal.navigationRequestIdsToLoaderId.size).toBe(0);
 });
+
+test.each(['early', 'late', 'timer'])('redirect headers stay with their own hop (%s)', order => {
+  const manager = new NetworkManager(new EventEmitter() as any, logger as any);
+  const internal = manager as any;
+  const sent: any[] = [];
+  const enriched: string[] = [];
+  manager.on('resource-will-be-requested', ({ resource }) => sent.push(resource));
+  manager.on('resource-was-requested', ({ resource }) => enriched.push(resource.url!.pathname));
+  const extra = (value: string) =>
+    internal.onNetworkRequestWillBeSentExtraInfo({
+      requestId: 'chain',
+      headers: { 'x-hop': value },
+    });
+  const begin = (path: string) =>
+    internal.onNetworkRequestWillBeSent({
+      requestId: 'chain',
+      frameId: 'f',
+      wallTime: 1,
+      timestamp: 1,
+      type: 'Document',
+      loaderId: 'chain',
+      request: { url: 'https://example.test/' + path, method: 'GET', headers: {} },
+      redirectResponse:
+        path === 'b' ? { url: 'https://example.test/a', status: 302, headers: {} } : undefined,
+      redirectHasExtraInfo: path === 'b',
+    });
+  begin('a');
+  if (order === 'timer') internal.doEmitResourceRequested('chain');
+  if (order !== 'late') extra('first');
+  if (order === 'early') extra('second');
+  begin('b');
+  if (order === 'timer') internal.doEmitResourceRequested('chain');
+  if (order === 'late') extra('first');
+  if (order !== 'early') extra('second');
+  internal.onLoadingFailed({ requestId: 'chain', timestamp: 2, errorText: 'end' });
+  expect(sent.map(hop => [hop.url.pathname, hop.requestHeaders['x-hop']])).toEqual([
+    ['/a', 'first'],
+    ['/b', 'second'],
+  ]);
+  if (order === 'timer') expect(enriched).toEqual(['/a', '/b']);
+});
