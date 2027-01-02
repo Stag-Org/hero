@@ -200,4 +200,111 @@ customElements.define('x-inner', class extends HTMLElement {
     ]);
     expect(heading.value).toBe('outer');
   });
+
+  const headingPath: IJsPath = [
+    'document',
+    ['querySelector', '#outer'],
+    'shadowRoot',
+    ['querySelector', 'h2'],
+    'textContent',
+  ];
+
+  it('answers two queries of the same closed root made together', async () => {
+    server.setRoute('/closed.html', (req, res) => {
+      res.end(`<body><x-outer id="outer"></x-outer>${elements}</body>`);
+    });
+    await page.goto(`${server.baseUrl}/closed.html`);
+    await page.waitForLoad('DomContentLoaded');
+    const headings = await Promise.all([
+      page.mainFrame.jsPath.exec<string>(headingPath),
+      page.mainFrame.jsPath.exec<string>(headingPath),
+      page.mainFrame.jsPath.exec<string>(headingPath),
+    ]);
+    expect(headings.map(x => x.value)).toEqual(['outer', 'outer', 'outer']);
+  });
+
+  it("keeps a check's handles while another frame's check finishes", async () => {
+    server.setRoute('/child.html', (req, res) => {
+      res.end(`<body><x-outer id="outer"></x-outer>${elements}</body>`);
+    });
+    server.setRoute('/parent.html', (req, res) => {
+      res.end(`<body><x-outer id="outer"></x-outer><iframe src="/child.html"></iframe>${elements}`);
+    });
+    await page.goto(`${server.baseUrl}/parent.html`);
+    await page.waitForLoad('AllContentLoaded');
+    const child = page.frames.find(x => x.parentId)!;
+    await child.waitForLoad({ loadStatus: 'DomContentLoaded' });
+    const { shadowRoots } = page.framesManager;
+    const note = `ShadowRoots.noteHost(document.querySelector('#outer'))`;
+    for (const frame of [page.mainFrame, child]) {
+      await frame.evaluate(note, { isolateFromWebPageEnvironment: true });
+    }
+
+    // the whole check of the parent frame runs while the child's check waits to describe its host
+    const session = child.devtoolsSession;
+    const send = session.send.bind(session) as (...args: unknown[]) => Promise<any>;
+    let parentCheck: Promise<number> | undefined;
+    vi.spyOn(session, 'send').mockImplementation((async (...args: unknown[]) => {
+      if (args[0] === 'DOM.describeNode' && !parentCheck) {
+        parentCheck = shadowRoots.checkHosts(page.mainFrame);
+        await parentCheck;
+      }
+      return send(...args);
+    }) as any);
+    try {
+      expect(await shadowRoots.checkHosts(child)).toBe(1);
+      expect(await parentCheck).toBe(1);
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
+  it('checks a host again once it is back in the document', async () => {
+    server.setRoute('/closed.html', (req, res) => {
+      res.end(`<body><x-outer id="outer"></x-outer>${elements}</body>`);
+    });
+    await page.goto(`${server.baseUrl}/closed.html`);
+    await page.waitForLoad('DomContentLoaded');
+    const { shadowRoots } = page.framesManager;
+    const isolated = { isolateFromWebPageEnvironment: true };
+    await page.mainFrame.evaluate(
+      `window.host = document.querySelector('#outer');
+       ShadowRoots.noteHost(host);
+       host.remove();`,
+      isolated,
+    );
+    expect(await shadowRoots.checkHosts(page.mainFrame)).toBe(0);
+    // the recorder notes a host each time it is inserted
+    await page.mainFrame.evaluate(
+      `document.body.append(host); ShadowRoots.noteHost(host);`,
+      isolated,
+    );
+    expect(await shadowRoots.checkHosts(page.mainFrame)).toBe(1);
+  });
+
+  it('checks a host again once its element is defined', async () => {
+    server.setRoute('/late.html', (req, res) => {
+      res.end(`<body><x-outer id="outer"></x-outer></body>`);
+    });
+    await page.goto(`${server.baseUrl}/late.html`);
+    await page.waitForLoad('DomContentLoaded');
+    const { shadowRoots } = page.framesManager;
+    const isolated = { isolateFromWebPageEnvironment: true };
+    await page.mainFrame.evaluate(
+      `ShadowRoots.noteHost(document.querySelector('#outer'))`,
+      isolated,
+    );
+    expect(await shadowRoots.checkHosts(page.mainFrame)).toBe(0);
+    // an element that stays undefined is not described on every check
+    expect(await page.mainFrame.evaluate(`ShadowRoots.takeHosts().length`, isolated)).toBe(0);
+    await page.evaluate(
+      `customElements.define('x-outer', class extends HTMLElement {
+        constructor() {
+          super();
+          this.attachShadow({ mode: 'closed' }).innerHTML = '<h2>late</h2>';
+        }
+      })`,
+    );
+    expect(await shadowRoots.checkHosts(page.mainFrame)).toBe(1);
+  });
 });

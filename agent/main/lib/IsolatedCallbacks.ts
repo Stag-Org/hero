@@ -89,17 +89,17 @@ export default class IsolatedCallbacks extends TypedEventEmitter<IConsoleEvents>
         frameIds = new Map();
         this.frameIdByContext.set(devtoolsSession, frameIds);
       }
-      if (frameIds.get(executionContextId) === frame.id) return;
+      // A new renderer process can reuse the previous one's context id, and an earlier attempt can have failed, so
+      // ask the world itself whether it has the binding
+      const isKnownContext = frameIds.get(executionContextId) === frame.id;
+      if (isKnownContext && (await this.flushQueue(devtoolsSession, executionContextId))) return;
       frameIds.set(executionContextId, frame.id);
 
       await devtoolsSession.send('Runtime.addBinding', {
         name: this.bindingName,
         executionContextId,
       });
-      await devtoolsSession.send('Runtime.evaluate', {
-        expression: `(() => { const queue = window[${JSON.stringify(this.queueName)}]; if (queue) queue.flush(); })()`,
-        contextId: executionContextId,
-      });
+      await this.flushQueue(devtoolsSession, executionContextId);
     } catch (error) {
       if (error instanceof CanceledPromiseError) return;
       const message = String((error as Error | undefined)?.message ?? '');
@@ -113,6 +113,21 @@ export default class IsolatedCallbacks extends TypedEventEmitter<IConsoleEvents>
       }
       this.logger.warn('IsolatedCallbacks.installError', { error, frameId: frame.id });
     }
+  }
+
+  /**
+   * Delivers the calls a world has queued. Resolves false if the world has no binding to deliver them with.
+   */
+  private async flushQueue(devtoolsSession: DevtoolsSession, contextId: number): Promise<boolean> {
+    const { result } = await devtoolsSession.send('Runtime.evaluate', {
+      expression: `(() => {
+        if (typeof window[${JSON.stringify(this.bindingName)}] !== 'function') return false;
+        window[${JSON.stringify(this.queueName)}]?.flush();
+        return true;
+      })()`,
+      contextId,
+    });
+    return result?.value === true;
   }
 }
 
