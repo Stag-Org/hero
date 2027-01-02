@@ -162,6 +162,8 @@ class ControlRunner extends PageRunner {
       flatten: true,
     }));
     await cdp.send('Page.enable', {}, this.sessionId);
+    // for the status of the pages it opens
+    await cdp.send('Network.enable', {}, this.sessionId);
     const { frameTree } = await cdp.send('Page.getFrameTree', {}, this.sessionId);
     this.frameId = frameTree.frame.id;
   }
@@ -174,8 +176,16 @@ class ControlRunner extends PageRunner {
     const { cdp, sessionId } = this;
     if (!this.hasNavigated || page.url !== (await this.currentUrl())) {
       const loaded = cdp.waitForEvent('Page.loadEventFired', sessionId, pageTimeoutMs);
+      const responded = cdp.waitForEvent<{ response: { status: number } }>(
+        'Network.responseReceived',
+        sessionId,
+        pageTimeoutMs,
+        (x: any) => x.type === 'Document' && x.frameId === this.frameId,
+      );
       const { errorText } = await cdp.send('Page.navigate', { url: page.url }, sessionId);
       if (errorText) throw new Error(errorText);
+      const { status } = (await responded).response;
+      if (status >= 400) throw new Error(`status ${status}`);
       await loaded;
     }
     this.hasNavigated = true;

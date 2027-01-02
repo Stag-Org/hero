@@ -93,7 +93,7 @@ describeSuite('DoubleAgent pool', () => {
       const summary = [
         `DoubleAgent pool: ${report.sessions} Hero sessions as ${profileId}, Chrome ${report.chrome}`,
         `Fingerprints: ${fingerprints.distinct} distinct of ${fingerprints.collected}; the most common is ` +
-          `${Math.round(fingerprints.largestShare * 100)}% of collected observations; DoubleAgent over-time score ${fingerprints.doubleAgentScore}`,
+          `${Math.round(fingerprints.largestShare * 100)}% of collected observations; DoubleAgent over-time score ${fingerprints.doubleAgentScore ?? 'unavailable'}`,
         `TLS: ${tls.distinctJa4} JA4 across ${tls.collected} sessions. HTTP/2: ${http2.distinctAkamai} Akamai fingerprints across ${http2.collected}`,
         pacing.recordedSessions !== report.sessions || !pacing.recordedSessions
           ? `Pacing unavailable. Request logs cover ${pacing.recordedSessions} of ${report.sessions} sessions.`
@@ -123,4 +123,14 @@ describeSuite('DoubleAgent pool', () => {
     expect(report.tls.distinctJa4).toBe(1);
     expect(report.http2.distinctAkamai).toBe(1);
   });
+});
+
+test('a pool without sessions has no score', () => {
+  const report = analyzePool(Path.join(Os.tmpdir(), 'hero-no-pool-' + randomUUID()));
+  expect(report.sessions).toBe(0);
+  expect(report.fingerprints.doubleAgentScore).toBeNull();
+});
+
+test("the WebRTC page uses DoubleAgent's own STUN server", () => {
+  expect(Config.collect.stunPort).toBeGreaterThan(0);
 });

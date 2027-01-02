@@ -23,8 +23,9 @@ export interface IPoolReport {
     distinct: number;
     // the share of sessions with the most common fingerprint (DoubleAgent flags more than 25%)
     largestShare: number;
-    // DoubleAgent's own over-time score: the lowest human score of any session (100 = no session flagged)
-    doubleAgentScore: number;
+    // DoubleAgent's own over-time score: the lowest human score of any session (100 = no session flagged).
+    // Null when no session had data to score
+    doubleAgentScore: number | null;
   };
   tls: { collected: number; distinctJa4: number };
   http2: { collected: number; distinctAkamai: number };
@@ -121,7 +122,8 @@ export function analyzePool(dataDir: string): IPoolReport {
       largestShare: fingerprintsCollected
         ? round(Math.max(...fingerprintCounts.values()) / fingerprintsCollected)
         : 0,
-      doubleAgentScore: round(doubleAgentScore),
+      doubleAgentScore:
+        fingerprintsCollected || tlsCollected || http2Collected ? round(doubleAgentScore) : null,
     },
     tls: { collected: tlsCollected, distinctJa4: ja4s.size },
     http2: { collected: http2Collected, distinctAkamai: akamais.size },
