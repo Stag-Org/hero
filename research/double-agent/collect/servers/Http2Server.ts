@@ -204,10 +204,10 @@ export default class Http2Server extends BaseServer {
               remoteWindowSize: session.state.remoteWindowSize,
             },
           });
-          stream.on('streamClosed', code => {
+          stream.on('close', () => {
             activity.push({
               type: 'streamClosed',
-              data: { code, remoteWindowSize: session.state?.remoteWindowSize },
+              data: { code: stream.rstCode, remoteWindowSize: session.state?.remoteWindowSize },
             });
           });
           stream.on('trailers', (trailers, trailerFlags) => {
@@ -297,4 +297,6 @@ function exposeSocketDetails(session: http2.ServerHttp2Session, tlsSocket: TLSSo
   socket.encrypted = true;
   socket.alpnProtocol = tlsSocket.alpnProtocol;
   socket.servername = (tlsSocket as any).servername;
+  // the session read this from the JSStreamSocket when it was created; originSet is undefined without it
+  Object.defineProperty(session, 'encrypted', { value: true });
 }

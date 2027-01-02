@@ -112,3 +112,9 @@ test('a hint the reference sends that is missing is flagged', () => {
     'matchesJs:sec-ch-ua-form-factors:BooleanCheck',
   ]);
 });
+
+test("the script's POST /save keeps the name the saved probes have", () => {
+  const tested = clone(reference);
+  tested.data.headers[2] = { ...tested.data.headers[2], method: 'POST', resourceType: 'Fetch' };
+  expect(scoreAgainst(HttpUaHints, 'http-ua-hints', [reference], tested)).toEqual([]);
+});

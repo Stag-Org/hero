@@ -48,7 +48,9 @@ export default async function extractRequestDetails(
     headers: rawHeaders.map((x) => cleanUrl(x, session.id)),
     domainType: getDomainType(requestUrl),
     secureDomain: ['https', 'tls', 'http2'].includes(server.protocol),
-    resourceType: overrideResourceType ?? getResourceType(req.method, requestUrl.pathname),
+    resourceType:
+      overrideResourceType ??
+      getResourceType(req.method, requestUrl.pathname, req.headers['content-type']),
   };
 
   // if origin sent, translate into origin type
@@ -96,7 +98,11 @@ function readBody(
   });
 }
 
-export function getResourceType(httpMethod: string, pathname: string): ResourceType {
+export function getResourceType(
+  httpMethod: string,
+  pathname: string,
+  contentType?: string,
+): ResourceType {
   if (httpMethod === 'OPTIONS') {
     return ResourceType.Preflight;
   }
@@ -134,6 +140,10 @@ export function getResourceType(httpMethod: string, pathname: string): ResourceT
   }
   if (pathname.includes('axios') || pathname.endsWith('.json')) {
     return ResourceType.XHR;
+  }
+  // a page can't post JSON: a script did (eg the plugins' /save)
+  if (httpMethod === 'POST' && contentType?.startsWith('application/json')) {
+    return ResourceType.Fetch;
   }
   return ResourceType.Document;
 }
