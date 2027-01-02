@@ -28,7 +28,7 @@ export default function modifyHeaders(
       if (lower === 'connection') hasKeepAlive = true;
 
       if (isNative) {
-        newHeaders[header] = value;
+        newHeaders[header] = nativeHeaderValue(lower, value, userAgentData);
         continue;
       }
       if (lower === 'user-agent') {
@@ -73,7 +73,7 @@ export default function modifyHeaders(
     // Overwrite was here to fix wrong behaviour in chrome headless mode, but this appears to have been
     // fixed for a while, and was actually causing issues. (https://github.com/ulixee/unblocked/issues/57)
     if (isNative) {
-      // keep Chrome's value
+      if (value !== undefined) value = nativeHeaderValue(lowerName, value, userAgentData);
     } else if (lowerName === 'accept-language') {
       // value = `${locale};q=0.9`;
       // if header is an Sec- header, trust Chrome
@@ -131,7 +131,7 @@ export default function modifyHeaders(
 
     // Client hints missing from the collected order still need the session's values.
     const clientHint = isNative
-      ? undefined
+      ? nativeHeaderValue(lowerHeader, headers[header], userAgentData)
       : (clientHintHeaderValue(lowerHeader, userAgentData) ??
         deviceHintHeaderValue(lowerHeader, emulationProfile));
     headerList.splice(insertAt, 0, [header, clientHint ?? headers[header]]);
@@ -142,6 +142,19 @@ export default function modifyHeaders(
 
   resource.requestHeaders = newHeaders;
   return true;
+}
+
+/**
+ * Chrome's own value. A request Hero makes itself (hero.request) leaves its client hints empty for the emulator to
+ * fill in; Chrome never sends an empty one.
+ */
+function nativeHeaderValue(
+  lowerName: string,
+  value: string | string[],
+  userAgentData: IUserAgentData | null,
+): string | string[] {
+  if (value !== '') return value;
+  return clientHintHeaderValue(lowerName, userAgentData) ?? value;
 }
 
 function getResourceHeaderDefaults(

@@ -1,8 +1,10 @@
 import { pickRandom } from '@stag-org/commons/lib/utils';
 import IDeviceProfile from '@stag-org/unblocked-specification/plugin/IDeviceProfile';
+import IEmulationProfile from '@stag-org/unblocked-specification/plugin/IEmulationProfile';
 import IUserAgentOption from '@stag-org/unblocked-specification/plugin/IUserAgentOption';
 import { IBoundLog } from '@stag-org/commons/interfaces/ILog';
 import { randomBytes } from 'crypto';
+import { isDeepStrictEqual } from 'util';
 import {
   applyDevice,
   getDevice,
@@ -92,6 +94,26 @@ export default function configureDeviceProfile(
     session.logger?.info('DeviceProfile.replacedLegacyDevice', { deviceId: device.id });
   }
   return hardware;
+}
+
+/**
+ * A session can restore a user profile with a user agent of another operating system. The saved device (with its GPU
+ * values and screen) doesn't exist there, so the session picks a new one. A `deviceId` alone is the caller's choice.
+ */
+export function dropDeviceOfOtherSystem(emulationProfile: IEmulationProfile<any>): void {
+  const { deviceProfile, userAgentOption } = emulationProfile;
+  if (!deviceProfile?.deviceId || !deviceProfile.webGlParameters) return;
+  const device = getDevice(deviceProfile.deviceId);
+  if (!device || device.operatingSystem === userAgentOption?.operatingSystemCleanName) return;
+
+  const { rtt, videoDevice, viewport } = deviceProfile;
+  // a copy: the caller can use the profile for other sessions
+  emulationProfile.deviceProfile = { rtt, videoDevice };
+  if (isDeepStrictEqual(emulationProfile.viewport, viewport)) emulationProfile.viewport = undefined;
+  emulationProfile.logger?.info('DeviceProfile.replacedDeviceOfOtherSystem', {
+    deviceId: deviceProfile.deviceId,
+    operatingSystem: userAgentOption?.operatingSystemCleanName,
+  });
 }
 
 function chooseDevice(deviceProfile: IDeviceProfile, session: IDeviceSession): IDevice | undefined {

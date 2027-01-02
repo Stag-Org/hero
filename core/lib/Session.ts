@@ -754,6 +754,11 @@ export default class Session
     options.showChromeInteractions ??= options.showChrome;
 
     const { userProfile, userAgent } = options;
+    // a userAgent that isn't the profile's own replaces it (eg, to update the browser version)
+    const isProfileUserAgent =
+      !userAgent ||
+      userAgent === userProfile?.userAgentString ||
+      userAgent === userProfile?.userAgent?.string;
     const customEmulatorConfig: IEmulatorOptions = {
       userAgentSelector: userAgent ?? userProfile?.userAgentString,
     };
@@ -774,7 +779,7 @@ export default class Session
       deviceProfile: userProfile?.deviceProfile,
       id: this.id,
       commandMarker: this.commands,
-      userAgentOption: userProfile?.userAgent,
+      userAgentOption: isProfileUserAgent ? userProfile?.userAgent : undefined,
       plugins: options.unblockedPlugins,
       pluginConfigs: options.pluginConfigs,
     });
@@ -1080,6 +1085,8 @@ export default class Session
     return {
       sessionId: this.id,
       ...this.options,
+      // with the IPs the emulator looked up
+      upstreamProxyIpMask: this.emulationProfile.upstreamProxyIpMask,
       viewport,
       locale,
       timezoneId,

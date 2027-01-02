@@ -51,7 +51,9 @@ import { configureBrowserLaunchArgs } from './lib/helpers/configureBrowserLaunch
 import configureFontSet from './lib/helpers/configureFontSet';
 import loadDomOverrides from './lib/loadDomOverrides';
 import DomOverridesBuilder from './lib/DomOverridesBuilder';
-import configureDeviceProfile from './lib/helpers/configureDeviceProfile';
+import configureDeviceProfile, {
+  dropDeviceOfOtherSystem,
+} from './lib/helpers/configureDeviceProfile';
 import { IDeviceHardware } from './lib/Devices';
 import configureHttp2Session from './lib/helpers/configureHttp2Session';
 import lookupPublicIp from './lib/helpers/lookupPublicIp';
@@ -96,8 +98,11 @@ export interface IEmulatorOptions {
 }
 
 let hasWarnedAboutProxyIp = false;
-// when the host's own public IP could not be looked up, don't hold up every new session retrying
-let hostPublicIpLookupFailedAt = 0;
+// when a service could not look up the host's own public IP, don't hold up every new session retrying it
+const hostPublicIpLookupsByService = new Map<
+  string | undefined,
+  { failedAt?: number; succeededAt?: number }
+>();
 const hostPublicIpRetryDelayMs = 5 * 60e3;
 
 const allEnabled = Object.values(InjectedScript).reduce((acc, value) => {
@@ -321,9 +326,15 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
 
   public async onHttpAgentInitialized(agent: IHttpSocketAgent): Promise<void> {
     const profile = this.emulationProfile;
-    const upstreamProxyIpMask = profile.upstreamProxyIpMask;
-    if (upstreamProxyIpMask && profile.upstreamProxyUrl) {
-      upstreamProxyIpMask.publicIp ??= await lookupPublicIp(upstreamProxyIpMask.ipLookupService);
+    // `webrtc: false` turns the script off, and the caller's own arguments replace the looked-up ones
+    const webRtcConfig = this.config[InjectedScript.WEBRTC];
+    if (profile.upstreamProxyIpMask && profile.upstreamProxyUrl) {
+      // a copy: the caller can use one object for many sessions, which each have their own IPs
+      const upstreamProxyIpMask = { ...profile.upstreamProxyIpMask };
+      profile.upstreamProxyIpMask = upstreamProxyIpMask;
+      upstreamProxyIpMask.publicIp ??= await lookupHostPublicIp(
+        upstreamProxyIpMask.ipLookupService,
+      );
       upstreamProxyIpMask.proxyIp ??= await lookupPublicIp(
         upstreamProxyIpMask.ipLookupService,
         agent,
@@ -341,10 +352,15 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
       this.logger.info('PublicIp Lookup', {
         ...upstreamProxyIpMask,
       });
-      this.domOverridesBuilder.add(InjectedScript.WEBRTC, {
-        localIp: upstreamProxyIpMask.publicIp,
-        proxyIp: upstreamProxyIpMask.proxyIp,
-      });
+      if (webRtcConfig !== false && typeof webRtcConfig !== 'object') {
+        this.domOverridesBuilder.add(InjectedScript.WEBRTC, {
+          localIp: upstreamProxyIpMask.publicIp,
+          proxyIp: upstreamProxyIpMask.proxyIp,
+        });
+      }
+    }
+    if (webRtcConfig && typeof webRtcConfig === 'object') {
+      this.domOverridesBuilder.add(InjectedScript.WEBRTC, webRtcConfig);
     }
 
     await this.checkUpstreamProxyExit(agent);
@@ -558,6 +574,8 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
     const wantsGeolocation = this.isGeolocationFromIpEnabled() && !profile.geolocation;
     if (!resolver || !(wantsTimezone || wantsLocale || wantsGeolocation)) return;
 
+    const ipLookupService = profile.upstreamProxyIpMask?.ipLookupService;
+    const startedAt = Date.now();
     // set as soon as it is known, for the warning when the location lookup fails
     let foundPublicIp: string | undefined;
     let lookup: { publicIp: string; location: IGeoIpLocation | null };
@@ -571,8 +589,8 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
       const publicIp = foundPublicIp;
       // If the host's own IP can't be looked up (or the lookup hangs), don't make each of the next
       // sessions wait for it as well.
-      if (!publicIp && !profile.upstreamProxyUrl && !isHostPublicIpLookupPaused()) {
-        hostPublicIpLookupFailedAt = Date.now();
+      if (!publicIp && !profile.upstreamProxyUrl && !isHostPublicIpLookupPaused(ipLookupService)) {
+        pauseHostPublicIpLookup(ipLookupService, startedAt);
       }
       this.logger.warn(
         wantsTimezone
@@ -660,7 +678,9 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
   }
 
   private isLocaleDefaulted(): boolean {
-    return !!this.#defaultedLocale && this.emulationProfile.locale === this.#defaultedLocale;
+    const { locale } = this.emulationProfile;
+    // native mode starts without one: Chrome's own
+    return !locale || locale === this.#defaultedLocale;
   }
 
   private isLocaleFromIpEnabled(): boolean {
@@ -710,11 +730,11 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
 
     if (upstreamProxyIpMask?.publicIp) return upstreamProxyIpMask.publicIp.trim();
 
-    if (isHostPublicIpLookupPaused()) {
+    if (isHostPublicIpLookupPaused(ipLookupService)) {
       throw new Error('The public IP of this host could not be looked up. Not retrying yet.');
     }
     // cached by lookupPublicIp after the first success
-    const hostIp = (await lookupPublicIp(ipLookupService, undefined, undefined, signal))?.trim();
+    const hostIp = (await lookupHostPublicIp(ipLookupService, signal))?.trim();
     if (!hostIp) throw new Error('The public IP of this host could not be found');
     return hostIp;
   }
@@ -749,12 +769,22 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
 
     // assign a browser engine and user agent option if not provided
     if (!emulationProfile.userAgentOption) {
+      const userAgentSelector = emulationProfile.customEmulatorConfig?.userAgentSelector;
       try {
-        const { browserEngine, userAgentOption } = DefaultBrowserEmulator.selectBrowserMeta(
-          emulationProfile.customEmulatorConfig?.userAgentSelector,
-        );
-        emulationProfile.browserEngine = browserEngine;
-        emulationProfile.userAgentOption = userAgentOption;
+        if (emulationProfile.browserEngine) {
+          // the caller's own engine (its executable, user data directory and arguments) is the one to launch
+          emulationProfile.userAgentOption = selectUserAgentOptionForEngine(
+            emulationProfile.browserEngine,
+            userAgentSelector,
+            emulationProfile.logger,
+          );
+        } else {
+          const { browserEngine, userAgentOption } =
+            DefaultBrowserEmulator.selectBrowserMeta(userAgentSelector);
+          emulationProfile.browserEngine = browserEngine;
+          emulationProfile.userAgentOption = userAgentOption;
+        }
+        dropDeviceOfOtherSystem(emulationProfile);
       } catch (e) {
         emulationProfile.logger?.error(
           'Failed to instantiate a default browser engine. Check installed Chrome packages.',
@@ -817,6 +847,27 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
 }
 
 /**
+ * A user agent of the engine's own Chrome version, unless the caller selected one.
+ */
+function selectUserAgentOptionForEngine(
+  browserEngine: IBrowserEngine,
+  userAgentSelector: string | undefined,
+  logger: IBoundLog | undefined,
+): IUserAgentOption {
+  if (userAgentSelector) return selectUserAgentOption(userAgentSelector, userAgentOptions);
+  const { fullVersion } = browserEngine;
+  try {
+    return selectUserAgentOption(`~ chrome = ${fullVersion.split('.')[0]}`, userAgentOptions);
+  } catch (error) {
+    logger?.warn(
+      'No installed emulator data matches the version of the configured browserEngine. Using the default user agent.',
+      { fullVersion, error },
+    );
+    return selectUserAgentOption(undefined, userAgentOptions);
+  }
+}
+
+/**
  * The emulator data a native session uses for its network layer: the host operating system's, or Windows' for
  * a Linux host (no Linux data is collected; Chrome's header order and HTTP/2 settings don't depend on it).
  */
@@ -863,8 +914,25 @@ class UpstreamProxyExitError extends Error implements IUpstreamProxyExitError {
   }
 }
 
-function isHostPublicIpLookupPaused(): boolean {
-  return Date.now() - hostPublicIpLookupFailedAt < hostPublicIpRetryDelayMs;
+async function lookupHostPublicIp(
+  ipLookupService: string | undefined,
+  signal?: AbortSignal,
+): Promise<string> {
+  const ip = await lookupPublicIp(ipLookupService, undefined, undefined, signal);
+  hostPublicIpLookupsByService.set(ipLookupService, { succeededAt: Date.now() });
+  return ip;
+}
+
+function pauseHostPublicIpLookup(ipLookupService: string | undefined, startedAt: number): void {
+  const succeededAt = hostPublicIpLookupsByService.get(ipLookupService)?.succeededAt ?? 0;
+  // another session got an answer in the meantime, which is cached
+  if (succeededAt >= startedAt) return;
+  hostPublicIpLookupsByService.set(ipLookupService, { failedAt: Date.now() });
+}
+
+function isHostPublicIpLookupPaused(ipLookupService: string | undefined): boolean {
+  const failedAt = hostPublicIpLookupsByService.get(ipLookupService)?.failedAt ?? 0;
+  return Date.now() - failedAt < hostPublicIpRetryDelayMs;
 }
 
 function withTimeout<T>(run: (signal: AbortSignal) => Promise<T>, timeoutMs: number): Promise<T> {
