@@ -34,6 +34,8 @@ export default interface IEmulationProfile<T = any> {
   upstreamProxyIpMask?: { publicIp?: string; proxyIp?: string; ipLookupService?: string };
   upstreamProxyExitCheck?: IUpstreamProxyExitCheck;
   geolocation?: IGeolocation;
+  /** A session-only estimate cannot stand in for permission on restore. */
+  isGeolocationInferred?: boolean;
   /**
    * When no locale is set, use a language of the country the session's IP address is in (the upstream
    * proxy's exit IP, or the host's public IP). Off by default: websites answer in that language, which

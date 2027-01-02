@@ -81,7 +81,10 @@ export default class UserProfile {
     return <IUserProfile>{
       cookies,
       storage: exportedStorage,
-      geolocation: session.emulationProfile.geolocation,
+      // A restored, explicit position causes a permission grant. Never persist an estimate as one.
+      geolocation: session.emulationProfile.isGeolocationInferred
+        ? undefined
+        : session.emulationProfile.geolocation,
       locale: session.emulationProfile.locale,
       timezoneId: session.emulationProfile.timezoneId,
       userAgent: session.emulationProfile.userAgentOption,
