@@ -72,3 +72,13 @@ export interface IStableChromeVersion {
     win: boolean;
   }[];
 }
+
+export function requireBrowserMatch<T extends { id: string }>(
+  candidates: T[],
+  filter?: string,
+): T[] {
+  if (!filter) return candidates;
+  const selected = candidates.filter(item => item.id.includes(filter));
+  if (!selected.length) throw new Error(`No supported version matches BROWSER_ID=${filter}`);
+  return selected;
+}
