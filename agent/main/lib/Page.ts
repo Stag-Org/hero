@@ -981,6 +981,7 @@ export default class Page extends TypedEventEmitter<IPageLevelEvents> implements
     this.browserContext.websocketMessages.record(
       {
         resourceId,
+        browserRequestId: event.browserRequestId,
         message: event.message,
         isFromServer: event.isFromServer,
         lastCommandId: this.lastActivityId,
