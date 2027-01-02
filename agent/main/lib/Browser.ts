@@ -125,8 +125,10 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
   private version?: GetVersionResponse;
   private preferencesInterceptor?: DevtoolsPreferences;
 
-  private browserContextCreationHooks?: IBrowserContextHooks;
-  private connectOnlyToPageTargets?: { [targetId: string]: IPageCreateOptions };
+  private connectOnlyToPageTargets?: Map<
+    string,
+    { options: IPageCreateOptions; hooks?: IBrowserContextHooks }
+  >;
 
   private get defaultBrowserContext(): BrowserContext | undefined {
     return this.browserContextsById.get(undefined);
@@ -362,10 +364,16 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
     options: IPageCreateOptions,
     hooks?: IBrowserContextHooks,
   ): Promise<Page | undefined> {
-    this.connectOnlyToPageTargets ??= {};
-    this.connectOnlyToPageTargets[targetId] = options;
-    this.browserContextCreationHooks = hooks;
-    await this.devtoolsSession.send('Target.attachToTarget', { targetId, flatten: true });
+    this.connectOnlyToPageTargets ??= new Map();
+    const request = { options, hooks };
+    this.connectOnlyToPageTargets.set(targetId, request);
+    try {
+      await this.devtoolsSession.send('Target.attachToTarget', { targetId, flatten: true });
+    } catch (error) {
+      if (this.connectOnlyToPageTargets.get(targetId) === request)
+        this.connectOnlyToPageTargets.delete(targetId);
+      throw error;
+    }
     await new Promise(setImmediate);
     for (const context of this.browserContextsById.values()) {
       const page = context.pagesById.get(targetId);
@@ -644,6 +652,7 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
 
     const isDevtoolsPanel = targetInfo.url.startsWith('devtools://devtools');
     const isContextLess = !targetInfo.browserContextId;
+    const pageRequest = this.connectOnlyToPageTargets?.get(targetInfo.targetId);
     // an extension's own pages (background, offscreen, options) are not the session's tabs
     const isExtensionPage =
       targetInfo.type !== 'service_worker' && targetInfo.url.startsWith('chrome-extension://');
@@ -653,7 +662,7 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
       (event.targetInfo.type === 'page' &&
         !isDevtoolsPanel &&
         this.connectOnlyToPageTargets &&
-        !this.connectOnlyToPageTargets[targetInfo.targetId])
+        !pageRequest)
     ) {
       if (this.debugLog) {
         log.stats('Not connecting to target', { event, sessionId: null });
@@ -678,7 +687,7 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
     }
     if (
       this.connectOnlyToPageTargets &&
-      this.connectOnlyToPageTargets[targetInfo.targetId] &&
+      pageRequest &&
       !this.browserContextsById.has(targetInfo.browserContextId)
     ) {
       if (this.debugLog) {
@@ -688,13 +697,10 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
         });
       }
       const context = new BrowserContext(this, false);
-      context.hooks = this.browserContextCreationHooks ?? {};
+      context.hooks = pageRequest.hooks ?? {};
       context.id = targetInfo.browserContextId;
       context.targetsById.set(targetInfo.targetId, targetInfo);
 
-      if (this.connectOnlyToPageTargets) {
-        context.addPageInitializationOptions(this.connectOnlyToPageTargets);
-      }
       void this.onNewContext(context);
     }
 
@@ -712,6 +718,12 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
           .then(() => this.devtoolsSession.send('Target.detachFromTarget', { sessionId }))
           .catch(() => null);
         return;
+      }
+      if (pageRequest) {
+        context.addPageInitializationOptions(
+          { [targetInfo.targetId]: pageRequest.options },
+          pageRequest.hooks ?? {},
+        );
       }
       context.onPageAttached(devtoolsSession, targetInfo).catch(console.error);
       return;
@@ -807,6 +819,7 @@ export default class Browser extends TypedEventEmitter<IBrowserEvents> implement
 
   private onTargetDestroyed(event: Protocol.Target.TargetDestroyedEvent): void {
     const { targetId } = event;
+    this.connectOnlyToPageTargets?.delete(targetId);
     if (this.debugLog) {
       log.stats('onTargetDestroyed', { targetId, sessionId: null });
     }

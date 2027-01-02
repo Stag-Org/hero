@@ -83,6 +83,7 @@ export default class BrowserContext
   public commandMarker: ICommandMarker;
 
   private attachedTargetIds = new Set<string>();
+  private readonly pageHooks = new Map<string, IBrowserContextHooks>();
   private pageOptionsByTargetId = new Map<string, IPageCreateOptions | undefined>();
   private readonly createdTargetIds = new Set<string>();
   private creatingTargetPromises: Promise<void>[] = [];
@@ -187,10 +188,14 @@ export default class BrowserContext
     return page;
   }
 
-  addPageInitializationOptions(optionsByTargetId: {
-    [targetId: string]: IPageCreateOptions;
-  }): void {
+  addPageInitializationOptions(
+    optionsByTargetId: {
+      [targetId: string]: IPageCreateOptions;
+    },
+    hooks?: IBrowserContextHooks,
+  ): void {
     for (const [targetId, options] of Object.entries(optionsByTargetId)) {
+      if (hooks) this.pageHooks.set(targetId, hooks);
       this.pageOptionsByTargetId.set(targetId, options);
     }
   }
@@ -203,13 +208,16 @@ export default class BrowserContext
   initializePage(page: Page): Promise<any> {
     if (page.runPageScripts === false) return Promise.resolve();
 
-    return this.hooks.onNewPage?.(page) ?? Promise.resolve();
+    return (this.pageHooks.get(page.targetId) ?? this.hooks).onNewPage?.(page) ?? Promise.resolve();
   }
 
   initializeOutOfProcessIframe(frame: FrameOutOfProcess): Promise<any> {
     if (frame.page.runPageScripts === false) return Promise.resolve();
 
-    return this.hooks.onNewFrameProcess?.(frame.frame) ?? Promise.resolve();
+    return (
+      (this.pageHooks.get(frame.page.targetId) ?? this.hooks).onNewFrameProcess?.(frame.frame) ??
+      Promise.resolve()
+    );
   }
 
   onIframeAttached(devtoolsSession: DevtoolsSession, targetInfo: TargetInfo, pageId: string): void {
@@ -292,6 +300,7 @@ export default class BrowserContext
     this.targetsById.delete(targetId);
     this.createdTargetIds.delete(targetId);
     this.pageOptionsByTargetId.delete(targetId);
+    this.pageHooks.delete(targetId);
     this.onPageTargetGone(targetId);
 
     const devtoolsSession = this.devtoolsSessionsById.get(targetId);
@@ -337,7 +346,9 @@ export default class BrowserContext
 
   onWorkerAttached(worker: Worker): void {
     this.workersById.set(worker.id, worker);
-    this.events.once(worker, 'close', () => this.workersById.delete(worker.id));
+    this.events.once(worker, 'close', () => {
+      if (this.workersById.get(worker.id) === worker) this.workersById.delete(worker.id);
+    });
     this.emit('worker', { worker });
   }
 
@@ -531,6 +542,7 @@ export default class BrowserContext
     this.lastOpenedPage = undefined;
     this.createdTargetIds.clear();
     this.pageOptionsByTargetId.clear();
+    this.pageHooks.clear();
     this.attachedTargetIds.clear();
     this.targetsById.clear();
     this.devtoolsSessionsById.clear();

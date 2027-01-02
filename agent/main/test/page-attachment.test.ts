@@ -114,3 +114,37 @@ test.each(['detached', 'failed', 'existing'])(
     }
   },
 );
+
+test('concurrent connections apply only the requested options and hooks to each target', async () => {
+  const { browser } = await connected();
+  try {
+    const context = await browser.newContext();
+    const attached = vi.spyOn(context, 'onPageAttached').mockResolvedValue({} as any);
+    const session = vi.spyOn((browser as any).connection, 'getSession').mockReturnValue({});
+    const first = { onNewPage: vi.fn() };
+    const second = { onNewPage: vi.fn() };
+    const settings = { enableDomStorageTracker: false };
+    const pending = [
+      browser.connectToPage('a', {}, first),
+      browser.connectToPage('b', settings, second),
+    ];
+    for (const targetId of ['b', 'a']) {
+      (browser as any).onAttachedToTarget({
+        sessionId: 'fake',
+        targetInfo: { targetId, type: 'page', url: 'about:blank', browserContextId: context.id },
+      });
+      await context.initializePage({ targetId } as any);
+    }
+    session.mockRestore();
+    await Promise.all(pending);
+    expect(attached).toHaveBeenCalledTimes(2);
+    expect((context as any).pageOptionsByTargetId.get('b')).toBe(settings);
+    expect(first.onNewPage).toHaveBeenCalledExactlyOnceWith({ targetId: 'a' });
+    expect(second.onNewPage).toHaveBeenCalledExactlyOnceWith({ targetId: 'b' });
+    context.onTargetDetached('b');
+    expect((context as any).pageHooks.has('b')).toBe(false);
+  } finally {
+    vi.restoreAllMocks();
+    await browser.close();
+  }
+});

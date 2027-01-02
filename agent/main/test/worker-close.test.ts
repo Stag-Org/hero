@@ -39,3 +39,19 @@ test.each(['explicit', 'disconnected', 'synchronous'])('notify worker close once
   expect(send).toHaveBeenCalledTimes(mode === 'disconnected' ? 0 : 1);
   expect(target.listenerCount('disconnected')).toBe(0);
 });
+
+test('detaching an earlier session keeps the replacement worker indexed', () => {
+  const context = Object.assign(Object.create(BrowserContext.prototype), {
+    workersById: new Map(),
+    events: new EventSubscriber(),
+    emit: vi.fn(),
+  });
+  const old = Object.assign(new EventEmitter(), { id: 'shared' });
+  const current = Object.assign(new EventEmitter(), { id: 'shared' });
+  context.onWorkerAttached(old);
+  context.onWorkerAttached(current);
+  old.emit('close');
+  expect(context.workersById.get('shared')).toBe(current);
+  current.emit('close');
+  expect(context.workersById.has('shared')).toBe(false);
+});
