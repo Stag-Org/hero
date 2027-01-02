@@ -20,6 +20,7 @@ export default class ProbesGenerator {
   private plugins: Plugin[] = [];
 
   constructor(profilesDir: string, userAgentIdsToUse?: string[]) {
+    const userAgentIds = new Set<string>();
     // One folder per profile: <userAgentId>, or <userAgentId>@<machine> when several machines profiled one user
     // agent. Each profile file names its own user agent id.
     for (const profileDirName of Fs.readdirSync(profilesDir)) {
@@ -28,7 +29,10 @@ export default class ProbesGenerator {
       if (userAgentIdsToUse && !userAgentIdsToUse.includes(userAgentId)) continue;
       if (!Fs.lstatSync(profileDir).isDirectory()) continue;
       extractProfilePathsMap(profileDir, profileDirName, this.profilePathsMap);
+      userAgentIds.add(userAgentId);
     }
+    // the probes are bucketed by which of these have them (eg every profiled Chrome)
+    Config.userAgentIds = [...userAgentIds];
   }
 
   public run(): void {
