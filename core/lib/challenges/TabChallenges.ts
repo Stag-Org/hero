@@ -72,20 +72,24 @@ export default class TabChallenges {
   public async onResource(resource: IResourceMeta): Promise<void> {
     if (resource.type !== 'Document' || !resource.response?.statusCode) return;
     const isMainFrame = !resource.frameId || resource.frameId === this.tab.mainFrameId;
+    let unattended: IActiveChallenge | null = null;
     if (isMainFrame) {
       if (resource.isRedirect) return;
       // An unattended challenge belongs to the document that produced it.
-      if (
-        !this.isWaiting &&
-        this.active &&
-        this.lastMainDocument &&
-        this.lastMainDocument.id !== resource.id
-      ) {
-        this.resolve(this.active, 'failed', false, 'hero');
+      if (!this.isWaiting && this.lastMainDocument && this.lastMainDocument.id !== resource.id) {
+        unattended = this.active;
       }
       this.lastMainDocument = resource;
     }
     try {
+      if (unattended) {
+        // an interstitial clears by loading the real page; a document of another site means the page was left
+        if (unattended.kind === 'interstitial' && isSameHost(unattended.url, resource.url)) {
+          if (await this.isCleared(unattended)) this.resolve(unattended, 'passed', false, 'hero');
+          return;
+        }
+        this.resolve(unattended, 'failed', false, 'hero');
+      }
       await this.detect();
     } catch (error) {
       if (!(error instanceof CanceledPromiseError)) {
@@ -388,6 +392,12 @@ export default class TabChallenges {
       frames,
     };
   }
+}
+
+function isSameHost(url: string, otherUrl: string): boolean {
+  return (
+    URL.canParse(url) && URL.canParse(otherUrl) && new URL(url).host === new URL(otherUrl).host
+  );
 }
 
 /** The backend node id of the first checkbox in a frame, looking inside closed shadow roots too. */

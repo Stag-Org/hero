@@ -110,3 +110,35 @@ test('closing a tab releases a pending callback before it returns', async () => 
   expect(result).toMatch(/closing/);
   expect(waits.results).toEqual([]);
 });
+
+test('an unattended interstitial passes when the real page of the same site loads', async () => {
+  const { waits } = setup();
+  await waits.onResource({
+    id: 2,
+    url: 'https://example.test/start',
+    type: 'Document',
+    response: { statusCode: 200 },
+  });
+  expect(waits.active).toBeNull();
+  expect(waits.results.map((x: any) => x.outcome)).toEqual(['passed']);
+});
+test('an unattended interstitial stays active when the site answers with it again', async () => {
+  const { waits } = setup();
+  waits.getDetectors = () => [{ detect: () => ({ vendor: 'fixture', kind: 'interstitial' }) }];
+  const first = waits.active;
+  await waits.onResource({
+    id: 2,
+    url: 'https://example.test/start',
+    type: 'Document',
+    response: { statusCode: 403 },
+  });
+  expect(waits.active).toBe(first);
+  expect(waits.results).toEqual([]);
+});
+test('a document that arrives while the tab closes does not reject', async () => {
+  const { tab, waits } = setup();
+  tab.isClosing = true;
+  const document = { id: 2, type: 'Document', response: { statusCode: 200 } };
+  await expect(waits.onResource(document)).resolves.toBeUndefined();
+  expect(waits.results).toEqual([]);
+});
