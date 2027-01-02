@@ -203,6 +203,40 @@ describe('Worker test', () => {
     expect(request.resource.url.href).toBe(url);
   });
 
+  it('forwards shared worker requests after its first page closes', async () => {
+    server.setRoute('/shared-fetch.js', (_req, res) => {
+      res.setHeader('Content-Type', 'text/javascript');
+      res.end(`onconnect = event => {
+        const port=event.ports[0];
+        port.onmessage = async () => { await fetch('/worker-tail'); port.postMessage('done'); };
+        port.postMessage('ready');
+      };`);
+    });
+    server.setRoute('/worker-tail', (_req, res) => res.end('ok'));
+    const other = await context.newPage();
+    try {
+      for (const owner of [page, other]) {
+        await owner.goto(server.emptyPage);
+        await owner.evaluate(`new Promise(resolve=>{
+          window.shared = new SharedWorker('/shared-fetch.js');
+          window.shared.port.onmessage=()=>resolve(true);
+        })`);
+      }
+      await page.close();
+      const seen = vi.fn();
+      other.on('resource-will-be-requested', e => {
+        if (e.resource.url.pathname === '/worker-tail') seen();
+      });
+      await other.evaluate(`new Promise(resolve=>{
+        window.shared.port.onmessage=()=>resolve(true);
+        window.shared.port.postMessage('go');
+      })`);
+      await vi.waitFor(() => expect(seen).toHaveBeenCalledOnce());
+    } finally {
+      await other.close();
+    }
+  });
+
   it('should survive shared worker restart', async () => {
     const page1 = await context.newPage();
     await page1.goto(server.url('/worker/shared-worker.html'));
