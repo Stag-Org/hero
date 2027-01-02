@@ -4,14 +4,13 @@ import '@double-agent/config/load';
 import { execFileSync, spawnSync } from 'child_process';
 import { existsSync, promises as Fs } from 'fs';
 import * as Path from 'path';
-import Axios from 'axios';
+import runDomPage from '../lib/runDomPage';
 import { existsAsync } from '@stag-org/commons/lib/fileUtils';
 import AssignmentsClient, { IAssignment } from '@double-agent/runner/lib/AssignmentsClient';
 import saveAssignmentToProfileDir from '@double-agent/runner/lib/saveAssignmentToProfileDir';
 import Config, { createUserAgentIdFromIds } from '@double-agent/config';
 import getLocalOperatingSystemMeta from '@stag-org/real-user-agents/lib/getLocalOperatingSystemMeta';
 import BrowserProfiler from '../index';
-import domWaitUntilFinishedUrl from '../lib/domWaitUntilFinishedUrl';
 import {
   buildChromeDocker,
   getDockerHost,
@@ -135,17 +134,19 @@ async function runDockerChromes(
     const urls = extractDomAssignmentUrl(assignment);
 
     for (const url of urls) {
-      const isFinishedPromise = waitUntilDomAssignmentFinishes(assignment, url);
-      await startDockerAndLoadUrl(
-        dockerName,
-        dockerHost,
+      await runDomPage(
         url,
-        automationType,
-        Config.runner.assignmentsHost?.includes('//localhost'),
-        Number(majorVersion),
+        () =>
+          startDockerAndLoadUrl(
+            dockerName,
+            dockerHost,
+            url,
+            automationType,
+            Config.runner.assignmentsHost?.includes('//localhost'),
+            Number(majorVersion),
+          ),
+        () => stopDocker(dockerName),
       );
-      await isFinishedPromise;
-      stopDocker(dockerName);
       await new Promise(resolve => setTimeout(resolve, 5e3));
     }
 
@@ -199,16 +200,18 @@ async function runLocalChromes(
     const assignment = await createAssignment(tag, userAgentId);
     const urls = extractDomAssignmentUrl(assignment);
     for (const url of urls) {
-      const isFinishedPromise = waitUntilDomAssignmentFinishes(assignment, url);
-      await startChromeAndLoadUrl(
-        executablePath,
+      await runDomPage(
         url,
-        headType,
-        automationType,
-        Number(majorVersion),
+        () =>
+          startChromeAndLoadUrl(
+            executablePath,
+            url,
+            headType,
+            automationType,
+            Number(majorVersion),
+          ),
+        stopChrome,
       );
-      await isFinishedPromise;
-      await stopChrome();
     }
 
     await saveDomAssignmentOutput(
@@ -260,18 +263,11 @@ async function runLocalSafaris(majorVersion: string, i: number): Promise<void> {
 
     const urls = extractDomAssignmentUrl(assignment);
     for (const url of urls) {
-      const isFinishedPromise = waitUntilDomAssignmentFinishes(assignment, url);
-      if (engine === 'safari') {
-        await startSafariAndLoadUrl(url);
-      } else {
-        await startWebKitAndLoadUrl(url);
-      }
-      await isFinishedPromise;
-      if (engine === 'safari') {
-        await stopSafari();
-      } else {
-        await stopWebkit();
-      }
+      await runDomPage(
+        url,
+        () => (engine === 'safari' ? startSafariAndLoadUrl(url) : startWebKitAndLoadUrl(url)),
+        engine === 'safari' ? stopSafari : stopWebkit,
+      );
     }
 
     await saveDomAssignmentOutput(userAgentId, assignment, engine, 'headed', i);
@@ -286,12 +282,6 @@ async function createAssignment(tag: string, userAgentId: string): Promise<IAssi
 
 function extractDomAssignmentUrl(assignment: IAssignment): string[] {
   return assignment.pagesByPlugin['browser-dom-environment'].map(p => p.url);
-}
-
-async function waitUntilDomAssignmentFinishes(assignment: IAssignment, url: string): Promise<void> {
-  const waitUntilFinishedUrl = domWaitUntilFinishedUrl(url);
-  console.log('waitUntilDomAssignmentFinishes: ', url);
-  await Axios.get(waitUntilFinishedUrl);
 }
 
 async function saveDomAssignmentOutput(
