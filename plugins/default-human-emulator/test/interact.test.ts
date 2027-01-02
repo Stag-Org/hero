@@ -603,3 +603,176 @@ describe('basic interaction tests', () => {
     expect(url).toBe(`${koaServer.baseUrl}/`);
   });
 });
+
+describe('scrolling and choosing a point', () => {
+  const viewport = {
+    width: 1000,
+    height: 600,
+    screenWidth: 1000,
+    screenHeight: 600,
+    positionX: 0,
+    positionY: 0,
+  };
+
+  async function openPage(path: string, body: string, frameBody?: string) {
+    const record = `<script>
+      window.clicks = [];
+      document.addEventListener('click', event => clicks.push(event.target.id));
+    </script>`;
+    const html = (content: string): string => `<!DOCTYPE html>${record}${content}`;
+    koaServer.get(path, ctx => {
+      ctx.body = html(body);
+    });
+    if (frameBody) {
+      koaServer.get(`${path}-frame`, ctx => {
+        ctx.body = html(frameBody);
+      });
+    }
+    const agent = await createAgent({ viewport });
+    const page = await agent.newPage();
+    await page.goto(`${koaServer.baseUrl}${path}`);
+    await page.waitForLoad(LoadStatus.AllContentLoaded);
+    return page;
+  }
+
+  const clickOn = (selector: string): IInteractionStep => ({
+    command: InteractionCommand.click,
+    mousePosition: ['document', ['querySelector', selector]],
+  });
+  const clickAt = (x: number, y: number): IInteractionStep => ({
+    command: InteractionCommand.click,
+    mousePosition: [x, y],
+  });
+
+  it('clicks an offscreen XY coordinate on a page that is already scrolled', async () => {
+    const page = await openPage(
+      '/xy-scrolled',
+      `<body style="margin:0;height:6000px">
+        <button id="target" style="position:absolute;left:80px;top:3480px;width:60px;height:40px">A</button>
+      </body>`,
+    );
+    await page.evaluate('window.scrollTo(0, 2000)');
+    await page.interact([clickAt(100, 1500)]);
+    expect(await page.evaluate('clicks')).toEqual(['target']);
+  });
+
+  it('clicks several offscreen XY coordinates in one interaction, clear of a fixed header', async () => {
+    const page = await openPage(
+      '/xy-several',
+      `<body style="margin:0;height:6000px">
+        <div id="header" style="position:fixed;top:0;width:100%;height:80px;background:red;z-index:2"></div>
+        <button id="first" style="position:absolute;left:80px;top:1980px;width:60px;height:40px">A</button>
+        <button id="second" style="position:absolute;left:80px;top:2080px;width:60px;height:40px">B</button>
+      </body>`,
+    );
+    await page.interact([clickAt(100, 2000)], [clickAt(100, 2100)]);
+    expect(await page.evaluate('clicks')).toEqual(['first', 'second']);
+  });
+
+  it('scrolls an element out from under a fixed footer on a scrolled page', async () => {
+    const page = await openPage(
+      '/under-footer',
+      `<body style="margin:0;height:6000px">
+        <button id="target" style="position:absolute;left:80px;top:1060px;width:100px;height:20px">A</button>
+        <div id="footer" style="position:fixed;bottom:0;width:100%;height:60px;background:blue;z-index:2"></div>
+      </body>`,
+    );
+    await page.evaluate('window.scrollTo(0, 500)');
+    await page.interact([clickOn('#target')]);
+    expect(await page.evaluate('clicks')).toEqual(['target']);
+  });
+
+  it('scrolls an element out from under a fixed header without leaving its part of the page', async () => {
+    const page = await openPage(
+      '/under-header',
+      `<body style="margin:0;height:9000px">
+        <div id="header" style="position:fixed;top:0;width:100%;height:90px;background:red;z-index:2"></div>
+        <button id="target" style="position:absolute;left:80px;top:5030px;width:100px;height:20px">A</button>
+        <script>
+          window.lowestScroll = 5000;
+          document.addEventListener('scroll', () => {
+            lowestScroll = Math.min(lowestScroll, scrollY || 5000);
+          });
+        </script>
+      </body>`,
+    );
+    await page.evaluate('window.scrollTo(0, 5000)');
+    await page.interact([clickOn('#target')]);
+    expect(await page.evaluate('clicks')).toEqual(['target']);
+    expect(await page.evaluate('lowestScroll')).toBeGreaterThan(4800);
+  });
+
+  it('clicks the visible part of an element taller than the viewport', async () => {
+    const page = await openPage(
+      '/tall',
+      `<body style="margin:0"><div id="target" style="height:3000px;background:#eee"></div></body>`,
+    );
+    await page.interact([clickOn('#target')]);
+    expect(await page.evaluate('clicks')).toEqual(['target']);
+  });
+
+  it('scrolls inside an iframe while the pointer is over the main page', async () => {
+    const page = await openPage(
+      '/frame-scroll',
+      `<body style="margin:0;height:3000px">
+        <iframe src="/frame-scroll-frame" style="display:block;margin:200px 0 0 300px;width:400px;height:300px;border:0"></iframe>
+      </body>`,
+      `<body style="margin:0;height:2000px">
+        <button id="target" style="position:absolute;left:80px;top:900px;width:100px;height:30px">A</button>
+      </body>`,
+    );
+    await page.mouse.move(50, 50);
+    const frame = page.frames.find(x => x.parentId)!;
+    await frame.interact([clickOn('#target')]);
+    expect(await frame.evaluate('clicks')).toEqual(['target']);
+    expect(await page.evaluate('scrollY')).toBe(0);
+  });
+
+  it("brings an iframe below the main page's fold into view", async () => {
+    const page = await openPage(
+      '/frame-below',
+      `<body style="margin:0;height:5000px">
+        <iframe src="/frame-below-frame" style="display:block;margin:2000px 0 0 300px;width:400px;height:300px;border:0"></iframe>
+      </body>`,
+      `<body style="margin:0">
+        <button id="target" style="position:absolute;left:80px;top:50px;width:100px;height:30px">A</button>
+      </body>`,
+    );
+    await page.mouse.move(50, 50);
+    const frame = page.frames.find(x => x.parentId)!;
+    await frame.interact([clickOn('#target')]);
+    expect(await frame.evaluate('clicks')).toEqual(['target']);
+  });
+
+  it("scrolls an element out from under an iframe's own fixed footer", async () => {
+    const page = await openPage(
+      '/frame-footer',
+      `<body style="margin:0">
+        <iframe src="/frame-footer-frame" style="display:block;margin:200px 0 0 300px;width:400px;height:300px;border:0"></iframe>
+      </body>`,
+      `<body style="margin:0;height:2000px">
+        <button id="target" style="position:absolute;left:80px;top:260px;width:100px;height:20px">A</button>
+        <div id="footer" style="position:fixed;bottom:0;width:100%;height:60px;background:blue;z-index:2"></div>
+      </body>`,
+    );
+    await page.mouse.move(50, 50);
+    const frame = page.frames.find(x => x.parentId)!;
+    await frame.interact([clickOn('#target')]);
+    expect(await frame.evaluate('clicks')).toEqual(['target']);
+  });
+
+  it('brings an element inside a nested scroll container into view', async () => {
+    const page = await openPage(
+      '/nested-scroll',
+      `<body style="margin:0;height:100vh;overflow:hidden">
+        <main style="height:100vh;overflow:auto">
+          <div style="height:1500px"></div>
+          <button id="target" style="width:100px;height:30px">A</button>
+          <div style="height:500px"></div>
+        </main>
+      </body>`,
+    );
+    await page.interact([clickOn('#target')]);
+    expect(await page.evaluate('clicks')).toEqual(['target']);
+  });
+});

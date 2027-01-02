@@ -9,6 +9,9 @@ export default interface IInteractionsHelper {
   mousePosition: IPoint;
   scrollOffset: Promise<IPoint>;
   viewportSize: IViewportSize;
+  // Only for an iframe: the part of the page's viewport the frame covers. Positions in a frame are relative to the
+  // page's viewport, not the frame's.
+  frameBounds?: Promise<IRect>;
   logger: IBoundLog;
   doesBrowserAnimateScrolling: boolean;
 
@@ -37,6 +40,8 @@ export default interface IInteractionsHelper {
     },
   ): IPoint;
   createScrollPointForRect(rect: IRect, viewport: IViewportSize): IPoint;
+  // without an overlap, the width or height is 0
+  intersectRects(a: IRect, b: IRect): IRect;
   isPointWithinRect(point: IPoint, rect: IRect): boolean;
   isRectInViewport(
     rect: IRect,

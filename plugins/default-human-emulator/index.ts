@@ -12,6 +12,7 @@ import IInteractionsHelper, {
   IRectLookup,
 } from '@stag-org/unblocked-specification/agent/interact/IInteractionsHelper';
 import IPoint from '@stag-org/unblocked-specification/agent/browser/IPoint';
+import IRect from '@stag-org/unblocked-specification/agent/browser/IRect';
 import IMouseResult from '@stag-org/unblocked-specification/agent/interact/IMouseResult';
 import logger from '@stag-org/commons/lib/Logger';
 import IUnblockedPlugin, {
@@ -124,6 +125,14 @@ export default class DefaultHumanEmulator implements IUnblockedPlugin {
     run: (interactionStep: IInteractionStep) => Promise<void>,
     helper: IInteractionsHelper,
   ): Promise<void> {
+    const { mousePosition, verification } = interactionStep;
+    const isElement = !!mousePosition && !isMousePositionXY(mousePosition);
+    // The wheel scrolls what is under the pointer, so it can't be planned for an element in an iframe
+    if (isElement && (await helper.frameBounds)) {
+      await this.scrollElementIntoView(interactionStep, run, helper);
+      return;
+    }
+
     const scrollVector = await this.getScrollVector(interactionStep, helper);
 
     let counter = 0;
@@ -140,6 +149,30 @@ export default class DefaultHumanEmulator implements IUnblockedPlugin {
       });
       counter += 1;
     }
+
+    if (isElement && scrollVector.length) {
+      const rect = await helper.lookupBoundingRect(mousePosition, {
+        useLastKnownPosition: verification === 'none',
+      });
+      const inViewport = helper.isRectInViewport(rect, helper.viewportSize, 50);
+      // the page can't scroll to it, eg because it is in an element that scrolls by itself
+      if (!inViewport.width || !inViewport.height) {
+        await this.scrollElementIntoView(interactionStep, run, helper);
+      }
+    }
+  }
+
+  /**
+   * Has the browser scroll everything around the element: the page, iframes and scroll containers.
+   */
+  private async scrollElementIntoView(
+    { mousePosition, verification }: IInteractionStep,
+    run: (interactionStep: IInteractionStep) => Promise<void>,
+    helper: IInteractionsHelper,
+  ): Promise<void> {
+    await run({ command: InteractionCommand.scroll, mousePosition, verification });
+    // a last known position is adjusted for the page's own scroll only, so read it again
+    if (mousePosition && verification === 'none') await helper.lookupBoundingRect(mousePosition);
   }
 
   protected async moveMouseAndClick(
@@ -184,11 +217,7 @@ export default class DefaultHumanEmulator implements IUnblockedPlugin {
         }
       }
 
-      const targetPoint = isMousePositionXY(mousePosition)
-        ? { x: targetRect.x, y: targetRect.y }
-        : helper.createPointInRect(targetRect, {
-            paddingPercent: DefaultHumanEmulator.boxPaddingPercent,
-          });
+      const targetPoint = await this.getTargetPoint(mousePosition, targetRect, helper);
       await this.moveMouseToPoint(interactionStep, runFn, helper, targetPoint, targetRect.width);
 
       let mouseResultVerifier: (() => Promise<IMouseResult>) | undefined;
@@ -251,14 +280,27 @@ export default class DefaultHumanEmulator implements IUnblockedPlugin {
       relativeToScrollOffset: interactionStep.relativeToScrollOffset,
       useLastKnownPosition: interactionStep.verification === 'none',
     });
-    const targetPoint = isMousePositionXY(interactionStep.mousePosition)
-      ? { x: rect.x, y: rect.y }
-      : helper.createPointInRect(rect, {
-          paddingPercent: DefaultHumanEmulator.boxPaddingPercent,
-        });
+    const targetPoint = await this.getTargetPoint(interactionStep.mousePosition, rect, helper);
 
     await this.moveMouseToPoint(interactionStep, run, helper, targetPoint, rect.width);
     return targetPoint;
+  }
+
+  private async getTargetPoint(
+    mousePosition: IMousePosition,
+    rect: IRectLookup,
+    helper: IInteractionsHelper,
+  ): Promise<IPoint> {
+    if (isMousePositionXY(mousePosition)) return { x: rect.x, y: rect.y };
+
+    const visible = helper.intersectRects(rect, await this.getVisibleBounds(helper));
+    return helper.createPointInRect(visible.width && visible.height ? visible : rect, {
+      paddingPercent: DefaultHumanEmulator.boxPaddingPercent,
+    });
+  }
+
+  private async getVisibleBounds(helper: IInteractionsHelper): Promise<IRect> {
+    return (await helper.frameBounds) ?? { x: 0, y: 0, ...helper.viewportSize };
   }
 
   protected async moveMouseToPoint(
@@ -355,8 +397,14 @@ export default class DefaultHumanEmulator implements IUnblockedPlugin {
       const [x, y] = mousePosition as IMousePositionXY;
       scrollToPoint = { x, y };
       if (relativeToScrollOffset) {
-        scrollToPoint.y = scrollToPoint.y + relativeToScrollOffset.y - currentScrollOffset.y;
-        scrollToPoint.x = scrollToPoint.x + relativeToScrollOffset.x - currentScrollOffset.x;
+        // a point to click or move to: bring it to the middle of the viewport, unless it's in view
+        const { width, height } = helper.viewportSize;
+        const pageX = x + relativeToScrollOffset.x;
+        const pageY = y + relativeToScrollOffset.y;
+        scrollToPoint = {
+          x: scrollOffsetToShow(pageX, currentScrollOffset.x, width),
+          y: scrollOffsetToShow(pageY, currentScrollOffset.y, height),
+        };
       }
       shouldScrollY = scrollToPoint.y !== currentScrollOffset.y;
       shouldScrollX = scrollToPoint.x !== currentScrollOffset.x;
@@ -506,24 +554,35 @@ export default class DefaultHumanEmulator implements IUnblockedPlugin {
       if (obstructedByElementRect.height >= viewport.height * 0.9)
         throw new Error(`${interactionName} element is obstructed by a full screen element`);
 
-      const maxHeight = Math.min(targetRect.height + 2, viewport.height / 2);
-      let y: number;
-      if (obstructedByElementRect.y - maxHeight > 0) {
-        y = obstructedByElementRect.y - maxHeight;
-      } else if (obstructedByElementRect.y - (targetRect.height + 2) > 0) {
-        y = obstructedByElementRect.y - targetRect.height - 2;
-      } else {
-        // move beyond the bottom of the obstruction
-        y = obstructedByElementRect.y - obstructedByElementRect.height + 2;
-      }
+      // move to the side of the obstruction with the most room, by as much as the page has to scroll
+      const bounds = await this.getVisibleBounds(helper);
+      const obstructionBottom = obstructedByElementRect.y + obstructedByElementRect.height;
+      const roomAbove = obstructedByElementRect.y - bounds.y;
+      const roomBelow = bounds.y + bounds.height - obstructionBottom;
+      const room = Math.max(roomAbove, roomBelow);
+      // without room for all of it, center it there
+      const gap = Math.min(2, (room - targetRect.height) / 2);
+      const y =
+        roomAbove > roomBelow
+          ? obstructedByElementRect.y - gap - targetRect.height
+          : obstructionBottom + gap;
+      const scrollOffset = await helper.scrollOffset;
       const scrollBeyondObstruction = {
         ...interactionStep,
-        mousePosition: [targetRect.x, y],
+        mousePosition: [
+          scrollOffset.x,
+          Math.max(0, Math.round(scrollOffset.y + targetRect.y - y)),
+        ] as IMousePositionXY,
       };
       helper.logger.info('Scrolling to avoid obstruction', {
         obstructedByElementRect,
         scrollBeyondObstruction,
       });
+      // the wheel scrolls what is under the pointer
+      if (await helper.frameBounds) {
+        const point = helper.createPointInRect(bounds);
+        await this.moveMouseToPoint(interactionStep, runFn, helper, point, bounds.width);
+      }
       await this.scroll(scrollBeyondObstruction, runFn, helper);
       return mousePosition;
     }
@@ -535,6 +594,15 @@ export default class DefaultHumanEmulator implements IUnblockedPlugin {
 async function delay(millis: number): Promise<void> {
   if (!millis) return;
   await new Promise<void>(resolve => setTimeout(resolve, Math.floor(millis)).unref());
+}
+
+function scrollOffsetToShow(
+  position: number,
+  scrollOffset: number,
+  viewportLength: number,
+): number {
+  if (position >= scrollOffset && position < scrollOffset + viewportLength) return scrollOffset;
+  return Math.max(0, Math.round(position - viewportLength / 2));
 }
 
 function splitIntoMaxLengthSegments(total: number, maxValue: number): number[] {
