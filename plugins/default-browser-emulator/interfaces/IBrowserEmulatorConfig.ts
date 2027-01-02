@@ -31,6 +31,7 @@ export default interface IBrowserEmulatorConfig {
   [InjectedScript.CONSOLE]: InjectedScriptConfig<ConsoleArgs>;
   [InjectedScript.DOCUMENT_PROTOTYPE_COOKIE]: InjectedScriptConfig<CookieArgs>;
   [InjectedScript.ERROR]: InjectedScriptConfig<ErrorArgs>;
+  /** @deprecated Ignored. Page JSON contents must not be copied to logs. */
   [InjectedScript.JSON_STRINGIFY]: InjectedScriptConfig<JSONArgs>;
   [InjectedScript.MEDIA_CAPABILITIES]: InjectedScriptConfig<MediaCapabilitiesArgs>;
   [InjectedScript.MEDIA_TYPES]: InjectedScriptConfig<MediaTypesArgs>;
