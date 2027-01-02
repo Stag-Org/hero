@@ -64,6 +64,6 @@ export interface IBrowserNetworkEvents {
   };
   // Special internal network request, used to communicate internal data
   'internal-request': {
-    request: RequestWillBeSentEvent;
+    request: Pick<RequestWillBeSentEvent, 'request' | 'frameId'>;
   };
 }

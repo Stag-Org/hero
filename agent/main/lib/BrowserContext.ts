@@ -4,6 +4,7 @@ import IBrowserContext, {
 } from '@stag-org/unblocked-specification/agent/browser/IBrowserContext';
 import { ICookie } from '@stag-org/unblocked-specification/agent/net/ICookie';
 import EventSubscriber from '@stag-org/commons/lib/EventSubscriber';
+import { nanoid } from 'nanoid';
 import { URL } from 'url';
 import Protocol from 'devtools-protocol';
 import { TypedEventEmitter } from '@stag-org/commons/lib/eventUtils';
@@ -79,7 +80,7 @@ export default class BrowserContext
     frameId: 0,
   };
 
-  public secretKey?: string;
+  public readonly secretKey: string;
   public commandMarker: ICommandMarker;
 
   private attachedTargetIds = new Set<string>();
@@ -100,7 +101,8 @@ export default class BrowserContext
     this.isIncognito = isIncognito;
     this.logger = options?.logger ?? log;
     this.hooks = options?.hooks ?? {};
-    this.secretKey = options?.secretKey;
+    // main-world callbacks are matched on it, so every context needs one
+    this.secretKey = options?.secretKey ?? nanoid();
     this.commandMarker = options?.commandMarker ?? new DefaultCommandMarker(this);
     this.resources = new Resources(this);
     this.websocketMessages = new WebsocketMessages(this.logger);

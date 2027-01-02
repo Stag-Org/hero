@@ -278,12 +278,16 @@ export default class FramesManager extends TypedEventEmitter<IFrameManagerEvents
     devtoolsSession?: DevtoolsSession,
   ): Promise<{ identifier: string }> {
     devtoolsSession ??= this.devtoolsSession;
+    let consoleReady: Promise<void> | undefined;
     if (callbacks && installInIsolatedScope) {
       script = this.isolatedCallbacks.injectCallbackIntoScript(script);
     } else if (callbacks) {
       // Main-world callbacks still travel as console messages, which a page can observe (#41). Hero's own scripts
       // have none; the Console domain is only switched on when a plugin registers one.
-      await this.console.initialize();
+      // Not awaited yet: a new iframe's process resumes right after its setup commands are sent, so the script must
+      // be sent with them to run in the iframe's first document.
+      consoleReady = this.console.initialize(devtoolsSession);
+      consoleReady.catch(() => null);
       script = this.console.injectCallbackIntoScript(script);
     }
     if (callbacks) {
@@ -295,10 +299,13 @@ export default class FramesManager extends TypedEventEmitter<IFrameManagerEvents
         }
       }
     }
-    const installedScript = await devtoolsSession.send('Page.addScriptToEvaluateOnNewDocument', {
-      source: script,
-      worldName: installInIsolatedScope ? ISOLATED_WORLD : undefined,
-    });
+    const [installedScript] = await Promise.all([
+      devtoolsSession.send('Page.addScriptToEvaluateOnNewDocument', {
+        source: script,
+        worldName: installInIsolatedScope ? ISOLATED_WORLD : undefined,
+      }),
+      consoleReady,
+    ]);
     // Registrations for a child session must not be replayed in the main document.
     if (devtoolsSession !== this.devtoolsSession) return installedScript;
     this.pendingNewDocumentScripts.push({
