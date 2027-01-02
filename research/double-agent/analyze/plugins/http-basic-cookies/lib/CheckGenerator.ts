@@ -46,7 +46,8 @@ export default class CheckGenerator {
 
     for (const [key, cookiesByName] of Object.entries(setCookiesMap)) {
       for (const [name, setDetails] of Object.entries(cookiesByName)) {
-        for (const [getter, names] of Object.entries(getCookiesMap[key])) {
+        // a profile saved before the cookies were read back has no getters for them
+        for (const [getter, names] of Object.entries(getCookiesMap[key] ?? {})) {
           if (names.has(name)) continue;
           const httpProtocol = key.split('-')[0];
           const getDetails = { getter, httpProtocol };

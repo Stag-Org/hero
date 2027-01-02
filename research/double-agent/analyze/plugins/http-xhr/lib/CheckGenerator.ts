@@ -72,10 +72,16 @@ export default class CheckGenerator {
     for (const page of data) {
       const { protocol, method: httpMethod, originType } = page;
       if (httpMethod === 'OPTIONS') {
-        const sourceRequest = data.find(
-          x => x.pathname === page.pathname && x.protocol === protocol && x.method !== httpMethod,
-        );
-        if (sourceRequest) preflightsByOrigin[originType][sourceRequest.method][protocol] += 1;
+        // the preflight names the method itself: the request after it may not have been collected
+        const requestedMethod =
+          page.rawHeaders.find(
+            ([key]) => key.toLowerCase() === 'access-control-request-method',
+          )?.[1] ??
+          data.find(
+            x => x.pathname === page.pathname && x.protocol === protocol && x.method !== httpMethod,
+          )?.method;
+        const preflights = preflightsByOrigin[originType][requestedMethod];
+        if (preflights) preflights[protocol] += 1;
       }
     }
 
