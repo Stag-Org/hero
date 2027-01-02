@@ -8,6 +8,7 @@ import (
 	"log"
 	"net"
 	"os"
+	"strings"
 	"time"
 
 	"golang.org/x/net/http2"
@@ -116,7 +117,7 @@ func handleSocket(connectArgs ConnectArgs, sessionArgs SessionArgs, signals *Sig
 	}
 	defer domainSocketPiper.Close()
 
-	addr := fmt.Sprintf("%s:%s", connectArgs.Host, connectArgs.Port)
+	addr := destinationAddress(connectArgs.Host, connectArgs.Port)
 	dialConn, connectErr := Dial(addr, connectArgs, sessionArgs)
 
 	if connectErr != nil {
@@ -242,4 +243,11 @@ func parseSessionArgs(data []byte) SessionArgs {
 	sessionArgs := SessionArgs{RejectUnauthorized: true}
 	json.Unmarshal(data, &sessionArgs)
 	return sessionArgs
+}
+
+func destinationAddress(host, port string) string {
+	if strings.HasPrefix(host, "[") && strings.HasSuffix(host, "]") {
+		host = host[1 : len(host)-1]
+	}
+	return net.JoinHostPort(host, port)
 }
