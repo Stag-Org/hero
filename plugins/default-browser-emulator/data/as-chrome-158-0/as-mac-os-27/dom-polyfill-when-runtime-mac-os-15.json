@@ -1,0 +1,27 @@
+{
+  "add": [],
+  "remove": [
+    {
+      "path": "window",
+      "propertyName": "cdc_adoQpoasnfa76pfcZLmcfl"
+    }
+  ],
+  "modify": [
+    {
+      "path": "window.webkitRTCPeerConnection.startDiagnosticLogging",
+      "propertyName": "_$invocation",
+      "property": "68304865-2907-4cb9-91a2-d8ee8871501f"
+    },
+    {
+      "path": "window.DOMRectReadOnly.prototype.toJSON",
+      "propertyName": "_$otherInvocation.window.viewport.segments.0.toJSON",
+      "property": "{x: 0,y: 0,width: 980,height: 607,top: 0,right: 980,bottom: 607,left: 0}"
+    },
+    {
+      "path": "window.Summarizer.create",
+      "propertyName": "_$invocation",
+      "property": "NotAllowedError: Requires a user gesture when availability is \"downloading\" or \"downloadable\"."
+    }
+  ],
+  "reorder": []
+}
