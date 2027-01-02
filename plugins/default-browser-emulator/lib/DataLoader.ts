@@ -15,9 +15,9 @@ export default class DataLoader implements IDataCore {
 
   private readonly osDataDirs = new Set<string>();
 
-  constructor() {
+  constructor(dataDir = emulatorDataDir) {
     this.baseDir = Path.join(__dirname, '..');
-    this.dataDir = emulatorDataDir;
+    this.dataDir = dataDir;
     const browsers = Fs.readdirSync(this.dataDir);
     for (const browser of browsers) {
       if (browser.startsWith('as-') && Fs.statSync(`${this.dataDir}/${browser}`).isDirectory()) {
@@ -44,10 +44,11 @@ export default class DataLoader implements IDataCore {
   }
 
   public isInstalledBrowser(browserId: string): boolean {
-    return !!(
-      this.browserOsEmulatorsByVersion[browserId] ||
-      this.browserOsEmulatorsByVersion[`as-${browserId}`]
-    );
+    const emulators =
+      this.browserOsEmulatorsByVersion[browserId] ??
+      this.browserOsEmulatorsByVersion[`as-${browserId}`];
+    // a browser folder without an operating system has nothing to emulate
+    return !!emulators && Object.keys(emulators).length > 0;
   }
 
   public isInstalledBrowserAndOs(browserId: string, osId: string): boolean {

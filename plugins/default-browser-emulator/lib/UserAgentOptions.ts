@@ -25,9 +25,13 @@ export default class UserAgentOptions {
 
       this.installedUserAgentOptions = [];
       for (const userAgent of RealUserAgents.all()) {
-        if (enginesByNameVersion.has(userAgent.browserId)) {
-          this.installedUserAgentOptions.push(userAgent);
-        }
+        if (!enginesByNameVersion.has(userAgent.browserId)) continue;
+        // BrowserData needs data of the same operating system (it picks the closest version)
+        const osVersions = this.dataLoader.getBrowserOperatingSystemVersions(
+          userAgent.browserId,
+          cleanName(userAgent.operatingSystemName),
+        );
+        if (osVersions?.length) this.installedUserAgentOptions.push(userAgent);
       }
     }
     return this.installedUserAgentOptions;
@@ -65,6 +69,8 @@ export default class UserAgentOptions {
     ) {
       userAgent = this.findClosestInstalled(userAgent);
       userAgent.string = userAgentString;
+    } else {
+      this.fillReducedVersion(userAgent);
     }
 
     if (!UserAgentOptions.canTrustOsVersionForAgentString(userAgent)) {
@@ -82,16 +88,22 @@ export default class UserAgentOptions {
     const withOs = filteredOptions.filter(
       x => cleanName(x.operatingSystemName) === userAgent.operatingSystemCleanName,
     );
+    if (!withOs.length) return UserAgentOptions.random(filteredOptions);
 
-    if (withOs.length) filteredOptions = withOs;
+    const isMac = userAgent.operatingSystemCleanName === 'mac-os';
+    const compareTo = (x: UserAgent, version: IVersion): number =>
+      compareOsVersions(x.operatingSystemVersion, version, isMac);
+    const equalOrNewer = withOs.filter(x => compareTo(x, userAgent.operatingSystemVersion) >= 0);
+    // a frozen operating system version stands for any newer one
+    if (equalOrNewer.length && !UserAgentOptions.canTrustOsVersionForAgentString(userAgent)) {
+      return UserAgentOptions.random(equalOrNewer);
+    }
 
-    const withOsVersion = filteredOptions.filter(x =>
-      isLeftVersionGreater(x.operatingSystemVersion, userAgent.operatingSystemVersion, true),
-    );
-
-    if (withOsVersion.length) filteredOptions = withOsVersion;
-
-    return UserAgentOptions.random(filteredOptions);
+    // the oldest of the newer versions, or the newest of the older ones
+    const closest = equalOrNewer.length
+      ? equalOrNewer.reduce((a, b) => (compareTo(b, a.operatingSystemVersion) < 0 ? b : a))
+      : withOs.reduce((a, b) => (compareTo(b, a.operatingSystemVersion) > 0 ? b : a));
+    return UserAgentOptions.random([closest]);
   }
 
   public findWithSelector(selectors: UserAgentSelector): IUserAgentOption | null {
@@ -99,16 +111,46 @@ export default class UserAgentOptions {
 
     if (!filteredOptions.length) return null;
 
-    return UserAgentOptions.random(filteredOptions);
+    const userAgent = pickRandom(filteredOptions);
+    return UserAgentOptions.convertToUserAgentOption(
+      userAgent,
+      selectors.matchingPatches(userAgent),
+    );
   }
 
+  /**
+   * Chrome's user agent strings end in N.0.0.0. Its client hints still have the full version, so take a real one.
+   */
+  private fillReducedVersion(userAgent: IUserAgentOption): void {
+    const { browserVersion, operatingSystemCleanName } = userAgent;
+    const hasBuild = !!browserVersion.build && browserVersion.build !== '0';
+    if (hasBuild && browserVersion.patch !== undefined) return;
+    const id = createBrowserId(userAgent);
+    const agents = this.installedOptions.filter(x => x.browserId === id);
+    const agent =
+      agents.find(x => cleanName(x.operatingSystemName) === operatingSystemCleanName) ?? agents[0];
+    if (!agent) return;
+    const { build, patch } = UserAgentOptions.convertToUserAgentOption(agent).browserVersion;
+    userAgent.browserVersion = { ...browserVersion, build, patch };
+  }
+
+  // a copy each time: callers adjust the versions for their session
   private static parse(userAgentString: string): IUserAgentOption {
-    if (this.parsedCached[userAgentString]) return this.parsedCached[userAgentString];
+    this.parsedCached[userAgentString] ??= this.parseUncached(userAgentString);
+    const parsed = this.parsedCached[userAgentString];
+    return {
+      ...parsed,
+      browserVersion: { ...parsed.browserVersion },
+      operatingSystemVersion: { ...parsed.operatingSystemVersion },
+    };
+  }
+
+  private static parseUncached(userAgentString: string): IUserAgentOption {
     const uaParser = new UAParser(userAgentString);
     const uaBrowser = uaParser.getBrowser();
     const uaOs = uaParser.getOS();
 
-    const [browserVersionMajor, browserVersionMinor, browserVersionPatch, browserVersionBuild] =
+    const [browserVersionMajor, browserVersionMinor, browserVersionBuild, browserVersionPatch] =
       uaBrowser.version?.split('.') ?? [];
     const browserName = cleanName(uaBrowser.name || '');
 
@@ -129,8 +171,8 @@ export default class UserAgentOptions {
       browserVersion: {
         major: browserVersionMajor ?? '1',
         minor: browserVersionMinor ?? '0',
-        patch: browserVersionPatch,
         build: browserVersionBuild,
+        patch: browserVersionPatch,
       },
       operatingSystemCleanName,
       operatingSystemVersion: {
@@ -149,8 +191,7 @@ export default class UserAgentOptions {
       }
     }
 
-    this.parsedCached[userAgentString] = ua;
-    return this.parsedCached[userAgentString];
+    return ua;
   }
 
   private static random(dataUserAgentOptions: UserAgent[]): IUserAgentOption {
@@ -158,21 +199,16 @@ export default class UserAgentOptions {
     return this.convertToUserAgentOption(dataUserAgentOption);
   }
 
-  private static convertToUserAgentOption(agent: UserAgent): IUserAgentOption {
+  private static convertToUserAgentOption(
+    agent: UserAgent,
+    stablePatchVersions = agent.stablePatchVersions,
+  ): IUserAgentOption {
     let patch = agent.browserBaseVersion[3];
     const [major, minor, build] = agent.browserBaseVersion.map(String);
-    if (agent.stablePatchVersions.length) {
-      patch = pickRandom(agent.stablePatchVersions);
+    if (stablePatchVersions.length) {
+      patch = pickRandom(stablePatchVersions);
     }
-    const uaClientHintsPlatformVersion = agent.uaClientHintsPlatformVersions.length
-      ? pickRandom(agent.uaClientHintsPlatformVersions)
-      : `${[
-          agent.operatingSystemVersion.major,
-          agent.operatingSystemVersion.minor,
-          agent.operatingSystemVersion.build,
-        ]
-          .filter(x => x !== undefined && x !== null)
-          .join('.')}`;
+    const uaClientHintsPlatformVersion = this.pickPlatformVersion(agent);
 
     const userAgent = {
       browserName: cleanName(agent.browserName),
@@ -191,6 +227,14 @@ export default class UserAgentOptions {
       this.chooseOsPatchValue(userAgent);
     }
     return userAgent;
+  }
+
+  private static pickPlatformVersion(agent: UserAgent): string {
+    if (agent.uaClientHintsPlatformVersions.length) {
+      return pickRandom(agent.uaClientHintsPlatformVersions);
+    }
+    const { major, minor, build } = agent.operatingSystemVersion;
+    return [major, minor, build].filter(x => x !== undefined && x !== null).join('.');
   }
 
   private static canTrustOsVersionForAgentString(agentOption: IUserAgentOption): boolean {
@@ -228,6 +272,7 @@ export default class UserAgentOptions {
     );
     if (realOperatingSystem) {
       userAgent.operatingSystemVersion = { ...realOperatingSystem.operatingSystemVersion };
+      userAgent.uaClientHintsPlatformVersion = this.pickPlatformVersion(realOperatingSystem);
       this.chooseOsPatchValue(userAgent);
     }
   }
@@ -239,12 +284,23 @@ export default class UserAgentOptions {
   }
 }
 
-function isLeftVersionGreater(a: IVersion, b: IVersion, allowEqual = false): boolean {
+/**
+ * Negative when a is older, positive when newer. A macOS entry without a minor version stands for all of them.
+ */
+function compareOsVersions(a: IVersion, b: IVersion, isMac: boolean): number {
+  for (const key of ['major', 'minor'] as const) {
+    if (isMac && (a[key] === undefined || b[key] === undefined)) return 0;
+    const difference = Number(a[key] ?? 0) - Number(b[key] ?? 0);
+    if (difference) return difference;
+  }
+  return 0;
+}
+
+function isLeftVersionGreater(a: IVersion, b: IVersion): boolean {
   for (const key of ['major', 'minor', 'patch', 'build'] as const) {
     const aValue = Number(a[key] ?? 0);
     const bValue = Number(b[key] ?? 0);
     if (aValue > bValue) return true;
-    if (allowEqual && aValue === bValue) return true;
     if (aValue < bValue) return false;
   }
 
