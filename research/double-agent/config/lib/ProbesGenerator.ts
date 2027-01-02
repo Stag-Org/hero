@@ -13,6 +13,9 @@ import {
 } from './ProfileUtils';
 import replaceDirWhenValid, { assertJsonFilesParse } from './replaceDirWhenValid';
 
+// GitHub's limit for one file
+const maxFileBytes = 100 * 1024 ** 2;
+
 export default class ProbesGenerator {
   private profilePathsMap: IProfilePathsMap = {};
   private totalChecks = 0;
@@ -77,7 +80,8 @@ export default class ProbesGenerator {
       const probeBucketsData = JSON.stringify(plugin.probeBuckets, null, 2);
       Fs.writeFileSync(`${probeBucketsDir}/${plugin.id}.json`, probeBucketsData);
 
-      const probesData = JSON.stringify(plugin.probes, null, 2);
+      // one probe per line: indented, the DOM probes pass the 100 MB that GitHub accepts in a file (#906)
+      const probesData = `[\n${plugin.probes.map(x => JSON.stringify(x)).join(',\n')}\n]\n`;
       Fs.writeFileSync(`${probesDir}/${plugin.id}.json`, probesData);
 
       // a new plugin has no probes until real browsers have been profiled with it
@@ -118,6 +122,8 @@ export default class ProbesGenerator {
       const shared = dropSharedProbeIds(JSON.parse(Fs.readFileSync(path, 'utf8')));
       if (shared) throw new Error(`${shared} checks of ${plugin.id} share a probe id with another`);
     }
+    const tooLarge = expected.filter(x => Fs.statSync(x).size > maxFileBytes);
+    if (tooLarge.length) throw new Error(`GitHub would refuse ${tooLarge.join(', ')}: over 100 MB`);
     if (!this.totalChecks) throw new Error('No probes were generated: the profiles made no checks');
   }
 
