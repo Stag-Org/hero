@@ -140,6 +140,28 @@ describeOnMac('ensureChromeBundleId', () => {
     await expect(ensureChromeBundleId(appPath, '158.0.8127.91')).resolves.toBe(undefined);
   });
 
+  test('competing waiters respect a live owner even when the directory is old', async () => {
+    const appPath = createSignedApp();
+    const lockPath = `${appPath}.bundle-id-lock`;
+    const owner = Path.join(lockPath, `owner-${process.pid}-abcd`);
+    Fs.mkdirSync(lockPath);
+    Fs.writeFileSync(owner, '');
+    const old = new Date(Date.now() - 3600000);
+    Fs.utimesSync(lockPath, old, old);
+    const waiting = Promise.all([
+      ensureChromeBundleId(appPath, '143.0.7499.193'),
+      ensureChromeBundleId(appPath, '143.0.7499.193'),
+    ]);
+    await new Promise(resolve => setTimeout(resolve, 250));
+    expect(Fs.existsSync(owner)).toBe(true);
+    expect(getBundleId(appPath)).toBe('com.google.Chrome');
+    Fs.unlinkSync(owner);
+    Fs.rmdirSync(lockPath);
+    await waiting;
+    expect(isSignatureValid(appPath)).toBe(true);
+    expect(Fs.existsSync(lockPath)).toBe(false);
+  });
+
   test('finishes a change that a process left half done', async () => {
     const appPath = createSignedApp();
     execFileSync('/usr/bin/plutil', [
