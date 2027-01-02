@@ -1,5 +1,6 @@
 import { Helpers, TestLogger } from '@stag-org/unblocked-agent-testing';
 import * as http2 from 'http2';
+import { text } from 'node:stream/consumers';
 import { IncomingHttpHeaders, IncomingHttpStatusHeader } from 'http2';
 import { URL } from 'url';
 import * as Fs from 'fs';
@@ -235,7 +236,9 @@ test('should handle cache headers for h2', async () => {
   const client = await createH2Connection('cached-etag', server.baseUrl);
   const res1 = await client.request({ ':path': '/cached' });
   expect(res1).toBeTruthy();
-  await new Promise(resolve => res1.once('response', resolve));
+  // CacheHandler commits the entry on response end, after headers are sent.
+  // Starting the next request at the header event races the cache write.
+  expect(await text(res1)).toBe('cached');
   expect(etags).toHaveLength(1);
   expect(etags[0]).not.toBeTruthy();
 
@@ -245,12 +248,13 @@ test('should handle cache headers for h2', async () => {
     res2.once('response', resolve),
   );
   expect(result[':status']).toBe(200);
+  expect(await text(res2)).toBe('cached');
   expect(etags).toHaveLength(2);
   expect(etags[1]).toBe('"46e2aa1bef425becb0cb4651c23fff38:1573670083.753497"');
 
   const res3 = await client.request({ ':path': '/cached', 'if-none-match': 'etag2' });
   expect(res3).toBeTruthy();
-  await new Promise(resolve => res3.once('response', resolve));
+  expect(await text(res3)).toBe('cached');
   expect(etags).toHaveLength(3);
   expect(etags[2]).toBe('etag2');
 });
