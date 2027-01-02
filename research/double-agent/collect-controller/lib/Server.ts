@@ -75,6 +75,7 @@ export default class Server {
     '/': this.createBasicAssignment.bind(this),
     '/create': this.createAssignments.bind(this),
     '/activate/:assignmentId': this.activateAssignment.bind(this),
+    '/release/:assignmentId': this.releaseAssignment.bind(this),
     '/download': this.downloadAll.bind(this),
     '/download/:assignmentId': this.downloadAssignmentProfiles.bind(this),
     '/finish': this.finishAssignments.bind(this),
@@ -364,6 +365,28 @@ export default class Server {
     } finally {
       this.starting.delete(assignment);
     }
+  }
+
+  // Stop the assigned listeners without discarding the batch download. A late
+  // completion from a previous activation must never stop its replacement.
+  private async releaseAssignment(
+    req: http.IncomingMessage,
+    res: http.ServerResponse,
+    params: IRequestParams,
+  ): Promise<void> {
+    const assignment = this.activeUsersById
+      .get(params.userId)
+      ?.assignmentsById.get(params.assignmentId);
+    if (!assignment) return sendJson(res, { message: 'Assignment not found' }, 404);
+    if (assignment.sessionId) {
+      if (req.headers['x-assignment-session'] !== assignment.sessionId)
+        return sendJson(res, { message: 'Activation changed' }, 409);
+      const session = this.collect.getSession(assignment.sessionId);
+      delete assignment.sessionId;
+      delete assignment.pagesByPlugin;
+      await this.collect.deleteSession(session);
+    }
+    sendJson(res, { released: true });
   }
 
   private async downloadAssignmentProfiles(

@@ -52,6 +52,15 @@ export default class AssignmentsClient {
     );
   }
 
+  async release(assignment: IAssignment): Promise<void> {
+    await this.request(
+      `/release/${assignment.id}`,
+      { userId: this.userId },
+      undefined,
+      assignment.sessionId,
+    );
+  }
+
   async activate(assignmentId: string): Promise<IAssignment> {
     const result = await this.get<{ assignment: IAssignment }>(`/activate/${assignmentId}`, {
       userId: this.userId,
@@ -93,9 +102,15 @@ export default class AssignmentsClient {
     return this.request<T>(path, params);
   }
 
-  private async request<T>(path: string, params: any, jsonBody?: any): Promise<T> {
+  private async request<T>(
+    path: string,
+    params: any,
+    jsonBody?: any,
+    sessionId?: string,
+  ): Promise<T> {
     const paramStrs = qs.stringify(params as any);
     const headers: Record<string, string> = {};
+    if (sessionId) headers['x-assignment-session'] = sessionId;
     if (this.token) headers.authorization = `Bearer ${this.token}`;
     if (jsonBody !== undefined) headers['content-type'] = 'application/json';
 
