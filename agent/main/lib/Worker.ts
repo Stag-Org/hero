@@ -72,6 +72,18 @@ export class Worker extends TypedEventEmitter<IWorkerEvents> implements IWorker 
       browserContext.proxy,
       browserContext.secretKey,
     );
+    if (this.type === 'shared_worker') {
+      // Shared workers can outlive their original page. Avoid attributing
+      // requests to another origin or guessing between multiple tabs.
+      this.networkManager.findReplacementParent = () => {
+        const origin = originOf(this.url);
+        if (!origin || origin === 'null') return;
+        const pages = [...browserContext.pagesById.values()].filter(
+          page => !page.isClosed && originOf(page.mainFrame?.url) === origin,
+        );
+        return pages.length === 1 ? pages[0].networkManager : undefined;
+      };
+    }
     const session = this.devtoolsSession;
     this.events.on(session, 'Inspector.targetReloadedAfterCrash', () => {
       this.isReady = this.initialize(parentNetworkManager).catch(err => err);
@@ -292,5 +304,13 @@ export class Worker extends TypedEventEmitter<IWorkerEvents> implements IWorker 
       withBreakpoint ? this.devtoolsSession.send('Debugger.disable') : null,
       this.devtoolsSession.send('Runtime.runIfWaitingForDebugger'),
     ]);
+  }
+}
+
+function originOf(url?: string): string | undefined {
+  try {
+    return url ? new URL(url).origin : undefined;
+  } catch {
+    return undefined;
   }
 }

@@ -52,6 +52,8 @@ export default class NetworkManager extends TypedEventEmitter<IBrowserNetworkEve
   private readonly requestIdsToIgnore = new Set<string>();
 
   private parentManager?: NetworkManager;
+  private closed = false;
+  public findReplacementParent?: () => NetworkManager | undefined;
   private readonly events = new EventSubscriber();
   private disableSessionLogging = false;
   private mockNetworkRequests?: (
@@ -102,9 +104,8 @@ export default class NetworkManager extends TypedEventEmitter<IBrowserNetworkEve
   public override emit<
     K extends (keyof IBrowserNetworkEvents & string) | (keyof IBrowserNetworkEvents & symbol),
   >(eventType: K, event?: IBrowserNetworkEvents[K]): boolean {
-    if (this.parentManager) {
-      this.parentManager.emit(eventType, event);
-    }
+    const parent = this.parentManager?.closed ? this.findReplacementParent?.() : this.parentManager;
+    if (parent && !parent.closed) parent.emit(eventType, event);
     return super.emit(eventType, event);
   }
 
@@ -174,6 +175,7 @@ export default class NetworkManager extends TypedEventEmitter<IBrowserNetworkEve
   }
 
   public close(): void {
+    this.closed = true;
     this.events.close();
     this.cancelPendingEvents('NetworkManager closed');
   }
