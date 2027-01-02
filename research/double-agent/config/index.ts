@@ -93,16 +93,17 @@ export default class Config {
       throw new Error('probesDataDir must be set');
     }
     if (!probeIdsMap) {
-      probeIdsMap = {};
+      const loaded: IProbeIdsMap = {};
       const probeIdsDir = Path.join(this.probesDataDir, 'probe-ids');
       if (Fs.existsSync(probeIdsDir)) {
         for (const fileName of Fs.readdirSync(probeIdsDir)) {
           const matches = fileName.match(/^(.+)\.json$/);
           if (!matches) continue;
           const pluginId = matches[1];
-          probeIdsMap[pluginId] = JSON.parse(Fs.readFileSync(`${probeIdsDir}/${fileName}`, 'utf8'));
+          loaded[pluginId] = JSON.parse(Fs.readFileSync(`${probeIdsDir}/${fileName}`, 'utf8'));
         }
       }
+      probeIdsMap = loaded;
     }
     return probeIdsMap;
   }
