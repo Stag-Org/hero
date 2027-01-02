@@ -144,8 +144,8 @@ export default class UserAgentGenerator {
   ): number[] {
     const chromeVersion = data.stableChromeVersions.find(x => x.id === browserId);
     if (!chromeVersion) return [];
-    if (osName.toLowerCase() === 'windows') return chromeVersion.stablePatchesByOs.win;
-    if (osName.toLowerCase().startsWith('mac')) return chromeVersion.stablePatchesByOs.mac;
+    if (osName.toLowerCase() === 'windows') return [...chromeVersion.stablePatchesByOs.win];
+    if (osName.toLowerCase().startsWith('mac')) return [...chromeVersion.stablePatchesByOs.mac];
     return [];
   }
 }

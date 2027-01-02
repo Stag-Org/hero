@@ -4,6 +4,7 @@ import { Agent } from '@stag-org/unblocked-agent';
 import { readFileAsJson } from '@stag-org/commons/lib/fileUtils';
 import moment from 'moment';
 import { getDataFilePath } from '../lib/paths';
+import tableCells from './tableCells';
 
 export default async function importOsVersions(): Promise<void> {
   const agent = new Agent({ options: { disableMitm: true } });
@@ -20,29 +21,14 @@ export default async function importOsVersions(): Promise<void> {
       const versions = await page.mainFrame.evaluate<
         { date: string; year: string; version: string }[]
       >(`(() => {
-        let year;
-        let yearRows = 0;
-        let date;
-        let dateRows = 0;
+        ${tableCells}
         const results = [];
-        for (const elem of document.querySelectorAll('tr')) {
-          const tds = elem.querySelectorAll('td');
-          if (!tds.length) continue;
-          let startCounter = 0;
-          if (yearRows <= 0) {
-            year = tds[0].textContent;
-            yearRows = tds[0].rowSpan;
-            startCounter++;
-          }
-          if (dateRows <= 0) {
-            date = tds[startCounter].textContent;
-            dateRows = tds[startCounter].rowSpan;
-            startCounter+=2;
-          }
-          const version = tds[startCounter].textContent;
+        const spans = [];
+        for (const row of document.querySelectorAll('tr')) {
+          // year, date, days since the previous release, version: each of the first three can span several rows
+          const [year, date, , version] = tableCells(row, 'td', spans).map(x => x.textContent);
+          if (version === undefined) continue;
           results.push({ date, year, version });
-          yearRows -= 1;
-          dateRows -= 1;
         }
         return results;
       })()`);
@@ -62,21 +48,18 @@ export default async function importOsVersions(): Promise<void> {
       await page.waitForLoad('DomContentLoaded');
       const versions = await page.evaluate<{ version: string[]; date: string }[]>(`(() => {
     const table = document.querySelector('table.wikitable');
-    let colSpanTimes = 0;
-    let skipNestedTimes = 0;
+    ${tableCells}
+    const spans = [];
+    let previousName;
     const rows = [...table.querySelectorAll(':scope > tbody > tr')].map(x => {
-       const tds = x.querySelectorAll('td');
-       if (tds.length < 3) return;
-       skipNestedTimes--;
-       if (skipNestedTimes > 0) return;
-       if (tds[0].rowSpan > 1) skipNestedTimes = tds[0].rowSpan -1; 
-        colSpanTimes -= 1;
-        const offset = colSpanTimes > 1 ? 1 : 2;
-       if (tds[1].rowSpan > 1) colSpanTimes = tds[1].rowSpan;
-        return {
-         version: tds[0].textContent.split('version').map(x=>x.trim()),
-         date: tds[offset].textContent.trim()
-        }
+       const [name, , date] = tableCells(x, 'td', spans);
+       // a name that spans several rows is one version: its first row
+       if (!date || name === previousName) return;
+       previousName = name;
+       return {
+         version: name.textContent.split('version').map(x=>x.trim()),
+         date: date.textContent.trim()
+       };
     });
     return rows.filter(Boolean);
   })()`);
