@@ -268,6 +268,9 @@ describeOnLinux('a session with the default emulator', () => {
       'Screen.prototype.pixelDepth (get)',
       // the profile's voices
       'SpeechSynthesis.prototype.getVoices',
+      // Chrome only takes its own voices, so an utterance remembers the profile's voice it was given
+      'SpeechSynthesisUtterance.prototype.voice (get)',
+      'SpeechSynthesisUtterance.prototype.voice (set)',
       ...olderChromeReplacements,
     ];
     // Chrome's user agent override doesn't reach workers (#46)
