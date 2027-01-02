@@ -2,10 +2,17 @@ import extractUserAgentMeta from './extractUserAgentMeta';
 import IOperatingSystem from '../interfaces/IOperatingSystem';
 import IOperatingSystemVersion from '../interfaces/IOperatingSystemVersion';
 import { IRealUserAgentsData } from '../data';
+import { readDataFile } from './paths';
 
-const macOsNameToVersionMap: IRealUserAgentsData['macOsNameToVersionMap'] = require('../data/os-mappings/macOsNameToVersionMap.json');
-const macOsVersionAliasMap: IRealUserAgentsData['macOsVersionAliasMap'] = require('../data/os-mappings/macOsVersionAliasMap.json');
-const winOsNameToVersionMap: IRealUserAgentsData['winOsNameToVersionMap'] = require('../data/os-mappings/winOsNameToVersionMap.json');
+const macOsNameToVersionMap = readDataFile<IRealUserAgentsData['macOsNameToVersionMap']>(
+  'os-mappings/macOsNameToVersionMap.json',
+);
+const macOsVersionAliasMap = readDataFile<IRealUserAgentsData['macOsVersionAliasMap']>(
+  'os-mappings/macOsVersionAliasMap.json',
+);
+const winOsNameToVersionMap = readDataFile<IRealUserAgentsData['winOsNameToVersionMap']>(
+  'os-mappings/winOsNameToVersionMap.json',
+);
 
 export function createOsName(name: string): string {
   if (name.startsWith('Win')) return 'Windows';
