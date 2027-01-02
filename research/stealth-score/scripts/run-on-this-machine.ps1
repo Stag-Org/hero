@@ -28,6 +28,8 @@ Write-Host "Default Chrome: $browserId"
 # 1. Real Chrome profiles for that Chrome (a clone beside this repository, DA_PROFILES_DATA_DIR, or a cached sparse
 #    clone of the default Chrome's profiles only).
 $profiles = $env:DA_PROFILES_DATA_DIR
+# the suites run in research\, where a relative path would mean another folder
+if ($profiles -and (Test-Path $profiles)) { $profiles = (Resolve-Path $profiles).Path }
 $sibling = Join-Path $repo '..\browser-profile-data'
 if (-not $profiles -and (Test-Path (Join-Path $sibling 'profiles'))) {
   $profiles = (Resolve-Path $sibling).Path
@@ -38,7 +40,10 @@ if (-not $profiles) {
     git clone --depth 1 --filter=blob:none --sparse https://github.com/Stag-Org/browser-profile-data $profiles
     if ($LASTEXITCODE -ne 0) { Write-Error 'git clone failed' }
   }
-  git -C $profiles pull --quiet --depth 1
+  # not a pull: the clone has one commit, and the next one shares no history with it
+  git -C $profiles fetch --quiet --depth 1 origin HEAD
+  if ($LASTEXITCODE -eq 0) { git -C $profiles reset --quiet --hard FETCH_HEAD }
+  if ($LASTEXITCODE -ne 0) { Write-Warning "Could not update $profiles; using the profiles it has" }
   git -C $profiles sparse-checkout set --no-cone "/profiles/*--$browserId/"
   if ($LASTEXITCODE -ne 0) { Write-Error 'git sparse-checkout failed' }
 }
