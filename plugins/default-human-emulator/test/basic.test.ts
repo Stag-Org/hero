@@ -20,6 +20,20 @@ beforeAll(() => {
 });
 
 describe('typing', () => {
+  test('types a single newline for CRLF input', async () => {
+    const steps: IInteractionStep[] = [];
+    await new HumanEmulator({ logger }).playInteractions(
+      [[{ command: InteractionCommand.type, keyboardCommands: [{ string: 'a\r\nb\nc' }] }]],
+      async step => {
+        steps.push(step);
+      },
+      {} as any,
+    );
+    expect(steps.flatMap(step => step.keyboardCommands)).toEqual(
+      Array.from('a\nb\nc', string => ({ string })),
+    );
+  });
+
   test('should spread out characters based on a wpm range', async () => {
     HumanEmulator.wordsPerMinuteRange = [34, 34];
     const humanEmulator = new HumanEmulator({

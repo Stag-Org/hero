@@ -79,6 +79,8 @@ function movementsToTargets(events: IRecordedEvent[]): IMovement[] {
   const movements: IMovement[] = [];
   let points: { t: number; x: number; y: number }[] = [];
   for (const e of events) {
+    // Motion during the preceding press does not belong to the next movement.
+    if (e.type === 'mouseup') points = [];
     if (e.type === 'pointermove' && e.pointerType !== 'touch') {
       points.push({ t: e.t, x: e.clientX, y: e.clientY });
     }

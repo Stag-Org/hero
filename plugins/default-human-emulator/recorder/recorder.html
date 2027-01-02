@@ -111,7 +111,7 @@
   for (const type of types) {
     document.addEventListener(type, record, { capture: true, passive: true });
   }
-  window.addEventListener('scroll', record, { passive: true });
+  // The document capture listener records both document and nested scrolls.
 
   // task 1
   const area = document.getElementById('targets');
