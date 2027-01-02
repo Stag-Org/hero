@@ -124,10 +124,11 @@ async function connect(port: number, retries = 5): Promise<CDP> {
 export async function navigateDevtoolsToUrl(
   url: string,
   developerToolsPort: number,
+  open = connect,
 ): Promise<void> {
   let client;
   try {
-    client = await connect(developerToolsPort);
+    client = await open(developerToolsPort);
     console.log('Connected to chrome devtools (%s)', developerToolsPort);
     const { Network, Page, Runtime, Log } = client;
     await Network.enable();
@@ -150,7 +151,8 @@ export async function navigateDevtoolsToUrl(
       });
     }
     await Page.enable();
-    await Page.navigate({ url });
+    const navigation = await Page.navigate({ url });
+    if (navigation.errorText) throw new Error('Navigation failed: ' + navigation.errorText);
     // Close the client after page load (or timeout) to avoid leaking connections.
     await Promise.race([
       Page.loadEventFired(),

@@ -3,8 +3,7 @@ import * as Fs from 'fs';
 import * as Path from 'path';
 import BrowserProfiler from '@stag-org/unblocked-browser-profiler';
 import getStableChromeVersions from '@stag-org/unblocked-browser-profiler/lib/getStableChromeVersions';
-import { readFile } from 'fs/promises';
-import { gunzip } from 'zlib';
+import readCompressedJson from '../lib/readCompressedJson';
 import InstanceChangeExtractor from '../lib/extractors/InstanceChangeExtractor';
 import LocationChangeExtractor from '../lib/extractors/LocationChangeExtractor';
 import WindowChangeExtractor from '../lib/extractors/WindowChangeExtractor';
@@ -47,9 +46,8 @@ async function generatePathPatterns(): Promise<void> {
 
       console.log('EXTRACTING DOM PATHS', profileType, profileName);
 
-      const contents = await readFile(`${domDir}/browser-dom-environment--https--1.json.gz`);
-      const { data: dom } = JSON.parse(
-        await new Promise<string>(resolve => gunzip(contents, (err, x) => resolve(x.toString()))),
+      const { data: dom } = await readCompressedJson(
+        `${domDir}/browser-dom-environment--https--1.json.gz`,
       );
       const paths = extractPathsFromDom(dom);
       for (const extractor of [

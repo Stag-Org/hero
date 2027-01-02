@@ -93,27 +93,54 @@ export async function startDockerAndLoadUrl(
   console.log(command);
   const child = spawn(command, { shell: true, stdio: 'pipe', cwd: dockerWorkingDirectory });
 
-  const stop = (): void => stopDocker(dockerName);
-  process.once('exit', stop);
-  process.once('SIGTERM', stop);
-  child.once('close', () => {
-    process.off('exit', stop);
-    process.off('SIGTERM', stop);
-  });
+  trackDockerChild(child, () => stopDocker(dockerName));
   child.stderr.setEncoding('utf8');
   child.stdout.setEncoding('utf8');
   child.stderr.pipe(process.stderr);
   child.stdout.pipe(process.stdout);
 
   if (hasDevtools) {
-    await waitForDocker(child);
-    await new Promise(resolve => setTimeout(resolve, 1e3));
-    await navigateDevtoolsToUrl(url, 9222);
+    try {
+      await waitForDocker(child);
+      await new Promise(resolve => setTimeout(resolve, 1e3));
+      await navigateDevtoolsToUrl(url, 9222);
+    } catch (error) {
+      stopDocker(dockerName);
+      throw error;
+    }
   }
 
   return child;
 }
 
+const active = new Set<() => void>();
+function stopAll(): void {
+  for (const stop of active) {
+    try {
+      stop();
+    } catch (error) {
+      console.error(error);
+    }
+  }
+  active.clear();
+}
+function terminate(): void {
+  stopAll();
+  process.exit(143);
+}
+export function trackDockerChild(child: ChildProcess, stop: () => void): void {
+  if (!active.size) {
+    process.once('exit', stopAll);
+    process.once('SIGTERM', terminate);
+  }
+  active.add(stop);
+  child.once('close', () => {
+    active.delete(stop);
+    if (active.size) return;
+    process.off('exit', stopAll);
+    process.off('SIGTERM', terminate);
+  });
+}
 export function stopDocker(dockerName: string): void {
   console.log(`STOPPING ${dockerName}`);
   execSync(`docker stop ${dockerName} || true`);

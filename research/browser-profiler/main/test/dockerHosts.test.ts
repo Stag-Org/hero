@@ -1,3 +1,4 @@
+import { trackDockerChild } from '../lib/local-tooling/DockerUtils';
 import { EventEmitter } from 'events';
 import Config from '@double-agent/config';
 import { getDockerHost, localHostFlags, waitForDocker } from '../lib/local-tooling/DockerUtils';
@@ -22,4 +23,13 @@ test('startup rejects exit and timeout, then removes readiness listeners', async
   expect(child.stdout.listenerCount('data')).toBe(0);
   await expect(waitForDocker(child as any, 10)).rejects.toThrow(/timed out/);
   expect(child.kill).toHaveBeenCalledOnce();
+});
+
+test('one process listener serves concurrent containers and is released after the last close', () => {
+  const initial = process.listenerCount('SIGTERM');
+  const children = Array.from({ length: 12 }, () => new EventEmitter());
+  for (const child of children) trackDockerChild(child as any, () => {});
+  expect(process.listenerCount('SIGTERM')).toBe(initial + 1);
+  for (const child of children) child.emit('close');
+  expect(process.listenerCount('SIGTERM')).toBe(initial);
 });
