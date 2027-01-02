@@ -66,8 +66,8 @@ function generateRawMappings(bridge: [IBridgeType, IBridgeType]): IFinalRawMappi
   }
 
   for (const path of Object.keys(startingMap.removed)) {
-    const rhs = extractDiffValue(startingMap.removed[path].rhsKeysByValue, startingMap.allFileKeys);
-    finalMap.removed[path] = { rhs };
+    const lhs = extractDiffValue(startingMap.removed[path].lhsKeysByValue, startingMap.allFileKeys);
+    finalMap.removed[path] = { lhs };
   }
 
   for (const path of Object.keys(startingMap.changed)) {
@@ -129,10 +129,10 @@ function processBridgeDiff(fileKey: string, diff, startingMap): void {
   diff.removed.forEach(removed => {
     const path = removed.path;
     if (ignorePath(path)) return;
-    const rhsValue = JSON.stringify(path);
-    startingMap.removed[path] ??= { rhsKeysByValue: {} };
-    startingMap.removed[path].rhsKeysByValue[rhsValue] ??= [];
-    startingMap.removed[path].rhsKeysByValue[rhsValue].push(fileKey);
+    const lhsValue = JSON.stringify(removed.lhs);
+    startingMap.removed[path] ??= { lhsKeysByValue: {} };
+    startingMap.removed[path].lhsKeysByValue[lhsValue] ??= [];
+    startingMap.removed[path].lhsKeysByValue[lhsValue].push(fileKey);
   });
 
   diff.changed.forEach(change => {
@@ -169,7 +169,7 @@ interface IRawMapping {
   };
   removed: {
     [path: string]: {
-      rhsKeysByValue: { [value: string]: string[] };
+      lhsKeysByValue: { [value: string]: string[] };
     };
   };
   changed: {
@@ -194,7 +194,7 @@ interface IFinalRawMapping {
   };
   removed: {
     [path: string]: {
-      rhs: any[] | any;
+      lhs: any[] | any;
     };
   };
   changed: {

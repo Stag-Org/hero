@@ -17,8 +17,13 @@ export default function foreachBridgeSet(
   for (const key of Object.keys(dirGroupsMap)) {
     const fileNamesBySource = dirGroupsMap[key];
     if (bridge[0] !== bridge[1] && Object.keys(fileNamesBySource).length !== 2) {
-      throw new Error('Missing paired profile for ' + key);
+      // BrowserStack drives headed Chrome with DevTools only, and Docker headless Chrome only: most have no pair
+      console.log('NO PAIR: ', key, Object.values(fileNamesBySource));
+      delete dirGroupsMap[key];
     }
+  }
+  if (!Object.keys(dirGroupsMap).length) {
+    throw new Error(`No paired profiles for ${bridge.join(' to ')}`);
   }
 
   for (const key of Object.keys(dirGroupsMap)) {

@@ -14,10 +14,8 @@ export function extractDirGroupsMap(
     for (const dirName of dirNames) {
       let [osId, browserId, features] = dirName.split('--');
 
-      const featuresArray = features.replace('selenium', 'devtools').split('-');
-      if (bridge.includes(source as IBridgeType)) {
-        featuresArray.splice(0, 0, source);
-      }
+      // the source is part of the key: a BrowserStack folder only pairs with a local one in a bridge between the two
+      const featuresArray = [source, ...features.replace('selenium', 'devtools').split('-')];
       const type = featuresArray.includes(bridge[0]) ? bridge[0] : bridge[1];
       features = featuresArray
         .map(x => (bridge.includes(x as IBridgeType) ? `(${bridge.join('|')})` : x))

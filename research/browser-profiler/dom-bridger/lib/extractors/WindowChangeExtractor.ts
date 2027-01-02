@@ -78,6 +78,7 @@ export default class WindowChangeExtractor extends BaseExtractor {
     /window\.[a-z].+(T|t)op/,
     /window\.[a-z].+(L|l)eft/,
     /window\.[a-z].+(S|s)croll/,
+    /window\.scroll(X|Y|bars)/,
     /screen[XY]/,
     /pageT/,
     /window.locationbar/,
