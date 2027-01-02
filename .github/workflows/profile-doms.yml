@@ -201,6 +201,8 @@ jobs:
           NODE_ENV: development
           RUN_DOCKERS: false
           RUN_LOCAL: true
+          # the one the emulator data builder reads. Chrome started without devtools never loads the page here
+          LOCAL_DOM_FEATURES: headless-devtools
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:

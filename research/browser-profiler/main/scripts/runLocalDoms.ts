@@ -37,6 +37,8 @@ process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
 
 const defaultShouldRunDockers = Boolean(JSON.parse(process.env.RUN_DOCKERS ?? 'false'));
 const defaultShouldRunLocal = Boolean(JSON.parse(process.env.RUN_LOCAL ?? 'true'));
+// Only these dumps of a local Chrome, e.g. headless-devtools (empty = headless and headed, with and without devtools)
+const localFeatures = (process.env.LOCAL_DOM_FEATURES ?? '').split(',').filter(Boolean);
 const defaultShouldCommit = Boolean(JSON.parse(process.env.COMMIT ?? 'false'));
 
 const baseDomsDir = Path.resolve(BrowserProfiler.profiledDoms, 'local');
@@ -180,6 +182,7 @@ async function runLocalChromes(
   const todoList: { automationType: string; headType: string; folderName: string }[] = [];
   for (const headType of ['headless', 'headed']) {
     for (const automationType of ['devtools', 'nodevtools']) {
+      if (localFeatures.length && !localFeatures.includes(`${headType}-${automationType}`)) continue;
       const folderName = createFolderName(osId, browserId, headType, automationType);
       const exists = await localDomsExist(`${baseDomsDir}/${folderName}`, i);
       if (exists) {
