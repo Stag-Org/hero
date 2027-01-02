@@ -30,9 +30,11 @@ export function sharedWorkerScript(ctx: IRequestContext) {
   ctx.res.setHeader('Content-Type', 'application/javascript');
   ctx.res.end(`
     ${loadDomExtractorScript()};
+    // outside the handler: the dump has the handler's source, which must be the same in every session
+    const pageMeta = ${JSON.stringify(pageMeta)};
     onconnect = async message => {
       const port = message.ports[0];
-      await new DomExtractor('self', ${JSON.stringify(pageMeta)}).runAndSave();
+      await new DomExtractor('self', pageMeta).runAndSave();
       port.postMessage('done');
     }
   `);

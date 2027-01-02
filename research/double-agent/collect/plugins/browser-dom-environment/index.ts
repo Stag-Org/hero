@@ -19,6 +19,7 @@ export default class BrowserDomPlugin extends Plugin {
   public initialize() {
     this.registerRoute('allHttp1', '/', this.loadScript);
     this.registerRoute('allHttp1', '/save', this.save);
+    this.registerRoute('allHttp1', '/dump-failed', this.handleDumpFailed);
     this.registerRoute('allHttp1', '/dom-extractor-stall', this.handleStallLog);
     this.registerRoute('allHttp1', '/load-dedicated-worker', this.loadDedicatedWorker);
     this.registerRoute('allHttp1', '/dedicated-worker.js', dedicatedWorkerScript);
@@ -168,6 +169,15 @@ export default class BrowserDomPlugin extends Plugin {
       ctx.res.setHeader('Access-Control-Allow-Origin', ctx.req.headers.origin);
       ctx.res.setHeader('Vary', 'Origin');
     }
+    ctx.res.end();
+  }
+
+  // The page can't make its dump (eg its service worker didn't register): a wait for it ends with an error
+  private handleDumpFailed(ctx: IRequestContext) {
+    const pageName = ctx.req.headers['page-name'] || PageNames.BrowserDom;
+    const pendingKey = this.getPendingKey(ctx, pageName as string);
+    this.pendingByKey[pendingKey]?.reject(new Error(`The ${pageName} page could not make its dump`));
+    delete this.pendingByKey[pendingKey];
     ctx.res.end();
   }
 
