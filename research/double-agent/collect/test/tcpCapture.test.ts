@@ -114,6 +114,82 @@ function send(a, b, c, port) {
 })();
 `;
 
+// The tcpdump capture, on a machine and with a clock the test sets; `lines` are what tcpdump prints.
+const tcpdumpWorkerCode = `
+const { parentPort, workerData } = require('worker_threads');
+const { EventEmitter } = require('events');
+const { PassThrough } = require('stream');
+const os = require('os');
+const childProcess = require('child_process');
+os.platform = () => workerData.platform;
+os.networkInterfaces = () => ({
+  lo: [{ family: 'IPv4', internal: true }],
+  eth0: [{ family: 'IPv4', internal: false }],
+});
+process.env.TCP_NETWORK_DEVICE = workerData.device;
+let now = Date.now();
+Date.now = () => now;
+const realSetTimeout = setTimeout;
+global.setTimeout = (fn, ms, ...args) => realSetTimeout(fn, Math.min(ms, 20), ...args);
+const child = Object.assign(new EventEmitter(), {
+  stdout: new PassThrough(),
+  stderr: new PassThrough(),
+  kill() {},
+});
+let args;
+childProcess.spawnSync = () => ({});
+childProcess.spawn = (_command, spawnArgs) => {
+  args = spawnArgs;
+  return child;
+};
+const tracker = require(workerData.trackPath).default(workerData.serverPort);
+
+(async () => {
+  const packets = [];
+  for (const { lines, afterMs, source } of workerData.steps ?? []) {
+    now += afterMs;
+    for (const line of lines) child.stdout.write(line + String.fromCharCode(10));
+    await new Promise(resolve => realSetTimeout(resolve, 20));
+    packets.push(await tracker.getPacket(source));
+  }
+  parentPort.postMessage({ device: args[args.indexOf('-i') + 1], packets });
+})();
+`;
+
+test('captures on every interface on Linux unless a device is set', async () => {
+  const deviceFor = async (platform: string, device: string): Promise<string> =>
+    (await runInWorker(tcpdumpWorkerCode, { platform, device })).device;
+  // .env.defaults has lo0
+  expect(await deviceFor('linux', 'lo0')).toBe('any');
+  expect(await deviceFor('linux', 'ens5')).toBe('ens5');
+  expect(await deviceFor('darwin', 'lo0')).toBe('lo0');
+});
+
+test('a reused address and port gets the new connection, not the expired one', async () => {
+  const source = '203.0.113.5:40000';
+  const syn = (ttl: number, windowSize: number): string[] => [
+    `01:21:04.244561 IP (tos 0x0, ttl ${ttl}, id 1, offset 0, flags [DF], proto TCP (6), length 60)`,
+    `    203.0.113.5.40000 > 10.0.0.5.4430: Flags [S], cksum 0x1, seq 1, win ${windowSize}, options [mss 1460], length 0`,
+  ];
+  const { packets } = await runInWorker(tcpdumpWorkerCode, {
+    platform: 'darwin',
+    device: 'lo0',
+    steps: [
+      { afterMs: 0, lines: syn(64, 65535), source },
+      // a SYN sent again doesn't replace the first
+      { afterMs: 1e3, lines: syn(64, 1024), source },
+      { afterMs: 61e3, lines: [], source },
+      { afterMs: 1e3, lines: syn(128, 64240), source },
+    ],
+  });
+  expect(packets.map((x: any) => x && [x.ttl, x.windowSize])).toEqual([
+    [64, 65535],
+    [64, 65535],
+    null,
+    [128, 64240],
+  ]);
+});
+
 pcapTest('records a SYN with TCP options the pcap decoder does not know', async () => {
   const frame = synFrame({
     // MSS, then kinds 30 (multipath TCP) and 34 (TCP Fast Open)

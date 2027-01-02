@@ -8,6 +8,8 @@
  * An IPv6 packet is on one line, with the hop limit in the header:
  *
  *   IP6 (flowlabel 0x12345, hlim 64, next-header TCP (6) payload length: 40) ::1.54321 > ::1.8444: Flags [S], ...
+ *
+ * Captured on every interface (`-i any`), a header line also has the interface and direction: `eth0  In  IP (tos ...`.
  */
 export interface ITcpSyn {
   source: string;
@@ -35,6 +37,9 @@ const optionKinds: Record<string, number> = {
   tfo: 34,
 };
 
+// bytes of the options with a fixed size
+const optionSizes: Record<string, number> = { nop: 1, mss: 4, wscale: 3, sackOK: 2, TS: 10 };
+
 interface IIpHeader {
   ipVersion: 4 | 6;
   ttl: number;
@@ -43,9 +48,9 @@ interface IIpHeader {
 }
 
 export function parseIpHeader(line: string): IIpHeader | null {
-  const v4 = line.match(/^\S+ IP \(.*?\bttl (\d+),.*?\blength \d+\)\s*(.*)$/);
+  const v4 = line.match(/^\S+ (?:(?:\S+ +)?(?:In|Out|B|M|P) +)?IP \(.*?\bttl (\d+),.*?\blength \d+\)\s*(.*)$/);
   if (v4) return { ipVersion: 4, ttl: Number(v4[1]), rest: v4[2] };
-  const v6 = line.match(/^\S+ IP6 \(.*?\bhlim (\d+),.*?\bpayload length: \d+\)\s*(.*)$/);
+  const v6 = line.match(/^\S+ (?:(?:\S+ +)?(?:In|Out|B|M|P) +)?IP6 \(.*?\bhlim (\d+),.*?\bpayload length: \d+\)\s*(.*)$/);
   if (v6) return { ipVersion: 6, ttl: Number(v6[1]), rest: v6[2] };
   return null;
 }
@@ -74,7 +79,7 @@ export function parseSynLine(
     if (name === 'wscale') windowScale = Number(value);
   }
   const windowSize = Number(win);
-  const kinds = options.map(x => optionKinds[x] ?? x).join('-');
+  const kinds = [...options.map(x => optionKinds[x] ?? x), ...eolPadding(options)].join('-');
   return {
     source,
     ipVersion: ipHeader.ipVersion,
@@ -87,6 +92,15 @@ export function parseSynLine(
     ecn: /[EW]/.test(otherFlags),
     ja4t: `${windowSize}_${kinds || '00'}_${mss ?? '00'}_${windowScale ?? '00'}`,
   };
+}
+
+// tcpdump stops at the end-of-options (eol) byte. The zero bytes after it, up to a multiple of 4, are in the JA4T too:
+// macOS's SYN ends in 4-0-0.
+function eolPadding(options: string[]): number[] {
+  if (options.at(-1) !== 'eol') return [];
+  const size = options.slice(0, -1).reduce((sum, x) => sum + optionSizes[x], 1);
+  // NaN with an option of unknown size
+  return size % 4 ? new Array(4 - (size % 4)).fill(0) : [];
 }
 
 /**
