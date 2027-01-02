@@ -111,6 +111,7 @@ const allEnabled = Object.values(InjectedScript).reduce((acc, value) => {
 
 export const defaultConfig = {
   ...allEnabled,
+  [InjectedScript.DOCUMENT_PROTOTYPE_COOKIE]: false,
   [InjectedScript.JSON_STRINGIFY]: false,
   [InjectedScript.CONSOLE]: false,
 };

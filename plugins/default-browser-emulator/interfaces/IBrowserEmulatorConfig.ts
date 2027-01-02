@@ -29,6 +29,7 @@ export type InjectedScriptConfig<T = never> = T | boolean;
 
 export default interface IBrowserEmulatorConfig {
   [InjectedScript.CONSOLE]: InjectedScriptConfig<ConsoleArgs>;
+  /** @deprecated Ignored. Nothing has used this script since FirstPartyCookiesPlugin was removed. */
   [InjectedScript.DOCUMENT_PROTOTYPE_COOKIE]: InjectedScriptConfig<CookieArgs>;
   [InjectedScript.ERROR]: InjectedScriptConfig<ErrorArgs>;
   /** @deprecated Ignored. Page JSON contents must not be copied to logs. */
