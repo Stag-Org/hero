@@ -1,6 +1,7 @@
 import * as Fs from 'fs';
 import * as Http from 'http';
 import { AddressInfo } from 'net';
+import * as Path from 'path';
 import axios from 'axios';
 import { Builder } from 'selenium-webdriver';
 import { Agent } from '@stag-org/unblocked-agent';
@@ -26,7 +27,7 @@ afterAll(() => new Promise(resolve => server.close(resolve)));
 beforeEach(() => {
   written = {};
   vi.spyOn(Fs.promises, 'writeFile').mockImplementation(async (file, data) => {
-    written[String(file).split('/').pop()!] = JSON.parse(String(data));
+    written[Path.basename(String(file))] = JSON.parse(String(data));
   });
 });
 afterEach(() => vi.restoreAllMocks());
