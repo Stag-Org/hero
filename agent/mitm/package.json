@@ -8,7 +8,8 @@
     "@stag-org/unblocked-agent-mitm-socket": "2.0.0-alpha.41",
     "@stag-org/unblocked-specification": "2.0.0-alpha.41",
     "dns-packet": "^5.2.4",
-    "moment": "^2.29.4"
+    "moment": "^2.29.4",
+    "tough-cookie": "^5.0.0"
   },
   "devDependencies": {
     "@stag-org/unblocked-agent": "2.0.0-alpha.41",
