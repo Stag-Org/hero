@@ -59,6 +59,9 @@ export class WebsocketTransport implements IConnectionTransport {
     if (this.isClosed) return;
     url = url.replace('localhost', '127.0.0.1');
     this.webSocket = new WebSocket(url, [], {
+      // Large screenshots and evaluate results can exceed ws's default 100 MiB.
+      // Keep a finite per-message bound even for a local Chrome process.
+      maxPayload: 256 * 1024 * 1024,
       perMessageDeflate: false,
       followRedirects: true,
     });

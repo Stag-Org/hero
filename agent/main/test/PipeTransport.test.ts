@@ -1,3 +1,5 @@
+import WebSocket from 'ws';
+import { once } from 'node:events';
 import { PassThrough } from 'node:stream';
 import { WebsocketTransport } from '../lib/WebsocketTransport';
 import Resolvable from '@stag-org/commons/lib/Resolvable';
@@ -71,4 +73,19 @@ test('a late endpoint cannot reopen a closed transport', async () => {
   await expect(transport.connectedPromise.promise).rejects.toThrow('closed');
   expect(transport.url).toBeUndefined();
   expect(transport.send('request')).toBe(false);
+});
+
+test('large DevTools responses retain a finite limit above 100 MiB', async () => {
+  const server = new WebSocket.Server({ host: '127.0.0.1', port: 0 });
+  await once(server, 'listening');
+  const address = server.address();
+  if (!address || typeof address === 'string') throw new Error('Expected TCP port');
+  const transport = new WebsocketTransport(Promise.resolve('ws://127.0.0.1:' + address.port));
+  try {
+    await transport.connectedPromise.promise;
+    expect((transport as any).webSocket._receiver._maxPayload).toBe(256 * 1024 * 1024);
+  } finally {
+    transport.close();
+    server.close();
+  }
 });
