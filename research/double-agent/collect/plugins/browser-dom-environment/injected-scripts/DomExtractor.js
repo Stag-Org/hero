@@ -173,7 +173,8 @@ function DomExtractor(selfName, pageMeta = {}) {
           proto === Object.prototype ||
           proto === Function ||
           proto === Function.prototype ||
-          proto === HTMLElement.prototype ||
+          // workers have no HTMLElement
+          (typeof HTMLElement !== 'undefined' && proto === HTMLElement.prototype) ||
           proto === EventTarget.prototype
         )
           break;
@@ -322,7 +323,8 @@ function DomExtractor(selfName, pageMeta = {}) {
         const shouldContinue =
           typeof value === 'function' &&
           (isInherited || !path.replace(String(key), '').includes(String(key)));
-        if (!shouldContinue) return `REF: ${loadedObjectsRef.get(value)}`;
+        // a function still being extracted (Array[Symbol.species] is Array) has no result to compare with yet
+        if (!shouldContinue || !loadedObjectsProp.has(value)) return `REF: ${ref}`;
       }
       // safari will end up in an infinite loop since each plugin is a new object as your traverse
       if (path.includes('.navigator') && path.endsWith('.enabledPlugin')) {
