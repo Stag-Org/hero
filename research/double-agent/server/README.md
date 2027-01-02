@@ -100,7 +100,9 @@ others with 401. The runners (`AssignmentsClient`), the browser profiler and `ch
 - **Firewall:** `provision.sh` opens port 3000 only to `CONTROLLER_ALLOW_FROM`: addresses or ranges, separated by
   spaces or commas (`203.0.113.4 198.51.100.0/24`), or `anywhere`. GitHub's hosted runners have no fixed
   addresses, so the Profiles and Profile:DOM workflows need `anywhere`, and the token is then the only check.
-  Without `CONTROLLER_ALLOW_FROM` the port stays closed to other machines.
+  Provisioning replaces previous unrestricted and address-specific TCP 3000 allows on this dedicated host.
+  Leaving `CONTROLLER_ALLOW_FROM` unset removes them. Review any custom rules separately, including port ranges.
+  The smoke check requires GNU `timeout` and allows ten seconds per TLS handshake.
 - **Profiles on the server** are kept under `/tmp/double-agent-download-data` (readable by root only) until the
   runner has downloaded them and called `/finish`. Callers can no longer choose that folder.
 

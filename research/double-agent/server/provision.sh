@@ -80,8 +80,22 @@ ufw allow 80/tcp
 ufw allow 443/tcp
 # the plugin servers the browsers under test load their pages from
 ufw allow 3001:20000/tcp
-# servers provisioned before collect-controller took a token opened 3000 together with the plugin servers
-ufw delete allow 3000:20000/tcp >/dev/null 2>&1 || true
+# This host dedicates TCP 3000 to collect-controller. Reconcile both address
+# families, including rules saved while ufw is inactive. Never execute ufw output.
+previous_rules="$(LC_ALL=C ufw show added)"
+while IFS= read -r rule; do
+  case "$rule" in
+    "ufw allow 3000/tcp"|"ufw allow 3000:20000/tcp")
+      ufw delete allow "${rule##* }"
+      ;;
+    *)
+      if [[ $rule =~ ^ufw\ allow\ proto\ tcp\ from\ ([[:xdigit:].:/]+)\ to\ any\ port\ 3000$ ]] ||
+         [[ $rule =~ ^ufw\ allow\ from\ ([[:xdigit:].:/]+)\ to\ any\ port\ 3000\ proto\ tcp$ ]]; then
+        ufw delete allow from "${BASH_REMATCH[1]}" to any port 3000 proto tcp
+      fi
+      ;;
+  esac
+done <<<"$previous_rules"
 # collect-controller hands out the test sessions and the profiles. It answers only callers that send its token;
 # the firewall also limits who can reach it.
 if [[ "${CONTROLLER_ALLOW_FROM:-}" == anywhere ]]; then
