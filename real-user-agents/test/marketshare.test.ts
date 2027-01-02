@@ -28,3 +28,15 @@ test('transport errors reject the update', async () => {
   });
   await expect(readMonthlyShares(input, 'a', 'b')).rejects.toThrow('interrupted');
 });
+
+test('weights each month before averaging desktop shares', () => {
+  const reports = {
+    osVersions: { results: { Windows: ['80', '40'], macOS: ['20', '60'] } },
+    macVersions: { results: { 'macOS 99': ['0', '100'] } },
+    winVersions: { results: { Win11: ['100', '0'] } },
+  } as any;
+  const result = new OsMarketshareGenerator(reports);
+  expect(Object.values(result.toJSON()).sort()).toEqual([30, 40]);
+  reports.winVersions.fromMonthYear = 'unrelated';
+  expect(() => new OsMarketshareGenerator(reports)).toThrow('different months');
+});
