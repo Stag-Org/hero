@@ -55,3 +55,21 @@ test('detaching an earlier session keeps the replacement worker indexed', () => 
   current.emit('close');
   expect(context.workersById.has('shared')).toBe(false);
 });
+
+test('evaluation fails without sending a command if worker startup never settles', async () => {
+  vi.useFakeTimers();
+  try {
+    const send = vi.fn();
+    const worker = Object.assign(Object.create(Worker.prototype), {
+      isReady: Promise.resolve(),
+      beforeScriptPause: new Promise(() => {}),
+      devtoolsSession: { send },
+    });
+    const failed = expect(worker.evaluate('1')).rejects.toThrow('Worker startup did not complete');
+    await vi.advanceTimersByTimeAsync(30001);
+    await failed;
+    expect(send).not.toHaveBeenCalled();
+  } finally {
+    vi.useRealTimers();
+  }
+});
