@@ -17,10 +17,11 @@ export type Args = {
 
 /**
  * Media questions get the emulated machine's answers, not the host's (#269). A Linux server without a GPU says H.264
- * isn't power efficient and that it has no HEVC or AAC encoder, where a Mac or Windows desktop says the opposite.
+ * isn't power efficient and that it has no AAC encoder, where a Mac or Windows desktop says the opposite.
  *
  * Chrome still answers first: a config it rejects keeps its error, and families with no recorded answer keep Chrome's
- * own. A config Chrome doesn't support stays unsupported when Chrome does have its codecs: then the config itself is the
+ * own. HEVC that this Chrome can't play stays unsupported: a page that picks it on that answer fails (O12.32).
+ * A config Chrome doesn't support stays unsupported when Chrome does have its codecs: then the config itself is the
  * problem (a level too low for its size, a container that can't hold the codec). Only the support flags change: the result objects are plain dictionaries, so nothing else about them differs.
  */
 export function main({
@@ -127,8 +128,10 @@ export function main({
     if (config.keySystemConfiguration) return info;
     const parts = [config.video, config.audio].filter(Boolean);
     if (!parts.length) return info;
-    const recorded = parts.map(part => answers[contentTypeFamily(part.contentType) ?? '']);
+    const families = parts.map(part => contentTypeFamily(part.contentType) ?? '');
+    const recorded = families.map(family => answers[family]);
     if (recorded.some(x => !x)) return info;
+    if (!info.supported && families.includes('hevc')) return info;
     const supported = recorded.every(x => x.supported);
     if (supported && !info.supported && (await isBadConfig(ask, config))) return info;
     info.supported = supported;
@@ -182,6 +185,7 @@ export function main({
       if (typeof supported !== 'boolean') return result;
       return then(result, async support => {
         if (!support || typeof support !== 'object') return support;
+        if (!support.supported && family === 'hevc') return support;
         if (supported && !support.supported) {
           const ask = (other: any): Promise<any> => ReflectCached.apply(target, thisArg, [other]);
           const isVideo = className.startsWith('Video');

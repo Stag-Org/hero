@@ -85,12 +85,24 @@ const mediaExpected = {
 };
 
 test('configs Chrome rejects for another reason than a missing codec stay unsupported', async () => {
-  expect(await read(InjectedScript.MEDIA_CAPABILITIES, mediaArgs, mediaQuestions)).toEqual(
-    mediaExpected,
+  const { hevc, hevcDecoder } = await read(
+    InjectedScript.MEDIA_CAPABILITIES,
+    {
+      decoding: {},
+      webRtcEncoding: {},
+      webCodecs: {},
+    },
+    mediaQuestions,
   );
+  // HEVC is only claimed where this Chrome has it
+  expect(await read(InjectedScript.MEDIA_CAPABILITIES, mediaArgs, mediaQuestions)).toEqual({
+    ...mediaExpected,
+    hevc,
+    hevcDecoder,
+  });
 });
 
-test('a codec or encoder the host lacks still gets the emulated answer', async () => {
+test('an encoder the host lacks gets the emulated answer, HEVC it lacks stays unsupported', async () => {
   // a host with no HEVC and no hardware encoder
   const hostScript = `{
     const no = { supported: false, smooth: false, powerEfficient: false };
@@ -110,7 +122,89 @@ test('a codec or encoder the host lacks still gets the emulated answer', async (
   }`;
   expect(
     await read(InjectedScript.MEDIA_CAPABILITIES, mediaArgs, mediaQuestions, hostScript),
-  ).toEqual(mediaExpected);
+  ).toEqual({ ...mediaExpected, hevc: false, hevcDecoder: false });
+});
+
+test('no media question claims HEVC on a host without it (O12.32)', async () => {
+  const hostScript = `{
+    const isHevc = type => /hvc1|hev1|h265/i.test(type);
+    const wrap = (owner, name, isAsked, no) => {
+      const original = owner[name];
+      owner[name] = function (...args) {
+        return isAsked(args[0]) ? no(args[0]) : original.apply(this, args);
+      };
+    };
+    const noInfo = async () => ({ supported: false, smooth: false, powerEfficient: false });
+    const noConfig = async config => ({ supported: false, config });
+    wrap(MediaCapabilities.prototype, 'decodingInfo', x => isHevc(x.video?.contentType), noInfo);
+    wrap(MediaCapabilities.prototype, 'encodingInfo', x => isHevc(x.video?.contentType), noInfo);
+    wrap(VideoDecoder, 'isConfigSupported', x => isHevc(x.codec), noConfig);
+    wrap(VideoEncoder, 'isConfigSupported', x => isHevc(x.codec), noConfig);
+    wrap(HTMLMediaElement.prototype, 'canPlayType', isHevc, () => '');
+    wrap(MediaRecorder, 'isTypeSupported', isHevc, () => false);
+    const { getCapabilities } = RTCRtpSender;
+    RTCRtpSender.getCapabilities = kind => {
+      const result = getCapabilities.call(RTCRtpSender, kind);
+      result.codecs = result.codecs.filter(x => !isHevc(x.mimeType));
+      return result;
+    };
+  }`;
+  const claims = `(async () => {
+    const size = { width: 1280, height: 720, bitrate: 2000000, framerate: 30 };
+    const info = (method, type, contentType) =>
+      navigator.mediaCapabilities[method]({ type, video: { contentType, ...size } });
+    const hevc = 'video/mp4; codecs="hvc1.1.6.L120.90"';
+    const answers = {
+      file: (await info('decodingInfo', 'file', hevc)).supported,
+      mediaSource: (await info('decodingInfo', 'media-source', hevc)).supported,
+      webRtcEncoding: (await info('encodingInfo', 'webrtc', 'video/h265')).supported,
+      decoder: (await VideoDecoder.isConfigSupported({ codec: 'hvc1.1.6.L120.90' })).supported,
+      encoder: (await VideoEncoder.isConfigSupported({ codec: 'hvc1.1.6.L120.90', ...size })).supported,
+      hardwareEncoder: (await VideoEncoder.isConfigSupported({
+        codec: 'hvc1.1.6.L120.90', ...size, hardwareAcceleration: 'prefer-hardware',
+      })).supported,
+      plays: document.createElement('video').canPlayType(hevc) !== '',
+      playsRecordedType: document.createElement('video').canPlayType('video/mp4;codecs=hev1.1.6.L150.B0') !== '',
+      playsWithAudio: document.createElement('video').canPlayType('video/mp4; codecs="hvc1.1.6.L120.90, mp4a.40.2"') !== '',
+      records: MediaRecorder.isTypeSupported('video/mp4;codecs=hev1.1.6.L150.B0'),
+      sends: RTCRtpSender.getCapabilities('video').codecs.some(x => x.mimeType === 'video/H265'),
+    };
+    return Object.keys(answers).filter(key => answers[key]);
+  })()`;
+  const types = ['video/mp4;codecs=hev1.1.6.L150.B0', 'video/mp4;codecs=mp4a.40.2'];
+  const scripts: [InjectedScript, any][] = [
+    [
+      InjectedScript.MEDIA_CAPABILITIES,
+      {
+        decoding: { hevc: yes },
+        webRtcEncoding: { hevc: yes },
+        webCodecs: {
+          VideoDecoder: { hevc: true },
+          VideoEncoder: { hevc: true, 'hevc-hardware': true },
+        },
+      },
+    ],
+    [
+      InjectedScript.MEDIA_TYPES,
+      { playable: Object.fromEntries(types.map(x => [x, 'probably'])), recordable: types },
+    ],
+    [
+      InjectedScript.RTC_RTP_SENDER_GETCAPABILITIES,
+      {
+        audioCodecs: [],
+        videoCodecs: [
+          { clockRate: 90000, mimeType: 'video/VP8' },
+          { clockRate: 90000, mimeType: 'video/H265', sdpFmtpLine: 'level-id=180' },
+        ],
+      },
+    ],
+  ];
+  for (const [name, args] of scripts) {
+    expect({ name, claims: await read(name, args, claims, hostScript) }).toEqual({
+      name,
+      claims: [],
+    });
+  }
 });
 
 test('setCodecPreferences accepts every codec getCapabilities lists', async () => {

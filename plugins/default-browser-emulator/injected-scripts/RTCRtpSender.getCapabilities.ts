@@ -6,7 +6,8 @@ export type Args = {
 };
 
 /**
- * The codecs WebRTC offers to send are the emulated machine's (#282): a Mac lists H265, a Linux server doesn't.
+ * The codecs WebRTC offers to send are the emulated machine's (#282), but H265 only when this Chrome has it too: a
+ * page that picks it can't send it otherwise (O12.32).
  * Only the codec list changes; the header extensions stay Chrome's.
  *
  * Chrome accepts every codec it lists in setCodecPreferences, so there the ones only the emulated machine has are left
@@ -78,7 +79,13 @@ export function main({
       if (!capabilities || typeof capabilities !== 'object') return capabilities;
       const kind = argArray[0];
       if (kind === 'audio' && audioCodecs?.length) capabilities.codecs = copy(audioCodecs);
-      if (kind === 'video' && videoCodecs?.length) capabilities.codecs = copy(videoCodecs);
+      if (kind === 'video' && videoCodecs?.length) {
+        const isH265 = (codec: any): boolean => /^video\/h265$/i.test(codec?.mimeType);
+        const hostHasH265 = [...capabilities.codecs].some(isH265);
+        capabilities.codecs = copy(
+          hostHasH265 ? videoCodecs : videoCodecs.filter(codec => !isH265(codec)),
+        );
+      }
       return capabilities;
     });
   }

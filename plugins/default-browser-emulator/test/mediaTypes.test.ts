@@ -152,10 +152,14 @@ test("pages get the emulated machine's media types (#282)", async () => {
   const plain = await ask();
   const answers = await ask(builder.build('page').script);
 
+  // HEVC is only claimed where this Chrome has it (O12.32)
+  const hevcType = 'video/mp4;codecs=hev1.1.6.L150.B0';
+  const hevcPlays = plain.canPlay[hevcType] ? 'probably' : '';
+  const hevcRecords = plain.canRecord[hevcType];
   expect(answers.canPlay).toEqual({
-    'video/mp4;codecs=hev1.1.6.L150.B0': 'probably',
+    [hevcType]: hevcPlays,
     'video/mp4;codecs=avc1': 'maybe',
-    'video/mp4; codecs="hvc1.2.4.L120.90"': 'probably',
+    'video/mp4; codecs="hvc1.2.4.L120.90"': hevcPlays,
     'video/mp4; codecs="avc1.640028, mp4a.40.2"': 'probably',
     'VIDEO/MP4; codecs="avc1.4d401f"': 'probably',
     'video/webm; codecs="vp9"': '',
@@ -174,11 +178,11 @@ test("pages get the emulated machine's media types (#282)", async () => {
   if (process.platform === 'linux') {
     expect(plain.canPlay['video/mp4; codecs="hvc1.2.4.L120.90"']).toBe('');
   }
-  expect(answers.audioElement).toBe('probably');
+  expect(answers.audioElement).toBe(hevcPlays);
 
   expect(answers.canRecord).toEqual({
-    'video/mp4;codecs=hev1.1.6.L150.B0': true,
-    'video/mp4; codecs="hvc1.1.6.L120.90, mp4a.40.2"': true,
+    [hevcType]: hevcRecords,
+    'video/mp4; codecs="hvc1.1.6.L120.90, mp4a.40.2"': hevcRecords,
     'audio/mp4;codecs=mp4a.40.2': true,
     'video/webm;codecs=vp9': false,
     'video/webm': plain.canRecord['video/webm'],
@@ -189,7 +193,9 @@ test("pages get the emulated machine's media types (#282)", async () => {
     expect(plain.canRecord['audio/mp4;codecs=mp4a.40.2']).toBe(false);
   }
 
-  expect(answers.webRtcVideo).toEqual(['video/H264', 'video/H265']);
+  expect(answers.webRtcVideo).toEqual(
+    plain.webRtcVideo.includes('video/H265') ? ['video/H264', 'video/H265'] : ['video/H264'],
+  );
   expect(answers.webRtcAudio).toEqual(['audio/opus']);
   expect(answers.freshCopies).toBe(true);
   expect(answers.headerExtensions).toBe(true);

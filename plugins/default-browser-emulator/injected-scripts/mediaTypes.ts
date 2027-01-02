@@ -10,10 +10,11 @@ export type Args = {
 
 /**
  * Which media types a page can play and record are the emulated machine's, not the host's (#282). A Linux server
- * can't play HEVC or record MP4 with AAC, where a Mac or Windows desktop can.
+ * can't record MP4 with AAC, where a Mac or Windows desktop can.
  *
  * A type the real browser was asked about gets its recorded answer. Another type gets the answer for its container and
  * each of its codecs' families, so 'video/mp4; codecs="hvc1.2.4.L120.90"' says what the machine said for HEVC in MP4.
+ * HEVC needs this Chrome to have it too: a page that picks it on a wrong yes fails (O12.32).
  * A codec Hero can't place, a container the machine was never asked about and extra parameters keep Chrome's answer.
  */
 export function main({
@@ -45,6 +46,7 @@ export function main({
     key: string;
     // undefined when a codec has no family here
     families?: string[];
+    hasHevc: boolean;
   }
 
   // 'video/mp4; codecs="avc1.42E01E, mp4a.40.2"' -> video/mp4 with h264 and aac. Other parameters -> undefined
@@ -71,6 +73,7 @@ export function main({
       container,
       key,
       families: families.every(Boolean) ? (families as string[]) : undefined,
+      hasHevc: families.includes('hevc'),
     };
   }
 
@@ -98,6 +101,7 @@ export function main({
     return (type, chromeAnswer, askChrome) => {
       const mediaType = parse(type);
       if (!mediaType || !containers[mediaType.container]) return chromeAnswer;
+      if (mediaType.hasHevc && chromeAnswer === 0) return 0;
       if (mediaType.key in byKey) return byKey[mediaType.key];
       if (!mediaType.families?.length) return chromeAnswer;
 

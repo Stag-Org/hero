@@ -4,6 +4,8 @@ import * as Path from 'path';
 import Config from '@double-agent/config';
 import * as GetAllPlugins from '@double-agent/analyze/lib/getAllPlugins';
 import Plugin from '@double-agent/analyze/lib/Plugin';
+import Probe from '@double-agent/analyze/lib/Probe';
+import ExpectedValueCheck from '@double-agent/analyze/lib/checks/ExpectedValueCheck';
 import extractFoundationalProbes from '../lib/extractFoundationalProbes';
 
 const originalProbesDataDir = Config.probesDataDir;
@@ -103,4 +105,50 @@ test('replaces the probes once every plugin has saved them', async () => {
   ]);
   expect(JSON.parse(after['probes/tls.json'])).toEqual([{ id: 'tls-0' }]);
   expect(Fs.readdirSync(tmpDir).sort()).toEqual(['probe-data', 'profiles']);
+});
+
+describe('checks that share a saved probe id (#906)', () => {
+  const pluginId = 'shared-ids';
+  const check = (path: string): ExpectedValueCheck =>
+    new ExpectedValueCheck({}, { path }, 'value', 'value');
+  const [a, b, c] = ['a', 'b', 'c'].map(check);
+
+  function pluginWithChecks(onInitialize: () => void): Plugin {
+    return plugin(pluginId, 1, onInitialize);
+  }
+
+  beforeEach(() => {
+    Config.probeIdsMap[pluginId] = {
+      [a.signature]: 'same-aaaa',
+      [b.signature]: 'same-aaaa',
+      [c.signature]: 'other-aaaa',
+    };
+  });
+  afterEach(() => {
+    delete Config.probeIdsMap[pluginId];
+  });
+
+  test('get ids of their own, and the other ids stay', async () => {
+    vi.spyOn(GetAllPlugins, 'default').mockReturnValue([
+      pluginWithChecks(() => {
+        for (const x of [a, b, c]) Probe.create(x, pluginId);
+      }),
+    ]);
+    await extractFoundationalProbes(profilesDir);
+    const saved = JSON.parse(readTree(probesDataDir)[`probe-ids/${pluginId}.json`]);
+    expect(saved[a.signature]).toBe('same-aaaa');
+    expect(saved[c.signature]).toBe('other-aaaa');
+    expect(new Set(Object.values(saved)).size).toBe(3);
+  });
+
+  test('fail the run when they come back', async () => {
+    const before = readTree(probesDataDir);
+    vi.spyOn(GetAllPlugins, 'default').mockReturnValue([
+      pluginWithChecks(() => {
+        Config.probeIdsMap[pluginId][b.signature] = 'same-aaaa';
+      }),
+    ]);
+    await expect(extractFoundationalProbes(profilesDir)).rejects.toThrow('share a probe id');
+    expect(readTree(probesDataDir)).toEqual(before);
+  });
 });
