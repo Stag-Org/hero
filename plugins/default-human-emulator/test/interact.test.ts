@@ -106,6 +106,34 @@ describe('basic interaction tests', () => {
     expect(buttonClass.value).toStrictEqual({ 0: 'clicked' });
   });
 
+  it('starts the first mouse move inside the page, not in its corner', async () => {
+    koaServer.get('/first-move', ctx => {
+      ctx.body = `<body style="height:100vh;margin:0"><script>
+        window.moves = [];
+        document.addEventListener('mousemove', event => moves.push(event.clientX));
+      </script></body>`;
+    });
+    const agent = await createAgent();
+    const page = await agent.newPage();
+    await page.goto(`${koaServer.baseUrl}/first-move`);
+    await page.interact([{ command: InteractionCommand.move, mousePosition: [10, 10] }]);
+    const moves = await page.evaluate<number[]>('window.moves');
+    expect(moves.at(-1)).toBe(10);
+    expect(Math.max(...moves)).toBeGreaterThan(50);
+  });
+
+  it('leaves the mouse where an earlier interaction put it', async () => {
+    const viewport = { width: 800, height: 600 };
+    const helper = { viewportSize: viewport, createPointInRect: () => ({ x: 400, y: 300 }) } as any;
+    const emulator = new HumanEmulator();
+    const moved = { x: 20, y: 30 };
+    await emulator.adjustStartingMousePoint(moved, helper);
+    expect(moved).toEqual({ x: 20, y: 30 });
+    const unmoved = { x: 0, y: 0 };
+    await emulator.adjustStartingMousePoint(unmoved, helper);
+    expect(unmoved).toEqual({ x: 400, y: 300 });
+  });
+
   it('can click an XY coordinate off screen', async () => {
     koaServer.get('/point', ctx => {
       ctx.body = `<body>

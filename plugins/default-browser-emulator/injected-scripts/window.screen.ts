@@ -9,19 +9,33 @@ export type Args = {
   colorDepth?: number;
 };
 
-export function main({ args, utils: { replaceGetter, ReflectCached } }: ScriptInput<Args>) {
+export function main({
+  args,
+  utils: { replaceGetter, ReflectCached, ObjectCached },
+}: ScriptInput<Args>) {
   // Every Screen of the session is the same screen, so the replacements answer for any Screen object, including one
   // from another frame: frame A's getter called on frame B's screen gives the same value as B's own (#98). Chrome's
   // getter runs first, so a call on anything that isn't a Screen throws its own error.
-  const replaceScreenGetter = (key: keyof Screen, value: () => number): void => {
+  // The screen of a frame that was removed has no size, and Chrome answers 0 for everything else about it too.
+  const screenPrototype = ObjectCached.getPrototypeOf(window.screen);
+  const getHeight = ObjectCached.getOwnPropertyDescriptor(screenPrototype, 'height')!.get!;
+  const getWidth = ObjectCached.getOwnPropertyDescriptor(screenPrototype, 'width')!.get!;
+  const replaceScreenGetter = (key: keyof Screen, value: (screen: Screen) => number): void => {
     replaceGetter(window.screen, key, (target, thisArg, argArray) => {
-      ReflectCached.apply(target, thisArg, argArray);
-      return value();
+      const result = ReflectCached.apply(target, thisArg, argArray);
+      if (!ReflectCached.apply(getHeight, thisArg, [])) return result;
+      return value(thisArg);
     });
   };
 
-  replaceScreenGetter('availHeight', () => window.screen.height - (args.unAvailHeight ?? 0));
-  replaceScreenGetter('availWidth', () => window.screen.width - (args.unAvailWidth ?? 0));
+  replaceScreenGetter(
+    'availHeight',
+    screen => (ReflectCached.apply(getHeight, screen, []) as number) - (args.unAvailHeight ?? 0),
+  );
+  replaceScreenGetter(
+    'availWidth',
+    screen => (ReflectCached.apply(getWidth, screen, []) as number) - (args.unAvailWidth ?? 0),
+  );
 
   // the headless screen starts at 0
   for (const key of ['availTop', 'availLeft']) {

@@ -15,11 +15,8 @@ export function main({
   args,
   utils: { replaceGetter, replaceFunction, ReflectCached, ObjectCached },
 }: ScriptInput<Args>) {
-  if (
-    'WorkerGlobalScope' in self ||
-    self.location.protocol === 'https:' ||
-    'deviceMemory' in navigator
-  ) {
+  // only in secure contexts: not in an https frame under an http page, or in that page's workers
+  if ('deviceMemory' in self.navigator) {
     // Every navigator of the session reports the same device, also one from another frame (#98). Chrome's getter
     // runs first, so a call on anything that isn't a navigator throws its own error.
     replaceGetter(

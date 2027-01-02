@@ -51,16 +51,14 @@ export default class DefaultHumanEmulator implements IUnblockedPlugin {
     this.logger = options?.logger ?? log.createChild(module);
   }
 
-  public getStartingMousePoint(helper: IInteractionsHelper): Promise<IPoint> {
-    const viewport = helper.viewportSize;
-    return Promise.resolve(
-      helper.createPointInRect({
-        x: 0,
-        y: 0,
-        width: viewport.width,
-        height: viewport.height,
-      }),
-    );
+  // A person's mouse enters a page somewhere, where a new page's starts in the top left corner
+  public adjustStartingMousePoint(point: IPoint, helper: IInteractionsHelper): void {
+    // the mouse has moved already
+    if (point.x !== 0 || point.y !== 0) return;
+    const { width, height } = helper.viewportSize;
+    const { x, y } = helper.createPointInRect({ x: 0, y: 0, width, height });
+    point.x = x;
+    point.y = y;
   }
 
   public async playInteractions(

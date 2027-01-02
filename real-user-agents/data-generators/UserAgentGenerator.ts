@@ -66,13 +66,6 @@ export default class UserAgentGenerator {
 
         if (Number(version.major) > 89) {
           uaClientHintsPlatformVersions = findUaClientHintsPlatformVersion(osId);
-          if (
-            uaClientHintsPlatformVersions.length &&
-            osId.startsWith('mac') &&
-            !userAgentString.includes('10_15_7')
-          ) {
-            pattern = pattern.replace('10_15_7', '$osVersion$');
-          }
         }
       }
 

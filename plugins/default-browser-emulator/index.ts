@@ -352,19 +352,20 @@ export default class DefaultBrowserEmulator<T = IEmulatorOptions> implements IUn
       this.logger.info('PublicIp Lookup', {
         ...upstreamProxyIpMask,
       });
-      if (webRtcConfig !== false && typeof webRtcConfig !== 'object') {
-        this.domOverridesBuilder.add(InjectedScript.WEBRTC, {
-          localIp: upstreamProxyIpMask.publicIp,
-          proxyIp: upstreamProxyIpMask.proxyIp,
-        });
-      }
-    }
-    if (webRtcConfig && typeof webRtcConfig === 'object') {
-      this.domOverridesBuilder.add(InjectedScript.WEBRTC, webRtcConfig);
     }
 
     await this.checkUpstreamProxyExit(agent);
     await this.applyPublicIpLocation(agent);
+
+    // last: this builds the page scripts, which hold the speech voices of the locale set above
+    if (webRtcConfig && typeof webRtcConfig === 'object') {
+      this.domOverridesBuilder.add(InjectedScript.WEBRTC, webRtcConfig);
+    } else if (webRtcConfig !== false && profile.upstreamProxyIpMask && profile.upstreamProxyUrl) {
+      this.domOverridesBuilder.add(InjectedScript.WEBRTC, {
+        localIp: profile.upstreamProxyIpMask.publicIp,
+        proxyIp: profile.upstreamProxyIpMask.proxyIp,
+      });
+    }
   }
 
   public onHttp2SessionConnect(

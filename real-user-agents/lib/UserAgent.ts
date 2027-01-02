@@ -57,16 +57,12 @@ export default class UserAgent implements IUserAgent {
     return OperatingSystems.byId(this.operatingSystemId).name;
   }
 
+  // The operating system version stays as recorded: Chrome's own user agents say 10_15_7 on every newer macOS
   public static parse(
     object: { pattern: string },
     patchVersion: number | string | undefined,
-    osVersion: string,
   ): string {
-    let pattern = object.pattern.replace('$patch$', String(patchVersion));
-    if (osVersion) {
-      pattern = pattern.replace('$osVersion$', osVersion.replace(/\./g, '_'));
-    }
-    return pattern;
+    return object.pattern.replace('$patch$', String(patchVersion));
   }
 
   public static load(object: IUserAgent): UserAgent {
