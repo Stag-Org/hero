@@ -7,17 +7,16 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"sync"
 
 	tls "github.com/refraction-networking/utls"
 )
 
-var isInited = false
+// connections are set up concurrently, and EnableWeakCiphers changes a list their handshakes read
+var enableWeakCiphers = sync.OnceFunc(tls.EnableWeakCiphers)
 
 func EmulateTls(dialConn net.Conn, addr string, sessionArgs SessionArgs, connectArgs ConnectArgs) (*tls.UConn, error) {
-	if isInited == false {
-		tls.EnableWeakCiphers()
-		isInited = true
-	}
+	enableWeakCiphers()
 	// Upgrade connection with correct TLS signature
 	spec, err := ClientHelloSpecFor(sessionArgs.ClientHelloId, connectArgs.IsWebsocket)
 	if err != nil {

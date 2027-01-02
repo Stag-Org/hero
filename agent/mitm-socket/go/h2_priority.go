@@ -52,6 +52,9 @@ type H2PriorityWriter struct {
 	sentHeaders bool
 	heldAck     []byte
 
+	// the newest stream Node opened; stream ids only go up
+	lastStreamId uint32
+
 	// open streams by urgency, oldest first
 	openByUrgency [8][]uint32
 }
@@ -219,11 +222,14 @@ func (w *H2PriorityWriter) flushIfEnded(flags byte) []byte {
 
 	headers := frames[0]
 	w.sentHeaders = true
-	if headers[4]&h2FlagPriority != 0 {
+	streamId := binary.BigEndian.Uint32(headers[5:9]) & 0x7fffffff
+	// trailers: they end a request that already has its priority
+	isTrailers := streamId <= w.lastStreamId
+	w.lastStreamId = max(w.lastStreamId, streamId)
+	if isTrailers || headers[4]&h2FlagPriority != 0 {
 		return append(joinFrames(frames), w.releaseAck()...)
 	}
 
-	streamId := binary.BigEndian.Uint32(headers[5:9]) & 0x7fffffff
 	dependency := w.openStream(streamId, urgency)
 	priority := make([]byte, 5)
 	binary.BigEndian.PutUint32(priority, dependency|0x80000000)

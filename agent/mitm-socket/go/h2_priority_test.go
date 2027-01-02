@@ -310,3 +310,43 @@ func TestSettingsAckAfterFirstHeaders(t *testing.T) {
 		t.Fatalf("got %s", got)
 	}
 }
+
+// A request's trailers are a second HEADERS frame on its stream. They don't open a stream, so they get no priority.
+func TestTrailersKeepTheirStream(t *testing.T) {
+	for _, serverEndedFirst := range []bool{false, true} {
+		n := newNodeWriter()
+		w := NewH2PriorityWriter()
+		n.framer.WriteHeaders(http2.HeadersFrameParam{
+			StreamID: 1, BlockFragment: n.encode("/upload", "", 0), EndHeaders: true,
+		})
+		n.framer.WriteData(1, false, []byte("body"))
+		out := w.Rewrite(n.buf.Bytes())
+		if serverEndedFirst {
+			w.ObserveServerFrames(endStream(1))
+		}
+
+		n.buf.Reset()
+		n.block.Reset()
+		n.encoder.WriteField(hpack.HeaderField{Name: "x-checksum", Value: "abc"})
+		trailers := append([]byte{}, n.block.Bytes()...)
+		n.framer.WriteHeaders(http2.HeadersFrameParam{
+			StreamID: 1, BlockFragment: trailers, EndStream: true, EndHeaders: true,
+		})
+		want := append([]byte{}, n.buf.Bytes()...)
+		got := w.Rewrite(want)
+		if !bytes.Equal(got, want) {
+			t.Errorf("serverEndedFirst=%v: trailers were rewritten: %x, want %x", serverEndedFirst, got, want)
+		}
+		out = append(out, got...)
+		w.ObserveServerFrames(endStream(1))
+
+		n.buf.Reset()
+		n.headers(3, "/next", "")
+		out = append(out, w.Rewrite(n.buf.Bytes())...)
+		headers := readAll(t, out)
+		next := headers[len(headers)-1]
+		if next.stream != 3 || next.priority.StreamDep != 0 {
+			t.Errorf("serverEndedFirst=%v: stream %d depends on ended stream %d", serverEndedFirst, next.stream, next.priority.StreamDep)
+		}
+	}
+}

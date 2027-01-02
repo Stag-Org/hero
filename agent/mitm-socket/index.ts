@@ -254,9 +254,9 @@ export default class MitmSocket
 
         this.alps = {
           acceptCh: acceptChFrame ? readAcceptChEntry(acceptChFrame) : undefined,
-          settings: message.alps?.Settings?.map((x: { id: number; Val: number }) => {
+          settings: message.alps?.Settings?.map((x: { ID: number; Val: number }) => {
             return {
-              id: x.id,
+              id: x.ID,
               value: x.Val,
             };
           }),
