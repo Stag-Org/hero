@@ -32,3 +32,21 @@ test('a failed clone fails the calling script', () => {
     spy.mockRestore();
   }
 });
+
+test('duplicate encodings, directories and prefix matches do not count as extra outputs', () => {
+  const id = 'output-list';
+  const dir = Path.join(profilesDir, id);
+  const plugins = [
+    { id: 'inactive', outputFiles: 1, pagesByAssignmentType: { Individual: [] } },
+    { id: 'sample', outputFiles: 2, pagesByAssignmentType: { Individual: [{}] } },
+  ] as any;
+  expect(BrowserProfiler.findMissingPlugins(id, plugins)).toEqual(['sample']);
+  Fs.mkdirSync(dir);
+  for (const file of ['sample--one.json', 'sample--one.json.gz', 'sample-extra.json'])
+    Fs.writeFileSync(Path.join(dir, file), '');
+  Fs.mkdirSync(Path.join(dir, 'sample--fake.json'));
+  expect(BrowserProfiler.isMissingPlugins(id, plugins, [])).toBe(true);
+  expect(BrowserProfiler.isMissingPlugins(id, plugins, ['inactive'])).toBe(false);
+  Fs.writeFileSync(Path.join(dir, 'sample--two.json'), '');
+  expect(BrowserProfiler.findMissingPlugins(id, plugins)).toEqual([]);
+});
