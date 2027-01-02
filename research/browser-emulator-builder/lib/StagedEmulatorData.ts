@@ -21,7 +21,12 @@ export default class StagedEmulatorData {
 
   private keepForRecovery = false;
   private readonly stagingRoot: string;
-  private readonly staged: { realDir: string; stageDir: string; hasEngine: boolean }[] = [];
+  private readonly staged: {
+    realDir: string;
+    stageDir: string;
+    hasEngine?: boolean;
+    isFile?: boolean;
+  }[] = [];
 
   /**
    * @param dataDir the emulator data folder. Staging sits next to it (same disk, so the final move is a rename) and
@@ -34,14 +39,35 @@ export default class StagedEmulatorData {
   }
 
   /**
-   * Returns a staging copy of `realDir` to write into.
+   * Returns a staging copy of `realDir` to write into. The required files of `operatingSystemIds`, those this run
+   * generates, are left out of the copy: an old one must not stand in for one the run fails to write.
    */
-  public stage(realDir: string, options: { hasEngine: boolean }): string {
+  public stage(
+    realDir: string,
+    options: { hasEngine: boolean; operatingSystemIds?: string[] },
+  ): string {
     const stageDir = Path.join(this.stagingRoot, `${this.staged.length}-${Path.basename(realDir)}`);
     if (Fs.existsSync(realDir)) Fs.cpSync(realDir, stageDir, { recursive: true });
     else Fs.mkdirSync(stageDir, { recursive: true });
+    for (const osId of options.operatingSystemIds ?? []) {
+      for (const file of [...StagedEmulatorData.osFiles, ...StagedEmulatorData.engineOsFiles]) {
+        Fs.rmSync(Path.join(stageDir, `as-${osId}`, file), { force: true });
+      }
+    }
     this.staged.push({ realDir, stageDir, hasEngine: options.hasEngine });
     return stageDir;
+  }
+
+  /**
+   * Writes a file's new content to staging, to be moved into place together with the folders.
+   */
+  public stageFile(realFile: string, content: string): void {
+    const stageFile = Path.join(
+      this.stagingRoot,
+      `${this.staged.length}-${Path.basename(realFile)}`,
+    );
+    Fs.writeFileSync(stageFile, content);
+    this.staged.push({ realDir: realFile, stageDir: stageFile, isFile: true });
   }
 
   /**
@@ -49,7 +75,8 @@ export default class StagedEmulatorData {
    * fails.
    */
   public commit(): void {
-    const problems = this.staged.flatMap(x =>
+    const folders = this.staged.filter(x => !x.isFile);
+    const problems = folders.flatMap(x =>
       StagedEmulatorData.validate(x.stageDir, x.hasEngine).map(
         problem => `${Path.basename(x.realDir)}: ${problem}`,
       ),
@@ -119,6 +146,15 @@ export default class StagedEmulatorData {
         if (!Fs.existsSync(Path.join(dir, osDir.name, file))) {
           problems.push(`${osDir.name}/${file} is missing`);
         }
+      }
+      // the emulator needs a polyfill for at least one of the systems Chrome can run on
+      if (
+        hasEngine &&
+        !Fs.readdirSync(Path.join(dir, osDir.name)).some(x =>
+          x.startsWith('dom-polyfill-when-runtime-'),
+        )
+      ) {
+        problems.push(`${osDir.name} has no dom-polyfill-when-runtime file (no DOM profiles?)`);
       }
     }
 

@@ -1,6 +1,5 @@
 import '@stag-org/commons/lib/SourceMapSupport';
 import BrowserProfiler from '@stag-org/unblocked-browser-profiler';
-import * as Fs from 'fs';
 import * as Path from 'path';
 import ConfigJson from '../lib/json-creators/Config';
 import ClienthelloJson from '../lib/json-creators/Clienthello';
@@ -13,19 +12,14 @@ import WindowNavigatorJson from '../lib/json-creators/WindowNavigator';
 import Http2SessionJson from '../lib/json-creators/Http2Session';
 import UserAgentHintsJson from '../lib/json-creators/UserAgentHints';
 import EmulatorData from '../lib/EmulatorData';
+import groupUserAgentIds from '../lib/groupUserAgentIds';
 import { emulatorDataDir } from '../paths';
 import SpeechSynthesisJson from '../lib/json-creators/SpeechSynthesis';
 import FontsJson from '../lib/json-creators/Fonts';
 import StagedEmulatorData from '../lib/StagedEmulatorData';
 import chromeEngines, { IChromeEngines } from '../lib/chromeEngines';
 
-const userAgentIdsByBrowserId: { [browserId: string]: string[] } = {};
-
-for (const userAgentId of BrowserProfiler.userAgentIds) {
-  const { browserId } = BrowserProfiler.extractMetaFromUserAgentId(userAgentId);
-  userAgentIdsByBrowserId[browserId] = userAgentIdsByBrowserId[browserId] || [];
-  userAgentIdsByBrowserId[browserId].push(userAgentId);
-}
+const userAgentIdsByBrowserId = groupUserAgentIds();
 
 const forceRedoDom = process.argv[2] === 'force';
 
@@ -35,16 +29,15 @@ async function generate(): Promise<void> {
   const staged = new StagedEmulatorData(emulatorDataDir);
   try {
     generateStaged(engines, staged);
+    staged.stageFile(
+      Path.resolve(emulatorDataDir, `browserEngineOptions.json`),
+      JSON.stringify(engines, null, 2),
+    );
     staged.commit();
   } catch (error) {
     staged.discard();
     throw error;
   }
-
-  await Fs.promises.writeFile(
-    Path.resolve(emulatorDataDir, `browserEngineOptions.json`),
-    JSON.stringify(engines, null, 2),
-  );
 }
 
 function generateStaged(engines: IChromeEngines, staged: StagedEmulatorData): void {
@@ -56,10 +49,13 @@ function generateStaged(engines: IChromeEngines, staged: StagedEmulatorData): vo
 
     const browserEngineId = EmulatorData.extractBrowserEngineId(browserId);
     const browserEngineOption = engines.find(x => x.id === browserEngineId);
+    const userAgentIds = userAgentIdsByBrowserId[browserId];
     const browserDir = staged.stage(EmulatorData.getEmulatorDir(browserId), {
       hasEngine: !!browserEngineOption,
+      operatingSystemIds: userAgentIds.map(
+        x => BrowserProfiler.extractMetaFromUserAgentId(x).operatingSystemId,
+      ),
     });
-    const userAgentIds = userAgentIdsByBrowserId[browserId];
     if (!browserEngineOption) {
       DomPolyfillJson.clean(browserDir, userAgentIds);
     }

@@ -9,7 +9,7 @@ import DomBridger from '@stag-org/unblocked-browser-profiler-dom-bridger';
 import IBaseProfile from '@double-agent/collect/interfaces/IBaseProfile';
 import { gunzipSync } from 'zlib';
 import generatePolyfill from '../generatePolyfill';
-import getFoundationWorkerDoms from '../getFoundationWorkerDoms';
+import getFoundationWorkerDoms, { listFoundationWorkers } from '../getFoundationWorkerDoms';
 import Config from './Config';
 import EmulatorData from '../EmulatorData';
 
@@ -161,14 +161,22 @@ export default class DomPolyfillJson {
     userAgentIds: string[],
   ): boolean {
     const osIds = getFoundationDomOsIds(browserId);
+    const workers = listFoundationWorkers(browserId, localProfilesDir);
     for (const userAgentId of userAgentIds) {
       const { operatingSystemId: emulateOsId } =
         BrowserProfiler.extractMetaFromUserAgentId(userAgentId);
       const dataOsDir = EmulatorData.getEmulatorDataOsDir(dataDir, emulateOsId);
       if (!Fs.existsSync(dataOsDir)) return false;
-      const files = Fs.readdirSync(dataOsDir).filter(x => x.startsWith('dom-polyfill'));
+      const files = Fs.readdirSync(dataOsDir);
       for (const runtimeOsId of osIds) {
-        if (!files.some(x => x.includes(runtimeOsId))) return false;
+        if (!files.includes(`dom-polyfill-when-runtime-${runtimeOsId}.json`)) return false;
+      }
+      const profileFiles = Fs.readdirSync(BrowserProfiler.userAgentDir(userAgentId));
+      for (const { osId, workerKind } of workers) {
+        // a worker polyfill is only made for the workers the emulated browser's profile has too
+        if (!profileFiles.some(x => x.startsWith(`browser-dom-environment--https-${workerKind}.`)))
+          continue;
+        if (!files.includes(`dom-polyfill-workers-when-runtime-${osId}.json`)) return false;
       }
     }
     return true;
@@ -226,7 +234,15 @@ function getFoundationDomOsIds(forBrowserId: string): string[] {
     if (browserId !== forBrowserId) continue;
     osIds.add(osId);
   }
+  for (const dirName of Fs.readdirSync(localProfilesDir)) {
+    if (isLocalFoundation(dirName, forBrowserId)) osIds.add('linux');
+  }
   return [...osIds];
+}
+
+function isLocalFoundation(dirName: string, forBrowserId: string): boolean {
+  // add linux polyfills (NOTE: these should switch to headed)
+  return dirName === `linux--${forBrowserId}--headless-devtools`;
 }
 
 function getFoundationDoms(forBrowserId: string): { [operatingSystemId: string]: IDomProfile } {
@@ -244,11 +260,8 @@ function getFoundationDoms(forBrowserId: string): { [operatingSystemId: string]:
   }
 
   for (const dirName of Fs.readdirSync(localProfilesDir)) {
-    const [osId, browserId, features] = dirName.split('--');
-    if (browserId !== forBrowserId) continue;
-    if (osId !== 'linux') continue;
-    // add linux polyfills (NOTE: these should switch to headed)
-    if (features !== 'headless-devtools') continue;
+    if (!isLocalFoundation(dirName, forBrowserId)) continue;
+    const osId = 'linux';
 
     const startingDomPath = `${localProfilesDir}/${dirName}/browser-dom-environment--https--1.json.gz`;
     const { data: dom } = JSON.parse(gunzipSync(Fs.readFileSync(startingDomPath)).toString());

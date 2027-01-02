@@ -19,6 +19,7 @@ function writeComplete(dir: string): void {
   for (const file of [...StagedEmulatorData.osFiles, ...StagedEmulatorData.engineOsFiles]) {
     Fs.writeFileSync(`${dir}/as-mac-os-15/${file}`, '{"new":true}');
   }
+  Fs.writeFileSync(`${dir}/as-mac-os-15/dom-polyfill-when-runtime-linux.json`, '{"new":true}');
 }
 
 beforeEach(() => {
@@ -105,4 +106,31 @@ test('a failed later rename restores every previous folder before discard', () =
   }
   for (const dir of [realDir, other])
     expect(Fs.readFileSync(Path.join(dir, 'config.json'), 'utf8')).toBe('{"old":true}');
+});
+
+test('an old file does not stand in for one this run did not write', () => {
+  const staged = new StagedEmulatorData(dataDir);
+  writeComplete(realDir);
+  Fs.cpSync(`${realDir}/as-mac-os-15`, `${realDir}/as-mac-os-14`, { recursive: true });
+  const stageDir = staged.stage(realDir, { hasEngine: true, operatingSystemIds: ['mac-os-15'] });
+  for (const file of [...StagedEmulatorData.osFiles, ...StagedEmulatorData.engineOsFiles]) {
+    if (file !== 'window-navigator.json')
+      Fs.writeFileSync(`${stageDir}/as-mac-os-15/${file}`, '{"newer":true}');
+  }
+  // mac-os-14 is not generated in this run: its folder is kept as it is
+  expect(() => staged.commit()).toThrow(
+    /^The generated emulator data is incomplete:\n- as-chrome-158-0: as-mac-os-15\/window-navigator.json is missing$/,
+  );
+  staged.discard();
+});
+
+test('a browser Hero launches needs a DOM polyfill for each operating system', () => {
+  writeComplete(realDir);
+  expect(StagedEmulatorData.validate(realDir, true)).toEqual([]);
+  Fs.rmSync(`${realDir}/as-mac-os-15/dom-polyfill-when-runtime-linux.json`);
+  // the workers' polyfill is another file
+  Fs.writeFileSync(`${realDir}/as-mac-os-15/dom-polyfill-workers-when-runtime-linux.json`, '{}');
+  expect(StagedEmulatorData.validate(realDir, true)).toEqual([
+    'as-mac-os-15 has no dom-polyfill-when-runtime file (no DOM profiles?)',
+  ]);
 });
